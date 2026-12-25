@@ -136,7 +136,20 @@ To look at one character, start the game with `--character tack --versus orsin -
 
 ## Change the arena
 
-`assets/arena/ruins.json` holds the walls, props and lights. A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base.
+The fights take place in Knellwater, an abbey that sank into its lake. Its bell lies cracked where the tower dropped it, in the middle of the map.
+Around it are a chapel without a roof (north-west), a cloister with a pool (north-east), a boat quay (south-west) and a graveyard (south-east).
+Every wall has a twin on the other side of the bell, so both players start with the same map. Canals stop fighters but not shots.
+
+Scripts make the whole map from nothing: textures, models, ground, sky and layout. The plan is in `tools/knellwater/build.py`. To change it:
+
+    pip install numpy scipy pillow shapely trimesh embreex
+    python tools/knellwater/textures.py assets/models/tex      # about a minute, only after a change to the textures
+    python tools/knellwater/sky.py assets/env/knellwater.hdr   # only after a change to the sky
+    python tools/knellwater/build.py .                         # half a minute
+
+`map_view`, built next to the game, takes pictures of chosen places without playing.
+
+`assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`. The game falls back to it if Knellwater is missing.
 
 After changing a file in `shaders`, run `python tools/build_shaders.py`. That one step needs `glslangValidator` from the Vulkan SDK.
 

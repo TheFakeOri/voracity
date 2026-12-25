@@ -107,12 +107,14 @@ float settle(float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N,
   float flat_ = smoothstep(0.93, 0.995, Ng.y) * smoothstep(0.10, 0.03, y) * step(-0.2, vWorld.y);
   if (flat_ > 0.0 && c.g > 0.2) {
     float level = c.g + (texture(uRipple, vWorld.xz * 0.055).b - 0.5) * 0.65 + (texture(uRipple, vWorld.xz * 0.4).b - 0.5) * 0.10 + crevice * 0.12 - (tuft * 0.2 + 0.2) * moss;
-    float pool = smoothstep(0.66, 0.74, level) * flat_;
+    float edge = max(fwidth(level), 0.004), pool = smoothstep(0.70 - edge, 0.70 + edge, level) * flat_;   // a hard edge: half wet stone would glitter
+    float shore = smoothstep(0.56, 0.70, level) * flat_ * (1.0 - moss);
+    base *= mix(1.0, 0.62, shore); rough = mix(rough, max(rough, 0.8), shore);
     if (pool > 0.0) {
       vec2 s = ripples(vWorld.xz * 2.0, 0.045);
-      base *= mix(1.0, 0.42, pool);
-      N = normalize(mix(N, normalize(vec3(-s.x, 1.0, -s.y)), pool * 0.96));
-      rough = mix(rough, 0.07, pool); occ = mix(occ, 1.0, pool);
+      base *= mix(1.0, 0.68, pool);
+      if (pool > 0.5) N = normalize(vec3(-s.x, 1.0, -s.y)), rough = 0.07;
+      occ = mix(occ, 1.0, pool);
       mirror = pool;
     }
   }

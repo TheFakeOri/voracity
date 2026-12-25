@@ -63,6 +63,18 @@ messages) over a `Transport` (Steam relay, or UDP in the local network). Only co
 
 Two scripted games on one PC: `voracity --real-time --host 27965 --script a.txt` and `voracity --real-time --join 127.0.0.1 --script b.txt`.
 
+## The look of a map
+
+An arena's optional `look` block sets sun, sky, fog and water (`LookDef` in `sim.h`, turned into an `Environment` by `placeLight` in `look.h`). None of it affects the fight.
+
+- **Cover picture.** One picture lies over the whole map: red is moss, green is damp and puddles, blue is mist, alpha is how much open sky a place sees.
+  `forward.frag` grows moss, stains and puddles on everything from it, so a wall and the ground below it match. A vertex colour's alpha says how much a surface takes on.
+- **Shared textures.** Models may point to pictures outside their file (`../tex/stone_base.jpg`). Each is loaded once.
+- **Water.** A material named `water` is drawn with waves, depth and reflection. One named `glass` colours the sunlight that falls through it.
+- **Air.** `air.frag` walks through the air at half resolution and gathers sunlight between shadows, mist and the glow of lamps.
+- **Props** may have `"shadow": false`, and `"thin": true` turns them see-through when a fighter is behind them.
+- **Fires.** A light with `flicker` and a radius of 6 m or more is a brazier with flames and sound. Smaller ones are candles.
+
 ## Characters with more to them
 
 Everything that decides a fight is in the simulation and in `assets/characters`. The parts beyond plain abilities:

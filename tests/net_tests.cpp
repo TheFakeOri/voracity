@@ -29,9 +29,10 @@ std::vector<CharacterDef> shipped() {
   return c;
 }
 constexpr int kFighters = 7;                      // the first ones can be chosen, the rest are called or turned into
-ArenaDef place() { ArenaDef a; std::string err; CHECK(loadArena(VOR_ASSETS "/arena/knellwater.json", a, err)); return a; }
+ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
+ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
 World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0) {
-  static const ArenaDef arena = place();
+  static const ArenaDef arena = load(VOR_ASSETS "/arena/ruins.json");
   static const std::vector<CharacterDef> defs = shipped();
   World w(arena, defs, seed);
   w.addFighter(a, 0, brain, arena.spawns[0]);
