@@ -221,7 +221,7 @@ void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const F
   const float total = box * float(shown) + gap * float(shown - 1), top = screen.y - box - 34 * k;
   float x = std::round((screen.x - total) / 2);
   bool named = false;                       // abilities that change need their name above them
-  for (int s = 0; s < kInputSlots; ++s) named |= (s != Attack && def.choices(s) > 1) || def.finds.exists();
+  for (int i = 0; i < kInputSlots; ++i) named |= (i != Attack && def.choices(i) > 1) || def.finds.exists();
   // Own health, large enough to read without looking for the bar over the head.
   const float hw = total + 70 * k, hh = std::round(16 * k), hy = std::round(top - hh - (named ? 21 : 14) * k), hx = std::round((screen.x - hw) / 2);
   const float ratio = saturate(f.health / std::max(1.f, def.health));
@@ -324,7 +324,7 @@ void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const F
 }
 
 // A chest out of view gets a mark at the edge of the screen. The nearest few are enough, but the way to the one that was called is always shown.
-void Hud::finds(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, float k, const TextMeasure& measure, const World& world, const Fighter& me, const Kit* kit) const {
+void Hud::finds(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, float k, const TextMeasure& measure, const World& world, const Fighter& me, const Kit* kit, const Panel& help) const {
   if (!world.def(me.def).finds.exists() || me.act == Act::Dead) return;
   struct Mark { glm::vec2 pos; float far; int icon; bool called; };
   std::vector<Mark> marks;
@@ -335,6 +335,7 @@ void Hud::finds(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, float
     if (t.rarity > 0 && far < kNames && t.age > .4f && (t.team == me.team || world.clearSight(me.pos, t.pos)) && camera.project(ground(t.pos, 1.05f), screen, at)) {
       const std::string& name = world.kind(t).name;
       const float w = measure(name, 14 * k).x + 14 * k, alpha = saturate((kNames - far) * 1.5f);
+      if (help.covers(at, {w / 2, 10 * k})) continue;
       rect(s, glm::round(at - glm::vec2(w / 2, 10 * k)), {w, 20 * k}, faded(kPanel, alpha), 5 * k);
       label(s, at - glm::vec2(0, 8.5f * k), 14 * k, glm::vec4(rarityColor(t.rarity), alpha), name, 1);
     }
@@ -351,8 +352,9 @@ void Hud::finds(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, float
     glm::vec2 way = seen ? at - middle : m.pos - me.pos;
     if (glm::length(way) < 1e-3f) continue;
     const float reach = std::min((high.x - middle.x) / std::max(1e-3f, std::abs(way.x)), (high.y - middle.y) / std::max(1e-3f, std::abs(way.y)));
-    const glm::vec2 pos = glm::round(middle + way * reach);
+    glm::vec2 pos = glm::round(middle + way * reach);
     const float box = std::round((m.called ? 46 : 36) * k), beat = m.called ? .75f + .25f * std::sin(time_ * 5) : .7f;
+    if (help.covers(pos, glm::vec2(box / 2 + 22 * k))) pos.y = std::round(help.pos.y - box / 2 - 24 * k);      // above the list of controls, not in it
     rect(s, pos - box / 2 - 2 * k, glm::vec2(box + 4 * k), m.called ? faded(kGold, beat) : glm::vec4(.42f, .46f, .52f, .8f), 9 * k);
     rect(s, pos - box / 2, glm::vec2(box), {.06f, .072f, .1f, .92f}, 7 * k);
     if (m.icon >= 0) { UiRect icon; icon.icon = m.icon; icon.pos = pos - box / 2 + 2 * k; icon.size = glm::vec2(box - 4 * k); icon.color = glm::vec4(1, 1, 1, m.called ? 1.f : .85f); s.rects.push_back(icon); }
@@ -360,9 +362,9 @@ void Hud::finds(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, float
   }
 }
 
-void Hud::hint(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, const CharacterDef& def, const HudMode& mode) const {
+Hud::Panel Hud::hint(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, const CharacterDef& def, const HudMode& mode) const {
   const float shown = def.choices(Attack) > 1 || def.dealt[Skill2] ? kHint * 1.6f : kHint;      // more to read
-  if (hintTime_ > shown) return;
+  if (hintTime_ > shown) return {};
   const float k = uiScale(screen), a = saturate((shown - hintTime_) / .6f) * saturate(hintTime_ / .25f), size = 16 * k, line = 25 * k, pad = 16 * k;
   std::vector<std::pair<std::string, std::string>> rows{{"WASD", "Move"}, {"Mouse", "Aim"}};
   const auto row = [&](int slot, const char* key) {
@@ -396,6 +398,7 @@ void Hud::hint(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, cons
     label(s, {pos.x + pad + left + 18 * k, y}, size, faded(kText, a), r.second);
     y += line;
   }
+  return {pos, panel};
 }
 
 void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const TextMeasure& measure, const World& world, int player, const HudMode& mode, const Content& content) const {
@@ -415,9 +418,9 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     const glm::vec4 c = n.gain == 1 ? glm::vec4(.62f, .90f, .55f, 1) : n.gain == 2 ? glm::vec4(.74f, .86f, .96f, 1) : n.toPlayer ? glm::vec4(1.f, .36f, .28f, 1) : glm::vec4(1.f, .92f, .62f, 1);
     label(s, at - glm::vec2(0, size / 2), size, faded(c, saturate((1 - t) * 2.5f)), (n.gain ? "+" : "") + whole(n.amount), 1);
   }
-  finds(s, camera, screen, k, measure, world, me, content.kits[size_t(me.def)].get());
+  const Panel help = hint(s, screen, measure, world.def(me.def), mode);
+  finds(s, camera, screen, k, measure, world, me, content.kits[size_t(me.def)].get(), help);
   abilities(s, screen, world, me, content, mode, measure);
-  hint(s, screen, measure, world.def(me.def), mode);
   const float cx = screen.x / 2;
   // Score, or what this mode is for
   if (mode.versus) {

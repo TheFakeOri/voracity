@@ -42,10 +42,14 @@ private:
   struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; };       // gain: 1 health, 2 shield
   void abilities(FrameScene&, glm::vec2 screen, const World&, const Fighter&, const Content&, const HudMode&, const TextMeasure&) const;
   void choices(FrameScene&, glm::vec2 bottom, float k, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
-  void finds(FrameScene&, const ViewCamera&, glm::vec2 screen, float k, const TextMeasure&, const World&, const Fighter&, const Kit*) const;   // names of weapons on the ground, and the way to chests
+  struct Panel {                                       // a place that other marks keep clear of
+    glm::vec2 pos{0}, size{0};
+    bool covers(glm::vec2 at, glm::vec2 half) const { return size.x > 0 && at.x + half.x > pos.x && at.x - half.x < pos.x + size.x && at.y + half.y > pos.y && at.y - half.y < pos.y + size.y; }
+  };
+  void finds(FrameScene&, const ViewCamera&, glm::vec2 screen, float k, const TextMeasure&, const World&, const Fighter&, const Kit*, const Panel& help) const;   // names of weapons on the ground, and the way to chests
   void state(FrameScene&, glm::vec2 left, float k, const TextMeasure&, const World&, const Content&, const Fighter&) const;
   void rage(FrameScene&, glm::vec2 centre, float k, const Fighter&, const CharacterLook&) const;
-  void hint(FrameScene&, glm::vec2 screen, const TextMeasure&, const CharacterDef&, const HudMode&) const;
+  Panel hint(FrameScene&, glm::vec2 screen, const TextMeasure&, const CharacterDef&, const HudMode&) const;
   std::vector<Number> numbers_;
   struct Note { std::string text; glm::vec3 color; float age = 0; };
   std::vector<Note> notes_;
