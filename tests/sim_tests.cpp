@@ -1570,18 +1570,21 @@ TEST(items, bad_files_are_refused) {
 }
 TEST(items, numbers) {
   Bench b;
+  const auto of = [&](const char* id) -> const Stats& { return b.w.shop().items[size_t(b.w.shop().find(id))].stats; };      // the numbers may change, what they do may not
   const float plain = b.blow(0, Attack), magic = b.blow(0, Skill);
   NEAR(plain, 10, .01); NEAR(magic, 10, .01);
   b.give(0, "whetstone"), b.give(0, "chipped_focus");
-  NEAR(b.blow(0, Attack), 11, .01); NEAR(b.blow(0, Skill), 11, .01);
+  const float sharp = 10 * (1 + of("whetstone").damage[0]), wise = 10 * (1 + of("chipped_focus").damage[1]);
+  CHECK(sharp > 10 && wise > 10);
+  NEAR(b.blow(0, Attack), sharp, .01); NEAR(b.blow(0, Skill), wise, .01);
   b.give(1, "iron_ribs");
-  NEAR(b.blow(0, Attack), 11 * .88f, .01); NEAR(b.blow(0, Skill), 11, .01);
+  NEAR(b.blow(0, Attack), sharp * (1 - of("iron_ribs").resist[0]), .01); NEAR(b.blow(0, Skill), wise, .01);
   b.give(0, "tide_glass");
   b.tap(0, Skill, 0);
-  NEAR(b.at(0).cooldown[Skill], 2 * .86f, .02);
+  NEAR(b.at(0).cooldown[Skill], 2 * (1 - of("tide_glass").cooldown), .02);
   b.step(60);
   b.tap(0, Dash, 0);
-  NEAR(b.at(0).cooldown[Dash], .9f, .02);
+  NEAR(b.at(0).cooldown[Dash], 1 - of("tide_glass").dash, .02);
   Bench h;
   const float full = h.w.most(h.at(0));
   h.give(0, "thick_hide");
@@ -1643,11 +1646,13 @@ TEST(items, keys_and_waits) {
 TEST(items, passive_ones_wait_too) {
   Bench b;
   const int nail = b.give(0, "thunder_nail");
-  NEAR(b.blow(0, Attack), (10 + 14) * 1.12f, .02);
+  const ItemDef& d = *b.w.item(b.at(0), nail);
+  const float more = 1 + d.stats.damage[0], both = (10 + d.power.strike.damage) * more;
+  NEAR(b.blow(0, Attack), both, .02);
   CHECK(b.at(0).itemWait[nail] > 3);
-  NEAR(b.blow(0, Attack), 11.2f, .02);                   // not again so soon
+  NEAR(b.blow(0, Attack), 10 * more, .02);                   // not again so soon
   b.step(7 * 60);
-  NEAR(b.blow(0, Attack), (10 + 14) * 1.12f, .02);
+  NEAR(b.blow(0, Attack), both, .02);
   NEAR(b.blow(0, Skill), 10, .02);                       // only the weapon sets it off
   CHECK(b.count(EventKind::ItemSprung) == 2);
   Bench low;

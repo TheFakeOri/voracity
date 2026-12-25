@@ -1063,7 +1063,7 @@ void Game::carried(FrameScene& scene) const {
     if (content_.moth < 0) return;
     Particle p;
     p.pos = pos, p.picture = content_.moth, p.color = {.92f, .84f, .70f, alpha}, p.angle = .5f * std::sin(time_ * 3 + phase);
-    p.size = .15f + .035f * std::sin(time_ * 26 + phase);         // wings
+    p.size = .23f + .05f * std::sin(time_ * 26 + phase);         // wings
     scene.particles.push_back(p);
   };
   for (size_t i = 0; i < views_.size(); ++i) {
@@ -1088,10 +1088,11 @@ void Game::carried(FrameScene& scene) const {
           const glm::vec2 at = f.itemSpot[k];
           if (left <= 0 || (int(i) != me_ && !inView(at))) break;
           const float near = saturate(left / .4f);
-          scene.decals.push_back({DecalShape::Ring, at, 0, {.62f, .06f}, glm::vec4(kLanternColor * .8f, .85f), left / d->trick.time});
+          scene.decals.push_back({DecalShape::Disc, at, 0, {.95f, 0}, glm::vec4(.05f, .03f, .015f, .55f), 1});       // so that it shows in the sun too
+          scene.decals.push_back({DecalShape::Ring, at, 0, {.95f, .10f}, glm::vec4(kLanternColor, 1), left / d->trick.time});
           scene.lights.push_back({ground(at, .7f), 3.4f, kLanternColor * 4.5f * near});
           Particle flame;
-          flame.pos = ground(at, .05f), flame.size = .17f * near, flame.picture = kFlame, flame.color = glm::vec4(glm::vec3(1), 1), flame.angle = float(f.id) * 2.1f;
+          flame.pos = ground(at, .05f), flame.size = .30f * near, flame.picture = kFlame, flame.color = glm::vec4(glm::vec3(1), 1), flame.angle = float(f.id) * 2.1f;
           scene.particles.push_back(flame);
           break;
         }
