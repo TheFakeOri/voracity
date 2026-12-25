@@ -117,20 +117,23 @@ int run(const Options& options) {
   window.live = !scripted;
   if (!window.create(options, error)) { showError(error); return 1; }
   Renderer renderer;
+  Settings settings;
+  if (!scripted) settings.load();         // a script always runs the same, whatever this user has chosen
   RendererConfig config;
   config.window = window.handle;
   glfwGetFramebufferSize(window.handle, &config.width, &config.height);
   config.shadowSize = 4096;
-  config.vsync = !scripted;
+  config.vsync = config.adaptive = !scripted;
   config.validation = options.validation;
   config.assetDir = assets;
   if (!renderer.init(config, error)) { showError(error); return 1; }
   logLine("drawing with " + renderer.deviceName());
+  int quality = settings.quality;
+  const auto setQuality = [&] { if (!scripted) renderer.setQuality((quality = settings.quality) < 0 ? renderer.suggested() : Quality(quality)); };
+  setQuality();                           // before the textures, which follow it
   Content content;
   if (!loadContent(renderer, assets, content, error)) { showError(error); return 1; }
 
-  Settings settings;
-  if (!scripted) settings.load();         // a script always runs the same, whatever this user has chosen
   Audio audio;
   Sounds sounds(audio);
   SoundFile recording;                    // a script has no sound device, so its sound goes to a file
@@ -232,6 +235,7 @@ int run(const Options& options) {
 
     if (input.keyPressed(GLFW_KEY_F11)) settings.fullscreen = !settings.fullscreen, settings.changed = true;
     if (window.live && settings.fullscreen != window.fullscreen) { window.toggleFullscreen(); settings.fullscreen = window.fullscreen; }
+    if (quality != settings.quality) setQuality();
     if (input.keyPressed(GLFW_KEY_F3)) settings.frames = !settings.frames, settings.changed = true;
     if (input.keyPressed(GLFW_KEY_M)) { settings.muted = !settings.muted; settings.changed = true; setVolume(); }
 
@@ -256,7 +260,7 @@ int run(const Options& options) {
     hadCompany = company;
     if (lobby.updateInvitation(input)) openLobby();
     const bool online = game.online();
-    if (company) for (int i : {session.me().character, session.them().character}) if (content.playable(i)) content.begin(i);     // the match should not have to wait for them
+    if (company) for (int i : {session.me().character, session.them().character}) if (content.playable(i) && content.state(i) == Content::Ready::No) content.begin(i);     // the match should not have to wait for them
     if (!scripted) content.proceed(.006f);
     else if (front.open() || lobby.open()) while (!content.proceed(1)) std::this_thread::sleep_for(std::chrono::milliseconds(2));      // a script always sees the same
 
@@ -376,7 +380,7 @@ int run(const Options& options) {
     }
     lobby.drawNotice(scene, screen);
     if (settings.muted) drawSoundOff(scene, screen);
-    if (settings.frames) drawStats(scene, screen, smoothMs, renderer.deviceName());
+    if (settings.frames) drawStats(scene, screen, smoothMs, renderer.deviceName() + "\n" + renderer.report());
     if (!renderer.draw(scene, error)) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
       if (c.kind == ScriptCommand::Shot && !renderer.screenshot(c.path)) { logLine("could not write the screenshot " + c.path); failed = true; }

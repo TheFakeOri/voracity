@@ -30,9 +30,9 @@ void OnlineMenu::show(int character) {
 }
 void OnlineMenu::setStage() {
   stage_.shot(inLobby() ? vor::Stage::Shot::Lobby : vor::Stage::Shot::Menu);
-  content_.begin(session_.me().character);
+  content_.begin(session_.me().character, true);
   stage_.one.set(session_.me().character);
-  if (inLobby() && session_.them().here) content_.begin(session_.them().character), stage_.two.set(session_.them().character);
+  if (inLobby() && session_.them().here) content_.begin(session_.them().character, true), stage_.two.set(session_.them().character);
   else if (stage_.two.here()) stage_.two.clear();
 }
 

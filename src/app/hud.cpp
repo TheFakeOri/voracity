@@ -456,6 +456,11 @@ void drawStats(FrameScene& s, glm::vec2 screen, float ms, const std::string& dev
   char line[64];
   std::snprintf(line, sizeof line, "%.1f ms   %.0f fps", double(ms), ms > 0 ? 1000.0 / double(ms) : 0.0);
   ui.text({14, 18}, line, {18, kBone, kNarrow, .02f});
-  ui.text({14, 38}, device, {14, kDim, kNarrow, .02f});
+  float y = 38;
+  for (size_t from = 0; from < device.size(); y += 19) {
+    const size_t to = std::min(device.find('\n', from), device.size());
+    y += ui.paragraph({14, y}, 240, device.substr(from, to - from), {14, kBone, kNarrow, .02f, 0, .9f}, 1.3f) - 18;
+    from = to + 1;
+  }
 }
 }
