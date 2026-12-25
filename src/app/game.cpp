@@ -20,7 +20,7 @@ constexpr int kEchoKey = 1000, kThingKey = 900;          // slashes of shadows a
 enum Pose { PoseIdle = 1, PoseRun, PoseDead, PoseLand, PoseReload, PoseRoar, PoseEnter, PoseHit = 1000, PoseCast = 100000 };
 }
 
-Game::Game(Content& content, const Roster& roster, bool versusBot, uint32_t seed, bool log, Sounds* sounds) : content_(content), roster_(roster), sounds_(sounds), versusBot_(versusBot), log_(log), seed_(seed) {
+Game::Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds) : content_(content), roster_(roster), sounds_(sounds), versusBot_(versusBot), log_(log), level_(level), seed_(seed) {
   opponent_ = content.playable(1) ? 1 : 0;
   newMatch();
 }

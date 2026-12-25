@@ -18,7 +18,7 @@ class Sounds;
 // Runs the simulation and turns its state and events into a scene.
 class Game {
 public:
-  Game(Content& content, const Roster& roster, bool versusBot, uint32_t seed, bool log, Sounds* sounds = nullptr);
+  Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds = nullptr);
   void newMatch();                       // the same again
   void start(const MatchPlan&, bool opening);           // opening: the camera shows both fighters first
   void setRounds(int rounds) { rounds_ = rounds; newMatch(); }  // 0 = play on for as long as you like

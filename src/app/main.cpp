@@ -174,7 +174,7 @@ int run(const Options& options) {
   if (begins && options.versus.empty()) chosen[1] = front.plan.rival;
   front.plan.me = chosen[0], front.plan.rival = chosen[1];
   for (int i : chosen) if (!content.prepare(i, error)) { showError(error); return 1; }
-  Game game(content, roster, options.versusBot, options.seed, options.log, &sounds);
+  Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
   if (options.rounds) front.plan.rounds = options.rounds;
   if (options.level >= 0) front.plan.level = options.level;
   if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false}, game.start(front.plan, true);
