@@ -103,7 +103,7 @@ void Sounds::end(const World& w, float dt) {
   uint32_t n = 0;
   for (const LightDef& l : w.arena().lights) {
     ++n;
-    if (!l.flicker) continue;
+    if (!isFire(l)) continue;
     Play p; p.pos = {l.pos.x, l.pos.z}; p.pitch = 1 + .04f * float(n % 5) - .08f;       // no two fires alike
     audio_.hold(FireKey | n, "brazier", {}, p);
   }

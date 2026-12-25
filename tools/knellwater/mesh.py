@@ -252,7 +252,7 @@ def lathe(mesh, mat, profile, around=24, tint=(1, 1, 1), settle=1.0, sharp=35, w
     turns = max(1, round(big / tile)) if sweep >= 360 else big / tile
     off = np.random.default_rng(seed).random(2)
     uv = np.stack([np.broadcast_to(np.linspace(0, turns, around + 1), r.shape) + off[0], np.repeat(-along[:, None] / tile, around + 1, 1) + off[1]], -1)
-    return surface(mesh, mat, grid, uv, sweep >= 360, tint, settle, sharp)
+    return surface(mesh, mat, grid, uv, sweep >= 360, tint, settle, sharp, flip=True)
 
 
 def tube(mesh, mat, path, radius, around=8, tint=(1, 1, 1), settle=1.0, caps=True, tile=None):

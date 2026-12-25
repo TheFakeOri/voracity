@@ -1351,6 +1351,60 @@ void newcomer(int who, std::initializer_list<const char*> uses) {
 TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "nail_tin", "bloom_cache", "grand_bloom"}); }
 TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swipe", "trail_camera", "vivid_mode", "turn_hush", "hush_claws", "launch", "slip", "listen", "howl"}); }
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "giant_card", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "tribute", "jaw_of_debts", "hanging_verdict", "mirror_grave", "ember_writ", "ninefold_blades", "borrowed_hour", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
+// The main map
+ArenaDef knellwater() {
+  ArenaDef a;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/knellwater.json", a, err)) { ++failures; std::printf("  %s\n", err.c_str()); }
+  return a;
+}
+TEST(knellwater, is_the_same_from_both_ends) {
+  const ArenaDef a = knellwater();
+  CHECK(a.walls.size() > 60 && a.spawns.size() == 2);
+  if (a.spawns.size() != 2) return;
+  CHECK(glm::length(a.spawns[0] + a.spawns[1]) < 1e-4f && glm::distance(a.spawns[0], a.spawns[1]) >= 12);
+  for (const vec2 s : a.spawns) CHECK(!overlaps(a, s, 3, true));
+  CHECK(std::any_of(a.walls.begin(), a.walls.end(), [&](const Wall& w) { return cutsSight(w, a.spawns[0], a.spawns[1]); }));       // the bell stands between them
+  int differ = 0;
+  for (float x = -a.half.x + .25f; x < a.half.x; x += .5f)
+    for (float y = -a.half.y + .25f; y < a.half.y; y += .5f)
+      for (const bool low : {false, true}) differ += overlaps(a, {x, y}, .45f, low) != overlaps(a, {-x, -y}, .45f, low);
+  if (differ) std::printf("  %d places differ from their twins\n", differ);
+  CHECK(differ == 0);
+}
+TEST(knellwater, every_place_can_be_reached) {
+  const ArenaDef a = knellwater();
+  const float cell = .25f, r = .5f;
+  const int w = int(a.half.x * 2 / cell), h = int(a.half.y * 2 / cell);
+  const auto at = [&](int i) { return (vec2(float(i % w), float(i / w)) + .5f) * cell - a.half; };
+  std::vector<char> state(size_t(w * h));                 // 0 closed, 1 free, 2 reached
+  int open = 0, reached = 0;
+  for (int i = 0; i < w * h; ++i) open += state[size_t(i)] = !overlaps(a, at(i), r, true) && glm::all(glm::lessThanEqual(glm::abs(at(i)), a.half - r));
+  std::vector<int> todo;
+  const auto visit = [&](int x, int y) { if (x >= 0 && y >= 0 && x < w && y < h && state[size_t(y * w + x)] == 1) state[size_t(y * w + x)] = 2, ++reached, todo.push_back(y * w + x); };
+  const vec2 start = (a.spawns[0] + a.half) / cell;
+  visit(int(start.x), int(start.y));
+  while (!todo.empty()) { const int i = todo.back(), x = i % w, y = i / w; todo.pop_back(); visit(x + 1, y), visit(x - 1, y), visit(x, y + 1), visit(x, y - 1); }
+  std::printf("  %d of %d open places reached, %.0f%% of the map\n", reached, open, 100. * open / (w * h));
+  CHECK(reached > open * .995 && open > w * h * .5);
+}
+TEST(knellwater, everyone_fights_here) {
+  const ArenaDef a = knellwater();
+  const auto defs = shipped();
+  const int seeds = std::max(4, seedCount / 50);
+  for (int who = 0; who < 7; ++who) {
+    int unfinished = 0, stuck = 0, squeezed = 0;
+    double time = 0;
+    for (int foe = who; foe < 7; ++foe) {
+      const Tally t = tournament(a, who, foe, seeds);
+      unfinished += t.unfinished, stuck += t.stuck, squeezed += t.squeezed, time += t.time;
+      if (t.unfinished || t.stuck) report((defs[size_t(who)].id + ", " + defs[size_t(foe)].id).c_str(), t, seeds);
+    }
+    const int fights = (7 - who) * seeds;
+    std::printf("  %-8s %d fights, %.1f s each, %d unfinished, %d stuck\n", defs[size_t(who)].id.c_str(), fights, time / std::max(1, fights - unfinished), unfinished, stuck);
+    CHECK(unfinished <= std::max(1, fights / 10) && stuck <= std::max(1, fights / 6) && squeezed == 0);
+  }
+}
 TEST(collide, tall_walls_block_sight) {
   ArenaDef a = flat();
   a.walls = {{{0, 0}, {1, 1}, 0, true, false}, {{6, 0}, {1, .3f}, .5f, false, true}, {{-6, 0}, {1, .3f}, 1.5707963f, false, false}};

@@ -371,9 +371,9 @@ def bell(seed=3):
         a0 = np.radians(16 + i * 15)
         w = np.radians(5.2)
         pts = [on(a0 + w * u, .28 + .235 * v, .008) for u, v in ((-1, 0), (-1, .55), (-.62, .84), (0, 1.02), (.62, .84), (1, .55), (1, 0))]
-        tube(b, "bronze", pts, .017, 5, (1.2, 1.1, .95))
-        tube(b, "bronze", [on(a0, .30, .01), on(a0, .38, .014), on(a0, .44, .010)], [.030, .040, .016], 6, (1.3, 1.15, .95))
-        tube(b, "bronze", [on(a0, .458, .012), on(a0, .477, .012)], [.026, .018], 6, (1.3, 1.15, .95))
+        tube(b, "bronze", pts, .017, 5, (2.1, 1.6, 1.05), settle=.12)
+        tube(b, "bronze", [on(a0, .30, .01), on(a0, .38, .014), on(a0, .44, .010)], [.030, .040, .016], 6, (2.2, 1.65, 1.05), settle=.12)
+        tube(b, "bronze", [on(a0, .458, .012), on(a0, .477, .012)], [.026, .018], 6, (2.2, 1.65, 1.05), settle=.12)
     for i in range(58):
         a0 = np.radians(14 + i * 5.8)
         k = g.integers(5)
@@ -381,13 +381,13 @@ def bell(seed=3):
         w = np.radians(1.4)
         strokes = [[(-1, 0), (-1, 1)], [(1, 0), (1, 1)], [(-1, 1), (1, .5)], [(-1, 0), (1, .5)], [(0, 0), (0, 1)], [(-1, .5), (1, .5)]]
         for s_ in g.choice(len(strokes), 3, replace=False):
-            tube(b, "bronze", [on(a0 + w * u, .635 + .055 * v, .004) for u, v in strokes[s_]], .011, 4, (1.3, 1.18, 1.0))
+            tube(b, "bronze", [on(a0 + w * u, .635 + .055 * v, .004) for u, v in strokes[s_]], .011, 4, (2.2, 1.7, 1.1), settle=.12)
     # crown and yoke
     for i in range(6):
         a = i * np.pi / 3
         d = np.array([np.sin(a), 0, np.cos(a)])
-        tube(b, "bronze", [d * .34 + [0, H * .985, 0], d * .46 + [0, H + .16, 0], d * .40 + [0, H + .33, 0], d * .16 + [0, H + .42, 0]], .062, 8)
-    tube(b, "bronze", [[0, H, 0], [0, H + .46, 0]], .13, 10)
+        tube(b, "bronze", [d * .34 + [0, H * .985, 0], d * .46 + [0, H + .16, 0], d * .40 + [0, H + .33, 0], d * .16 + [0, H + .42, 0]], .062, 8, (1.7, 1.6, 1.5), settle=.12)
+    tube(b, "bronze", [[0, H, 0], [0, H + .46, 0]], .13, 10, (1.6, 1.5, 1.4), settle=.12)
     def tear(p):                                                    # the crack closes towards the shoulder
         a = np.degrees(np.arctan2(p[:, 0], p[:, 2])) % 360
         k = np.clip(1 - p[:, 1] / (H * .74), 0, 1)

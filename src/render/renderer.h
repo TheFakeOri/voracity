@@ -34,7 +34,8 @@ struct Instance {
 };
 struct PointLight { glm::vec3 pos{0}; float radius = 5; glm::vec3 color{1}; };  // HDR colour
 // An additive HDR soft billboard. With a picture it covers what is behind it instead, turned by `angle`.
-struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; int picture = -1; float angle = 0; };
+struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; int picture = -1; float angle = 0; };   // picture: from loadPicture, or kFlame
+inline constexpr int kFlame = -2;           // a burning flame that stands on `pos`, `size` is half its width and `angle` makes it differ from others
 enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow, Picture, Beam };
 struct Decal {                                 // projected on the ground plane y~0
   DecalShape shape = DecalShape::Ring; glm::vec2 pos{0}; float angle = 0;

@@ -117,6 +117,7 @@ struct LookDef { glm::vec3 sunDir{.62f, -.80f, .30f}, sunColor{7.6f, 5.8f, 3.7f}
   float ambient = .6f, canopy = .8f, fogDensity = .006f, exposure = 1, mist = 0, shafts = 0, lake = -1000;
   std::string cover; glm::vec2 coverHalf{0}; };  // a picture of the whole ground: red moss, green water, blue mist, alpha open sky
 struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = false; };
+inline bool isFire(const LightDef& l) { return l.flicker && l.radius >= 6; }   // a brazier; smaller lights that flicker are candles
 struct ArenaDef { std::string name, environment; LookDef look; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
   std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // spawn 0 = player, 1 = opponent
 bool loadCharacter(const std::string& path, CharacterDef&, std::string& error);

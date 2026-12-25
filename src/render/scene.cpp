@@ -169,7 +169,8 @@ void Renderer::Impl::makeBatches(std::vector<DrawItem>& items, bool byKey, std::
 void Renderer::Impl::buildEffects(const FrameScene& s) {
   for (const Particle& p : s.particles) {
     if (p.size <= 0 || p.color.a <= 0) continue;
-    if (p.picture < 0) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(p.vel, std::max(p.stretch, 0.f)), glm::vec4(0)});
+    if (p.picture == kFlame) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(0), {p.angle, 0, -1, 0}});
+    else if (p.picture < 0) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(p.vel, std::max(p.stretch, 0.f)), glm::vec4(0)});
     else particles.push_back({glm::vec4(p.pos, p.size), p.color, {facing(p.angle), 0, -1}, pictureUv(p.picture)});
   }
 

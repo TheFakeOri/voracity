@@ -228,8 +228,8 @@ def bronze(out):
     h = .4 * mid + .2 * fine + .22 * green + .15 * pale - .25 * pit
     h = (h - h.min()) / np.ptp(h)
     c = mix([.20, .135, .08], [.45, .32, .175], smooth(.2, .85, .8 * mid + .2 * run))
-    c = mix(c, [.150, .385, .345], green * .92)
-    c = mix(c, [.38, .66, .58], .70 * pale)
+    c = mix(c, [.185, .355, .315], green * .92)
+    c = mix(c, [.42, .61, .53], .70 * pale)
     c = c * (.80 + .40 * fine[..., None]) * (1 - .35 * pit)[..., None] * (.75 + .25 * cavity(h, 5, 5))[..., None]
     save(out, "bronze", c, .40 + .42 * green + .16 * (fine - .5), .65 + .35 * cavity(h, 6, 5), h, 2.0, .010, 1 - .92 * green)
 

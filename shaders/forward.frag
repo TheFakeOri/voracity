@@ -82,7 +82,7 @@ float settle(float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N,
   vec3 green = texture(uMoss, vWorld.xz * 0.62 + vWorld.y * 0.35).rgb;
   float tuft = saturate(luma(green) * 7.0);
   float crevice = saturate(1.0 - min(occ, shade));
-  float want = c.r * willing * mix(0.55, 1.0, exp(-y * 0.8)) * smoothstep(0.10, 0.80, N.y) + crevice * 0.55 * c.r * smoothstep(-0.2, 0.5, N.y);
+  float want = c.r * willing * mix(0.55, 1.0, exp(-y * 0.8)) * smoothstep(0.10, 0.80, N.y) + crevice * 0.55 * c.r * willing * smoothstep(-0.2, 0.5, N.y);
   float moss = smoothstep(0.50, 0.72, want + (tuft - 0.5) * 0.30);
   // Two centuries of rain: broad stains, darker where it stays wet.
   float stain = texture(uRipple, vWorld.xz * 0.031 + 0.37).b * 0.6 + texture(uRipple, (vWorld.xz + vWorld.y) * 0.13).b * 0.4;
@@ -123,13 +123,22 @@ vec4 water(vec3 V, uint lightMask) {
   vec4 c = coverAt(vWorld.xz);
   bool still = vWorld.y > -0.1;      // the shallow round of the bell
   vec2 s = ripples(vWorld.xz, still ? 0.10 : 0.26);
+  if (still) {   // drops fall from the bell and spread in rings
+    for (int i = 0; i < 5; ++i) {
+      float beat = F.eyeTime.w * 0.23 + float(i) * 0.37, n = floor(beat), age = fract(beat);
+      vec2 o = fract(sin(vec2(n * 12.99 + float(i) * 78.23, n * 39.35 + float(i) * 11.14)) * 43758.5);
+      vec2 d = vWorld.xz - vec2(cos(o.x * 6.2832), sin(o.x * 6.2832)) * mix(2.0, 3.7, o.y);
+      float q = length(d), w = q - age * 2.1;
+      s += d / max(q, 0.05) * sin(w * 24.0) * exp(-w * w * 26.0) * 0.26 * (1.0 - age) * (1.0 - age);
+    }
+  }
   vec3 N = normalize(vec3(-s.x, 1.0, -s.y));
   float behind = viewDepth(textureLod(uDepth, gl_FragCoord.xy * F.screen.zw, 0.0).r), here = viewDepth(gl_FragCoord.z);
   float along = max(behind - here, 0.0), deep = along * V.y;
   vec3 through = exp(-along * (still ? vec3(6.0, 3.9, 3.6) : vec3(2.6, 1.35, 1.25)));
   float ndv = max(dot(N, V), 1e-3), fresnel = (still ? 0.055 : 0.06) + 0.87 * pow(1.0 - ndv, 4.0);
   vec3 L = F.sunDir.xyz, sun = F.sunColor.rgb * sunShadow(vWorld, vec3(0, 1, 0), L.y) * canopyLight(vWorld);
-  vec3 color = (sun * vec3(0.0016, 0.0062, 0.0066) + irradiance(vec3(0, 1, 0)) * F.sky.rgb * F.params.x * vec3(0.006, 0.026, 0.030)) * (1.0 - through);
+  vec3 color = (sun * vec3(0.0016, 0.0074, 0.0076) + irradiance(vec3(0, 1, 0)) * F.sky.rgb * F.params.x * vec3(0.006, 0.026, 0.030) * (still ? 3.2 : 1.6)) * (1.0 - through);
   vec3 R = reflect(-V, N);
   float open = F.cover.w > 0.5 && all(lessThan(abs(vWorld.xz * F.cover.xy), vec2(0.5))) ? c.a : 1.0;
   color += textureLod(uEnv, R, 1.0).rgb * F.sky.rgb * F.params.x * fresnel * 1.5 * open;

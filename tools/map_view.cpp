@@ -43,6 +43,7 @@ int main(int argc, char** argv) {
   if (!covered || !r.loadEnvironment(a.environment, error)) std::printf("%s\n", error.c_str());
   base.env = placeLight(a, covered);
   for (const LightDef& l : a.lights) base.lights.push_back({l.pos, l.radius, l.color});
+  for (const LightDef& l : a.lights) if (isFire(l)) { Particle q; q.pos = l.pos - glm::vec3(0, .42f, 0); q.size = .40f; q.picture = kFlame; q.angle = l.pos.x; base.particles.push_back(q); }
   for (const Wall& w : a.walls) base.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   const ModelId fighter = r.loadModel("models/hero.glb", error);
   std::printf("%zu models, %zu props in %.1f s\n", loaded.size(), base.instances.size(), since());

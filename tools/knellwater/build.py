@@ -76,7 +76,7 @@ def middle():
     # two who were left behind
     wall(-24.6, 0, .62, height=2.6, core=.7)
     for s, yaw in ((1, 90), (-1, -90)):
-        put((kit.mourner, 51), -24.6 * s, 0, yaw, thin=True); put((kit.candles, 52 + s), -23.5 * s, .1 * s, 30); light(-23.5 * s, .45, .1 * s, .5, 4.0, True)
+        put((kit.mourner, 51), -24.6 * s, 0, yaw, thin=True); put((kit.candles, 52 + s), -23.5 * s, .1 * s, 30); light(-23.5 * s, .8, .1 * s, .45, 4.5, True)
         put((kit.fallen_leaves, 3), -24.2 * s, 1.0)
 
 
@@ -90,7 +90,7 @@ def nave():
         for x in (-24.5, -20, -15.5, -11):
             seed += 1; b = broken.get((x, z)); put((kit.pier, seed, 4.7, b) if b else (kit.pier, seed, 4.7), x, z, g.integers(8) * 45, thin=True)
     wall(-27.6, -13.9, .62, 1.55, height=1.0)
-    put((kit.altar, 1), -27.6, -13.9); light(-27.4, 1.7, -13.9, 1.0, 7.0, True)
+    put((kit.altar, 1), -27.6, -13.9); light(-27.4, 1.8, -13.9, .8, 5.9, True)
     wall(-23.3, -8.55, 3.75, .40, height=2.0); wall(-14.2, -8.55, 2.3, .40, height=2.0)
     put((kit.wall, 111, 7.4, 2.7, .72, .72), -23.3, -8.55, thin=True); put((kit.wall, 112, 4.5, 2.6, .72, .66), -14.2, -8.55, thin=True)
     put(env("ivy_wall"), -21.4, -8.10, 0); put(env("ivy_low"), -13.2, -8.05, 0)
@@ -103,7 +103,7 @@ def nave():
         if i in (0, 1, 3): put((kit.banner, 7 + i), x + 2.25, -21.72, y=4.3)
     put((kit.window_wall, 130, 6.6, 8.2, .9, 1.9, 1.3, 4.0, .1, .93, .55), -31.3, -13.9, 90, thin=True)
     put((kit.wall, 131, 4.2, 4.4, .8, .7), -31.3, -19.4, 90); put((kit.wall, 132, 4.0, 3.2, .8, .6), -31.3, -8.5, 90)
-    put((kit.candles, 60), -28.9, -11.0, 0); put((kit.candles, 61), -28.8, -17.2, 0); light(-28.8, .6, -17.2, .55, 4.5, True)
+    put((kit.candles, 60), -28.9, -11.0, 0); put((kit.candles, 61), -28.8, -17.2, 0); light(-28.8, .85, -17.2, .5, 4.5, True)
     lamp(-9.0, -20.4, 200, seed=2); lamp(-29.6, -9.6, -20)
 
 
@@ -124,7 +124,7 @@ def garden():
         k += 1; put((kit.headstone, k % 6, k % 3), 30.5 + g.normal(0, .06), z, -90 + g.normal(0, 9))
     lamp(8.6, 20.6, 20, seed=2); lamp(29.4, 9.6, 180); light(24.5, 1.9, 12.0, .35, 4.0)
     for x, z, s in ((26.3, 11.4, 5), (18.2, 12.9, 6), (13.4, 14.2, 7)): put((kit.candles, 60 + s), x, z)
-    light(18.2, .5, 12.9, .5, 4.5, True); light(13.4, .5, 14.2, .5, 4.5, True)
+    light(18.2, .8, 12.9, .42, 4.5, True); light(13.4, .8, 14.2, .42, 4.5, True)
 
 
 def cloister():
@@ -141,7 +141,7 @@ def cloister():
     put((kit.arch, 160, 1.6), 13.7, -22.3, thin=True)
     for x, z, s in ((16.6, -12.2, 1), (20.6, -14.6, 2), (19.2, -11.9, 3)): put((kit.lilies, s), x, z, y=LAKE + .01)
     lamp(28.9, -20.2, 200); lamp(8.4, -10.0, 90, seed=2); put((kit.candles, 66), 18.5, -8.9)
-    light(18.5, .5, -8.9, .5, 4.5, True)
+    light(18.5, .8, -8.9, .42, 4.5, True)
     put(env("chest"), 28.9, -9.2, -60); put(env("fern_large"), 27.2, -17.9, 40); put(env("fern_large"), 9.3, -20.7, 200); put(env("ivy_mound"), 12.3, -16.6, 0)
     put((kit.wall, 161, 5.0, 2.4, .72, .5), 31.3, -18.9, 90); put((kit.low_wall, 162, 4.0), 31.3, -14.0, 90); put((kit.wall, 163, 4.2, 1.9, .72, .5), 31.3, -9.6, 90)
 
@@ -415,7 +415,7 @@ def main():
     with multiprocessing.Pool(4) as pool: made = dict(pool.map(make, [(n, f, a) for n, (f, a) in pieces.items()], chunksize=4))
     print(len(made), "pieces", sum(made.values()), "triangles;", "placed", sum(made.get(p["model"].split("/")[-1][:-4], 0) for p in props), "in", len(props), "props")
     arena = dict(name="Knellwater", title="Knellwater", environment="env/knellwater.hdr", half=list(HALF),
-                 look=dict(cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.55, -.62, .46], sunColor=[12.0, 8.2, 5.0], ambient=.72, skyTint=[.84, .97, 1.20], canopy=.40,
+                 look=dict(cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.55, -.62, .46], sunColor=[13.2, 9.9, 6.7], ambient=.78, skyTint=[.80, .97, 1.24], canopy=.40,
                            fogColor=[.075, .095, .135], fogDensity=.007, mist=.30, shafts=.32, lake=LAKE),
                  walls=walls, props=props, lights=lights, spawns=[[-13, 0], [13, 0]])
     def rows(v): return "[\n" + ",\n".join("    " + json.dumps(x) for x in v) + "\n  ]"
