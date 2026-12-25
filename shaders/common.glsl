@@ -1,0 +1,121 @@
+// Shared by every shader. Must match the structs in src/render/impl.h.
+#define PI 3.14159265359
+#define MAX_LIGHTS 32
+#define MAX_OCCLUDERS 32
+#define SHAPE_DISC 0u
+#define SHAPE_RING 1u
+#define SHAPE_CONE 2u
+#define SHAPE_LINE 3u
+#define SHAPE_ARROW 4u
+
+struct Occluder { vec4 shape; vec4 more; };   // xy centre, z half x or radius, w half z or -1 for a circle; more: sin, cos, height, blocks sight
+struct Light { vec4 posRadius; vec4 color; };
+layout(set = 0, binding = 0, std140) uniform Frame {
+  mat4 vp[2];          // 0 camera, 1 sun shadow
+  mat4 view;
+  mat4 proj;
+  mat4 invViewProj;
+  mat4 shadowMat;      // world -> shadow uv + depth
+  vec4 eyeTime;        // xyz eye, w time
+  vec4 sunDir;         // xyz towards the sun, w shadow texel in metres
+  vec4 sunColor;       // rgb, w 1 = shadow map is valid
+  vec4 fog;            // rgb, w density
+  vec4 screen;         // w, h, 1/w, 1/h
+  vec4 params;         // ibl intensity, exposure, vignette, hurt
+  vec4 envInfo;        // x specular mips - 1, y light count, z shadow map size, w unused
+  vec4 sh[9];
+  Light lights[MAX_LIGHTS];
+  vec4 sky;            // rgb tint of the image-based light, w canopy shade
+  vec4 stage;          // xy half size of the play area, z occluder count, w unused
+  vec4 vision;         // xy eye on the ground, z fog of war strength, w unused
+  Occluder occluders[MAX_OCCLUDERS];
+} F;
+
+struct InstanceRec {
+  vec4 row0, row1, row2;   // 3x4 model matrix
+  vec4 tint;
+  vec4 flashDissolve;
+  vec4 rimScale;           // rgb rim, w local units -> metres
+  uvec4 misc;              // first joint row, light mask, 1 small prop, 1 character / 2 swaying leaves
+};
+layout(set = 0, binding = 1, std430) readonly buffer Instances { InstanceRec inst[]; };
+layout(set = 0, binding = 2, std430) readonly buffer Joints { vec4 jointRows[]; };
+layout(set = 0, binding = 3) uniform sampler2DShadow uShadow;
+layout(set = 0, binding = 4) uniform samplerCube uEnv;
+layout(set = 0, binding = 5) uniform sampler2D uBrdf;
+layout(set = 0, binding = 6) uniform sampler2D uAo;
+layout(set = 0, binding = 7) uniform sampler2D uDepth;
+
+layout(push_constant) uniform Push { vec4 pcA; vec4 pcB; uvec4 pcU; } PC;
+
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0), vec3(1)); }
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
+}
+float valueNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash31(i), hash31(i + vec3(1,0,0)), f.x), mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x), mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// 0..1 pattern the dissolve threshold sweeps through.
+float dissolveNoise(vec3 p) {
+  float n = valueNoise(p * 5.0) * 0.62 + valueNoise(p * 11.0 + 3.7) * 0.27 + valueNoise(p * 23.0 + 9.1) * 0.11;
+  return saturate((n - 0.18) / 0.64);
+}
+vec3 worldFromDepth(vec2 uv, float depth) {
+  vec4 h = F.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);
+  return h.xyz / h.w;
+}
+float viewDepth(float depth) { return F.proj[3][2] / (depth + F.proj[2][2]); } // positive metres in front of the eye
+
+// How much of the line a -> b on the ground is cut by an occluder, 0..1 with a soft edge that widens with distance. `at` is where, 0..1.
+// An occluder that contains a or b is ignored, so nothing hides or shades itself.
+float cutBy(Occluder o, vec2 a, vec2 b, float soft, float spread, out float at) {
+  at = 0.0;
+  vec2 d = b - a, rel = o.shape.xy - a;
+  float len = length(d);
+  if (len < 1e-3) return 0.0;
+  vec2 u = d / len, n = vec2(-u.y, u.x);
+  float t = dot(rel, u), side = abs(dot(rel, n)), wide, deep;
+  if (o.shape.w < 0.0) {
+    wide = o.shape.z;
+    if (dot(rel, rel) < wide * wide) return 0.0;
+    deep = sqrt(max(wide * wide - side * side, 0.0));
+  } else {
+    vec2 z = o.more.xy, x = vec2(z.y, -z.x);
+    if (abs(dot(rel, x)) < o.shape.z && abs(dot(rel, z)) < o.shape.w) return 0.0;
+    wide = abs(dot(n, x)) * o.shape.z + abs(dot(n, z)) * o.shape.w;
+    deep = min(o.shape.z / max(abs(dot(u, x)), 1e-3), o.shape.w / max(abs(dot(u, z)), 1e-3));
+  }
+  if (t <= 0.0) return 0.0;
+  at = saturate(t / len);
+  float s = soft + spread * max(len - t, 0.0);
+  return smoothstep(-s, s, wide - side) * smoothstep(-0.25, 0.0, len - t - deep);
+}
+
+// 1 where a tall wall stands between the player and this point. `edge` is how much the point lies on the open border of the hidden area.
+// Whatever stands within `own` times the size of a pillar is taken as part of it and stays clear with it.
+float hiddenFromPlayer(vec3 p, float own, out float edge) {
+  float seen = 1.0, at, clear = 1.0;
+  edge = 0.0;
+  if (F.vision.z <= 0.0) return 0.0;
+  for (int i = 0; i < int(F.stage.z); ++i) {
+    Occluder o = F.occluders[i];
+    if (o.more.w < 0.5) continue;
+    float reach = max(o.shape.z, o.shape.w), away = distance(p.xz, o.shape.xy);
+    if (p.y > 0.08 && away < reach * own) continue;            // a pillar's own stone, plinth included, stays clear
+    seen *= 1.0 - cutBy(o, F.vision.xy, p.xz, 0.05, 0.035, at);
+    clear *= smoothstep(reach * 1.5, reach * 1.5 + 0.8, away);
+  }
+  // Nobody can walk outside the arena, so there is nothing to hide there.
+  float inside = F.stage.x > 0.0 ? 1.0 - smoothstep(0.2, 1.6, length(max(abs(p.xz) - F.stage.xy, vec2(0)))) : 1.0;
+  float hidden = (1.0 - seen) * inside;
+  edge = hidden * (1.0 - hidden) * 4.0 * clear * inside * F.vision.z;
+  return hidden * F.vision.z;
+}

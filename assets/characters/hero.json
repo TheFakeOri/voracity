@@ -1,0 +1,38 @@
+{
+  "id": "orrek",
+  "name": "Orrek",
+  "model": "models/hero.glb",
+  "health": 180,
+  "speed": 5.6,
+  "radius": 0.45,
+  "color": [0.5, 1.0, 0.22],
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "attack", "dash": "dash", "cast": "cast", "hit": "hit", "death": "death",
+    "attack.strike": "0.33", "cast.strike": "0.42"
+  },
+  "abilities": {
+    "attack": {
+      "id": "rend", "name": "Rend", "clip": "attack", "fx": "rend_windup",
+      "cooldown": 0.6, "castTime": 0.16, "recover": 0.22, "moveScale": 0.65,
+      "effects": [
+        { "kind": "melee_cone", "at": 0.12, "damage": 10, "knockback": 2.5, "range": 2.1, "halfAngle": 55, "fx": "rend_slash" }
+      ]
+    },
+    "skill": {
+      "id": "marrow_lance", "name": "Marrow Lance", "clip": "cast", "fx": "lance_windup",
+      "cooldown": 5, "castTime": 0.3, "recover": 0.18, "moveScale": 0.35,
+      "effects": [
+        { "kind": "projectile", "at": 0.26, "damage": 15, "knockback": 4, "slow": 0.35, "slowTime": 1.2,
+          "speed": 18, "range": 8.5, "radius": 0.3, "pierce": true, "fx": "marrow_lance" }
+      ]
+    },
+    "dash": {
+      "id": "famished_rush", "name": "Famished Rush", "clip": "dash", "fx": "rush_start",
+      "cooldown": 3.5, "castTime": 0.2, "recover": 0.06, "moveScale": 1,
+      "effects": [
+        { "kind": "dash", "at": 0, "damage": 8, "knockback": 5, "range": 4.2, "duration": 0.2, "radius": 0.6,
+          "invulnerable": true, "hitOnPass": true, "fx": "famished_rush" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,263 @@
+#include "impl.h"
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/matrix_transform.hpp>
+
+namespace vor {
+namespace {
+void frustumPlanes(const glm::mat4& m, glm::vec4 out[6]) {
+  const glm::mat4 t = glm::transpose(m);
+  out[0] = t[3] + t[0]; out[1] = t[3] - t[0]; out[2] = t[3] + t[1]; out[3] = t[3] - t[1]; out[4] = t[2]; out[5] = t[3] - t[2];
+}
+bool visible(const Box& b, const glm::vec4* planes, int count) {
+  for (int i = 0; i < count; ++i) {
+    const glm::vec4& p = planes[i];
+    const glm::vec3 corner(p.x > 0 ? b.hi.x : b.lo.x, p.y > 0 ? b.hi.y : b.lo.y, p.z > 0 ? b.hi.z : b.lo.z);
+    if (glm::dot(glm::vec3(p), corner) + p.w < 0) return false;
+  }
+  return true;
+}
+glm::vec2 facing(float a) { return {std::sin(a), std::cos(a)}; }
+bool finite(const glm::mat4& m) { for (int c = 0; c < 4; ++c) for (int r = 0; r < 4; ++r) if (!std::isfinite(m[c][r])) return false; return true; }
+}  // namespace
+
+// Fits the shadow map to the ground the camera sees. The size stays put and the origin moves in whole texels, so edges don't crawl.
+void Renderer::Impl::buildShadow(const FrameScene& s) {
+  const glm::vec3 dir = glm::length(s.env.sunDir) > 1e-4f ? glm::normalize(s.env.sunDir) : glm::vec3(0, -1, 0);
+  fd.sunDir = glm::vec4(-dir, 0);
+  fd.sunColor = glm::vec4(glm::max(s.env.sunColor, 0.f), dir.y < -.02f && glm::length(s.env.sunColor) > 0 ? 1.f : 0.f);
+  const glm::vec3 eye = s.camera.eye;
+  glm::vec3 pts[8];
+  constexpr float kTop = 3.5f, kFar = 70.f;
+  int n = 0;
+  for (int c = 0; c < 4; ++c) {
+    glm::vec4 h = fd.invViewProj * glm::vec4(c & 1 ? 1.f : -1.f, c & 2 ? 1.f : -1.f, 1, 1);
+    const glm::vec3 ray = glm::normalize(glm::vec3(h) / h.w - eye);
+    for (const float y : {0.f, kTop}) {
+      const float t = ray.y < -1e-3f ? glm::clamp((y - eye.y) / ray.y, 0.f, kFar) : kFar;
+      pts[n++] = eye + ray * t;
+    }
+  }
+  glm::vec3 centre(0);
+  for (const auto& p : pts) centre += p / 8.f;
+  float r = 1;
+  for (const auto& p : pts) r = std::max(r, glm::length(p - centre));
+  constexpr float kMaxRadius = 24.f;  // towards a horizon detail counts for more than reach: keep the shadows around the target
+  if (r > kMaxRadius) {
+    r = kMaxRadius / 1.02f;
+    const glm::vec3 look = s.camera.target - eye;
+    centre = s.camera.target + (look.y < -1e-3f && s.camera.target.y > 0 ? look * (s.camera.target.y / -look.y) : glm::vec3(0));
+    if (glm::length(centre - s.camera.target) > kMaxRadius) centre = s.camera.target;
+  }
+  if (r > shadowRadius || r < shadowRadius * .85f) shadowRadius = std::ceil(r * 1.02f * 4) / 4;
+  r = shadowRadius;
+  const glm::vec3 up = std::fabs(dir.y) > .99f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
+  const glm::mat4 look = glm::lookAt(glm::vec3(0), dir, up);
+  const float texel = 2 * r / float(shadowSize);
+  glm::vec3 c = glm::vec3(look * glm::vec4(centre, 1));
+  c.x = std::floor(c.x / texel) * texel;
+  c.y = std::floor(c.y / texel) * texel;
+  constexpr float kBehind = 40.f;  // casters this far towards the sun still reach the visible ground
+  // Swapped top and bottom: the picture is flipped like the camera projection, so both passes agree on winding.
+  const glm::mat4 ortho = glm::ortho(c.x - r, c.x + r, c.y + r, c.y - r, -c.z - r - kBehind, -c.z + r + 5.f);
+  fd.vp[1] = ortho * look;
+  fd.shadowMat = glm::translate(glm::mat4(1), glm::vec3(.5f, .5f, 0)) * glm::scale(glm::mat4(1), glm::vec3(.5f, .5f, 1)) * fd.vp[1];
+  fd.sunDir.w = texel;
+}
+
+void Renderer::Impl::addInstance(const Instance& in, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye) {
+  if (in.model < 0 || size_t(in.model) >= models.size() || in.dissolve >= 1 || in.tint.a <= 0 || !finite(in.transform)) return;
+  const GpuModel& g = *models[size_t(in.model)];
+  const ModelData& m = g.data;
+  const bool animated = !m.clips.empty() && (in.clipA >= 0 || in.clipB >= 0);
+  const bool ghost = in.tint.a < .999f;
+  if (animated) evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, pose);
+  const std::vector<glm::mat4>& globals = animated ? pose.globals : m.restGlobals;
+  const bool shadows = in.castShadow && !ghost && fd.sunColor.w > 0;
+  const uint64_t modelKey = uint64_t(in.model) & 0xFFF;
+
+  int lastSkin = -1;
+  uint32_t paletteRow = 0;
+  bool paletteStored = false, mirroredRig = false;
+  for (const MeshNode& mn : m.meshNodes) {
+    const Primitive& p = m.prims[size_t(mn.prim)];
+    const MaterialData& mat = m.materials[size_t(p.material)];
+    DrawItem it;
+    Box box;
+    glm::mat4 world;
+    if (mn.skin >= 0) {
+      const Skin& sk = m.skins[size_t(mn.skin)];
+      if (mn.skin != lastSkin) {
+        lastSkin = mn.skin;
+        paletteStored = false;
+        palette.resize(sk.joints.size());
+        for (size_t i = 0; i < palette.size(); ++i) palette[i] = globals[size_t(sk.joints[i])] * sk.inverseBind[i];
+        mirroredRig = !palette.empty() && glm::determinant(glm::mat3(palette[0])) < 0;
+      }
+      world = in.transform;                              // a skinned mesh ignores the transform of its own node
+      for (const auto& jb : p.jointBounds) box.add(transformed(jb.second, palette[size_t(jb.first)]));
+      it.skinned = true;
+    } else {
+      world = in.transform * globals[size_t(mn.node)];
+      box = p.bounds;
+    }
+    box = transformed(box, world);
+    const bool inView = visible(box, camPlanes, 6), inSun = shadows && visible(box, sunPlanes, 4);
+    if (!inView && !inSun) continue;
+    if (it.skinned && !paletteStored) {
+      paletteStored = true;
+      paletteRow = uint32_t(joints.size());
+      for (const auto& j : palette) { const glm::mat4 t = glm::transpose(j); joints.insert(joints.end(), {t[0], t[1], t[2]}); }
+    }
+    const bool cutOut = mat.alpha == AlphaMode::Mask || in.dissolve > 0;
+    it.model = &g;
+    it.prim = uint32_t(mn.prim);
+    it.twoSided = mat.doubleSided;
+    it.flipped = (glm::determinant(glm::mat3(world)) < 0) != (it.skinned && mirroredRig);
+    it.dynamic = g.dynamic || animated;
+    it.blend = mat.alpha == AlphaMode::Blend || ghost;
+    it.core = mat.alpha == AlphaMode::Blend && !ghost;   // its solid texels still go to the depth pass
+    it.masked = cutOut || it.core;
+    const glm::mat4 t = glm::transpose(world);
+    for (int i = 0; i < 3; ++i) it.rec.rows[i] = t[i];
+    it.rec.tint = in.tint;
+    it.rec.flashDissolve = glm::vec4(in.flash, glm::clamp(in.dissolve, 0.f, 1.f));
+    it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
+    uint32_t mask = 0;
+    if (inView) for (size_t i = 0; i < lightList.size(); ++i) {
+      const PointLight& l = lightList[i];
+      const glm::vec3 d = l.pos - glm::clamp(l.pos, box.lo, box.hi);
+      if (glm::dot(d, d) < l.radius * l.radius) mask |= 1u << i;
+    }
+    const glm::vec3 span = box.hi - box.lo;
+    const bool small = std::max(span.x, span.z) < 2.8f;   // hidden by the fog of war as a whole, so its edge never cuts through a prop
+    it.rec.misc = {paletteRow, mask, small ? 1u : 0u, it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u};  // w: 1 character, 2 leaves that sway
+    it.key = uint64_t(it.dynamic) << 63 | uint64_t(it.masked) << 62 | uint64_t(it.skinned) << 61 | uint64_t(it.twoSided) << 60 | uint64_t(it.flipped) << 59
+      | modelKey << 40 | (uint64_t(p.material) & 0xFFF) << 28 | (uint64_t(mn.prim) & 0xFFFFFFF);
+    const glm::vec3 c = (box.lo + box.hi) * .5f;
+    it.distance = glm::length(c - eye);
+    if (inView) (it.blend ? blendItems : solidItems).push_back(it);
+    if (inSun) { it.key &= ~(uint64_t(1) << 63); shadowItems.push_back(it); }  // who is a character doesn't matter for shadows
+  }
+}
+
+// Writes the instance records in draw order and merges neighbours that share a mesh.
+void Renderer::Impl::makeBatches(std::vector<DrawItem>& items, bool byKey, std::vector<Batch>& out) {
+  out.clear();
+  order.resize(items.size());
+  for (uint32_t i = 0; i < order.size(); ++i) order[i] = i;
+  if (byKey) std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return items[a].key != items[b].key ? items[a].key < items[b].key : a < b; });
+  else std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return items[a].distance != items[b].distance ? items[a].distance > items[b].distance : a < b; });
+  const DrawItem* last = nullptr;
+  for (uint32_t i : order) {
+    const DrawItem& it = items[i];
+    if (last && last->key == it.key) ++out.back().count;
+    else out.push_back({it.model, it.prim, uint32_t(recs.size()), 1, it.skinned, it.masked, it.core, it.twoSided, it.flipped, it.dynamic});
+    recs.push_back(it.rec);
+    last = &it;
+  }
+}
+
+void Renderer::Impl::buildEffects(const FrameScene& s) {
+  for (const Particle& p : s.particles) if (p.size > 0 && p.color.a > 0) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(p.vel, std::max(p.stretch, 0.f))});
+
+  for (const Decal& d : s.decals) {
+    constexpr float kMargin = .6f;  // glow, and ground that isn't exactly level
+    const float r = d.size.x + kMargin;
+    glm::vec4 b(-r, -r, r, r);
+    if (d.shape == DecalShape::Line || d.shape == DecalShape::Arrow) { const float w = d.size.y * .5f + kMargin; b = {-w, -kMargin, w, r}; }
+    decals.push_back({glm::vec4(d.pos, facing(d.angle)), glm::vec4(d.size, d.fill, 0), d.color, b, glm::uvec4(uint32_t(d.shape), 0, 0, 0)});
+  }
+
+  for (const Trail& t : s.trails) {
+    const size_t n = t.points.size();
+    if (n < 2) continue;
+    trailPoints.clear();
+    constexpr int kSteps = 4;  // smooth curves from the caller's few points
+    for (size_t i = 0; i + 1 < n; ++i) {
+      const glm::vec4 p1 = t.points[i], p2 = t.points[i + 1], p0 = i ? t.points[i - 1] : p1 * 2.f - p2, p3 = i + 2 < n ? t.points[i + 2] : p2 * 2.f - p1;
+      for (int k = 0; k < kSteps; ++k) {
+        const float u = float(k) / kSteps;
+        glm::vec4 q = .5f * (2.f * p1 + (p2 - p0) * u + (2.f * p0 - 5.f * p1 + 4.f * p2 - p3) * u * u + (3.f * p1 - p0 - 3.f * p2 + p3) * u * u * u);
+        q.w = glm::mix(p1.w, p2.w, u);
+        trailPoints.push_back(q);
+      }
+    }
+    trailPoints.push_back(t.points.back());
+    float total = 0, along = 0;
+    for (size_t i = 1; i < trailPoints.size(); ++i) total += glm::length(glm::vec3(trailPoints[i] - trailPoints[i - 1]));
+    if (!(total > 1e-4f)) continue;
+    TrailVertex prev[2];
+    glm::vec3 lastSide(0);
+    for (size_t i = 0; i < trailPoints.size(); ++i) {
+      const glm::vec3 p(trailPoints[i]), a(trailPoints[i ? i - 1 : 0]), b(trailPoints[std::min(i + 1, trailPoints.size() - 1)]);
+      if (i) along += glm::length(p - a);
+      glm::vec3 side = glm::cross(b - a, s.camera.eye - p);
+      const float l = glm::length(side);
+      side = l > 1e-6f ? side / l : lastSide;
+      if (glm::dot(side, lastSide) < 0) side = -side;
+      lastSide = side;
+      const float u = along / total, soft = glm::smoothstep(0.f, .12f, u) * glm::smoothstep(0.f, .12f, 1 - u);
+      const glm::vec4 c(glm::vec3(t.color), t.color.a * soft);
+      const TrailVertex now[2] = {{glm::vec4(p - side * trailPoints[i].w, -1), c}, {glm::vec4(p + side * trailPoints[i].w, 1), c}};
+      if (i) trailVerts.insert(trailVerts.end(), {prev[0], prev[1], now[0], now[0], prev[1], now[1]});
+      prev[0] = now[0]; prev[1] = now[1];
+    }
+  }
+
+  for (const UiRect& r : s.rects) if (r.size.x > 0 && r.size.y > 0 && r.color.a > 0) ui.push_back({glm::vec4(r.pos, r.size), r.color, glm::vec4(0), {r.radius, r.radial, float(r.icon), 0}});
+  for (const UiText& t : s.texts) addText(t);
+}
+
+void Renderer::Impl::buildScene(const FrameScene& s) {
+  recs.clear(); joints.clear(); particles.clear(); decals.clear(); trailVerts.clear(); ui.clear();
+  solidItems.clear(); blendItems.clear(); shadowItems.clear(); lightList.clear();
+
+  const Camera& cam = s.camera;
+  const glm::vec3 look = glm::normalize(glm::length(cam.target - cam.eye) > 1e-5f ? cam.target - cam.eye : glm::vec3(0, -1, 0));
+  fd.view = glm::lookAt(cam.eye, cam.eye + look, std::fabs(look.y) > .999f ? glm::vec3(0, 0, -1) : glm::vec3(0, 1, 0));
+  const float w = float(rt.size.width), h = float(rt.size.height);
+  fd.proj = glm::perspective(cam.fovY, w / h, cam.nearZ, cam.farZ);
+  fd.proj[1][1] *= -1;
+  fd.vp[0] = fd.proj * fd.view;
+  fd.invViewProj = glm::inverse(fd.vp[0]);
+  fd.eyeTime = glm::vec4(cam.eye, s.time);
+  const Environment& e = s.env;
+  fd.fog = glm::vec4(e.fogColor, std::max(e.fogDensity, 0.f));
+  fd.screen = {w, h, 1 / w, 1 / h};
+  fd.params = {e.iblIntensity, e.exposure, glm::clamp(e.vignette, 0.f, 1.f), glm::clamp(e.hurt, 0.f, 1.f)};
+  for (int i = 0; i < 9; ++i) fd.sh[i] = env.sh[i];
+  buildShadow(s);
+
+  glm::vec4 camPlanes[6], sunPlanes[6];
+  frustumPlanes(fd.vp[0], camPlanes);
+  frustumPlanes(fd.vp[1], sunPlanes);
+  for (const PointLight& l : s.lights) {
+    if (!(l.radius > 0) || !(glm::dot(l.color, glm::vec3(1)) > 0)) continue;
+    bool in = true;
+    for (int i = 0; i < 4; ++i) in = in && glm::dot(glm::vec3(camPlanes[i]), l.pos) + camPlanes[i].w > -l.radius * glm::length(glm::vec3(camPlanes[i]));
+    if (in) lightList.push_back(l);
+  }
+  if (lightList.size() > kMaxLights) {  // too many: the ones nearest to the middle of the view win
+    std::sort(lightList.begin(), lightList.end(), [&](const PointLight& a, const PointLight& b) { return glm::length(a.pos - cam.target) - a.radius < glm::length(b.pos - cam.target) - b.radius; });
+    lightList.resize(kMaxLights);
+  }
+  for (size_t i = 0; i < lightList.size(); ++i) fd.lights[i] = {glm::vec4(lightList[i].pos, lightList[i].radius), glm::vec4(lightList[i].color, 0)};
+  fd.envInfo = {float(env.cube.mips - 1), float(lightList.size()), float(shadowSize), 0};
+
+  fd.sky = glm::vec4(glm::max(e.skyTint, 0.f), glm::clamp(e.canopy, 0.f, 1.f));
+  const uint32_t occluders = uint32_t(std::min<size_t>(s.occluders.size(), kMaxOccluders));
+  fd.stage = {glm::max(e.stage, 0.f), float(occluders), 0};
+  fd.vision = {s.vision.eye, glm::clamp(s.vision.strength, 0.f, 1.f), 0};
+  for (uint32_t i = 0; i < occluders; ++i) {
+    const Occluder& o = s.occluders[i];
+    fd.occluders[i] = {{o.center, o.half.x, o.circle ? -1.f : o.half.y}, {facing(o.angle), o.height, o.sight ? 1.f : 0.f}};
+  }
+
+  for (const Instance& in : s.instances) addInstance(in, camPlanes, sunPlanes, cam.eye);
+  makeBatches(solidItems, true, solidBatches);
+  makeBatches(blendItems, false, blendBatches);
+  makeBatches(shadowItems, true, shadowBatches);
+  buildEffects(s);
+}
+}  // namespace vor

@@ -1,0 +1,50 @@
+#pragma once
+// glTF loading and animation, free of any Vulkan.
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include "renderer.h"
+namespace vor {
+std::filesystem::path pathFromUtf8(const std::string&);
+bool readFile(const std::filesystem::path&, std::vector<unsigned char>& out);
+
+struct Vertex { glm::vec3 pos; int16_t normal[4]; int16_t tangent[4]; glm::vec2 uv0, uv1; uint8_t color[4]; };
+static_assert(sizeof(Vertex) == 48);
+struct SkinVertex { uint16_t joints[4]; uint16_t weights[4]; };
+struct Box { glm::vec3 lo{1e30f}, hi{-1e30f}; void add(glm::vec3 p) { lo = glm::min(lo, p); hi = glm::max(hi, p); }
+  void add(const Box& b) { lo = glm::min(lo, b.lo); hi = glm::max(hi, b.hi); } bool valid() const { return lo.x <= hi.x; } };
+Box transformed(const Box&, const glm::mat4&);
+
+struct ImageData { int width = 0, height = 0; bool srgb = false, translucent = false; std::vector<unsigned char> rgba; };
+struct SamplerDesc { int wrapS = 10497, wrapT = 10497, mag = 9729, min = 9987; bool operator==(const SamplerDesc&) const = default; };
+struct TextureRef { int image = -1; SamplerDesc sampler; int uvSet = 0; glm::vec4 m{1, 0, 0, 1}; glm::vec2 offset{0}; };
+enum class AlphaMode { Opaque, Mask, Blend };
+struct MaterialData { glm::vec4 base{1}; glm::vec3 emissive{0}; float metallic = 1, roughness = 1, normalScale = 1, occlusion = 1, cutoff = .5f;
+  AlphaMode alpha = AlphaMode::Opaque; bool doubleSided = false, unlit = false; std::array<TextureRef, 5> tex; };
+struct Primitive { uint32_t firstIndex = 0, indexCount = 0; int32_t vertexOffset = 0; int material = 0; bool skinned = false;
+  Box bounds; std::vector<std::pair<int, Box>> jointBounds; float metresPerUnit = 1; };  // jointBounds: vertices each joint moves, in mesh space
+struct Trs { glm::vec3 t{0}; glm::quat r{1, 0, 0, 0}; glm::vec3 s{1}; };
+struct Node { int parent = -1; Trs rest; glm::mat4 matrix{1}; bool useMatrix = false; };
+struct Skin { std::vector<int> joints; std::vector<glm::mat4> inverseBind; };
+struct MeshNode { int node = 0, skin = -1, prim = 0; };                               // one primitive drawn at one node
+struct Channel { int node = 0; int path = 0; int interp = 0; std::vector<float> times; std::vector<glm::vec4> values; };  // path 0 t, 1 r, 2 s; interp 0 linear, 1 step, 2 cubic
+struct Clip { std::string name; float start = 0, duration = 0; std::vector<Channel> channels; };
+
+struct ModelData {
+  std::vector<Vertex> vertices; std::vector<SkinVertex> skinVertices; std::vector<uint32_t> indices;  // skinVertices is empty or parallel to vertices
+  std::vector<ImageData> images; std::vector<MaterialData> materials; std::vector<Primitive> prims;
+  std::vector<Node> nodes; std::vector<Skin> skins; std::vector<MeshNode> meshNodes; std::vector<Clip> clips;  // parents come before children
+  std::vector<glm::mat4> restGlobals; ModelInfo info;
+};
+// maxTexture caps the longer side of every texture.
+bool loadGltf(const std::filesystem::path&, int maxTexture, ModelData&, std::string& error);
+
+struct PoseScratch { std::vector<Trs> a, b; std::vector<glm::mat4> globals; };
+// Fills scratch.globals with model-space node matrices. Clip -1 is the bind pose.
+void evaluatePose(const ModelData&, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch&);
+}

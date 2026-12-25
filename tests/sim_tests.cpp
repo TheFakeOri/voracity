@@ -1,0 +1,750 @@
+// Self-contained tests of vor_sim. Arguments: [group] [fights per arena].
+#include "sim/collide.h"
+#include "sim/sim.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <sstream>
+using namespace vor;
+using glm::vec2;
+namespace {
+struct Test { const char *group, *name; void (*run)(); };
+std::vector<Test>& tests() { static std::vector<Test> all; return all; }
+struct Register { Register(const char* g, const char* n, void (*f)()) { tests().push_back({g, n, f}); } };
+int failures = 0;
+int seedCount = 200;  // fights per arena, second argument
+#define TEST(group, name) static void name(); static Register reg_##name(#group, #name, name); static void name()
+#define CHECK(x) do { if (!(x)) { ++failures; std::printf("  %s:%d: failed: %s\n", __FILE__, __LINE__, #x); } } while (0)
+#define NEAR(a, b, tol) do { const double va = (a), vb = (b); if (!(std::abs(va - vb) <= (tol))) { ++failures; \
+  std::printf("  %s:%d: %s = %g, expected %s = %g\n", __FILE__, __LINE__, #a, va, #b, vb); } } while (0)
+
+const float kPi = 3.14159265f;
+
+ArenaDef flat() { ArenaDef a; a.name = "flat"; a.half = {14, 10}; a.spawns = {{-5, 0}, {5, 0}}; return a; }
+Effect effect(EffectKind kind, float at = .1f) {
+  Effect e;
+  e.kind = kind, e.at = at, e.damage = 10, e.fx = "fx";
+  if (kind == EffectKind::MeleeCone) e.range = 2, e.halfAngle = .8f;
+  if (kind == EffectKind::Projectile) e.speed = 15, e.range = 8, e.radius = .2f;
+  if (kind == EffectKind::AreaBurst) e.radius = 1.5f, e.range = 6;
+  if (kind == EffectKind::Dash) e.damage = 0, e.range = 4, e.duration = .2f, e.radius = .5f, e.at = 0;
+  return e;
+}
+CharacterDef brawler() {
+  CharacterDef c;
+  c.id = c.name = "test";
+  c.abilities[Attack] = {"a", "A", "attack", "a_fx", .5f, .2f, .3f, .5f, {effect(EffectKind::MeleeCone)}};
+  c.abilities[Skill] = {"s", "S", "cast", "s_fx", 2.f, .2f, .3f, .5f, {effect(EffectKind::Projectile)}};
+  c.abilities[Dash] = {"d", "D", "dash", "d_fx", 1.f, .2f, 0.f, 1.f, {effect(EffectKind::Dash)}};
+  return c;
+}
+int count(const World& w, EventKind k, int fighter = -1) {
+  int n = 0;
+  for (const Event& e : w.events()) n += e.kind == k && (fighter < 0 || e.fighter == fighter);
+  return n;
+}
+// A fight past its countdown, with a counter of events.
+struct Rig {
+  World w;
+  Input in;
+  int hits = 0, casts = 0, wallHits = 0, deaths = 0;
+  Rig(ArenaDef a, CharacterDef c, vec2 me, Brain foe, vec2 foePos) : w(std::move(a), {std::move(c)}, 7) {
+    w.addFighter(0, 0, Brain::Human, me);
+    w.addFighter(0, 1, foe, foePos);
+    in.aim = foePos;
+    while (w.phase() == Phase::Countdown) w.step({});
+  }
+  void step(int n = 1) {
+    while (n-- > 0) {
+      w.step(in);
+      hits += count(w, EventKind::Hit), casts += count(w, EventKind::CastStart), wallHits += count(w, EventKind::WallHit), deaths += count(w, EventKind::Death);
+    }
+  }
+  void tap(int slot) { in.hold[slot] = true; step(); in.hold[slot] = false; }
+  const Fighter& me() const { return w.fighters()[0]; }
+  const Fighter& foe() const { return w.fighters()[1]; }
+};
+
+std::string slurp(const std::string& path) { std::ifstream f(path); std::stringstream s; s << f.rdbuf(); return s.str(); }
+std::string temp(const std::string& text) {
+  const std::string path = std::string(VOR_TEST_TMP) + "/vor_test_input.json";
+  std::ofstream(path) << text;
+  return path;
+}
+
+// ---- files
+TEST(load, arena_file) {
+  ArenaDef a;
+  std::string err;
+  CHECK(loadArena(VOR_TEST_DATA "/pit.json", a, err));
+  CHECK(err.empty());
+  CHECK(a.walls.size() == 3 && a.props.size() == 2 && a.lights.size() == 1 && a.spawns.size() == 2);
+  if (a.walls.size() != 3 || a.props.size() != 2 || a.lights.size() != 1) return;
+  NEAR(a.walls[0].angle, kPi / 6, 1e-5);
+  CHECK(a.walls[1].circle && a.walls[2].low && !a.walls[0].low);
+  NEAR(a.props[0].yaw, kPi / 2, 1e-5);
+  CHECK(a.props[0].scale == glm::vec3(2) && a.props[1].scale == glm::vec3(1, 2, 3));
+  CHECK(a.lights[0].flicker && a.lights[0].radius == 6.f);
+}
+TEST(load, shipped_characters) {
+  for (const char* file : {"hero", "rival"}) {
+    CharacterDef c;
+    std::string err;
+    const bool ok = loadCharacter(std::string(VOR_ASSETS) + "/characters/" + file + ".json", c, err);
+    if (!ok) std::printf("  %s\n", err.c_str());
+    CHECK(ok);
+    CHECK(c.model == std::string("models/") + file + ".glb");
+    for (const char* role : {"idle", "run", "attack", "dash", "cast", "hit", "death"})
+      CHECK(std::any_of(c.clips.begin(), c.clips.end(), [&](const auto& clip) { return clip.first == role; }));
+    CHECK(c.health >= 100 && c.health <= 300);
+    for (const AbilityDef& a : c.abilities) CHECK(a.cooldown > 0 && !a.effects.empty());
+  }
+}
+TEST(load, shipped_arenas_if_present) {
+  std::ifstream f(VOR_ASSETS "/arena/ruins.json");
+  if (!f) { std::printf("  no assets/arena/ruins.json yet, skipped\n"); return; }
+  ArenaDef a;
+  std::string err;
+  const bool ok = loadArena(VOR_ASSETS "/arena/ruins.json", a, err);
+  if (!ok) std::printf("  %s\n", err.c_str());
+  CHECK(ok);
+}
+void rejects(bool character, const std::string& text, const char* mention) {
+  const std::string path = temp(text);
+  std::string err;
+  CharacterDef c;
+  ArenaDef a;
+  c.name = a.name = "untouched";
+  CHECK(!(character ? loadCharacter(path, c, err) : loadArena(path, a, err)));
+  CHECK(c.name == "untouched" && a.name == "untouched");
+  if (err.find(path) == std::string::npos || err.find(mention) == std::string::npos) {
+    ++failures;
+    std::printf("  message \"%s\" does not mention \"%s\"\n", err.c_str(), mention);
+  }
+}
+TEST(load, bad_characters) {
+  const std::string good = slurp(VOR_TEST_DATA "/good_character.json");
+  const auto swap = [&](const std::string& from, const std::string& to, const char* mention) {
+    std::string s = good;
+    const size_t at = s.find(from);
+    CHECK(at != std::string::npos);
+    if (at != std::string::npos) rejects(true, s.replace(at, from.size(), to), mention);
+  };
+  swap("\"melee_cone\"", "\"laser\"", "abilities.attack.effects[0].kind");
+  swap("\"melee_cone\"", "7", "abilities.attack.effects[0].kind");
+  swap("\"duration\": 0.2", "\"duration\": -0.2", "abilities.dash.effects[0].duration");
+  swap("\"duration\": 0.2", "\"duration\": 0.5", "castTime");
+  swap("\"duration\": 0.2,", "", "abilities.dash.effects[0].duration");
+  swap("\"cooldown\": 5", "\"cooldown\": 0", "abilities.skill.cooldown");
+  swap("\"cooldown\": 5,", "", "abilities.skill.cooldown");
+  swap("\"skill\"", "\"skil\"", "abilities.skil");
+  swap("\"clip\": \"cast\"", "\"clip\": \"bow\"", "abilities.skill.clip");
+  swap("\"health\": 125", "\"health\": \"lots\"", "health");
+  swap("\"health\": 125", "\"health\": 1e39", "health");
+  swap("[1.0, 0.42, 0.16]", "[1.0, 0.42]", "color");
+  swap("\"slowTime\": 1.2,", "", "slow");
+  swap("\"halfAngle\": 55", "\"halfAngel\": 55", "halfAngel");
+  rejects(true, "{ \"id\": ", "JSON");
+  rejects(true, "[]", "object");
+  rejects(true, "", "JSON");
+  rejects(true, "{\"id\":\"x\",\"name\":\"x\",\"model\":\"m\"}", "abilities");
+  rejects(true, "{\"id\":\"x\",\"name\":\"x\",\"model\":\"m\",\"abilities\":{\"attack\":[]}}", "abilities.attack");
+  CharacterDef c;
+  std::string err;
+  CHECK(!loadCharacter("/nowhere/none.json", c, err));
+  CHECK(err.find("/nowhere/none.json") != std::string::npos);
+}
+TEST(load, bad_arenas) {
+  rejects(false, "{\"name\":\"a\",\"half\":[10,-1],\"spawns\":[[0,0],[1,1]]}", "half[1]");
+  rejects(false, "{\"name\":\"a\",\"half\":[10,10],\"spawns\":[[0,0]]}", "spawns");
+  rejects(false, "{\"name\":\"a\",\"half\":[10,10]}", "spawns");
+  rejects(false, "{\"name\":\"a\",\"half\":[10,10],\"spawns\":[[0,0],[12,0]]}", "spawns[1]");
+  rejects(false, "{\"name\":\"a\",\"half\":[10,10],\"walls\":[{\"center\":[0,0],\"half\":[1,1]}],\"spawns\":[[0,0],[5,0]]}", "spawns[0]");
+  rejects(false, "{\"name\":\"a\",\"half\":[10,10],\"walls\":[{\"center\":[0,0]}],\"spawns\":[[3,0],[5,0]]}", "walls[0].half");
+  rejects(false, "{\"name\":\"a\",\"half\":[10,10],\"props\":[{\"model\":3,\"pos\":[0,0,0]}],\"spawns\":[[3,0],[5,0]]}", "props[0].model");
+  rejects(false, "{\"name\":\"a\",\"half\":[10,10],\"walls\":{},\"spawns\":[[3,0],[5,0]]}", "walls");
+}
+
+// ---- geometry
+TEST(collide, angle_turns_z_towards_x) {
+  ArenaDef a = flat();
+  a.walls = {{{0, 0}, {.2f, 3}, kPi / 4, false, false}};  // long axis +Z turned 45 degrees: along (1,1)
+  vec2 n;
+  CHECK(penetration(a.walls[0], {1.8f, 1.8f}, .1f, n) > 0);
+  CHECK(penetration(a.walls[0], {-1.8f, 1.8f}, .1f, n) < 0);
+}
+TEST(collide, sweep_agrees_with_small_steps) {
+  ArenaDef a;
+  std::string err;
+  CHECK(loadArena(VOR_TEST_DATA "/pit.json", a, err));
+  uint32_t s = 99;
+  const auto rnd = [&](float lo, float hi) { s = s * 1664525u + 1013904223u; return lo + (hi - lo) * float(s >> 8) / 16777216.f; };
+  int hits = 0, wrong = 0;
+  for (int i = 0; i < 4000; ++i) {
+    const float r = rnd(.05f, .6f);
+    const vec2 p{rnd(-9, 9), rnd(-7, 7)}, q{rnd(-12, 12), rnd(-10, 10)};
+    if (overlaps(a, p, r, true)) continue;
+    const Sweep sw = sweepCircle(a, p, q, r, true);
+    float t = 1;
+    for (int k = 1; k <= 2000 && t == 1.f; ++k)
+      if (overlaps(a, p + (q - p) * (float(k) / 2000), r + 1e-4f, true) && overlaps(a, p + (q - p) * (float(k) / 2000), r - 2e-3f, true)) t = float(k) / 2000;
+    hits += sw.hit;
+    if (std::abs(sw.t - t) > .03f) ++wrong;  // grazing contacts may differ a little
+  }
+  CHECK(hits > 500);
+  CHECK(wrong <= 15);
+}
+TEST(collide, slide_never_enters_or_skips) {
+  ArenaDef a;
+  std::string err;
+  CHECK(loadArena(VOR_TEST_DATA "/pit.json", a, err));
+  a.walls.push_back({{7, 4}, {.02f, 2}, .3f, false, false});  // paper thin
+  a.walls.push_back({{-6, -4}, {2, .2f}, .5f, false, false});
+  a.walls.push_back({{-6, -4}, {2, .2f}, -.3f, false, false});  // a sharp crossing
+  uint32_t s = 5;
+  const auto rnd = [&](float lo, float hi) { s = s * 1664525u + 1013904223u; return lo + (hi - lo) * float(s >> 8) / 16777216.f; };
+  for (int i = 0; i < 20000; ++i) {
+    vec2 p{rnd(-9, 9), rnd(-7, 7)};
+    if (overlaps(a, p, .45f, true)) continue;
+    const vec2 d = dirOf(rnd(0, 6.283f)) * rnd(0, 8);
+    slide(a, p, d, .45f);
+    if (overlaps(a, p, .44f, true)) { CHECK(!"inside a wall"); return; }
+  }
+  for (float reach : {1.f, 5.f, 30.f}) {
+    ArenaDef thin = flat();
+    thin.walls = {{{0, 0}, {.01f, 12}, 0, false, false}};
+    vec2 p{-.6f, 0};
+    slide(thin, p, {reach, 0}, .45f);
+    CHECK(p.x < 0);
+  }
+}
+TEST(collide, blocked_ignores_low_walls) {
+  ArenaDef a = flat();
+  a.walls = {{{0, 0}, {.2f, 2}, 0, false, true}};
+  World low(a, {brawler()});
+  CHECK(!low.blocked({-3, 0}, {3, 0}, .2f));
+  a.walls[0].low = false;
+  World high(a, {brawler()});
+  CHECK(high.blocked({-3, 0}, {3, 0}, .2f));
+  CHECK(!high.blocked({-3, 5}, {3, 5}, .2f));
+  CHECK(high.blocked({3, 5}, {30, 5}, .2f));
+}
+
+// ---- movement
+TEST(move, quick_start_and_stop) {
+  Rig r(flat(), brawler(), {-10, 0}, Brain::Dummy, {10, 8});
+  r.in.move = {1, 0};
+  r.step(8);
+  NEAR(r.me().vel.x, 5, .01);
+  CHECK(r.me().act == Act::Run);
+  r.step(20);
+  NEAR(r.me().facing, kPi / 2, .01);
+  r.in.move = {3, 3};
+  r.step(30);
+  NEAR(glm::length(r.me().vel), 5, .01);
+  r.in.move = {0, 0};
+  r.step(8);
+  NEAR(glm::length(r.me().vel), 0, .01);
+  CHECK(r.me().act == Act::Idle);
+}
+TEST(move, slides_along_cover_and_border) {
+  ArenaDef a = flat();
+  a.walls = {{{0, 0}, {.3f, 5}, kPi / 6, false, false}, {{8, 0}, {1.5f, 1.5f}, 0, true, false}};
+  Rig r(a, brawler(), {-3, 0}, Brain::Dummy, {12, 9});
+  r.in.move = {1, 0};
+  r.step(60);
+  const float before = r.me().pos.y;
+  r.step(30);
+  CHECK(std::abs(r.me().pos.y - before) > .5f);  // carried along the slope
+  r.in.move = {.3f, 1};
+  r.step(400);
+  NEAR(r.me().pos.y, 10 - .45, .01);
+  Rig c(a, brawler(), {5, .3f}, Brain::Dummy, {-12, 9});
+  c.in.move = {1, 0};
+  c.step(180);
+  CHECK(c.me().pos.x > 9);  // round the pillar
+}
+TEST(move, cast_slows_then_recover_frees) {
+  Rig r(flat(), brawler(), {-10, 0}, Brain::Dummy, {10, 8});
+  r.in.move = {1, 0};
+  r.step(20);
+  r.tap(Attack);
+  r.step(9);
+  NEAR(r.me().vel.x, 2.5, .05);
+  r.step(12);
+  NEAR(r.me().vel.x, 5, .05);
+  CHECK(r.me().castSlot == Attack);
+}
+TEST(move, fighters_ease_apart) {
+  Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {.1f, 0});
+  float biggest = 0;
+  for (int i = 0; i < 60; ++i) {
+    const vec2 p = r.foe().pos;
+    r.step();
+    biggest = std::max(biggest, glm::distance(p, r.foe().pos));
+  }
+  CHECK(glm::distance(r.me().pos, r.foe().pos) > .88f);
+  CHECK(biggest < .15f);
+}
+
+// ---- effects
+TEST(ability, melee_cone) {
+  Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {1.8f, 0});
+  r.tap(Attack);
+  CHECK(r.hits == 0);
+  r.step(40);
+  CHECK(r.hits == 1);
+  NEAR(r.foe().health, 90, 0);
+  Rig behind(flat(), brawler(), {0, 0}, Brain::Dummy, {1.8f, 0});
+  behind.in.aim = {-3, 0};
+  behind.tap(Attack);
+  behind.step(40);
+  CHECK(behind.hits == 0);
+  ArenaDef a = flat();
+  a.walls = {{{0, 0}, {.05f, 2}, 0, false, false}};
+  Rig wall(a, brawler(), {-.6f, 0}, Brain::Dummy, {.6f, 0});
+  wall.tap(Attack);
+  wall.step(40);
+  CHECK(wall.hits == 0);
+}
+TEST(ability, projectile_and_walls) {
+  Rig r(flat(), brawler(), {-3, 0}, Brain::Dummy, {3, 0});
+  r.tap(Skill);
+  r.step(60);
+  CHECK(r.hits == 1 && r.w.projectiles().empty());
+  for (const bool low : {false, true}) {
+    ArenaDef a = flat();
+    a.walls = {{{0, 0}, {.01f, 2}, 0, false, low}};
+    CharacterDef c = brawler();
+    c.abilities[Skill].effects[0].speed = 150;
+    Rig w(a, c, {-3, 0}, Brain::Dummy, {3, 0});
+    w.tap(Skill);
+    w.step(60);
+    CHECK(w.hits == (low ? 1 : 0));
+    CHECK(w.wallHits == (low ? 0 : 1));
+    Rig near(a, c, {-.46f, 0}, Brain::Dummy, {.6f, 0});  // hugging the wall
+    near.tap(Skill);
+    near.step(60);
+    CHECK(near.hits == (low ? 1 : 0));
+  }
+  Rig far(flat(), brawler(), {-5, 0}, Brain::Dummy, {5, 0});  // out of range
+  far.tap(Skill);
+  far.step(120);
+  CHECK(far.hits == 0 && far.w.projectiles().empty());
+}
+TEST(ability, projectile_pierce_and_teams) {
+  for (const bool pierce : {false, true}) {
+    CharacterDef c = brawler();
+    c.abilities[Skill].effects[0].pierce = pierce;
+    World w(flat(), {c});
+    w.addFighter(0, 0, Brain::Human, {-3, 0});
+    const int friendId = w.addFighter(0, 0, Brain::Dummy, {-1, 0});
+    w.addFighter(0, 1, Brain::Dummy, {1, 0});
+    w.addFighter(0, 1, Brain::Dummy, {3, 0});
+    Input in;
+    in.aim = {5, 0};
+    int hits = 0;
+    for (int i = 0; i < 200; ++i) {
+      in.hold[Skill] = i == 100;
+      w.step(in);
+      hits += count(w, EventKind::Hit);
+    }
+    CHECK(hits == (pierce ? 2 : 1));
+    CHECK(w.fighters()[size_t(friendId)].health == c.health);
+    CHECK(w.fighters()[2].health == c.health - 10);
+  }
+}
+TEST(ability, area_burst) {
+  CharacterDef c = brawler();
+  c.abilities[Skill].effects = {effect(EffectKind::AreaBurst)};
+  Rig r(flat(), c, {-2, 0}, Brain::Dummy, {3, 0});
+  r.tap(Skill);
+  NEAR(r.me().castPoint.x, 3, 1e-4);
+  r.step(30);
+  CHECK(r.hits == 1);
+  Rig near(flat(), c, {-2, 0}, Brain::Dummy, {3, 0});
+  near.in.aim = {0, 0};  // lands where aimed, short of the target
+  near.tap(Skill);
+  near.step(30);
+  CHECK(near.hits == 0);
+  Rig far(flat(), c, {-9, 0}, Brain::Dummy, {3, 0});
+  far.tap(Skill);
+  NEAR(far.me().castPoint.x, -3, 1e-4);
+  c.abilities[Skill].effects[0].range = 0;
+  Rig self(flat(), c, {-2, 0}, Brain::Dummy, {-.5f, 0});
+  self.in.aim = {-9, 0};
+  self.tap(Skill);
+  self.step(30);
+  CHECK(self.hits == 1);
+  CHECK(self.foe().pos.x == -.5f);
+}
+TEST(ability, dash_length_walls_and_pass) {
+  Rig r(flat(), brawler(), {-5, 0}, Brain::Dummy, {-3, 0});
+  r.in.move = {0, 1};
+  r.tap(Dash);
+  CHECK(r.me().dashing);
+  r.in.move = {0, 0};
+  while (r.me().dashing) r.step();
+  NEAR(r.me().pos.y, 4, .02);
+  CHECK(r.hits == 0);
+  CharacterDef c = brawler();
+  Effect& e = c.abilities[Dash].effects[0];
+  e.hitOnPass = true, e.damage = 8, e.knockback = 5;
+  Rig pass(flat(), c, {-5, 0}, Brain::Dummy, {-3, 0});
+  pass.tap(Dash);
+  pass.step(40);
+  CHECK(pass.hits == 1);
+  CHECK(pass.me().pos.x > -2);  // straight through
+  ArenaDef a = flat();
+  a.walls = {{{0, 0}, {.01f, 3}, 0, false, true}};
+  e.range = 12, e.duration = .05f;
+  Rig wall(a, c, {-3, 0}, Brain::Dummy, {3, 0});
+  wall.tap(Dash);
+  wall.step(40);
+  CHECK(wall.me().pos.x < 0);
+}
+TEST(ability, stun_slow_knockback) {
+  CharacterDef c = brawler();
+  Effect& e = c.abilities[Attack].effects[0];
+  e.stun = .5f, e.slow = .4f, e.slowTime = 1, e.knockback = 9;
+  World w(flat(), {c});
+  w.addFighter(0, 0, Brain::Human, {0, 0});
+  w.addFighter(0, 1, Brain::Human, {1.5f, 0});  // mirrors the same input
+  Input in;
+  in.move = {0, 0};
+  in.aim = {5, 0};
+  while (w.phase() == Phase::Countdown) w.step(in);
+  in.hold[Attack] = true;
+  w.step(in);
+  in.hold[Attack] = false;
+  int hits = 0;
+  for (int i = 0; i < 8; ++i) w.step(in), hits += count(w, EventKind::Hit);
+  CHECK(hits == 1);
+  const Fighter& f = w.fighters()[1];
+  CHECK(f.stunned > .4f && f.castSlot == -1 && f.act == Act::Hit);
+  NEAR(f.slowAmount, .4, 1e-6);
+  in.move = {0, 1};
+  for (int i = 0; i < 25; ++i) w.step(in);
+  NEAR(glm::length(f.vel), 0, 1e-6);  // held by the stun, only pushed
+  NEAR(f.pos.x, 1.5 + 9. / 9, .1);
+  for (int i = 0; i < 15; ++i) w.step(in);
+  NEAR(f.vel.y, 3, .05);
+  for (int i = 0; i < 40; ++i) w.step(in);
+  NEAR(f.vel.y, 5, .05);
+}
+TEST(ability, invulnerable_window) {
+  Rig r(flat(), [] { CharacterDef c = brawler(); c.abilities[Dash].effects[0].invulnerable = true; return c; }(), {-5, 0}, Brain::Dummy, {8, 8});
+  r.tap(Dash);
+  CHECK(r.me().invulnerable > 0);
+  r.step(10);
+  CHECK(r.me().invulnerable > 0);
+  r.step(3);
+  CHECK(r.me().invulnerable == 0);
+  // A shot flies through somebody who is dashing.
+  for (const bool safe : {false, true}) {
+    CharacterDef shooter = brawler(), runner = brawler();
+    shooter.abilities[Attack].effects = {effect(EffectKind::Projectile, 0)};
+    shooter.abilities[Attack].effects[0].speed = 60;
+    runner.abilities[Attack] = runner.abilities[Dash];
+    runner.abilities[Attack].effects[0].invulnerable = safe;
+    runner.abilities[Attack].effects[0].range = .2f;
+    World w(flat(), {shooter, runner});
+    w.addFighter(0, 0, Brain::Human, {-2, 0});
+    w.addFighter(1, 1, Brain::Human, {2, 0});
+    Input in;
+    in.aim = {9, 0};
+    int hits = 0;
+    while (w.phase() == Phase::Countdown) w.step(in);
+    in.hold[Attack] = true;
+    w.step(in);
+    in.hold[Attack] = false;
+    for (int i = 0; i < 20; ++i, w.step(in)) hits += count(w, EventKind::Hit);
+    CHECK(hits == (safe ? 0 : 1));
+  }
+}
+
+// ---- casting feel
+TEST(cast, hold_repeats_attack_only) {
+  Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {8, 8});
+  r.in.hold[Attack] = true;
+  r.step(60 * 3 + 1);
+  CHECK(r.casts >= 6 && r.casts <= 7);
+  Rig s(flat(), brawler(), {0, 0}, Brain::Dummy, {8, 8});
+  s.in.hold[Skill] = true;
+  s.step(60 * 6);
+  CHECK(s.casts == 1);
+}
+TEST(cast, cooldown_and_buffer) {
+  Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {8, 8});
+  r.tap(Skill);
+  NEAR(r.me().cooldown[Skill], 2, 1e-5);
+  r.step(60);
+  r.tap(Skill);  // far too early, forgotten
+  r.step(70);
+  CHECK(r.casts == 1);
+  NEAR(r.me().cooldown[Skill], 0, 1e-5);
+  r.tap(Skill);
+  CHECK(r.casts == 2);
+  r.step(112);
+  r.tap(Skill);  // a touch early, remembered
+  CHECK(r.casts == 2);
+  r.step(9);
+  CHECK(r.casts == 3);
+}
+TEST(cast, dash_cancels_recover_not_windup) {
+  Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {1.8f, 0});
+  r.tap(Attack);
+  r.step(2);
+  r.in.move = {0, 1};
+  r.in.hold[Dash] = true;
+  r.step(5);
+  CHECK(r.me().castSlot == Attack);
+  CHECK(r.hits == 1 || r.me().castTime < .1f);
+  int waited = 0;
+  while (r.me().castSlot == Attack && waited < 60) r.step(), ++waited;
+  CHECK(r.me().castSlot == Dash && r.hits == 1);
+  CHECK(waited <= 6);  // the 0.3 s recover was cut
+}
+TEST(cast, events) {
+  Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {1.8f, 0});
+  r.tap(Attack);
+  bool cast = false, hit = false, fired = false;
+  for (const Event& e : r.w.events()) cast |= e.kind == EventKind::CastStart && e.fighter == 0 && e.slot == Attack && e.fx == "a_fx";
+  for (int i = 0; i < 10; ++i) {
+    r.step();
+    for (const Event& e : r.w.events()) {
+      fired |= e.kind == EventKind::EffectFired && e.fx == "fx" && e.amount == 2.f;
+      hit |= e.kind == EventKind::Hit && e.fighter == 0 && e.other == 1 && e.amount == 10.f && e.slot == Attack && e.dir.x > .9f;
+    }
+  }
+  CHECK(cast && fired && hit);
+}
+
+// ---- rounds
+TEST(round, dummy_respawns_and_never_ends_it) {
+  CharacterDef c = brawler();
+  c.abilities[Attack].effects[0].damage = 200;
+  c.abilities[Attack].effects[0].knockback = 10;
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {1.8f, 0});
+  r.tap(Attack);
+  r.step(10);
+  CHECK(r.deaths == 1 && r.foe().act == Act::Dead && r.foe().health == 0);
+  CHECK(r.w.phase() == Phase::Fighting);
+  int steps = 0, respawns = 0;
+  while (r.foe().act == Act::Dead && steps < 300) r.step(), ++steps, respawns += count(r.w, EventKind::Respawn, 1);
+  CHECK(respawns == 1);
+  NEAR(steps, 118, 4);
+  CHECK(r.foe().health == c.health && r.foe().pos == r.foe().home);
+  CHECK(r.w.score(0) == 0 && r.w.phase() == Phase::Fighting);
+}
+TEST(round, flow_and_score) {
+  CharacterDef c = brawler();
+  c.abilities[Attack].effects[0].damage = 60;
+  World w(flat(), {c});
+  w.addFighter(0, 0, Brain::Human, {0, 0});
+  w.addFighter(0, 1, Brain::Bot, {1.8f, 0});
+  CHECK(w.phase() == Phase::Countdown);
+  Input in;
+  in.move = {1, 0};
+  in.aim = {9, 0};
+  int steps = 0;
+  while (w.phase() == Phase::Countdown) {
+    w.step(in), ++steps;
+    if (w.phase() == Phase::Countdown) CHECK(w.fighters()[0].pos == vec2(0, 0));
+  }
+  CHECK(steps == 90);
+  CHECK(count(w, EventKind::RoundStart) == 1);
+  int won = 0;
+  for (steps = 0; w.phase() == Phase::Fighting && steps < 3600; ++steps) {
+    in.move = w.fighters()[1].pos - w.fighters()[0].pos;
+    in.aim = w.fighters()[1].pos;
+    in.hold[Attack] = true;
+    w.step(in);
+    for (const Event& e : w.events())
+      if (e.kind == EventKind::RoundWon) {
+        ++won;
+        CHECK(e.fighter == int(e.amount));
+      }
+  }
+  CHECK(won == 1 && w.phase() == Phase::RoundOver);
+  CHECK(w.score(0) + w.score(1) == 1);
+  for (steps = 0; w.phase() == Phase::RoundOver && steps < 1000; ++steps) w.step(in);
+  CHECK(steps == 180);
+  CHECK(w.phase() == Phase::Countdown && count(w, EventKind::Respawn) == 2 && w.projectiles().empty());
+  for (const Fighter& f : w.fighters()) CHECK(f.health == 100 && f.pos == f.home && f.act == Act::Idle && f.cooldown[Attack] == 0);
+  CHECK(w.score(0) + w.score(1) == 1);
+  w.restart();
+  w.step(in);
+  CHECK(count(w, EventKind::Respawn) == 2 && w.phase() == Phase::Countdown);
+}
+
+// ---- whole fights
+std::vector<CharacterDef> shipped() {
+  std::vector<CharacterDef> c(2);
+  std::string err;
+  CHECK(loadCharacter(VOR_ASSETS "/characters/hero.json", c[0], err));
+  CHECK(loadCharacter(VOR_ASSETS "/characters/rival.json", c[1], err));
+  return c;
+}
+ArenaDef pit() { ArenaDef a; std::string err; CHECK(loadArena(VOR_TEST_DATA "/pit.json", a, err)); return a; }
+uint64_t digest(uint32_t seed, int steps) {
+  World w(pit(), shipped(), seed);
+  w.addFighter(0, 0, Brain::Human, w.arena().spawns[0]);
+  w.addFighter(1, 1, Brain::Bot, w.arena().spawns[1]);
+  uint64_t h = 1469598103934665603ull;
+  const auto mix = [&](const void* p, size_t n) { for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const unsigned char*>(p)[i]) * 1099511628211ull; };
+  for (int i = 0; i < steps; ++i) {
+    Input in;
+    in.move = dirOf(float(i / 40));
+    in.aim = w.fighters()[1].pos;
+    in.hold[Attack] = i % 90 < 50, in.hold[Skill] = i % 200 == 0, in.hold[Dash] = i % 310 == 0;
+    w.step(in);
+    for (const Fighter& f : w.fighters()) mix(&f.pos, sizeof f.pos), mix(&f.health, sizeof f.health), mix(&f.facing, sizeof f.facing);
+    const size_t n = w.events().size();
+    mix(&n, sizeof n);
+  }
+  return h;
+}
+TEST(determinism, same_seed_same_fight) {
+  CHECK(digest(3, 6000) == digest(3, 6000));
+  CHECK(digest(3, 6000) != digest(4, 6000));
+}
+struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][3]{}, hits[2][3]{}; };
+Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
+  Tally t;
+  const auto defs = shipped();
+  for (int s = 0; s < seeds; ++s) {
+    World w(arena, defs, uint32_t(s + 1));
+    const bool swap = s & 1;  // swap the sides, so that the arena favours nobody
+    w.addFighter(defA, 0, Brain::Bot, arena.spawns[swap ? 1 : 0]);
+    w.addFighter(defB, 1, Brain::Bot, arena.spawns[swap ? 0 : 1]);
+    int steps = 0;
+    vec2 rest[2]{};
+    int still[2]{};
+    for (; steps < 60 * 90 && w.phase() != Phase::RoundOver; ++steps) {
+      w.step({});
+      for (const Event& e : w.events()) {
+        if (e.kind == EventKind::CastStart) ++t.casts[e.fighter][e.slot];
+        if (e.kind == EventKind::Hit) ++t.hits[e.fighter][e.slot];
+      }
+      for (const Fighter& f : w.fighters()) {
+        const float r = w.def(f.def).radius - .01f;
+        const bool sane = std::isfinite(f.pos.x + f.pos.y + f.vel.x + f.vel.y + f.facing + f.health + f.knock.x + f.knock.y);
+        if (!sane || overlaps(arena, f.pos, r, true)) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
+        const size_t i = size_t(f.id);
+        if (w.phase() == Phase::Fighting) still[i] = glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;
+        if (still[i] == 0) rest[i] = f.pos;
+        if (still[i] == 240) ++t.stuck;
+      }
+      for (const Projectile& p : w.projectiles())
+        if (!std::isfinite(p.pos.x + p.pos.y) || overlaps(arena, p.pos, p.radius - .01f, false)) { CHECK(!"a projectile is in a wall"); return t; }
+    }
+    if (w.phase() != Phase::RoundOver) { ++t.unfinished; continue; }
+    const double secs = steps / 60. - World::kCountdown;
+    t.time += secs, t.shortest = std::min(t.shortest, secs), t.longest = std::max(t.longest, secs);
+    if (w.score(0)) ++t.wins[0]; else if (w.score(1)) ++t.wins[1]; else ++t.draws;
+  }
+  return t;
+}
+void report(const char* name, const Tally& t, int seeds) {
+  std::printf("  %-24s first %d, second %d, draws %d, unfinished %d, stuck %d; length %.1f s (%.1f to %.1f)\n", name, t.wins[0], t.wins[1], t.draws,
+              t.unfinished, t.stuck, t.time / std::max(1, seeds - t.unfinished), t.shortest, t.longest);
+  for (int i = 0; i < 2; ++i)
+    std::printf("      %s: casts %d/%d/%d hits %d/%d/%d\n", i ? "second" : "first ", t.casts[i][0], t.casts[i][1], t.casts[i][2], t.hits[i][0], t.hits[i][1], t.hits[i][2]);
+}
+TEST(bots, hero_against_rival) {
+  const int kSeeds = seedCount;
+  std::vector<std::pair<const char*, ArenaDef>> arenas{{"pit", pit()}, {"flat", flat()}};
+  ArenaDef ruins;
+  std::string err;
+  if (loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) arenas.push_back({"ruins", ruins});
+  for (const auto& [name, arena] : arenas) {
+    const Tally t = tournament(arena, 0, 1, kSeeds);
+    report(name, t, kSeeds);
+    CHECK(t.unfinished == 0 && t.stuck == 0);
+    CHECK(t.wins[0] > kSeeds * .35 && t.wins[0] < kSeeds * .65);
+    CHECK(t.time / kSeeds > 12 && t.time / kSeeds < 28);
+  }
+}
+TEST(collide, tall_walls_block_sight) {
+  ArenaDef a = flat();
+  a.walls = {{{0, 0}, {1, 1}, 0, true, false}, {{6, 0}, {1, .3f}, .5f, false, true}, {{-6, 0}, {1, .3f}, 1.5707963f, false, false}};
+  a.walls[0].core = .5f, a.walls[1].height = .8f;
+  World w(a, shipped());
+  CHECK(!w.clearSight({0, -4}, {0, 4}));
+  CHECK(w.clearSight({.6f, -4}, {.6f, 4}));     // passes the pillar, above its plinth
+  CHECK(w.clearSight({6, -4}, {6, 4}));         // over a low wall
+  CHECK(!w.clearSight({-9, 0}, {-3, 0}));
+  CHECK(w.clearSight({-9, 1.2f}, {-3, 1.2f}));  // past the end of the turned wall
+  CHECK(w.clearSight({0, -4}, {0, -2}));
+  const int me = w.addFighter(0, 0, Brain::Human, {0, -4}), foe = w.addFighter(1, 1, Brain::Dummy, {0, 4});
+  CHECK(!w.canSee(w.fighters()[size_t(me)], w.fighters()[size_t(foe)]));
+  const int peek = w.addFighter(1, 1, Brain::Dummy, {.9f, 4});
+  CHECK(w.canSee(w.fighters()[size_t(me)], w.fighters()[size_t(peek)]));
+}
+TEST(bots, does_not_know_where_a_hidden_opponent_is) {
+  // The same fight twice, with the hidden opponent in two different places: the bot must do the same thing.
+  ArenaDef a = flat();
+  a.walls = {{{0, 0}, {.4f, 6}, 0, false, false}};
+  const auto path = [&](vec2 hidden) {
+    World w(a, shipped(), 9);
+    w.addFighter(0, 0, Brain::Bot, {-4, 0});
+    w.addFighter(1, 1, Brain::Human, {5, 0});
+    std::vector<vec2> p;
+    for (int i = 0; i < 60 * 2; ++i) {
+      Input in;
+      in.move = i > 60 ? hidden : vec2(0);
+      w.step(in);
+      p.push_back(w.fighters()[0].pos);
+      CHECK(!w.canSee(w.fighters()[0], w.fighters()[1]));
+    }
+    return p;
+  };
+  CHECK(path({0, .4f}) == path({0, -.4f}));
+}
+TEST(bots, mirrors_are_even) {
+  for (int d = 0; d < 2; ++d) {
+    const Tally t = tournament(pit(), d, d, 200);
+    report(d ? "rival mirror" : "hero mirror", t, 200);
+    CHECK(t.unfinished == 0);
+    CHECK(t.wins[0] > 70 && t.wins[0] < 130);
+  }
+}
+TEST(bots, finds_a_way_out_of_a_pocket) {
+  ArenaDef a = flat();  // a U between them, opening away from the opponent
+  a.walls = {{{0, 0}, {.3f, 3}, 0, false, true}, {{-2, 3}, {2, .3f}, 0, false, true}, {{-2, -3}, {2, .3f}, 0, false, true}};
+  World w(a, shipped(), 5);
+  w.addFighter(0, 0, Brain::Bot, {-1, 0});
+  w.addFighter(0, 1, Brain::Dummy, {8, 0});
+  bool hit = false;
+  for (int i = 0; i < 60 * 12 && !hit; ++i) w.step({}), hit = count(w, EventKind::Hit, 0) > 0;
+  CHECK(hit);
+}
+TEST(bots, busy_world_with_many_fighters) {
+  World w(pit(), shipped(), 11);
+  for (int i = 0; i < 6; ++i) w.addFighter(i % 2, i / 3, Brain::Bot, w.arena().spawns[size_t(i / 3)] + vec2(0, float(i % 3) - 1));
+  int rounds = 0;
+  for (int i = 0; i < 60 * 240; ++i) w.step({}), rounds += count(w, EventKind::RoundWon);
+  CHECK(rounds >= 2);
+  CHECK(w.addFighter(9, 0, Brain::Bot, {0, 0}) == -1);
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+  int ran = 0;
+  if (argc > 2) seedCount = std::max(1, std::atoi(argv[2]));
+  for (const Test& t : tests()) {
+    if (argc > 1 && std::strcmp(argv[1], t.group) != 0) continue;
+    const int before = failures;
+    std::printf("%s: %s\n", t.group, t.name);
+    t.run();
+    ++ran;
+    if (failures != before) std::printf("  FAILED\n");
+  }
+  std::printf("%d tests, %d failures\n", ran, failures);
+  return failures || !ran ? 1 : 0;
+}

@@ -1,0 +1,167 @@
+#include "impl.h"
+#include "spv/ao_blur_frag.h"
+#include "spv/ao_frag.h"
+#include "spv/bloom_down_frag.h"
+#include "spv/bloom_up_frag.h"
+#include "spv/composite_frag.h"
+#include "spv/decal_frag.h"
+#include "spv/decal_vert.h"
+#include "spv/depth_frag.h"
+#include "spv/depth_resolve_frag.h"
+#include "spv/forward_frag.h"
+#include "spv/fullscreen_vert.h"
+#include "spv/ibl_brdf_frag.h"
+#include "spv/ibl_prefilter_frag.h"
+#include "spv/mesh_skinned_vert.h"
+#include "spv/mesh_vert.h"
+#include "spv/particle_frag.h"
+#include "spv/particle_vert.h"
+#include "spv/present_frag.h"
+#include "spv/resolve_frag.h"
+#include "spv/sky_frag.h"
+#include "spv/trail_frag.h"
+#include "spv/trail_vert.h"
+#include "spv/ui_frag.h"
+#include "spv/ui_vert.h"
+
+namespace vor {
+namespace {
+struct Code { const uint32_t* words = nullptr; size_t bytes = 0; };
+template <size_t N> Code code(const uint32_t (&w)[N]) { return {w, N * 4}; }
+enum class Blend { Off, Premultiplied, Add };
+struct Desc {
+  Code vs, fs; VkPipelineLayout layout{}; VkFormat color = VK_FORMAT_UNDEFINED; bool depth = false, depthWrite = false; VkCompareOp compare = VK_COMPARE_OP_LESS_OR_EQUAL;
+  VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; int32_t specSamples = 1; Blend blend = Blend::Off; int mesh = 0;  // 1 static, 2 skinned
+  bool strip = false, bias = false, clamp = false;
+};
+VkPipeline build(Gpu& gpu, const Desc& d) {
+  VkShaderModule vs = gpu.module(d.vs.words, d.vs.bytes), fs = d.fs.words ? gpu.module(d.fs.words, d.fs.bytes) : VK_NULL_HANDLE;
+  const VkSpecializationMapEntry entry{0, 0, 4};
+  const VkSpecializationInfo spec{1, &entry, 4, &d.specSamples};
+  VkPipelineShaderStageCreateInfo stages[2]{};
+  stages[0].sType = stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+  stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT; stages[0].module = vs; stages[0].pName = "main";
+  stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT; stages[1].module = fs; stages[1].pName = "main"; stages[1].pSpecializationInfo = &spec;
+  const VkVertexInputBindingDescription binds[] = {{0, sizeof(Vertex), VK_VERTEX_INPUT_RATE_VERTEX}, {1, sizeof(SkinVertex), VK_VERTEX_INPUT_RATE_VERTEX}};
+  const VkVertexInputAttributeDescription attrs[] = {
+    {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex, pos)}, {1, 0, VK_FORMAT_R16G16B16A16_SNORM, offsetof(Vertex, normal)}, {2, 0, VK_FORMAT_R16G16B16A16_SNORM, offsetof(Vertex, tangent)},
+    {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Vertex, uv0)}, {4, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(Vertex, color)},
+    {5, 1, VK_FORMAT_R16G16B16A16_UINT, offsetof(SkinVertex, joints)}, {6, 1, VK_FORMAT_R16G16B16A16_UNORM, offsetof(SkinVertex, weights)}};
+  VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+  if (d.mesh) { vi.vertexBindingDescriptionCount = uint32_t(d.mesh); vi.pVertexBindingDescriptions = binds; vi.vertexAttributeDescriptionCount = d.mesh == 2 ? 7 : 5; vi.pVertexAttributeDescriptions = attrs; }
+  VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+  ia.topology = d.strip ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+  VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+  vp.viewportCount = vp.scissorCount = 1;
+  VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+  rs.polygonMode = VK_POLYGON_MODE_FILL; rs.lineWidth = 1; rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+  rs.depthClampEnable = d.clamp && gpu.depthClamp;
+  if (d.bias) { rs.depthBiasEnable = VK_TRUE; rs.depthBiasConstantFactor = 1.5f; rs.depthBiasSlopeFactor = 2.f; }
+  VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+  ms.rasterizationSamples = d.samples;
+  VkPipelineDepthStencilStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+  ds.depthTestEnable = d.depth; ds.depthWriteEnable = d.depthWrite; ds.depthCompareOp = d.compare;
+  VkPipelineColorBlendAttachmentState ba{};
+  ba.colorWriteMask = 0xF;
+  if (d.blend != Blend::Off) {
+    ba.blendEnable = VK_TRUE; ba.srcColorBlendFactor = ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE; ba.colorBlendOp = ba.alphaBlendOp = VK_BLEND_OP_ADD;
+    ba.dstColorBlendFactor = ba.dstAlphaBlendFactor = d.blend == Blend::Add ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+  }
+  VkPipelineColorBlendStateCreateInfo cb{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+  cb.attachmentCount = d.color ? 1 : 0; cb.pAttachments = &ba;
+  const VkDynamicState dyn[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_FRONT_FACE};
+  VkPipelineDynamicStateCreateInfo dy{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
+  dy.dynamicStateCount = d.mesh ? 4 : 2; dy.pDynamicStates = dyn;
+  VkPipelineRenderingCreateInfo ri{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
+  ri.colorAttachmentCount = d.color ? 1 : 0; ri.pColorAttachmentFormats = &d.color;
+  if (d.depth || d.depthWrite || d.mesh || d.samples != VK_SAMPLE_COUNT_1_BIT) ri.depthAttachmentFormat = kDepth;
+  VkGraphicsPipelineCreateInfo ci{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri};
+  ci.stageCount = fs ? 2 : 1; ci.pStages = stages; ci.pVertexInputState = &vi; ci.pInputAssemblyState = &ia; ci.pViewportState = &vp; ci.pRasterizationState = &rs;
+  ci.pMultisampleState = &ms; ci.pDepthStencilState = &ds; ci.pColorBlendState = &cb; ci.pDynamicState = &dy; ci.layout = d.layout;
+  VkPipeline p = VK_NULL_HANDLE;
+  if (!vs || (d.fs.words && !fs) || vkCreateGraphicsPipelines(gpu.device, VK_NULL_HANDLE, 1, &ci, nullptr, &p) != VK_SUCCESS) p = VK_NULL_HANDLE;
+  if (vs) vkDestroyShaderModule(gpu.device, vs, nullptr);
+  if (fs) vkDestroyShaderModule(gpu.device, fs, nullptr);
+  return p;
+}
+}  // namespace
+
+bool Renderer::Impl::createLayouts() {
+  const auto layout = [&](const std::vector<VkDescriptorType>& types, VkDescriptorSetLayout& out) {
+    std::vector<VkDescriptorSetLayoutBinding> b;
+    for (uint32_t i = 0; i < types.size(); ++i) b.push_back({i, types[i], 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr});
+    VkDescriptorSetLayoutCreateInfo ci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    ci.bindingCount = uint32_t(b.size()); ci.pBindings = b.data();
+    return vkCreateDescriptorSetLayout(gpu.device, &ci, nullptr, &out) == VK_SUCCESS;
+  };
+  constexpr auto U = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, S = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, T = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
+  const VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
+  const auto pipeLayout = [&](VkDescriptorSetLayout second, VkPipelineLayout& out) {
+    const VkDescriptorSetLayout sets[] = {frameLayout, second};
+    VkPipelineLayoutCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    ci.setLayoutCount = 2; ci.pSetLayouts = sets; ci.pushConstantRangeCount = 1; ci.pPushConstantRanges = &range;
+    return vkCreatePipelineLayout(gpu.device, &ci, nullptr, &out) == VK_SUCCESS;
+  };
+  return pipeLayout(materialLayout, meshLayout) && pipeLayout(postSetLayout, postLayout);
+}
+
+bool Renderer::Impl::createPipelines() {
+  bool ok = true;
+  const auto make = [&](VkPipeline& out, const Desc& d) { out = build(gpu, d); ok = ok && out; };
+  for (int s = 0; s < 2; ++s) {
+    Desc d;
+    d.vs = s ? code(spv_mesh_skinned_vert) : code(spv_mesh_vert); d.layout = meshLayout; d.mesh = s + 1; d.depth = d.depthWrite = true;
+    Desc sh = d; sh.bias = sh.clamp = true;
+    make(pipes.shadow[s], sh);
+    sh.fs = code(spv_depth_frag);
+    make(pipes.shadowMasked[s], sh);
+    d.samples = samples; d.specSamples = int32_t(samples);
+    make(pipes.depth[s], d);
+    d.fs = code(spv_depth_frag);
+    make(pipes.depthMasked[s], d);
+    d.fs = code(spv_forward_frag); d.color = kHdr; d.depthWrite = false;
+    make(pipes.solid[s], d);
+    d.compare = VK_COMPARE_OP_EQUAL;
+    make(pipes.equal[s], d);
+    d.compare = VK_COMPARE_OP_LESS_OR_EQUAL; d.blend = Blend::Premultiplied;
+    make(pipes.blend[s], d);
+  }
+  Desc full;
+  full.vs = code(spv_fullscreen_vert); full.layout = postLayout;
+  const auto post = [&](VkPipeline& out, Code fs, VkFormat format, Blend blend = Blend::Off) { Desc d = full; d.fs = fs; d.color = format; d.blend = blend; make(out, d); };
+  post(pipes.ao, code(spv_ao_frag), kAo);
+  post(pipes.aoBlur, code(spv_ao_blur_frag), kAo);
+  post(pipes.bloomDown, code(spv_bloom_down_frag), kHdr);
+  post(pipes.bloomUp, code(spv_bloom_up_frag), kHdr, Blend::Add);
+  post(pipes.composite, code(spv_composite_frag), kLdr);
+  post(pipes.prefilter, code(spv_ibl_prefilter_frag), kHdr);
+  post(pipes.brdf, code(spv_ibl_brdf_frag), VK_FORMAT_R16G16_SFLOAT);
+  if (samples != VK_SAMPLE_COUNT_1_BIT) { Desc d = full; d.fs = code(spv_resolve_frag); d.color = kHdr; d.specSamples = int32_t(samples); make(pipes.resolve, d);
+    d = full; d.fs = code(spv_depth_resolve_frag); d.depth = d.depthWrite = true; d.compare = VK_COMPARE_OP_ALWAYS; make(pipes.depthResolve, d); }
+  { Desc d = full; d.fs = code(spv_sky_frag); d.color = kHdr; d.samples = samples; d.depth = true; make(pipes.sky, d); }
+  Desc fx;
+  fx.layout = postLayout; fx.strip = true; fx.color = kHdr;
+  { Desc d = fx; d.vs = code(spv_decal_vert); d.fs = code(spv_decal_frag); d.samples = samples; d.blend = Blend::Premultiplied; d.depth = true; d.compare = VK_COMPARE_OP_ALWAYS; make(pipes.decal, d); }
+  { Desc d = fx; d.vs = code(spv_particle_vert); d.fs = code(spv_particle_frag); d.blend = Blend::Add; make(pipes.particle, d); }
+  { Desc d = fx; d.vs = code(spv_trail_vert); d.fs = code(spv_trail_frag); d.blend = Blend::Add; d.strip = false; make(pipes.trail, d); }
+  { Desc d = fx; d.vs = code(spv_ui_vert); d.fs = code(spv_ui_frag); d.color = kLdr; d.blend = Blend::Premultiplied; make(pipes.ui, d); }
+  return ok;
+}
+
+bool Renderer::Impl::createPresentPipeline() {  // depends on the window's format, which can change with the monitor
+  if (pipes.present && presentFormat == gpu.swapFormat.format) return true;
+  if (pipes.present) { vkDeviceWaitIdle(gpu.device); vkDestroyPipeline(gpu.device, pipes.present, nullptr); }
+  Desc d;
+  d.vs = code(spv_fullscreen_vert); d.fs = code(spv_present_frag); d.layout = postLayout; d.color = presentFormat = gpu.swapFormat.format;
+  return (pipes.present = build(gpu, d)) != VK_NULL_HANDLE;
+}
+
+void Renderer::Impl::destroyPipelines() {
+  for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.blend}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
+  for (VkPipeline p : {pipes.sky, pipes.decal, pipes.ao, pipes.aoBlur, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.ui, pipes.prefilter, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
+  pipes = {};
+  for (VkPipelineLayout l : {meshLayout, postLayout}) vkDestroyPipelineLayout(gpu.device, l, nullptr);
+  for (VkDescriptorSetLayout l : {frameLayout, materialLayout, postSetLayout}) vkDestroyDescriptorSetLayout(gpu.device, l, nullptr);
+}
+}  // namespace vor

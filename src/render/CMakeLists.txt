@@ -1,0 +1,14 @@
+find_package(Threads REQUIRED)
+add_library(vor_render STATIC renderer.cpp gpu.cpp pipelines.cpp models.cpp scene.cpp gltf.cpp environment.cpp text.cpp vendor.cpp renderer.h)
+target_include_directories(vor_render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(vor_render PUBLIC GLFW_INCLUDE_NONE PRIVATE VK_NO_PROTOTYPES)
+target_link_libraries(vor_render PUBLIC vor_deps glfw PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+if(NOT MSVC)
+  target_compile_options(vor_render PRIVATE -Wno-missing-field-initializers)  # the usual way to zero Vulkan structs
+endif()
+
+# Developer tools, built only when asked for by name.
+add_executable(render_probe EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/render_probe.cpp)
+target_link_libraries(render_probe PRIVATE vor_render)
+add_executable(bake_font EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/bake_font.cpp)
+target_link_libraries(bake_font PRIVATE vor_deps)

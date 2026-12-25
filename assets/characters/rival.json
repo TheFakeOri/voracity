@@ -1,0 +1,37 @@
+{
+  "id": "holgrun",
+  "name": "Holgrun",
+  "model": "models/rival.glb",
+  "health": 208,
+  "speed": 5.1,
+  "radius": 0.5,
+  "color": [1.0, 0.5, 0.2],
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "attack", "dash": "dash", "cast": "cast", "hit": "hit", "death": "death",
+    "attack.strike": "0.32", "cast.strike": "0.6"
+  },
+  "abilities": {
+    "attack": {
+      "id": "cleave", "name": "Cleave", "clip": "attack", "fx": "heavy_windup",
+      "cooldown": 0.9, "castTime": 0.26, "recover": 0.24, "moveScale": 0.55,
+      "effects": [
+        { "kind": "melee_cone", "at": 0.2, "damage": 13, "knockback": 4, "range": 2.4, "halfAngle": 62, "fx": "heavy_cleave" }
+      ]
+    },
+    "skill": {
+      "id": "fault_line", "name": "Fault Line", "clip": "cast", "fx": "quake_windup",
+      "cooldown": 6, "castTime": 0.46, "recover": 0.22, "moveScale": 0.2,
+      "effects": [
+        { "kind": "area_burst", "at": 0.4, "damage": 7, "knockback": 3, "range": 1.3, "radius": 1.4, "fx": "quake_slam" },
+        { "kind": "projectile", "at": 0.42, "damage": 14, "knockback": 3, "stun": 0.35, "speed": 13, "range": 7.5, "radius": 0.45, "pierce": true, "fx": "quake_wave" }
+      ]
+    },
+    "dash": {
+      "id": "iron_charge", "name": "Iron Charge", "clip": "dash", "fx": "charge_start",
+      "cooldown": 4.5, "castTime": 0.26, "recover": 0.1, "moveScale": 1,
+      "effects": [
+        { "kind": "dash", "at": 0, "damage": 8, "knockback": 6, "stun": 0.2, "range": 4, "duration": 0.26, "radius": 0.7, "hitOnPass": true, "fx": "heavy_charge" }
+      ]
+    }
+  }
+}

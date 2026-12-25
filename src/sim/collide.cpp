@@ -1,0 +1,189 @@
+#include "collide.h"
+#include <algorithm>
+#include <cmath>
+namespace vor {
+namespace {
+constexpr float kSkin = 1e-3f;
+glm::vec2 axisX(float a) { return {std::cos(a), -std::sin(a)}; }
+
+bool rayCircle(glm::vec2 a, glm::vec2 d, glm::vec2 c, float r, float& t) {
+  const glm::vec2 m = a - c;
+  const float dd = glm::dot(d, d), b = glm::dot(m, d), k = glm::dot(m, m) - r * r;
+  if (dd < 1e-12f || b >= 0) return false;
+  const float disc = b * b - dd * k;
+  if (disc < 0) return false;
+  t = std::max(0.f, (-b - std::sqrt(disc)) / dd);
+  return t <= 1;
+}
+bool rayBox(glm::vec2 a, glm::vec2 d, glm::vec2 h, float& t) {
+  float lo = 0, hi = 1;
+  for (int i = 0; i < 2; ++i) {
+    if (std::abs(d[i]) < 1e-9f) {
+      if (std::abs(a[i]) >= h[i]) return false;
+      continue;
+    }
+    float t0 = (-h[i] - a[i]) / d[i], t1 = (h[i] - a[i]) / d[i];
+    if (t0 > t1) std::swap(t0, t1);
+    lo = std::max(lo, t0);
+    hi = std::min(hi, t1);
+    if (lo > hi) return false;
+  }
+  t = lo;
+  return true;
+}
+bool sweepWall(const Wall& w, glm::vec2 a, glm::vec2 b, float r, float& t, glm::vec2& normal) {
+  const glm::vec2 d = b - a;
+  if (penetration(w, a, r, normal) > 0) {
+    t = 0;
+    return glm::dot(d, normal) < 0;
+  }
+  bool hit = false;
+  float best = 2, s = 0;
+  if (w.circle) {
+    if (rayCircle(a, d, w.center, w.half.x + r, s)) hit = true, best = s;
+  } else {
+    // A box grown by r with round corners: two boxes and four circles.
+    const glm::vec2 x = axisX(w.angle), z = dirOf(w.angle), rel = a - w.center;
+    const glm::vec2 la{glm::dot(rel, x), glm::dot(rel, z)}, ld{glm::dot(d, x), glm::dot(d, z)};
+    if (rayBox(la, ld, w.half + glm::vec2{r, 0}, s) && s < best) hit = true, best = s;
+    if (rayBox(la, ld, w.half + glm::vec2{0, r}, s) && s < best) hit = true, best = s;
+    for (int i = 0; i < 4 && r > 0; ++i) {
+      const glm::vec2 c{(i & 1) ? w.half.x : -w.half.x, (i & 2) ? w.half.y : -w.half.y};
+      if (rayCircle(la, ld, c, r, s) && s < best) hit = true, best = s;
+    }
+  }
+  if (!hit) return false;
+  t = best;
+  penetration(w, a + d * best, r, normal);
+  return true;
+}
+glm::vec2 clampToBorder(const ArenaDef& arena, glm::vec2 p, float r) {
+  const glm::vec2 lim = glm::max(arena.half - glm::vec2(r), glm::vec2(0));
+  return glm::clamp(p, -lim, lim);
+}
+}  // namespace
+
+bool cutsSight(const Wall& w, glm::vec2 a, glm::vec2 b) {
+  if (!w.tall()) return false;
+  const glm::vec2 h = w.half * w.core, d = b - a;
+  if (w.circle) {
+    if (glm::distance(a, w.center) <= h.x || glm::distance(b, w.center) <= h.x) return false;
+    const float dd = glm::dot(d, d), t = dd > 1e-12f ? glm::clamp(glm::dot(w.center - a, d) / dd, 0.f, 1.f) : 0.f;
+    return glm::distance(a + d * t, w.center) < h.x;
+  }
+  const glm::vec2 x = axisX(w.angle), z = dirOf(w.angle);
+  const auto local = [&](glm::vec2 p) { return glm::vec2(glm::dot(p - w.center, x), glm::dot(p - w.center, z)); };
+  const auto inside = [&](glm::vec2 p) { return std::abs(p.x) <= h.x && std::abs(p.y) <= h.y; };
+  const glm::vec2 la = local(a), lb = local(b);
+  float t = 0;
+  return !inside(la) && !inside(lb) && rayBox(la, lb - la, h, t);
+}
+
+float penetration(const Wall& w, glm::vec2 p, float r, glm::vec2& normal) {
+  const glm::vec2 rel = p - w.center;
+  if (w.circle) {
+    normal = norm(rel, {0, 1});
+    return w.half.x + r - glm::length(rel);
+  }
+  const glm::vec2 x = axisX(w.angle), z = dirOf(w.angle);
+  const glm::vec2 l{glm::dot(rel, x), glm::dot(rel, z)}, q = glm::clamp(l, -w.half, w.half), diff = l - q;
+  const float len = glm::length(diff);
+  if (len > 1e-6f) {
+    normal = (x * diff.x + z * diff.y) / len;
+    return r - len;
+  }
+  const glm::vec2 gap = w.half - glm::abs(l);
+  if (gap.x < gap.y) {
+    normal = l.x < 0 ? -x : x;
+    return r + gap.x;
+  }
+  normal = l.y < 0 ? -z : z;
+  return r + gap.y;
+}
+
+bool overlaps(const ArenaDef& arena, glm::vec2 p, float r, bool includeLow) {
+  if (p != clampToBorder(arena, p, r)) return true;
+  glm::vec2 n;
+  for (const Wall& w : arena.walls)
+    if ((includeLow || !w.low) && penetration(w, p, r, n) > 0) return true;
+  return false;
+}
+
+Sweep sweepCircle(const ArenaDef& arena, glm::vec2 a, glm::vec2 b, float r, bool includeLow) {
+  Sweep out;
+  const glm::vec2 d = b - a, lim = glm::max(arena.half - glm::vec2(r), glm::vec2(0));
+  for (int i = 0; i < 2; ++i) {
+    if (std::abs(b[i]) <= lim[i] || d[i] * b[i] <= 0) continue;
+    const float t = std::clamp((std::copysign(lim[i], b[i]) - a[i]) / d[i], 0.f, 1.f);
+    if (!out.hit || t < out.t) {
+      out.hit = true, out.t = t, out.normal = {0, 0};
+      out.normal[i] = b[i] > 0 ? -1.f : 1.f;
+    }
+  }
+  float t = 0;
+  glm::vec2 n;
+  for (const Wall& w : arena.walls)
+    if ((includeLow || !w.low) && sweepWall(w, a, b, r, t, n) && (!out.hit || t < out.t)) out = {true, t, n};
+  return out;
+}
+
+void slide(const ArenaDef& arena, glm::vec2& p, glm::vec2 delta, float r, glm::vec2* velA, glm::vec2* velB) {
+  // Short steps, never longer than a fraction of the radius, so that nothing is skipped however thin.
+  const float len = glm::length(delta);
+  if (!(len > 0) || !std::isfinite(len)) return;
+  const int steps = std::clamp(int(std::ceil(len / (r * .4f))), 1, 256);
+  const auto stop = [&](glm::vec2 n) {
+    for (glm::vec2* v : {velA, velB})
+      if (v) *v -= n * std::min(0.f, glm::dot(*v, n));
+  };
+  for (int i = 0; i < steps; ++i) {
+    const glm::vec2 before = p;
+    p += delta / float(steps);
+    bool clear = false;
+    for (int pass = 0; pass < 6 && !clear; ++pass) {
+      clear = true;
+      const glm::vec2 inside = clampToBorder(arena, p, r);
+      for (int k = 0; k < 2; ++k)
+        if (inside[k] != p[k]) {
+          glm::vec2 n{0};
+          n[k] = p[k] > 0 ? -1.f : 1.f;
+          stop(n);
+        }
+      p = inside;
+      for (const Wall& w : arena.walls) {
+        glm::vec2 n;
+        const float depth = penetration(w, p, r, n);
+        if (depth <= 0) continue;
+        p += n * (depth + 1e-5f);
+        stop(n);
+        if (depth > kSkin) clear = false;
+      }
+      p = clampToBorder(arena, p, r);
+    }
+    if (!clear && overlaps(arena, p, r - 2 * kSkin, true)) {  // wedged in a tight corner: stay put
+      p = before;
+      return;
+    }
+  }
+}
+
+glm::vec2 freeSpot(const ArenaDef& arena, glm::vec2 p, float r) {
+  p = clampToBorder(arena, p, r);
+  if (!overlaps(arena, p, r, true)) return p;
+  for (float ring = .1f; ring < arena.half.x + arena.half.y; ring += .1f)
+    for (int i = 0; i < 24; ++i) {
+      const glm::vec2 q = p + dirOf(float(i) * 6.2831853f / 24.f) * ring;
+      if (!overlaps(arena, q, r, true)) return q;
+    }
+  return p;
+}
+
+bool sweepHits(glm::vec2 a, glm::vec2 b, float r, glm::vec2 target, float targetRadius, float& t) {
+  const float reach = r + targetRadius;
+  if (glm::dot(a - target, a - target) <= reach * reach) {
+    t = 0;
+    return true;
+  }
+  return rayCircle(a, b - a, target, reach, t);
+}
+}  // namespace vor

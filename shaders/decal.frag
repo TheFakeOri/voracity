@@ -1,0 +1,98 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+// Telegraphs painted onto whatever ground the depth buffer holds near y = 0. Characters are drawn after this pass and cover it.
+struct D { vec4 posDir; vec4 size; vec4 color; vec4 bounds; uvec4 shape; };
+layout(set = 0, binding = 9, std430) readonly buffer Decals { D decals[]; };
+layout(location = 0) flat in uint vId;
+layout(location = 0) out vec4 oColor;
+const float TOP = 0.22;
+vec3 planeHit(vec2 uv) {
+  vec3 d = worldFromDepth(uv, 1.0) - F.eyeTime.xyz;
+  return F.eyeTime.xyz + d * (-F.eyeTime.y / min(d.y, -1e-4));
+}
+float sdBox(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, vec2(0))) + min(max(d.x, d.y), 0.0); }
+float sdTri(vec2 p, vec2 a, vec2 b, vec2 c) {
+  vec2 e0 = b - a, e1 = c - b, e2 = a - c, v0 = p - a, v1 = p - b, v2 = p - c;
+  vec2 q0 = v0 - e0 * saturate(dot(v0, e0) / dot(e0, e0)), q1 = v1 - e1 * saturate(dot(v1, e1) / dot(e1, e1)), q2 = v2 - e2 * saturate(dot(v2, e2) / dot(e2, e2));
+  float s = sign(e0.x * e2.y - e0.y * e2.x);
+  vec2 d = min(min(vec2(dot(q0, q0), s * (v0.x * e0.y - v0.y * e0.x)), vec2(dot(q1, q1), s * (v1.x * e1.y - v1.y * e1.x))), vec2(dot(q2, q2), s * (v2.x * e2.y - v2.y * e2.x)));
+  return -sqrt(d.x) * sign(d.y);
+}
+void main() {
+  D d = decals[vId];
+  vec2 uv = gl_FragCoord.xy * F.screen.zw;
+  float z = textureLod(uDepth, uv, 0.0).r;
+  vec3 flatP = planeHit(uv);
+  vec3 p = z >= 1.0 ? flatP : worldFromDepth(uv, z);
+  if (p.y > TOP) {
+    // A silhouette pixel may still show ground in some of its samples; those are kept, the object overdraws or hides the rest.
+    float far = z;
+    far = max(far, textureLod(uDepth, uv + vec2(F.screen.z, 0), 0.0).r);
+    far = max(far, textureLod(uDepth, uv - vec2(F.screen.z, 0), 0.0).r);
+    far = max(far, textureLod(uDepth, uv + vec2(0, F.screen.w), 0.0).r);
+    far = max(far, textureLod(uDepth, uv - vec2(0, F.screen.w), 0.0).r);
+    p = worldFromDepth(uv, far);
+    if (p.y > TOP) discard;
+  }
+  if (p.y < -0.6) discard;
+  float height = 1.0 - smoothstep(TOP * 0.6, TOP, p.y);
+  vec2 rel = p.xz - d.posDir.xy, fwd = d.posDir.zw;
+  vec2 l = vec2(dot(rel, vec2(fwd.y, -fwd.x)), dot(rel, fwd));
+  // Derivatives come from the flat plane: the depth buffer jumps at silhouettes.
+  float aa = max(length(fwidth(flatP.xz)) * 0.7, 1e-4);
+  float r = length(l), sd, sweep, edgeW = 0.055, fillSoft;
+  uint shape = d.shape.x;
+  float fill = saturate(d.size.z);
+  if (shape == SHAPE_RING) {
+    float th = max(d.size.y, 0.02);
+    sd = abs(r - (d.size.x - th * 0.5)) - th * 0.5;
+    float ang = atan(l.x, l.y) / (2.0 * PI);                       // clockwise from the facing direction
+    float turn = fract(ang + 1.0);
+    float cut = fill >= 1.0 ? 1.0 : fill <= 0.0 ? 0.0 : saturate((fill - turn) * 2.0 * PI * r / aa + 0.5);
+    float body = saturate(0.5 - sd / aa);
+    float glow = exp(-max(sd, 0.0) * 9.0) * 0.16;
+    float hot = exp(-pow(abs(r - (d.size.x - th * 0.5)) / (th * 0.35), 2.0));
+    float a = (body * mix(0.22, 1.0, cut) + glow * mix(0.3, 1.0, cut)) * d.color.a * height;
+    oColor = vec4(d.color.rgb * a * (1.0 + 0.7 * hot * cut), a * 0.55);
+    return;
+  } else if (shape == SHAPE_DISC) {
+    sd = r - d.size.x;
+    sweep = r / max(d.size.x, 1e-3);
+    fillSoft = r / max(d.size.x, 1e-3);
+  } else if (shape == SHAPE_CONE) {
+    float h = clamp(d.size.y, 0.01, PI);
+    vec2 q = vec2(abs(l.x), l.y);
+    vec2 sc = vec2(sin(h), cos(h));
+    float side = length(q - sc * clamp(dot(q, sc), 0.0, d.size.x));
+    float inside = sc.y * q.x - sc.x * q.y;                        // < 0 within the wedge
+    if (h >= PI - 0.01) sd = r - d.size.x;
+    else sd = max(r - d.size.x, side * (h <= PI * 0.5 || q.y < 0.0 ? sign(inside) : -1.0));
+    sweep = r / max(d.size.x, 1e-3);
+    fillSoft = sweep;
+  } else if (shape == SHAPE_LINE) {
+    vec2 b = vec2(d.size.y, d.size.x) * 0.5;
+    float rc = min(b.x, b.y) * 0.25;
+    sd = sdBox(l - vec2(0.0, b.y), b - rc) - rc;
+    sweep = l.y / max(d.size.x, 1e-3);
+    fillSoft = saturate(l.y / max(d.size.x, 1e-3));
+  } else {
+    float L = d.size.x, W = d.size.y, head = min(W * 1.1, L * 0.6);
+    float shaft = sdBox(l - vec2(0.0, (L - head) * 0.5), vec2(W * 0.24, (L - head) * 0.5 + 0.01));
+    float tip = sdTri(l, vec2(-W * 0.5, L - head), vec2(W * 0.5, L - head), vec2(0.0, L));
+    sd = min(shaft, tip);
+    sweep = l.y / max(L, 1e-3);
+    fillSoft = saturate(l.y / max(L, 1e-3));
+  }
+  float body = saturate(0.5 - sd / aa);
+  float edge = saturate(0.5 + (sd + edgeW) / aa) * body;
+  float inner = exp(-max(-sd, 0.0) * 5.0);                          // light bleeding in from the edge
+  float outer = exp(-max(sd, 0.0) * 9.0) * (1.0 - body) * 0.3;
+  float extent = shape == SHAPE_CONE || shape == SHAPE_DISC || shape == SHAPE_LINE || shape == SHAPE_ARROW ? d.size.x : 1.0;
+  float swept = fill >= 1.0 ? 1.0 : fill <= 0.0 ? 0.0 : saturate((fill - sweep) * extent / aa + 0.5);
+  float front = fill > 0.0 && fill < 1.0 ? exp(-abs(fill - sweep) * extent * 14.0) : 0.0;
+  float a = body * (0.10 + 0.14 * inner + swept * (0.20 + 0.20 * fillSoft)) + edge * 0.62 + outer + body * front * 0.4;
+  a = saturate(a) * d.color.a * height;
+  vec3 c = d.color.rgb * (1.0 + 0.9 * edge + 0.5 * front * body);
+  oColor = vec4(c * a, a * 0.7);
+}

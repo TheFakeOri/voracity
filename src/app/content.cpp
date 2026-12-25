@@ -1,0 +1,273 @@
+#include "content.h"
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <initializer_list>
+#include <map>
+#include <glm/gtc/matrix_transform.hpp>
+#include "mathx.h"
+#include "platform.h"
+namespace fs = std::filesystem;
+namespace vor {
+namespace {
+constexpr const char* kPlaceholder = "models/placeholder_fighter.glb";
+
+std::string lower(std::string s) { for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c))); return s; }
+std::string narrow(const fs::path& p) { auto u = p.generic_u8string(); return std::string(u.begin(), u.end()); }
+
+// ---- clips ----
+int findClip(const std::vector<ClipInfo>& clips, const std::string& name) {
+  if (name.empty()) return -1;
+  for (size_t i = 0; i < clips.size(); ++i) if (clips[i].name == name) return int(i);
+  std::string want = lower(name);
+  for (size_t i = 0; i < clips.size(); ++i) {
+    std::string have = lower(clips[i].name);   // exporters like to prefix the armature: "Armature|idle"
+    if (have == want || (have.size() > want.size() && have.ends_with(want) && std::strchr("|:/", have[have.size() - want.size() - 1]))) return int(i);
+  }
+  return -1;
+}
+const std::string* mapped(const CharacterDef& def, const std::string& role) {
+  for (const auto& c : def.clips) if (c.first == role) return &c.second;
+  return nullptr;
+}
+int findRole(const CharacterDef& def, const std::vector<ClipInfo>& clips, std::initializer_list<const char*> names) {
+  for (const char* n : names) {
+    if (const std::string* m = mapped(def, n)) if (int c = findClip(clips, *m); c >= 0) return c;
+    if (int c = findClip(clips, n); c >= 0) return c;
+  }
+  return -1;
+}
+// Optional tuning numbers live beside the clip names, e.g. "attack.strike": "0.4" or "run.stride": "3.1".
+float tuning(const CharacterDef& def, const std::string& key, float fallback) {
+  const std::string* s = mapped(def, key);
+  if (!s) return fallback;
+  char* end = nullptr;
+  float v = std::strtof(s->c_str(), &end);
+  return end != s->c_str() && v > 0 ? v : fallback;
+}
+ClipSet resolveClips(const CharacterDef& def, const std::vector<ClipInfo>& clips) {
+  ClipSet r;
+  r.idle = findRole(def, clips, {"idle", "Idle"});
+  r.run = findRole(def, clips, {"run", "Running_A"});
+  r.hit = findRole(def, clips, {"hit", "Hit_A"});
+  r.death = findRole(def, clips, {"death", "Death_A"});
+  if (r.run < 0) r.run = r.idle;
+  if (r.hit < 0) r.hit = r.idle;
+  r.runStride = tuning(def, "run.stride", r.runStride);
+  const char* roles[SlotCount] = {"attack", "cast", "dash"};
+  const char* kaykit[SlotCount] = {"1H_Melee_Attack_Slice_Diagonal", "Spellcast_Shoot", "Dodge_Forward"};
+  const float strikes[SlotCount] = {0.35f, 0.36f, 0.12f};
+  for (int s = 0; s < SlotCount; ++s) {
+    const std::string& own = def.abilities[s].clip;
+    int c = own.empty() ? -1 : findRole(def, clips, {own.c_str()});
+    if (c < 0) c = findRole(def, clips, {roles[s], kaykit[s]});
+    if (c < 0) c = r.idle;
+    if (c < 0) continue;
+    float d = clips[size_t(c)].duration;
+    float strike = tuning(def, std::string(roles[s]) + ".strike", strikes[s]);
+    if (!own.empty()) strike = tuning(def, own + ".strike", strike);
+    r.ability[s] = {c, d, std::min(strike, 0.95f) * d};
+  }
+  return r;
+}
+
+// ---- generated geometry for the fallback arena ----
+struct Mesh { std::vector<glm::vec3> pos, normal; std::vector<uint32_t> index; };
+void addFace(Mesh& m, std::initializer_list<glm::vec3> corners, glm::vec3 n) {
+  uint32_t base = uint32_t(m.pos.size());
+  for (glm::vec3 c : corners) { m.pos.push_back(c); m.normal.push_back(n); }
+  for (uint32_t i = 2; i < corners.size(); ++i) m.index.insert(m.index.end(), {base, base + i - 1, base + i});
+}
+Mesh unitBox() {   // 1 x 1 x 1 standing on y = 0, open at the bottom
+  Mesh m;
+  addFace(m, {{-.5f, 1, .5f}, {.5f, 1, .5f}, {.5f, 1, -.5f}, {-.5f, 1, -.5f}}, {0, 1, 0});
+  for (int i = 0; i < 4; ++i) {
+    float a = float(i) * kPi / 2;
+    glm::vec3 n(std::sin(a), 0, std::cos(a)), s(n.z, 0, -n.x), c = n * .5f;
+    addFace(m, {c - s * .5f, c + s * .5f, c + s * .5f + glm::vec3(0, 1, 0), c - s * .5f + glm::vec3(0, 1, 0)}, n);
+  }
+  return m;
+}
+Mesh unitCylinder() { // radius 1, height 1
+  Mesh m;
+  constexpr int k = 28;
+  for (int i = 0; i < k; ++i) {
+    float a = float(i) * 2 * kPi / k, b = float(i + 1) * 2 * kPi / k;
+    glm::vec3 p(std::sin(a), 0, std::cos(a)), q(std::sin(b), 0, std::cos(b)), up(0, 1, 0);
+    uint32_t base = uint32_t(m.pos.size());
+    for (glm::vec3 v : {p, q, q + up, p + up}) { m.pos.push_back(v); m.normal.push_back(glm::vec3(v.x, 0, v.z)); }
+    m.index.insert(m.index.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+    addFace(m, {up, p + up, q + up}, up);
+  }
+  return m;
+}
+bool writeGlb(const fs::path& path, const Mesh& m) {
+  glm::vec3 lo(1e9f), hi(-1e9f);
+  for (glm::vec3 v : m.pos) { lo = glm::min(lo, v); hi = glm::max(hi, v); }
+  size_t vb = m.pos.size() * 12, ib = m.index.size() * 4;
+  auto n = [](size_t v) { return std::to_string(v); };
+  auto v3 = [](glm::vec3 v) { return "[" + std::to_string(v.x) + "," + std::to_string(v.y) + "," + std::to_string(v.z) + "]"; };
+  std::string json = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],"
+    "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[0.36,0.36,0.4,1],\"metallicFactor\":0,\"roughnessFactor\":0.88}}],"
+    "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2,\"material\":0}]}],"
+    "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":" + n(m.pos.size()) + ",\"type\":\"VEC3\",\"min\":" + v3(lo) + ",\"max\":" + v3(hi) + "},"
+    "{\"bufferView\":1,\"componentType\":5126,\"count\":" + n(m.pos.size()) + ",\"type\":\"VEC3\"},"
+    "{\"bufferView\":2,\"componentType\":5125,\"count\":" + n(m.index.size()) + ",\"type\":\"SCALAR\"}],"
+    "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":" + n(vb) + "},{\"buffer\":0,\"byteOffset\":" + n(vb) + ",\"byteLength\":" + n(vb) + "},"
+    "{\"buffer\":0,\"byteOffset\":" + n(2 * vb) + ",\"byteLength\":" + n(ib) + "}],\"buffers\":[{\"byteLength\":" + n(2 * vb + ib) + "}]}";
+  while (json.size() % 4) json += ' ';
+  std::ofstream f(path, std::ios::binary);
+  auto word = [&](uint32_t w) { f.write(reinterpret_cast<const char*>(&w), 4); };
+  uint32_t bin = uint32_t(2 * vb + ib);
+  word(0x46546C67u); word(2); word(uint32_t(28 + json.size() + bin));
+  word(uint32_t(json.size())); word(0x4E4F534Au); f.write(json.data(), std::streamsize(json.size()));
+  word(bin); word(0x004E4942u);
+  f.write(reinterpret_cast<const char*>(m.pos.data()), std::streamsize(vb));
+  f.write(reinterpret_cast<const char*>(m.normal.data()), std::streamsize(vb));
+  f.write(reinterpret_cast<const char*>(m.index.data()), std::streamsize(ib));
+  return bool(f);
+}
+// The renderer only takes files, so the shape goes through a temporary one.
+ModelId loadGenerated(Renderer& renderer, const std::string& assetDir, const char* name, const Mesh& mesh) {
+  std::error_code ec;
+  fs::path dir = fs::temp_directory_path(ec);
+  if (ec) return -1;
+  fs::path file = dir / (std::string("voracity_") + name + "_" + std::to_string(reinterpret_cast<uintptr_t>(&mesh) & 0xffffff) + ".glb");
+  if (!writeGlb(file, mesh)) { fs::remove(file, ec); return -1; }
+  std::string error;
+  ModelId id = renderer.loadModel(narrow(file), error);
+  if (id < 0) {
+    fs::path rel = fs::relative(file, fs::path(assetDir), ec);
+    if (!ec && !rel.empty()) id = renderer.loadModel(narrow(rel), error);
+  }
+  if (id < 0) logLine("could not load the generated " + std::string(name) + ": " + error);
+  fs::remove(file, ec);
+  return id;
+}
+
+ArenaDef fallbackArena() {
+  ArenaDef a;
+  a.name = "Training ground";
+  a.half = {14, 10};
+  auto box = [&](float x, float y, float hx, float hy, float angle, bool low) { Wall w; w.center = {x, y}; w.half = {hx, hy}; w.angle = angle; w.low = low; a.walls.push_back(w); };
+  auto pillar = [&](float x, float y, float r) { Wall w; w.center = {x, y}; w.half = {r, r}; w.circle = true; a.walls.push_back(w); };
+  for (float sx : {-1.f, 1.f}) for (float sy : {-1.f, 1.f}) pillar(sx * 6.5f, sy * 4.6f, 0.8f);
+  box(0, -5.6f, 2.2f, 0.4f, 0, false); box(0, 5.6f, 2.2f, 0.4f, 0, false);
+  box(-2.6f, 0, 0.35f, 1.3f, 0, true); box(2.6f, 0, 0.35f, 1.3f, 0, true);
+  a.spawns = {{-9, 0}, {9, 0}};
+  for (float sx : {-1.f, 1.f}) for (float sy : {-1.f, 1.f}) a.lights.push_back({{sx * 11.5f, 1.7f, sy * 8.f}, {9.f, 3.8f, 1.2f}, 8.f, true});
+  return a;
+}
+// Slabs, pillars and a border built straight from the collision shapes.
+void buildPlainScenery(Renderer& renderer, const std::string& assetDir, Content& c) {
+  ModelId box = loadGenerated(renderer, assetDir, "box", unitBox());
+  ModelId cylinder = loadGenerated(renderer, assetDir, "cylinder", unitCylinder());
+  const ArenaDef& a = c.arena;
+  if (box < 0 || cylinder < 0) {
+    for (const Wall& w : a.walls) {
+      Decal d; d.pos = w.center; d.color = {.5f, .5f, .6f, .8f};
+      if (w.circle) { d.shape = DecalShape::Disc; d.size = {w.half.x, 0}; }
+      else { glm::vec2 along = dirOf(w.angle); d.shape = DecalShape::Line; d.angle = w.angle; d.pos = w.center - along * w.half.y; d.size = {w.half.y * 2, w.half.x * 2}; }
+      c.scenery2d.push_back(d);
+    }
+    return;
+  }
+  Random rng(7);
+  auto add = [&](ModelId id, glm::vec3 pos, float yaw, glm::vec3 scale, glm::vec3 tint, bool shadow) {
+    Instance i; i.model = id; i.tint = glm::vec4(tint, 1); i.castShadow = shadow;
+    i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), pos), yaw, glm::vec3(0, 1, 0)), scale);
+    c.scenery.push_back(i);
+  };
+  add(box, {0, -.6f, 0}, 0, {a.half.x * 2 + 60, .5f, a.half.y * 2 + 60}, glm::vec3(.12f, .13f, .17f), false);
+  constexpr float tile = 2;
+  int nx = int(std::ceil(a.half.x / tile)) + 1, ny = int(std::ceil(a.half.y / tile)) + 1;
+  for (int x = -nx; x < nx; ++x) for (int y = -ny; y < ny; ++y) {
+    float shade = rng.range(.26f, .36f);
+    add(box, {(float(x) + .5f) * tile, -.2f, (float(y) + .5f) * tile}, 0, {tile - .05f, .2f, tile - .05f}, glm::vec3(shade, shade * .97f, shade * 1.02f), false);
+  }
+  constexpr float rim = .6f;
+  for (float s : {-1.f, 1.f}) {
+    add(box, {0, 0, s * (a.half.y + rim / 2)}, 0, {a.half.x * 2 + rim * 2, .55f, rim}, glm::vec3(.6f), true);
+    add(box, {s * (a.half.x + rim / 2), 0, 0}, 0, {rim, .55f, a.half.y * 2}, glm::vec3(.6f), true);
+  }
+  for (const Wall& w : a.walls) {
+    float h = w.low ? .7f : 2.f;
+    if (w.circle) { add(cylinder, ground(w.center), 0, {w.half.x, h, w.half.x}, glm::vec3(.6f), true); add(cylinder, ground(w.center, h), 0, {w.half.x * 1.12f, .18f, w.half.x * 1.12f}, glm::vec3(.75f), true); }
+    else { add(box, ground(w.center), w.angle, {w.half.x * 2, h, w.half.y * 2}, glm::vec3(w.low ? .8f : .6f), true); }
+  }
+  for (const LightDef& l : a.lights) if (l.flicker) add(cylinder, {l.pos.x, 0, l.pos.z}, 0, {.28f, std::max(.2f, l.pos.y - .3f), .28f}, glm::vec3(.7f), true);
+}
+
+ModelId loadFrom(Renderer& r, const fs::path& assets, const std::string& name, std::string& error) {
+  std::error_code ec;
+  if (!fs::exists(assets / fs::path(name), ec) && fs::exists(assets / "models" / fs::path(name), ec)) return r.loadModel("models/" + name, error);
+  return r.loadModel(name, error);
+}
+}
+
+bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, std::string& error) {
+  const fs::path assets(assetDir);
+  std::error_code ec;
+  // Characters
+  std::vector<fs::path> files;
+  for (fs::directory_iterator it(assets / "characters", ec), end; !ec && it != end; it.increment(ec))
+    if (it->path().extension() == ".json") files.push_back(it->path());
+  auto rank = [](const fs::path& p) { return p.stem() == "hero" ? 0 : p.stem() == "rival" ? 1 : 2; };
+  std::sort(files.begin(), files.end(), [&](const fs::path& x, const fs::path& y) { return std::pair(rank(x), x) < std::pair(rank(y), y); });
+  std::string problem;
+  for (const fs::path& f : files) {
+    CharacterDef def;
+    if (loadCharacter(narrow(f), def, problem)) c.defs.push_back(std::move(def));
+    else logLine("skipping " + narrow(f) + ": " + problem);
+  }
+  if (c.defs.empty()) {
+    error = "No playable character was found in " + narrow(assets / "characters") + ". " + (problem.empty() ? "" : problem + " ") + "Please extract the whole download again.";
+    return false;
+  }
+  for (CharacterDef& def : c.defs) {
+    CharacterLook look;
+    look.model = loadFrom(renderer, assets, def.model, problem);
+    if (look.model >= 0) { look.scale = def.modelScale; look.yaw = def.modelYaw; }
+    else {
+      logLine("using the placeholder model for " + def.name + ": " + problem);
+      look.model = renderer.loadModel(kPlaceholder, problem);
+      if (look.model < 0) { error = "The model for " + def.name + " and its replacement could not be loaded. " + problem; return false; }
+      look.scale = 1.85f / std::max(.5f, renderer.info(look.model).boundsMax.y);
+    }
+    const ModelInfo& info = renderer.info(look.model);
+    look.info = info.clips;
+    look.clips = resolveClips(def, info.clips);
+    look.height = std::clamp(info.boundsMax.y * look.scale, 1.f, 3.5f);
+    c.looks.push_back(std::move(look));
+  }
+  // Arena
+  const std::string arenaFile = narrow(assets / "arena" / "ruins.json");
+  if (!loadArena(arenaFile, c.arena, problem)) {
+    logLine("using the plain arena: " + problem);
+    c.arena = fallbackArena();
+  }
+  ArenaDef& a = c.arena;
+  if (a.spawns.empty()) a.spawns.push_back({-a.half.x * .6f, 0});
+  if (a.spawns.size() < 2) a.spawns.push_back(-a.spawns[0]);
+  std::map<std::string, ModelId> loaded;
+  int placed = 0;
+  for (const PropDef& prop : a.props) {
+    auto [it, fresh] = loaded.try_emplace(prop.model, -1);
+    if (fresh) {
+      it->second = loadFrom(renderer, assets, prop.model, problem);
+      if (it->second < 0) logLine("skipping arena model " + prop.model + ": " + problem);
+    }
+    if (it->second < 0) continue;
+    ++placed;
+    Instance i; i.model = it->second;
+    i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), prop.pos), prop.yaw, glm::vec3(0, 1, 0)), prop.scale);
+    c.scenery.push_back(i);
+  }
+  if (!placed) buildPlainScenery(renderer, assetDir, c);
+  if (!a.environment.empty() && !renderer.loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
+  return true;
+}
+}

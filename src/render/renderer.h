@@ -1,0 +1,68 @@
+#pragma once
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+#include <glm/glm.hpp>
+struct GLFWwindow;
+namespace vor {
+using ModelId = int32_t;                       // -1 is invalid
+struct ClipInfo { std::string name; float duration = 0; };
+struct ModelInfo { glm::vec3 boundsMin{0}, boundsMax{0}; std::vector<ClipInfo> clips; };
+
+struct Camera { glm::vec3 eye{0,16,9}, target{0}; float fovY = 0.6f, nearZ = 0.5f, farZ = 120.f; };
+struct Instance {
+  ModelId model = -1; glm::mat4 transform{1};
+  int clipA = -1, clipB = -1;                  // indexes into ModelInfo::clips; -1 is bind pose
+  float timeA = 0, timeB = 0, blend = 0;       // blend 0 = all A, 1 = all B; times in seconds, caller wraps
+  glm::vec4 tint{1};                           // multiplies base colour
+  glm::vec3 flash{0};                          // added emissive (hit flash)
+  glm::vec3 rim{0};                            // team-colour rim light, 0 = none
+  float dissolve = 0;                          // 0 solid .. 1 gone, noisy glowing edge
+  bool castShadow = true;
+};
+struct PointLight { glm::vec3 pos{0}; float radius = 5; glm::vec3 color{1}; };  // HDR colour
+struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; }; // additive HDR soft billboard
+enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow };
+struct Decal {                                 // projected on the ground plane y~0
+  DecalShape shape = DecalShape::Ring; glm::vec2 pos{0}; float angle = 0;
+  glm::vec2 size{1};                           // Disc/Ring: radius,x thickness,y. Cone: radius, half-angle. Line/Arrow: length, width
+  glm::vec4 color{1}; float fill = 1;          // 0..1 progress sweep
+};
+struct Trail { std::vector<glm::vec4> points; glm::vec4 color{1}; };  // xyz + half width, additive ribbon (slashes, dash streaks)
+struct UiRect { glm::vec2 pos, size; glm::vec4 color; float radius = 0; float radial = -1; int icon = -1; }; // pixels, top-left origin; radial>=0 = clockwise cooldown wedge 0..1
+struct UiText { glm::vec2 pos; float size = 18; glm::vec4 color{1}; std::string text; int align = 0; };  // align 0 left, 1 centre, 2 right; ASCII
+struct Environment {
+  glm::vec3 sunDir{-.45f,-1.f,-.35f}, sunColor{3.2f,2.9f,2.5f};
+  float iblIntensity = 1.f, exposure = 1.f, fogDensity = .008f; glm::vec3 fogColor{.05f,.06f,.09f};
+  float vignette = .25f; float hurt = 0;       // hurt: red screen edge pulse 0..1
+  glm::vec3 skyTint{1};                        // multiplies the image-based light
+  float canopy = 0;                            // 0..1 drifting leaf and cloud shade in the sunlight
+  glm::vec2 stage{0};                          // half size of the play area around the origin; the ground outside gets darker. 0 = off
+};
+// An upright pillar or box that throws shadows from point lights and, if it blocks sight, hides ground in the fog of war.
+struct Occluder { glm::vec2 center{0}, half{.5f}; float angle = 0, height = 2; bool circle = true, sight = false; };
+struct Vision { glm::vec2 eye{0}; float strength = 0; };  // fog of war seen from `eye`; strength 0 = off
+struct FrameScene {
+  Camera camera; Environment env; float time = 0;
+  std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;
+  std::vector<Decal> decals; std::vector<Trail> trails; std::vector<UiRect> rects; std::vector<UiText> texts;
+  std::vector<Occluder> occluders; Vision vision;  // the first 32 occluders count
+};
+struct RendererConfig { GLFWwindow* window = nullptr; int width = 1600, height = 900; // window null = offscreen
+  bool vsync = true, validation = false; int msaa = 4; int shadowSize = 2048; std::string assetDir; };
+class Renderer {
+public:
+  Renderer(); ~Renderer();
+  bool init(const RendererConfig&, std::string& error);   // error is a sentence the player can act on
+  ModelId loadModel(const std::string& relPath, std::string& error); // relative to assetDir; repeated loads are shared
+  bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
+  const ModelInfo& info(ModelId) const;
+  void resize(int w, int h);                              // framebuffer pixels; 0x0 = minimised, draw() then does nothing
+  bool draw(const FrameScene&, std::string& error);
+  bool screenshot(const std::string& pngPath);            // last drawn frame
+  glm::vec2 textSize(const std::string&, float size) const;
+  std::string deviceName() const; int validationErrors() const;
+private: struct Impl; std::unique_ptr<Impl> p;
+};
+}
