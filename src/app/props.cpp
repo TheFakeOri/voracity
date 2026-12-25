@@ -25,6 +25,8 @@ void Props::spawn(const Kit& kit, int kind, int owner, glm::vec2 pos, float yaw)
     if (def.steps.size() > 1) { oldest->step = def.steps.size() - 1; oldest->time = 0; }
     else oldest->gone = 0;
   }
+  if (!def.fills.empty()) for (Prop& p : props_)
+    if (p.def().fills == def.fills && p.gone < 0 && glm::distance(glm::vec2(p.pos.x, p.pos.z), pos) < .5f && std::abs(std::sin(p.yaw - yaw)) < .3f) p.gone = 0;
   Prop p{};
   p.kit = &kit; p.kind = kind; p.owner = owner; p.pos = ground(pos); p.yaw = yaw; p.gone = -1;
   props_.push_back(p);
@@ -120,6 +122,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
       }
     } else i.dissolve = 1 - saturate(p.age / kGrow);
     if (p.gone >= 0) i.dissolve = saturate(p.gone / kGone);
+    i.seeThrough = glm::distance(glm::vec2(p.pos.x, p.pos.z), eye.pos) < 7;     // a wall or a monster never hides the player
     if (def.glow != glm::vec3(0)) {
       const float k = (1 - i.dissolve) * (.85f + .15f * std::sin(p.age * 3));
       scene.lights.push_back({p.pos + glm::vec3(0, def.lift + .5f, 0), 2.4f + def.radius, def.glow * k});

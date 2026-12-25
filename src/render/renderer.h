@@ -23,6 +23,7 @@ struct Instance {
   glm::vec3 rim{0};                            // team-colour rim light, 0 = none
   float dissolve = 0;                          // 0 solid .. 1 gone, noisy glowing edge
   bool castShadow = true;
+  bool seeThrough = false;                     // thins out where it stands between the camera and the vision's eye
   std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
   std::vector<NodeTurn> turns;                 // only together with layers
   std::vector<int> hidden;                     // nodes whose meshes are not drawn

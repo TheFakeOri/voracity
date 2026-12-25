@@ -24,8 +24,8 @@ struct PropStep {                      // what a thing in the world does, one st
   bool last = false;                   // it goes after this one; the steps behind it need a prompt
 };
 struct Loot { int prop = -1; float at = 0; };
-struct PropKind { std::string name; ModelId model = -1, under = -1; float scale = 1, yaw = 0, lift = 0, spin = 0, radius = .5f; bool follow = false; std::vector<PropStep> steps; std::vector<Loot> loot;
-  glm::vec3 glow{0}; int limit = 12; }; // under: a second model on the ground below it; follow: stays with its owner; limit: how many of this kind one fighter keeps in the world
+struct PropKind { std::string name, fills; ModelId model = -1, under = -1; float scale = 1, yaw = 0, lift = 0, spin = 0, radius = .5f; bool follow = false; std::vector<PropStep> steps; std::vector<Loot> loot;
+  glm::vec3 glow{0}; int limit = 12; }; // under: a second model on the ground below it; follow: stays with its owner; fills: takes the place of what stands right there and fills the same; limit: how many of this kind one fighter keeps in the world
 
 struct HeldThing { ModelId model = -1; int node = -1; ClipRef clip; glm::mat4 offset{1}; float from = 0, until = 1e9f; };
 struct Spawn { int prop = -1; float at = 0, ahead = 1.5f, side = 0, grid = 0, yaw = 0; bool inHand = false, atAim = false; };

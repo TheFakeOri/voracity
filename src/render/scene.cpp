@@ -108,7 +108,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
       paletteRow = uint32_t(joints.size());
       for (const auto& j : palette) { const glm::mat4 t = glm::transpose(j); joints.insert(joints.end(), {t[0], t[1], t[2]}); }
     }
-    const bool cutOut = mat.alpha == AlphaMode::Mask || in.dissolve > 0;
+    const bool cutOut = mat.alpha == AlphaMode::Mask || in.dissolve > 0 || in.seeThrough;
     it.model = &g;
     it.prim = uint32_t(mn.prim);
     it.twoSided = mat.doubleSided;
@@ -120,7 +120,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
     const glm::mat4 t = glm::transpose(world);
     for (int i = 0; i < 3; ++i) it.rec.rows[i] = t[i];
     it.rec.tint = in.tint;
-    it.rec.flashDissolve = glm::vec4(in.flash, glm::clamp(in.dissolve, 0.f, 1.f));
+    it.rec.flashDissolve = glm::vec4(in.flash, in.dissolve > 0 ? std::min(in.dissolve, 1.f) : in.seeThrough ? -1.f : 0.f);
     it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
     uint32_t mask = 0;
     if (inView) for (size_t i = 0; i < lightList.size(); ++i) {

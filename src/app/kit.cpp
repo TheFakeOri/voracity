@@ -88,10 +88,10 @@ private:
     kit_.stances.push_back(s);
   }
   void readProp(const Node& n, PropKind& p) {
-    n.object().known({"model", "scale", "yaw", "lift", "spin", "radius", "steps", "loot", "glow", "limit", "follow", "under"});
+    n.object().known({"model", "scale", "yaw", "lift", "spin", "radius", "steps", "loot", "glow", "limit", "follow", "under", "fills"});
     p.model = model(n, "model"); p.under = model(n, "under");
     n.get("scale", p.scale, .001f, 100); n.get("yaw", p.yaw, -360, 360, kDeg); n.get("lift", p.lift, -5, 20); n.get("spin", p.spin, -20, 20); n.get("radius", p.radius, 0, 10);
-    n.get("follow", p.follow);
+    n.get("follow", p.follow); n.get("fills", p.fills);
     if (n.has("glow")) p.glow = n.at("glow").vec3(0, 100);
     float limit = float(p.limit); n.get("limit", limit, 1, 64); p.limit = int(limit);
     jsonio::each(n, "steps", [&](const Node& s) {

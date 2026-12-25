@@ -38,7 +38,7 @@ layout(set = 0, binding = 0, std140) uniform Frame {
 struct InstanceRec {
   vec4 row0, row1, row2;   // 3x4 model matrix
   vec4 tint;
-  vec4 flashDissolve;
+  vec4 flashDissolve;      // w above 0: how far it has dissolved, below 0: thins out where it hides the player
   vec4 rimScale;           // rgb rim, w local units -> metres
   uvec4 misc;              // first joint row, light mask, 1 small prop, 1 character / 2 swaying leaves
 };
@@ -71,6 +71,13 @@ float valueNoise(vec3 p) {
 float dissolveNoise(vec3 p) {
   float n = valueNoise(p * 5.0) * 0.62 + valueNoise(p * 11.0 + 3.7) * 0.27 + valueNoise(p * 23.0 + 9.1) * 0.11;
   return saturate((n - 0.18) / 0.64);
+}
+// How solid a thing that must not hide the player is here: it thins out around the line from the eye to the player's chest.
+float solidBefore(vec3 p) {
+  vec3 chest = vec3(F.vision.x, 1.0, F.vision.y), d = chest - F.eyeTime.xyz;
+  float len = length(d), along = dot(p - F.eyeTime.xyz, d) / len;
+  float r = length(p - F.eyeTime.xyz - d * (along / len));
+  return mix(1.0, 0.2 + 0.8 * smoothstep(0.8, 1.9, r), smoothstep(0.3, 0.8, len - along));
 }
 vec3 worldFromDepth(vec2 uv, float depth) {
   vec4 h = F.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);

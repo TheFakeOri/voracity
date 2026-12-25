@@ -96,11 +96,12 @@ void Game::useKit(const InputLayer& in) {
       while (action_ > 0 && group(action_ - 1) == group(action_)) --action_;
     }
   }
+  if (in.keyPressed(GLFW_KEY_E)) wanted_ = steps_ + 24;    // a press that comes a little early still counts
   if (f.act == Act::Dead || f.castSlot >= 0) return;
   if (in.keyPressed(GLFW_KEY_F) && k->weapons.size() > 1)
     v.actor.swapTo(((v.actor.nextWeapon() >= 0 ? v.actor.nextWeapon() : f.weapon) + 1) % int(k->weapons.size()));
   if (v.actor.busy() && !v.actor.doing(k->enter)) return;
-  if (in.keyPressed(GLFW_KEY_E) && size_t(action_) < k->actions.size()) v.actor.begin(k->actions[size_t(action_)], aimOf(kPlayer));
+  if (steps_ < wanted_ && size_t(action_) < k->actions.size()) { v.actor.begin(k->actions[size_t(action_)], aimOf(kPlayer)); wanted_ = 0; }
   if (in.keyPressed(GLFW_KEY_G) && size_t(f.weapon) < k->weapons.size()) v.actor.begin(k->weapons[size_t(f.weapon)].reload, aimOf(kPlayer), 1, k->weapons[size_t(f.weapon)].ownReload);
 }
 const Move* Game::moveOf(size_t index, int slot) const {
