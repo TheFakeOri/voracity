@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -113,7 +114,9 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   const AbilityDef& ability(int slot, int pick) const { return pick <= 0 || slot >= kInputSlots || size_t(pick) > more[slot].size() ? abilities[slot] : more[slot][size_t(pick - 1)]; } };
 struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; };
 struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = false; };
-struct ArenaDef { std::string name, environment; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
+struct ArenaDef {
+  std::string title;                          // the name people read
+  std::string name, environment; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
   std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // spawn 0 = player, 1 = opponent
 bool loadCharacter(const std::string& path, CharacterDef&, std::string& error);
 bool loadArena(const std::string& path, ArenaDef&, std::string& error);
@@ -189,10 +192,11 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Became      fighter, amount = the character it is from now on
 //  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "refill", "haste" or "hear"
 //  ShieldBroke fighter
+//  Hunger      it begins
 // def and pick belong to CastStart, EffectFired and Reload: the character and the choice at that moment.
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
-  Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke };
+  Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver };
 class World {
@@ -200,13 +204,18 @@ public:
   static constexpr float kStep = 1.f / 60.f;
   static constexpr int kMostBleeds = 3;
   static constexpr float kPullOut = .35f;                // seconds until a weapon just turned to can fire
-  static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kDummyRespawn = 2.f, kBuffer = .15f;
+  static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kBetween = 1.4f, kDummyRespawn = 2.f, kBuffer = .15f;
+  static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1);
   int addFighter(int def, int team, Brain, glm::vec2 pos);
   void seat();                                           // makes room for the creatures of the fighters; to be called after the last addFighter, or the first step does it
   void step(const Input& human);                         // advance exactly kStep; clears and refills events
   void step(const Input* byFighter, size_t count);       // the same with an input for each fighter; only Brain::Human ones are used
-  void playTo(int rounds) { toWin_ = rounds; }           // whoever wins this many wins the match, 0 = it never ends
+  // Whoever wins this many rounds wins the match, 0 = it never ends. After `limit` seconds of a round the hunger wears everybody down
+  // until one of them falls, 0 = it never comes.
+  void playTo(int rounds, float limit = 0) { toWin_ = rounds, limit_ = limit; }
+  void opening(float seconds) { phaseTime_ = -seconds; } // before the first countdown everybody stands still for that long
+  void skipOpening() { if (phase_ == Phase::Countdown) phaseTime_ = std::max(phaseTime_, 0.f); }
   void restart();                                        // new round, keeps the score
   Input botInput(const Fighter&);                        // works for any brain, so a human seat can be put on autopilot
   const std::vector<Fighter>& fighters() const { return fighters_; }
@@ -228,9 +237,12 @@ public:
   const std::vector<Event>& events() const { return events_; }
   const CharacterDef& def(int i) const { return fixed_->defs[size_t(i)]; }
   const ArenaDef& arena() const { return fixed_->arena; }
-  Phase phase() const { return phase_; } float phaseTime() const { return phaseTime_; }  // seconds since the phase began
+  Phase phase() const { return phase_; } float phaseTime() const { return phaseTime_; }  // seconds since the phase began; below zero while the countdown still waits
   int score(int team) const { return score_[team & 1]; }
   int roundsToWin() const { return toWin_; }
+  int round() const { return round_; }                        // the first one is 1
+  float roundLimit() const { return limit_; }
+  bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }
   bool matchOver() const { return toWin_ > 0 && (score_[0] >= toWin_ || score_[1] >= toWin_); }   // stays in RoundOver from then on
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
   bool canSee(const Fighter& viewer, const Fighter& target) const; // any part of the target is in view and the viewer isn't blinded; fighters only know about opponents they can see
@@ -251,7 +263,7 @@ private:
   bool seated_ = false;
   void rebuild();
   Ground ground() const;
-  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[2]{}; int toWin_ = 0; uint32_t rng_ = 1;
+  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[2]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app
     float buffer[SlotCount]{}; bool held[SlotCount]{}, spent[SlotCount]{};

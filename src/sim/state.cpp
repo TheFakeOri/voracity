@@ -80,7 +80,7 @@ template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z
 }  // namespace
 
 template <class A> bool World::all(A& a, World& w) {
-  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_);
+  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_);
   uint32_t n = uint32_t(w.memory_.size());
   one(a, n);
   if (n != w.memory_.size()) return false;
@@ -128,7 +128,7 @@ bool World::sane() const {
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
   const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Become && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0; };
   const int characters = int(fixed_->defs.size());
-  if (phase_ > Phase::RoundOver || toWin_ < 0 || rng_ == 0) return false;
+  if (phase_ > Phase::RoundOver || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
   for (const int n : made_) if (n < 0) return false;
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter& f = fighters_[i];

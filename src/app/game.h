@@ -7,17 +7,29 @@
 #include "content.h"
 #include "effects.h"
 #include "hud.h"
+#include "match_stats.h"
 #include "net/rollback.h"
 #include "props.h"
 #include "view_camera.h"
 namespace vor {
+struct MatchPlan;
 class InputLayer;
 class Sounds;
 // Runs the simulation and turns its state and events into a scene.
 class Game {
 public:
-  Game(Content& content, bool versusBot, uint32_t seed, bool log, Sounds* sounds = nullptr);
-  void newMatch();
+  Game(Content& content, const Roster& roster, bool versusBot, uint32_t seed, bool log, Sounds* sounds = nullptr);
+  void newMatch();                       // the same again
+  void start(const MatchPlan&, bool opening);           // opening: the camera shows both fighters first
+  void setRounds(int rounds) { rounds_ = rounds; newMatch(); }  // 0 = play on for as long as you like
+  bool training() const { return !match_ && rounds_ == 0; }
+  bool opening() const { return world_->phase() == Phase::Countdown && world_->phaseTime() < 0 && world_->round() == 1; }
+  void skipOpening() { if (offline_ && !match_) offline_->skipOpening(); }
+  bool finished() const { return !match_ && world_->matchOver() && (ended_ || world_->phaseTime() > 5.4f); }    // offline: there is a winner, and everybody has seen it
+  int victor() const;                    // the fighter who has won the match, once the camera shows it; or -1
+  void skipEnding() { if (victor() >= 0) ended_ = true; }
+  float pace() const;                    // offline: the last blow of a match in slow motion
+  const MatchReport& report() const { return stats_.report(); }
   void nextCharacter();
   void nextOpponent();                   // any character can face any other, itself included
   void choose(int character, int opponent);                     // starts a new match once their models are loaded
@@ -38,9 +50,11 @@ public:
   void idle();                                                  // instead of it while a menu is open: hands off the controls
   bool step();                                                  // one fixed simulation step; false = the opponent's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
+  void setTaste(float shake, bool numbers) { camera_.setShake(shake); mode_.numbers = numbers; }
+  void toggleMoves() { moves_ = !moves_; }
   void setAspect(float aspect) { camera_.setAspect(aspect); }
-  void setZoom(float zoom) { camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
-  void build(FrameScene&, glm::vec2 screen, const TextMeasure&, bool showHud) const;
+  void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
+  void build(FrameScene&, glm::vec2 screen, bool showHud) const;
 private:
   struct FighterView {
     glm::vec2 before{0}, pos{0}, vel{0};      // before = previous step, pos = interpolated
@@ -73,6 +87,9 @@ private:
   struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
+  Camera openingCamera() const;
+  bool posing() const { return opening() || victor() >= 0; }    // the camera is close to a fighter and there is nothing to play
+  Camera closeUp(const FighterView&, float side, float along) const;
   void begin();                               // a new world: everything seen until now is gone
   void remember();                            // positions before a step
   void show(const std::vector<Event>&);
@@ -104,6 +121,8 @@ private:
   glm::vec3 teamColor(int team) const;        // your own team is always the blue one
 
   Content& content_;
+  const Roster& roster_;
+  MatchStats stats_;
   std::unique_ptr<World> offline_;
   net::Rollback* match_ = nullptr;
   const World* world_ = nullptr;              // whichever is being played
@@ -125,6 +144,9 @@ private:
   int nextCharacter_ = -1, nextOpponent_ = -1;                  // chosen, but still loading
   bool versusBot_, log_, patient_ = true;
   HudMode mode_;
+  int rounds_ = 0;
+  bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
+  float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner
   uint32_t seed_;
   int matches_ = 0;
   uint64_t steps_ = 0;

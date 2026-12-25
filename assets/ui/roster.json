@@ -1,0 +1,105 @@
+// What the menu says about the fighters. Only words and pictures; everything that decides a fight is in assets/characters.
+// face: what the portrait shows, metres to the side, height and size (see --portraits).
+// weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
+{
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin"],
+  "fighters": {
+    "orrek": {
+      "face": [-0.02, 1.635, 0.56],
+      "title": "The Hollow Blade", "role": "Duelist",
+      "about": "He sold his heart for a sword that never dulls. Now he walks from fight to fight, looking for anything that fills the gap.",
+      "weight": 3, "reach": 3, "speed": 5, "trick": 1,
+      "moves": {
+        "rend": "Quick cuts in a wide arc. Hold to keep swinging.",
+        "marrow_lance": "A lance of cold light that goes through everybody in its way.",
+        "famished_rush": "A dash that wounds and can't be hit while it lasts."
+      }
+    },
+    "holgrun": {
+      "face": [-0.155, 1.77, 0.52],
+      "title": "The Quarry King", "role": "Bruiser",
+      "about": "Forty years under the mountain left him deaf, patient and very hard to move. The axe was his foreman's.",
+      "weight": 5, "reach": 2, "speed": 2, "trick": 1,
+      "moves": {
+        "cleave": "Slow, heavy chops that throw opponents back.",
+        "fault_line": "Splits the ground: a slam around him and a shockwave ahead. Stuns.",
+        "iron_charge": "Lowers his shoulder and runs somebody over. Stuns."
+      }
+    },
+    "strafe": {
+      "face": [-0.108, 1.61, 0.44],
+      "title": "The Last Contract", "role": "Gunner",
+      "about": "Paid in full and never late. He counts his bullets out loud, and he has never once run out first.",
+      "weight": 3, "reach": 5, "speed": 4, "trick": 4,
+      "moves": {
+        "ak47": "Three-round bursts. Standing still keeps them together.",
+        "grenade": "Bounces, then goes off. Lead your target.",
+        "flash": "Blinds everybody who looks at it. Look away yourself.",
+        "molotov": "Sets the ground on fire for a few seconds.",
+        "leap": "Press again just as he lands to chain leaps. Every clean hop is faster than the last, up to six.",
+        "awp": "Trades the rifle for a sniper with five shots."
+      }
+    },
+    "grudge": {
+      "face": [-0.065, 1.575, 0.44],
+      "title": "The Slow Burn", "role": "Brawler",
+      "about": "Nobody remembers what was done to him. He does, every word of it, and he brought the shotgun.",
+      "weight": 4, "reach": 2, "speed": 4, "trick": 3,
+      "moves": {
+        "sawed_off": "Six pellets in a fan, two shells, then he reloads. Get close.",
+        "barbed_knife": "Leaves a bleeding wound. Up to three add up.",
+        "grit": "A third of the damage he takes arrives late. Grit wipes most of it away and shoves enemies back.",
+        "carve": "Dashes through and cuts whoever he passes.",
+        "settle_the_score": "Only at full rage. Leaps and slams down, and finishes anyone left with a fifth of their health."
+      },
+      "note": "Dealing damage fills his rage. At full rage every ability gets stronger for about six seconds."
+    },
+    "tack": {
+      "face": [-0.005, 1.635, 0.4],
+      "title": "The Barricade", "role": "Builder",
+      "about": "He outlived three sieges with a belt of tools and other people's guns. Give him five seconds and there will be a wall.",
+      "weight": 3, "reach": 4, "speed": 3, "trick": 5,
+      "moves": {
+        "nail_bloom": "A grenade packed with nails.",
+        "dodge_roll": "A quick roll out of trouble."
+      },
+      "keys": {
+        "attack": ["Seven weapons", "Pistol, rifle, SMG, shotgun, sniper, launcher and maul. The wheel or V changes them, and each has its own magazine."],
+        "skill2": ["Build", "Hold and turn the wheel: wall, window, doorway, floor, ramp or roof. Walls stop shots and sight."],
+        "skill3": ["Pocket", "Hold and turn the wheel: a shield, bandages, smoke, a floor trap or a spring pad."],
+        "ult": ["Crate", "The next of three crates of loot: a stronger weapon, better walls, ammunition, healing."]
+      }
+    },
+    "hask": {
+      "face": [0.056, 1.62, 0.41],
+      "title": "The Night Warden", "role": "Hunter",
+      "about": "He kept the forest's gates for thirty winters. Something in there kept him in return.",
+      "weight": 3, "reach": 3, "speed": 3, "trick": 4,
+      "moves": {
+        "night_pistol": "A steady pistol. Whoever stands in his searchlight stays marked.",
+        "claw_swipe": "One heavy swipe with a hand that isn't quite his.",
+        "night_dodge": "A short step aside.",
+        "trail_camera": "Lights up opponents who come near it and shows them to you.",
+        "vivid_mode": "Sets off all his cameras at once.",
+        "turn_hush": "Becomes the Hush for twelve seconds, a wolf that hears through walls and hurts marked opponents more."
+      },
+      "note": "The Hush has five moves of its own: claws, a long launch, listening, a howl and a way to slip off."
+    },
+    "orsin": {
+      "face": [0.046, 1.745, 0.41],
+      "title": "The House Always", "role": "Card duelist",
+      "about": "He has never lost a game, only the people he played with. The deck keeps them all.",
+      "weight": 2, "reach": 4, "speed": 3, "trick": 5,
+      "moves": {
+        "card_throw": "A spinning card with a very sharp edge.",
+        "giant_card": "A card the size of a door slams down.",
+        "coat_leap": "Leaps with his coat spread out."
+      },
+      "keys": {
+        "skill2": ["Monster card", "Calls the monster he was dealt. A Briar Stag can be given up for the far stronger Cathedral Stag."],
+        "skill3": ["Trap or spell", "Three traps that wait, three spells that don't. Every use deals the next card."],
+        "ult": ["Boss card", "The Ossuary Regent, Solenne or Vhal fights at his side for a while."]
+      }
+    }
+  }
+}

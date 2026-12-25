@@ -312,9 +312,9 @@ TEST(session, lobby_match_and_back) {
   p.run(.5);
   CHECK(p.guest.stage() == Stage::Lobby && p.host.them().here && p.guest.them().here && p.host.them().character == 2);
   p.host.choose(3);
-  p.host.setRounds(3);
+  p.host.setRounds(5);
   p.run(.3);
-  CHECK(p.guest.them().character == 3 && p.guest.rounds() == 3);
+  CHECK(p.guest.them().character == 3 && p.guest.rounds() == 5);
   p.host.ready(true);
   p.run(.3);
   CHECK(p.guest.them().ready && p.host.stage() == Stage::Lobby);

@@ -17,6 +17,7 @@ void InputLayer::focus(bool gained) {
   releaseAll();
   focusLost_ = true;
 }
+bool InputLayer::anyPressed() const { for (const bool p : keyPressed_) if (p) return true; return false; }
 void InputLayer::releaseAll() {
   keyDown_.fill(false); keyPressed_.fill(false);
   buttonDown_.fill(false); buttonPressed_.fill(false);

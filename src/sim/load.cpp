@@ -313,6 +313,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
 void readArena(const Node& n, ArenaDef& a) {
   constexpr float kFar = 1000;
   a.name = n.at("name").string();
+  a.title = a.name;
+  n.get("title", a.title);
   n.get("environment", a.environment);
   a.half = n.at("half").vec2(3, 200);
   each(n, "walls", [&](const Node& w) { a.walls.push_back(readWall(w)); });

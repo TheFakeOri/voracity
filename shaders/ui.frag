@@ -17,6 +17,12 @@ float tri(vec2 p, vec2 a, vec2 b, vec2 c) {
   vec2 d = min(min(vec2(dot(q0, q0), s * (v0.x * e0.y - v0.y * e0.x)), vec2(dot(q1, q1), s * (v1.x * e1.y - v1.y * e1.x))), vec2(dot(q2, q2), s * (v2.x * e2.y - v2.y * e2.x)));
   return -sqrt(d.x) * sign(d.y);
 }
+// A fang: broad at the top, a curved point below.
+float fang(vec2 p) {
+  float side = length(vec2(abs(p.x), p.y) - vec2(2.184, 0.696)) - 2.2;
+  float d = max(-side, -0.85 - p.y);
+  return max(d, max(abs(p.x) - 0.7, p.y - 0.95));
+}
 // Icons live in [-1,1] with y down; the result is a distance in those units.
 float icon(int id, vec2 p) {
   if (id == 0) {                                          // slash: a crescent blade stroke
@@ -48,10 +54,7 @@ float icon(int id, vec2 p) {
     d = max(d, -box(q - vec2(0.19, 0.66), vec2(0.028, 0.14), 0.02));
     return d;
   }
-  if (id == 4) {                                          // fang: broad at the top, a curved point below
-    float a = length(p - vec2(-1.62, 1.30)) - 1.74, b = length(p - vec2(1.62, 1.30)) - 1.74;
-    return max(max(-a, -b), max(-0.80 - p.y, abs(p.x) - 0.8));
-  }
+  if (id == 4) return fang(p);
   if (id == 5 || id == 6) {                               // one step to the left, to the right
     vec2 q = vec2(id == 5 ? -p.x : p.x, abs(p.y));
     return seg(q, vec2(0.34, 0.0), vec2(-0.30, 0.64)) - 0.10;
@@ -76,6 +79,8 @@ float icon(int id, vec2 p) {
     vec2 q = vec2(abs(p.x), p.y);
     return min(length(p - vec2(0, 0.30)) - 0.52, tri(p, vec2(0, -0.92), vec2(0.46, 0.06), vec2(-0.46, 0.06)));
   }
+  if (id == 14 || id == 15) return fang(id == 14 ? vec2(p.y, p.x) : vec2(p.y, -p.x));      // fangs that lie on their side and point right, left
+  if (id == 16) return length(p) - 1.0;
   return 1e3;
 }
 void main() {

@@ -44,7 +44,7 @@ struct Decal {                                 // projected on the ground plane 
 };
 struct Trail { std::vector<glm::vec4> points; glm::vec4 color{1}; };  // xyz + half width, additive ribbon (slashes, dash streaks)
 // Shapes that UiRect::icon can draw without a picture.
-enum class Sign : int { Slash, Bolt, Chevrons, Skull, Fang, Left, Right, Check, MouseLeft, MouseRight, MouseWheel, Die, Cross, Drop, Count };
+enum class Sign : int { Slash, Bolt, Chevrons, Skull, Fang, Left, Right, Check, MouseLeft, MouseRight, MouseWheel, Die, Cross, Drop, FangRight, FangLeft, Disc, Count };
 struct UiRect { glm::vec2 pos, size; glm::vec4 color; float radius = 0; float radial = -1; int icon = -1; glm::vec4 part{0,0,1,1};  // icon: a Sign, or from loadPicture, of which `part` (left, top, right, bottom) is shown. Pixels, top-left origin; radial>=0 = clockwise cooldown wedge 0..1
   glm::vec4 color2{0}; glm::vec2 fade{0};      // fade: the way from color to color2 across the rectangle, (1,0) = to the right, (0,1) = down; 0 = color everywhere
   float skew = 0, border = 0, soft = 0; };     // pixels. skew: the top edge stands this far to the right of the bottom one. border: only an edge this wide, inside. soft: blurred by this much, for shadows and glows

@@ -1,0 +1,49 @@
+#include "roster.h"
+#include <algorithm>
+#include "platform.h"
+#include "sim/json_reader.h"
+namespace vor {
+const char* keyOf(int slot) {
+  switch (slot) {
+    case Attack: case AltAttack: return "LMB";
+    case Skill: return "1";
+    case Skill2: return "2";
+    case Skill3: return "3";
+    case Dash: return "Space";
+    default: return "R";
+  }
+}
+Roster loadRoster(Content& c) {
+  Roster out;
+  jsonio::Json file = jsonio::Json::object();
+  try { file = jsonio::readFile(c.assetDir + "/ui/roster.json"); } catch (const std::exception& e) { logLine(std::string("the fighters go without a description: ") + e.what()); }
+  const auto text = [](const jsonio::Json& j, const std::string& key) { const auto it = j.find(key); return it != j.end() && it->is_string() ? it->get<std::string>() : std::string(); };
+  const auto part = [](const jsonio::Json& j, const char* key) { const auto it = j.is_object() ? j.find(key) : j.end(); return j.is_object() && it != j.end() ? *it : jsonio::Json::object(); };
+  std::vector<int> order;
+  if (const jsonio::Json list = part(file, "order"); list.is_array()) for (const auto& id : list) if (id.is_string()) if (const int i = c.find(id.get<std::string>()); c.playable(i)) order.push_back(i);
+  for (int i = 0; i < int(c.defs.size()); ++i) if (c.playable(i) && std::find(order.begin(), order.end(), i) == order.end()) order.push_back(i);
+  const jsonio::Json fighters = part(file, "fighters");
+  for (const int i : order) {
+    const CharacterDef& d = c.defs[size_t(i)];
+    const jsonio::Json j = part(fighters, d.id.c_str()), moves = part(j, "moves"), keys = part(j, "keys");
+    RosterEntry r;
+    r.def = i;
+    r.title = text(j, "title"), r.role = text(j, "role"), r.about = text(j, "about"), r.note = text(j, "note"), r.win = text(j, "win");
+    for (const auto& [key, to] : {std::pair{"weight", &r.weight}, std::pair{"reach", &r.reach}, std::pair{"speed", &r.speed}, std::pair{"trick", &r.trick}})
+      if (const auto it = j.find(key); it != j.end() && it->is_number()) *to = std::clamp(it->get<int>(), 1, 5);
+    if (const auto it = j.find("face"); it != j.end() && it->is_array() && it->size() == 3 && (*it)[0].is_number() && (*it)[1].is_number() && (*it)[2].is_number()) r.face = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()};
+    std::string problem;
+    r.portrait = c.renderer->loadPicture("ui/portraits/" + d.id + ".png", problem, 2, 2);
+    constexpr std::pair<int, const char*> kOrder[] = {{Attack, "attack"}, {Skill, "skill"}, {Skill2, "skill2"}, {Skill3, "skill3"}, {Dash, "dash"}, {Ult, "ult"}};
+    for (const auto& [slot, name] : kOrder) {
+      const AbilityDef& a = d.abilities[slot];
+      if (!a.exists()) continue;
+      RosterMove m{slot, keyOf(slot), a.name, text(moves, a.id), c.looks[size_t(i)].icon[slot], glm::mix(d.color, glm::vec3(1), .5f)};
+      if (const auto it = keys.find(name); it != keys.end() && it->is_array() && it->size() == 2 && (*it)[0].is_string() && (*it)[1].is_string()) m.name = (*it)[0].get<std::string>(), m.text = (*it)[1].get<std::string>();
+      r.moves.push_back(std::move(m));
+    }
+    out.list.push_back(std::move(r));
+  }
+  return out;
+}
+}

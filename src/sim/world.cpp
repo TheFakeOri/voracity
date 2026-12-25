@@ -109,7 +109,9 @@ void World::step(const Input* byFighter, size_t count) {
     phaseTime_ = 0;
     events_.push_back({EventKind::RoundStart, -1, -1, -1, {0, 0}, {0, 1}, 0, {}});
   } else if (phase_ == Phase::RoundOver && phaseTime_ >= kRoundOver - kEps && !matchOver()) {
+    ++round_;
     ops.resetRound(events_);
+    if (toWin_ > 0) phaseTime_ = -kBetween;
   }
 
   // Everyone decides on the same picture of the world, then everyone acts.
@@ -144,6 +146,7 @@ void World::step(const Input* byFighter, size_t count) {
   ops.things();
   for (Fighter& f : fighters_) ops.bleed(f);
   ops.applyHits();
+  ops.hunger();
   ops.deaths();
   ops.rounds();
   for (Fighter& f : fighters_) ops.animate(f, kStep);
@@ -819,6 +822,16 @@ void World::Ops::deaths() {
     f.respawn = f.brain == Brain::Dummy ? kDummyRespawn : 0;
     emit(EventKind::Death, f, dirOf(f.facing)).other = w.memory_[size_t(f.id)].lastHitBy;
   }
+}
+
+// Takes the same share of everybody's health, so whoever is worse off falls first, and more of it the longer it goes on.
+void World::Ops::hunger() {
+  constexpr float kFirst = .02f, kMore = .006f;      // of the full health per second, and how much that grows every second
+  if (!w.hunger()) return;
+  const float since = std::max(0.f, w.phaseTime_ - w.limit_);
+  if (w.phaseTime_ < w.limit_ + kStep / 2) { Event e; e.kind = EventKind::Hunger; w.events_.push_back(e); }
+  for (Fighter& f : w.fighters_)
+    if (f.act != Act::Dead && f.brain != Brain::Dummy && f.brain != Brain::Creature) f.health = std::max(0.f, f.health - w.def(f.def).health * (kFirst + kMore * since) * kStep);
 }
 
 void World::Ops::rounds() {

@@ -865,6 +865,71 @@ TEST(round, dummy_respawns_and_never_ends_it) {
   CHECK(r.foe().health == c.health && r.foe().pos == r.foe().home);
   CHECK(r.w.score(0) == 0 && r.w.phase() == Phase::Fighting);
 }
+TEST(round, a_match_opens_and_pauses_between_rounds) {
+  CharacterDef c = brawler();
+  c.abilities[Attack].effects[0].damage = 500;
+  World w(flat(), {c});
+  w.addFighter(0, 0, Brain::Human, {0, 0});
+  w.addFighter(0, 1, Brain::Human, {1.4f, 0});
+  w.seat();
+  w.playTo(2);
+  w.opening(2);
+  Input hit[2];
+  hit[0].move = {-1, 0}, hit[0].aim = {9, 0}, hit[0].hold[Attack] = true;
+  const auto until = [&](Phase p) { int n = 0; while (w.phase() != p && n < 2000) w.step(hit, 2), ++n; return n; };
+  w.step(hit, 2);
+  CHECK(w.phaseTime() < 0 && w.phase() == Phase::Countdown);
+  NEAR(until(Phase::Fighting), 209, 1);
+  CHECK(w.round() == 1 && glm::distance(w.fighters()[0].pos, vec2(0, 0)) < .2f);      // nobody left early
+  until(Phase::RoundOver);
+  CHECK(w.score(0) == 1 && !w.matchOver());
+  NEAR(until(Phase::Countdown), 180, 1);
+  CHECK(w.round() == 2);
+  NEAR(until(Phase::Fighting), 174, 1);
+  until(Phase::RoundOver);
+  CHECK(w.matchOver() && w.score(0) == 2);
+  for (int i = 0; i < 600; ++i) w.step(hit, 2);
+  CHECK(w.phase() == Phase::RoundOver && w.round() == 2);       // the winner is known, nothing starts again
+  World quick(flat(), {c});
+  quick.opening(30);
+  quick.skipOpening();
+  CHECK(quick.phaseTime() == 0);
+}
+TEST(round, the_hunger_ends_what_takes_too_long) {
+  const CharacterDef c = brawler();
+  const auto play = [&](float first, float second, int& winner) {
+    World w(flat(), {c});
+    w.addFighter(0, 0, Brain::Human, {-5, 0});
+    w.addFighter(0, 1, Brain::Human, {5, 0});
+    w.seat();
+    w.playTo(3, 4);
+    const Input none[2];
+    int began = 0, steps = 0;
+    while (w.phase() != Phase::RoundOver && steps < 60 * 60) {
+      w.step(none, 2), ++steps;
+      began += count(w, EventKind::Hunger);
+      if (began == 0) CHECK(w.fighters()[0].health == c.health);
+      if (steps == 60) {                    // somebody was hurt before
+        std::vector<uint8_t> data = w.save();
+        World hurt = w;
+        CHECK(hurt.load(data));
+        const_cast<Fighter&>(hurt.fighters()[0]).health *= first, const_cast<Fighter&>(hurt.fighters()[1]).health *= second;
+        w = hurt;
+        if (first < 1) break;
+      }
+    }
+    if (first < 1) while (w.phase() != Phase::RoundOver && steps < 60 * 60) w.step(none, 2), ++steps, began += count(w, EventKind::Hunger);
+    CHECK(began == 1);
+    winner = w.score(0) ? 0 : w.score(1) ? 1 : -1;
+    return float(steps) / 60;
+  };
+  int winner = 0;
+  const float even = play(1, 1, winner);
+  CHECK(winner == -1);                      // both fall in the same moment
+  CHECK(even > 14 && even < 26);
+  CHECK(play(.4f, .8f, winner) < even);
+  CHECK(winner == 1);
+}
 TEST(round, flow_and_score) {
   CharacterDef c = brawler();
   c.abilities[Attack].effects[0].damage = 60;

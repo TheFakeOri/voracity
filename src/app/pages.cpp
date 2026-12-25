@@ -1,0 +1,132 @@
+#include "pages.h"
+#include <algorithm>
+#include <GLFW/glfw3.h>
+#include "input.h"
+#include "mathx.h"
+namespace vor {
+using namespace tone;
+namespace {
+enum Row { RowVolume, RowShake, RowNumbers, RowFullscreen, RowFrames, RowBack };
+constexpr float kRow = 60, kStart = 0;
+Box rowBox(glm::vec2 at, int i) { return i == RowBack ? Box{at + glm::vec2(0, kStart + kRow * 5 + 34), {200, 48}} : Box{at + glm::vec2(0, kStart + kRow * float(i)), {SettingsPage::kSize.x, kRow - 8}}; }
+Box control(const Box& row) { return {{row.right() - 270, row.pos.y}, {250, row.size.y}}; }
+}
+
+bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, glm::vec2 at, Settings& set, float dt) {
+  sound_ = nullptr;
+  if (in.keyPressed(GLFW_KEY_ESCAPE)) { sound_ = "back"; return false; }
+  const float k = menuScale(screen);
+  std::vector<Choice> list;
+  for (int i = 0; i <= RowBack; ++i) { const Box b = rowBox(at, i); list.push_back({i, {b.pos * k, b.size * k}}); }
+  const Focus::Did did = focus_.update(in, pointer, list);
+  focus_.tick(dt);
+  if (did.moved) sound_ = "move";
+  const Box c = control(rowBox(at, focus_.on));
+  const glm::vec2 p = pointer / k;
+  const bool clicked = in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT);
+  if (!in.buttonDown(GLFW_MOUSE_BUTTON_LEFT)) sliding_ = false;
+  int turn = did.turned;
+  if (focus_.on == RowVolume && ((clicked && c.has(p)) || sliding_)) {          // straight to where the pointer is
+    sliding_ = true;
+    const int want = int(std::lround(saturate((p.x - c.pos.x) / (c.size.x - 62)) * 10)) * 10;
+    if (want != (set.muted ? 0 : set.volume)) set.volume = want, set.muted = false, set.changed = true, sound_ = "move";
+    return true;
+  }
+  if (did.pressed == RowBack) { sound_ = "back"; return false; }
+  const bool pressed = did.pressed >= 0;
+  if (!pressed && !turn) return true;
+  switch (focus_.on) {
+    case RowVolume: if (turn || !clicked) set.turn(turn ? turn : 1, !turn); break;
+    case RowShake: set.shake = turn ? std::clamp(set.shake + 50 * turn, 0, 100) : (set.shake + 50) % 150; break;
+    case RowNumbers: set.numbers = !set.numbers; break;
+    case RowFullscreen: set.fullscreen = !set.fullscreen; break;
+    case RowFrames: set.frames = !set.frames; break;
+    default: return true;
+  }
+  set.changed = true;
+  sound_ = "press";
+  return true;
+}
+
+void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
+  constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
+                                                           {"Fullscreen", "F11 does the same"}, {"Frame time", "Top left, or F3"}};
+  const int volume = set.muted ? 0 : set.volume;
+  for (int i = 0; i < RowBack; ++i) {
+    const Box b = rowBox(at, i), c = control(b);
+    const bool on = focus_.on == i;
+    const float glow = on ? ease(focus_.lit) : 0, y = b.mid().y;
+    if (on) ui.shade(b, with(kBrass, .20f * glow), with(kBrass, .02f), {1, 0});
+    if (on) ui.rect({b.pos, {2, b.size.y}}, with(kFlame, glow));
+    ui.rect({{b.pos.x, b.bottom() + 3}, {b.size.x, 1}}, with(kBone, .08f));
+    ui.text({b.pos.x + 18, y - 9}, kRows[i].first, {23, on ? kFlame : kBone, kNarrow, .04f, 0, 0});
+    ui.text({b.pos.x + 18, y + 13}, kRows[i].second, {13, kFaint, kPlain, 0, 0, 0});
+    if (i == RowVolume) {
+      const float w = c.size.x - 62;
+      ui.rect({{c.pos.x, y - 2}, {w, 4}}, with(kBone, .14f), 2);
+      ui.shade({{c.pos.x, y - 2}, {w * float(volume) / 100, 4}}, kBrass, kFlame, {1, 0}, 2);
+      ui.sign(Sign::Fang, {c.pos.x + w * float(volume) / 100, y - 5}, 9, on ? kFlame : kBone);
+      ui.text({c.right(), y}, volume ? std::to_string(volume) : "Off", {22, kBone, kNarrow, .02f, 2, 0});
+      continue;
+    }
+    const std::string word = i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : set.frames) ? "On" : "Off";
+    ui.sign(Sign::Left, {c.right() - 116, y}, 7, on ? kFlame : kFaint);
+    ui.sign(Sign::Right, {c.right() - 4, y}, 7, on ? kFlame : kFaint);
+    ui.text({c.right() - 60, y}, word, {22, word == "Off" ? kDim : kBone, kNarrow, .04f, 1, 0});
+  }
+  button(ui, rowBox(at, RowBack), "Back", focus_.on == RowBack, true, focus_.lit);
+}
+
+std::vector<Box> MoveList::layout(const RosterEntry& r, glm::vec2 at, float width) {
+  std::vector<Box> out;
+  for (const RosterMove& m : r.moves) {
+    const size_t lines = Ui::wrap(m.text, width - 84, {14.5f}).size();
+    const float h = std::max(66.f, 40 + float(m.text.empty() ? 0 : lines) * 19);
+    out.push_back({at, {width, h}});
+    at.y += h + 7;
+  }
+  return out;
+}
+void MoveList::draw(Ui& ui, const RosterEntry& r, const std::vector<Box>& boxes, int on, float lit, bool dark) {
+  const float a = ui.alpha;
+  for (size_t i = 0; i < r.moves.size() && i < boxes.size(); ++i) {
+    const RosterMove& m = r.moves[i];
+    const Box& b = boxes[i];
+    const bool lits = int(i) == on, ult = m.slot == Ult;
+    const float glow = lits ? ease(lit) : 0;
+    if (dark) ui.rect(b, {.022f, .023f, .029f, .66f}, 2);
+    if (lits) ui.shade(b, with(kBrass, .24f * glow), with(kBrass, .03f * glow), {1, 0}, 2), ui.rect({b.pos, {2, b.size.y}}, with(kFlame, glow));
+    const Box icon{b.pos + glm::vec2(9, 8), {50, 50}};
+    ui.rect(icon, {.03f, .031f, .038f, 1}, 3);
+    ui.picture(m.icon, icon, m.icon >= 64 ? glm::vec4(1) : glm::vec4(m.color, 1), 3);
+    ui.frame(icon, ult ? with(kBrass, .9f) : with(kBone, .22f), 1, 3);
+    ui.text({b.pos.x + 72, b.pos.y + 18}, m.name, {21, lits ? kFlame : ult ? kBrass : kBone, kNarrow, .03f, 0, dark ? .3f : .8f});
+    ui.key({b.right() - 10 - Ui::keyWidth(m.key, 23), b.pos.y + 18}, m.key, 23, .9f);
+    ui.paragraph({b.pos.x + 72, b.pos.y + 39}, b.size.x - 84, m.text, {14.5f, with(kDim, 1), kPlain, 0, 0, dark ? .3f : .8f}, 1.31f);
+  }
+  ui.alpha = a;
+}
+
+void drawControls(Ui& ui, glm::vec2 at, float width) {
+  constexpr const char* kKeys[][5] = {{"W", "A", "S", "D", "Move"}, {"LMB", nullptr, nullptr, nullptr, "Attack, towards the pointer"}, {"1", "2", "3", nullptr, "Skills. Also RMB, E and F"}, {"R", nullptr, nullptr, nullptr, "Ultimate"},
+                                      {"Space", nullptr, nullptr, nullptr, "Dash or leap"}, {"Wheel", nullptr, nullptr, nullptr, "Change weapon, or choose while a skill's key is held"}, {"H", nullptr, nullptr, nullptr, "Show the abilities during a fight"}, {"Esc", nullptr, nullptr, nullptr, "Menu"}};
+  for (const auto& row : kKeys) {
+    float x = at.x;
+    for (int i = 0; i < 4 && row[i]; ++i) x += ui.key({x, at.y}, row[i], 28) + 5;
+    ui.text({at.x + 150, at.y}, row[4], {19, kDim, kNarrow, .03f, 0, .5f});
+    ui.rect({{at.x, at.y + 22}, {width, 1}}, with(kBone, .06f));
+    at.y += 45;
+  }
+}
+
+void drawPortrait(Ui& ui, const Content& c, const RosterEntry& r, Box b, float bright, float radius) {
+  const CharacterDef& d = c.defs[size_t(r.def)];
+  ui.shade(b, {glm::mix(glm::vec3(.05f), d.color * .30f, .7f) * bright, 1}, {.022f, .023f, .028f, 1}, {0, 1}, radius);
+  if (r.portrait >= 0) {
+    // As much of the square picture as fits the shape of the box, from the top.
+    const float aspect = b.size.x / b.size.y;
+    const glm::vec4 part = aspect < 1 ? glm::vec4(.5f - aspect / 2, 0, .5f + aspect / 2, 1) : glm::vec4(0, 0, 1, 1 / aspect);
+    ui.picture(r.portrait, b, {bright, bright, bright, 1}, radius, part);
+  } else ui.text(b.mid(), d.name.substr(0, 1), {b.size.y * .6f, {bright * kBone.r, bright * kBone.g, bright * kBone.b, 1}, kTitle, 0, 1, 0});
+}
+}

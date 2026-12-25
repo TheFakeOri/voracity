@@ -304,17 +304,19 @@ bool Content::prepareOne(int index, std::string& error) {
 void Content::begin(int character) {
   asked_.resize(defs.size());
   if (character < 0 || size_t(character) >= defs.size() || (asked_[size_t(character)] && !ready(character))) return;
+  if (ready(character)) return;
   asked_[size_t(character)] = true;
+  Coming coming{character, {}};
+  const auto wait = [&](std::string file) { waiting_.push_back(file); coming.files.push_back(std::move(file)); };
   for (int c : family(character)) if (looks[size_t(c)].model < 0) {
     // A character with a folder of its own keeps everything it needs in there.
     const fs::path file(defs[size_t(c)].model), folder = file.parent_path();
     std::error_code ec;
-    if (folder.empty() || folder == fs::path("models")) { waiting_.push_back(defs[size_t(c)].model); continue; }
+    if (folder.empty() || folder == fs::path("models")) { wait(defs[size_t(c)].model); continue; }
     for (fs::directory_iterator it(fs::path(assetDir) / folder, ec), end; !ec && it != end; it.increment(ec))
-      if (it->path().extension() == ".glb") waiting_.push_back((folder / it->path().filename()).generic_string());
+      if (it->path().extension() == ".glb") wait((folder / it->path().filename()).generic_string());
   }
-  std::sort(waiting_.begin(), waiting_.end());
-  waiting_.erase(std::unique(waiting_.begin(), waiting_.end()), waiting_.end());
+  coming_.push_back(std::move(coming));
 }
 bool Content::proceed(float seconds) {
   if (renderer->fetching()) return false;
@@ -325,8 +327,21 @@ bool Content::proceed(float seconds) {
     read_.pop_back();
     if (std::chrono::steady_clock::now() - start > std::chrono::duration<float>(seconds)) return false;
   }
-  if (waiting_.empty()) return true;
-  read_.swap(waiting_);
+  // Whoever has everything now can come on.
+  if (!coming_.empty() && std::none_of(coming_.front().files.begin(), coming_.front().files.end(), [&](const std::string& f) { return std::find(waiting_.begin(), waiting_.end(), f) != waiting_.end(); })) {
+    const int character = coming_.front().character;
+    coming_.erase(coming_.begin());
+    std::string problem;
+    if (!prepare(character, problem)) logLine(problem);
+    return false;
+  }
+  if (waiting_.empty()) return coming_.empty();
+  // One character's files at a time, so that the first one doesn't have to wait for the rest.
+  if (coming_.empty()) read_.swap(waiting_);
+  else {
+    read_ = coming_.front().files;
+    std::erase_if(waiting_, [&](const std::string& f) { return std::find(read_.begin(), read_.end(), f) != read_.end(); });
+  }
   renderer->fetch(read_);
   return false;
 }

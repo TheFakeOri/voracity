@@ -1,59 +1,57 @@
 #include "menu.h"
-#include <algorithm>
 #include <GLFW/glfw3.h>
 #include "input.h"
 namespace vor {
-void PauseMenu::setItems(std::string title, std::vector<Item> items) {
-  title_ = std::move(title);
-  items_ = std::move(items);
-  selected_ = std::clamp(selected_, 0, std::max(0, int(items_.size()) - 1));
-}
-PauseMenu::Box PauseMenu::panel(glm::vec2 screen) const {
-  const float k = uiScale(screen);
-  const glm::vec2 size(420 * k, (120 + 70 * float(items_.size())) * k);
-  return {glm::round((screen - size) / 2.f), size};
-}
-PauseMenu::Box PauseMenu::item(int i, glm::vec2 screen) const {
-  const float k = uiScale(screen);
-  const Box p = panel(screen);
-  return {p.pos + glm::vec2(30 * k, (98 + 70 * float(i)) * k), {p.size.x - 60 * k, 56 * k}};
-}
-MenuAction PauseMenu::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen) {
+using namespace tone;
+namespace { constexpr float kEdge = 88; }
+void PauseMenu::setItems(std::string title, std::string over, std::vector<Item> items) { title_ = std::move(title), over_ = std::move(over), items_ = std::move(items); }
+Box PauseMenu::row(int i) const { return {{kEdge, 262 + 58 * float(i)}, {430, 52}}; }
+
+MenuAction PauseMenu::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, Settings& settings, float dt) {
   sound_ = nullptr;
-  if (in.keyPressed(GLFW_KEY_ESCAPE) || items_.empty()) { sound_ = "press"; return MenuAction::Resume; }
-  const int count = int(items_.size()), before = selected_;
-  if (in.keyPressed(GLFW_KEY_DOWN) || in.keyPressed(GLFW_KEY_S)) selected_ = (selected_ + 1) % count;
-  if (in.keyPressed(GLFW_KEY_UP) || in.keyPressed(GLFW_KEY_W)) selected_ = (selected_ + count - 1) % count;
-  bool chosen = in.keyPressed(GLFW_KEY_ENTER) || in.keyPressed(GLFW_KEY_KP_ENTER) || in.keyPressed(GLFW_KEY_SPACE);
-  for (int i = 0; i < count; ++i) {
-    const Box b = item(i, screen);
-    const bool over = pointer.x >= b.pos.x && pointer.y >= b.pos.y && pointer.x < b.pos.x + b.size.x && pointer.y < b.pos.y + b.size.y;
-    if (over && in.mouseMoved()) selected_ = i;       // a resting pointer does not fight the arrow keys
-    if (over && in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT)) { selected_ = i; chosen = true; }
+  age_ += dt;
+  if (settings_) {
+    if (!page_.update(in, pointer, screen, {kEdge, 230}, settings, dt)) settings_ = false;
+    sound_ = page_.sound();
+    return MenuAction::None;
   }
-  const bool less = in.keyPressed(GLFW_KEY_LEFT) || in.keyPressed(GLFW_KEY_A), more = in.keyPressed(GLFW_KEY_RIGHT) || in.keyPressed(GLFW_KEY_D);
-  MenuAction action = items_[size_t(selected_)].action;
-  if (!chosen && (less || more)) {
-    if (action == MenuAction::Sound) action = less ? MenuAction::SoundLess : MenuAction::SoundMore, chosen = true;
-    else chosen = action == MenuAction::ToggleOpponent;
-  }
-  sound_ = chosen ? "press" : selected_ != before ? "move" : nullptr;
-  return chosen ? action : MenuAction::None;
+  if (in.keyPressed(GLFW_KEY_ESCAPE) || items_.empty()) { sound_ = "back"; return MenuAction::Resume; }
+  const float k = menuScale(screen);
+  std::vector<Choice> list;
+  for (int i = 0; i < int(items_.size()); ++i) { const Box b = row(i); list.push_back({i, {b.pos * k, b.size * k}}); }
+  const Focus::Did did = focus_.update(in, pointer, list);
+  focus_.tick(dt);
+  sound_ = did.pressed >= 0 ? "press" : did.moved ? "move" : nullptr;
+  if (did.pressed < 0) return MenuAction::None;
+  const MenuAction action = items_[size_t(did.pressed)].action;
+  if (action != MenuAction::Settings) return action;
+  settings_ = true;
+  page_.reset();
+  return MenuAction::None;
 }
-void PauseMenu::draw(FrameScene& s, glm::vec2 screen) const {
-  const float k = uiScale(screen);
-  auto rect = [&](glm::vec2 pos, glm::vec2 size, glm::vec4 color, float radius) { UiRect r; r.pos = pos; r.size = size; r.color = color; r.radius = radius; s.rects.push_back(r); };
-  rect({0, 0}, screen, {.01f, .012f, .02f, .55f}, 0);
-  const Box p = panel(screen);
-  rect(p.pos - 2 * k, p.size + 4 * k, {.3f, .34f, .42f, .7f}, 16 * k);
-  rect(p.pos, p.size, {.045f, .054f, .078f, .97f}, 14 * k);
-  label(s, {screen.x / 2, p.pos.y + 32 * k}, 34 * k, {.94f, .96f, .98f, 1}, title_, 1);
-  for (int i = 0; i < int(items_.size()); ++i) {
-    const Box b = item(i, screen);
-    const bool on = i == selected_;
-    if (on) rect(b.pos - 2 * k, b.size + 4 * k, {1.f, .72f, .32f, 1}, 11 * k);
-    rect(b.pos, b.size, on ? glm::vec4(.17f, .15f, .13f, 1) : glm::vec4(.085f, .1f, .14f, 1), 9 * k);
-    label(s, {screen.x / 2, b.pos.y + b.size.y / 2 - 13 * k}, 22 * k, on ? glm::vec4(1.f, .88f, .62f, 1) : glm::vec4(.85f, .88f, .93f, 1), items_[size_t(i)].text, 1);
+
+void PauseMenu::draw(FrameScene& s, glm::vec2 screen, const RosterEntry& me, const std::string& name, const Settings& settings) const {
+  s.layer();
+  Ui ui(s, screen, menuScale(screen));
+  const float in = ease(age_ / .28f);
+  ui.rect({{0, 0}, ui.room}, {.006f, .007f, .010f, .58f * in});
+  ui.shade({{0, 0}, {ui.room.x * .60f, ui.room.y}}, {.006f, .007f, .010f, .88f * in}, {.006f, .007f, .010f, 0}, {1, 0});
+  ui.alpha = in;
+  const float x = kEdge - 30 * (1 - in);
+  heading(ui, {x, 150}, settings_ ? "SETTINGS" : upper(title_), over_);
+  if (settings_) page_.draw(ui, {kEdge, 230}, settings);
+  else for (int i = 0; i < int(items_.size()); ++i) item(ui, row(i), items_[size_t(i)].text, focus_.on == i, focus_.lit);
+  constexpr float kWidth = 440;
+  const glm::vec2 at(ui.room.x - kEdge - kWidth, 158);
+  ui.shade({{at.x - 220, 0}, {ui.room.x - at.x + 220, ui.room.y}}, {.006f, .007f, .010f, 0}, {.006f, .007f, .010f, .80f}, {1, 0});
+  if (settings_) {
+    ui.text({at.x, 118}, "CONTROLS", {17, kBrass, kNarrow, .28f});
+    drawControls(ui, at + glm::vec2(0, 16), kWidth);
+  } else {
+    ui.text({at.x, 118}, upper(name), {30, kBone, kTitle, .06f});
+    MoveList::draw(ui, me, MoveList::layout(me, at, kWidth), -1, 0, true);
   }
+  hints(ui, {ui.room.x - kEdge, ui.room.y - 44}, {{"Esc", settings_ ? "Back" : "Resume"}});
+  ui.alpha = 1;
 }
 }
