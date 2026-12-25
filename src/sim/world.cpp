@@ -803,7 +803,7 @@ void World::Ops::applyHits() {
     const Effect& e = h.effect;
     const Fighter& by = w.fighters_[size_t(h.attacker)];
     const GritDef& grit = w.def(t.def).grit;
-    const float damage = e.damage * (1 + by.boost + by.power + t.frail + w.def(by.def).beam.hunts * float(t.lit) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
+    const float damage = e.damage * (1 + by.boost + by.power + t.frail + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
     if (t.shield > 0 && damage > 0) {
       t.shield = std::max(0.f, t.shield - damage);
       if (t.shield <= 0) t.shielded = 0, emit(EventKind::ShieldBroke, t, h.dir, h.slot);

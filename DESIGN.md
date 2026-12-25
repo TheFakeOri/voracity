@@ -92,7 +92,7 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Damage types.** `Effect::type` is physical or magical. The loader sets it: weapons physical, the rest magical, unless the JSON says otherwise. Shots, fire, shadows and
   wounds carry it with them, and `Event::type` tells it with every hit. `World::bonus` and `World::resist` are the only places that make a fighter stronger or tougher
   against one type. Items should add to what these two return, and creatures should get what their owner has (`Fighter::owner`). What an item gives has to be on the `Fighter` and in `state.cpp`, or online matches drift apart.
-- **Light.** `beam` lights opponents up, a stack of Lit after the other. All 20 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
+- **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 60 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
   (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
 

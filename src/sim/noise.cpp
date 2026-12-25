@@ -4,7 +4,7 @@
 // carries. Whoever listens (Fighter::hearing) hears everything, even breathing.
 namespace vor {
 namespace {
-constexpr float kLouderLit = .05f;             // a noise carries this much farther with every stack of Lit on whoever makes it
+constexpr float kLouderLit = .05f;             // a noise carries this much farther with every stack of Lit on whoever makes it, up to kLitTold of them
 constexpr float kStepLength = 1.7f, kStepReach = 8.5f, kStepSpeed = 5.f;    // steps at this speed carry that far; slower ones are quieter
 constexpr float kBreath = 1.1f, kBreathReach = .55f;                       // breathing is only heard from those who are lit, this far for every stack
 constexpr float kCrackle = .5f;                // burning ground
@@ -14,12 +14,13 @@ constexpr float kFar = 1000;
 
 void World::Ops::noise(const Fighter& who, glm::vec2 pos, float reach, float loud, bool body) {
   uint64_t ears = 0;
-  reach *= 1 + kLouderLit * float(who.lit);
+  const float lit = float(std::min(who.lit, kLitTold));
+  reach *= 1 + kLouderLit * lit;
   for (const Fighter& o : w.fighters_)
     if (o.team != who.team && w.byEar(o) && (o.hearing > 0 || (reach > 0 && glm::distance(o.pos, pos) <= reach))) ears |= uint64_t(1) << unsigned(o.id);
   if (!ears) return;
   if (w.noises_.size() >= kMostNoises) w.noises_.erase(w.noises_.begin());
-  w.noises_.push_back({who.id, pos, loud, 0, .9f + .5f * loud + .025f * float(who.lit), ears, who.lit, body});
+  w.noises_.push_back({who.id, pos, loud, 0, .9f + .5f * loud + .025f * lit, ears, who.lit, body});
 }
 
 void World::Ops::listen() {
@@ -68,7 +69,7 @@ void World::Ops::listen() {
       const float hard = std::clamp(speed / kStepSpeed, .35f, 1.3f);
       noise(f, f.pos, kStepReach * hard, .35f + .2f * hard, true);
     }
-    if ((m.breath -= kStep) <= 0) m.breath = kBreath, noise(f, f.pos, kBreathReach * float(f.lit), .35f, true);
+    if ((m.breath -= kStep) <= 0) m.breath = kBreath, noise(f, f.pos, kBreathReach * float(std::min(f.lit, kLitTold)), .35f, true);
   }
 }
 

@@ -26,9 +26,12 @@ struct LastingDef { std::string id, name, icon;
   float damage = 0;                            // per second, dealt every kLastingTick
   float slow = 0, haste = 0;                   // fractions of the run speed
   float boost = 0, frail = 0;                  // a fraction more damage dealt, and taken
+  float weak[kDamageTypes]{};                  // by DamageType: a fraction more damage of only that type taken
   bool stun = false, blind = false;
   // With all its stacks it sets off another effect for so long. Until that is over it neither grows nor wears off, then all its stacks are gone.
   std::string full; int fullIndex = -1; float fullTime = 0; };
+// Louder steps and the hunter's extra damage grow only up to this many stacks of Lit.
+constexpr int kLitTold = 20;
 // Those that every character file can use. Their numbers are 1, so `power` is the slow, the damage per second and so on.
 enum Shared { Stun = 0, Slow, Blind, Bleed, Lit, Haste, Boost, SharedCount };
 struct Apply { std::string what; int index = -1; int stacks = 1; float time = 0, power = 1, chance = 1; bool self = false; };   // time 0 = as long as its definition says; self: for the caster instead of whoever is hit
@@ -115,7 +118,7 @@ struct RageDef { float full = 0;               // damage that fills it, 0 = this
   bool exists() const { return full > 0; } };
 struct GritDef { float share = 0, time = 0; };  // this share of the damage taken arrives late, spread over `time` seconds
 // Light thrown ahead. Opponents in it get lit, one stack after the other. Lit opponents are louder, and whoever hunts by it hits them harder.
-struct BeamDef { float length = 0, halfAngle = 0, hunts = 0; };          // hunts: a fraction more damage per stack of Lit; not only for those with a beam
+struct BeamDef { float length = 0, halfAngle = 0, hunts = 0; };          // hunts: a fraction more damage per stack of Lit, up to kLitTold; not only for those with a beam
 struct SummonDef { float life = 0, enter = 0; bool boss = false, flies = false;   // life above zero = a creature that others call
   std::string kind; int tribe = -1;            // what sort of creature it is, for those that ask for one; link() numbers them
   float cuts = 0;                              // while it lives, whatever its owner inflicts by chance happens that much more often
@@ -313,9 +316,13 @@ public:
   bool hears(const Fighter& f, const Noise& n) const { return n.ears >> unsigned(f.id) & 1; }
   bool byEar(const Fighter& f) const { return f.act != Act::Dead && (f.hearing > 0 || def(f.def).blind); }   // sees noises as lights
   const LastingDef& lasting(int kind) const { return fixed_->lasting[size_t(kind)]; }
-  // A fraction more damage of this type dealt, and less taken. So far only the character file counts; items belong in here.
+  // A fraction more damage of this type dealt, and less taken: the character file and lasting effects. Items belong in here.
   float bonus(const Fighter& f, DamageType type) const { return def(f.def).bonus[size_t(type)]; }
-  float resist(const Fighter& f, DamageType type) const { return def(f.def).resist[size_t(type)]; }
+  float resist(const Fighter& f, DamageType type) const {
+    float all = def(f.def).resist[size_t(type)];
+    for (const Status& s : f.lasting) all -= lasting(s.kind).weak[size_t(type)] * s.power * float(s.stacks);
+    return all;
+  }
   int stacks(const Fighter& f, int kind) const { for (const Status& s : f.lasting) if (s.kind == kind) return s.stacks; return 0; }
   const ThingDef& kind(const Thing& t) const { return def(t.def).things[size_t(t.kind)]; }
   const AbilityDef& casting(const Fighter& f) const { return def(f.def).ability(f.castSlot, f.castPick); }   // the cast in progress

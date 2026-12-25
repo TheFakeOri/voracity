@@ -255,8 +255,16 @@ ThingDef readThing(const Node& n, const std::string& id) {
   return t;
 }
 
+void byType(const Node& n, const char* key, float (&to)[kDamageTypes], float lo, float hi) {
+  if (!n.has(key)) return;
+  const Node one = n.at(key).object();
+  one.known({"physical", "magical"});
+  one.get("physical", to[size_t(DamageType::Physical)], lo, hi);
+  one.get("magical", to[size_t(DamageType::Magical)], lo, hi);
+}
+
 LastingDef readLasting(const Node& n, const std::string& id) {
-  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "stun", "blind", "full"});
+  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "weak", "stun", "blind", "full"});
   LastingDef k;
   k.id = k.name = id;
   n.get("name", k.name);
@@ -274,6 +282,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   n.get("haste", k.haste, 0, 3);
   n.get("boost", k.boost, 0, 10);
   n.get("frail", k.frail, 0, 10);
+  byType(n, "weak", k.weak, 0, 10);
   n.get("stun", k.stun);
   n.get("blind", k.blind);
   if (n.has("full")) {
@@ -318,15 +327,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   n.get("hidden", c.hidden);
   n.get("blind", c.blind);
-  const auto byType = [&](const char* key, float (&to)[kDamageTypes], float lo, float hi) {
-    if (!n.has(key)) return;
-    const Node one = n.at(key).object();
-    one.known({"physical", "magical"});
-    one.get("physical", to[size_t(DamageType::Physical)], lo, hi);
-    one.get("magical", to[size_t(DamageType::Magical)], lo, hi);
-  };
-  byType("bonus", c.bonus, -.9f, 10);
-  byType("resist", c.resist, -10, .9f);
+  byType(n, "bonus", c.bonus, -.9f, 10);
+  byType(n, "resist", c.resist, -10, .9f);
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) c.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
   n.get("girth", c.girth, 0, 3);
   if (n.has("beam")) {
