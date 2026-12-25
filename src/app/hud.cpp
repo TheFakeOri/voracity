@@ -391,7 +391,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     drawItem(ui, content, f.items[i] - 1, b, f.act == Act::Dead ? .3f : cooling ? .45f : 1.f, on || rooted);
     if (cooling) {
       ui.wedge(b, {0, 0, 0, .60f}, left / std::max(.01f, f.itemFor[i]), 4);
-      if (left > .95f || d->power.cooldown > 2) ui.text(b.mid(), whole(left), {23, kBone, kNarrow, 0, 1});
+      if (!on && (left > .95f || d->power.cooldown > 2)) ui.text(b.mid(), whole(left), {23, kBone, kNarrow, 0, 1});
     }
     if (itemReady_[i] > 0) ui.rect(b, with(kGlow, .40f * itemReady_[i]), 4);
     if (itemSprung_[i] > 0) ui.soft(b, with(kGlow, .7f * itemSprung_[i]), 16, 4), ui.frame(b.grown(2 + 6 * (1 - itemSprung_[i])), with(kGlow, itemSprung_[i]), 2, 6);

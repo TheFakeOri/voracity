@@ -1098,7 +1098,7 @@ void Game::carried(FrameScene& scene) const {
           const glm::vec2 way = o.pos - v.pos;
           const float far = glm::length(way), tight = saturate(far / d->trick.most), fade = saturate(left / .3f);
           Trail t;
-          t.color = glm::vec4(kThreadColor * 2.2f, fade);
+          t.color = glm::vec4(kThreadColor * 1.1f, fade);
           for (int n = 0; n <= 14; ++n) {                      // it sags, less the farther they pull it
             const float s = float(n) / 14;
             t.points.push_back(glm::vec4(ground(v.pos + way * s, 1.05f - (1 - tight) * 2.2f * s * (1 - s) + .02f * std::sin(time_ * 9 + s * 12)), .022f + .012f * tight));

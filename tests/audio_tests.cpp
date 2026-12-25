@@ -103,6 +103,24 @@ TEST(cues, every_character_is_covered) {
     }
   }
 }
+TEST(cues, every_item_is_covered) {
+  Audio& a = shipped();
+  ShopDef shop;
+  std::string err;
+  CHECK(loadShop(VOR_ASSETS "/items.json", shop, err));
+  const auto need = [&](const char* kind, const std::string& what) { if (!a.has(kind, what)) { ++failures; std::printf("  no sound for %s.%s\n", kind, what.c_str()); } };
+  for (const ItemDef& d : shop.items) {
+    bool used = a.has("item", d.id) || (!d.power.exists() && d.trick.kind != Trick::Count && d.trick.kind != Trick::Coin);      // the others only change numbers
+    for (const Effect& e : d.power.effects) {
+      const char* kind = e.kind == EffectKind::Dash ? "dash" : e.kind == EffectKind::Projectile || e.kind == EffectKind::AreaBurst ? "fire" : nullptr;
+      if (kind) need(kind, e.fx), used = true;
+      if (e.damage > 0) need("hit", e.fx);
+    }
+    if (d.power.strikes && d.power.strike.damage > 0) need("hit", d.power.strike.fx);
+    if (!used) { ++failures; std::printf("  %s makes no sound\n", d.id.c_str()); }
+  }
+  for (const char* what : {"opened", "bought", "sold"}) need("shop", what);
+}
 TEST(cues, longer_names_fall_back_to_shorter_ones) {
   Audio& a = shipped();
   CHECK(a.has("hit", "bullet_ak"));
