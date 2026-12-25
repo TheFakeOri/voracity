@@ -363,7 +363,8 @@ void Game::handle(const Event& e) {
     case EventKind::Placed: {
       const ThingDef* t = nullptr;
       for (const ThingDef& d : def.things) if (d.id == e.fx) t = &d;
-      if (!t || !shown || t->pickup || t->smoke > 0) break;
+      if (e.fighter == me_ && t && !t->loot.empty() && e.slot == Ult) hud_.note(t->name + " is on the map", rarityColor(Mythic));
+      if (!t || !shown || t->pickup || t->smoke > 0 || !t->loot.empty()) break;      // a chest makes its own dust when it lands
       effects_.thud(e.pos, t->walls.empty() ? std::max(t->half.x, .3f) : 1.3f);
       if (t->grid > 0 && e.fighter == me_) camera_.shake(.06f);
       break;
@@ -380,6 +381,14 @@ void Game::handle(const Event& e) {
       break;
     }
     case EventKind::Aided:
+      if (e.fx == "found") {
+        const AbilityDef& a = world_->def(e.def).ability(e.slot, e.pick);
+        const int rarity = e.slot == Attack ? int(e.amount) : 0;
+        if (e.fighter == me_) hud_.note(rarity > 0 ? std::string(rarityName(rarity)) + " " + a.name : a.name + " x" + std::to_string(int(e.amount)), rarityColor(rarity));
+        if (shown) effects_.aura(e.pos, rarityColor(rarity) * .8f);
+        break;
+      }
+      if (e.fx == "supply" && e.fighter == me_) hud_.note(std::string(f.material == 2 ? "Steel" : "Stone") + " for " + std::to_string(int(e.amount)) + " buildings", rarityColor(0));
       if (!shown) break;
       if (e.fx == "heal") effects_.aura(e.pos, {.55f, 1.f, .55f}), hud_.gain(ground(e.pos, content_.looks[size_t(f.def)].height + .6f), e.amount, false);
       else if (e.fx == "shield") effects_.aura(e.pos, {.55f, .78f, 1.f}), hud_.gain(ground(e.pos, content_.looks[size_t(f.def)].height + .6f), e.amount, true);
@@ -870,7 +879,7 @@ void Game::preview(FrameScene& scene) const {
   for (int s : {int(Skill), int(Skill2), int(Skill3), int(Ult)}) {
     if (!input_.hold[s]) continue;
     const AbilityDef& a = world_->ability(me, s);
-    if (!a.exists() || !a.onRelease) continue;
+    if (!a.exists() || !a.onRelease || !world_->owns(me, s)) continue;
     const bool ready = world_->wait(me, s) <= 0 && me.stunned <= 0;
     if (World::Spot at; world_->spot(me, s, aim_, at)) { props_.ghost(scene, content_, at, ready); return; }
     for (const Effect& e : a.effects) if (e.kind == EffectKind::Lob) {
@@ -992,7 +1001,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
   HudMode mode = mode_;
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
   for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && !world_->def(fighters[size_t(me_)].def).dealt[s] && world_->def(fighters[size_t(me_)].def).choices(s) > 1) mode.held = s;
-  hud_.draw(scene, camera_, screen, measure, *world_, me_, mode, content_.looks[size_t(fighters[me_].def)]);
+  hud_.draw(scene, camera_, screen, measure, *world_, me_, mode, content_.looks[size_t(fighters[me_].def)], content_.kits[size_t(fighters[me_].def)].get());
 }
 
 void Game::logEvent(const Event& e) const {
@@ -1013,7 +1022,7 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Purged: std::printf("%.2f shrugged off %s %.0f\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::Executed: std::printf("%.2f executed %s\n", t, name(e.other)); break;
     case EventKind::Picked: std::printf("%.2f picked %s slot %d choice %.0f\n", t, name(e.fighter), e.slot, double(e.amount)); break;
-    case EventKind::Placed: std::printf("%.2f placed %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
+    case EventKind::Placed: std::printf("%.2f placed %s %s at %.1f %.1f\n", t, name(e.fighter), e.fx.c_str(), double(e.pos.x), double(e.pos.y)); break;
     case EventKind::Sprung: std::printf("%.2f sprung %s\n", t, e.fx.c_str()); break;
     case EventKind::Gone: std::printf("%.2f %s %s\n", t, e.amount == 2 ? "destroyed" : e.amount == 3 ? "taken" : "over", e.fx.c_str()); break;
     case EventKind::Reflected: std::printf("%.2f reflected by %s\n", t, e.fx.c_str()); break;
@@ -1021,7 +1030,10 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Expired: std::printf("%.2f gone again %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
     case EventKind::Tribute: std::printf("%.2f tribute %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
     case EventKind::Became: std::printf("%.2f became %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
-    case EventKind::Aided: std::printf("%.2f aided %s %s %.1f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
+    case EventKind::Aided:
+      if (e.fx == "found") std::printf("%.2f found %s %s %d\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).id.c_str(), int(e.amount));
+      else std::printf("%.2f aided %s %s %.1f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount));
+      break;
     case EventKind::Death: std::printf("%.2f death %s by %s\n", t, name(e.fighter), name(e.other)); break;
     case EventKind::Respawn: std::printf("%.2f respawn %s\n", t, name(e.fighter)); break;
     case EventKind::RoundStart: std::printf("%.2f round start\n", t); break;

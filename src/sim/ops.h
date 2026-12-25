@@ -34,7 +34,10 @@ struct World::Ops {
   void deal(Fighter&, int slot);                    // the next card
   void turn(Fighter&, const Input&);                // through the choices
   void draw(Fighter&, int now, int old);             // another weapon
-  void aid(Fighter&, const Effect&);
+  bool cycle(Fighter&, int slot, int by);           // to the next choice that is there
+  void aid(Fighter&, const Effect&, int def = -1, int rarity = 0);   // def: the character the effect belongs to, if it isn't the fighter's own
+  void find(Fighter&, const Effect&, int rarity);
+  void spend(Fighter&);                             // what the cast uses up
   void become(Fighter&, int def, float lasts);
   void summon(Fighter&, const Effect&);
   void dismiss(Fighter&);                           // a creature leaves
@@ -46,7 +49,10 @@ struct World::Ops {
   void live(Thing&, std::vector<Thing>& fresh);
   void spring(Thing&, int by);
   void goOff(Thing&, const Effect&);
-  bool useful(const ThingDef&, const Fighter&) const;
+  bool useful(const Thing&, const Fighter&) const;
+  void stock();                                     // the chests that turn up by themselves
+  glm::vec2 anywhere(float radius);
+  int roll(const float* weights, int count);
   void strike(Thing&, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir);
   glm::vec2 nearest(const Thing&, glm::vec2 p) const;   // the point of it that is closest
   void mirror(Projectile&);

@@ -9,6 +9,9 @@ namespace vor {
 using TextMeasure = std::function<glm::vec2(const std::string&, float)>;
 float uiScale(glm::vec2 screen);
 struct CharacterLook;
+struct Kit;
+const char* rarityName(int rarity);
+glm::vec3 rarityColor(int rarity);
 struct HudMode {
   bool versus = false, online = false;                 // versus: there is somebody who fights back, so the score counts
   std::string opponent;
@@ -25,6 +28,7 @@ public:
   void damage(glm::vec3 pos, float amount, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
   void word(glm::vec3 pos, const char* text);          // rises like a number
+  void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
   void roundWon(int winningTeam, int playerTeam);      // -1 = draw
   void roundStarted();
   void update(float dt, const World&, int player);
@@ -32,15 +36,18 @@ public:
   static glm::vec3 sideColor(bool own);
   static glm::vec2 barRoom(glm::vec2 screen);
   void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, bool own, const CharacterDef&, const Fighter&, const HealthView&, const char* state) const;   // state replaces the name, or null
-  void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const TextMeasure&, const World&, int player, const HudMode&, const CharacterLook&) const;   // the look of the player's character
+  void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const TextMeasure&, const World&, int player, const HudMode&, const CharacterLook&, const Kit*) const;   // the look and the kit of the player's character
 private:
   struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; };       // gain: 1 health, 2 shield
   void abilities(FrameScene&, glm::vec2 screen, const World&, const Fighter&, const CharacterLook&, const HudMode&, const TextMeasure&) const;
   void choices(FrameScene&, glm::vec2 bottom, float k, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
+  void finds(FrameScene&, const ViewCamera&, glm::vec2 screen, float k, const TextMeasure&, const World&, const Fighter&, const Kit*) const;   // names of weapons on the ground, and the way to chests
   void state(FrameScene&, glm::vec2 left, float k, const TextMeasure&, const Fighter&, const CharacterDef&) const;
   void rage(FrameScene&, glm::vec2 centre, float k, const Fighter&, const CharacterLook&) const;
   void hint(FrameScene&, glm::vec2 screen, const TextMeasure&, const CharacterDef&, const HudMode&) const;
   std::vector<Number> numbers_;
+  struct Note { std::string text; glm::vec3 color; float age = 0; };
+  std::vector<Note> notes_;
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{};
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;

@@ -1,5 +1,6 @@
 {
-  "folder": "models/tack/", "strafe": true, "upper": "spine", "hand": "attach_weapon_R",
+  "folder": "models/tack/", "rings": ["loot_ring_common", "loot_ring_rare", "loot_ring_epic", "loot_ring_mythic"], "strafe": true, "upper": "spine",
+  "hand": "attach_weapon_R",
   "stances": {
     "pistol": { "idle": "Pistol_Idle", "run": ["Pistol_Run_F", "Pistol_Run_L", "Pistol_Run_B", "Pistol_Run_R"], "strides": [1.72, 1.07, 1.38, 1.07] },
     "rifle": { "idle": "Rifle_Idle", "run": ["Rifle_Run_F", "Rifle_Run_L", "Rifle_Run_B", "Rifle_Run_R"], "strides": [1.72, 1.07, 1.38, 1.07] },
@@ -12,6 +13,7 @@
   "jump": { "clip": "Jump" },
   "swap": { "clip": "Weapon_Swap", "strike": 0.32, "upper": true },
   "weapons": [
+    { "model": "wpn_tool_splitter", "stance": "tool", "fire": {"clip": "Harvest_Swing", "strike": 0.375, "upper": true} },
     {
       "model": "wpn_pistol_brad", "stance": "pistol",
       "fire": { "clip": "Pistol_Fire", "upper": true },
@@ -53,8 +55,7 @@
       "ownFire": "Fire",
       "reload": { "clip": "Launcher_Reload", "upper": true },
       "ownReload": "Reload"
-    },
-    { "model": "wpn_tool_splitter", "stance": "tool", "fire": {"clip": "Harvest_Swing", "strike": 0.375, "upper": true} }
+    }
   ],
   "abilities": {
     "nail_bloom": { "clip": "Throw", "strike": 0.37, "upper": true, "bare": true, "held": [{"model": "item_throw_nailbloom", "offset": [0, -0.1, 0], "until": 0.37}] },
@@ -79,8 +80,6 @@
     },
     "floor_teeth": { "clip": "Place_Spike_Trap", "strike": 0.5, "bare": true, "held": [{"model": "item_trap_spikes", "until": 0.5}] },
     "spring_pad": { "clip": "Place_Jump_Pad", "strike": 0.5, "bare": true, "held": [{"model": "item_utility_springpad", "until": 0.5}] },
-    "nail_tin": { "clip": "Chest_Open", "strike": 0.1, "bare": true },
-    "bloom_cache": { "clip": "Chest_Open", "strike": 0.1, "bare": true },
     "grand_bloom": { "clip": "Chest_Open", "strike": 0.1, "bare": true }
   },
   "things": {
@@ -104,18 +103,28 @@
     "steel_roof": { "model": "build_steel_roof", "lift": 2.42, "arm": "Build" },
     "spikes": { "model": "item_trap_spikes", "fade": true, "idle": "Armed", "trigger": ["Trigger"] },
     "springpad": { "model": "item_utility_springpad", "fade": true, "trigger": ["Launch"] },
-    "nail_tin": { "model": "chest_nailtin", "yaw": 180, "arm": "Open" },
-    "bloom_cache": { "model": "chest_bloomcache", "yaw": 180, "arm": "Open", "idle": "Idle", "glow": [1.3, 0.8, 0.35] },
-    "grand_bloom": { "model": "chest_grandbloom", "yaw": 180, "arm": "Open", "idle": "Idle", "glow": [1.9, 1.1, 0.4] },
-    "loot_stitcher": { "model": "wpn_smg_stitcher", "under": "loot_ring_common", "scale": 1.1, "lift": 0.45, "spin": 1.4 },
-    "loot_longspan": { "model": "wpn_rifle_longspan", "under": "loot_ring_rare", "scale": 1.1, "lift": 0.45, "spin": 1.4 },
-    "loot_plumbline": { "model": "wpn_sniper_plumbline", "under": "loot_ring_epic", "scale": 1.1, "lift": 0.45, "spin": 1.4 },
-    "loot_wrecker": { "model": "wpn_launcher_wrecker", "under": "loot_ring_mythic", "scale": 1.1, "lift": 0.45, "spin": 1.4 },
+    "nail_tin": { "model": "chest_nailtin", "yaw": 180, "trigger": ["Open"], "rate": 1.7, "drop": 1.6, "icon": "ui/tack/nail_tin.png", "fade": true, "scale": 1.35 },
+    "bloom_cache": {
+      "model": "chest_bloomcache", "yaw": 180, "trigger": ["Open"], "rate": 2.1, "drop": 1.6, "icon": "ui/tack/bloom_cache.png", "fade": true,
+      "glow": [1.0, 0.62, 0.28]
+    },
+    "grand_bloom": {
+      "model": "chest_grandbloom", "yaw": 180, "trigger": ["Open"], "rate": 1.7, "drop": 14, "icon": "ui/tack/grand_bloom.png", "fade": true,
+      "glow": [1.9, 1.1, 0.4]
+    },
+    "loot_brad": { "model": "wpn_pistol_brad", "scale": 1.15, "lift": 0.45, "spin": 1.4 },
+    "loot_stitcher": { "model": "wpn_smg_stitcher", "scale": 1.15, "lift": 0.45, "spin": 1.4 },
+    "loot_longspan": { "model": "wpn_rifle_longspan", "scale": 1.15, "lift": 0.45, "spin": 1.4 },
+    "loot_twin_joist": { "model": "wpn_shotgun_twinjoist", "scale": 1.15, "lift": 0.45, "spin": 1.4 },
+    "loot_plumbline": { "model": "wpn_sniper_plumbline", "scale": 1.15, "lift": 0.45, "spin": 1.4 },
+    "loot_wrecker": { "model": "wpn_launcher_wrecker", "scale": 1.15, "lift": 0.45, "spin": 1.4 },
     "loot_stone": { "model": "mat_stone", "under": "loot_ring_common", "scale": 1.3, "lift": 0.25, "spin": 1.4 },
     "loot_steel": { "model": "mat_steel", "under": "loot_ring_rare", "scale": 1.3, "lift": 0.25, "spin": 1.4 },
-    "loot_ammo": { "model": "ammo_heavy", "under": "loot_ring_common", "scale": 1.5, "lift": 0.25, "spin": 1.4 },
-    "loot_nailbloom": { "model": "item_throw_nailbloom", "under": "loot_ring_rare", "scale": 2, "lift": 0.25, "spin": 1.4 },
+    "loot_nailbloom": { "model": "item_throw_nailbloom", "under": "loot_ring_common", "scale": 2, "lift": 0.25, "spin": 1.4 },
     "loot_bandages": { "model": "item_heal_bandages", "under": "loot_ring_common", "scale": 1.6, "lift": 0.3, "spin": 1.4 },
-    "loot_bottle": { "model": "item_shield_bottle", "under": "loot_ring_rare", "scale": 1.8, "lift": 0.25, "spin": 1.4 }
+    "loot_bottle": { "model": "item_shield_bottle", "under": "loot_ring_common", "scale": 1.8, "lift": 0.25, "spin": 1.4 },
+    "loot_smoke": { "model": "item_throw_smokecan", "under": "loot_ring_common", "scale": 2, "lift": 0.25, "spin": 1.4 },
+    "loot_teeth": { "model": "item_trap_spikes", "under": "loot_ring_common", "scale": 0.8, "lift": 0.2, "spin": 1.4 },
+    "loot_pad": { "model": "item_utility_springpad", "under": "loot_ring_common", "scale": 0.8, "lift": 0.2, "spin": 1.4 }
   }
 }

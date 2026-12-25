@@ -57,7 +57,9 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     }
     // Things on the ground go by their own names, creatures by theirs.
     case EventKind::Picked: if (ability) p.seconds = 0, audio_.cue("picked", ability->id, p); break;
-    case EventKind::Placed: p.owner = -1; p.seconds = 0; audio_.cue("placed", e.fx, p); break;
+    case EventKind::Placed:
+      if (w.phase() == Phase::Countdown) break;                     // the chests of a new round are simply there
+      p.owner = -1; p.seconds = 0; audio_.cue("placed", e.fx, p); break;
     case EventKind::Sprung: p.owner = -1; p.seconds = 0; audio_.cue("sprung", e.fx, p); break;
     case EventKind::Struck: p.owner = -1; p.seconds = 0; audio_.cue("struck", e.fx, p); break;
     case EventKind::Reflected: p.owner = -1; p.seconds = 0; audio_.cue("reflected", e.fx, p); break;

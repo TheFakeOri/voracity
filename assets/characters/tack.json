@@ -1,5 +1,5 @@
 {
-  "id": "tack", "name": "Tack", "model": "models/tack/tack.glb", "health": 122, "speed": 5.3, "radius": 0.45, "color": [1.0, 0.62, 0.24],
+  "id": "tack", "name": "Tack", "model": "models/tack/tack.glb", "health": 134, "speed": 5.3, "radius": 0.45, "color": [1.0, 0.62, 0.24],
   "clips": {
     "idle": "Pistol_Idle", "run": "Pistol_Run_F", "attack": "Pistol_Fire", "cast": "Throw", "dash": "Dodge_Roll", "hit": "Hit", "death": "Eliminated",
     "swing": "Harvest_Swing", "build": "Build_Place", "drink": "Drink_Shield", "bandage": "Use_Bandage", "trap": "Place_Spike_Trap",
@@ -8,68 +8,68 @@
   "abilities": {
     "attack": [
       {
+        "id": "splitter", "name": "Splitter maul", "clip": "swing", "cooldown": 0.85, "castTime": 0.38, "recover": 0.3, "moveScale": 0.75,
+        "icon": "ui/tack/splitter.png",
+        "effects": [ { "kind": "melee_cone", "at": 0.36, "damage": 18, "knockback": 7, "range": 2.1, "halfAngle": 50, "fx": "steel_splitter" } ]
+      },
+      {
         "id": "brad", "name": "Brad pistol", "clip": "attack", "cooldown": 0.3, "castTime": 0.04, "recover": 0.08, "moveScale": 0.95, "track": true,
-        "shells": 12, "reload": 1.1, "icon": "ui/tack/brad.png",
-        "effects": [ { "kind": "projectile", "at": 0, "damage": 4.5, "speed": 30, "range": 10, "radius": 0.1, "spread": 1, "moveSpread": 3, "fx": "bullet_brad" } ]
+        "shells": 12, "reload": 1.1, "found": 1, "icon": "ui/tack/brad.png",
+        "effects": [ { "kind": "projectile", "at": 0, "damage": 5.2, "speed": 30, "range": 10, "radius": 0.1, "spread": 1, "moveSpread": 3, "fx": "bullet_brad" } ]
       },
       {
         "id": "longspan", "name": "Longspan rifle", "clip": "attack", "cooldown": 0.14, "castTime": 0.03, "recover": 0.05, "moveScale": 0.75,
-        "track": true, "shells": 24, "reload": 1.7, "icon": "ui/tack/longspan.png",
+        "track": true, "shells": 24, "reload": 1.7, "found": 1, "icon": "ui/tack/longspan.png",
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 2.4, "speed": 34, "range": 11.5, "radius": 0.1, "spread": 1.5, "moveSpread": 5,
+            "kind": "projectile", "at": 0, "damage": 2.8, "speed": 34, "range": 11.5, "radius": 0.1, "spread": 1.5, "moveSpread": 5,
             "fx": "bullet_longspan"
           }
         ]
       },
       {
         "id": "stitcher", "name": "Stitcher SMG", "clip": "attack", "cooldown": 0.09, "castTime": 0.02, "recover": 0.03, "moveScale": 0.9,
-        "track": true, "shells": 30, "reload": 1.5, "icon": "ui/tack/stitcher.png",
+        "track": true, "shells": 30, "reload": 1.5, "found": 1, "icon": "ui/tack/stitcher.png",
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 1.6, "speed": 28, "range": 7.5, "radius": 0.09, "spread": 5, "moveSpread": 3,
+            "kind": "projectile", "at": 0, "damage": 2.1, "speed": 28, "range": 7.5, "radius": 0.09, "spread": 5, "moveSpread": 3,
             "fx": "bullet_stitcher"
           }
         ]
       },
       {
         "id": "twin_joist", "name": "Twin Joist shotgun", "clip": "attack", "cooldown": 0.8, "castTime": 0.08, "recover": 0.3, "moveScale": 0.65,
-        "track": true, "shells": 2, "reload": 1.6, "icon": "ui/tack/twin_joist.png",
+        "track": true, "shells": 2, "reload": 1.6, "found": 1, "icon": "ui/tack/twin_joist.png",
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 2.8, "speed": 28, "range": 5.5, "radius": 0.09, "count": 6, "fan": 24, "knockback": 0.6,
+            "kind": "projectile", "at": 0, "damage": 4, "speed": 28, "range": 5.5, "radius": 0.09, "count": 6, "fan": 24, "knockback": 0.6,
             "spread": 1.5, "fx": "buckshot_joist"
           }
         ]
       },
       {
         "id": "plumbline", "name": "Plumbline sniper", "clip": "attack", "cooldown": 1.35, "castTime": 0.1, "recover": 0.35, "moveScale": 0.4,
-        "track": true, "shells": 4, "reload": 1.9, "icon": "ui/tack/plumbline.png",
+        "track": true, "shells": 4, "reload": 1.9, "found": 1, "icon": "ui/tack/plumbline.png",
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 18, "speed": 66, "range": 17, "radius": 0.12, "knockback": 6, "moveSpread": 6, "pierce": true,
+            "kind": "projectile", "at": 0, "damage": 20, "speed": 66, "range": 17, "radius": 0.12, "knockback": 6, "moveSpread": 6, "pierce": true,
             "fx": "bullet_plumbline"
           }
         ]
       },
       {
         "id": "wrecker", "name": "Wrecker launcher", "clip": "attack", "cooldown": 1.2, "castTime": 0.1, "recover": 0.35, "moveScale": 0.55,
-        "track": true, "shells": 2, "reload": 2.2, "icon": "ui/tack/wrecker.png",
+        "track": true, "shells": 2, "reload": 2.2, "found": 1, "icon": "ui/tack/wrecker.png",
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 16, "speed": 15, "range": 10, "radius": 0.2, "knockback": 8, "splash": 1.7,
+            "kind": "projectile", "at": 0, "damage": 20, "speed": 15, "range": 10, "radius": 0.2, "knockback": 8, "splash": 1.7,
             "model": "models/tack/item_throw_nailbloom.glb", "fx": "fire_wrecker"
           }
         ]
-      },
-      {
-        "id": "splitter", "name": "Splitter maul", "clip": "swing", "cooldown": 0.85, "castTime": 0.38, "recover": 0.3, "moveScale": 0.75,
-        "icon": "ui/tack/splitter.png",
-        "effects": [ { "kind": "melee_cone", "at": 0.36, "damage": 15, "knockback": 5, "range": 2.1, "halfAngle": 50, "fx": "steel_splitter" } ]
       }
     ],
     "skill": {
-      "id": "nail_bloom", "name": "Nail Bloom", "clip": "cast", "cooldown": 8, "castTime": 0.4, "recover": 0.3, "moveScale": 0.75,
+      "id": "nail_bloom", "name": "Nail Bloom", "clip": "cast", "cooldown": 2.5, "castTime": 0.4, "recover": 0.3, "moveScale": 0.75, "found": 4,
       "icon": "ui/tack/nail_bloom.png",
       "effects": [
         {
@@ -117,18 +117,18 @@
     ],
     "skill3": [
       {
-        "id": "guard_bottle", "name": "Guard Bottle", "clip": "drink", "cooldown": 15, "castTime": 1.0, "recover": 0.15, "moveScale": 0.5,
-        "onRelease": true, "icon": "ui/tack/guard_bottle.png",
+        "id": "guard_bottle", "name": "Guard Bottle", "clip": "drink", "cooldown": 4, "castTime": 1.0, "recover": 0.15, "moveScale": 0.5,
+        "onRelease": true, "found": 2, "icon": "ui/tack/guard_bottle.png",
         "effects": [ { "kind": "aid", "at": 0.95, "shield": 18, "shieldTime": 8, "fx": "drink" } ]
       },
       {
-        "id": "bandages", "name": "Bandages", "clip": "bandage", "cooldown": 18, "castTime": 1.2, "recover": 0.1, "moveScale": 0.5, "onRelease": true,
-        "icon": "ui/tack/bandages.png",
+        "id": "bandages", "name": "Bandages", "clip": "bandage", "cooldown": 4, "castTime": 1.2, "recover": 0.1, "moveScale": 0.5, "onRelease": true,
+        "found": 3, "icon": "ui/tack/bandages.png",
         "effects": [ { "kind": "aid", "at": 1.15, "heal": 22, "fx": "bandage" } ]
       },
       {
-        "id": "smoke_can", "name": "Smoke Can", "clip": "cast", "cooldown": 10, "castTime": 0.4, "recover": 0.25, "moveScale": 0.75, "onRelease": true,
-        "icon": "ui/tack/smoke_can.png",
+        "id": "smoke_can", "name": "Smoke Can", "clip": "cast", "cooldown": 3, "castTime": 0.4, "recover": 0.25, "moveScale": 0.75, "onRelease": true,
+        "found": 2, "icon": "ui/tack/smoke_can.png",
         "effects": [
           {
             "kind": "lob", "at": 0.37, "range": 8, "speed": 13, "fuse": 0.15, "radius": 2.5, "what": "smoke",
@@ -137,35 +137,23 @@
         ]
       },
       {
-        "id": "floor_teeth", "name": "Floor Teeth", "clip": "trap", "cooldown": 7, "castTime": 0.55, "recover": 0.2, "moveScale": 0.3,
-        "onRelease": true, "icon": "ui/tack/floor_teeth.png",
+        "id": "floor_teeth", "name": "Floor Teeth", "clip": "trap", "cooldown": 2, "castTime": 0.55, "recover": 0.2, "moveScale": 0.3,
+        "onRelease": true, "found": 4, "icon": "ui/tack/floor_teeth.png",
         "effects": [ { "kind": "place", "at": 0.5, "range": 2.2, "what": "spikes", "fx": "set_trap" } ]
       },
       {
-        "id": "spring_pad", "name": "Spring Pad", "clip": "trap", "cooldown": 8, "castTime": 0.55, "recover": 0.2, "moveScale": 0.3, "onRelease": true,
-        "icon": "ui/tack/spring_pad.png",
+        "id": "spring_pad", "name": "Spring Pad", "clip": "trap", "cooldown": 2, "castTime": 0.55, "recover": 0.2, "moveScale": 0.3, "onRelease": true,
+        "found": 2, "icon": "ui/tack/spring_pad.png",
         "effects": [ { "kind": "place", "at": 0.5, "range": 1.6, "what": "springpad", "fx": "set_trap" } ]
       }
     ],
-    "ult": [
-      {
-        "id": "nail_tin", "name": "Nail Tin", "clip": "cache", "cooldown": 20, "castTime": 0.5, "recover": 0.1, "moveScale": 0.2, "warmup": 4,
-        "icon": "ui/tack/nail_tin.png",
-        "effects": [ { "kind": "place", "at": 0.1, "range": 1.2, "what": "nail_tin", "fx": "build" } ]
-      },
-      {
-        "id": "bloom_cache", "name": "Bloom Cache", "clip": "cache", "cooldown": 20, "castTime": 0.5, "recover": 0.1, "moveScale": 0.2, "warmup": 4,
-        "icon": "ui/tack/bloom_cache.png",
-        "effects": [ { "kind": "place", "at": 0.1, "range": 1.2, "what": "bloom_cache", "fx": "build" } ]
-      },
-      {
-        "id": "grand_bloom", "name": "Grand Bloom", "clip": "cache", "cooldown": 20, "castTime": 0.5, "recover": 0.1, "moveScale": 0.2, "warmup": 4,
-        "icon": "ui/tack/grand_bloom.png",
-        "effects": [ { "kind": "place", "at": 0.1, "range": 1.2, "what": "grand_bloom", "fx": "build" } ]
-      }
-    ]
+    "ult": {
+      "id": "grand_bloom", "name": "Grand Bloom", "clip": "cache", "cooldown": 24, "castTime": 0.5, "recover": 0.1, "moveScale": 0.4, "warmup": 8,
+      "icon": "ui/tack/grand_bloom.png",
+      "effects": [ { "kind": "place", "at": 0.3, "what": "grand_bloom", "anywhere": true, "fx": "build" } ]
+    }
   },
-  "dealt": ["ult"],
+  "finds": { "start": 5, "most": 5, "every": 8, "chests": {"nail_tin": 3, "bloom_cache": 1}, "damage": [1, 1.2, 1.45, 1.75] },
   "things": {
     "timber_wall": {
       "name": "Timber wall", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.3, "life": 18, "health": 40, "radius": 1.2,
@@ -252,67 +240,91 @@
     },
     "smoke": { "name": "Smoke", "arm": 0.15, "life": 6.5, "smoke": 2.5, "radius": 0.1, "limit": 2 },
     "nail_tin": {
-      "name": "Nail Tin", "radius": 0.35, "life": 4.5, "arm": 0.05, "limit": 2, "group": "cache",
-      "loot": [ { "thing": "loot_stitcher", "at": 0.74 }, { "thing": "loot_stone", "at": 0.8 }, { "thing": "loot_bandages", "at": 0.86 } ]
+      "name": "Nail Tin", "radius": 0.4, "arm": 0.35, "life": 600, "trigger": 1.35, "odds": [60, 29, 9, 2], "lingers": 3, "anyone": true,
+      "group": "chest", "limit": 8,
+      "loot": [
+        { "thing": ["loot_brad", "loot_stitcher", "loot_twin_joist", "loot_longspan"], "at": 0.45 },
+        { "thing": ["loot_bandages", "loot_nailbloom", "loot_smoke", "loot_teeth", "loot_pad"], "at": 0.51 },
+        { "thing": ["loot_stone", "loot_stone", "loot_bandages"], "at": 0.57 }
+      ]
     },
     "bloom_cache": {
-      "name": "Bloom Cache", "radius": 0.45, "life": 5, "arm": 0.05, "limit": 2, "group": "cache",
+      "name": "Bloom Cache", "radius": 0.45, "arm": 0.35, "life": 600, "trigger": 1.35, "odds": [15, 45, 32, 8], "lingers": 3, "anyone": true,
+      "group": "chest", "limit": 8,
       "loot": [
-        { "thing": "loot_longspan", "at": 1.24 },
-        { "thing": "loot_stone", "at": 1.31 },
-        { "thing": "loot_bottle", "at": 1.38 },
-        { "thing": "loot_nailbloom", "at": 1.44 }
+        { "thing": ["loot_longspan", "loot_stitcher", "loot_twin_joist", "loot_plumbline", "loot_wrecker"], "at": 0.62 },
+        { "thing": ["loot_stone", "loot_steel"], "at": 0.68 },
+        { "thing": "loot_bottle", "at": 0.74 },
+        { "thing": ["loot_nailbloom", "loot_teeth", "loot_smoke"], "at": 0.8 }
       ]
     },
     "grand_bloom": {
-      "name": "Grand Bloom", "radius": 0.5, "life": 5, "arm": 0.05, "limit": 2, "group": "cache",
+      "name": "Grand Bloom", "radius": 0.5, "arm": 0.9, "life": 60, "trigger": 1.35, "odds": [0, 0, 62, 38], "lingers": 3, "own": true,
+      "group": "bloom", "limit": 2,
       "loot": [
-        { "thing": "loot_plumbline", "at": 1.24 },
-        { "thing": "loot_steel", "at": 1.31 },
-        { "thing": "loot_wrecker", "at": 1.37 },
-        { "thing": "loot_ammo", "at": 1.44 },
-        { "thing": "loot_bottle", "at": 1.54 }
+        { "thing": ["loot_longspan", "loot_twin_joist", "loot_plumbline", "loot_wrecker"], "at": 0.75 },
+        { "thing": "loot_steel", "at": 0.81 },
+        { "thing": "loot_bottle", "at": 0.87 },
+        { "thing": "loot_nailbloom", "at": 0.93 },
+        { "thing": "loot_bandages", "at": 0.99 }
       ]
     },
-    "loot_stitcher": {
-      "name": "Stitcher SMG", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
-      "effects": [ { "kind": "aid", "at": 0, "draw": 3, "boost": 0.15, "boostTime": 8, "fx": "loot" } ]
+    "loot_brad": {
+      "name": "Brad pistol", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "brad", "fx": "loot" } ]
     },
     "loot_longspan": {
-      "name": "Longspan rifle", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
-      "effects": [ { "kind": "aid", "at": 0, "draw": 2, "boost": 0.15, "boostTime": 8, "fx": "loot" } ]
+      "name": "Longspan rifle", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "longspan", "fx": "loot" } ]
+    },
+    "loot_stitcher": {
+      "name": "Stitcher SMG", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "stitcher", "fx": "loot" } ]
+    },
+    "loot_twin_joist": {
+      "name": "Twin Joist shotgun", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true,
+      "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "twin_joist", "fx": "loot" } ]
     },
     "loot_plumbline": {
-      "name": "Plumbline sniper", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
-      "effects": [ { "kind": "aid", "at": 0, "draw": 5, "boost": 0.2, "boostTime": 9, "fx": "loot" } ]
+      "name": "Plumbline sniper", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "plumbline", "fx": "loot" } ]
     },
     "loot_wrecker": {
-      "name": "Wrecker launcher", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
-      "effects": [ { "kind": "aid", "at": 0, "draw": 6, "boost": 0.2, "boostTime": 9, "fx": "loot" } ]
+      "name": "Wrecker launcher", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "wrecker", "fx": "loot" } ]
     },
     "loot_stone": {
-      "name": "Stone", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "name": "Stone", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
       "effects": [ { "kind": "aid", "at": 0, "supply": 4, "material": 1, "fx": "loot" } ]
     },
     "loot_steel": {
-      "name": "Steel", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "name": "Steel", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
       "effects": [ { "kind": "aid", "at": 0, "supply": 5, "material": 2, "fx": "loot" } ]
     },
-    "loot_ammo": {
-      "name": "Ammunition", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
-      "effects": [ { "kind": "aid", "at": 0, "refill": true, "fx": "loot" } ]
-    },
     "loot_nailbloom": {
-      "name": "Nail Bloom", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
-      "effects": [ { "kind": "aid", "at": 0, "refresh": true, "fx": "loot" } ]
+      "name": "Nail Bloom", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "nail_bloom", "amount": 2, "fx": "loot" } ]
     },
     "loot_bandages": {
-      "name": "Bandages", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "anyone": true,
-      "effects": [ { "kind": "aid", "at": 0, "heal": 15, "fx": "loot" } ]
+      "name": "Bandages", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "bandages", "amount": 1, "heal": 15, "fx": "loot" } ]
     },
     "loot_bottle": {
-      "name": "Guard Bottle", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "anyone": true,
-      "effects": [ { "kind": "aid", "at": 0, "shield": 16, "shieldTime": 10, "fx": "loot" } ]
+      "name": "Guard Bottle", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "guard_bottle", "amount": 1, "shield": 16, "shieldTime": 10, "fx": "loot" } ]
+    },
+    "loot_smoke": {
+      "name": "Smoke Can", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "smoke_can", "amount": 1, "fx": "loot" } ]
+    },
+    "loot_teeth": {
+      "name": "Floor Teeth", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "floor_teeth", "amount": 2, "fx": "loot" } ]
+    },
+    "loot_pad": {
+      "name": "Spring Pad", "group": "loot", "limit": 24, "radius": 0.3, "arm": 0.3, "life": 24, "trigger": 1.0, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "what": "spring_pad", "amount": 1, "fx": "loot" } ]
     }
   }
 }

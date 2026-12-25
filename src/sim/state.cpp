@@ -60,21 +60,21 @@ template <class A, class... T> void each(A& a, T&... v) { (one(a, v), ...); }
 template <class A> void fields(A& a, Effect& e) {
   each(a, e.kind, e.at, e.damage, e.knockback, e.stun, e.slow, e.slowTime, e.range, e.radius, e.halfAngle, e.speed, e.duration, e.pierce, e.invulnerable, e.hitOnPass,
        e.fx, e.spread, e.moveSpread, e.fuse, e.blind, e.burn, e.burnDamage, e.shots, e.model, e.count, e.fan, e.bleed, e.bleedTime, e.execute, e.toAim, e.echo, e.purge,
-       e.angle, e.splash, e.heal, e.shield, e.shieldTime, e.haste, e.hasteTime, e.hear, e.light, e.boost, e.boostTime, e.supply, e.material, e.draw, e.refill, e.refresh,
-       e.what, e.index, e.lasts, e.tribute);
+       e.angle, e.splash, e.heal, e.shield, e.shieldTime, e.haste, e.hasteTime, e.hear, e.light, e.boost, e.boostTime, e.supply, e.material,
+       e.what, e.index, e.amount, e.anywhere, e.lasts, e.tribute);
 }
 template <class A> void fields(A& a, Fighter& f) {
   each(a, f.id, f.def, f.team, f.brain, f.pos, f.vel, f.knock, f.facing, f.health, f.stunned, f.slowed, f.slowAmount, f.invulnerable, f.act, f.actTime, f.castSlot, f.castTime, f.castDir,
        f.dashing, f.cooldown, f.respawn, f.home, f.castPoint, f.blinded, f.blindFor, f.swapped, f.shots, f.hops, f.air, f.hopMissed, f.rage, f.enraged, f.castRaged,
        f.shells, f.reload, f.reloadFor, f.wound, f.bleeds, f.bleed);
-  each(a, f.owner, f.life, f.entering, f.self, f.form, f.rest, f.pick, f.castPick, f.magazine, f.stock, f.shield, f.shielded, f.haste, f.hasted, f.boost, f.boosted,
+  each(a, f.owner, f.life, f.entering, f.self, f.form, f.rest, f.pick, f.castPick, f.magazine, f.bag, f.stock, f.shield, f.shielded, f.haste, f.hasted, f.boost, f.boosted,
        f.hearing, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
 }
 template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect); }
 template <class A> void fields(A& a, Echo& x) { each(a, x.id, x.owner, x.team, x.slot, x.from, x.to, x.time, x.duration, x.radius, x.effect, x.hitMask); }
 template <class A> void fields(A& a, Thing& t) {
-  each(a, t.id, t.owner, t.team, t.slot, t.def, t.kind, t.pos, t.angle, t.health, t.age, t.uses, t.since, t.by, t.next, t.loot, t.tick, t.from, t.gone, t.taker);
+  each(a, t.id, t.owner, t.team, t.slot, t.def, t.kind, t.pos, t.angle, t.health, t.age, t.uses, t.since, t.by, t.next, t.loot, t.tick, t.from, t.gone, t.taker, t.rarity);
 }
 template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z.slot, z.pos, z.radius, z.age, z.life, z.next, z.effect); }
 }  // namespace
@@ -87,9 +87,9 @@ template <class A> bool World::all(A& a, World& w) {
   for (Memory& m : w.memory_) {
     uint64_t next = m.nextEffect;
     each(a, m.buffer, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy,
-         m.dashFrom, m.sinceShot, m.calm, m.woundRate, m.bleedRate, m.bleedNext, m.bleedBy, m.bleedSlot);
+         m.dashFrom, m.sinceShot, m.calm, m.woundRate, m.bleedRate, m.bleedNext, m.bleedBy, m.bleedSlot, m.stocked, m.chest);
     each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,
-         m.waypoint, m.stuckPos, m.heading, m.visible, m.lost, m.avoided, m.pick, m.attack, m.skill, m.hopping, m.dashIn, m.dashOut, m.detour,
+         m.waypoint, m.stuckPos, m.heading, m.visible, m.lost, m.avoided, m.pick, m.attack, m.skill, m.hopping, m.dashIn, m.dashOut,
          m.task, m.taskPick, m.taskTime, m.taskAim, m.arm);
     m.nextEffect = size_t(next);
   }
@@ -136,6 +136,7 @@ bool World::sane() const {
     if (f.def < 0 || f.def >= characters || f.self < 0 || f.self >= characters || f.shells < 0 || f.material < 0 || f.material > 2) return false;
     for (int s = 0; s < kInputSlots; ++s) if (int(f.pick[s]) >= def(f.def).choices(s)) return false;
     if (f.castSlot >= 0 && f.castSlot < kInputSlots && int(f.castPick) >= def(f.def).choices(f.castSlot)) return false;
+    for (const uint8_t r : f.bag[Slot::Attack]) if (r > kRarities) return false;
     if (f.act > Act::Dead || !slot(f.castSlot) || (f.castSlot >= 0 && castEffects(f).empty()) || !effect(m.dash)) return false;
     if (f.swapped && (!def(f.def).abilities[Slot::AltAttack].exists() || !def(f.def).abilities[Slot::SwapBack].exists())) return false;
     if (f.bleed > 0 && (!someone(m.bleedBy) || !slot(m.bleedSlot))) return false;
@@ -148,7 +149,7 @@ bool World::sane() const {
   };
   for (const Thing& t : things_) {
     if (!someone(t.owner) || !slot(t.slot) || t.def < 0 || t.def >= characters || t.kind < 0 || size_t(t.kind) >= def(t.def).things.size()) return false;
-    if (t.next < 0 || t.loot < 0 || (t.by != -1 && !someone(t.by)) || (t.taker != -1 && !someone(t.taker))) return false;
+    if (t.next < 0 || t.loot < 0 || t.rarity > kRarities || (t.by != -1 && !someone(t.by)) || (t.taker != -1 && !someone(t.taker))) return false;
   }
   return things(projectiles_) && things(lobs_) && things(zones_) && things(echoes_);
 }

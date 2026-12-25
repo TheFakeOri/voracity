@@ -31,6 +31,13 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
     const auto effects = [&](std::vector<Effect>& list) {
       for (Effect& e : list) {
         if (e.what.empty()) { e.index = -1; continue; }
+        if (e.kind == EffectKind::Aid) {
+          e.index = -1;
+          for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < std::min(kCarried, c.choices(s)); ++i)
+            if (c.ability(s, i).id == e.what && c.ability(s, i).found > 0) e.index = s * kCarried + i;
+          if (e.index < 0) miss(e.what, "ability to be found");
+          continue;
+        }
         const bool someone = e.kind == EffectKind::Summon || e.kind == EffectKind::Become;
         e.index = someone ? character(e.what) : thing(e.what);
         if (e.index < 0 || (e.kind == EffectKind::Summon && defs[size_t(e.index)].summon.life <= 0)) e.index = -1, miss(e.what, someone ? "character" : "thing");
@@ -40,9 +47,13 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) effects(a.effects), effects(a.raged);
     for (ThingDef& t : c.things) {
       effects(t.effects);
-      for (ThingDef::Loot& l : t.loot) if ((l.index = thing(l.thing)) < 0) miss(l.thing, "thing");
+      for (ThingDef::Loot& l : t.loot) {
+        l.index.clear();
+        for (const std::string& each : l.things) { l.index.push_back(thing(each)); if (l.index.back() < 0) miss(each, "thing"); }
+      }
       for (int i = 0; i < 2; ++i) if (!t.better[i].empty() && (t.upgrade[i] = thing(t.better[i])) < 0) miss(t.better[i], "thing");
     }
+    for (FindsDef::Chest& f : c.finds.chests) if ((f.index = thing(f.thing)) < 0) miss(f.thing, "thing");
   }
   return error.empty();
 }
@@ -54,6 +65,17 @@ int World::choice(const Fighter& f, int slot) const {
   for (size_t i = 0; i < more.size(); ++i)
     if (more[i].needsNoble) if (const Fighter* c = creature(f.id, false); c && def(c->def).summon.noble && c->entering <= 0) return int(i) + 1;
   return f.pick[slot];
+}
+bool World::owns(const Fighter& f, int slot, int pick) const {
+  return def(f.def).ability(slot, pick).found <= 0 || (slot < kInputSlots && pick >= 0 && pick < kCarried && f.bag[slot][pick] > 0);
+}
+float World::strength(const Fighter& f, int slot, int pick) const {
+  if (slot != Slot::Attack || pick < 0 || pick >= kCarried || def(f.def).ability(slot, pick).found <= 0 || f.bag[slot][pick] < Common) return 1;
+  return def(f.def).finds.damage[std::min(int(f.bag[slot][pick]), kRarities) - 1];
+}
+bool World::opens(const Fighter& f, const Thing& t) const {
+  const ThingDef& k = kind(t);
+  return !k.loot.empty() && k.trigger > 0 && t.uses < k.uses && !t.gone && f.def == t.def && f.brain != Brain::Dummy && f.brain != Brain::Creature && (k.anyone || (f.team == t.team) == k.own);
 }
 float World::wait(const Fighter& f, int slot) const {
   return slot < kInputSlots && ability(f, slot).charges > 1 && f.stock[slot] >= 1 ? 0.f : f.cooldown[slot];
@@ -112,12 +134,22 @@ void World::Ops::turn(Fighter& f, const Input& in) {
   for (const int s : {int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3), int(Slot::Ult)}) if (in.hold[s] && d.choices(s) > 1 && !d.dealt[s]) slot = s;
   if (slot < 0 && d.choices(Slot::Attack) > 1 && !f.swapped) slot = Slot::Attack;
   if (slot < 0) return;
+  if (cycle(f, slot, in.turn)) emit(EventKind::Picked, f, dirOf(f.facing), slot).amount = float(f.pick[slot]);
+}
+bool World::Ops::cycle(Fighter& f, int slot, int by) {
+  if (slot < 0 || slot >= kInputSlots) return false;
+  const CharacterDef& d = w.def(f.def);
   int n = 1;
   for (const AbilityDef& a : d.more[slot]) n += !a.needsNoble;
-  const int old = f.pick[slot], now = (old + (in.turn > 0 ? 1 : n - 1)) % n;
-  f.pick[slot] = uint8_t(now);
-  if (slot == Slot::Attack) draw(f, now, old);
-  emit(EventKind::Picked, f, dirOf(f.facing), slot).amount = float(now);
+  const int old = f.pick[slot] < n ? f.pick[slot] : 0;
+  for (int i = 1; i < n; ++i) {
+    const int now = (old + (by > 0 ? i : n - i)) % n;
+    if (!w.owns(f, slot, now)) continue;
+    f.pick[slot] = uint8_t(now);
+    if (slot == Slot::Attack) draw(f, now, old);
+    return true;
+  }
+  return false;
 }
 void World::Ops::draw(Fighter& f, int now, int old) {
   f.magazine[old & 7] = uint8_t(f.shells);
@@ -127,8 +159,10 @@ void World::Ops::draw(Fighter& f, int now, int old) {
   f.cooldown[Slot::Attack] = std::max(f.cooldown[Slot::Attack], kPullOut);
 }
 
-void World::Ops::aid(Fighter& f, const Effect& e) {
+void World::Ops::aid(Fighter& f, const Effect& e, int def, int rarity) {
   if (f.act == Act::Dead || f.health <= 0) return;
+  const bool own = def < 0 || def == f.def;
+  if (e.kind == EffectKind::Aid && e.index >= 0 && own) return find(f, e, rarity);
   const CharacterDef& d = w.def(f.def);
   const auto tell = [&](const char* what, float amount) { Event& ev = emit(EventKind::Aided, f, dirOf(f.facing)); ev.fx = what, ev.amount = amount; };
   if (e.heal > 0) if (const float given = std::min(e.heal, d.health - f.health); given > .5f) f.health += given, tell("heal", given);
@@ -136,23 +170,31 @@ void World::Ops::aid(Fighter& f, const Effect& e) {
   if (e.haste > 0) f.haste = std::max(f.haste, e.haste), f.hasted = std::max(f.hasted, e.hasteTime), tell("haste", e.haste);
   if (e.boost > 0) f.boost = std::max(f.boost, e.boost), f.boosted = std::max(f.boosted, e.boostTime), tell("boost", e.boost);
   if (e.hear > 0) f.hearing = std::max(f.hearing, e.hear), tell("hear", e.hear);
-  const bool armory = d.choices(Slot::Attack) > 1;
-  if (e.supply > 0 && armory) f.material = e.material, f.supply = e.supply, tell("supply", float(e.supply));
-  if (e.draw > 0 && e.draw <= d.choices(Slot::Attack) && armory && !f.swapped) {
-    const int old = f.pick[Slot::Attack], now = e.draw - 1;
-    if (now != old) draw(f, now, old);
-    f.shells = d.ability(Slot::Attack, now).shells;
-    emit(EventKind::Picked, f, dirOf(f.facing), Slot::Attack).amount = float(now);
+  if (e.supply > 0 && own) f.material = e.material, f.supply = e.supply, tell("supply", float(e.supply));
+}
+
+// Into the bag. Whoever has nothing better than what everyone starts with takes a new weapon in hand at once.
+void World::Ops::find(Fighter& f, const Effect& e, int rarity) {
+  const int slot = e.index / kCarried, pick = e.index % kCarried;
+  const AbilityDef& a = w.def(f.def).ability(slot, pick);
+  uint8_t& have = f.bag[slot][pick];
+  if (slot == Slot::Attack) {
+    have = uint8_t(std::max(int(have), std::clamp(rarity, int(Common), kRarities)));
+    const int old = f.pick[slot];
+    f.magazine[pick] = uint8_t(a.shells);
+    if (old == pick) f.shells = a.shells, f.reload = f.reloadFor = 0;
+    else if (w.def(f.def).ability(slot, old).found <= 0 && !f.swapped) draw(f, pick, old);
+  } else {
+    have = uint8_t(std::clamp(int(have) + e.amount, 0, a.found));
+    if (!w.owns(f, slot, f.pick[slot])) f.pick[slot] = uint8_t(pick);
   }
-  if (e.refill && w.ability(f, Slot::Attack).shells > 0) {
-    for (int i = 0; i < std::min(8, d.choices(Slot::Attack)); ++i) f.magazine[i] = uint8_t(d.ability(Slot::Attack, i).shells);
-    f.shells = f.magazine[f.pick[Slot::Attack] & 7], f.reload = 0;
-    tell("refill", 0);
-  }
-  if (e.refresh) {
-    for (const int s : {int(Slot::Skill), int(Slot::Dash), int(Slot::Skill2), int(Slot::Skill3)}) f.cooldown[s] = 0, f.stock[s] = float(d.abilities[s].charges);
-    tell("refresh", 0);
-  }
+  Event& ev = emit(EventKind::Aided, f, dirOf(f.facing), slot);
+  ev.fx = "found", ev.amount = float(have), ev.def = f.def, ev.pick = pick;
+}
+void World::Ops::spend(Fighter& f) {
+  const int slot = f.castSlot, pick = f.castPick;
+  if (slot <= Slot::Attack || slot >= kInputSlots || pick >= kCarried || w.casting(f).found <= 0 || f.bag[slot][pick] == 0) return;
+  if (--f.bag[slot][pick] == 0 && f.pick[slot] == pick) cycle(f, slot, 1);
 }
 
 void World::Ops::become(Fighter& f, int index, float lasts) {
@@ -251,6 +293,7 @@ void World::Ops::place(Fighter& f, const Effect& e) {
   Spot at;
   if (e.index < 0) return;
   w.spot(f, e, f.castPoint, at);         // of the cast, not of what is in hand by now
+  if (e.anywhere) at.pos = anywhere(w.def(f.def).things[size_t(at.kind)].radius), at.angle = random(-.5f, .5f);   // its front to the camera
   if (at.kind != e.index) f.supply = std::max(0, f.supply - 1);
   if (f.supply == 0) f.material = 0;
   put(f, at.kind, at.pos, at.angle, f.castSlot);
@@ -317,21 +360,78 @@ void World::Ops::goOff(Thing& t, const Effect& e) {
       emit(EventKind::DashStart, by, dir).fx = e.fx;
       break;
     }
-    default: aid(by, e); break;
+    default: aid(by, e, t.def, t.rarity); break;
   }
 }
 
 // Whether somebody has a reason to pick this up.
-bool World::Ops::useful(const ThingDef& k, const Fighter& f) const {
+bool World::Ops::useful(const Thing& t, const Fighter& f) const {
   if (f.brain == Brain::Creature || f.brain == Brain::Dummy) return false;
-  const CharacterDef& d = w.def(f.def);
-  const bool armory = d.choices(Slot::Attack) > 1;
-  for (const Effect& e : k.effects) {
-    if (e.heal > 0 && f.health < d.health - 1) return true;
+  for (const Effect& e : w.kind(t).effects) {
+    if (e.kind == EffectKind::Aid && e.index >= 0 && f.def == t.def) {
+      const int slot = e.index / kCarried, pick = e.index % kCarried, have = f.bag[slot][pick];
+      if (slot == Slot::Attack ? have < std::max(int(Common), int(t.rarity)) : have < w.def(f.def).ability(slot, pick).found) return true;
+      continue;
+    }
+    if (e.heal > 0 && f.health < w.def(f.def).health - 1) return true;
     if (e.shield > 0) return true;
-    if (armory && (e.supply > 0 || e.draw > 0 || e.refill || e.refresh)) return true;
+    if (e.supply > 0 && f.def == t.def && (e.material > f.material || (e.material == f.material && f.supply < e.supply))) return true;
   }
   return false;
+}
+
+// One of them, by weight.
+int World::Ops::roll(const float* weights, int count) {
+  float all = 0;
+  for (int i = 0; i < count; ++i) all += weights[i];
+  float at = random() * all;
+  for (int i = 0; i < count; ++i) if ((at -= weights[i]) < 0 && weights[i] > 0) return i;
+  for (int i = count - 1; i > 0; --i) if (weights[i] > 0) return i;
+  return 0;
+}
+
+// Somewhere in the arena that can be walked to, not on top of anybody and not next to another chest.
+glm::vec2 World::Ops::anywhere(float radius) {
+  const std::vector<glm::vec2>& open = w.fixed_->open;
+  if (open.empty()) return freeSpot(w.ground(), {0, 0}, radius);
+  glm::vec2 best = open.front();
+  float most = -1e9f;
+  for (int i = 0; i < 16; ++i) {
+    const glm::vec2 p = open[std::min(open.size() - 1, size_t(random() * float(open.size())))];
+    float room = 1;                                          // of what it should keep away from others; 1 = all of it
+    for (const Thing& t : w.things_) if (!t.gone && !w.kind(t).loot.empty()) room = std::min(room, glm::distance(t.pos, p) / 5.f);
+    for (const Fighter& f : w.fighters_) if (f.act != Act::Dead) room = std::min(room, glm::distance(f.pos, p) / 3.f);
+    if (overlaps(w.ground(), p, radius, true)) room = -1;
+    if (room > most) most = room, best = p;
+    if (room >= 1) break;
+  }
+  return freeSpot(w.ground(), best, radius);
+}
+
+// Two players of such a character share the chests: the first of them brings them along.
+void World::Ops::stock() {
+  Fighter* f = nullptr;
+  for (Fighter& each : w.fighters_) if (!f && w.def(each.self).finds.exists() && (each.brain == Brain::Human || each.brain == Brain::Bot)) f = &each;
+  if (!f || w.phase_ == Phase::RoundOver || f->def != f->self) return;
+  Memory& m = w.memory_[size_t(f->id)];
+  const FindsDef& d = w.def(f->def).finds;
+  int closed = 0;
+  for (const Thing& t : w.things_) closed += t.owner == f->id && t.slot < 0 && !w.kind(t).loot.empty() && t.uses == 0;
+  const auto one = [&] {
+    std::vector<float> weights;
+    for (const FindsDef::Chest& c : d.chests) weights.push_back(c.weight);
+    const int kind = d.chests[size_t(roll(weights.data(), int(weights.size())))].index;
+    if (kind < 0) return;
+    const glm::vec2 at = anywhere(w.def(f->def).things[size_t(kind)].radius);
+    put(*f, kind, at, random(-.5f, .5f), -1);
+  };
+  if (!m.stocked) {
+    m.stocked = true, m.chest = d.every;
+    for (int i = 0; i < d.start; ++i) one();
+  } else if (w.phase_ == Phase::Fighting && closed < d.most && (m.chest -= kStep) <= 0) {
+    m.chest = d.every;
+    one();
+  }
 }
 
 glm::vec2 World::Ops::nearest(const Thing& t, glm::vec2 p) const {
@@ -387,11 +487,17 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   }
   if (!armed(t, k)) return;
   if (!before && !k.walls.empty()) solid = true;
-  while (size_t(t.loot) < k.loot.size() && t.age - k.arm >= k.loot[size_t(t.loot)].at) {
-    const float a = t.angle + (float(t.loot) - float(k.loot.size() - 1) / 2) * .62f + kPi;   // a fan in front of the lid
+  while (size_t(t.loot) < k.loot.size() && (k.trigger > 0 ? t.uses > 0 && t.since >= k.loot[size_t(t.loot)].at : t.age - k.arm >= k.loot[size_t(t.loot)].at)) {
+    const std::vector<int>& any = k.loot[size_t(t.loot)].index;
+    // A fan towards whoever opened it, or in front of the lid.
+    const glm::vec2 to = t.by >= 0 ? w.fighters_[size_t(t.by)].pos - t.pos : glm::vec2(0);
+    const float a = (glm::length(to) > .1f ? angleOf(to) : t.angle + kPi) + float((t.loot + 1) / 2) * (t.loot & 1 ? .62f : -.62f);    // the first one straight ahead
     Thing one;
-    one.id = w.newId(t.owner), one.owner = t.owner, one.team = t.team, one.slot = t.slot, one.def = t.def, one.kind = int16_t(k.loot[size_t(t.loot)].index), one.from = t.id;
-    one.pos = freeSpot(w.ground(), t.pos + dirOf(a) * (1.3f + .3f * float(t.loot & 1)), .35f);
+    one.id = w.newId(t.owner), one.owner = t.owner, one.team = t.team, one.slot = t.slot, one.def = t.def, one.from = t.id;
+    one.kind = int16_t(any[any.size() < 2 ? 0 : std::min(any.size() - 1, size_t(random() * float(any.size())))]);
+    for (const Effect& e : w.kind(one).effects) if (e.kind == EffectKind::Aid && e.index >= 0 && e.index / kCarried == Slot::Attack) one.rarity = uint8_t(1 + roll(k.odds, kRarities));
+    const glm::vec2 way = dirOf(a) * (1.3f + .3f * float(t.loot & 1));
+    one.pos = freeSpot(w.ground(), t.pos + way * sweepCircle(w.ground(), t.pos, t.pos + way, .05f, false).t, .35f);
     one.health = w.kind(one).health;
     fresh.push_back(one);
     ++t.loot;
@@ -403,7 +509,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
     float closest = k.trigger;
     if (k.trigger > 0)
       for (const Fighter& f : w.fighters_) {
-        if (f.act == Act::Dead || f.entering > 0 || (!k.anyone && (f.team == t.team) != k.own) || (k.pickup && !useful(k, f))) continue;
+        if (f.act == Act::Dead || f.entering > 0 || (!k.anyone && (f.team == t.team) != k.own) || (k.pickup && !useful(t, f)) || (!k.loot.empty() && !w.opens(f, t))) continue;
         if (f.team == t.team && f.brain == Brain::Creature) continue;
         if (f.team != t.team && (f.invulnerable > 0 || f.air > 0)) continue;             // rolled or jumped over
         if (const float d = glm::distance(f.pos, t.pos) - w.def(f.def).radius * .5f; d < closest && w.clearSight(t.pos, f.pos)) by = f.id, closest = d;
@@ -436,13 +542,14 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
       }
       if (!mine && k.sight > 0 && glm::distance(f.pos, t.pos) < k.sight && w.clearSight(t.pos, f.pos)) f.shown = std::max(f.shown, kReveal);
     }
-  const float rest = std::max(k.effects.empty() ? 0.f : k.effects.back().at, k.mirror);
+  const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;
   if (done || (t.age >= k.life && t.since > rest)) t.gone = 1;
 }
 
 void World::Ops::things() {
   for (Fighter& f : w.fighters_) f.ground = f.power = f.quick = f.mud = 0, f.cover = false;
+  stock();
   if (w.things_.empty() && w.built_.empty()) return;
   std::vector<Thing> fresh;
   for (Thing& t : w.things_) live(t, fresh);

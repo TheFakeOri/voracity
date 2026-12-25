@@ -1,4 +1,5 @@
 #include "props.h"
+#include "hud.h"
 #include <algorithm>
 #include <glm/gtc/matrix_transform.hpp>
 namespace vor {
@@ -32,13 +33,15 @@ float Props::length(const ThingView& v) {
 }
 Props::Pose Props::pose(const ThingView& v) {
   const ThingLook& k = *v.look;
-  const auto held = [](ClipRef c, float t) { return Pose{c.clip, std::clamp(t, 0.f, c.duration * .999f)}; };
+  const auto held = [](ClipRef c, float t, float rate = 1) { return Pose{c.clip, std::clamp(t, 0.f, c.duration * .999f) * rate}; };
   if (v.ending >= 0 && v.why == 2 && k.destroyed) return held(k.destroyed, v.ending);
   if (v.thing.uses > 0 && !k.trigger.empty()) {
     float t = v.since;
-    for (const ClipRef& c : k.trigger) { if (t < c.duration) return held(c, t); t -= c.duration; }
-    if (v.ending >= 0) return k.expire ? held(k.expire, t) : held(k.trigger.back(), 1e9f);
+    for (const ClipRef& c : k.trigger) { if (t < c.duration) return held(c, t, k.rate); t -= c.duration; }
+    if (v.ending >= 0 && k.expire) return held(k.expire, t);
+    if (v.ending >= 0 || v.thing.uses >= v.def->uses) return held(k.trigger.back(), 1e9f, k.rate);      // an open chest stays open
   } else if (v.ending >= 0 && k.expire) return held(k.expire, v.ending);
+  if (!k.trigger.empty() && !k.arm && !k.idle) return held(k.trigger.front(), 0);
   const float arm = armTime(v);
   if (k.arm && (v.age < arm || !k.idle)) return held(k.arm, arm > 0 ? v.age / arm * k.arm.duration : 1e9f);
   return k.idle ? Pose{k.idle.clip, std::fmod(std::max(0.f, v.age - arm), std::max(.01f, k.idle.duration))} : Pose{};
@@ -51,7 +54,7 @@ void Props::update(float dt, const World& world, const Content& content, const s
     if (!kit || size_t(t.kind) >= kit->things.size()) continue;
     auto it = std::find_if(things_.begin(), things_.end(), [&](const ThingView& v) { return v.thing.id == t.id && v.ending < 0; });
     if (it == things_.end()) {
-      ThingView v{t, &kit->things[size_t(t.kind)], &world.kind(t)};
+      ThingView v{t, &kit->things[size_t(t.kind)], &world.kind(t), kit};
       v.age = t.age;
       if (t.from >= 0) for (const ThingView& o : things_) if (o.thing.id == t.from) v.from = o.pos, v.thrown = true;
       things_.push_back(v);
@@ -69,6 +72,7 @@ void Props::update(float dt, const World& world, const Content& content, const s
     if (!v.there && v.ending < 0) v.why = 4, v.ending = 0;       // online it may turn out that it never was
     if (v.ending >= 0) v.ending += dt, v.age += dt * float(!v.there), v.since += dt * float(!v.there);
     v.flash = std::max(0.f, v.flash - dt * 6);
+    if (v.look->drop > 0 && !v.landed && v.age >= v.def->arm) v.landed = true, effects.thud(v.pos, v.def->radius * (v.look->drop > 3 ? 2.2f : 1.2f));
     const Pose p = pose(v);
     if (p.clip != v.now.clip) v.before = v.now, v.blend = v.now.clip < 0 ? 1.f : 0.f;
     v.now = p;
@@ -107,7 +111,7 @@ glm::mat4 Props::place(const ThingLook& k, glm::vec3 pos, float yaw, float size)
 }
 bool Props::shown(const World& world, const ThingView& v, int viewer) {
   const Fighter& eye = world.fighters()[size_t(viewer)];
-  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos)) return true;
+  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.opens(eye, v.thing)) return true;
   if (v.def->walls.empty()) return false;
   // A wall hides its own middle, so look at the side of it that is turned here.
   const glm::vec2 along = dirOf(v.thing.angle + kPi / 2), face = dirOf(v.thing.angle) * (glm::dot(dirOf(v.thing.angle), eye.pos - v.pos) < 0 ? -.35f : .35f);
@@ -144,6 +148,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
       const float t = saturate(v.ending / kTaken);
       at = glm::mix(at, ground(v.taker, 1.f), t * t), size = 1 - .7f * t;
     }
+    if (const float t = saturate(v.age / std::max(.01f, d.arm)); k.drop > 0 && t < 1) at.y += k.drop * (1 - t * t);
     if (k.spin != 0) at.y += .05f * std::sin(v.age * 2.4f);
     i.transform = place(k, at, v.thing.angle + k.spin * v.age, size);
     i.clipA = v.now.clip, i.timeA = v.now.time;
@@ -154,8 +159,11 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     i.seeThrough = glm::distance(v.pos, eye.pos) < 7;  // a wall never hides the player
     if (k.glow != glm::vec3(0)) scene.lights.push_back({at + glm::vec3(0, k.lift + .4f, 0), 2.6f, k.glow * (there * (.88f + .12f * std::sin(v.age * 3)))});
     scene.instances.push_back(i);
-    if (k.under < 0 || (v.thrown && v.age < kFlight) || v.why == 3) continue;
-    i.model = k.under, i.clipA = i.clipB = -1, i.blend = 0, i.castShadow = false, i.flash = {}, i.tint = glm::vec4(1);
+    const int rarity = v.thing.rarity;
+    const ModelId under = rarity > 0 && rarity <= kRarities && v.kit->rings[rarity - 1] >= 0 ? v.kit->rings[rarity - 1] : k.under;
+    if (under < 0 || (v.thrown && v.age < kFlight) || v.why == 3) continue;
+    if (rarity >= Epic) scene.lights.push_back({at + glm::vec3(0, .3f, 0), 1.7f, rarityColor(rarity) * (1.1f * there)});
+    i.model = under, i.clipA = i.clipB = -1, i.blend = 0, i.castShadow = false, i.flash = {}, i.tint = glm::vec4(1);
     i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos, .02f)), -.35f * k.spin * v.age, glm::vec3(0, 1, 0));
     scene.instances.push_back(i);
   }

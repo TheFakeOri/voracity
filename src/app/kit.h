@@ -26,7 +26,10 @@ struct ThingLook {
   glm::vec3 glow{0};                   // light it gives off
   bool fade = false;                   // appears softly, for want of a clip that shows it
   ClipRef arm, idle, expire, destroyed;
-  std::vector<ClipRef> trigger;        // one after the other when it goes off
+  std::vector<ClipRef> trigger;        // one after the other when it goes off; without arm and idle it waits in the first pose. Durations are already divided by `rate`
+  float rate = 1;                      // how fast these clips play
+  float drop = 0;                      // comes down from this high while it arms
+  int icon = -1;                       // for UiRect::icon, where the HUD shows the way to it
   float triggerLength() const { float t = 0; for (const ClipRef& c : trigger) t += c.duration; return t; }
 };
 
@@ -64,6 +67,7 @@ struct Kit {
   std::vector<std::pair<std::string, Move>> abilities;         // by ability id
   std::vector<PropKind> props;
   std::vector<ThingLook> things;       // parallel to CharacterDef::things
+  ModelId rings[kRarities]{-1, -1, -1, -1};      // under a weapon that lies on the ground, by its rarity
   const Move* ability(const std::string& id) const { for (const auto& m : abilities) if (m.first == id) return &m.second; return nullptr; }
 };
 // False when the file is there but can't be used. Models and clips that don't exist are logged and left out.

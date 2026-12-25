@@ -32,7 +32,7 @@ The game starts against the dummy. Another character's models load while the gam
 | Holgrun | Slow, tough axe fighter whose slam and charge stun. |
 | Strafe | Shooter with an AK-47, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
-| Tack | Builder with seven weapons. Puts up walls, traps and spring pads, patches himself up and opens crates for loot. |
+| Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
 | Hask | Night warden with a pistol and a searchlight. Whoever stands in his light stays marked. Then he turns into the Hush, a wolf that finds marked opponents anywhere and hurts them more. |
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a boss. |
 
@@ -50,12 +50,28 @@ Tack's abilities:
 
 | Ability | What it does |
 |---|---|
-| Seven weapons (left click) | Brad pistol, Longspan rifle, Stitcher SMG, Twin Joist shotgun, Plumbline sniper, Wrecker launcher and Splitter maul. Each has its own magazine. |
-| Nail Bloom (1) | A nail grenade. |
+| Weapon (left click) | The Splitter maul is always there. The Brad pistol, Longspan rifle, Stitcher SMG, Twin Joist shotgun, Plumbline sniper and Wrecker launcher have to be found. Each has its own magazine. |
+| Nail Bloom (1) | A nail grenade. Has to be found, up to four. |
 | Build (2) | Wall, window, doorway, floor, ramp or roof on a grid. Walls stop shots and sight until they are shot down, a window lets both through, a floor makes him faster and a ramp stronger while he stands on it, and a roof hides him below it. |
-| Pocket (3) | Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) or a Spring Pad that throws him ahead. |
-| Crate (R) | The next of three crates with loot to pick up: a weapon with more punch for a while, stone or steel for stronger walls, ammunition, healing. |
+| Pocket (3) | What he found of these: Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) and a Spring Pad that throws him ahead. Each use takes one. |
+| Grand Bloom (R) | A large chest drops at a random place on the map. It always holds an epic or mythic weapon, steel for the strongest walls, a Guard Bottle, Nail Blooms and Bandages. |
 | Dodge roll (Space) | A quick roll. |
+
+Tack's chests:
+
+- Five wait at random places when a round starts. A new one turns up every eight seconds while fewer than five are left.
+- He opens one by walking into it, and picks up what falls out by touching it. Marks at the edge of the screen show where the nearest ones are, and always the way to a Grand Bloom.
+- Everything found is gone in the next round. Nobody else can open chests, but opponents may snatch the bandages and bottles that fall out.
+- With two Tacks in a fight, both can open every chest except the other one's Grand Bloom.
+
+| Weapon rarity | Colour | Damage | Nail Tin (small chest) | Bloom Cache (large chest) | Grand Bloom (ultimate) |
+|---|---|---|---|---|---|
+| Common | Grey | normal | 60% | 15% | never |
+| Rare | Blue | +20% | 29% | 45% | never |
+| Epic | Purple | +45% | 9% | 32% | 62% |
+| Mythic | Gold | +75% | 2% | 8% | 38% |
+
+A weapon he already has is only worth picking up if it is rarer.
 
 Hask's abilities, and what they are while he is the Hush:
 
@@ -117,7 +133,7 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 
 Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. The game loads every JSON file in that folder, and C steps through them. `DESIGN.md` has the model requirements.
 
-A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons to choose from, walls, traps, chests with loot and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows cards that are dealt, monsters and bosses. `DESIGN.md` explains all of it.
+A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows cards that are dealt, monsters and bosses. `DESIGN.md` explains all of it.
 
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask and Orsin into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 

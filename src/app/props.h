@@ -17,10 +17,10 @@ public:
 private:
   struct Pose { int clip = -1; float time = 0; };
   struct ThingView {
-    Thing thing; const ThingLook* look; const ThingDef* def;
+    Thing thing; const ThingLook* look; const ThingDef* def; const Kit* kit;
     glm::vec2 pos{0}, from{0}; bool thrown = false;            // from: the chest it flies out of
     float age = 0, since = 100, flash = 0;
-    int why = 0; float ending = -1; bool there = true;         // why: Event::amount of Gone; ending: seconds since then
+    int why = 0; float ending = -1; bool there = true, landed = false;         // why: Event::amount of Gone; ending: seconds since then
     glm::vec2 taker{0};
     Pose now{}, before{}; float blend = 1;                         // from one clip into the next
     float debt = 0;                                            // smoke still to come

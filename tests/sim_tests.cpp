@@ -714,7 +714,7 @@ TEST(things, pads_loot_smoke_and_roofs) {
   CharacterDef c = brawler();
   ThingDef pad = thing("pad"), box = thing("box"), food = thing("food"), smoke = thing("smoke"), roof = thing("roof");
   pad.trigger = .8f, pad.own = true, pad.effects = {effect(EffectKind::Dash)};
-  box.loot = {{"food", -1, .1f}}, box.life = 2;
+  box.loot = {{{"food"}, {}, .1f}}, box.life = 2;
   Effect heal; heal.kind = EffectKind::Aid, heal.heal = 20, heal.shield = 15;
   food.trigger = 9, food.anyone = food.pickup = true, food.effects = {heal};
   smoke.smoke = 2, roof.half = {1.5f, 1.5f}, roof.hides = true;
@@ -745,6 +745,133 @@ TEST(things, pads_loot_smoke_and_roofs) {
   put("roof", {0, 0});
   for (int i = 0; i < 30; ++i) r.w.step(still, 2);
   CHECK(r.w.fighters()[0].cover && !r.w.canSee(r.w.fighters()[1], r.w.fighters()[0]) && r.w.canSee(r.w.fighters()[0], r.w.fighters()[1]));
+}
+std::vector<CharacterDef> shipped();
+// Somebody with a bare weapon who has to find a gun and a potion. The box holds the gun, always with this rarity.
+CharacterDef scavenger(int rarity, bool potion = false) {
+  CharacterDef c = brawler();
+  AbilityDef gun = once("gun", effect(EffectKind::Projectile), .3f);
+  gun.found = 1, gun.shells = 5, gun.reload = 1;
+  c.more[Attack] = {gun};
+  AbilityDef drink = once("drink", {}, .2f);
+  drink.effects[0].kind = EffectKind::Aid, drink.effects[0].heal = 10, drink.found = 3;
+  c.abilities[Skill] = drink;
+  ThingDef box = thing("box"), arm = thing("arm"), flask = thing("flask");
+  box.trigger = 1.2f, box.anyone = true, box.loot = {{{potion ? "flask" : "arm"}, {}, .2f}}, box.lingers = .5f, box.life = 600, box.limit = 20;
+  for (float& o : box.odds) o = 0;
+  box.odds[rarity - 1] = 1;
+  Effect give; give.kind = EffectKind::Aid, give.what = "gun";
+  arm.trigger = 1, arm.anyone = arm.pickup = true, arm.effects = {give};
+  give.what = "drink", give.amount = 2, give.shield = 7;
+  flask.trigger = 1, flask.anyone = flask.pickup = true, flask.effects = {give};
+  c.things = {box, arm, flask};
+  c.finds.start = 4, c.finds.most = 4, c.finds.every = 2, c.finds.chests = {{"box", -1, 1}};
+  return c;
+}
+TEST(finds, nothing_works_before_it_is_found) {
+  Rig r(flat(), {scavenger(Epic), brawler()}, 1, {-6, 0}, Brain::Dummy, {6, 0});
+  CHECK(!r.w.owns(r.me(), Attack, 1) && !r.w.owns(r.me(), Skill) && r.w.owns(r.me(), Attack, 0));
+  const int before = r.casts;
+  r.in.turn = 1; r.step(); r.in.turn = 0;
+  CHECK(r.me().pick[Attack] == 0 && count(r.w, EventKind::Picked) == 0);        // nothing to turn to
+  r.tap(Skill), r.step(20);
+  CHECK(r.casts == before);
+}
+TEST(finds, chests_hold_weapons_that_hit_harder_the_rarer_they_are) {
+  float last = 0;
+  for (const int rarity : {int(Common), int(Rare), int(Epic), int(Mythic)}) {
+    Rig r(flat(), {scavenger(rarity), brawler()}, 1, {-6, 0}, Brain::Dummy, {6, 0});
+    CHECK(r.w.things().size() == 4);
+    const vec2 at = r.w.things()[0].pos;
+    for (int i = 0; i < 400 && r.me().bag[Attack][1] == 0; ++i) r.in.move = norm(at - r.me().pos, {0, 1}), r.in.aim = at, r.step();
+    r.in.move = {0, 0};
+    CHECK(r.me().bag[Attack][1] == rarity && r.me().pick[Attack] == 1 && r.me().shells == 5);       // straight into the hand
+    const_cast<Fighter&>(r.me()).pos = {0, 0}, const_cast<Fighter&>(r.foe()).pos = {4, 0};
+    r.in.aim = {4, 0};
+    r.step(30);
+    const float health = r.foe().health;
+    r.tap(Attack), r.step(20);
+    const float damage = health - r.foe().health;
+    NEAR(damage, 10 * r.w.def(0).finds.damage[rarity - 1], 1e-3);
+    CHECK(damage > last);
+    last = damage;
+    // The next round starts from nothing, with new chests.
+    r.w.restart(), r.step();
+    CHECK(r.me().bag[Attack][1] == 0 && r.me().pick[Attack] == 0 && r.w.things().size() == 4);
+  }
+}
+TEST(finds, items_are_used_up) {
+  Rig r(flat(), {scavenger(Common, true), brawler()}, 1, {-6, 0}, Brain::Dummy, {6, 0});
+  const vec2 at = r.w.things()[0].pos;
+  for (int i = 0; i < 400 && r.me().bag[Skill][0] == 0; ++i) r.in.move = norm(at - r.me().pos, {0, 1}), r.in.aim = at, r.step();
+  r.in.move = {0, 0};
+  CHECK(r.me().bag[Skill][0] == 2 && r.me().shield == 0);       // whoever can carry it doesn't get what it does for others
+  const int before = r.casts;
+  for (int i = 0; i < 4; ++i) r.tap(Skill), r.step(40);
+  CHECK(r.casts == before + 2 && r.me().bag[Skill][0] == 0);
+}
+TEST(finds, others_cannot_open_chests_but_two_scavengers_share_them) {
+  for (const int foe : {0, 1}) {
+    World w(flat(), {scavenger(Rare), brawler()}, 5);
+    w.addFighter(0, 0, Brain::Human, {-6, 0}), w.addFighter(foe, 1, Brain::Human, {6, 0});
+    Input in[2];
+    while (w.phase() == Phase::Countdown) w.step(in, 2);
+    CHECK(w.things().size() == 4);                               // not twice as many for two of them
+    const vec2 at = w.things()[0].pos;
+    for (int i = 0; i < 300; ++i) in[1].move = norm(at - w.fighters()[1].pos, {0, 1}) * std::min(1.f, glm::distance(at, w.fighters()[1].pos)), in[1].aim = at, w.step(in, 2);
+    CHECK((w.fighters()[1].bag[Attack][1] == Rare) == (foe == 0));
+  }
+}
+TEST(finds, chests_turn_up_where_one_can_walk) {
+  ArenaDef ruins;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
+  const auto defs = shipped();
+  std::set<std::pair<int, int>> places;
+  int called = 0;
+  for (int seed = 1; seed <= 40; ++seed) {
+    World w(ruins, defs, uint32_t(seed));
+    w.addFighter(4, 0, Brain::Human, ruins.spawns[0]), w.addFighter(0, 1, Brain::Dummy, ruins.spawns[1]);
+    Input in;
+    in.aim = {0, 0};
+    std::set<int> seen;
+    for (int i = 0; i < 60 * 20; ++i) {
+      in.hold[Ult] = i > 60 * 11 && (i / 30) % 2;
+      w.step(in);
+      for (const Thing& t : w.things()) {
+        if (w.kind(t).loot.empty() || !seen.insert(t.id).second) continue;
+        CHECK(!overlaps(ruins, t.pos, .4f, true) && std::abs(t.pos.x) < ruins.half.x && std::abs(t.pos.y) < ruins.half.y);
+        for (const Thing& o : w.things()) if (o.id != t.id && !w.kind(o).loot.empty()) CHECK(glm::distance(o.pos, t.pos) > 1.5f);
+        places.insert({int(std::floor(t.pos.x / 4)), int(std::floor(t.pos.y / 4))});
+        called += w.kind(t).id == "grand_bloom";
+      }
+    }
+    CHECK(seen.size() == 6);                                     // five to begin with, and the one that was called
+  }
+  CHECK(called == 40 && places.size() > 25);                     // all over the arena
+}
+TEST(finds, a_called_chest_holds_the_best) {
+  ArenaDef ruins;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
+  auto defs = shipped();
+  int weapons[2][5]{};
+  double strength[2]{};
+  for (int seed = 1; seed <= 60; ++seed)
+    for (const bool ult : {false, true}) {
+      World w(ruins, defs, uint32_t(seed));
+      w.addFighter(4, 0, Brain::Human, ruins.spawns[0]), w.addFighter(0, 1, Brain::Dummy, ruins.spawns[1]);
+      Input in;
+      for (int i = 0; i < 60 * 14; ++i) in.hold[Ult] = ult && i > 60 * 11, w.step(in);
+      vec2 at{0};
+      for (const Thing& t : w.things()) if (!w.kind(t).loot.empty() && (w.kind(t).id == "grand_bloom") == ult) at = t.pos;
+      const_cast<Fighter&>(w.fighters()[0]).pos = at + vec2(.9f, 0);
+      for (int i = 0; i < 90; ++i) w.step(in);
+      for (const std::uint8_t r : w.fighters()[0].bag[Attack]) if (r > 0) ++weapons[ult][r], strength[ult] += w.def(4).finds.damage[r - 1];
+    }
+  CHECK(weapons[1][Common] == 0 && weapons[1][Rare] == 0 && weapons[1][Epic] > 10 && weapons[1][Mythic] > 5);
+  CHECK(weapons[0][Common] > 10 && weapons[0][Rare] > 5);
+  std::printf("  found: chests of the map %d common, %d rare, %d epic, %d mythic; called ones %d epic, %d mythic\n", weapons[0][1], weapons[0][2], weapons[0][3], weapons[0][4], weapons[1][3], weapons[1][4]);
 }
 TEST(things, mirrors_send_shots_back) {
   CharacterDef c = brawler(), shooter = brawler();
@@ -953,7 +1080,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
     int steps = 0;
     vec2 rest[2]{};
     int still[2]{};
-    for (; steps < 60 * 90 && w.phase() != Phase::RoundOver; ++steps) {
+    for (; steps < 60 * 120 && w.phase() != Phase::RoundOver; ++steps) {
       w.step({});
       for (const Event& e : w.events()) {
         if (e.kind == EventKind::Summoned) ++t.called;
@@ -1284,6 +1411,20 @@ TEST(kit, leap_finishes_the_weak) {
     NEAR(r.me().pos.x, -1, 1.5);               // came down on top of them
   }
 }
+TEST(finds, bad_chests) {
+  const std::string good = slurp(VOR_ASSETS "/characters/tack.json");
+  const auto with = [&](const std::string& a, const std::string& b) {
+    std::string s = good;
+    const size_t at = s.find(a);
+    CHECK(at != std::string::npos);
+    return at == std::string::npos ? s : s.replace(at, a.size(), b);
+  };
+  rejects(true, with("\"odds\": [60, 29, 9, 2]", "\"odds\": [60, 29, 9]"), "odds");
+  rejects(true, with("\"odds\": [60, 29, 9, 2]", "\"odds\": [0, 0, 0, 0]"), "odds");
+  rejects(true, with("\"most\": 5", "\"most\": 0"), "most");
+  rejects(true, with("\"found\": 1", "\"found\": -1"), "found");
+  rejects(true, with("\"amount\": 2", "\"amount\": 0"), "amount");
+}
 TEST(kit, bad_rage_kits) {
   const std::string good = slurp(VOR_TEST_DATA "/brute.json");
   const auto with = [&](const std::string& a, const std::string& b) {
@@ -1348,7 +1489,7 @@ void newcomer(int who, std::initializer_list<const char*> uses) {
   CHECK(wins > .35 && wins < .75);
   for (const char* id : uses) { const bool uses_it = used.contains(id); if (!uses_it) std::printf("  never used: %s\n", id); CHECK(uses_it); }
 }
-TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "nail_tin", "bloom_cache", "grand_bloom"}); }
+TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "stitcher", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "grand_bloom"}); }
 TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swipe", "trail_camera", "vivid_mode", "turn_hush", "hush_claws", "launch", "slip", "listen", "howl"}); }
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "giant_card", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "tribute", "jaw_of_debts", "hanging_verdict", "mirror_grave", "ember_writ", "ninefold_blades", "borrowed_hour", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
 TEST(collide, tall_walls_block_sight) {

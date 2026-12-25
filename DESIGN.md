@@ -68,7 +68,12 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   `dealt` slots choose by themselves, like cards. `onRelease` abilities start when the key is let go, so that the player can aim them (`World::spot`).
   A cast keeps the choice it began with (`castPick`), whatever is in hand by then. `charges` saves up uses, `shells` is a magazine per weapon.
 - **Things** (`ThingDef`, `Thing`, `things.cpp`): walls, traps, cameras, chests, loot, smoke, spells that stay. A thing arms, waits for its trigger, fires its
-  effects, can be shot to pieces and wears off. Walls of things are in `World::built()`; ask `World::ground()` for the arena with them.
+  effects, can be shot to pieces and wears off. A thing with `loot` throws other things out: after arming, or, if it has a `trigger`, once somebody who
+  looks for such things has opened it (`World::opens`). An entry of `loot` may be a list, of which one is picked. Walls of things are in `World::built()`; ask `World::ground()` for the arena with them.
+- **Finds.** An ability with `found` isn't there until somebody picks it up: a thing with an `aid` effect whose `what` names the ability puts it into `Fighter::bag`.
+  A weapon is found once and keeps its rarity, which `finds.damage` turns into damage. Of anything else `found` can be carried, and each use takes one. Ask `World::owns`.
+  `finds` in the character's JSON lets chests turn up at random places (`Ops::stock`). `odds` of a chest are the chances for common, rare, epic and mythic weapons.
+  `anywhere` places something at a random reachable spot. The bag is emptied every round.
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds two seats for everyone who can summon, one for a monster and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players.
 - **Forms** (`EffectKind::Become`) change `Fighter::def`; `self` is the character that was chosen. Cooldowns of the other form wait in `rest`.
@@ -87,7 +92,8 @@ How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 | `upper`, `torso`, `hand` | Where the upper body starts, which joints turn to the aim, and the node that holds things. |
 | `weapons` | In the order of the choices of `attack`: model, stance, firing and reloading. |
 | `abilities` | The move for each ability id. `strike` is when it lands in the clip; the clip is shifted so that this meets the first effect. |
-| `things` | How each thing of the character looks: its model, clips for arming, waiting, triggering and ending, height, a glow. |
+| `things` | How each thing of the character looks: its model, clips for arming, waiting, triggering and ending, height, a glow. `rate` speeds the trigger clips up, `drop` lets it fall from that high while it arms, `icon` marks the way to it. |
+| `rings` | Four models for the ground under a found weapon: common, rare, epic, mythic. |
 | `props` | What moves can leave behind for show. |
 | `enter`, `arrive`, `swap`, `hit`, `stunned`, `death`, `win`, `jump` | Moves for these moments. |
 

@@ -203,6 +203,7 @@ void World::Ops::equip(Fighter& f) {
   for (int s = 0; s < kInputSlots; ++s) {
     if (int(f.pick[s]) >= d.choices(s)) f.pick[s] = 0;
     if (d.dealt[s]) f.pick[s] = 255, deal(f, s);
+    else if (!w.owns(f, s, f.pick[s])) { f.pick[s] = 0; for (int i = d.choices(s); --i >= 0;) if (w.owns(f, s, i)) f.pick[s] = uint8_t(i); }
     f.stock[s] = float(d.abilities[s].charges);
   }
   for (int i = 0; i < int(std::size(f.magazine)); ++i) f.magazine[i] = i < d.choices(Slot::Attack) ? uint8_t(d.ability(Slot::Attack, i).shells) : uint8_t(0);
@@ -290,7 +291,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
     for (const int pressed : {int(Slot::Dash), int(Slot::Ult), int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3), int(Slot::Attack)}) {
       const int s = pressed == Slot::Attack && f.swapped ? int(Slot::AltAttack) : pressed;
       const AbilityDef& a = w.ability(f, s);
-      if (m.buffer[pressed] <= 0 || !a.exists() || w.wait(f, s) > 0) continue;
+      if (m.buffer[pressed] <= 0 || !a.exists() || w.wait(f, s) > 0 || !w.owns(f, s)) continue;
       if (f.swapped && (s == Slot::Ult || (s == Slot::AltAttack && f.shots <= 0))) continue;
       if ((a.needsRage && !f.enraged) || (a.shells > 0 && f.shells <= 0)) continue;
       if (f.castSlot >= 0) {
@@ -411,7 +412,15 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops) {
 void World::Ops::fireEffects(Fighter& f) {
   Memory& m = w.memory_[size_t(f.id)];
   const std::vector<Effect>& effects = w.castEffects(f);
-  while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) fire(f, effects[m.nextEffect++]);
+  const float strength = w.strength(f, f.castSlot, f.castPick);
+  while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) {
+    if (m.nextEffect == 0) spend(f);                       // whoever is stunned before that keeps it
+    const Effect& e = effects[m.nextEffect++];
+    if (strength == 1 || e.damage <= 0) { fire(f, e); continue; }
+    Effect stronger = e;
+    stronger.damage *= strength;
+    fire(f, stronger);
+  }
 }
 
 void World::Ops::fire(Fighter& f, const Effect& e) {
