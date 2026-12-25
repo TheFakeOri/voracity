@@ -111,6 +111,7 @@ glm::mat4 Props::place(const ThingLook& k, glm::vec3 pos, float yaw, float size)
 }
 bool Props::shown(const World& world, const ThingView& v, int viewer) {
   const Fighter& eye = world.fighters()[size_t(viewer)];
+  if (world.def(eye.def).blind && v.thing.team != eye.team) return !v.def->walls.empty();     // feels its way along walls and nothing else
   if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.opens(eye, v.thing)) return true;
   if (v.def->walls.empty()) return false;
   // A wall hides its own middle, so look at the side of it that is turned here.
@@ -169,7 +170,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
   }
   for (const Prop& p : props_) {
     const PropKind& def = p.def();
-    if (!seeAll && p.owner != viewer && !world.clearSight(eye.pos, p.pos)) continue;
+    if (!seeAll && p.owner != viewer && (world.def(eye.def).blind || !world.clearSight(eye.pos, p.pos))) continue;
     Instance i;
     i.model = def.model;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), ground(p.pos, def.lift + .02f)), p.yaw + def.yaw, glm::vec3(0, 1, 0)), glm::vec3(def.scale));

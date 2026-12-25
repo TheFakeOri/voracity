@@ -66,9 +66,7 @@ private:
     int def = -1, held = 0;                   // the character and the weapon that are shown
     float up = 0;                             // stands on a slope
     float airFor = 0;                         // length of the jump it is in
-    float breath = 0;                         // until it can be heard again while it stands still
   };
-  struct Noise { glm::vec2 pos; float loud, age, life, seed; bool lit; };
   // What is left of a creature. Its seat in the world may be somebody else's by then.
   struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
   struct Ghost { Instance instance; float age = 0; };
@@ -77,7 +75,9 @@ private:
   void remember();                            // positions before a step
   void show(const std::vector<Event>&);
   void handle(const Event&);
+  bool blind() const;                         // the player's character is, and the round is on
   bool inView(glm::vec2 pos) const;           // for the player
+  bool audible(glm::vec2 pos) const;          // whether a sound made there reaches the player
   void animate(size_t index, float dt);
   void animateActor(size_t index, float dt);
   void perform(size_t index, const Actor::Cue&);
@@ -87,7 +87,7 @@ private:
   const Effect* effectOf(const Event&) const;           // by its fx id; null if none of the character's has it
   bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
   void leave(const Event&, int def, bool tribute);      // a creature goes
-  void noise(int fighter, glm::vec2 pos, float loud);   // something the player's hearing could pick up
+  void hearing(FrameScene&) const;            // the lights of what the player hears
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   Instance fighterInstance(size_t index) const;
@@ -110,7 +110,6 @@ private:
   std::vector<FighterView> views_;
   std::vector<ShotBefore> shotsBefore_;
   std::vector<Ghost> ghosts_;
-  std::vector<Noise> noises_;
   std::vector<Remains> remains_;
   std::vector<Actor::Cue> cues_;
   Effects effects_;

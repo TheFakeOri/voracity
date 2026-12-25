@@ -32,6 +32,8 @@ struct Content {
   std::vector<std::unique_ptr<Kit>> kits; // parallel to defs; null for characters that only play whole-body clips
   std::map<std::string, ModelId> thrown; // models of thrown things that could be loaded
   FxArt art;
+  std::vector<int> lasting;             // icons of the lasting effects, in the order of lastingOf(defs)
+  int listening = -1;                   // icon of Fighter::hearing
   ArenaDef arena;
   std::string rules;                    // the text of all files that decide how a fight goes, to compare with another player's
   std::vector<Instance> scenery;

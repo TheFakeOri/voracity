@@ -613,7 +613,7 @@ bool World::Ops::fly(Lob& l) {
     const float d = glm::distance(t.pos, l.to);
     if (!canHit(l.team, t) || d > e.radius + w.def(t.def).radius || !w.clearSight(l.to, t.pos)) continue;
     if (e.damage > 0 || e.stun > 0 || e.slow > 0 || !e.apply.empty()) hits.push_back({l.owner, t.id, l.slot, norm(t.pos - l.to, dirOf(t.facing)), e});
-    if (e.blind > 0) {
+    if (e.blind > 0 && !w.def(t.def).blind) {
       const bool looking = d < .5f || glm::dot(dirOf(t.facing), (l.to - t.pos) / d) > -.2f;
       const float seconds = e.blind * (looking ? 1.f : .35f) * (1 - .4f * std::clamp(d / e.radius, 0.f, 1.f));
       if (seconds <= t.blinded) continue;

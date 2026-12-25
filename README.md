@@ -33,7 +33,7 @@ The game starts against the dummy. Another character's models load while the gam
 | Strafe | Shooter with an AK-47, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
 | Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
-| Hask | Night warden with a pistol and a searchlight. Whoever stands in his light stays marked. Then he turns into the Hush, a wolf that finds marked opponents anywhere and hurts them more. |
+| Hask | Night warden with a pistol and a searchlight. Whoever stands in his light gets lit, more and more. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a boss. |
 
 Grudge's abilities:
@@ -41,7 +41,7 @@ Grudge's abilities:
 | Ability | What it does | At full rage |
 |---|---|---|
 | Sawed-off (left click) | A fan of six pellets. Two shells, then he reloads by himself. | Eight pellets, faster reload |
-| Barbed Knife (1) | A thrown knife that leaves a bleeding wound. Up to three wounds add up. | Three knives in a fan |
+| Barbed Knife (1) | A thrown knife that leaves a wound that bleeds for 8 seconds. Every knife that hits adds a stack, up to six, and starts the 8 seconds again. | Three knives in a fan, a stack for each |
 | Grit (2) | A third of the damage he takes arrives late, shown dark on his health bar. Grit wipes most of it away and shoves enemies back. | Wipes all of it away |
 | Carve (Space) | A dash that cuts whoever he passes. | A shadow repeats the cut |
 | Settle the Score (R) | Only at full rage: leaps to the pointer and slams down. Anyone left with a fifth of their health or less dies. | |
@@ -79,10 +79,14 @@ Hask's abilities, and what they are while he is the Hush:
 |---|---|---|
 | Left click | Pistol | Claws |
 | 1 | A heavy claw | A long leap that crashes down |
-| 2 | Trail camera: lights up opponents who come near and shows them to you | Listen: the screen goes dark, but you see every sound, even behind walls |
+| 2 | Trail camera: lights up opponents who come near and shows them to you | Listen: you hear everything everywhere for a few seconds, even somebody who stands still |
 | 3 | Lights up all his cameras at once | Howl: slows opponents and makes him faster |
 | Space | Dodge | Slip away |
 | R | Hush form: turns into the wolf for 12 seconds | Turn back |
+
+The Hush is blind. You see the arena dimly, but no opponents, shots or traps. Every noise puts a light on the place where it was made, and the light fades within a second or two. Steps carry about 8 metres, blows and dashes 14, and shots, thrown knives and explosions the whole arena. Whoever stands still and does nothing can't be found. When somebody hunts you as the Hush, pale rings on the ground show which of your noises he has just heard. A bot that plays the Hush knows no more than you would.
+
+Hask's searchlight adds a stack of Lit for every 0.4 seconds in it, his cameras two at once, up to five. The stacks wear off one by one, one every 3 seconds. Each makes your noises carry a fifth farther and lets the Hush hurt you 8% more, and the Hush hears lit opponents breathe.
 
 Orsin's abilities:
 
@@ -94,6 +98,8 @@ Orsin's abilities:
 | Trap or spell card (3) | Jaw of Debts, Hanging Verdict and Mirror Grave wait for opponents or throw shots back. Ember Writ burns the ground, Ninefold Blades circle him, Borrowed Hour makes his cooldowns shorter. |
 | Boss card (R) | The Ossuary Regent, Solenne or Vhal fights for him for a while. |
 | Leap (Space) | A leap with his coat spread out. |
+
+Bleeding, slows, stuns and the like show as small icons above the health bar of whoever has them, with the number of stacks and a line for the time that is left. Your own are also listed with names above your health.
 
 Look away from a flash and it blinds you for a much shorter time.
 
@@ -132,6 +138,16 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 ## Add a character
 
 Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. The game loads every JSON file in that folder, and C steps through them. `DESIGN.md` has the model requirements.
+
+Any effect of an ability can also leave lasting effects, in stacks if you like:
+
+    "apply": [ { "what": "bleed", "stacks": 1, "time": 8, "power": 1.5 }, { "what": "haste", "power": 0.2, "time": 3, "self": true } ]
+
+`what` is `stun`, `slow`, `blind`, `bleed`, `lit`, `haste`, `boost`, or one of your own from the same file:
+
+    "lasting": { "rot": { "name": "Rot", "icon": "ui/lasting/rot.png", "stacks": 4, "time": 5, "wear": "one_by_one", "damage": 1, "slow": 0.05, "frail": 0.05 } }
+
+`stacks` is how many fit on one fighter; with 1, a new one only renews the old. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `stun` and `blind` are `true` or `false`, and `good` marks what helps. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows cards that are dealt, monsters and bosses. `DESIGN.md` explains all of it.
 

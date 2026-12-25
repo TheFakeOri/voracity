@@ -33,6 +33,7 @@ std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>& defs) {
 void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float power, int by, int slot) {
   if (kind < 0 || size_t(kind) >= w.fixed_->lasting.size() || power <= 0 || f.act == Act::Dead) return;
   const LastingDef& k = w.lasting(kind);
+  if (k.blind && w.def(f.def).blind) return;             // nothing to take away
   if (time <= 0) time = k.time;
   auto s = std::find_if(f.lasting.begin(), f.lasting.end(), [&](const Status& each) { return each.kind == kind; });
   if (s == f.lasting.end()) {
@@ -89,7 +90,7 @@ void World::Ops::sum(Fighter& f) {
     const LastingDef& k = w.lasting(s.kind);
     const float n = s.power * float(s.stacks);
     if (k.stun) f.stunned = std::max(f.stunned, s.left);
-    if (k.blind && s.left > f.blinded) f.blinded = s.left, f.blindFor = s.lasts;
+    if (k.blind && !w.def(f.def).blind && s.left > f.blinded) f.blinded = s.left, f.blindFor = s.lasts;
     if (k.slow > 0) f.slowAmount = std::max(f.slowAmount, std::min(kMostSlow, k.slow * n)), f.slowed = std::max(f.slowed, s.left);
     if (k.haste > 0) f.haste = std::max(f.haste, k.haste * n), f.hasted = std::max(f.hasted, s.left);
     if (k.boost > 0) f.boost = std::max(f.boost, k.boost * n), f.boosted = std::max(f.boosted, s.left);

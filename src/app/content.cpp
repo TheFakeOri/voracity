@@ -375,6 +375,11 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     };
     look.meter = {layer("_back"), layer("_fill"), layer("_frame"), layer("_full_glow")};
   }
+  for (const LastingDef& k : lastingOf(c.defs)) {
+    c.lasting.push_back(k.icon.empty() ? -1 : renderer.loadPicture(k.icon, problem));
+    if (!k.icon.empty() && c.lasting.back() < 0) logLine("the effect " + k.id + " goes without its icon: " + problem);
+  }
+  c.listening = renderer.loadPicture("ui/lasting/listen.png", problem);
   const auto picture = [&](const char* name, int cells) {
     const int id = renderer.loadPicture(std::string("ui/grudge/fx/") + name, problem, cells, cells);
     if (id < 0) logLine("an effect goes without its picture: " + problem);

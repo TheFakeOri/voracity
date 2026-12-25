@@ -77,7 +77,12 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds two seats for everyone who can summon, one for a monster and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players.
 - **Forms** (`EffectKind::Become`) change `Fighter::def`; `self` is the character that was chosen. Cooldowns of the other form wait in `rest`.
-- **Light and hearing.** `beam` lights opponents up (`lit`), and `hunts` characters see lit ones anywhere and hurt them more. `hearing` shows sounds instead of the scene.
+- **Lasting effects** (`lasting.cpp`). `Fighter::lasting` is the list of what somebody has, `LastingDef` says what a kind does, and `Effect::apply` puts it on people.
+  Only `inflict`, `wear` and `cure` change the list. `stunned`, `slowAmount`, `boost`, `lit` and the like are added up from it by `sum`, so never set those yourself.
+  The common kinds are in `lasting.cpp`, the rest in the character files. `EventKind::Afflicted` tells when a stack was added.
+- **Light.** `beam` lights opponents up, a stack of Lit after the other, and `hunts` characters hurt them more for every stack.
+- **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
+  (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
 
 How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 
@@ -100,7 +105,8 @@ How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 A move's times (`at`, `from`, `strike`) are seconds into its clips.
 
 Rendering for them: an instance can play any number of masked clip layers, ride on a node of another instance, hide nodes, and thin out where it hides the player (`Instance`).
-`FrameScene::hearing` switches to the wolf's hearing: a faint outline of the surroundings that an echo sweeps over, and a rough smudge for every sound, gold for enemies who have been lit.
+`FrameScene::hearing` switches to the wolf's hearing: the arena goes dark except for faint outlines, and every sound becomes a light that falls on the ground around it, gold for enemies who have been lit.
+While he listens, an echo sweeps over the outlines. `Game::inView` is false everywhere for a blind player, so anything that would give an opponent away has to ask it first.
 
 Models are read on another thread (`Renderer::fetch`) and handed to the GPU a few milliseconds' worth per frame (`Content::proceed`), so choosing a character doesn't stop the game.
 Only the chosen characters, with their creatures and forms, are loaded (`Content::prepare`). Together they would not fit on many graphics cards.
