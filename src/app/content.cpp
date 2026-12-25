@@ -406,7 +406,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     if (const std::string& art = def.deck.art; !art.empty()) {
       look.cards.assign(size_t(kInputSlots) * kCarried, -1);
       const auto card = [&](const std::string& name) {
-        const int id = renderer.loadPicture(art + name + ".png", problem);
+        const int id = renderer.loadPicture(art + name + ".png", problem, 1, 2);
         if (id < 0) logLine("a card goes without its picture: " + problem);
         return id;
       };

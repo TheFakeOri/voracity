@@ -535,7 +535,7 @@ void Hud::finds(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const World&
     ui.rect(b.grown(2), with(kInk, .92f), 4);
     if (m.icon >= 0) ui.picture(m.icon, b, glm::vec4(1, 1, 1, m.called ? 1.f : .85f), 3);
     ui.frame(b, m.called ? with(kGlow, beat) : with(kBone, .35f), m.called ? 2.f : 1.f, 3);
-    ui.text(pos + glm::vec2(0, size / 2 + 12), whole(m.far) + " m", {16, m.called ? kGlow : kDim, kNarrow, .03f, 1});
+    ui.text(pos + glm::vec2(0, size / 2 + 12), whole(m.far) + " m", {16, m.called ? kGlow : with(kBone, .85f), kNarrow, .03f, 1});
   }
 }
 

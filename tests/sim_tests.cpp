@@ -1683,8 +1683,8 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         if (still[i] == 0) rest[i] = f.pos;
         if (still[i] == 240) ++t.stuck;
       }
-      for (const Projectile& p : w.projectiles())
-        if (!std::isfinite(p.pos.x + p.pos.y) || overlaps(arena, p.pos, p.radius - .01f, false)) { CHECK(!"a projectile is in a wall"); return t; }
+      for (const Projectile& p : w.projectiles())            // whoever flies may shoot from above a wall
+        if (const Fighter& by = w.fighters()[size_t(p.owner)]; !std::isfinite(p.pos.x + p.pos.y) || (!w.def(by.def).summon.flies && !by.up() && overlaps(arena, p.pos, p.radius - .01f, false))) { CHECK(!"a projectile is in a wall"); return t; }
     }
     if (w.phase() != Phase::RoundOver) { ++t.unfinished; continue; }
     const double secs = steps / 60. - World::kCountdown;
