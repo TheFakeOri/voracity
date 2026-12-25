@@ -399,6 +399,7 @@ bool loadGltf(const fs::path& path, int maxTexture, ModelData& m, std::string& e
     const cgltf_node* s = order[i];
     nodeAt[s] = int(i);
     Node n;
+    n.name = s->name ? s->name : "";
     n.parent = s->parent ? nodeAt.at(s->parent) : -1;
     if (n.parent >= 0) inScene[i] = inScene[size_t(n.parent)];
     else if (!scene) inScene[i] = true;
@@ -529,13 +530,25 @@ void samplePose(const ModelData& m, int clip, float time, std::vector<Trs>& out)
     else { const float l = glm::length(v); if (l > 1e-6f) o.r = glm::quat(v.w / l, v.x / l, v.y / l, v.z / l); }
   }
 }
+void toGlobals(const ModelData& m, bool posed, PoseScratch& s, const std::vector<NodeTurn>* turns = nullptr) {  // from the local pose in s.a
+  s.globals.resize(m.nodes.size());
+  for (size_t i = 0; i < m.nodes.size(); ++i) {
+    const Node& n = m.nodes[i];
+    const glm::mat4 local = n.useMatrix ? n.matrix : toMatrix(posed ? s.a[i] : n.rest);
+    glm::mat4& g = s.globals[i] = n.parent >= 0 ? s.globals[size_t(n.parent)] * local : local;
+    if (turns) for (const NodeTurn& t : *turns) if (size_t(t.node) == i) {
+      const glm::vec4 at = g[3];
+      g = glm::rotate(glm::mat4(1), t.yaw, glm::vec3(0, 1, 0)) * g;
+      g[3] = at;
+    }
+  }
+}
 }  // namespace
 
 void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch& s) {
   const auto valid = [&](int c) { return c >= 0 && size_t(c) < m.clips.size(); };
   const int a = valid(clipA) ? clipA : -1, b = valid(clipB) ? clipB : -1;
   blend = std::isfinite(blend) ? glm::clamp(blend, 0.f, 1.f) : 0.f;
-  s.globals.resize(m.nodes.size());
   const bool posed = a >= 0 || (b >= 0 && blend > 0);
   if (posed) {
     if (blend >= 1) samplePose(m, b, timeB, s.a);
@@ -549,10 +562,32 @@ void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float t
       }
     }
   }
-  for (size_t i = 0; i < m.nodes.size(); ++i) {
-    const Node& n = m.nodes[i];
-    const glm::mat4 local = n.useMatrix ? n.matrix : toMatrix(posed ? s.a[i] : n.rest);
-    s.globals[i] = n.parent >= 0 ? s.globals[size_t(n.parent)] * local : local;
+  toGlobals(m, posed, s);
+}
+
+void evaluateLayers(const ModelData& m, const std::vector<ClipLayer>& layers, const std::vector<NodeTurn>& turns, PoseScratch& s) {
+  samplePose(m, -1, 0, s.a);
+  for (const ClipLayer& l : layers) {
+    if (l.clip < 0 || size_t(l.clip) >= m.clips.size() || !(l.weight > 0)) continue;
+    const float w = std::min(l.weight, 1.f);
+    samplePose(m, l.clip, l.time, s.b);
+    s.masked.assign(m.nodes.size(), l.mask < 0);
+    for (size_t i = 0; i < m.nodes.size(); ++i) {
+      if (l.mask >= 0) s.masked[i] = int(i) == l.mask || (m.nodes[i].parent >= 0 && s.masked[size_t(m.nodes[i].parent)]);
+      if (!s.masked[i]) continue;
+      s.a[i].t = glm::mix(s.a[i].t, s.b[i].t, w);
+      s.a[i].r = glm::normalize(glm::slerp(s.a[i].r, s.b[i].r, w));
+      s.a[i].s = glm::mix(s.a[i].s, s.b[i].s, w);
+    }
   }
+  toGlobals(m, true, s, &turns);
+}
+
+bool poseInstance(const ModelData& m, const Instance& in, PoseScratch& s) {
+  if (m.clips.empty()) return false;
+  if (!in.layers.empty()) { evaluateLayers(m, in.layers, in.turns, s); return true; }
+  if (in.clipA < 0 && in.clipB < 0) return false;
+  evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, s);
+  return true;
 }
 }  // namespace vor

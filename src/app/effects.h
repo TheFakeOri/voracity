@@ -28,10 +28,12 @@ public:
   void respawn(glm::vec2 pos, const FxStyle&);
   void charge(glm::vec2 pos, const FxStyle&, float dt);                     // while winding up
   void footstep(glm::vec2 pos, glm::vec2 vel);
+  void smoke(glm::vec2 pos, float spread);                                  // one puff of a cloud; spread 0..1 as it grows
+  void aura(glm::vec2 pos, glm::vec3 color);                                // rises around a fighter
   void update(float dt);                                                    // once per frame, before the calls below
   // Every frame for things that exist; what is not mentioned fades out.
   void anchor(int fighter, glm::vec2 pos);
-  void projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, const FxStyle&, float dt);
+  void projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, const FxStyle&, float dt, bool hasModel = false);
   void dashStreak(int fighter, glm::vec2 pos, glm::vec2 dir, const FxStyle&, float dt);
   void emit(FrameScene&) const;
 private:
@@ -40,7 +42,7 @@ private:
   struct Mark { DecalShape shape; glm::vec2 pos; float angle; glm::vec2 from, to; glm::vec4 color; float life, age = 0; };
   struct Slash { int fighter; glm::vec2 pos; float angle, range, half, side; FxStyle style; float life, age = 0; };
   struct Ribbon { int key; std::vector<glm::vec3> points; std::vector<float> ages; glm::vec3 color; float width, keep; bool alive = true, fed = true; };
-  struct Shot { glm::vec3 pos, vel; float radius; FxStyle style; };
+  struct Shot { glm::vec3 pos, vel; float radius; FxStyle style; bool hasModel; };
   struct Ember { glm::vec3 pos, vel; float phase; };
   void spark(glm::vec3 pos, glm::vec3 vel, glm::vec3 color, float s0, float s1, float life, float lift = 0, float drag = 2, float stretch = 0);
   void glow(glm::vec3 pos, glm::vec3 color, float radius, float life);

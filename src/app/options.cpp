@@ -6,6 +6,9 @@ namespace vor {
 const char* usage() {
   return "voracity [options]\n"
          "  --opponent dummy|bot   who to fight (default dummy)\n"
+         "  --character ID         start as this character, for example tack\n"
+         "  --versus ID            fight against this character\n"
+         "  --zoom N               camera distance, 1 to 6 times closer\n"
          "  --size WxH             window size (default 1600x900)\n"
          "  --seed N               seed for the simulation\n"
          "  --assets DIR           use this assets folder\n"
@@ -26,7 +29,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--log") { o.log = true; continue; }
     if (a == "--validation") { o.validation = true; continue; }
     if (a == "--help" || a == "-h") { o.help = true; continue; }
-    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every") {
+    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--character" && a != "--versus" && a != "--zoom") {
       error = "Unknown option " + a + ".\n\n" + usage();
       return false;
     }
@@ -35,6 +38,8 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     unsigned long n = 0;
     if (a == "--script") o.script = v;
     else if (a == "--assets") o.assets = v;
+    else if (a == "--character") o.character = v;
+    else if (a == "--versus") o.versus = v;
     else if (a == "--opponent") {
       if (!std::strcmp(v, "bot")) o.versusBot = true;
       else if (!std::strcmp(v, "dummy")) o.versusBot = false;
@@ -45,6 +50,10 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
         error = "--size must look like 1280x720, at least 320x200."; return false;
       }
       o.width = w; o.height = h;
+    } else if (a == "--zoom") {
+      char* end = nullptr;
+      o.zoom = std::strtof(v, &end);
+      if (*end || !(o.zoom >= 1 && o.zoom <= 6)) { error = "--zoom must be between 1 and 6."; return false; }
     } else if (a == "--seed") {
       if (!toNumber(v, n)) { error = "--seed must be a whole number."; return false; }
       o.seed = uint32_t(n);

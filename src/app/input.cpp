@@ -24,5 +24,6 @@ void InputLayer::releaseAll() {
 void InputLayer::endFrame() {
   keyPressed_.fill(false); buttonPressed_.fill(false);
   mouseMoved_ = focusLost_ = false;
+  wheel_ = 0;
 }
 }

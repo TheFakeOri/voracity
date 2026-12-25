@@ -104,6 +104,19 @@ TEST(load, shipped_characters) {
     for (const AbilityDef& a : c.abilities) CHECK(a.cooldown > 0 && !a.effects.empty());
   }
 }
+TEST(load, shipped_characters_with_kits) {
+  for (const char* id : {"tack", "hask", "hush", "orsin"}) {
+    CharacterDef c;
+    std::string err;
+    const bool ok = loadCharacter(std::string(VOR_ASSETS) + "/characters/" + id + ".json", c, err);
+    if (!ok) std::printf("  %s\n", err.c_str());
+    CHECK(ok && c.id == id);
+    CHECK(std::ifstream(std::string(VOR_ASSETS) + "/" + c.model).good());
+    CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+    CHECK(c.loadout.size() == (c.id == "tack" ? 6u : 0u));
+    for (const AbilityDef& a : c.loadout) CHECK(a.cooldown > 0 && !a.effects.empty());
+  }
+}
 TEST(load, shipped_arenas_if_present) {
   std::ifstream f(VOR_ASSETS "/arena/ruins.json");
   if (!f) { std::printf("  no assets/arena/ruins.json yet, skipped\n"); return; }
@@ -358,6 +371,20 @@ TEST(ability, projectile_pierce_and_teams) {
     CHECK(w.fighters()[2].health == c.health - 10);
   }
 }
+TEST(ability, projectile_spread) {
+  CharacterDef c = brawler();
+  c.abilities[Skill].effects = {effect(EffectKind::Projectile), effect(EffectKind::Projectile), effect(EffectKind::Projectile)};
+  c.abilities[Skill].effects[1].angle = .3f, c.abilities[Skill].effects[2].angle = -.3f;
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {5, 0});
+  r.tap(Skill);
+  r.step(9);
+  CHECK(r.w.projectiles().size() == 3);
+  if (r.w.projectiles().size() != 3) return;
+  const float straight = angleOf(r.w.projectiles()[0].vel);
+  NEAR(straight, kPi / 2, 1e-3);
+  NEAR(angleOf(r.w.projectiles()[1].vel) - straight, .3f, 1e-3);
+  NEAR(angleOf(r.w.projectiles()[2].vel) - straight, -.3f, 1e-3);
+}
 TEST(ability, area_burst) {
   CharacterDef c = brawler();
   c.abilities[Skill].effects = {effect(EffectKind::AreaBurst)};
@@ -508,6 +535,30 @@ TEST(cast, dash_cancels_recover_not_windup) {
   while (r.me().castSlot == Attack && waited < 60) r.step(), ++waited;
   CHECK(r.me().castSlot == Dash && r.hits == 1);
   CHECK(waited <= 6);  // the 0.3 s recover was cut
+}
+TEST(cast, weapons_and_forms) {
+  CharacterDef c = brawler();
+  c.loadout = {c.abilities[Attack]};
+  c.loadout[0].id = "heavy", c.loadout[0].effects[0].damage = 25;
+  CharacterDef beast = brawler();
+  beast.health = c.health * 2;
+  World w(flat(), {c, beast}, 7);
+  w.addFighter(0, 0, Brain::Human, {0, 0});
+  w.addFighter(0, 1, Brain::Dummy, {1.8f, 0});
+  while (w.phase() == Phase::Countdown) w.step({});
+  CHECK(!w.setWeapon(0, 2) && !w.setWeapon(0, -1) && !w.setWeapon(9, 0) && w.setWeapon(0, 1));
+  CHECK(w.ability(w.fighters()[0], Attack).id == "heavy" && w.ability(w.fighters()[0], Skill).id == "s");
+  Input in;
+  in.aim = {1.8f, 0}, in.hold[Attack] = true;
+  w.step(in);
+  CHECK(!w.setWeapon(0, 0) && !w.changeForm(0, 1));    // not while the weapon is in use
+  in.hold[Attack] = false;
+  float hurt = 0;
+  for (int i = 0; i < 60; ++i) { w.step(in); for (const Event& e : w.events()) if (e.kind == EventKind::Hit) hurt += e.amount; }
+  NEAR(hurt, 25, 1e-4);
+  CHECK(!w.changeForm(0, 5) && w.changeForm(0, 1));
+  CHECK(w.fighters()[0].def == 1 && w.fighters()[0].weapon == 0);
+  NEAR(w.fighters()[0].health, beast.health, 1e-3);     // the same share of health
 }
 TEST(cast, events) {
   Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {1.8f, 0});

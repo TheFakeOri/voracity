@@ -167,6 +167,20 @@ void Effects::footstep(glm::vec2 pos, glm::vec2 vel) {
   for (int i = 0; i < 2; ++i)
     spark(ground(pos, .06f), ground(-vel * .12f + dirOf(rng_.range(0, 2 * kPi)) * .35f, rng_.range(.15f, .5f)), glm::vec3(.05f, .044f, .038f), .12f, .34f, .38f, 0, 3);
 }
+void Effects::smoke(glm::vec2 pos, float spread) {
+  const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+  const float r = spread * 2.1f * std::sqrt(rng_.unit()), shade = rng_.range(.05f, .085f);
+  spark(ground(pos + d * r, rng_.range(.2f, 1.3f)), ground(d * rng_.range(.1f, .5f), rng_.range(.1f, .4f)), glm::vec3(shade, shade * 1.03f, shade * 1.08f), .5f, 1.35f, rng_.range(1.1f, 1.9f), .1f, 1);
+}
+void Effects::aura(glm::vec2 pos, glm::vec3 color) {
+  const glm::vec3 c = unitColor(color);
+  for (int i = 0; i < 34; ++i) {
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    spark(ground(pos + d * rng_.range(.35f, .7f), rng_.range(.1f, 1.f)), ground(glm::vec2(-d.y, d.x) * .5f, rng_.range(1.f, 2.6f)), c * 2.2f, .07f, .01f, rng_.range(.4f, .9f), 0, 1.5f, .06f);
+  }
+  mark(DecalShape::Ring, pos, 0, {.4f, .1f}, {1.3f, .03f}, glm::vec4(c * 1.5f, .8f), .45f);
+  glow(ground(pos, 1.3f), color * 5.f, 4, .5f);
+}
 void Effects::anchor(int fighter, glm::vec2 pos) { for (Slash& s : slashes_) if (s.fighter == fighter) s.pos = pos; }
 
 Effects::Ribbon* Effects::ribbon(int key, glm::vec3 color, float width, float keep) {
@@ -184,9 +198,9 @@ void Effects::addPoint(Ribbon& r, glm::vec3 p) {
   if (r.points.size() >= kMaxRibbonPoints) { r.points.erase(r.points.begin()); r.ages.erase(r.ages.begin()); }
   r.points.push_back(p); r.ages.push_back(0);
 }
-void Effects::projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, const FxStyle& s, float dt) {
+void Effects::projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, const FxStyle& s, float dt, bool hasModel) {
   glm::vec3 p = ground(pos, kChest);
-  if (shots_.size() < 32) shots_.push_back({p, ground(vel), radius, s});
+  if (shots_.size() < 32) shots_.push_back({p, ground(vel), radius, s, hasModel});
   if (Ribbon* r = ribbon(id * 8 + 1, s.color * 1.5f, radius * .95f, .2f)) { addPoint(*r, p); }
   if (Ribbon* r = ribbon(id * 8 + 2, s.core * 1.3f, radius * .4f, .12f)) { addPoint(*r, p); }
   if (rng_.unit() < dt * 70.f)
@@ -247,8 +261,10 @@ void Effects::emit(FrameScene& scene) const {
   }
   for (const Shot& s : shots_) {
     float beat = 1 + .1f * std::sin(time_ * 45);
-    scene.particles.push_back({s.pos, s.radius * 2.8f * beat, glm::vec4(s.style.color * 1.3f, .8f), 0, {}});
-    scene.particles.push_back({s.pos, s.radius * 1.25f, glm::vec4(s.style.core * 2.4f, 1), 0, {}});
+    if (!s.hasModel) {
+      scene.particles.push_back({s.pos, s.radius * 2.8f * beat, glm::vec4(s.style.color * 1.3f, .8f), 0, {}});
+      scene.particles.push_back({s.pos, s.radius * 1.25f, glm::vec4(s.style.core * 2.4f, 1), 0, {}});
+    }
     scene.lights.push_back({s.pos, 4.5f, s.style.color * 7.f});
     scene.decals.push_back({DecalShape::Disc, {s.pos.x, s.pos.z}, 0, {s.radius * 2.2f, 0}, glm::vec4(s.style.color, .28f), 1});
   }

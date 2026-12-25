@@ -7,6 +7,7 @@ class ViewCamera {
 public:
   void setBounds(glm::vec2 arenaHalf) { half_ = arenaHalf; }
   void setAspect(float aspect) { aspect_ = aspect; }
+  void setZoom(float zoom) { distance_ = 19.5f / zoom; }         // above 1 looks closer; for inspecting characters
   void snap(glm::vec2 player);
   void update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointerNdc);  // pointer -1..1, y up
   void shake(float amount);                                      // 0..1, accumulates and decays
@@ -14,10 +15,11 @@ public:
   glm::vec2 groundPoint(glm::vec2 pointerNdc) const;             // without shake, for aiming
   bool project(glm::vec3 world, glm::vec2 screen, glm::vec2& out) const; // pixels, top-left origin
 private:
+  float reach() const { return distance_ / 19.5f; }               // 1 at the normal distance
   Camera steady() const;
   glm::vec2 clamped(glm::vec2 focus) const;
   glm::vec2 keepInView(glm::vec2 focus, glm::vec2 player) const;
   glm::vec2 focus_{0}, half_{14, 10};
-  float aspect_ = 16.f / 9.f, trauma_ = 0, time_ = 0;
+  float aspect_ = 16.f / 9.f, distance_ = 19.5f, trauma_ = 0, time_ = 0;
 };
 }

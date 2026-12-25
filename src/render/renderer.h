@@ -11,6 +11,9 @@ struct ClipInfo { std::string name; float duration = 0; };
 struct ModelInfo { glm::vec3 boundsMin{0}, boundsMax{0}; std::vector<ClipInfo> clips; };
 
 struct Camera { glm::vec3 eye{0,16,9}, target{0}; float fovY = 0.6f, nearZ = 0.5f, farZ = 120.f; };
+// One more clip on top of the pose below it. `mask` is a node whose subtree the clip moves, -1 = the whole model.
+struct ClipLayer { int clip = -1; float time = 0, weight = 1; int mask = -1; };
+struct NodeTurn { int node = -1; float yaw = 0; };  // turns a node and what hangs on it around the model's up axis, after the clips
 struct Instance {
   ModelId model = -1; glm::mat4 transform{1};
   int clipA = -1, clipB = -1;                  // indexes into ModelInfo::clips; -1 is bind pose
@@ -20,10 +23,15 @@ struct Instance {
   glm::vec3 rim{0};                            // team-colour rim light, 0 = none
   float dissolve = 0;                          // 0 solid .. 1 gone, noisy glowing edge
   bool castShadow = true;
+  bool seeThrough = false;                     // thins out where it stands between the camera and the vision's eye
+  std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
+  std::vector<NodeTurn> turns;                 // only together with layers
+  std::vector<int> hidden;                     // nodes whose meshes are not drawn
+  int parent = -1, parentNode = -1;            // rides on this node of an earlier instance in the scene; `transform` is then relative to the node
 };
 struct PointLight { glm::vec3 pos{0}; float radius = 5; glm::vec3 color{1}; };  // HDR colour
 struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; }; // additive HDR soft billboard
-enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow };
+enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow, Beam };
 struct Decal {                                 // projected on the ground plane y~0
   DecalShape shape = DecalShape::Ring; glm::vec2 pos{0}; float angle = 0;
   glm::vec2 size{1};                           // Disc/Ring: radius,x thickness,y. Cone: radius, half-angle. Line/Arrow: length, width
@@ -43,11 +51,15 @@ struct Environment {
 // An upright pillar or box that throws shadows from point lights and, if it blocks sight, hides ground in the fog of war.
 struct Occluder { glm::vec2 center{0}, half{.5f}; float angle = 0, height = 2; bool circle = true, sight = false; };
 struct Vision { glm::vec2 eye{0}; float strength = 0; };  // fog of war seen from `eye`; strength 0 = off
+// Seeing by ear: the picture goes dark except for faint outlines of what stands around, and a rough smudge where each sound was made.
+struct Sound { glm::vec3 pos{0}; float size = 1; glm::vec3 color{1}; float seed = 0; };
+struct Hearing { float strength = 0, pulse = 1e3f; std::vector<Sound> sounds; };   // pulse: seconds since an echo went out from the vision's eye
 struct FrameScene {
   Camera camera; Environment env; float time = 0;
   std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;
   std::vector<Decal> decals; std::vector<Trail> trails; std::vector<UiRect> rects; std::vector<UiText> texts;
   std::vector<Occluder> occluders; Vision vision;  // the first 32 occluders count
+  Hearing hearing;                                 // the first 24 sounds count
 };
 struct RendererConfig { GLFWwindow* window = nullptr; int width = 1600, height = 900; // window null = offscreen
   bool vsync = true, validation = false; int msaa = 4; int shadowSize = 2048; std::string assetDir; };
@@ -56,8 +68,12 @@ public:
   Renderer(); ~Renderer();
   bool init(const RendererConfig&, std::string& error);   // error is a sentence the player can act on
   ModelId loadModel(const std::string& relPath, std::string& error); // relative to assetDir; repeated loads are shared
+  void fetch(std::vector<std::string> relPaths);  // reads models in the background, so that loadModel only has to hand them to the graphics card
+  bool fetching() const;                          // still at it
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
   const ModelInfo& info(ModelId) const;
+  int node(ModelId, const std::string& name) const;       // -1 when the model has no node of that name
+  bool nodeTransform(const Instance&, int node, glm::mat4& world) const; // where a node of a posed instance is; ignores Instance::parent
   void resize(int w, int h);                              // framebuffer pixels; 0x0 = minimised, draw() then does nothing
   bool draw(const FrameScene&, std::string& error);
   bool screenshot(const std::string& pngPath);            // last drawn frame

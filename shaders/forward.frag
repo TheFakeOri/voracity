@@ -83,8 +83,11 @@ void main() {
   if (r.flashDissolve.w > 0.0) {
     float n = dissolveNoise(vLocal);
     if (alpha < 1.0 && n < r.flashDissolve.w) discard;
+    float w = max(fwidth(n), 1e-3);
+    if (n - r.flashDissolve.w * (1.0 + w) < -0.5 * w) discard;   // gone in the depth pass too, but a face that lies in the ground would still pass its test
     dissolveEdge = 1.0 - smoothstep(0.0, 0.11, n - r.flashDissolve.w);
   }
+  if (r.flashDissolve.w < 0.0 && alpha < 1.0) alpha *= solidBefore(vWorld);
   vec3 V = normalize(F.eyeTime.xyz - vWorld);
   vec3 N = normalize(vNormal);
   float facing = gl_FrontFacing ? 1.0 : -1.0;

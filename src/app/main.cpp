@@ -44,6 +44,7 @@ struct Window {
     });
     glfwSetMouseButtonCallback(handle, [](GLFWwindow* g, int b, int action, int) { if (of(g).live) of(g).input.button(b, action == GLFW_PRESS); });
     glfwSetCursorPosCallback(handle, [](GLFWwindow* g, double x, double y) { if (of(g).live) of(g).input.mouse({float(x), float(y)}); });
+    glfwSetScrollCallback(handle, [](GLFWwindow* g, double, double y) { if (of(g).live) of(g).input.wheel(float(y)); });
     glfwSetWindowFocusCallback(handle, [](GLFWwindow* g, int gained) { if (of(g).live) of(g).input.focus(gained == GLFW_TRUE); });
     if (live) { double x, y; glfwGetCursorPos(handle, &x, &y); input.mouse({float(x), float(y)}); }
     else input.mouse({float(w) * .5f, float(h) * .5f});
@@ -112,6 +113,13 @@ int run(const Options& options) {
   if (!loadContent(renderer, assets, content, error)) { showError(error); return 1; }
 
   Game game(content, options.versusBot, options.seed, options.log);
+  for (const auto& [id, set] : {std::pair{&options.character, &Game::setCharacter}, std::pair{&options.versus, &Game::setOpponent}}) {
+    if (id->empty()) continue;
+    if (content.find(*id) < 0) { showError("There is no character called " + *id + "."); return 2; }
+    (game.*set)(content.find(*id));
+  }
+  if (!scripted) game.loadInBackground();
+  if (options.zoom != 1) game.setZoom(options.zoom);
   PauseMenu menu;
   const TextMeasure measure = [&](const std::string& t, float size) { return renderer.textSize(t, size); };
   window.showCursor(true);
@@ -166,8 +174,7 @@ int run(const Options& options) {
       input.releaseAll();
     } else {
       if (input.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());
-      if (input.keyPressed(GLFW_KEY_1)) game.setCharacter(0);
-      if (input.keyPressed(GLFW_KEY_2)) game.setCharacter(1);
+      for (int i = 0; i < 9; ++i) if (input.keyPressed(GLFW_KEY_1 + i)) game.setCharacter(i);
       if (input.keyPressed(GLFW_KEY_R)) game.newMatch();
     }
     if (menu.open() != wasOpen) { wasOpen = menu.open(); window.showCursor(!wasOpen); }

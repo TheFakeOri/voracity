@@ -29,7 +29,7 @@ struct MaterialData { glm::vec4 base{1}; glm::vec3 emissive{0}; float metallic =
 struct Primitive { uint32_t firstIndex = 0, indexCount = 0; int32_t vertexOffset = 0; int material = 0; bool skinned = false;
   Box bounds; std::vector<std::pair<int, Box>> jointBounds; float metresPerUnit = 1; };  // jointBounds: vertices each joint moves, in mesh space
 struct Trs { glm::vec3 t{0}; glm::quat r{1, 0, 0, 0}; glm::vec3 s{1}; };
-struct Node { int parent = -1; Trs rest; glm::mat4 matrix{1}; bool useMatrix = false; };
+struct Node { std::string name; int parent = -1; Trs rest; glm::mat4 matrix{1}; bool useMatrix = false; };
 struct Skin { std::vector<int> joints; std::vector<glm::mat4> inverseBind; };
 struct MeshNode { int node = 0, skin = -1, prim = 0; };                               // one primitive drawn at one node
 struct Channel { int node = 0; int path = 0; int interp = 0; std::vector<float> times; std::vector<glm::vec4> values; };  // path 0 t, 1 r, 2 s; interp 0 linear, 1 step, 2 cubic
@@ -44,7 +44,9 @@ struct ModelData {
 // maxTexture caps the longer side of every texture.
 bool loadGltf(const std::filesystem::path&, int maxTexture, ModelData&, std::string& error);
 
-struct PoseScratch { std::vector<Trs> a, b; std::vector<glm::mat4> globals; };
+struct PoseScratch { std::vector<Trs> a, b; std::vector<uint8_t> masked; std::vector<glm::mat4> globals; };
 // Fills scratch.globals with model-space node matrices. Clip -1 is the bind pose.
 void evaluatePose(const ModelData&, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch&);
+void evaluateLayers(const ModelData&, const std::vector<ClipLayer>&, const std::vector<NodeTurn>&, PoseScratch&);
+bool poseInstance(const ModelData&, const Instance&, PoseScratch&);  // false when the instance shows the bind pose, see ModelData::restGlobals
 }

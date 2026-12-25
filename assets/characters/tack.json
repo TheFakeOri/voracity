@@ -1,0 +1,69 @@
+{
+  "id": "tack",
+  "name": "Tack",
+  "model": "models/tack/tack.glb",
+  "health": 170,
+  "speed": 5.4,
+  "radius": 0.45,
+  "color": [1.0, 0.62, 0.24],
+  "clips": {
+    "idle": "Pistol_Idle", "run": "Pistol_Run_F", "attack": "Pistol_Fire", "cast": "Throw", "dash": "Dodge_Roll", "hit": "Hit", "death": "Eliminated",
+    "swing": "Harvest_Swing"
+  },
+  "abilities": {
+    "attack": {
+      "id": "brad", "name": "Brad pistol", "clip": "attack",
+      "cooldown": 0.34, "castTime": 0.05, "recover": 0.1, "moveScale": 0.9,
+      "effects": [ { "kind": "projectile", "at": 0, "damage": 9, "knockback": 1, "speed": 26, "range": 10, "radius": 0.1, "fx": "brad_shot" } ]
+    },
+    "skill": {
+      "id": "nail_bloom", "name": "Nail Bloom", "clip": "cast",
+      "cooldown": 6, "castTime": 0.85, "recover": 0, "moveScale": 0.7,
+      "effects": [ { "kind": "area_burst", "at": 0.85, "damage": 32, "knockback": 9, "range": 8, "radius": 2.1, "fx": "fire_nail_bloom" } ]
+    },
+    "dash": {
+      "id": "dodge_roll", "name": "Dodge roll", "clip": "dash",
+      "cooldown": 2.6, "castTime": 0.46, "recover": 0.08, "moveScale": 1,
+      "effects": [ { "kind": "dash", "at": 0, "range": 3.9, "duration": 0.46, "radius": 0.45, "invulnerable": true, "fx": "dodge_roll" } ]
+    }
+  },
+  "loadout": [
+    {
+      "id": "longspan", "name": "Longspan rifle", "clip": "attack",
+      "cooldown": 0.14, "castTime": 0.03, "recover": 0.06, "moveScale": 0.8,
+      "effects": [ { "kind": "projectile", "at": 0, "damage": 5, "knockback": 0.5, "speed": 32, "range": 12, "radius": 0.09, "fx": "longspan_shot" } ]
+    },
+    {
+      "id": "stitcher", "name": "Stitcher SMG", "clip": "attack",
+      "cooldown": 0.1, "castTime": 0.02, "recover": 0.04, "moveScale": 0.9,
+      "effects": [ { "kind": "projectile", "at": 0, "damage": 3, "knockback": 0.3, "speed": 26, "range": 8, "radius": 0.08, "fx": "stitcher_shot" } ]
+    },
+    {
+      "id": "twin_joist", "name": "Twin Joist shotgun", "clip": "attack",
+      "cooldown": 0.95, "castTime": 0.1, "recover": 0.3, "moveScale": 0.6,
+      "effects": [
+        { "kind": "projectile", "at": 0, "angle": -13, "damage": 5, "knockback": 2, "speed": 24, "range": 5.5, "radius": 0.09, "fx": "joist_shot" },
+        { "kind": "projectile", "at": 0, "angle": -8, "damage": 5, "knockback": 2, "speed": 25, "range": 5.8, "radius": 0.09, "fx": "joist_shot" },
+        { "kind": "projectile", "at": 0, "angle": -2.5, "damage": 5, "knockback": 2, "speed": 26, "range": 6, "radius": 0.09, "fx": "joist_shot" },
+        { "kind": "projectile", "at": 0, "angle": 2.5, "damage": 5, "knockback": 2, "speed": 26, "range": 6, "radius": 0.09, "fx": "joist_shot" },
+        { "kind": "projectile", "at": 0, "angle": 8, "damage": 5, "knockback": 2, "speed": 25, "range": 5.8, "radius": 0.09, "fx": "joist_shot" },
+        { "kind": "projectile", "at": 0, "angle": 13, "damage": 5, "knockback": 2, "speed": 24, "range": 5.5, "radius": 0.09, "fx": "joist_shot" }
+      ]
+    },
+    {
+      "id": "plumbline", "name": "Plumbline sniper", "clip": "attack",
+      "cooldown": 1.35, "castTime": 0.1, "recover": 0.3, "moveScale": 0.4,
+      "effects": [ { "kind": "projectile", "at": 0, "damage": 38, "knockback": 6, "speed": 60, "range": 17, "radius": 0.12, "pierce": true, "fx": "plumbline_shot" } ]
+    },
+    {
+      "id": "wrecker", "name": "Wrecker launcher", "clip": "attack",
+      "cooldown": 1.3, "castTime": 0.1, "recover": 0.3, "moveScale": 0.5,
+      "effects": [ { "kind": "projectile", "at": 0, "damage": 28, "knockback": 10, "speed": 15, "range": 10, "radius": 0.24, "fx": "fire_wrecker" } ]
+    },
+    {
+      "id": "splitter", "name": "Splitter maul", "clip": "swing",
+      "cooldown": 0.78, "castTime": 0.38, "recover": 0.3, "moveScale": 0.6,
+      "effects": [ { "kind": "melee_cone", "at": 0.36, "damage": 20, "knockback": 6, "range": 2.1, "halfAngle": 50, "fx": "heavy_splitter" } ]
+    }
+  ]
+}

@@ -197,7 +197,7 @@ Input World::Ops::think(const Fighter& self) {
   }
   for (const Fighter& o : w.fighters_) {
     if (o.team == self.team || o.castSlot < 0 || !w.canSee(self, o) || o.castTime < kNotice || o.castTime >= kNotice + kDt - 1e-5f) continue;
-    for (const Effect& e : w.def(o.def).abilities[o.castSlot].effects) {
+    for (const Effect& e : w.ability(o, o.castSlot).effects) {
       const glm::vec2 centre = e.range > 0 ? o.castPoint : o.pos;
       if (e.kind != EffectKind::AreaBurst || e.at < o.castTime || glm::distance(centre, self.pos) > e.radius + me.radius) continue;
       if (random() > .6f) break;

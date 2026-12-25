@@ -65,13 +65,11 @@ void Renderer::Impl::buildShadow(const FrameScene& s) {
   fd.sunDir.w = texel;
 }
 
-void Renderer::Impl::addInstance(const Instance& in, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye) {
-  if (in.model < 0 || size_t(in.model) >= models.size() || in.dissolve >= 1 || in.tint.a <= 0 || !finite(in.transform)) return;
+void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye) {
+  if (in.model < 0 || size_t(in.model) >= models.size() || in.dissolve >= 1 || in.tint.a <= 0 || !finite(transform)) return;
   const GpuModel& g = *models[size_t(in.model)];
   const ModelData& m = g.data;
-  const bool animated = !m.clips.empty() && (in.clipA >= 0 || in.clipB >= 0);
-  const bool ghost = in.tint.a < .999f;
-  if (animated) evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, pose);
+  const bool ghost = in.tint.a < .999f, animated = poseInstance(m, in, pose);
   const std::vector<glm::mat4>& globals = animated ? pose.globals : m.restGlobals;
   const bool shadows = in.castShadow && !ghost && fd.sunColor.w > 0;
   const uint64_t modelKey = uint64_t(in.model) & 0xFFF;
@@ -80,6 +78,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::vec4* camPlanes,
   uint32_t paletteRow = 0;
   bool paletteStored = false, mirroredRig = false;
   for (const MeshNode& mn : m.meshNodes) {
+    if (std::find(in.hidden.begin(), in.hidden.end(), mn.node) != in.hidden.end()) continue;
     const Primitive& p = m.prims[size_t(mn.prim)];
     const MaterialData& mat = m.materials[size_t(p.material)];
     DrawItem it;
@@ -94,11 +93,11 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::vec4* camPlanes,
         for (size_t i = 0; i < palette.size(); ++i) palette[i] = globals[size_t(sk.joints[i])] * sk.inverseBind[i];
         mirroredRig = !palette.empty() && glm::determinant(glm::mat3(palette[0])) < 0;
       }
-      world = in.transform;                              // a skinned mesh ignores the transform of its own node
+      world = transform;                                 // a skinned mesh ignores the transform of its own node
       for (const auto& jb : p.jointBounds) box.add(transformed(jb.second, palette[size_t(jb.first)]));
       it.skinned = true;
     } else {
-      world = in.transform * globals[size_t(mn.node)];
+      world = transform * globals[size_t(mn.node)];
       box = p.bounds;
     }
     box = transformed(box, world);
@@ -109,19 +108,19 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::vec4* camPlanes,
       paletteRow = uint32_t(joints.size());
       for (const auto& j : palette) { const glm::mat4 t = glm::transpose(j); joints.insert(joints.end(), {t[0], t[1], t[2]}); }
     }
-    const bool cutOut = mat.alpha == AlphaMode::Mask || in.dissolve > 0;
+    const bool cutOut = mat.alpha == AlphaMode::Mask || in.dissolve > 0 || in.seeThrough;
     it.model = &g;
     it.prim = uint32_t(mn.prim);
     it.twoSided = mat.doubleSided;
     it.flipped = (glm::determinant(glm::mat3(world)) < 0) != (it.skinned && mirroredRig);
-    it.dynamic = g.dynamic || animated;
+    it.dynamic = g.dynamic || animated || in.parent >= 0;
     it.blend = mat.alpha == AlphaMode::Blend || ghost;
     it.core = mat.alpha == AlphaMode::Blend && !ghost;   // its solid texels still go to the depth pass
     it.masked = cutOut || it.core;
     const glm::mat4 t = glm::transpose(world);
     for (int i = 0; i < 3; ++i) it.rec.rows[i] = t[i];
     it.rec.tint = in.tint;
-    it.rec.flashDissolve = glm::vec4(in.flash, glm::clamp(in.dissolve, 0.f, 1.f));
+    it.rec.flashDissolve = glm::vec4(in.flash, in.dissolve > 0 ? std::min(in.dissolve, 1.f) : in.seeThrough ? -1.f : 0.f);
     it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
     uint32_t mask = 0;
     if (inView) for (size_t i = 0; i < lightList.size(); ++i) {
@@ -139,6 +138,14 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::vec4* camPlanes,
     if (inView) (it.blend ? blendItems : solidItems).push_back(it);
     if (inSun) { it.key &= ~(uint64_t(1) << 63); shadowItems.push_back(it); }  // who is a character doesn't matter for shadows
   }
+}
+
+bool Renderer::Impl::nodeWorld(const Instance& in, int node, PoseScratch& scratch, glm::mat4& out) const {
+  if (in.model < 0 || size_t(in.model) >= models.size()) return false;
+  const ModelData& m = models[size_t(in.model)]->data;
+  if (node < 0 || size_t(node) >= m.nodes.size()) return false;
+  out = in.transform * (poseInstance(m, in, scratch) ? scratch.globals : m.restGlobals)[size_t(node)];
+  return true;
 }
 
 // Writes the instance records in draw order and merges neighbours that share a mesh.
@@ -254,7 +261,19 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
     fd.occluders[i] = {{o.center, o.half.x, o.circle ? -1.f : o.half.y}, {facing(o.angle), o.height, o.sight ? 1.f : 0.f}};
   }
 
-  for (const Instance& in : s.instances) addInstance(in, camPlanes, sunPlanes, cam.eye);
+  const size_t sounds = std::min<size_t>(s.hearing.sounds.size(), kMaxSounds);
+  fd.hearing = {glm::clamp(s.hearing.strength, 0.f, 1.f), float(sounds), s.hearing.pulse, 0};
+  for (size_t i = 0; i < sounds; ++i) { const Sound& o = s.hearing.sounds[i]; fd.sounds[i] = {glm::vec4(o.pos, o.size), glm::vec4(o.color, o.seed)}; }
+
+  for (size_t i = 0; i < s.instances.size(); ++i) {
+    const Instance& in = s.instances[i];
+    glm::mat4 at = in.transform;
+    if (in.parent >= 0) {  // held by another instance: take the pose of the node it hangs on
+      if (size_t(in.parent) >= i || !nodeWorld(s.instances[size_t(in.parent)], in.parentNode, pose, at)) continue;
+      at = at * in.transform;
+    }
+    addInstance(in, at, camPlanes, sunPlanes, cam.eye);
+  }
   makeBatches(solidItems, true, solidBatches);
   makeBatches(blendItems, false, blendBatches);
   makeBatches(shadowItems, true, shadowBatches);

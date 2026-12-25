@@ -1,5 +1,6 @@
 #include "content.h"
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -208,7 +209,65 @@ ModelId loadFrom(Renderer& r, const fs::path& assets, const std::string& name, s
 }
 }
 
+bool Content::prepare(int index, std::string& error) {
+  if (index < 0 || size_t(index) >= defs.size()) { error = "There is no such character."; return false; }
+  CharacterLook& look = looks[size_t(index)];
+  if (look.model >= 0) return true;
+  const CharacterDef& def = defs[size_t(index)];
+  const fs::path assets(assetDir);
+  std::string problem;
+  std::error_code ec;
+  look.model = loadFrom(*renderer, assets, def.model, problem);
+  if (look.model >= 0) { look.scale = def.modelScale; look.yaw = def.modelYaw; }
+  else {
+    logLine("using the placeholder model for " + def.name + ": " + problem);
+    look.model = renderer->loadModel(kPlaceholder, problem);
+    if (look.model < 0) { error = "The model for " + def.name + " and its replacement could not be loaded. " + problem; return false; }
+    look.scale = 1.85f / std::max(.5f, renderer->info(look.model).boundsMax.y);
+  }
+  const ModelInfo& info = renderer->info(look.model);
+  look.info = info.clips;
+  look.clips = resolveClips(def, info.clips);
+  look.height = std::clamp(info.boundsMax.y * look.scale, 1.f, 3.5f);
+  const fs::path file = assets / "kits" / (def.id + ".json");
+  if (!fs::exists(file, ec)) return true;
+  auto kit = std::make_unique<Kit>();
+  if (!loadKit(*renderer, narrow(file), look.model, *kit, problem)) { logLine("playing " + def.name + " without a kit: " + problem); return true; }
+  if (kit->weapons.size() > 1 && kit->weapons.size() != def.loadout.size() + 1) logLine(def.name + " has a different number of weapons in its kit and in its loadout");
+  kits[size_t(index)] = std::move(kit);
+  for (const Move& m : kits[size_t(index)]->actions)          // who it turns into has to be ready before it happens
+    if (const int form = find(m.becomes); form >= 0 && !prepare(form, problem)) logLine(problem);
+  return true;
+}
+
+void Content::begin(const std::vector<int>& characters) {
+  waiting.clear();
+  for (int c : characters) if (!ready(c)) {
+    // A character with a folder of its own keeps everything it needs in there.
+    const fs::path file(defs[size_t(c)].model), folder = file.parent_path();
+    std::error_code ec;
+    if (folder.empty() || folder == fs::path("models")) { waiting.push_back(defs[size_t(c)].model); continue; }
+    for (fs::directory_iterator it(fs::path(assetDir) / folder, ec), end; !ec && it != end; it.increment(ec))
+      if (it->path().extension() == ".glb") waiting.push_back((folder / it->path().filename()).generic_string());
+  }
+  std::sort(waiting.begin(), waiting.end());
+  waiting.erase(std::unique(waiting.begin(), waiting.end()), waiting.end());
+  renderer->fetch(waiting);
+}
+bool Content::proceed(float seconds) {
+  if (renderer->fetching()) return false;
+  const auto start = std::chrono::steady_clock::now();
+  while (!waiting.empty() && std::chrono::steady_clock::now() - start < std::chrono::duration<float>(seconds)) {
+    std::string ignored;                        // prepare() reports it, if the file turns out to matter
+    renderer->loadModel(waiting.back(), ignored);
+    waiting.pop_back();
+  }
+  return waiting.empty();
+}
+
 bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, std::string& error) {
+  c.renderer = &renderer;
+  c.assetDir = assetDir;
   const fs::path assets(assetDir);
   std::error_code ec;
   // Characters
@@ -227,22 +286,9 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     error = "No playable character was found in " + narrow(assets / "characters") + ". " + (problem.empty() ? "" : problem + " ") + "Please extract the whole download again.";
     return false;
   }
-  for (CharacterDef& def : c.defs) {
-    CharacterLook look;
-    look.model = loadFrom(renderer, assets, def.model, problem);
-    if (look.model >= 0) { look.scale = def.modelScale; look.yaw = def.modelYaw; }
-    else {
-      logLine("using the placeholder model for " + def.name + ": " + problem);
-      look.model = renderer.loadModel(kPlaceholder, problem);
-      if (look.model < 0) { error = "The model for " + def.name + " and its replacement could not be loaded. " + problem; return false; }
-      look.scale = 1.85f / std::max(.5f, renderer.info(look.model).boundsMax.y);
-    }
-    const ModelInfo& info = renderer.info(look.model);
-    look.info = info.clips;
-    look.clips = resolveClips(def, info.clips);
-    look.height = std::clamp(info.boundsMax.y * look.scale, 1.f, 3.5f);
-    c.looks.push_back(std::move(look));
-  }
+  c.looks.resize(c.defs.size());
+  c.kits.resize(c.defs.size());
+  for (int i = 0; i < std::min(int(c.defs.size()), 2); ++i) if (!c.prepare(i, error)) return false;   // the others load when somebody picks them
   // Arena
   const std::string arenaFile = narrow(assets / "arena" / "ruins.json");
   if (!loadArena(arenaFile, c.arena, problem)) {

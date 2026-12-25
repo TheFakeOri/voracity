@@ -56,6 +56,11 @@ void main() {
     float a = (body * mix(0.22, 1.0, cut) + glow * mix(0.3, 1.0, cut)) * d.color.a * height;
     oColor = vec4(d.color.rgb * a * (1.0 + 0.7 * hot * cut), a * 0.55);
     return;
+  } else if (shape == SHAPE_BEAM) {                                // a hand light: soft at the sides and brighter down the middle
+    float off = abs(atan(l.x, l.y)) / max(d.size.y, 0.01), out01 = r / max(d.size.x, 1e-3);
+    float a = (1.0 - smoothstep(0.35, 1.0, off)) * (0.55 + 0.45 * exp(-off * off * 7.0)) * smoothstep(0.02, 0.22, out01) * (1.0 - smoothstep(0.55, 1.0, out01));
+    oColor = vec4(d.color.rgb * a * d.color.a * height, 0.0);
+    return;
   } else if (shape == SHAPE_DISC) {
     sd = r - d.size.x;
     sweep = r / max(d.size.x, 1e-3);

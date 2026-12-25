@@ -1,10 +1,13 @@
 #pragma once
+#include <future>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <unordered_map>
 #include "gpu.h"
 #include "renderer.h"
 namespace vor {
-constexpr uint32_t kMaxLights = 32, kMaxOccluders = 32, kBloomLevels = 6;
+constexpr uint32_t kMaxLights = 32, kMaxOccluders = 32, kMaxSounds = 24, kBloomLevels = 6;
 constexpr VkFormat kHdr = VK_FORMAT_R16G16B16A16_SFLOAT, kLdr = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT, kAo = VK_FORMAT_R8_UNORM;
 
 // These mirror shaders/common.glsl and the storage blocks in the effect shaders.
@@ -15,6 +18,8 @@ struct FrameData {
   GpuLight lights[kMaxLights];
   glm::vec4 sky, stage, vision;
   struct { glm::vec4 shape, more; } occluders[kMaxOccluders];
+  glm::vec4 hearing;
+  GpuLight sounds[kMaxSounds];
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch; };
@@ -64,9 +69,12 @@ struct Renderer::Impl {
   VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};
   Frame frames[kFrames]; Targets rt; Image shadowMap, brdfLut, font, white, flatNormal; Environment3d env;
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
+  struct Fetched { std::unique_ptr<GpuModel> model; std::string error; };   // model null: could not be read
+  std::mutex fetchedLock; std::map<std::string, Fetched> fetched;           // filled by the job
+  std::future<void> fetchJob;                                               // declared after what it writes to, so it ends first
 
   // Per-frame CPU data. Vectors keep their capacity between frames.
-  FrameData fd{}; PoseScratch pose; std::vector<DrawItem> solidItems, blendItems, shadowItems;
+  FrameData fd{}; PoseScratch pose; mutable PoseScratch query; std::vector<DrawItem> solidItems, blendItems, shadowItems;
   std::vector<uint32_t> order; std::vector<Batch> solidBatches, blendBatches, shadowBatches;
   std::vector<InstanceRec> recs; std::vector<glm::vec4> joints; std::vector<GpuParticle> particles; std::vector<GpuDecal> decals;
   std::vector<TrailVertex> trailVerts; std::vector<glm::vec4> trailPoints; std::vector<UiItem> ui; std::vector<PointLight> lightList;
@@ -80,7 +88,8 @@ struct Renderer::Impl {
   bool uploadModel(GpuModel&); void destroyModel(GpuModel&);
   bool uploadImage(const void* px, uint32_t w, uint32_t h, VkFormat, uint32_t pixelBytes, bool mips, Image&);
   // scene.cpp
-  void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye);
+  void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye);
+  bool nodeWorld(const Instance&, int node, PoseScratch&, glm::mat4& out) const;
   void buildEffects(const FrameScene&); void makeBatches(std::vector<DrawItem>&, bool byKey, std::vector<Batch>&);
   // text.cpp
   bool createFont(); void addText(const UiText&); static glm::vec2 measure(const std::string&, float size);
