@@ -955,7 +955,7 @@ TEST(things, forms_wear_off) {
 }
 TEST(things, light_marks_and_shields_hold) {
   CharacterDef c = brawler(), prey = brawler();
-  c.beam = {6, .3f, .5f};
+  c.beam = {6, .3f, .1f};
   Effect aid; aid.kind = EffectKind::Aid, aid.shield = 12, aid.shieldTime = 5;
   prey.abilities[Skill] = once("guard", aid);
   World w(flat(), {c, prey}, 7);
@@ -965,14 +965,185 @@ TEST(things, light_marks_and_shields_hold) {
   Input in[2];
   in[0].aim = {1.8f, 0}, in[1].aim = {0, 0}, in[1].hold[Skill] = true;
   for (int i = 0; i < 30; ++i) w.step(in, 2);
-  CHECK(w.fighters()[1].lit > 1.5f && w.fighters()[1].shield == 12);
+  CHECK(w.fighters()[1].lit == 1 && w.fighters()[1].shield == 12);
+  for (int i = 0; i < 120; ++i) w.step(in, 2);
+  CHECK(w.fighters()[1].lit == 5);                     // a stack every 0.4 s, up to five
   in[0].hold[Attack] = true;
   int hits = 0, broke = 0;
   float dealt = 0;
   for (int i = 0; i < 25 && !hits; ++i) { w.step(in, 2); hits += count(w, EventKind::Hit), broke += count(w, EventKind::ShieldBroke); for (const Event& e : w.events()) if (e.kind == EventKind::Hit) dealt += e.amount; }
   CHECK(hits == 1 && broke == 1);
-  NEAR(dealt, 15, 1e-3);                               // half as much again on somebody who is lit
+  NEAR(dealt, 15, 1e-3);                               // a tenth more for every stack
   NEAR(w.fighters()[1].health, 97, 1e-3);
+}
+
+// ---- lasting effects
+// Somebody whose blow does nothing but put lasting effects on others, against somebody who just stands there.
+struct Curse : Rig {
+  static CharacterDef with(std::vector<Apply> apply, std::vector<LastingDef> own) {
+    CharacterDef c = brawler();
+    c.health = 1000;
+    c.lasting = std::move(own);
+    Effect& e = c.abilities[Attack].effects[0];
+    e.damage = 0, e.apply = std::move(apply);
+    return c;
+  }
+  Curse(std::vector<Apply> apply, std::vector<LastingDef> own = {}) : Rig(flat(), with(std::move(apply), std::move(own)), {0, 0}, Brain::Dummy, {1.8f, 0}) {}
+  void blow() { while (me().castSlot >= 0 || me().cooldown[Attack] > 0) step(); tap(Attack); for (int i = 0; i < 20 && !count(w, EventKind::Hit, 0); ++i) step(); }
+};
+TEST(lasting, stacks_add_up_and_end_together) {
+  Curse r({{"bleed", -1, 1, 4, 2}});
+  int told = 0;
+  for (int n = 1; n <= 8; ++n) {
+    r.blow();
+    for (const Event& e : r.w.events()) if (e.kind == EventKind::Afflicted) CHECK(e.fx == "bleed" && e.other == 1 && e.fighter == 0 && e.amount == float(n)), ++told;
+    CHECK(r.w.stacks(r.foe(), Bleed) == std::min(n, 6));
+    CHECK(r.foe().lasting.size() == 1);
+    if (!r.foe().lasting.empty()) NEAR(r.foe().lasting[0].left, 4, .02);         // renewed by every blow
+  }
+  CHECK(told == 6);
+  const float before = r.foe().health;
+  r.step(60 * 4 - 2);
+  CHECK(r.w.stacks(r.foe(), Bleed) == 6);
+  r.step(4);
+  CHECK(r.foe().lasting.empty());
+  NEAR(before - r.foe().health, 6 * 2 * 4, 6.1);                                 // six stacks of two a second for four seconds, give or take one bite
+}
+TEST(lasting, others_only_get_renewed_or_wear_off_one_by_one) {
+  Curse r({{"slow", -1, 1, 1.5f, .3f}, {"lit", -1, 3}});
+  r.blow();
+  NEAR(r.foe().slowAmount, .3, 1e-6);
+  r.blow();
+  NEAR(r.foe().slowAmount, .3, 1e-6);                                            // slows of the same kind don't add up
+  CHECK(r.foe().lit == 5 && r.w.stacks(r.foe(), Slow) == 1);
+  r.step(92);
+  CHECK(r.foe().slowed == 0 && r.foe().slowAmount == 0);
+  for (int left = 4; left >= 0; --left) {                                        // one stack every three seconds
+    int steps = 0;
+    while (r.foe().lit > left && steps < 200) r.step(), ++steps;
+    CHECK(steps <= 181);
+    CHECK(r.foe().lit == left);
+  }
+  CHECK(r.foe().lasting.empty());
+}
+TEST(lasting, characters_bring_their_own) {
+  LastingDef rot;
+  rot.id = "rot", rot.most = 3, rot.time = 2, rot.slow = .1f, rot.frail = .5f;
+  LastingDef zeal;
+  zeal.id = "zeal", zeal.most = 4, zeal.good = true, zeal.haste = .1f, zeal.boost = .25f;
+  Curse r({{"rot", -1, 2}, {"zeal", -1, 1, 0, 1, true}}, {rot, zeal});
+  r.blow();
+  CHECK(r.w.lasting(r.foe().lasting.at(0).kind).id == "rot" && r.w.lasting(r.me().lasting.at(0).kind).id == "zeal");   // one for them, the other for himself
+  NEAR(r.foe().slowAmount, .2, 1e-6);
+  NEAR(r.foe().frail, 1, 1e-6);
+  NEAR(r.me().haste, .1, 1e-6);
+  r.blow();
+  NEAR(r.foe().slowAmount, .3, 1e-6);
+  NEAR(r.me().boost, .5, 1e-6);
+  CHECK(r.foe().boost == 0 && r.me().slowAmount == 0);
+  // A stun from the list stops whatever they do, like any other.
+  LastingDef daze;
+  daze.id = "daze", daze.stun = true, daze.time = .5f;
+  Curse s({{"daze"}}, {daze});
+  s.blow();
+  NEAR(s.foe().stunned, .5, .02);
+  s.step(32);
+  CHECK(s.foe().stunned == 0);
+}
+TEST(lasting, unknown_ones_are_reported) {
+  std::vector<CharacterDef> defs{Curse::with({{"sneezing"}}, {})};
+  std::string error;
+  CHECK(!link(defs, error) && error.find("sneezing") != std::string::npos);
+  const auto copy = [](const Rig& r) { World w = r.w; return w; };
+  Curse r({{"bleed", -1, 2}});
+  r.blow();
+  World a = copy(r), b = copy(r);
+  for (int i = 0; i < 30; ++i) a.step({});
+  CHECK(b.load(a.save()) && a.checksum() == b.checksum() && b.stacks(b.fighters()[1], Bleed) == 2);    // they travel with the world
+}
+
+// ---- hearing
+CharacterDef mole() { CharacterDef c = brawler(); c.id = "mole", c.blind = true; return c; }
+TEST(noise, the_blind_see_nothing_but_noise) {
+  World w(flat(), {mole(), brawler()}, 7);
+  w.addFighter(0, 0, Brain::Human, {0, 0});
+  w.addFighter(1, 1, Brain::Human, {4, 0});
+  Input in[2];
+  in[0].aim = {4, 0}, in[1].aim = {0, 0};
+  while (w.phase() == Phase::Countdown) w.step(in, 2);
+  const auto heard = [&] { int n = 0; for (const Noise& s : w.noises()) n += w.hears(w.fighters()[0], s); return n; };
+  for (int i = 0; i < 120; ++i) w.step(in, 2);
+  CHECK(!w.canSee(w.fighters()[0], w.fighters()[1]) && w.canSee(w.fighters()[1], w.fighters()[0]));
+  CHECK(w.noises().empty());                           // whoever stands still can't be found
+  in[1].move = {0, 1};
+  for (int i = 0; i < 60; ++i) w.step(in, 2);
+  CHECK(heard() >= 2);                                 // steps
+  for (const Noise& s : w.noises()) CHECK(s.owner == 1 && s.body && !w.hears(w.fighters()[1], s) && glm::distance(s.pos, w.fighters()[1].pos) < 6 * (s.age + .02f));
+  in[1].move = {0, 0};
+  for (int i = 0; i < 180; ++i) w.step(in, 2);
+  CHECK(w.noises().empty());                           // and it gets dark again
+  in[1].hold[Skill] = true;
+  for (int i = 0; i < 20; ++i) w.step(in, 2);
+  CHECK(heard() >= 1);
+}
+TEST(noise, steps_carry_only_so_far_and_farther_when_lit) {
+  const auto steps = [](float away, int lit) {
+    CharacterDef runner = brawler();
+    World w(flat(), {mole(), runner}, 7);
+    w.addFighter(0, 0, Brain::Human, {-12, 0});
+    w.addFighter(1, 1, Brain::Human, {-12 + away, 0});
+    Input in[2];
+    while (w.phase() == Phase::Countdown) w.step(in, 2);
+    int n = 0;
+    for (int i = 0; i < 120; ++i) {
+      if (lit) {
+        Fighter& f = const_cast<Fighter&>(w.fighters()[1]);
+        f.lasting = {Status{Lit, lit, 3, 3, 1, 0, -1, .5f}};
+      }
+      in[1].move = {0, i / 30 % 2 ? 1.f : -1.f};
+      w.step(in, 2);
+      n += int(w.noises().size());
+    }
+    return n;
+  };
+  CHECK(steps(6, 0) > 0);
+  CHECK(steps(12, 0) == 0);
+  CHECK(steps(12, 4) > 0);
+}
+TEST(noise, listening_hears_the_silent) {
+  CharacterDef c = mole();
+  Effect ear; ear.kind = EffectKind::Aid, ear.hear = 3;
+  c.abilities[Skill] = once("listen", ear);
+  World w(flat(), {c, brawler()}, 7);
+  w.addFighter(0, 0, Brain::Human, {-12, 0});
+  w.addFighter(1, 1, Brain::Human, {12, 0});
+  Input in[2];
+  while (w.phase() == Phase::Countdown) w.step(in, 2);
+  in[0].hold[Skill] = true;
+  int most = 0;
+  for (int i = 0; i < 150; ++i) w.step(in, 2), most = std::max(most, int(w.noises().size()));
+  CHECK(most > 0);
+  for (int i = 0; i < 200; ++i) w.step({});
+  CHECK(w.noises().empty());
+}
+TEST(noise, a_blind_bot_hunts_by_ear) {
+  // The same fight twice with a silent opponent in two places: it can't tell. As soon as the opponent moves, it comes.
+  const auto path = [&](vec2 where, bool moves) {
+    World w(flat(), {mole(), brawler()}, 9);
+    w.addFighter(0, 0, Brain::Bot, {-6, 0});
+    w.addFighter(1, 1, Brain::Human, {6, 0});
+    const_cast<Fighter&>(w.fighters()[1]).pos = where;
+    std::vector<vec2> p;
+    Input in[2];
+    for (int i = 0; i < 60 * 3; ++i) {
+      if (moves) in[1].move = {0, i / 40 % 2 ? 1.f : -1.f};
+      w.step(in, 2);
+      p.push_back(w.fighters()[0].pos);
+    }
+    return p;
+  };
+  CHECK(path({6, 7}, false) == path({6, -7}, false));
+  CHECK(glm::distance(path({-2, 6}, true).back(), vec2(-2, 6)) < 3.5f);
 }
 
 // ---- rounds
@@ -1312,22 +1483,37 @@ TEST(kit, two_shells_of_pellets_then_a_reload) {
   t.step(120);
   CHECK(t.me().shells == 2);
 }
-TEST(kit, bleeding_adds_up_to_three_wounds) {
+TEST(kit, every_knife_adds_a_wound) {
   Rig r = bout(1000, {0, 0});
   int most = 0;
   for (int n = 0; n < 4; ++n) {
     r.tap(Skill);
-    while (count(r.w, EventKind::Hit, 0) == 0 || r.foe().bleeds < std::min(n + 1, 3)) r.step();
-    most = std::max(most, r.foe().bleeds);
+    while (count(r.w, EventKind::Hit, 0) == 0 || r.w.stacks(r.foe(), Bleed) < n + 1) r.step();
+    most = std::max(most, r.w.stacks(r.foe(), Bleed));
     r.step(24);
   }
-  CHECK(most == 3);
+  CHECK(most == 4);
   while (r.me().castSlot >= 0) r.step();
-  const float left = r.foe().bleed, before = r.foe().health;
+  CHECK(r.foe().lasting.size() == 1);
+  if (r.foe().lasting.empty()) return;
+  const float left = r.foe().lasting[0].left, before = r.foe().health;
   CHECK(left > 2);
   r.step(60 * 5);
-  CHECK(r.foe().bleeds == 0 && r.foe().bleed == 0);
-  NEAR(before - r.foe().health, left * 3 * 2.5, 4.);
+  CHECK(r.foe().lasting.empty());
+  NEAR(before - r.foe().health, left * 4 * 2.5, 5.1);
+}
+TEST(kit, a_fan_of_knives_leaves_a_wound_for_each) {
+  std::vector<CharacterDef> c(1);
+  std::string err;
+  CHECK(loadCharacter(VOR_ASSETS "/characters/grudge.json", c[0], err));
+  const AbilityDef& knife = c[0].abilities[Skill];
+  CHECK(knife.effects[0].bleedTime > 6 && knife.raged[0].count == 3 && knife.raged[0].bleedTime == knife.effects[0].bleedTime);
+  c.push_back(sandbag(1000));
+  Rig r(flat(), c, 1, {-4, 0}, Brain::Dummy, {-2.8f, 0});
+  const_cast<Fighter&>(r.me()).rage = 1, const_cast<Fighter&>(r.me()).enraged = true;
+  r.tap(Skill);
+  r.step(30);
+  CHECK(r.w.stacks(r.foe(), Bleed) == 3);
 }
 TEST(kit, rage_fills_with_damage_and_drains) {
   Rig r = bout(1000);

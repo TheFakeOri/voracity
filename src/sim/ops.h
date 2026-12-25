@@ -4,7 +4,7 @@
 // The rules of a step. Internal to vor_sim.
 namespace vor {
 struct World::Ops {
-  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; };
+  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false; };   // bite: of a lasting effect, which nobody staggers from
   World& w;
   std::vector<PendingHit> hits{};
   bool solid = false;                            // a wall has been finished in this step
@@ -58,6 +58,16 @@ struct World::Ops {
   void mirror(Projectile&);
   void burst(const Projectile&, int struck);
   void beams();
+  // Lasting effects
+  void inflict(Fighter&, int kind, int stacks, float time, float power, int by, int slot);   // time 0 = as long as the kind says
+  void inflict(Fighter&, const Apply&, int by, int slot);
+  void wear(Fighter&);
+  void cure(Fighter&);                              // of all of them
+  void sum(Fighter&);                               // what they add up to
+  // Noise
+  void noise(const Fighter& who, glm::vec2 pos, float reach, float loud, bool body);
+  void listen();
+  const Noise* heard(const Fighter& self, int owner, const Noise* before = nullptr) const;   // before: the one that came before that
   void separate();
   bool advance(Projectile&, float distance);  // false when it is spent
   bool fly(Lob&);

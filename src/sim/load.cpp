@@ -27,7 +27,7 @@ EffectKind kindOf(const Node& n) {
 Effect readEffect(const Node& n, float castTime) {
   n.object().known({"kind", "at", "damage", "knockback", "stun", "slow", "slowTime", "range", "radius", "halfAngle", "speed", "duration",
                     "pierce", "invulnerable", "hitOnPass", "fx", "spread", "moveSpread", "fuse", "blind", "burn", "burnDamage", "shots", "model",
-                    "count", "fan", "bleed", "bleedTime", "execute", "toAim", "echo", "purge",
+                    "count", "fan", "bleed", "bleedTime", "apply", "execute", "toAim", "echo", "purge",
                     "angle", "splash", "heal", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
                     "what", "amount", "anywhere", "lasts", "tribute"});
   Effect e;
@@ -74,7 +74,17 @@ Effect readEffect(const Node& n, float castTime) {
   n.get("hasteTime", e.hasteTime, 0, 600);
   if ((e.haste > 0) != (e.hasteTime > 0)) n.at(e.haste > 0 ? "haste" : "hasteTime").fail("needs both haste and hasteTime above zero");
   n.get("hear", e.hear, 0, 600);
-  n.get("light", e.light, 0, 60);
+  if (n.has("light")) e.light = int(n.at("light").number(0, 99));
+  each(n, "apply", [&](const Node& a) {
+    a.object().known({"what", "stacks", "time", "power", "self"});
+    Apply one;
+    one.what = a.at("what").string();
+    if (a.has("stacks")) one.stacks = int(a.at("stacks").number(1, 99));
+    a.get("time", one.time, .05f, 600);
+    a.get("power", one.power, .001f, 10000);
+    a.get("self", one.self);
+    e.apply.push_back(std::move(one));
+  });
   n.get("boost", e.boost, 0, 10);
   n.get("boostTime", e.boostTime, 0, 600);
   if ((e.boost > 0) != (e.boostTime > 0)) n.at(e.boost > 0 ? "boost" : "boostTime").fail("needs both boost and boostTime above zero");
@@ -225,9 +235,33 @@ ThingDef readThing(const Node& n, const std::string& id) {
   return t;
 }
 
+LastingDef readLasting(const Node& n, const std::string& id) {
+  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "stun", "blind"});
+  LastingDef k;
+  k.id = k.name = id;
+  n.get("name", k.name);
+  n.get("icon", k.icon);
+  n.get("good", k.good);
+  if (n.has("stacks")) k.most = int(n.at("stacks").number(1, 99));
+  n.get("time", k.time, .05f, 600);
+  if (n.has("wear")) {
+    const std::string wear = n.at("wear").string();
+    if (wear != "together" && wear != "one_by_one") n.at("wear").fail("must be \"together\" or \"one_by_one\"");
+    if (wear == "one_by_one") k.wear = Wear::OneByOne;
+  }
+  n.get("damage", k.damage, 0, 10000);
+  n.get("slow", k.slow, 0, .95f);
+  n.get("haste", k.haste, 0, 3);
+  n.get("boost", k.boost, 0, 10);
+  n.get("frail", k.frail, 0, 10);
+  n.get("stun", k.stun);
+  n.get("blind", k.blind);
+  return k;
+}
+
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "dealt", "things", "beam", "creature", "hidden", "girth", "finds"});
+           "dealt", "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -258,6 +292,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
     r.get("meter", c.rage.meter);
   }
   n.get("hidden", c.hidden);
+  n.get("blind", c.blind);
+  if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) c.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
   n.get("girth", c.girth, 0, 3);
   if (n.has("beam")) {
     const Node b = n.at("beam").object();

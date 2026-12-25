@@ -45,7 +45,7 @@
   "things": {
     "camera": {
       "name": "Trail camera", "radius": 0.22, "health": 16, "arm": 0.45, "life": 45, "limit": 3, "sight": 5.5, "uses": 999, "rearm": 0.8,
-      "effects": [ { "kind": "area_burst", "at": 0.25, "damage": 5, "slow": 0.35, "slowTime": 1.2, "blind": 0, "light": 5, "radius": 3.4, "fx": "camera_flash" } ]
+      "effects": [ { "kind": "area_burst", "at": 0.25, "damage": 5, "slow": 0.35, "slowTime": 1.2, "blind": 0, "light": 2, "radius": 3.4, "fx": "camera_flash" } ]
     }
   }
 }

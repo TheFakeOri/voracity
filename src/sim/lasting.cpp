@@ -1,0 +1,122 @@
+#include "ops.h"
+#include <algorithm>
+// Lasting effects: who gets one, how the stacks count, and how they wear off. The list on the fighter is what counts; the plain numbers next
+// to it, like Fighter::slowAmount, are added up from it here.
+namespace vor {
+namespace {
+constexpr float kEps = 1e-4f, kMostSlow = .95f, kPerStack = .4f;   // kPerStack: seconds in the light for a stack of Lit
+
+const std::vector<LastingDef>& common() {        // in the order of enum Shared
+  static const std::vector<LastingDef> all = [] {
+    std::vector<LastingDef> c(SharedCount);
+    const auto one = [&](Shared kind, const char* id, const char* name) -> LastingDef& { c[kind].id = id, c[kind].name = name, c[kind].icon = std::string("ui/lasting/") + id + ".png"; return c[kind]; };
+    one(Stun, "stun", "Stunned").stun = true, c[Stun].time = 1;
+    one(Slow, "slow", "Slowed").slow = 1;
+    one(Blind, "blind", "Blinded").blind = true, c[Blind].time = 2;
+    one(Bleed, "bleed", "Bleeding").damage = 1, c[Bleed].most = 6, c[Bleed].time = 8;
+    one(Lit, "lit", "Lit").most = 5, c[Lit].time = 3, c[Lit].wear = Wear::OneByOne;
+    one(Haste, "haste", "Faster").haste = 1, c[Haste].good = true;
+    one(Boost, "boost", "Stronger").boost = 1, c[Boost].good = true;
+    return c;
+  }();
+  return all;
+}
+}  // namespace
+
+std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>& defs) {
+  std::vector<LastingDef> all = common();
+  for (const CharacterDef& d : defs) all.insert(all.end(), d.lasting.begin(), d.lasting.end());
+  return all;
+}
+
+// Without a new stack it only renews what is already there.
+void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float power, int by, int slot) {
+  if (kind < 0 || size_t(kind) >= w.fixed_->lasting.size() || power <= 0 || f.act == Act::Dead) return;
+  const LastingDef& k = w.lasting(kind);
+  if (time <= 0) time = k.time;
+  auto s = std::find_if(f.lasting.begin(), f.lasting.end(), [&](const Status& each) { return each.kind == kind; });
+  if (s == f.lasting.end()) {
+    if (stacks <= 0) return;
+    s = f.lasting.insert(s, Status{kind, 0, 0, time, power, by, slot, kLastingTick});
+  }
+  const int before = s->stacks, now = std::min(k.most, before + std::max(0, stacks));
+  s->stacks = now;
+  s->power = std::max(s->power, power);
+  if (time >= s->left) s->left = s->lasts = time;
+  if (stacks > 0) s->by = by, s->slot = slot;
+  sum(f);
+  if (k.stun && stacks > 0) {
+    endDash(f);
+    f.castSlot = -1, f.castTime = 0, f.hops = 0;
+  }
+  if (now <= before) return;
+  Event& e = emit(EventKind::Afflicted, f, dirOf(f.facing), slot);
+  e.fighter = by, e.other = f.id, e.amount = float(now), e.fx = k.id;
+}
+
+void World::Ops::inflict(Fighter& f, const Apply& a, int by, int slot) { inflict(f, a.index, a.stacks, a.time, a.power, by, slot); }
+
+// One step of everything that is on a fighter.
+void World::Ops::wear(Fighter& f) {
+  if (f.lasting.empty()) return;
+  for (Status& s : f.lasting) {
+    const LastingDef& k = w.lasting(s.kind);
+    if (k.damage > 0 && w.phase_ == Phase::Fighting && (s.next -= kStep) < kEps) {
+      s.next += kLastingTick;
+      Effect bite;
+      bite.damage = k.damage * s.power * float(s.stacks) * kLastingTick, bite.fx = k.id;
+      hits.push_back({s.by, f.id, s.slot, dirOf(f.facing), std::move(bite), true});
+    }
+    s.left -= kStep;
+    if (s.left >= kEps) continue;
+    s.left = 0;
+    if (k.wear == Wear::OneByOne && s.stacks > 1) --s.stacks, s.left = s.lasts;
+    else s.stacks = 0;
+  }
+  std::erase_if(f.lasting, [](const Status& s) { return s.stacks <= 0; });
+  sum(f);
+}
+
+void World::Ops::cure(Fighter& f) { f.lasting.clear(), sum(f); }
+
+// Of several slows only the strongest counts, and the same goes for whatever makes faster or stronger.
+void World::Ops::sum(Fighter& f) {
+  f.stunned = f.slowed = f.slowAmount = f.blinded = f.blindFor = f.haste = f.hasted = f.boost = f.boosted = f.frail = 0, f.lit = 0;
+  for (const Status& s : f.lasting) {
+    const LastingDef& k = w.lasting(s.kind);
+    const float n = s.power * float(s.stacks);
+    if (k.stun) f.stunned = std::max(f.stunned, s.left);
+    if (k.blind && s.left > f.blinded) f.blinded = s.left, f.blindFor = s.lasts;
+    if (k.slow > 0) f.slowAmount = std::max(f.slowAmount, std::min(kMostSlow, k.slow * n)), f.slowed = std::max(f.slowed, s.left);
+    if (k.haste > 0) f.haste = std::max(f.haste, k.haste * n), f.hasted = std::max(f.hasted, s.left);
+    if (k.boost > 0) f.boost = std::max(f.boost, k.boost * n), f.boosted = std::max(f.boosted, s.left);
+    f.frail += k.frail * n;
+    if (s.kind == Lit) f.lit = s.stacks;
+  }
+}
+
+// Whoever stands in somebody's light gets lit: a stack every kPerStack seconds, and none wears off before they step out of it.
+void World::Ops::beams() {
+  if (w.phase_ != Phase::Fighting) return;
+  uint64_t touched = 0;
+  for (const Fighter& f : w.fighters_) {
+    const BeamDef& b = w.def(f.def).beam;
+    if (b.length <= 0 || f.act == Act::Dead || f.stunned > 0) continue;
+    for (Fighter& o : w.fighters_) {
+      if (o.team == f.team || o.act == Act::Dead) continue;
+      constexpr float kPi = 3.14159265f;
+      const glm::vec2 to = o.pos - f.pos;
+      const float d = glm::length(to), wide = d > .5f ? asinOf(std::min(1.f, w.def(o.def).radius / d)) : kPi;
+      if (d > b.length || std::abs(std::remainder(angleOf(to) - f.facing, 2 * kPi)) > b.halfAngle + wide * .5f || !w.canSee(f, o)) continue;
+      touched |= uint64_t(1) << unsigned(o.id);
+      Memory& m = w.memory_[size_t(o.id)];
+      m.inLight += kStep;
+      const bool more = m.inLight >= kPerStack - kEps;
+      if (more) m.inLight = 0;
+      inflict(o, Lit, more ? 1 : 0, 0, 1, f.id, -1);
+    }
+  }
+  for (Fighter& o : w.fighters_)
+    if (float& t = w.memory_[size_t(o.id)].inLight; t > 0 && !(touched >> unsigned(o.id) & 1)) t = std::max(0.f, t - kStep);
+}
+}  // namespace vor

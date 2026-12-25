@@ -6,6 +6,7 @@
 namespace vor {
 namespace {
 constexpr float kDt = World::kStep;
+constexpr float kFresh = .7f, kGuess = 6;       // by ear: a noise older than this many seconds says little; nobody is thought to run faster than this
 glm::vec2 turned(glm::vec2 v, float a) { return {v.x * cosOf(a) + v.y * sinOf(a), v.y * cosOf(a) - v.x * sinOf(a)}; }
 
 // What an ability is good for, read from its effects, so that bots can play any character file.
@@ -230,7 +231,7 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
         case Purpose::Hurry: if (busy >= 2) worth = .75f, aim = self.pos + dir; break;
         case Purpose::Chest: if (dist > 4 || !m.visible) worth = .9f, aim = self.pos + dir * 1.2f; break;
         case Purpose::Call: if (w.phaseTime_ > 1.f || m.visible) worth = w.creature(self.id, false) && !a.needsNoble && s != Slot::Ult ? .3f : 1.f; break;
-        case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 1 ? 1.f : .7f; break;
+        case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 2 ? 1.f : .7f; break;
         case Purpose::Flash:
           for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0) worth = 1;
           break;
@@ -256,7 +257,12 @@ Input World::Ops::think(const Fighter& self) {
   float foeScore = 1e9f;
   for (const Fighter& o : w.fighters_) {
     if (o.team == self.team || o.act == Act::Dead || (o.brain == Brain::Creature && o.entering > 0)) continue;
-    const float score = glm::distance(o.pos, self.pos) - (o.id == m.target ? 2.f : 0.f) + (o.brain == Brain::Creature ? 3.f : 0.f);
+    float away = glm::distance(o.pos, self.pos);
+    if (me.blind) {                              // it only knows who made a noise where
+      const Noise* n = heard(self, o.id);
+      away = n ? glm::distance(n->pos, self.pos) : o.id == m.target ? glm::distance(m.seenPos, self.pos) : 50.f;
+    }
+    const float score = away - (o.id == m.target ? 2.f : 0.f) + (o.brain == Brain::Creature ? 3.f : 0.f);
     if (score < foeScore) foe = &o, foeScore = score;
   }
   if (!foe) return m.target = -1, in;
@@ -287,10 +293,20 @@ Input World::Ops::think(const Fighter& self) {
   }
   if (m.seenAge <= 0) {
     m.seenAge = random(.16f, .3f);
-    m.visible = w.canSee(self, *foe) || (self.hearing > 0 && (foe->castSlot >= 0 || glm::length(foe->vel) > 1));
+    const bool seen = w.canSee(self, *foe);
+    const Noise* n = seen || !w.byEar(self) ? nullptr : heard(self, foe->id);
+    m.visible = seen || (n && n->age < kFresh);
     if (m.visible) {
-      m.seenVel = foe->dashing ? glm::vec2(0) : foe->vel;
-      m.seenPos = foe->pos;
+      if (seen) {
+        m.seenVel = foe->dashing ? glm::vec2(0) : foe->vel;
+        m.seenPos = foe->pos;
+      } else {                                   // where the noise was, and from the one before it, where they are going
+        const Noise* before = heard(self, foe->id, n);
+        const float between = before ? before->age - n->age : 0;
+        m.seenVel = between > .05f ? (n->pos - before->pos) / between : glm::vec2(0);
+        if (const float speed = glm::length(m.seenVel); speed > kGuess) m.seenVel *= kGuess / speed;
+        m.seenPos = n->pos + m.seenVel * n->age;
+      }
       m.aimError = (random() + random() + random() - 1.5f) * .2f;
       m.lead = random(.45f, 1.f);
       m.lost = 0;
@@ -339,7 +355,7 @@ Input World::Ops::think(const Fighter& self) {
   bool panic = false;
   constexpr float kNotice = .15f;
   for (const Projectile& p : w.projectiles_) {
-    if (p.team == self.team || p.id <= m.dodged || p.travelled < p.effect.speed * kNotice || !w.clearSight(self.pos, p.pos)) continue;
+    if (me.blind || p.team == self.team || p.id <= m.dodged || p.travelled < p.effect.speed * kNotice || !w.clearSight(self.pos, p.pos)) continue;
     const glm::vec2 v = norm(p.vel, {0, 1}), rel = self.pos - p.pos, side{v.y, -v.x};
     const float along = glm::dot(rel, v), off = glm::dot(rel, side);
     if (along < 0 || along > p.effect.speed * .55f || std::abs(off) > p.radius + me.radius + .25f) continue;
@@ -365,7 +381,7 @@ Input World::Ops::think(const Fighter& self) {
   }
 
   for (const Lob& l : w.lobs_) {
-    if (l.team == self.team || l.id <= m.avoided || l.time < kNotice || !w.clearSight(self.pos, l.pos())) continue;
+    if (l.team == self.team || l.id <= m.avoided || l.time < kNotice || (me.blind ? !l.landed() : !w.clearSight(self.pos, l.pos()))) continue;   // the blind hear it land
     if ((l.effect.damage <= 0 && l.effect.burn <= 0) || glm::distance(l.to, self.pos) > l.effect.radius + me.radius) continue;
     m.avoided = l.id;
     if (random() > .7f) continue;
@@ -378,7 +394,7 @@ Input World::Ops::think(const Fighter& self) {
   for (const Zone& z : w.zones_) if (z.team != self.team) dangers.push_back({z.pos, z.radius});
   for (const Thing& t : w.things_) {             // every third trap goes unnoticed
     const ThingDef& k = w.kind(t);
-    if (t.team == self.team || k.pickup || k.own || (t.id % 3 == 0 && t.uses == 0) || (t.uses >= k.uses && t.since > .5f)) continue;
+    if (me.blind || t.team == self.team || k.pickup || k.own || (t.id % 3 == 0 && t.uses == 0) || (t.uses >= k.uses && t.since > .5f)) continue;
     if (k.damage > 0 || k.slow > 0) dangers.push_back({t.pos, k.area});
     else if ((k.trigger > 0 || k.fuse > 0) && !k.effects.empty()) dangers.push_back({t.pos, std::max(k.trigger, k.fuse > 0 ? k.effects.front().radius : 0.f)});
   }

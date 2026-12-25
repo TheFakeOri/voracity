@@ -4,7 +4,7 @@
 // What fighters put into the world, whom they call, and what they turn into.
 namespace vor {
 namespace {
-constexpr float kEps = 1e-4f, kPi = 3.14159265f, kTick = .25f, kReveal = .2f, kLitPerSecond = 4.f;
+constexpr float kEps = 1e-4f, kPi = 3.14159265f, kTick = .25f, kReveal = .2f;
 bool armed(const Thing& t, const ThingDef& k) { return t.age >= k.arm - kEps; }
 glm::vec2 local(const Thing& t, glm::vec2 p) {
   const glm::vec2 d = p - t.pos, z = dirOf(t.angle), x{z.y, -z.x};
@@ -24,12 +24,20 @@ const Effect* placing(const AbilityDef& a) {
 
 bool link(std::vector<CharacterDef>& defs, std::string& error) {
   error.clear();
+  const std::vector<LastingDef> lasting = lastingOf(defs);
+  int own = SharedCount;                         // where the lasting effects of this character begin
   const auto character = [&](const std::string& id) { for (size_t i = 0; i < defs.size(); ++i) if (defs[i].id == id) return int(i); return -1; };
   for (CharacterDef& c : defs) {
     const auto thing = [&](const std::string& id) { for (size_t i = 0; i < c.things.size(); ++i) if (c.things[i].id == id) return int(i); return -1; };
     const auto miss = [&](const std::string& what, const char* kind) { if (error.empty()) error = "The character \"" + c.id + "\" asks for the " + kind + " \"" + what + "\", which doesn't exist."; };
+    const auto lasts = [&](const std::string& id) {     // its own come first, then the common ones, then anybody's
+      for (size_t i = 0; i < c.lasting.size(); ++i) if (c.lasting[i].id == id) return own + int(i);
+      for (size_t i = 0; i < lasting.size(); ++i) if (lasting[i].id == id) return int(i);
+      return -1;
+    };
     const auto effects = [&](std::vector<Effect>& list) {
       for (Effect& e : list) {
+        for (Apply& a : e.apply) if ((a.index = lasts(a.what)) < 0) miss(a.what, "lasting effect");
         if (e.what.empty()) { e.index = -1; continue; }
         if (e.kind == EffectKind::Aid) {
           e.index = -1;
@@ -54,6 +62,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
       for (int i = 0; i < 2; ++i) if (!t.better[i].empty() && (t.upgrade[i] = thing(t.better[i])) < 0) miss(t.better[i], "thing");
     }
     for (FindsDef::Chest& f : c.finds.chests) if ((f.index = thing(f.thing)) < 0) miss(f.thing, "thing");
+    own += int(c.lasting.size());
   }
   return error.empty();
 }
@@ -167,8 +176,9 @@ void World::Ops::aid(Fighter& f, const Effect& e, int def, int rarity) {
   const auto tell = [&](const char* what, float amount) { Event& ev = emit(EventKind::Aided, f, dirOf(f.facing)); ev.fx = what, ev.amount = amount; };
   if (e.heal > 0) if (const float given = std::min(e.heal, d.health - f.health); given > .5f) f.health += given, tell("heal", given);
   if (e.shield > 0) f.shield = std::max(f.shield, e.shield), f.shielded = e.shieldTime, tell("shield", e.shield);
-  if (e.haste > 0) f.haste = std::max(f.haste, e.haste), f.hasted = std::max(f.hasted, e.hasteTime), tell("haste", e.haste);
-  if (e.boost > 0) f.boost = std::max(f.boost, e.boost), f.boosted = std::max(f.boosted, e.boostTime), tell("boost", e.boost);
+  if (e.haste > 0) inflict(f, Haste, 1, e.hasteTime, e.haste, f.id, f.castSlot), tell("haste", e.haste);
+  if (e.boost > 0) inflict(f, Boost, 1, e.boostTime, e.boost, f.id, f.castSlot), tell("boost", e.boost);
+  for (const Apply& a : e.apply) if (a.self || e.kind == EffectKind::Aid) inflict(f, a, f.id, f.castSlot);
   if (e.hear > 0) f.hearing = std::max(f.hearing, e.hear), tell("hear", e.hear);
   if (e.supply > 0 && own) f.material = e.material, f.supply = e.supply, tell("supply", float(e.supply));
 }
@@ -244,25 +254,10 @@ void World::Ops::summon(Fighter& f, const Effect& e) {
 void World::Ops::dismiss(Fighter& f) {
   endDash(f);
   f.act = Act::Dead, f.actTime = 0, f.health = 0;
+  cure(f);
   f.vel = f.knock = {0, 0};
   f.castSlot = -1;
   emit(EventKind::Expired, f, dirOf(f.facing)).amount = float(f.def);
-}
-
-// Whoever stands in somebody's light gets lit.
-void World::Ops::beams() {
-  if (w.phase_ != Phase::Fighting) return;
-  for (const Fighter& f : w.fighters_) {
-    const BeamDef& b = w.def(f.def).beam;
-    if (b.length <= 0 || f.act == Act::Dead || f.stunned > 0) continue;
-    for (Fighter& o : w.fighters_) {
-      if (o.team == f.team || o.act == Act::Dead) continue;
-      const glm::vec2 to = o.pos - f.pos;
-      const float d = glm::length(to), wide = d > .5f ? asinOf(std::min(1.f, w.def(o.def).radius / d)) : kPi;
-      if (d > b.length || std::abs(std::remainder(angleOf(to) - f.facing, 2 * kPi)) > b.halfAngle + wide * .5f || !w.canSee(f, o)) continue;
-      o.lit = std::min(kMostLit, o.lit + (kLitPerSecond + 1) * kStep);
-    }
-  }
 }
 
 // ---- things
