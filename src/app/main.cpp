@@ -182,7 +182,7 @@ int run(const Options& options) {
   if (!scripted) game.loadInBackground();
   if (options.zoom != 1) game.setZoom(options.zoom);
   PauseMenu menu;
-  net::Session session(content.arena, content.defs, net::versionOf(content.rules, content.arena, content.defs));
+  net::Session session(content.arena, content.defs, net::versionOf(content.rules, content.arena, content.defs, content.shop), content.shop);
   OnlineMenu lobby(session, content, roster, stage);
   session.update(glfwGetTime());
   session.choose(chosen[0]);
@@ -315,18 +315,24 @@ int run(const Options& options) {
         case MenuAction::Settings: case MenuAction::None: break;
       }
       if (!menu.open()) toFight();
+    } else if (game.training() && game.shopping() && (input.keyPressed(GLFW_KEY_ESCAPE) || input.keyPressed(GLFW_KEY_B))) {
+      game.toggleShop(), sounds.menu("back"), input.releaseAll();
     } else if (input.keyPressed(GLFW_KEY_ESCAPE) || (!online && (input.focusLost() || minimised))) {
       menu.show();
       input.releaseAll();
+    } else if (game.shopping()) {
+      game.shop(input, pointer, screen, dt);
+      if (!game.shopping()) toFight();
     } else {
       if (input.keyPressed(GLFW_KEY_H)) game.toggleMoves();
       if (!online && game.opening() && (input.keyPressed(GLFW_KEY_SPACE) || input.keyPressed(GLFW_KEY_ENTER) || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
       if (input.keyPressed(GLFW_KEY_SPACE) || input.keyPressed(GLFW_KEY_ENTER)) game.skipEnding();
       if (game.training()) {
         if (input.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());
-        if (input.keyPressed(GLFW_KEY_C)) game.nextCharacter();
-        if (input.keyPressed(GLFW_KEY_X)) game.nextOpponent();
+        if (input.keyPressed(GLFW_KEY_PAGE_UP)) game.nextCharacter();
+        if (input.keyPressed(GLFW_KEY_PAGE_DOWN)) game.nextOpponent();
         if (input.keyPressed(GLFW_KEY_BACKSPACE)) game.newMatch();
+        if (input.keyPressed(GLFW_KEY_B)) game.toggleShop(), sounds.menu("press"), input.releaseAll();
       }
       if (game.finished()) front.results(game.report()), sounds.menu(game.report().won() ? "victory" : "defeat"), input.releaseAll();
     }
@@ -335,14 +341,14 @@ int run(const Options& options) {
     if (staged) stage.update(content, dt, ndc), sounds.menuFrame(dt);
     setVolume();
     game.setTaste(float(settings.shake) / 100, settings.numbers);
-    if (aiming == anyMenu) { aiming = !anyMenu; window.showCursor(aiming); if (!scripted) settings.save(); }
+    if (const bool pointing = anyMenu || game.shopping(); aiming == pointing) { aiming = !pointing; window.showCursor(aiming); if (!scripted) settings.save(); }
     if (paused != wasPaused) { wasPaused = paused; audio.pause(paused); }
     const bool gone = !scripted && paused && (minimised || !glfwGetWindowAttrib(window.handle, GLFW_FOCUSED));
     if (gone != away) { away = gone; setVolume(); }
 
     game.setAspect(screen.x / screen.y);
     if (!paused) {
-      if (anyMenu || game.opening()) game.idle();
+      if (anyMenu || game.opening() || game.shopping()) game.idle();
       else game.collectInput(input, ndc);
       if (game.online()) {
         game.catchUp();

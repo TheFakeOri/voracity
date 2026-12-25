@@ -34,6 +34,7 @@ public:
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
   void roundWon(int winningTeam, int playerTeam);      // -1 = draw
   void roundStarted();
+  void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
   void update(float dt, const World&, int player);
 
   static glm::vec2 barRoom(glm::vec2 screen, const Fighter&);    // pixels a bar needs
@@ -43,6 +44,7 @@ private:
   struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield
   void numbers(Ui&, const ViewCamera&, glm::vec2 screen, const HudMode&) const;
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&) const;
+  void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
@@ -60,6 +62,7 @@ private:
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{};
+  float itemReady_[kItems]{}, itemSprung_[kItems]{}, itemWaited_[kItems]{};    // flashes: it can be used again, it has just gone off
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it

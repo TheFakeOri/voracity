@@ -11,6 +11,7 @@ static int keyCode(std::string s) {
   static const struct { const char* name; int code; } named[] = {
     {"SPACE", GLFW_KEY_SPACE}, {"SHIFT", GLFW_KEY_LEFT_SHIFT}, {"RSHIFT", GLFW_KEY_RIGHT_SHIFT}, {"TAB", GLFW_KEY_TAB}, {"BACKSPACE", GLFW_KEY_BACKSPACE},
     {"ESC", GLFW_KEY_ESCAPE}, {"ESCAPE", GLFW_KEY_ESCAPE}, {"ENTER", GLFW_KEY_ENTER}, {"RETURN", GLFW_KEY_ENTER},
+    {"PGUP", GLFW_KEY_PAGE_UP}, {"PGDN", GLFW_KEY_PAGE_DOWN},
     {"UP", GLFW_KEY_UP}, {"DOWN", GLFW_KEY_DOWN}, {"LEFT", GLFW_KEY_LEFT}, {"RIGHT", GLFW_KEY_RIGHT}};
   for (const auto& n : named) if (s == n.name) return n.code;
   if (s.size() >= 2 && s.size() <= 3 && s[0] == 'F' && std::all_of(s.begin() + 1, s.end(), [](unsigned char c) { return std::isdigit(c); })) {

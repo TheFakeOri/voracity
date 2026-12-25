@@ -115,7 +115,7 @@ void World::step(const Input* byFighter, size_t count) {
   if (phase_ == Phase::Countdown && market_ == Market::Rounds && !shopped_ && phaseTime_ > -kEps) {
     ops.openShop();
   } else if (phase_ == Phase::Shop) {
-    if (phaseTime_ >= shop().seconds || std::all_of(fighters_.begin(), fighters_.end(), [](const Fighter& f) { return f.done || (f.brain != Brain::Human && f.brain != Brain::Bot); })) ops.closeShop();
+    if ((shopTime() > 0 && phaseTime_ >= shopTime()) || std::all_of(fighters_.begin(), fighters_.end(), [](const Fighter& f) { return f.done || (f.brain != Brain::Human && f.brain != Brain::Bot); })) ops.closeShop();
   } else if (phase_ == Phase::Countdown && phaseTime_ >= kCountdown - kEps) {
     phase_ = Phase::Fighting;
     phaseTime_ = 0;

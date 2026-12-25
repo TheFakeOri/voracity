@@ -37,7 +37,7 @@ void MatchStats::event(const World& w, const Event& e) {
       for (const MatchReport::Round& other : report_.rounds) r.seconds -= other.seconds;
       r.seconds += report_.seconds;
       r.hunger = hunger_;
-      if (e.fighter >= 0) { const Fighter& f = w.fighters()[size_t(e.fighter)]; r.left = std::clamp(f.health / std::max(1.f, w.def(f.def).health), 0.f, 1.f); }
+      if (e.fighter >= 0) { const Fighter& f = w.fighters()[size_t(e.fighter)]; r.left = std::clamp(f.health / std::max(1.f, w.most(f)), 0.f, 1.f); }
       report_.rounds.push_back(r);
       hunger_ = false;
       const int mine = w.fighters()[size_t(me_)].team;

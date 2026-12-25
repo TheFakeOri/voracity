@@ -232,7 +232,7 @@ struct ItemDef { std::string id, name, icon, about; int tier = 1, group = 0;    
   Stats stats; PowerDef power; TrickDef trick; };
 struct ShopDef { int price[kTiers]{500, 1250, 2500, 4500};
   int start = 1000, round = 1500, more = 500, most = 3000, lost = 300;   // gold for the first round; for the second, so much more for each after it, and never more than that; for whoever lost the last one
-  float back = .6f, seconds = 40;              // what an old item sells for; how long the shop stays open
+  float back = .6f, seconds = 40;              // what an old item sells for; how long the shop stays open between two players, before the first round half as long again
   std::vector<ItemDef> items; std::vector<LastingDef> lasting;
   int find(const std::string& id) const { for (size_t i = 0; i < items.size(); ++i) if (items[i].id == id) return int(i); return -1; } };
 bool loadShop(const std::string& path, ShopDef&, std::string& error);
@@ -399,6 +399,7 @@ public:
   // Items
   const ShopDef& shop() const { return fixed_->shop; }
   Market market() const { return market_; }
+  float shopTime() const;                                    // how long it stays open, 0 = until everybody is done
   bool trading() const { return market_ == Market::Open || phase_ == Phase::Shop; }
   const ItemDef* item(const Fighter& f, int place) const { return place >= 0 && place < kItems && f.items[place] ? &shop().items[size_t(f.items[place] - 1)] : nullptr; }
   int placeOf(const Fighter& f, int item) const { for (int i = 0; i < kItems; ++i) if (int(f.items[i]) == item + 1) return i; return -1; }

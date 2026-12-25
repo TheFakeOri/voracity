@@ -422,7 +422,14 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     };
     look.meter = {layer("_back"), layer("_fill"), layer("_frame"), layer("_full_glow")};
   }
-  for (const LastingDef& k : lastingOf(c.defs)) {
+  if (ShopDef shop; !loadShop(narrow(assets / "items.json"), shop, problem) || !link(shop, c.defs, problem)) logLine("there is no shop: " + problem);
+  else c.shop = std::move(shop), c.rules += rulesIn(assets / "items.json");
+  for (const ItemDef& d : c.shop.items) {
+    c.items.push_back(renderer.loadPicture(d.icon, problem));
+    if (c.items.back() < 0) logLine("the item " + d.id + " goes without its picture: " + problem);
+  }
+  if (!c.shop.items.empty()) c.moth = renderer.loadPicture("ui/items/fx_moth.png", problem);
+  for (const LastingDef& k : lastingOf(c.defs, c.shop)) {
     c.lasting.push_back(k.icon.empty() ? -1 : renderer.loadPicture(k.icon, problem));
     if (!k.icon.empty() && c.lasting.back() < 0) logLine("the effect " + k.id + " goes without its icon: " + problem);
   }

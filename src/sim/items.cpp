@@ -81,6 +81,9 @@ float World::cooldown(const Fighter& f, int slot, int pick) const {
 }
 
 // ---- the shop
+float World::shopTime() const {
+  return std::count_if(fighters_.begin(), fighters_.end(), [](const Fighter& f) { return f.brain == Brain::Human; }) > 1 ? shop().seconds * (round_ <= 1 ? 1.5f : 1.f) : 0.f;   // nobody waits for you but a bot
+}
 int World::price(const Fighter& f, int item) const {
   if (market_ == Market::Open) return 0;
   const ItemDef& d = shop().items[size_t(item)];
@@ -137,7 +140,7 @@ void World::Ops::openShop() {
   const ShopDef& s = w.shop();
   w.phase_ = Phase::Shop, w.phaseTime_ = 0, w.shopped_ = true;
   Event e;
-  e.kind = EventKind::ShopOpened, e.amount = s.seconds;
+  e.kind = EventKind::ShopOpened, e.amount = w.shopTime();
   w.events_.push_back(e);
   for (Fighter& f : w.fighters_) {
     f.done = false;

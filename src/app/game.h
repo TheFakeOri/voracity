@@ -10,6 +10,7 @@
 #include "match_stats.h"
 #include "net/rollback.h"
 #include "props.h"
+#include "shop.h"
 #include "view_camera.h"
 namespace vor {
 struct MatchPlan;
@@ -48,6 +49,9 @@ public:
 
   void collectInput(const InputLayer&, glm::vec2 pointerNdc);   // once per frame, before the steps
   void idle();                                                  // instead of it while a menu is open: hands off the controls
+  bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
+  void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
+  void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
   bool step();                                                  // one fixed simulation step; false = the opponent's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
   void setTaste(float shake, bool numbers) { camera_.setShake(shake); mode_.numbers = numbers; }
@@ -108,6 +112,9 @@ private:
   void hearing(FrameScene&) const;            // the lights of what the player hears
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
+  void itemEvent(const Event&, bool shown);   // an item was used, or went off by itself
+  void carried(float dt);                     // what the items of the fighters do around them: every frame
+  void carried(FrameScene&) const;
   Instance fighterInstance(size_t index) const;
   const ClipSet& clipsOf(const Fighter&) const;
   glm::vec2 shotPos(const Projectile&) const;
@@ -136,8 +143,11 @@ private:
   Props props_;
   ViewCamera camera_;
   Hud hud_;
+  ShopPage page_;
+  bool browsing_ = false;
   Sounds* sounds_ = nullptr;
   Input input_;
+  float used_[kItemKeys]{};                   // the same as below for the keys of items
   float latched_[SlotCount]{};                // seconds a press still counts as held, so a tap during a swing is not lost
   float grow_ = 0, draft_ = 0;                // the same for these two keys
   float wheel_ = 0; int turns_ = 0;           // steps of the wheel that were not used yet
