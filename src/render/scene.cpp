@@ -218,13 +218,22 @@ void Renderer::Impl::buildEffects(const FrameScene& s) {
     }
   }
 
-  for (const UiRect& r : s.rects) {
-    if (r.size.x <= 0 || r.size.y <= 0 || r.color.a <= 0) continue;
-    const glm::vec4 uv = pictureUv(r.icon);
-    const glm::vec2 from(uv), span = glm::vec2(uv.z, uv.w) - from;
-    ui.push_back({glm::vec4(r.pos, r.size), r.color, glm::vec4(from + span * glm::vec2(r.part), from + span * glm::vec2(r.part.z, r.part.w)), {r.radius, r.radial, float(r.icon), 0}});
-  }
-  for (const UiText& t : s.texts) addText(t);
+  size_t rect = 0, text = 0;
+  const auto until = [&](size_t rects, size_t texts) {
+    for (; rect < std::min(rects, s.rects.size()); ++rect) addRect(s.rects[rect]);
+    for (; text < std::min(texts, s.texts.size()); ++text) addText(s.texts[text]);
+  };
+  for (const auto& l : s.layers) until(l.rects, l.texts);
+  until(s.rects.size(), s.texts.size());
+}
+void Renderer::Impl::addRect(const UiRect& r) {
+  const bool fades = r.fade != glm::vec2(0);
+  if (r.size.x <= 0 || r.size.y <= 0 || (r.color.a <= 0 && (!fades || r.color2.a <= 0))) return;
+  const glm::vec4 uv = pictureUv(r.icon);
+  const glm::vec2 from(uv), span = glm::vec2(uv.z, uv.w) - from;
+  const float way = !fades ? 0.f : std::fabs(r.fade.x) >= std::fabs(r.fade.y) ? (r.fade.x > 0 ? 1.f : 2.f) : (r.fade.y > 0 ? 3.f : 4.f);
+  ui.push_back({glm::vec4(r.pos, r.size), r.color, glm::vec4(from + span * glm::vec2(r.part), from + span * glm::vec2(r.part.z, r.part.w)), {r.radius, r.radial, float(r.icon), 0},
+                fades ? r.color2 : r.color, {r.skew, r.border, r.soft, way}});
 }
 
 void Renderer::Impl::buildScene(const FrameScene& s) {

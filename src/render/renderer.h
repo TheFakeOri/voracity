@@ -43,8 +43,15 @@ struct Decal {                                 // projected on the ground plane 
   int picture = -1;                            // from loadPicture, for DecalShape::Picture
 };
 struct Trail { std::vector<glm::vec4> points; glm::vec4 color{1}; };  // xyz + half width, additive ribbon (slashes, dash streaks)
-struct UiRect { glm::vec2 pos, size; glm::vec4 color; float radius = 0; float radial = -1; int icon = -1; glm::vec4 part{0,0,1,1}; };  // icon: 0..3 built in, or from loadPicture, of which `part` (left, top, right, bottom) is shown. Pixels, top-left origin; radial>=0 = clockwise cooldown wedge 0..1
-struct UiText { glm::vec2 pos; float size = 18; glm::vec4 color{1}; std::string text; int align = 0; };  // align 0 left, 1 centre, 2 right; ASCII
+// Shapes that UiRect::icon can draw without a picture.
+enum class Sign : int { Slash, Bolt, Chevrons, Skull, Fang, Left, Right, Check, MouseLeft, MouseRight, MouseWheel, Die, Cross, Drop, Count };
+struct UiRect { glm::vec2 pos, size; glm::vec4 color; float radius = 0; float radial = -1; int icon = -1; glm::vec4 part{0,0,1,1};  // icon: a Sign, or from loadPicture, of which `part` (left, top, right, bottom) is shown. Pixels, top-left origin; radial>=0 = clockwise cooldown wedge 0..1
+  glm::vec4 color2{0}; glm::vec2 fade{0};      // fade: the way from color to color2 across the rectangle, (1,0) = to the right, (0,1) = down; 0 = color everywhere
+  float skew = 0, border = 0, soft = 0; };     // pixels. skew: the top edge stands this far to the right of the bottom one. border: only an edge this wide, inside. soft: blurred by this much, for shadows and glows
+// face: 0 text, 1 narrow, for labels and numbers, 2 for titles, 3 the letters of VORACITY for the wordmark, and no others.
+struct UiText { glm::vec2 pos; float size = 18; glm::vec4 color{1}; std::string text; int align = 0;   // align 0 left, 1 centre, 2 right; ASCII
+  int face = 0; float tracking = 0;            // tracking: extra space between letters, as a share of the size
+  float backing = 1; float fall = 0; };        // backing: strength of the soft dark edge, for text on top of the scene. fall: how much darker the foot of the letters is
 struct Environment {
   glm::vec3 sunDir{-.45f,-1.f,-.35f}, sunColor{3.2f,2.9f,2.5f};
   float iblIntensity = 1.f, exposure = 1.f, fogDensity = .008f; glm::vec3 fogColor{.05f,.06f,.09f};
@@ -63,6 +70,9 @@ struct FrameScene {
   Camera camera; Environment env; float time = 0;
   std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;
   std::vector<Decal> decals; std::vector<Trail> trails; std::vector<UiRect> rects; std::vector<UiText> texts;
+  struct UiLayer { size_t rects, texts; };
+  std::vector<UiLayer> layers;                     // see layer()
+  void layer() { layers.push_back({rects.size(), texts.size()}); }   // texts cover rectangles; whatever comes after this call covers both
   std::vector<Occluder> occluders; Vision vision;  // the first 48 occluders count
   Hearing hearing;                                 // the first 24 sounds count
 };
@@ -84,7 +94,7 @@ public:
   void resize(int w, int h);                              // framebuffer pixels; 0x0 = minimised, draw() then does nothing
   bool draw(const FrameScene&, std::string& error);
   bool screenshot(const std::string& pngPath);            // last drawn frame
-  glm::vec2 textSize(const std::string&, float size) const;
+  static glm::vec2 textSize(const std::string&, float size, int face = 0, float tracking = 0);
   std::string deviceName() const; int validationErrors() const;
 private: struct Impl; std::unique_ptr<Impl> p;
 };

@@ -573,7 +573,7 @@ bool Renderer::screenshot(const std::string& path) {
   if (!p->ready) return false;
   try { return p->screenshot(path); } catch (const std::exception&) { return false; }
 }
-glm::vec2 Renderer::textSize(const std::string& s, float size) const { return Impl::measure(s, size); }
+glm::vec2 Renderer::textSize(const std::string& s, float size, int face, float tracking) { return Impl::measure(s, size, face, tracking); }
 std::string Renderer::deviceName() const { return p->gpu.physical ? p->gpu.props.deviceName : ""; }
 int Renderer::validationErrors() const { return p->gpu.errors; }
 }  // namespace vor

@@ -13,17 +13,22 @@
 namespace vor {
 namespace {
 constexpr float kLine = 1.22f;  // line height in units of the text size
-struct Face {
-  float kern[95][95]{};
+struct Kerning {
+  float by[font::kFaces][95][95]{};
   int atlasW = 1, atlasH = 1;
-  Face() { for (const auto& k : font::kKerns) kern[k.a - 32][k.b - 32] = k.dx; }
+  Kerning() { int i = 0; for (int f = 0; f < font::kFaces; ++f) for (; i < font::kKernsEnd[f]; ++i) by[f][font::kKerns[i].a - 32][font::kKerns[i].b - 32] = font::kKerns[i].dx; }
 };
-Face& face() { static Face f; return f; }
+Kerning& kerning() { static Kerning k; return k; }
 int slot(char c) { return c >= 32 && c < 127 ? c - 32 : '?' - 32; }
-float lineWidth(const std::string& s, size_t from, size_t to) {
+int known(int face) { return std::clamp(face, 0, font::kFaces - 1); }
+float step(const std::string& s, size_t i, size_t to, int face, float tracking) {      // from this letter to the next one, in units of the text size
+  const font::Metrics& f = font::kFace[face];
+  return (f.glyphs[slot(s[i])].advance + (i + 1 < to ? kerning().by[face][slot(s[i])][slot(s[i + 1])] : 0.f)) / f.em + (i + 1 < to ? tracking : 0.f);
+}
+float lineWidth(const std::string& s, size_t from, size_t to, int face, float tracking) {
   float x = 0;
-  for (size_t i = from; i < to; ++i) x += font::kGlyphs[slot(s[i])].advance + (i + 1 < to ? face().kern[slot(s[i])][slot(s[i + 1])] : 0.f);
-  return x / font::kEm;
+  for (size_t i = from; i < to; ++i) x += step(s, i, to, face, tracking);
+  return x;
 }
 template <class F> void lines(const std::string& s, F f) {
   for (size_t from = 0, n = 0;; ++n) {
@@ -41,8 +46,8 @@ bool Renderer::Impl::createFont() {
   if (!px) return false;
   const bool ok = uploadImage(px, uint32_t(w), uint32_t(h), VK_FORMAT_R8_UNORM, 1, false, font);
   stbi_image_free(px);
-  face().atlasW = w;
-  face().atlasH = h;
+  kerning().atlasW = w;
+  kerning().atlasH = h;
   return ok;
 }
 
@@ -98,26 +103,30 @@ bool Renderer::Impl::uploadIcons() {
   return uploadImage(iconPixels.data(), kIconColumns * kIconCell, kIconRows * kIconCell, VK_FORMAT_R8G8B8A8_UNORM, 4, true, icons);
 }
 
-glm::vec2 Renderer::Impl::measure(const std::string& s, float size) {
+glm::vec2 Renderer::Impl::measure(const std::string& s, float size, int face, float tracking) {
   float w = 0, n = 0;
-  lines(s, [&](size_t a, size_t b, size_t) { w = std::max(w, lineWidth(s, a, b)); ++n; });
+  lines(s, [&](size_t a, size_t b, size_t) { w = std::max(w, lineWidth(s, a, b, known(face), tracking)); ++n; });
   return {w * size, n * size * kLine};
 }
 
 void Renderer::Impl::addText(const UiText& t) {
   if (!(t.size > 0) || t.text.empty() || t.color.a <= 0) return;
-  const float k = t.size / font::kEm, atlasW = float(face().atlasW), atlasH = float(face().atlasH);
-  const float ascent = (kLine * font::kEm + font::kAscent + font::kDescent) * .5f;  // centres the capitals' line box
+  const int face = known(t.face);
+  const font::Metrics& f = font::kFace[face];
+  const float k = t.size / f.em, atlasW = float(kerning().atlasW), atlasH = float(kerning().atlasH);
+  const float ascent = (kLine * f.em + f.ascent + f.descent) * .5f;  // centres the capitals' line box
   lines(t.text, [&](size_t a, size_t b, size_t row) {
-    const float start = std::round(t.pos.x - lineWidth(t.text, a, b) * t.size * (t.align == 1 ? .5f : t.align == 2 ? 1.f : 0.f));
-    const float base = std::round(t.pos.y + (float(row) * kLine * font::kEm + ascent) * k);
+    const float start = std::round(t.pos.x - lineWidth(t.text, a, b, face, t.tracking) * t.size * (t.align == 1 ? .5f : t.align == 2 ? 1.f : 0.f));
+    const float base = std::round(t.pos.y + (float(row) * kLine * f.em + ascent) * k);
     for (const float shadow : {1.f, 0.f}) {  // the soft backing of a whole line goes under all of its letters
+      if (shadow > 0 && t.backing <= 0) continue;
       float x = start;
       for (size_t i = a; i < b; ++i) {
-        const auto& g = font::kGlyphs[slot(t.text[i])];
+        const auto& g = f.glyphs[slot(t.text[i])];
         if (g.w) ui.push_back({{x + g.ox * k, base + g.oy * k, float(g.w) * k, float(g.h) * k}, t.color,
-                               {float(g.x) / atlasW, float(g.y) / atlasH, float(g.x + g.w) / atlasW, float(g.y + g.h) / atlasH}, {k / font::kUnitsPerPixel, 0, shadow, 1}});
-        x += (g.advance + (i + 1 < b ? face().kern[slot(t.text[i])][slot(t.text[i + 1])] : 0.f)) * k;
+                               {float(g.x) / atlasW, float(g.y) / atlasH, float(g.x + g.w) / atlasW, float(g.y + g.h) / atlasH}, {k / f.unitsPerPixel, t.backing, shadow, 1},
+                               glm::vec4(0), {base - .7f * t.size, .7f * t.size, t.fall, 0}});
+        x += step(t.text, i, b, face, t.tracking) * t.size;
       }
     }
   });
