@@ -111,5 +111,13 @@ A move's times (`at`, `from`, `strike`) are seconds into its clips.
 Rendering for them: an instance can play any number of masked clip layers, ride on a node of another instance, hide nodes, and thin out where it hides the player (`Instance`).
 `FrameScene::hearing` switches to the wolf's hearing: a faint outline of the surroundings that an echo sweeps over, and a rough smudge for every sound, gold for enemies who have been lit.
 
-Models are read on another thread (`Renderer::fetch`) and handed to the GPU a few milliseconds' worth per frame (`Content::proceed`), so choosing a character doesn't stop the game.
+
+## Loading and speed
+
+- **Loading.** `Renderer::fetch` reads models on several threads, `Content::proceed` hands them to the graphics card a few milliseconds' worth per frame, and nothing ever waits for the card. `Content::begin(fighter, true)` lets one overtake the rest. `Content::state` tells whether a fighter is there, on the way or failed, and `problem` why.
+- **Textures** are compressed while loading (`texture.cpp`): BC7 for colours, BC5 for normals and for roughness with metal, a quarter of the memory. Shaders read only x and y of a normal. Software drivers get plain pixels unless `VORACITY_COMPRESS` is set.
+- **Quality** is a table in `Renderer::Impl::level()`: smoothing, shadow map, most pixels in the scene, effort for shadows, air and creases, texture sizes. With `RendererConfig::adaptive` the scene, never the interface, loses resolution while frames take more than 15.5 ms, and `composite.frag` enlarges it.
+- **Kept shadows.** Instances marked `still` are drawn into a shadow map of their own, and only again when the light's view moves on by a stride. Each frame mends the map in use where something moved and draws the moving things over it. Mark nothing `still` that moves.
+- **Occluders** for the fog of war and the lamps are picked per instance (`nearOccluders`), so a pixel looks at a few instead of 64.
+- **Measuring.** `Renderer::report()` has the time of every part of the picture. `BENCH=40 QUALITY=medium map_view assets out 960x540 name,0,6` prints it for a moving camera; `VALIDATE=1` checks the use of Vulkan.
 Only the chosen characters, with their creatures and forms, are loaded (`Content::prepare`). Together they would not fit on many graphics cards.

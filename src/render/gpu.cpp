@@ -1,6 +1,7 @@
 #include "gpu.h"
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <GLFW/glfw3.h>
 
@@ -134,7 +135,9 @@ bool Gpu::init(GLFWwindow* win, bool validation, bool wantVsync, std::string& er
     for (uint32_t i = 0; i < mem.memoryHeapCount; ++i) if (mem.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) local = std::max(local, mem.memoryHeaps[i].size);
     const double kind = p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 4 : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 3 : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU ? 2 : 1;
     const double score = kind * 1e6 + double(local >> 20);
-    if (score > best) { best = score; physical = d; props = p; family = uint32_t(pick); localMemory = local; anisotropy = f2.features.samplerAnisotropy; depthClamp = f2.features.depthClamp; }
+    if (score > best) { best = score; physical = d; props = p; family = uint32_t(pick); localMemory = local; anisotropy = f2.features.samplerAnisotropy; depthClamp = f2.features.depthClamp; 
+      compressed = f2.features.textureCompressionBC && (p.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU || std::getenv("VORACITY_COMPRESS"));   // a processor would unpack every pixel on its own
+      tick = q[size_t(pick)].timestampValidBits >= 32 ? p.limits.timestampPeriod : 0; }
   }
   if (!physical) { error = kNoVulkan; return false; }
 
@@ -144,7 +147,7 @@ bool Gpu::init(GLFWwindow* win, bool validation, bool wantVsync, std::string& er
   VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
   f13.dynamicRendering = f13.synchronization2 = VK_TRUE;
   VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &f13, {}};
-  f2.features.samplerAnisotropy = anisotropy; f2.features.depthClamp = depthClamp;
+  f2.features.samplerAnisotropy = anisotropy; f2.features.depthClamp = depthClamp; f2.features.textureCompressionBC = compressed;
   const char* swapExt = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
   VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &f2};
   dci.queueCreateInfoCount = 1; dci.pQueueCreateInfos = &qci;
@@ -167,6 +170,8 @@ bool Gpu::init(GLFWwindow* win, bool validation, bool wantVsync, std::string& er
   dpi.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT; dpi.maxSets = 8192; dpi.poolSizeCount = 3; dpi.pPoolSizes = sizes;
   bool ok = vmaCreateAllocator(&aci, &vma) == VK_SUCCESS && vkCreateCommandPool(device, &pci, nullptr, &oncePool) == VK_SUCCESS
     && vkCreateFence(device, &fci, nullptr, &onceFence) == VK_SUCCESS && vkCreateDescriptorPool(device, &dpi, nullptr, &descriptors) == VK_SUCCESS;
+  const VkPipelineCacheCreateInfo pcc{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+  vkCreatePipelineCache(device, &pcc, nullptr, &pipelines);   // only makes a change of quality quicker
   if (ok) {
     VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
     cai.commandPool = oncePool; cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; cai.commandBufferCount = 1;
@@ -182,7 +187,11 @@ void Gpu::destroy() {
     destroySwapchain();
     for (auto& s : samplers) vkDestroySampler(device, s.second, nullptr);
     samplers.clear();
+    collect(true);
+    for (auto& s : spare) vkDestroyFence(device, s.second, nullptr);
+    spare.clear();
     vkDestroyDescriptorPool(device, descriptors, nullptr);
+    vkDestroyPipelineCache(device, pipelines, nullptr);
     vkDestroyFence(device, onceFence, nullptr);
     vkDestroyCommandPool(device, oncePool, nullptr);
     if (vma) vmaDestroyAllocator(vma);
@@ -296,9 +305,9 @@ bool Gpu::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, bool host, B
 }
 void Gpu::destroyBuffer(Buffer& b) { if (b.buffer) vmaDestroyBuffer(vma, b.buffer, b.memory); b = {}; }
 
-VkImageView Gpu::createView(const Image& im, VkImageViewType type, uint32_t mip, uint32_t mips, uint32_t layer, uint32_t layers) {
+VkImageView Gpu::createView(const Image& im, VkImageViewType type, uint32_t mip, uint32_t mips, uint32_t layer, uint32_t layers, VkComponentMapping swizzle) {
   VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-  vi.image = im.image; vi.viewType = type; vi.format = im.format; vi.subresourceRange = {im.aspect, mip, mips, layer, layers};
+  vi.image = im.image; vi.viewType = type; vi.format = im.format; vi.components = swizzle; vi.subresourceRange = {im.aspect, mip, mips, layer, layers};
   VkImageView v = VK_NULL_HANDLE;
   return vkCreateImageView(device, &vi, nullptr, &v) == VK_SUCCESS ? v : VK_NULL_HANDLE;
 }
@@ -314,7 +323,7 @@ bool Gpu::createImage(const ImageDesc& d, Image& im) {
   if (vmaCreateImage(vma, &ci, &ai, &im.image, &im.memory, nullptr) != VK_SUCCESS) { im = {}; return false; }
   im.format = d.format; im.extent = {d.width, d.height}; im.mips = d.mips;
   im.aspect = d.format == VK_FORMAT_D32_SFLOAT ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
-  im.view = createView(im, d.cube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D, 0, d.mips, 0, d.layers);
+  im.view = createView(im, d.cube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D, 0, d.mips, 0, d.layers, d.swizzle);
   if (!im.view) { destroyImage(im); return false; }
   return true;
 }
@@ -358,6 +367,41 @@ bool Gpu::once(const std::function<void(VkCommandBuffer)>& record) {
   const bool ok = vkWaitForFences(device, 1, &onceFence, VK_TRUE, UINT64_MAX) == VK_SUCCESS;
   vkResetFences(device, 1, &onceFence);
   return ok;
+}
+bool Gpu::later(const std::function<void(VkCommandBuffer)>& record, Buffer& giveBack) {
+  if (spare.empty()) {
+    VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    cai.commandPool = oncePool; cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; cai.commandBufferCount = 1;
+    const VkFenceCreateInfo fci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    VkFence fence = VK_NULL_HANDLE;
+    if (vkAllocateCommandBuffers(device, &cai, &cmd) != VK_SUCCESS || vkCreateFence(device, &fci, nullptr, &fence) != VK_SUCCESS) return false;
+    spare.push_back({cmd, fence});
+  }
+  const auto [cmd, fence] = spare.back();
+  VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+  bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+  if (vkBeginCommandBuffer(cmd, &bi) != VK_SUCCESS) return false;
+  record(cmd);
+  if (vkEndCommandBuffer(cmd) != VK_SUCCESS) return false;
+  VkCommandBufferSubmitInfo ci{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
+  ci.commandBuffer = cmd;
+  VkSubmitInfo2 si{VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+  si.commandBufferInfoCount = 1; si.pCommandBufferInfos = &ci;
+  if (vkQueueSubmit2(queue, 1, &si, fence) != VK_SUCCESS) return false;
+  spare.pop_back();
+  pending.push_back({cmd, fence, giveBack});
+  giveBack = {};
+  return true;
+}
+void Gpu::collect(bool wait) {
+  std::erase_if(pending, [&](Pending& p) {
+    if (!wait && vkGetFenceStatus(device, p.fence) != VK_SUCCESS) return false;
+    vkResetFences(device, 1, &p.fence);
+    destroyBuffer(p.buffer);
+    spare.push_back({p.cmd, p.fence});
+    return true;
+  });
 }
 VkShaderModule Gpu::module(const uint32_t* code, size_t bytes) {
   VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};

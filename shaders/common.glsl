@@ -36,6 +36,9 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   Light sounds[MAX_SOUNDS];   // posRadius: where and how big; color.w: seed of the shape
   vec4 cover;          // xy world -> uCover, z height of the lake, w 1 = uCover is there
   vec4 air;            // x mist, y sunlight seen in the air
+  vec4 window;         // w, h, 1/w, 1/h of the finished picture; the scene in it is drawn at the size in `screen`
+  uvec4 sight;         // xy the occluders that block sight, one bit each
+  vec4 detail;         // x effort for sun shadows 0..2, y steps through the air, z directions and w steps of the ambient occlusion
 } F;
 
 struct InstanceRec {
@@ -43,9 +46,11 @@ struct InstanceRec {
   vec4 tint;
   vec4 flashDissolve;      // w above 0: how far it has dissolved, below 0: thins out where it hides the player
   vec4 rimScale;           // rgb rim, w local units -> metres
-  uvec4 misc;              // first joint row, light mask, 1 small prop, 1 character / 2 swaying leaves
-  vec4 extra;              // x scales the emissive light
+  uvec4 misc;              // first joint row, light mask, kind (see below), what scales the emissive light as a float
+  uvec4 near;              // one bit per occluder: xy those that may hide some of it from the player, zw those that may shade it from its lights
 };
+#define KIND(r) ((r).misc.z & 3u)              // 1 character, 2 swaying leaves
+#define SMALL(r) (((r).misc.z & 4u) != 0u)     // a small prop
 layout(set = 0, binding = 1, std430) readonly buffer Instances { InstanceRec inst[]; };
 layout(set = 0, binding = 2, std430) readonly buffer Joints { vec4 jointRows[]; };
 layout(set = 0, binding = 3) uniform sampler2DShadow uShadow;
@@ -137,14 +142,15 @@ float cutBy(Occluder o, vec2 a, vec2 b, float soft, float spread, out float at) 
 }
 
 // 1 where a tall wall stands between the player and this point. `edge` is how much the point lies on the open border of the hidden area.
+// `near` has the bits of the occluders that can matter; F.sight has all of them.
 // Whatever stands within `own` times the size of a pillar is taken as part of it and stays clear with it.
-float hiddenFromPlayer(vec3 p, float own, out float edge) {
+float hiddenFromPlayer(vec3 p, float own, uvec2 near, out float edge) {
   float seen = 1.0, at, clear = 1.0;
   edge = 0.0;
   if (F.vision.z <= 0.0) return 0.0;
-  for (int i = 0; i < int(F.stage.z); ++i) {
-    Occluder o = F.occluders[i];
-    if (o.more.w < 0.5) continue;
+  if (near == uvec2(0)) return 0.0;
+  for (int word = 0; word < 2; ++word) for (uint mask = near[word]; mask != 0u; mask &= mask - 1u) {
+    Occluder o = F.occluders[word * 32 + findLSB(mask)];
     float reach = max(o.shape.z, o.shape.w), away = distance(p.xz, o.shape.xy);
     float apart = p.y > 0.08 ? smoothstep(reach * own * 0.85, reach * own * 1.15, away) : 1.0;   // a pillar's own stone, plinth included, stays clear
     if (apart > 0.0) seen *= 1.0 - apart * cutBy(o, F.vision.xy, p.xz, 0.05, 0.035, at);

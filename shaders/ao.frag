@@ -29,7 +29,7 @@ void main() {
   ivec2 ip = ivec2(gl_FragCoord.xy) & 3;
   float noiseA = float(((ip.x + ip.y) & 3) * 4 + (ip.x & 3)) / 16.0;
   float noiseB = float((ip.y - ip.x) & 3) / 4.0;
-  const int SLICES = 3, STEPS = 5;
+  int SLICES = int(F.detail.z), STEPS = int(F.detail.w);
   float vis = 0.0;
   for (int s = 0; s < SLICES; ++s) {
     float phi = PI / float(SLICES) * (float(s) + noiseA);

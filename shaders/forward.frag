@@ -23,7 +23,13 @@ float shadowFilter(vec3 c) {
   float vw[4] = float[](5.0 * t - 6.0, 11.0 * t - 28.0, -(11.0 * t + 17.0), -(5.0 * t + 1.0));
   float u[4] = float[]((4.0 * s - 5.0) / uw[0] - 3.0, (4.0 * s - 16.0) / uw[1] - 1.0, -(7.0 * s + 5.0) / uw[2] + 1.0, -s / uw[3] + 3.0);
   float v[4] = float[]((4.0 * t - 5.0) / vw[0] - 3.0, (4.0 * t - 16.0) / vw[1] - 1.0, -(7.0 * t + 5.0) / vw[2] + 1.0, -t / vw[3] + 3.0);
+  if (F.detail.x < 0.5) return (tap(base, u[1], v[1], c.z, inv) + tap(base, u[2], v[1], c.z, inv) + tap(base, u[1], v[2], c.z, inv) + tap(base, u[2], v[2], c.z, inv)) * 0.25;
   float sum = 0.0;
+  if (F.detail.x < 1.5) {   // most of the picture is all light or all shade, which a few looks tell
+    sum = tap(base, u[0], v[0], c.z, inv) + tap(base, u[3], v[0], c.z, inv) + tap(base, u[0], v[3], c.z, inv) + tap(base, u[3], v[3], c.z, inv) + tap(base, u[1], v[1], c.z, inv) + tap(base, u[2], v[2], c.z, inv);
+    if (sum < 0.001 || sum > 5.999) return sum / 6.0;
+    sum = 0.0;
+  }
   for (int y = 0; y < 4; ++y)
     for (int x = 0; x < 4; ++x) sum += uw[x] * vw[y] * tap(base, u[x], v[y], c.z, inv);
   return sum / 2704.0;
@@ -61,9 +67,10 @@ float canopyLight(vec3 p) {
   float open = smoothstep(0.34, 0.60, leaves * 0.62 + cloud * 0.38);
   return mix(1.0, mix(0.10, 1.12, open), F.sky.w);
 }
-float lightShadow(vec3 light, vec3 p) {
+float lightShadow(vec3 light, vec3 p, uvec2 near) {
   float lit = 1.0;
-  for (int i = 0; i < int(F.stage.z); ++i) {
+  for (int word = 0; word < 2; ++word) for (uint mask = near[word]; mask != 0u; mask &= mask - 1u) {
+    int i = word * 32 + findLSB(mask);
     float at, cut = cutBy(F.occluders[i], light.xz, p.xz, 0.05, 0.10, at);
     if (cut <= 0.0) continue;
     float y = mix(light.y, p.y, at), top = F.occluders[i].more.z;
@@ -121,7 +128,7 @@ float settle(float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N,
   return mirror;
 }
 // Light in and on open water. rgb is multiplied by its opacity.
-vec4 water(vec3 V, uint lightMask) {
+vec4 water(vec3 V, uint lightMask, uvec2 near) {
   vec4 c = coverAt(vWorld.xz);
   bool still = vWorld.y > -0.1;      // the shallow round of the bell
   vec2 s = ripples(vWorld.xz, still ? 0.10 : 0.26);
@@ -151,7 +158,7 @@ vec4 water(vec3 V, uint lightMask) {
     float d2 = dot(d, d), rr = P.posRadius.w * P.posRadius.w;
     if (d2 >= rr) continue;
     float w = 1.0 - (d2 * d2) / (rr * rr);
-    spec += brdf(N, V, d * inversesqrt(max(d2, 1e-6)), vec3(0.01, 0.02, 0.02), vec3(0.035), 0.004, ndv, vec3(1)) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld);
+    spec += brdf(N, V, d * inversesqrt(max(d2, 1e-6)), vec3(0.01, 0.02, 0.02), vec3(0.035), 0.004, ndv, vec3(1)) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld, near);
   }
   color += min(spec, vec3(6.0));
   float lace = texture(uRipple, vWorld.xz * 0.9 + s * 0.4 + F.eyeTime.w * 0.012).b;
@@ -165,7 +172,7 @@ void main() {
   vec4 base = texture(uBase, uvFor(0, vUv)) * M.baseColor * vColor * r.tint;
   float alpha = (M.flags.x == 2u || r.tint.a < 0.999) ? saturate(base.a) : 1.0;
   if (alpha < 0.002) discard;
-  if (r.misc.w == 1u) base.rgb = pow(base.rgb, vec3(0.8));   // lifts dark armour off the ground without bleaching light skin
+  if (KIND(r) == 1u) base.rgb = pow(base.rgb, vec3(0.8));   // lifts dark armour off the ground without bleaching light skin
   float dissolveEdge = 0.0;
   if (r.flashDissolve.w > 0.0) {
     float n = dissolveNoise(vLocal);
@@ -186,7 +193,8 @@ void main() {
     if (tl > 1e-8) {
       T *= inversesqrt(tl);
       vec3 B = cross(normalize(vNormal), T) * vTangent.w;
-      vec3 t = texture(uNormal, uvFor(2, vUv)).xyz * 2.0 - 1.0;
+      vec3 t = vec3(texture(uNormal, uvFor(2, vUv)).xy * 2.0 - 1.0, 0.0);
+      t.z = sqrt(max(1.0 - dot(t.xy, t.xy), 0.0));   // compressed normals come without it
       t.xy *= M.emissive.w;
       N = normalize(T * t.x + B * t.y + normalize(vNormal) * max(t.z, 0.01)) * facing;
     }
@@ -198,12 +206,12 @@ void main() {
   vec3 emissive = M.emissive.rgb;
   if (M.flags.w == 2u) emissive *= vColor.rgb;
   if (M.tex[4].o.w > 0.5) emissive *= texture(uEmissive, uvFor(4, vUv)).rgb;
-  emissive *= r.extra.x;
+  emissive *= uintBitsToFloat(r.misc.w);
   metal = saturate(metal);
   bool wet = M.flags.w == 1u;
   float mirror = 0.0;
-  if (F.cover.w > 0.5 && r.misc.w == 0u && M.flags.x == 0u && M.flags.y == 0u && M.flags.w == 0u) mirror = settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
-  rough = clamp(rough, r.misc.w == 2u ? 0.8 : 0.05, 1.0);   // moving leaves must not glitter
+  if (F.cover.w > 0.5 && KIND(r) == 0u && M.flags.x == 0u && M.flags.y == 0u && M.flags.w == 0u) mirror = settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
+  rough = clamp(rough, KIND(r) == 2u ? 0.8 : 0.05, 1.0);   // moving leaves must not glitter
   // Widen the lobe where normals vary within a pixel, which stops sparkling highlights (Tokuyoshi & Kaplanyan).
   vec3 dx = dFdx(N), dy = dFdy(N);
   float a = rough * rough;
@@ -211,7 +219,7 @@ void main() {
   rough = sqrt(sqrt(a2));
 
   vec3 color;
-  if (wet) { vec4 w = water(V, r.misc.y); color = w.rgb / max(w.a, 1e-3); alpha = w.a; }
+  if (wet) { vec4 w = water(V, r.misc.y, r.near.zw); color = w.rgb / max(w.a, 1e-3); alpha = w.a; }
   else if (M.flags.y != 0u) color = base.rgb + emissive;
   else {
     vec3 f0 = mix(vec3(0.04 + 0.10 * mirror), base.rgb, metal);
@@ -222,7 +230,7 @@ void main() {
     vec3 L = F.sunDir.xyz;
     float ndl = dot(N, L);
     vec3 lit = vec3(0);
-    if (r.misc.w == 2u) {   // the sun shines through leaves
+    if (KIND(r) == 2u) {   // the sun shines through leaves
       vec3 sun = F.sunColor.rgb * sunShadow(vWorld, L, 1.0);
       lit += diffuse / PI * sun * (0.55 + 0.45 * saturate(abs(dot(Ng, L)))) * mix(vec3(1), vec3(1.25, 1.0, 0.55), saturate(-dot(Ng, L)));
     } else if (ndl > 0.0 && luma(F.sunColor.rgb) > 0.0) {
@@ -235,7 +243,7 @@ void main() {
       float d2 = dot(d, d), rr = P.posRadius.w * P.posRadius.w;
       if (d2 >= rr) continue;
       float w = 1.0 - (d2 * d2) / (rr * rr);
-      lit += brdf(N, V, d * inversesqrt(max(d2, 1e-6)), diffuse, f0, a2, ndv, energy) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld);
+      lit += brdf(N, V, d * inversesqrt(max(d2, 1e-6)), diffuse, f0, a2, ndv, energy) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld, r.near.zw);
     }
     float ssao = M.flags.x == 2u && alpha < 0.98 ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
     float ao = min(occ, ssao);
@@ -246,13 +254,13 @@ void main() {
     vec3 R = reflect(-V, N);
     vec3 spec = textureLod(uEnv, mix(R, N, a * 0.4), rough * F.envInfo.x).rgb;
     float horizon = saturate(1.0 + dot(R, Ng)); horizon *= horizon;
-    if (F.cover.w > 0.5 && r.misc.w != 1u) { float open = mix(coverAt(vWorld.xz).a, 1.0, smoothstep(0.05, 1.6, vWorld.y)); aoc *= open; so *= open; }
-    lit += (irradiance(N) * diffuse * aoc + spec * (f0 * ab.x + ab.y) * energy * so * horizon) * F.sky.rgb * (F.params.x * (r.misc.w == 1u ? 2.0 : 1.0));   // fighters get extra fill so they read against the ground
+    if (F.cover.w > 0.5 && KIND(r) != 1u) { float open = mix(coverAt(vWorld.xz).a, 1.0, smoothstep(0.05, 1.6, vWorld.y)); aoc *= open; so *= open; }
+    lit += (irradiance(N) * diffuse * aoc + spec * (f0 * ab.x + ab.y) * energy * so * horizon) * F.sky.rgb * (F.params.x * (KIND(r) == 1u ? 2.0 : 1.0));   // fighters get extra fill so they read against the ground
     color = lit * mix(1.0, ssao, 0.35) + emissive;
   }
   float grazing = 1.0 - saturate(dot(Ng, V));
   float broad = 1.0 - smoothstep(0.12, 0.7, length(fwidth(vNormal)));
-  if (r.misc.w == 1u) color += vec3(0.50, 0.66, 1.0) * (pow(grazing, 2.5) * saturate(dot(Ng, normalize(vec3(0.35, 0.7, -0.75)))) * broad * 1.3);  // cool light from behind
+  if (KIND(r) == 1u) color += vec3(0.50, 0.66, 1.0) * (pow(grazing, 2.5) * saturate(dot(Ng, normalize(vec3(0.35, 0.7, -0.75)))) * broad * 1.3);  // cool light from behind
   if (dot(r.rimScale.rgb, vec3(1)) > 0.0) {
     // Only broad surfaces catch the rim. On armour made of many small plates every edge would light up and the fighter would look speckled.
     float t = smoothstep(0.42, 1.0, grazing) * broad;
@@ -263,15 +271,15 @@ void main() {
     vec3 hot = dot(r.rimScale.rgb, vec3(1)) > 0.0 ? r.rimScale.rgb / max(max(r.rimScale.r, max(r.rimScale.g, r.rimScale.b)), 1e-3) : vec3(0.8, 0.45, 0.22);
     color = mix(color, color * 0.15, saturate(dissolveEdge * 2.0)) + mix(hot, vec3(1), dissolveEdge * dissolveEdge * 0.5) * (dissolveEdge * dissolveEdge * 1.6);
   }
-  if (F.stage.x > 0.0 && r.misc.w != 1u) {   // the ground outside the arena falls into shade and leads the eye inwards
+  if (F.stage.x > 0.0 && KIND(r) != 1u) {   // the ground outside the arena falls into shade and leads the eye inwards
     float outside = length(max(abs(vWorld.xz) - F.stage.xy - 0.6, vec2(0)));
     color *= mix(vec3(1), vec3(0.54, 0.61, 0.74), smoothstep(0.0, 6.0, outside));
   }
   float fog = 1.0 - exp(-F.fog.w * length(F.eyeTime.xyz - vWorld));
   color = mix(color, F.fog.rgb, fog);
-  if (r.misc.w != 1u) {   // fog of war; the game itself fades fighters it hides
-    bool whole = r.misc.z == 1u && vWorld.y > 0.08;   // a small prop is in the fog or out of it, never cut in half
-    float rim, hidden = whole ? hiddenFromPlayer(vec3(r.row0.w, 1.0, r.row2.w), 1.0, rim) : hiddenFromPlayer(vWorld, 2.1, rim);
+  if (KIND(r) != 1u) {   // fog of war; the game itself fades fighters it hides
+    bool whole = SMALL(r) && vWorld.y > 0.08;   // a small prop is in the fog or out of it, never cut in half
+    float rim, hidden = whole ? hiddenFromPlayer(vec3(r.row0.w, 1.0, r.row2.w), 1.0, r.near.xy, rim) : hiddenFromPlayer(vWorld, 2.1, r.near.xy, rim);
     if (whole) rim = 0.0;
     if (hidden > 0.0) {
       float t = F.eyeTime.w;

@@ -4,10 +4,10 @@
 // Half-resolution march from the top of the air down to the ground: sunlight between the shadows, mist on the water, glow around the lamps.
 // rgb is light added, a how much of what lies behind is lost.
 layout(location = 0) out vec4 oAir;
-const int STEPS = 14;
 const float TOP = 8.0;
 
 void main() {
+  int STEPS = int(F.detail.y);
   vec2 uv = (floor(gl_FragCoord.xy) * 2.0 + 1.5) * F.screen.zw;
   float depth = textureLod(uDepth, uv, 0.0).r;
   vec3 eye = F.eyeTime.xyz, p = worldFromDepth(uv, depth), d = p - eye;
@@ -49,6 +49,6 @@ void main() {
     float h = sqrt(h2), glow = (atan((len + b) / h) - atan(b / h)) / h;
     light += F.lights[i].color.rgb * glow * (0.0022 * F.air.y + 0.004 * F.air.x) * smoothstep(0.25, 0.0, h2 / (s.w * s.w));
   }
-  float edge, hidden = hiddenFromPlayer(vec3(p.x, 0.0, p.z), 1.0, edge);
+  float edge, hidden = hiddenFromPlayer(vec3(p.x, 0.0, p.z), 1.0, F.sight.xy, edge);
   oAir = vec4(light * (1.0 - 0.75 * hidden), 1.0 - left);
 }

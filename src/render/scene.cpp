@@ -1,6 +1,7 @@
 #include "impl.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace vor {
@@ -50,13 +51,15 @@ void Renderer::Impl::buildShadow(const FrameScene& s) {
     if (glm::length(centre - s.camera.target) > kMaxRadius) centre = s.camera.target;
   }
   if (r > shadowRadius || r < shadowRadius * .85f) shadowRadius = std::ceil(r * 1.02f * 4) / 4;
-  r = shadowRadius;
+  // The light's view moves in strides, with half a stride to spare on every side, so that the shadows of still things last a while.
+  constexpr float kTexels = 256;
+  const float stride = 2 * shadowRadius / (float(shadowSize) - kTexels) * kTexels;
+  r = shadowRadius + stride * .5f;
   const glm::vec3 up = std::fabs(dir.y) > .99f ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
   const glm::mat4 look = glm::lookAt(glm::vec3(0), dir, up);
   const float texel = 2 * r / float(shadowSize);
   glm::vec3 c = glm::vec3(look * glm::vec4(centre, 1));
-  c.x = std::floor(c.x / texel) * texel;
-  c.y = std::floor(c.y / texel) * texel;
+  c = glm::round(c / stride) * stride;
   constexpr float kBehind = 40.f;  // casters this far towards the sun still reach the visible ground
   // Swapped top and bottom: the picture is flipped like the camera projection, so both passes agree on winding.
   const glm::mat4 ortho = glm::ortho(c.x - r, c.x + r, c.y + r, c.y - r, -c.z - r - kBehind, -c.z + r + 5.f);
@@ -71,12 +74,13 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
   const ModelData& m = g.data;
   const bool ghost = in.tint.a < .999f, animated = poseInstance(m, in, pose);
   const std::vector<glm::mat4>& globals = animated ? pose.globals : m.restGlobals;
-  const bool shadows = in.castShadow && !ghost && fd.sunColor.w > 0;
+  const bool shadows = in.castShadow && !ghost && fd.sunColor.w > 0 && !(in.still && stillFresh);
   const uint64_t modelKey = uint64_t(in.model) & 0xFFF;
 
   int lastSkin = -1;
   uint32_t paletteRow = 0;
   bool paletteStored = false, mirroredRig = false;
+  Box shade;   // what the shadow of a moving thing covers of the shadow map, 0..1
   for (const MeshNode& mn : m.meshNodes) {
     if (std::find(in.hidden.begin(), in.hidden.end(), mn.node) != in.hidden.end()) continue;
     const Primitive& p = m.prims[size_t(mn.prim)];
@@ -122,7 +126,6 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
     it.rec.tint = in.tint;
     it.rec.flashDissolve = glm::vec4(in.flash, in.dissolve > 0 ? std::min(in.dissolve, 1.f) : in.seeThrough ? -1.f : 0.f);
     it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
-    it.rec.extra = {std::max(in.glow, 0.f), 0, 0, 0};
     uint32_t mask = 0;
     if (inView) for (size_t i = 0; i < lightList.size(); ++i) {
       const PointLight& l = lightList[i];
@@ -131,13 +134,49 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
     }
     const glm::vec3 span = box.hi - box.lo;
     const bool small = std::max(span.x, span.z) < 2.8f;   // hidden by the fog of war as a whole, so its edge never cuts through a prop
-    it.rec.misc = {paletteRow, mask, small ? 1u : 0u, it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u};  // w: 1 character, 2 leaves that sway
+    it.rec.misc = {paletteRow, mask, (it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u) | (small ? 4u : 0u), glm::floatBitsToUint(std::max(in.glow, 0.f))};
+    it.rec.near = glm::uvec4(0);
+    if (inView) nearOccluders(box, {world[3].x, world[3].z}, small, mask, it.rec.near);
     it.key = uint64_t(it.dynamic) << 63 | uint64_t(it.masked) << 62 | uint64_t(it.skinned) << 61 | uint64_t(it.twoSided) << 60 | uint64_t(it.flipped) << 59
       | modelKey << 40 | (uint64_t(p.material) & 0xFFF) << 28 | (uint64_t(mn.prim) & 0xFFFFFFF);
     const glm::vec3 c = (box.lo + box.hi) * .5f;
     it.distance = glm::length(c - eye);
     if (inView) (it.blend ? blendItems : solidItems).push_back(it);
-    if (inSun && mat.kind != 1) { it.key &= ~(uint64_t(1) << 63); (mat.kind == 2 ? glassItems : shadowItems).push_back(it); }  // who is a character doesn't matter for shadows
+    if (inSun && mat.kind != 1) { it.key &= ~(uint64_t(1) << 63); 
+      (mat.kind == 2 ? glassItems : in.still ? stillItems : shadowItems).push_back(it);   // who is a character doesn't matter for shadows
+      if (!in.still && mat.kind == 2) glassMoves = true;
+      if (!in.still) shade.add(transformed(box, fd.shadowMat));
+    }
+  }
+  if (shade.valid()) {
+    const float size = float(shadowSize);
+    const glm::ivec2 lo = glm::clamp(glm::ivec2(glm::floor(glm::vec2(shade.lo) * size)) - 2, 0, int(size)), hi = glm::clamp(glm::ivec2(glm::ceil(glm::vec2(shade.hi) * size)) + 2, 0, int(size));
+    if (lo.x < hi.x && lo.y < hi.y) moving.push_back({{lo.x, lo.y}, {uint32_t(hi.x - lo.x), uint32_t(hi.y - lo.y)}});
+  }
+}
+
+// Finds the few occluders that can come between the player, or one of the lights, and anything inside the box.
+void Renderer::Impl::nearOccluders(const Box& b, glm::vec2 origin, bool small, uint32_t lights, glm::uvec4& out) const {
+  glm::vec2 lo(b.lo.x, b.lo.z), hi(b.hi.x, b.hi.z);
+  if (small) lo = glm::min(lo, origin), hi = glm::max(hi, origin);        // the fog of war looks at its origin
+  const glm::vec2 c = (lo + hi) * .5f;
+  const float r = glm::length(hi - lo) * .5f;
+  const auto between = [&](const Occluder& o, float reach, glm::vec2 from, float spread) {
+    const glm::vec2 d = c - from, rel = o.center - from;
+    const float len2 = glm::dot(d, d), len = std::sqrt(len2), soft = .05f + spread * (len + r);
+    if (len < r * 1.5f) return glm::length(o.center - c) < reach + soft + r + len;
+    const float t = glm::clamp(glm::dot(rel, d) / len2, 0.f, 1.f), widen = std::sqrt(1 + r * r / len2);
+    return glm::length(rel - d * t) < (reach + soft) * widen + r * t * widen;
+  };
+  for (size_t i = 0; i < occluderList.size(); ++i) {
+    const Occluder& o = occluderList[i];
+    const float reach = o.circle ? o.half.x : glm::length(o.half);
+    const uint32_t bit = 1u << (i & 31);
+    if (fd.vision.z > 0 && o.sight && (between(o, reach, {fd.vision.x, fd.vision.y}, .035f) || glm::length(o.center - c) < r + reach * 1.5f + .8f)) out[int(i >> 5)] |= bit;
+    for (uint32_t m = lights; m; m &= m - 1) {
+      const PointLight& l = lightList[size_t(glm::findLSB(m))];
+      if (between(o, reach, {l.pos.x, l.pos.z}, .10f)) { out[2 + int(i >> 5)] |= bit; break; }
+    }
   }
 }
 
@@ -239,7 +278,7 @@ void Renderer::Impl::addRect(const UiRect& r) {
 
 void Renderer::Impl::buildScene(const FrameScene& s) {
   recs.clear(); joints.clear(); particles.clear(); decals.clear(); trailVerts.clear(); ui.clear();
-  solidItems.clear(); blendItems.clear(); shadowItems.clear(); glassItems.clear(); lightList.clear();
+  solidItems.clear(); blendItems.clear(); shadowItems.clear(); stillItems.clear(); moving.clear(); lightList.clear();
 
   const Camera& cam = s.camera;
   const glm::vec3 look = glm::normalize(glm::length(cam.target - cam.eye) > 1e-5f ? cam.target - cam.eye : glm::vec3(0, -1, 0));
@@ -255,7 +294,17 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   fd.screen = {w, h, 1 / w, 1 / h};
   fd.params = {e.iblIntensity, e.exposure, glm::clamp(e.vignette, 0.f, 1.f), glm::clamp(e.hurt, 0.f, 1.f)};
   for (int i = 0; i < 9; ++i) fd.sh[i] = env.sh[i];
+  fd.window = {float(rt.window.width), float(rt.window.height), 1 / float(rt.window.width), 1 / float(rt.window.height)};
+  const Level& effort = level();
+  fd.detail = {effort.shadowEffort, effort.airSteps, effort.aoDirections, effort.aoSteps};
   buildShadow(s);
+  // Has anything about the shadows of still things changed since they were drawn?
+  uint64_t key = fd.sunColor.w > 0 ? 1469598103934665603ull : 1;
+  const auto mix = [&](const void* data, size_t n) { for (const auto* b = static_cast<const unsigned char*>(data); n >= 4; b += 4, n -= 4) { uint32_t w; std::memcpy(&w, b, 4); key = (key ^ w) * 1099511628211ull; } };
+  for (const Instance& in : s.instances) if (in.still) { mix(&in.model, 4); mix(&in.transform[0], 16); mix(&in.transform[3], 16); }
+  stillFresh = stillKey == key && stillView == fd.vp[1] && !glassMoves;
+  if (!stillFresh) glassItems.clear(), glassMoves = false;
+  stillKey = key; stillView = fd.vp[1];
 
   glm::vec4 camPlanes[6], sunPlanes[6];
   frustumPlanes(fd.vp[0], camPlanes);
@@ -286,9 +335,11 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   const uint32_t occluders = uint32_t(occluderList.size());
   fd.stage = {glm::max(e.stage, 0.f), float(occluders), 0};
   fd.vision = {s.vision.eye, glm::clamp(s.vision.strength, 0.f, 1.f), 0};
+  fd.sight = glm::uvec4(0);
   for (uint32_t i = 0; i < occluders; ++i) {
     const Occluder& o = occluderList[i];
     fd.occluders[i] = {{o.center, o.half.x, o.circle ? -1.f : o.half.y}, {facing(o.angle), o.height, o.sight ? 1.f : 0.f}};
+    if (o.sight) fd.sight[int(i >> 5)] |= 1u << (i & 31);
   }
 
   fd.cover = {.5f / glm::max(e.coverHalf, 1.f), e.lake, e.cover && cover.view ? 1.f : 0.f};
@@ -310,7 +361,10 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   makeBatches(solidItems, true, solidBatches);
   makeBatches(blendItems, false, blendBatches);
   makeBatches(shadowItems, true, shadowBatches);
-  makeBatches(glassItems, true, glassBatches);
+  if (!stillFresh) makeBatches(stillItems, true, stillBatches), makeBatches(glassItems, true, glassBatches);
+  drawn_ = triangles = 0;
+  for (const auto* list : {&solidBatches, &blendBatches, &shadowBatches, &stillBatches}) if (list != &stillBatches || !stillFresh)
+    for (const Batch& b : *list) { const uint32_t passes = list == &solidBatches ? 2 : 1; drawn_ += passes; triangles += passes * b.count * (b.model->data.prims[b.prim].indexCount / 3); }
   buildEffects(s);
 }
 }  // namespace vor

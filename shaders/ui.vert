@@ -14,5 +14,5 @@ void main() {
   vPos = p - u.rect.xy;
   vUv = mix(u.uv.xy, u.uv.zw, q);
   vId = gl_InstanceIndex;
-  gl_Position = vec4(p * F.screen.zw * 2.0 - 1.0, 0.0, 1.0);
+  gl_Position = vec4(p * F.window.zw * 2.0 - 1.0, 0.0, 1.0);
 }

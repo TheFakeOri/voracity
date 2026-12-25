@@ -41,31 +41,97 @@ bool Renderer::Impl::uploadImage(const void* px, uint32_t w, uint32_t h, VkForma
   return ok;
 }
 
-bool Renderer::Impl::uploadModel(GpuModel& g) {
+namespace {
+constexpr VkDeviceSize kStep = 16;             // a block of compressed pixels, and any vertex
+VkDeviceSize stepped(VkDeviceSize n) { return (n + kStep - 1) / kStep * kStep; }
+ImageDesc textureDesc(const ImageData& s) {
+  ImageDesc d{s.format == Pixels::Bc7 ? (s.srgb ? VK_FORMAT_BC7_SRGB_BLOCK : VK_FORMAT_BC7_UNORM_BLOCK) : s.format == Pixels::Bc5 ? VK_FORMAT_BC5_UNORM_BLOCK : s.srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM,
+    uint32_t(s.width), uint32_t(s.height), uint32_t(s.levels), 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT};
+  if (s.format == Pixels::Bc5 && s.use == ImageData::Use::Surface) d.swizzle = {VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G, VK_COMPONENT_SWIZZLE_ONE};
+  return d;
+}
+// Copies every level from the buffer; ends ready for sampling.
+void recordLevels(VkCommandBuffer cmd, VkBuffer src, VkDeviceSize offset, Pixels format, const Image& im) {
+  constexpr auto color = VK_IMAGE_ASPECT_COLOR_BIT;
+  std::vector<VkBufferImageCopy> copies(im.mips);
+  for (uint32_t m = 0; m < im.mips; ++m) {
+    const uint32_t w = std::max(1u, im.extent.width >> m), h = std::max(1u, im.extent.height >> m);
+    copies[m].bufferOffset = offset; copies[m].imageSubresource = {color, m, 0, 1}; copies[m].imageExtent = {w, h, 1};
+    offset += levelBytes(format, int(w), int(h));
+  }
+  barrier(cmd, im.image, color, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, sync::none, sync::copyWrite);
+  vkCmdCopyBufferToImage(cmd, src, im.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(copies.size()), copies.data());
+  barrier(cmd, im.image, color, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, sync::copyWrite, sync::sampled);
+}
+}  // namespace
+
+bool Renderer::Impl::uploadTexture(const ImageData& s, Image& to) {
+  Buffer staging;
+  bool ok = gpu.createBuffer(s.bytes.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, staging) && gpu.createImage(textureDesc(s), to);
+  if (ok) std::memcpy(staging.mapped, s.bytes.data(), s.bytes.size());
+  ok = ok && gpu.later([&](VkCommandBuffer cmd) { recordLevels(cmd, staging.buffer, 0, s.format, to); }, staging);
+  gpu.destroyBuffer(staging);
+  if (!ok) gpu.destroyImage(to);
+  else textureBytes += s.bytes.size();
+  return ok;
+}
+
+// The part of an upload that any thread can do: makes the buffers and textures and fills the memory they will be copied from.
+bool Renderer::Impl::stageModel(GpuModel& g) {
   ModelData& m = g.data;
   const VkDeviceSize vb = m.vertices.size() * sizeof(Vertex), sb = m.skinVertices.size() * sizeof(SkinVertex), ib = m.indices.size() * 4;
-  const VkDeviceSize align = std::max<VkDeviceSize>(gpu.props.limits.minUniformBufferOffsetAlignment, 16), stride = (sizeof(GpuMaterial) + align - 1) / align * align;
-  const VkDeviceSize mb = m.materials.size() * stride;
-  Buffer geo;
-  if (!gpu.createBuffer(vb + sb + ib + mb, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, geo)) return false;
-  auto* at = static_cast<unsigned char*>(geo.mapped);
-  std::memcpy(at, m.vertices.data(), vb);
-  if (sb) std::memcpy(at + vb, m.skinVertices.data(), sb);
-  std::memcpy(at + vb + sb, m.indices.data(), ib);
+  const VkDeviceSize align = std::max<VkDeviceSize>(gpu.props.limits.minUniformBufferOffsetAlignment, 16);
+  g.materialStride = (sizeof(GpuMaterial) + align - 1) / align * align;
+  const VkDeviceSize mb = m.materials.size() * g.materialStride;
+  VkDeviceSize total = stepped(vb) + stepped(sb) + stepped(ib) + stepped(mb);
+  g.imageAt.assign(m.images.size(), 0);
+  for (size_t i = 0; i < m.images.size(); ++i) if (m.images[i].shared.empty()) { if (m.images[i].bytes.empty()) return false; g.imageAt[i] = total; total += stepped(m.images[i].bytes.size()); }
+  if (!gpu.createBuffer(total, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, g.staging)) return false;
+  auto* at = static_cast<unsigned char*>(g.staging.mapped);
+  std::memcpy(at, m.vertices.data(), vb); at += stepped(vb);
+  if (sb) std::memcpy(at, m.skinVertices.data(), sb);
+  at += stepped(sb);
+  std::memcpy(at, m.indices.data(), ib); at += stepped(ib);
   for (size_t i = 0; i < m.materials.size(); ++i) {
     const MaterialData& s = m.materials[i];
     GpuMaterial o{};
     o.base = s.base; o.emissive = glm::vec4(s.emissive, s.normalScale); o.mr = {s.metallic, s.roughness, s.occlusion, s.cutoff};
     o.flags = {uint32_t(s.alpha), s.unlit, s.doubleSided, uint32_t(s.kind)};
     for (int t = 0; t < 5; ++t) { o.tex[t].m = s.tex[size_t(t)].m; o.tex[t].o = glm::vec4(s.tex[size_t(t)].offset, float(s.tex[size_t(t)].uvSet), s.tex[size_t(t)].image >= 0 ? 1.f : 0.f); }
-    std::memcpy(at + vb + sb + ib + i * stride, &o, sizeof o);
+    std::memcpy(at + i * g.materialStride, &o, sizeof o);
   }
   constexpr auto dst = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-  bool ok = gpu.createBuffer(vb, dst | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, false, g.vertices) && (!sb || gpu.createBuffer(sb, dst | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, false, g.skin))
-    && gpu.createBuffer(ib, dst | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, false, g.indices) && gpu.createBuffer(mb, dst | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, false, g.materials);
-  ok = ok && gpu.once([&](VkCommandBuffer cmd) {
-    const auto copy = [&](VkDeviceSize from, VkDeviceSize n, const Buffer& to) { if (!n) return; const VkBufferCopy c{from, 0, n}; vkCmdCopyBuffer(cmd, geo.buffer, to.buffer, 1, &c); };
-    copy(0, vb, g.vertices); copy(vb, sb, g.skin); copy(vb + sb, ib, g.indices); copy(vb + sb + ib, mb, g.materials);
+  if (!gpu.createBuffer(vb, dst | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, false, g.vertices) || (sb && !gpu.createBuffer(sb, dst | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, false, g.skin))
+    || !gpu.createBuffer(ib, dst | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, false, g.indices) || !gpu.createBuffer(mb, dst | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, false, g.materials)) return false;
+  g.images.resize(m.images.size());
+  for (size_t i = 0; i < m.images.size(); ++i) {
+    ImageData& s = m.images[i];
+    if (!s.shared.empty()) continue;
+    if (!gpu.createImage(textureDesc(s), g.images[i])) return false;
+    std::memcpy(static_cast<unsigned char*>(g.staging.mapped) + g.imageAt[i], s.bytes.data(), s.bytes.size());
+    textureBytes += s.bytes.size();
+    s.bytes = {};
+  }
+  geometryBytes += vb + sb + ib;
+  return true;
+}
+
+// The rest, on the thread that draws. Doesn't wait for the graphics card.
+bool Renderer::Impl::finishModel(GpuModel& g) {
+  ModelData& m = g.data;
+  for (ImageData& own : m.images) {
+    if (own.shared.empty()) continue;
+    if (!shared.count(own.shared)) {
+      if (!own.from || own.from->bytes.empty() || !uploadTexture(*own.from, shared[own.shared])) { shared.erase(own.shared); return false; }
+      sharedUploaded(own.shared);
+    }
+    own.from.reset();
+  }
+  const VkDeviceSize vb = m.vertices.size() * sizeof(Vertex), sb = m.skinVertices.size() * sizeof(SkinVertex), ib = m.indices.size() * 4, mb = m.materials.size() * g.materialStride;
+  const bool ok = gpu.later([&](VkCommandBuffer cmd) {
+    VkDeviceSize at = 0;
+    const auto copy = [&](VkDeviceSize n, const Buffer& to) { if (n) { const VkBufferCopy c{at, 0, n}; vkCmdCopyBuffer(cmd, g.staging.buffer, to.buffer, 1, &c); } at += stepped(n); };
+    copy(vb, g.vertices); copy(sb, g.skin); copy(ib, g.indices); copy(mb, g.materials);
     VkMemoryBarrier2 b{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
     b.srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT; b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
     b.dstStageMask = VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
@@ -73,31 +139,14 @@ bool Renderer::Impl::uploadModel(GpuModel& g) {
     VkDependencyInfo d{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
     d.memoryBarrierCount = 1; d.pMemoryBarriers = &b;
     vkCmdPipelineBarrier2(cmd, &d);
-  });
-  gpu.destroyBuffer(geo);
+    for (size_t i = 0; i < g.images.size(); ++i) if (g.images[i].image) recordLevels(cmd, g.staging.buffer, g.imageAt[i], m.images[i].format, g.images[i]);
+  }, g.staging);
   if (!ok) return false;
-
-  g.images.resize(m.images.size());
-  for (size_t i = 0; i < m.images.size(); ++i) {
-    ImageData& own = m.images[i];
-    if (!own.shared.empty() && shared.count(own.shared)) continue;
-    const ImageData& s = own.from ? *own.from : own;
-    if (s.rgba.empty()) return false;
-    Image& to = own.shared.empty() ? g.images[i] : shared[own.shared];
-    if (!uploadImage(s.rgba.data(), uint32_t(s.width), uint32_t(s.height), s.srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, 4, true, to)) { if (!own.shared.empty()) { gpu.destroyImage(to); shared.erase(own.shared); } return false; }
-    if (!own.shared.empty()) sharedUploaded(own.shared);
-    textureBytes += VkDeviceSize(s.width) * VkDeviceSize(s.height) * 16 / 3;
-    own.rgba = {};
-    own.from.reset();
-  }
-  // When textures take a large share of the card's memory, later models get smaller ones.
-  if (textureBytes > gpu.localMemory / 5 * 2) maxTexture = 1024;
-  if (textureBytes > gpu.localMemory / 5 * 3) maxTexture = 512;
 
   g.sets.resize(m.materials.size());
   for (size_t i = 0; i < m.materials.size(); ++i) {
     if (!gpu.allocateSet(materialLayout, g.sets[i])) return false;
-    const VkDescriptorBufferInfo bi{g.materials.buffer, i * stride, sizeof(GpuMaterial)};
+    const VkDescriptorBufferInfo bi{g.materials.buffer, i * g.materialStride, sizeof(GpuMaterial)};
     VkDescriptorImageInfo ii[5];
     VkWriteDescriptorSet w[6];
     for (uint32_t t = 0; t < 5; ++t) {
@@ -113,24 +162,57 @@ bool Renderer::Impl::uploadModel(GpuModel& g) {
   return true;
 }
 
+// Reads a model on whatever thread this is. Leaves `model` empty if it can't be used.
+void Renderer::Impl::readModel(const std::string& rel, Loading& to) {
+  try {
+    TextureRules rules;
+    { const std::lock_guard hold(loadLock); rules = textureRules; }
+    // When textures take a large share of the card's memory, later models get smaller ones.
+    const VkDeviceSize used = textureBytes;
+    if (used > gpu.localMemory / 10 * 4) rules.figures = std::min(rules.figures, 1024), rules.things = std::min(rules.things, 512);
+    if (used > gpu.localMemory / 10 * 6) rules.figures = std::min(rules.figures, 512), rules.things = std::min(rules.things, 256);
+    auto m = std::make_unique<GpuModel>();
+    if (!loadGltf(assetPath(rel), rules, [this](size_t n, const std::function<void(size_t)>& fn) { workers.each(n, fn); }, m->data, to.error)) return;
+    if (!stageModel(*m)) { destroyModel(*m); to.error = "The model " + rel + " doesn't fit in the graphics card's memory. Close other programs and try again."; return; }
+    to.model = std::move(m);
+  } catch (const std::exception&) { to.error = "The model " + rel + " could not be loaded because memory ran out."; }
+}
+// Takes the most wanted file that nobody works on yet.
+void Renderer::Impl::readNext() {
+  std::unique_lock hold(loadLock);
+  std::shared_ptr<Loading> best;
+  std::string rel;
+  for (auto& [name, l] : loading) if (l->state == Loading::Waiting && (!best || l->order < best->order)) best = l, rel = name;
+  if (!best) return;
+  best->state = Loading::Running;
+  hold.unlock();
+  readModel(rel, *best);
+  hold.lock();
+  best->state = Loading::Done;
+  hold.unlock();
+  loaded.notify_all();
+}
+
 // The picture laid over the ground, together with what grows and ripples on it.
 bool Renderer::Impl::loadCover(const std::string& rel, std::string& error) {
-  const auto load = [&](const std::string& file, bool srgb, bool mips, Image& to) {
+  const auto load = [&](const std::string& file, bool srgb, Image& to) {
     ImageData im;
     if (!loadImageFile(assetPath(file), srgb, im)) { error = "The picture " + file + " could not be read."; return false; }
+    if (&to == &mossNormal) im.use = ImageData::Use::Normal;
+    pack(im, gpu.compressed && (&to == &moss || &to == &mossNormal));   // the other two hold numbers, which compressing would blur
     Image fresh;
-    if (!uploadImage(im.rgba.data(), uint32_t(im.width), uint32_t(im.height), srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, 4, mips, fresh)) { gpu.destroyImage(fresh); error = "The picture " + file + " doesn't fit in the graphics card's memory."; return false; }
+    if (!uploadTexture(im, fresh)) { error = "The picture " + file + " doesn't fit in the graphics card's memory."; return false; }
     vkDeviceWaitIdle(gpu.device);
     gpu.destroyImage(to);
     to = fresh;
     return true;
   };
-  return load(rel, false, true, cover) && load("models/tex/moss_base.jpg", true, true, moss) && load("models/tex/moss_normal.jpg", false, true, mossNormal) && load("models/tex/ripple.png", false, true, ripple);
+  return load(rel, false, cover) && load("models/tex/moss_base.jpg", true, moss) && load("models/tex/moss_normal.jpg", false, mossNormal) && load("models/tex/ripple.png", false, ripple);
 }
 
 void Renderer::Impl::destroyModel(GpuModel& g) {
   for (auto& im : g.images) gpu.destroyImage(im);
-  for (Buffer* b : {&g.vertices, &g.skin, &g.indices, &g.materials}) gpu.destroyBuffer(*b);
+  for (Buffer* b : {&g.vertices, &g.skin, &g.indices, &g.materials, &g.staging}) gpu.destroyBuffer(*b);
   for (VkDescriptorSet s : g.sets) if (s) vkFreeDescriptorSets(gpu.device, gpu.descriptors, 1, &s);
 }
 }  // namespace vor

@@ -26,6 +26,7 @@ struct Instance {
   float dissolve = 0;                          // 0 solid .. 1 gone, noisy glowing edge
   float glow = 1;                              // multiplies the light the materials give off by themselves
   bool castShadow = true;
+  bool still = false;                          // never moves or changes: its shadow is drawn once and kept
   bool seeThrough = false;                     // thins out where it stands between the camera and the vision's eye
   std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
   std::vector<NodeTurn> turns;                 // only together with layers
@@ -80,8 +81,11 @@ struct FrameScene {
   std::vector<Occluder> occluders; Vision vision;  // the 64 occluders nearest to the camera's target count
   Hearing hearing;                                 // the first 24 sounds count
 };
+// Medium looks nearly the same as High at a fraction of the cost; Low gives up some smoothness and depth for slow graphics cards.
+enum class Quality { Low, Medium, High };
 struct RendererConfig { GLFWwindow* window = nullptr; int width = 1600, height = 900; // window null = offscreen
-  bool vsync = true, validation = false; int msaa = 4; int shadowSize = 2048; std::string assetDir; };
+  bool vsync = true, validation = false; int msaa = 4; int shadowSize = 4096; std::string assetDir;   // msaa and shadowSize: no more than this, whatever the quality
+  Quality quality = Quality::High; bool adaptive = false; };    // adaptive: draws the scene, not the interface, at a lower resolution while the graphics card can't keep up
 class Renderer {
 public:
   Renderer(); ~Renderer();
@@ -89,8 +93,10 @@ public:
   ModelId loadModel(const std::string& relPath, std::string& error); // relative to assetDir; repeated loads are shared
   // A .png for UiRect::icon, decals and particles, scaled to fit cells of 128 pixels. Repeated loads are shared; -1 if it can't be used.
   int loadPicture(const std::string& relPng, std::string& error, int cellsWide = 1, int cellsHigh = 1);
-  void fetch(std::vector<std::string> relPaths);  // reads models in the background, so that loadModel only has to hand them to the graphics card
-  bool fetching() const;                          // still at it
+  // Reads models in the background on several threads, in this order, so that loadModel only has to hand them to the graphics card.
+  // `first` puts them before everything asked for until now, also those that were asked for already.
+  void fetch(const std::vector<std::string>& relPaths, bool first = false);
+  bool fetched(const std::string& relPath) const;  // loadModel won't have to wait: it is loaded, read, or was never asked for
   // One picture for the whole ground: red moss, green water, blue mist, alpha how open the sky is there. Optional.
   bool loadCover(const std::string& relPng, std::string& error);
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
@@ -101,6 +107,10 @@ public:
   bool draw(const FrameScene&, std::string& error);
   bool screenshot(const std::string& pngPath);            // last drawn frame
   static glm::vec2 textSize(const std::string&, float size, int face = 0, float tracking = 0);
+  void setQuality(Quality);                               // between frames; textures loaded from then on follow it, those that are there stay
+  Quality quality() const;
+  Quality suggested() const;                              // what this graphics card should start with
+  std::string report() const;                             // a few lines on the last frame: resolution, time per part of the picture, triangles, memory
   std::string deviceName() const; int validationErrors() const;
 private: struct Impl; std::unique_ptr<Impl> p;
 };
