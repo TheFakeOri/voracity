@@ -144,7 +144,7 @@ private:
   int nextCharacter_ = -1, nextOpponent_ = -1;                  // chosen, but still loading
   bool versusBot_, log_, patient_ = true;
   HudMode mode_;
-  int rounds_ = 0;
+  int rounds_ = 0, level_ = 1;
   bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
   float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner
   uint32_t seed_;

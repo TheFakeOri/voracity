@@ -25,7 +25,7 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
-- **Fight** against the bot: choose your fighter, the opponent and how many rounds win the match.
+- **Play** against the bot: choose your fighter and press Next, then choose the opponent, the bot's level and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
 - **Online duel**: see below.
 - **Training**: no rounds and no clock, against a dummy that stands still or the bot. Another character's models load while the game goes on; the switch happens as soon as they are there.
 
@@ -132,7 +132,7 @@ A character with more than seven animations also gets a file in `assets/kits`, n
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
-To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6. Options like these skip the menu; `--menu` brings it back, and `--rounds 3` starts a match against the bot.
+To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6. Options like these skip the menu; `--menu` brings it back, and `--rounds 3` or `--level hard` starts a match against the bot.
 
 ## Change the arena
 

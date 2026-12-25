@@ -6,10 +6,11 @@ struct Settings {
   int volume = 80;                         // percent, in steps of ten
   bool muted = false;
   bool fullscreen = false;
+  int quality = -1;                        // of the picture: 0 low, 1 medium, 2 high, -1 whatever suits the graphics card
   int shake = 100;                         // percent of the camera's shaking: 0, 50 or 100
   bool numbers = true;                     // damage as numbers
   bool frames = false;                     // shows how long a frame takes
-  int rounds = 3;                          // the last choice for a match against the bot
+  int rounds = 3, level = 1;               // the last choice for a match against the bot
   std::string fighter, rival;              // ids of the last ones chosen
   bool changed = false;                    // since the last load or save
   void load();                             // keeps the defaults for whatever is missing or damaged

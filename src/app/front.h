@@ -3,8 +3,12 @@
 #include "pages.h"
 #include "stage.h"
 namespace vor {
+// How well the bot plays, in the order of BotLevel.
+struct Level { const char *name, *note; };
+inline constexpr Level kLevels[] = {{"Easy", "Slow to react, misses a lot and rarely dodges"}, {"Normal", "Reacts like a person, dodges about half of what it sees"},
+                                    {"Hard", "Quick eyes and a steady aim, uses every ability and sees every trap"}, {"Brutal", "Reacts at once, hardly misses and dodges almost everything"}};
 // What a match is going to be.
-struct MatchPlan { int me = 0, rival = 1, rounds = 3; bool training = false; };
+struct MatchPlan { int me = 0, rival = 1, rounds = 3, level = 1; bool training = false; };
 
 // The screens around the fights: title, main menu, choosing fighters, the two facing each other while their models load, and the results.
 class Front {
@@ -30,7 +34,9 @@ private:
   void look(int index);                         // at a fighter of the roster, or the die behind the last one
   void random();
   Ask press(int id);
+  Ask confirm();                                // the fighter that is shown, and on to the next screen
   std::vector<Button> buttons(const Ui&) const;
+  Box forward(const Ui&) const;                 // the large button that leads on
   std::vector<Box> strip(const Ui&) const;
   std::vector<Box> moves(const Ui&) const;
   const RosterEntry& shown() const { return roster_.list[size_t(shown_)]; }

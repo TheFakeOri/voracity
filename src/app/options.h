@@ -6,6 +6,7 @@ struct Options {
   int width = 1600, height = 900;
   bool versusBot = false;
   bool menu = false;        // begin with the title screen even though other options or a script are given
+  int level = -1;           // of the bot, as in BotLevel; -1 = the one chosen last
   int rounds = 0;           // rounds that win the match when starting straight in a fight; 0 = no end
   bool direct = false;      // something was asked for that skips the title screen
   uint32_t seed = 1;

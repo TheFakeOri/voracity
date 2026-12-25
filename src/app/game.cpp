@@ -32,12 +32,13 @@ void Game::newMatch() {
   offline_ = std::make_unique<World>(content_.arena, content_.defs, seed_ + uint32_t(matches_++));
   offline_->addFighter(character_, 0, Brain::Human, content_.arena.spawns[0]);
   offline_->addFighter(opponent_, 1, versusBot_ ? Brain::Bot : Brain::Dummy, content_.arena.spawns[1]);
+  offline_->setLevel(1, BotLevel(level_));
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, World::kRoundLimit);
   if (opens_) offline_->opening(World::kOpening);
   world_ = offline_.get();
   me_ = 0;
-  mode_ = {versusBot_, false, versusBot_ ? "Bot" : "Dummy"};
+  mode_ = {versusBot_, false, versusBot_ ? std::string(kLevels[level_].name) + " bot" : "Dummy"};
   begin();
   if (log_) std::printf("%.2f match %s against %s (%s)\n", double(steps_) * World::kStep, content_.defs[size_t(character_)].name.c_str(),
                         content_.defs[size_t(opponent_)].name.c_str(), versusBot_ ? "bot" : "dummy");
@@ -46,7 +47,7 @@ void Game::start(const MatchPlan& plan, bool opening) {
   if (match_) return;
   nextCharacter_ = nextOpponent_ = -1;
   character_ = plan.me, opponent_ = plan.rival;
-  versusBot_ = !plan.training;
+  versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
   rounds_ = plan.training ? 0 : plan.rounds;
   opens_ = opening && !plan.training;
   newMatch();

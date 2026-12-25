@@ -173,7 +173,8 @@ int run(const Options& options) {
   for (int i : chosen) if (!content.prepare(i, error)) { showError(error); return 1; }
   Game game(content, roster, options.versusBot, options.seed, options.log, &sounds);
   if (options.rounds) front.plan.rounds = options.rounds;
-  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, false}, game.start(front.plan, true);
+  if (options.level >= 0) front.plan.level = options.level;
+  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false}, game.start(front.plan, true);
   else if (chosen[0] != game.character() || chosen[1] != game.opponent()) game.choose(chosen[0], chosen[1]);
   if (!scripted) game.loadInBackground();
   if (options.zoom != 1) game.setZoom(options.zoom);
@@ -290,6 +291,7 @@ int run(const Options& options) {
       else {
         if (session.stage() != Stage::Off) items.push_back({MenuAction::Online, "Back to the lobby"});
         if (game.training()) items.push_back({MenuAction::ToggleOpponent, game.versusBot() ? "Opponent: bot" : "Opponent: dummy"});
+        if (game.training()) items.push_back({MenuAction::Match, "Start a real match"});
         items.insert(items.end(), {Item{MenuAction::Restart, "Start over"}, Item{MenuAction::Change, "Change fighters"}, Item{MenuAction::Settings, "Settings"}, Item{MenuAction::MainMenu, "Main menu"}});
       }
       menu.setItems(online ? "Menu" : "Paused", pair, std::move(items));
@@ -301,10 +303,10 @@ int run(const Options& options) {
         case MenuAction::Online: openLobby(); break;
         case MenuAction::ToggleOpponent: game.setVersusBot(!game.versusBot()); break;
         case MenuAction::LeaveMatch: session.leave(); game.endOnline(); openLobby(); break;
-        case MenuAction::Change: case MenuAction::MainMenu:
+        case MenuAction::Change: case MenuAction::Match: case MenuAction::MainMenu:
           menu.hide();
-          front.plan.me = game.character(), front.plan.rival = game.opponent(), front.plan.training = game.training();
-          if (action == MenuAction::Change) front.choose(); else front.menu();
+          front.plan.me = game.character(), front.plan.rival = game.opponent(), front.plan.training = game.training() && action != MenuAction::Match;
+          if (action != MenuAction::MainMenu) front.choose(); else front.menu();
           break;
         case MenuAction::Settings: case MenuAction::None: break;
       }

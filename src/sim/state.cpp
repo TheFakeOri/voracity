@@ -90,7 +90,7 @@ template <class A> bool World::all(A& a, World& w) {
          m.dashFrom, m.sinceShot, m.calm, m.woundRate, m.bleedRate, m.bleedNext, m.bleedBy, m.bleedSlot);
     each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,
          m.waypoint, m.stuckPos, m.heading, m.visible, m.lost, m.avoided, m.pick, m.attack, m.skill, m.hopping, m.dashIn, m.dashOut, m.detour,
-         m.task, m.taskPick, m.taskTime, m.taskAim, m.arm);
+         m.task, m.taskPick, m.taskTime, m.taskAim, m.arm, m.level);
     m.nextEffect = size_t(next);
   }
   return true;
@@ -140,7 +140,7 @@ bool World::sane() const {
     if (f.swapped && (!def(f.def).abilities[Slot::AltAttack].exists() || !def(f.def).abilities[Slot::SwapBack].exists())) return false;
     if (f.bleed > 0 && (!someone(m.bleedBy) || !slot(m.bleedSlot))) return false;
     if (m.lastHitBy != -1 && !someone(m.lastHitBy)) return false;
-    if (m.target < -1 || m.target >= int(fighters_.size()) || m.task < -1 || m.task >= kInputSlots || m.taskPick < 0 || m.arm < 0) return false;
+    if (m.target < -1 || m.target >= int(fighters_.size()) || m.task < -1 || m.task >= kInputSlots || m.taskPick < 0 || m.arm < 0 || m.level > BotLevel::Brutal) return false;
   }
   const auto things = [&](const auto& list) {
     for (const auto& t : list) if (!someone(t.owner) || !slot(t.slot) || !effect(t.effect)) return false;

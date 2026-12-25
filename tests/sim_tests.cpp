@@ -1007,7 +1007,7 @@ TEST(determinism, same_seed_same_fight) {
   CHECK(digest(3, 6000) != digest(4, 6000));
 }
 struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0; std::set<std::string> used; };
-Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
+Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel levelA = BotLevel::Normal, BotLevel levelB = BotLevel::Normal) {
   Tally t;
   const auto defs = shipped();
   for (int s = 0; s < seeds; ++s) {
@@ -1015,6 +1015,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
     const bool swap = s & 1;  // swap the sides, so that the arena favours nobody
     w.addFighter(defA, 0, Brain::Bot, arena.spawns[swap ? 1 : 0]);
     w.addFighter(defB, 1, Brain::Bot, arena.spawns[swap ? 0 : 1]);
+    w.setLevel(0, levelA), w.setLevel(1, levelB);
     int steps = 0;
     vec2 rest[2]{};
     int still[2]{};
@@ -1513,6 +1514,26 @@ TEST(bots, mirrors_are_even) {
     CHECK(t.unfinished == 0);
     CHECK(t.wins[0] > 70 && t.wins[0] < 130);
   }
+}
+TEST(bots, every_level_beats_the_one_below) {
+  constexpr const char* kNames[] = {"easy", "normal", "hard", "brutal"};
+  for (int l = 1; l < 4; ++l) {
+    int won = 0;
+    for (int d = 0; d < 7; ++d) {                // the ones to choose from; the rest are forms and creatures
+      const Tally t = tournament(pit(), d, d, 40, BotLevel(l), BotLevel(l - 1));
+      CHECK(t.unfinished == 0 && t.wins[0] >= 20);
+      won += t.wins[0];
+    }
+    std::printf("  %s beats %s %d of 280\n", kNames[l], kNames[l - 1], won);
+    CHECK(won >= 280 * .65);
+  }
+}
+TEST(bots, a_level_outlasts_the_round) {
+  World a(pit(), shipped(), 3), b(pit(), shipped(), 3);
+  for (World* w : {&a, &b}) w->addFighter(0, 0, Brain::Bot, w->arena().spawns[0]), w->addFighter(1, 1, Brain::Bot, w->arena().spawns[1]);
+  b.setLevel(1, BotLevel::Easy);
+  a.restart(), b.restart();
+  CHECK(a.checksum() != b.checksum());
 }
 TEST(bots, finds_a_way_out_of_a_pocket) {
   ArenaDef a = flat();  // a U between them, opening away from the opponent

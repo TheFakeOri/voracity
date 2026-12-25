@@ -128,6 +128,7 @@ bool loadArena(const std::string& path, ArenaDef&, std::string& error);
 bool link(std::vector<CharacterDef>&, std::string& error);
 
 struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; };  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack
+enum class BotLevel : uint8_t { Easy, Normal, Hard, Brutal };  // how well a bot plays, see kHabits in bot.cpp
 enum class Brain : uint8_t { Human, Dummy, Bot, Creature }; // Dummy stands and respawns; Bot moves, dodges and fights; a Creature serves its owner and isn't there (Act::Dead) until it is called
 enum class Act : uint8_t { Idle, Run, Cast, Hit, Dead };
 struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2 pos{0}, vel{0}, knock{0}; float facing = 0;
@@ -212,6 +213,7 @@ public:
   static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1);
   int addFighter(int def, int team, Brain, glm::vec2 pos);
+  void setLevel(int fighter, BotLevel level) { if (fighter >= 0 && size_t(fighter) < memory_.size()) memory_[size_t(fighter)].level = level; }   // of a bot, Normal unless told
   void seat();                                           // makes room for the creatures of the fighters; to be called after the last addFighter, or the first step does it
   void step(const Input& human);                         // advance exactly kStep; clears and refills events
   void step(const Input* byFighter, size_t count);       // the same with an input for each fighter; only Brain::Human ones are used
@@ -276,6 +278,7 @@ private:
     int lastHitBy = -1;
     glm::vec2 dashFrom{0}; float sinceShot = 0, calm = 0, woundRate = 0, bleedRate = 0, bleedNext = 0; int bleedBy = -1, bleedSlot = -1;
     // bot
+    BotLevel level = BotLevel::Normal;
     int target = -1, dodged = 0; float think = 0, seenAge = 0, aimError = 0, lead = 1, strafe = 1, strafeTime = 0, pathTime = 0;
     float evade = 0, stuckTime = 0, want = 1; glm::vec2 seenPos{0}, seenVel{0}, evadeDir{0}, waypoint{0}, stuckPos{0}, heading{0};
     int task = -1, taskPick = 0, arm = 0; float taskTime = 0; glm::vec2 taskAim{0};   // a move that has to be chosen or placed first; the weapon it wants

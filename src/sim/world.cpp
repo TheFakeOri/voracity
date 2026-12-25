@@ -193,7 +193,9 @@ void World::Ops::toHome(Fighter& f) {
   if (f.def == f.self) std::copy(std::begin(f.pick), std::end(f.pick), fresh.pick);   // the player's choices outlast the round
   f = fresh;
   Memory& m = w.memory_[size_t(f.id)];
+  const BotLevel level = m.level;
   m = Memory{};
+  m.level = level;
   if (f.brain == Brain::Creature) return;
   equip(f);
   for (int s = 0; s < SlotCount; ++s) f.cooldown[s] = w.def(f.def).abilities[s].warmup;

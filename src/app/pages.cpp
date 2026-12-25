@@ -6,9 +6,9 @@
 namespace vor {
 using namespace tone;
 namespace {
-enum Row { RowVolume, RowShake, RowNumbers, RowFullscreen, RowFrames, RowBack };
+enum Row { RowVolume, RowQuality, RowShake, RowNumbers, RowFullscreen, RowFrames, RowBack };
 constexpr float kRow = 60, kStart = 0;
-Box rowBox(glm::vec2 at, int i) { return i == RowBack ? Box{at + glm::vec2(0, kStart + kRow * 5 + 34), {200, 48}} : Box{at + glm::vec2(0, kStart + kRow * float(i)), {SettingsPage::kSize.x, kRow - 8}}; }
+Box rowBox(glm::vec2 at, int i) { return i == RowBack ? Box{at + glm::vec2(0, kStart + kRow * float(RowBack) + 34), {200, 48}} : Box{at + glm::vec2(0, kStart + kRow * float(i)), {SettingsPage::kSize.x, kRow - 8}}; }
 Box control(const Box& row) { return {{row.right() - 270, row.pos.y}, {250, row.size.y}}; }
 }
 
@@ -37,6 +37,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
   if (!pressed && !turn) return true;
   switch (focus_.on) {
     case RowVolume: if (turn || !clicked) set.turn(turn ? turn : 1, !turn); break;
+    case RowQuality: set.quality = turn ? std::clamp(set.quality + turn, -1, 2) : (set.quality + 2) % 4 - 1; break;
     case RowShake: set.shake = turn ? std::clamp(set.shake + 50 * turn, 0, 100) : (set.shake + 50) % 150; break;
     case RowNumbers: set.numbers = !set.numbers; break;
     case RowFullscreen: set.fullscreen = !set.fullscreen; break;
@@ -49,7 +50,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
 }
 
 void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
-  constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
+  constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Picture quality", "Lower is faster. Auto picks one for this graphics card"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
                                                            {"Fullscreen", "F11 does the same"}, {"Frame time", "Top left, or F3"}};
   const int volume = set.muted ? 0 : set.volume;
   for (int i = 0; i < RowBack; ++i) {
@@ -69,7 +70,8 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
       ui.text({c.right(), y}, volume ? std::to_string(volume) : "Off", {22, kBone, kNarrow, .02f, 2, 0});
       continue;
     }
-    const std::string word = i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : set.frames) ? "On" : "Off";
+    constexpr const char* kQuality[] = {"Auto", "Low", "Medium", "High"};
+    const std::string word = i == RowQuality ? kQuality[set.quality + 1] : i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : set.frames) ? "On" : "Off";
     ui.sign(Sign::Left, {c.right() - 116, y}, 7, on ? kGlow : kFaint);
     ui.sign(Sign::Right, {c.right() - 4, y}, 7, on ? kGlow : kFaint);
     ui.text({c.right() - 60, y}, word, {22, word == "Off" ? kDim : kBone, kNarrow, .04f, 1, 0});

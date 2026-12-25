@@ -150,6 +150,18 @@ void button(Ui& ui, Box b, const std::string& what, bool on, bool enabled, float
   const float right = ui.text({b.right() - 14, y}, note, small);
   ui.text({b.pos.x + 14, y}, Ui::fit(what, b.size.x - right - 42, large), large);
 }
+void primary(Ui& ui, Box b, const std::string& what, const std::string& note, bool on, float lit, float time) {
+  const float glow = on ? ease(lit) : 0, beat = .5f + .5f * std::sin(time * 2.6f);
+  ui.soft(b, with(kGlow, .16f + .10f * beat + .22f * glow), 30, 4);
+  ui.shade(b, glm::mix(kBrass, kGlow, .25f + .6f * glow), glm::mix(kBrass * glm::vec4(.62f, .60f, .56f, 1), kBrass, glow), {0, 1}, 3);
+  ui.frame(b, with(kGlow, .55f + .45f * glow), 1.5f, 3);
+  Letters l{b.size.y * (note.empty() ? .44f : .40f), kInk, kTitle, .06f, 1, 0, .5f};
+  l.size *= std::min(1.f, (b.size.x - 28) / Ui::width(upper(what), l));
+  ui.text({b.mid().x, b.pos.y + b.size.y * (note.empty() ? .5f : .40f)}, upper(what), l);
+  if (note.empty()) return;
+  const Letters small{std::min(19.f, b.size.y * .22f), {.10f, .085f, .06f, 1}, kNarrow, .05f, 1, 0};
+  ui.text({b.mid().x, b.pos.y + b.size.y * .75f}, Ui::fit(note, b.size.x - 20, small), small);
+}
 void item(Ui& ui, Box b, const std::string& what, bool on, float lit) {
   const float glow = on ? ease(lit) : 0, y = b.mid().y;
   if (on) {
