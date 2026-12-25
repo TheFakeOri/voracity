@@ -36,7 +36,7 @@ void main() {
   vec4 p = vec4(aPos, 1.0);
   vec3 world = vec3(dot(r0, p), dot(r1, p), dot(r2, p));
 #ifndef SKINNED
-  if (r.misc.w == 2u) {   // leaves and grass lean with slow gusts and flutter; the foot stays put
+  if (KIND(r) == 2u && PC.pcU.x == 0u) {   // leaves and grass lean with slow gusts and flutter; the foot stays put, and so does the shadow, which is kept
     float h = clamp(world.y - r1.w, 0.0, 1.0), t = F.eyeTime.w, phase = dot(world.xz, vec2(0.45, 0.31));
     float gust = sin(t * 1.1 + phase) * 0.6 + sin(t * 2.3 + phase * 2.7) * 0.4;
     world.xz += (vec2(0.055, 0.03) * (0.5 + gust) + 0.012 * vec2(sin(t * 6.1 + world.x * 9.0), cos(t * 5.3 + world.z * 8.0))) * h * sqrt(h);

@@ -1,11 +1,12 @@
 #pragma once
-#include <future>
+#include <atomic>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
 #include "gpu.h"
 #include "renderer.h"
+#include "workers.h"
 namespace vor {
 constexpr uint32_t kMaxLights = 32, kMaxOccluders = 64, kMaxSounds = 24, kBloomLevels = 6;
 constexpr VkFormat kHdr = VK_FORMAT_R16G16B16A16_SFLOAT, kLdr = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT, kAo = VK_FORMAT_R8_UNORM;
@@ -20,9 +21,9 @@ struct FrameData {
   struct { glm::vec4 shape, more; } occluders[kMaxOccluders];
   glm::vec4 hearing;
   GpuLight sounds[kMaxSounds];
-  glm::vec4 cover, air;
+  glm::vec4 cover, air, window; glm::uvec4 sight; glm::vec4 detail;
 };
-struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc; glm::vec4 extra; };
+struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
 struct GpuDecal { glm::vec4 posDir, size, color, bounds, uv; glm::uvec4 shape; };
 struct TrailVertex { glm::vec4 posAcross, color; };
@@ -35,6 +36,7 @@ struct GpuModel {
   ModelData data;                     // vertices, indices and pixels are dropped after the upload
   Buffer vertices, skin, indices, materials;
   std::vector<Image> images; std::vector<VkDescriptorSet> sets;   // an image that other models use too is empty here
+  Buffer staging; std::vector<VkDeviceSize> imageAt; VkDeviceSize materialStride = 0;   // between stageModel and finishModel
   bool dynamic = false;               // has a skin: treated as a character that stands on top of decals
 };
 struct DrawItem {
@@ -48,18 +50,29 @@ enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, B
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
+  VkQueryPool clock = VK_NULL_HANDLE; bool timed = false;
   VkDescriptorSet set = VK_NULL_HANDLE; Buffer uniform, instances, joints, particles, decals, trails, ui;
 };
 struct Targets {
-  VkExtent2D size{}; Image ms, depthMs, hdr, depth, aoRaw, ao, air, ldr; std::vector<Image> bloom;
+  VkExtent2D size{}, window{}; Image ms, depthMs, hdr, depth, aoRaw, ao, air, ldr; std::vector<Image> bloom;
   VkDescriptorSet resolveSet{}, depthSet{}, aoSet{}, airSet{}, compositeSet{}, presentSet{}; std::vector<VkDescriptorSet> downSets, upSets;
 };
+// What a quality level is made of.
+struct Level { const char* name; int msaa; uint32_t shadowSize; float pixels; float shadowEffort, airSteps, aoDirections, aoSteps; int figures, things; };   // pixels: at most this many millions in the scene
+enum Mark : uint32_t { MBegin, MShadow, MDepth, MOcclusion, MAir, MScene, MEffects, MBloom, MEnd, MCount };
 struct Environment3d { Image cube; glm::vec4 sh[9]{}; };
 
 struct Renderer::Impl {
   Gpu gpu; RendererConfig cfg; bool ready = false, needSwapchain = false, drawn = false;
   uint32_t width = 0, height = 0, frameIndex = 0;
-  VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; uint32_t shadowSize = 2048; int maxTexture = 2048; VkDeviceSize textureBytes = 0;
+  Quality quality = Quality::High; const Level& level() const; void setQuality(Quality); bool createShadowMaps(); void applyLevel();
+  // Lowers the resolution of the scene when the graphics card needs too long for a frame.
+  static constexpr float kShares[] = {1.f, .85f, .72f, .6f, .5f};
+  int share = 0, slow = 0, quick = 0, patience = 240; float marks[MCount]{}, gpuMs = 0, buildMs = 0; void readClock(Frame&); void adapt(float ms);
+  uint32_t drawn_ = 0, triangles = 0;                                       // of the last frame
+  // The shadows of what never moves are kept, and only redrawn when the light's view moves on.
+  Image stillShadow; glm::mat4 stillView{0}; uint64_t stillKey = 0; bool stillFresh = false, glassMoves = false; std::vector<VkRect2D> touched, moving;
+  VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; uint32_t shadowSize = 2048; std::atomic<VkDeviceSize> textureBytes{0}, geometryBytes{0};
   VkDescriptorSetLayout frameLayout{}, materialLayout{}, postSetLayout{}; VkPipelineLayout meshLayout{}, postLayout{};
   struct Pipes {
     // [skinned]
@@ -71,26 +84,29 @@ struct Renderer::Impl {
   Frame frames[kFrames]; Targets rt; Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple; Environment3d env;
   std::unordered_map<std::string, Image> shared;                            // textures that several models use, by name
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
-  struct Fetched { std::unique_ptr<GpuModel> model; std::string error; };   // model null: could not be read
-  std::mutex fetchedLock; std::map<std::string, Fetched> fetched;           // filled by the job
-  std::future<void> fetchJob;                                               // declared after what it writes to, so it ends first
+  // Models on their way in, by path. `model` is empty afterwards if the file couldn't be used.
+  struct Loading { enum { Waiting, Running, Done } state = Waiting; long order = 0; std::unique_ptr<GpuModel> model; std::string error; };
+  mutable std::mutex loadLock; std::condition_variable loaded; std::map<std::string, std::shared_ptr<Loading>> loading; long orders = 0; TextureRules textureRules;
+  Workers workers;
 
   // Per-frame CPU data. Vectors keep their capacity between frames.
-  FrameData fd{}; PoseScratch pose; mutable PoseScratch query; std::vector<DrawItem> solidItems, blendItems, shadowItems, glassItems;
-  std::vector<uint32_t> order; std::vector<Batch> solidBatches, blendBatches, shadowBatches, glassBatches;
+  FrameData fd{}; PoseScratch pose; mutable PoseScratch query; std::vector<DrawItem> solidItems, blendItems, shadowItems, stillItems, glassItems;
+  std::vector<uint32_t> order; std::vector<Batch> solidBatches, blendBatches, shadowBatches, stillBatches, glassBatches;
   std::vector<InstanceRec> recs; std::vector<glm::vec4> joints; std::vector<GpuParticle> particles; std::vector<GpuDecal> decals;
   std::vector<TrailVertex> trailVerts; std::vector<glm::vec4> trailPoints; std::vector<UiItem> ui; std::vector<PointLight> lightList; std::vector<Occluder> occluderList;
   std::vector<glm::mat4> palette; float shadowRadius = 0;
 
   // pipelines.cpp
-  bool createLayouts(); bool createPipelines(); bool createPresentPipeline(); void destroyPipelines();
+  bool createLayouts(); bool createPipelines(); bool createPresentPipeline(); void destroyPipelines(); void destroyPipelinesOnly();
   // environment.cpp
   bool createBrdf(); bool buildEnvironment(std::vector<glm::vec4> pixels, int w, int h); bool defaultEnvironment();
   // models.cpp
-  bool loadCover(const std::string&, std::string& error); bool uploadModel(GpuModel&); void destroyModel(GpuModel&);
+  bool loadCover(const std::string&, std::string& error); bool stageModel(GpuModel&); bool finishModel(GpuModel&); void destroyModel(GpuModel&);
+  void readModel(const std::string& rel, Loading&); void readNext(); bool uploadTexture(const ImageData&, Image&);
   bool uploadImage(const void* px, uint32_t w, uint32_t h, VkFormat, uint32_t pixelBytes, bool mips, Image&);
   // scene.cpp
   void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye);
+  void nearOccluders(const Box&, glm::vec2 origin, bool small, uint32_t lights, glm::uvec4& out) const;
   bool nodeWorld(const Instance&, int node, PoseScratch&, glm::mat4& out) const;
   void buildEffects(const FrameScene&); void makeBatches(std::vector<DrawItem>&, bool byKey, std::vector<Batch>&);
   // text.cpp
@@ -102,7 +118,7 @@ struct Renderer::Impl {
   bool createFont(); void addText(const UiText&); static glm::vec2 measure(const std::string&, float size, int face, float tracking);
   void addRect(const UiRect&);
   // renderer.cpp
-  bool init(const RendererConfig&, std::string&); void destroy(); bool createTargets(uint32_t w, uint32_t h); void destroyTargets();
+  bool init(const RendererConfig&, std::string&); void destroy(); bool createTargets(VkExtent2D window, VkExtent2D scene); void destroyTargets();
   bool fit(Buffer&, VkDeviceSize, VkBufferUsageFlags); bool uploadFrame(Frame&); void writeFrameSet(Frame&);
   void record(VkCommandBuffer, Frame&, uint32_t swapImage); void drawMeshes(VkCommandBuffer, const std::vector<Batch>&, int pass, int only);
   bool draw(const FrameScene&, std::string&); bool screenshot(const std::string&);

@@ -1,5 +1,8 @@
 #include "impl.h"
 #include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #define STB_IMAGE_STATIC
@@ -53,11 +56,10 @@ bool Renderer::Impl::init(const RendererConfig& c, std::string& error) {
   cfg = c;
   if (!gpu.init(c.window, c.validation, c.vsync, error)) return false;
   error = kMemory;
-  const VkPhysicalDeviceLimits& lim = gpu.props.limits;
-  const VkSampleCountFlags counts = lim.framebufferColorSampleCounts & lim.framebufferDepthSampleCounts & lim.sampledImageColorSampleCounts & lim.sampledImageDepthSampleCounts;
-  for (int s = 1; s <= std::clamp(c.msaa, 1, 8); s *= 2) if (counts & VkSampleCountFlags(s)) samples = VkSampleCountFlagBits(s);
-  shadowSize = std::clamp(uint32_t(std::max(c.shadowSize, 256)), 256u, std::min(8192u, lim.maxImageDimension2D));
-  maxTexture = int(std::min(2048u, lim.maxImageDimension2D));
+  quality = c.quality;
+  applyLevel();
+  textureRules.compress = gpu.compressed;
+  workers.start(std::clamp(std::thread::hardware_concurrency(), 3u, 10u) - 2);
 
   const auto makeSampler = [&](VkFilter filter, VkSamplerAddressMode u, VkSamplerAddressMode v, bool compare, VkSampler& out) {
     VkSamplerCreateInfo ci{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
@@ -74,10 +76,7 @@ bool Renderer::Impl::init(const RendererConfig& c, std::string& error) {
 
   if (!createLayouts()) return false;
   if (!createPipelines()) { error = "Your graphics driver could not prepare the game's shaders. Update it from your GPU maker's site."; return false; }
-  constexpr VkImageUsageFlags dsUsage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
-  if (!gpu.createImage({kDepth, shadowSize, shadowSize, 1, 1, VK_SAMPLE_COUNT_1_BIT, dsUsage}, shadowMap)) return false;
-  const uint32_t glassSize = std::min(shadowSize, 2048u);
-  if (!gpu.createImage({kHdr, glassSize, glassSize, 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT}, glassMap)) return false;
+  if (!createShadowMaps()) return false;
   const uint8_t w[4] = {255, 255, 255, 255}, n[4] = {128, 128, 255, 255};
   if (!uploadImage(w, 1, 1, VK_FORMAT_R8G8B8A8_UNORM, 4, false, white) || !uploadImage(n, 1, 1, VK_FORMAT_R8G8B8A8_UNORM, 4, false, flatNormal)) return false;
   if (!createFont() || !createBrdf() || !defaultEnvironment()) return false;
@@ -93,6 +92,9 @@ bool Renderer::Impl::init(const RendererConfig& c, std::string& error) {
     const VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     if (vkAllocateCommandBuffers(gpu.device, &ai, &f.cmd) != VK_SUCCESS || vkCreateFence(gpu.device, &fi, nullptr, &f.done) != VK_SUCCESS
         || vkCreateSemaphore(gpu.device, &si, nullptr, &f.acquired) != VK_SUCCESS || !gpu.allocateSet(frameLayout, f.set)) return false;
+    VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+    qi.queryType = VK_QUERY_TYPE_TIMESTAMP; qi.queryCount = MCount;
+    if (gpu.tick > 0 && vkCreateQueryPool(gpu.device, &qi, nullptr, &f.clock) != VK_SUCCESS) f.clock = VK_NULL_HANDLE;
   }
   width = uint32_t(std::max(c.width, 0));
   height = uint32_t(std::max(c.height, 0));
@@ -107,25 +109,95 @@ bool Renderer::Impl::init(const RendererConfig& c, std::string& error) {
 }
 
 void Renderer::Impl::destroy() {
+  workers.stop();
   if (gpu.device) {
     vkDeviceWaitIdle(gpu.device);
+    for (auto& [rel, l] : loading) if (l->model) destroyModel(*l->model);
+    loading.clear();
     for (auto& m : models) destroyModel(*m);
     models.clear();
     destroyTargets();
     for (Frame& f : frames) {
       vkDestroyCommandPool(gpu.device, f.pool, nullptr);
       vkDestroyFence(gpu.device, f.done, nullptr);
+      vkDestroyQueryPool(gpu.device, f.clock, nullptr);
       vkDestroySemaphore(gpu.device, f.acquired, nullptr);
       for (Buffer* b : {&f.uniform, &f.instances, &f.joints, &f.particles, &f.decals, &f.trails, &f.ui}) gpu.destroyBuffer(*b);
     }
     for (auto& s : shared) gpu.destroyImage(s.second);
     shared.clear();
     forgetShared();
-    for (Image* im : {&shadowMap, &glassMap, &brdfLut, &font, &icons, &white, &flatNormal, &cover, &moss, &mossNormal, &ripple, &env.cube}) gpu.destroyImage(*im);
+    for (Image* im : {&shadowMap, &stillShadow, &glassMap, &brdfLut, &font, &icons, &white, &flatNormal, &cover, &moss, &mossNormal, &ripple, &env.cube}) gpu.destroyImage(*im);
     for (VkSampler s : {linearClamp, linearRepeat, nearest, shadowSampler}) vkDestroySampler(gpu.device, s, nullptr);
     destroyPipelines();
   }
   gpu.destroy();
+}
+
+const Level& Renderer::Impl::level() const {
+  static constexpr Level levels[] = {
+    {"low", 2, 2048, 1.0f, 0, 6, 1, 4, 1024, 512},
+    {"medium", 2, 3072, 2.1f, 1, 9, 2, 4, 1024, 1024},
+    {"high", 4, 4096, 3.7f, 2, 14, 3, 5, 2048, 2048}};
+  return levels[std::clamp(int(quality), 0, 2)];
+}
+// What the level means on this card. The caller sees to pipelines, shadow maps and targets.
+void Renderer::Impl::applyLevel() {
+  const Level& l = level();
+  const VkPhysicalDeviceLimits& lim = gpu.props.limits;
+  const VkSampleCountFlags counts = lim.framebufferColorSampleCounts & lim.framebufferDepthSampleCounts & lim.sampledImageColorSampleCounts & lim.sampledImageDepthSampleCounts;
+  samples = VK_SAMPLE_COUNT_1_BIT;
+  for (int s = 1; s <= std::clamp(cfg.msaa, 1, l.msaa); s *= 2) if (counts & VkSampleCountFlags(s)) samples = VkSampleCountFlagBits(s);
+  shadowSize = std::min({l.shadowSize, uint32_t(std::max(cfg.shadowSize, 512)), lim.maxImageDimension2D});
+  const std::lock_guard hold(loadLock);
+  textureRules.figures = l.figures; textureRules.things = l.things;
+}
+bool Renderer::Impl::createShadowMaps() {
+  for (Image* im : {&shadowMap, &stillShadow, &glassMap}) gpu.destroyImage(*im);
+  stillKey = 0;
+  touched.clear();
+  constexpr VkImageUsageFlags depth = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+  const uint32_t glass = std::min(shadowSize, 2048u);
+  return gpu.createImage({kDepth, shadowSize, shadowSize, 1, 1, VK_SAMPLE_COUNT_1_BIT, depth | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT}, shadowMap)
+    && gpu.createImage({kDepth, shadowSize, shadowSize, 1, 1, VK_SAMPLE_COUNT_1_BIT, depth | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}, stillShadow)
+    && gpu.createImage({kHdr, glass, glass, 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT}, glassMap);
+}
+void Renderer::Impl::setQuality(Quality q) {
+  if (q == quality) return;
+  const auto before = samples;
+  const uint32_t size = shadowSize;
+  quality = q;
+  applyLevel();
+  vkDeviceWaitIdle(gpu.device);
+  if (samples != before) { destroyPipelinesOnly(); ready = createPipelines() && (!gpu.swapchain || createPresentPipeline()); }
+  if (shadowSize != size) ready = ready && createShadowMaps();
+  destroyTargets();
+  share = slow = quick = 0; patience = 240;
+}
+
+// How long the parts of the last frame that is done took.
+void Renderer::Impl::readClock(Frame& f) {
+  if (!f.timed) return;
+  f.timed = false;
+  uint64_t t[MCount];
+  if (vkGetQueryPoolResults(gpu.device, f.clock, 0, MCount, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) return;
+  const auto ms = [&](int from, int to) { return t[to] > t[from] ? float(double(t[to] - t[from]) * double(gpu.tick) * 1e-6) : 0.f; };
+  for (int i = 1; i < int(MCount); ++i) marks[i] += (ms(i - 1, i) - marks[i]) * .1f;
+  const float all = ms(MBegin, MEnd);
+  gpuMs += (all - gpuMs) * .1f;
+  if (cfg.adaptive) adapt(all);
+}
+// Fewer pixels when most frames come too late, more again when there is plenty of time. Each change stops the picture for a moment, so they are
+// rare, and a step up that had to be taken back is not tried again soon.
+void Renderer::Impl::adapt(float ms) {
+  constexpr float kLate = 15.5f, kEasy = 9.5f;
+  constexpr int kLast = int(std::size(kShares)) - 1;
+  slow = std::max(0, slow + (ms > kLate ? 1 : -2));
+  quick = ms < kEasy ? quick + 1 : 0;
+  const int before = share;
+  if (slow > 40 && share < kLast) { share = std::min(kLast, share + (ms > kLate * 1.8f ? 2 : 1)); patience = std::min(patience * 2, 7200); }
+  else if (quick > patience && share > 0) --share;
+  if (share != before) slow = quick = 0;
 }
 
 void Renderer::Impl::destroyTargets() {
@@ -139,7 +211,8 @@ void Renderer::Impl::destroyTargets() {
   drawn = false;
 }
 
-bool Renderer::Impl::createTargets(uint32_t w, uint32_t h) {
+bool Renderer::Impl::createTargets(VkExtent2D window, VkExtent2D scene) {
+  const uint32_t w = scene.width, h = scene.height;
   vkDeviceWaitIdle(gpu.device);
   destroyTargets();
   constexpr VkImageUsageFlags color = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, depth = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
@@ -147,7 +220,7 @@ bool Renderer::Impl::createTargets(uint32_t w, uint32_t h) {
   const uint32_t hw = std::max(1u, (w + 1) / 2), hh = std::max(1u, (h + 1) / 2);
   bool ok = gpu.createImage({kHdr, w, h, 1, 1, one, color}, rt.hdr) && gpu.createImage({kDepth, w, h, 1, 1, one, depth}, rt.depth)
     && gpu.createImage({kHdr, hw, hh, 1, 1, one, color}, rt.air) && gpu.createImage({kAo, hw, hh, 1, 1, one, color}, rt.aoRaw) && gpu.createImage({kAo, w, h, 1, 1, one, color}, rt.ao)
-    && gpu.createImage({kLdr, w, h, 1, 1, one, color | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}, rt.ldr);
+    && gpu.createImage({kLdr, window.width, window.height, 1, 1, one, color | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}, rt.ldr);
   if (samples != one) ok = ok && gpu.createImage({kHdr, w, h, 1, 1, samples, color}, rt.ms) && gpu.createImage({kDepth, w, h, 1, 1, samples, depth}, rt.depthMs);
   uint32_t bw = hw, bh = hh;
   for (uint32_t i = 0; i < kBloomLevels && ok; ++i) {
@@ -175,7 +248,7 @@ bool Renderer::Impl::createTargets(uint32_t w, uint32_t h) {
   for (size_t i = 0; i < rt.bloom.size(); ++i) set(rt.downSets[i], {{i ? rt.bloom[i - 1].view : rt.hdr.view, linearClamp}});
   for (size_t i = 0; i + 1 < rt.bloom.size(); ++i) set(rt.upSets[i], {{rt.bloom[i + 1].view, linearClamp}});
   if (!ok) { destroyTargets(); return false; }
-  rt.size = {w, h};
+  rt.size = scene; rt.window = window;
   return true;
 }
 
@@ -280,24 +353,65 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   const auto toDepthRead = [&](const Image& im) { barrier(cmd, im.image, kDepthBit, kDepthLayout, kDepthReadLayout, sync::depth, sync::depthRead); };
   vkCmdBindDescriptorSets(cmd, G, meshLayout, 0, 1, &f.set, 0, nullptr);
 
-  // Sun shadows.
-  toDepth(shadowMap);
-  auto da = attach(shadowMap.view, kDepthLayout, clear, store);
-  da.clearValue.depthStencil = {1, 0};
-  beginPass(cmd, shadowMap.extent, nullptr, &da);
+  const auto mark = [&](Mark m) { if (f.clock) vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, f.clock, m); };
+  if (f.clock) { vkCmdResetQueryPool(cmd, f.clock, 0, MCount); f.timed = true; }
+  mark(MBegin);
+
+  // Sun shadows. Those of still things are kept in a map of their own; where something moves, the map in use is mended from it and drawn over.
+  constexpr Sync drawnDepth{sync::depth.stage, sync::depth.access};
   Push view;
   view.u.x = 1;
   push(view, meshLayout);
-  drawMeshes(cmd, shadowBatches, 0, -1);
-  vkCmdEndRendering(cmd);
-  toDepthRead(shadowMap);
-  toColor(glassMap);
-  auto ga = attach(glassMap.view, kColorLayout, clear, store);
-  ga.clearValue.color = {{1, 1, 1, 0}};
-  beginPass(cmd, glassMap.extent, &ga, nullptr);
-  drawMeshes(cmd, glassBatches, 3, -1);
-  vkCmdEndRendering(cmd);
-  toRead(glassMap);
+  VkRenderingAttachmentInfo da{};
+  if (!stillFresh) {
+    barrier(cmd, stillShadow.image, kDepthBit, kUndefined, kDepthLayout, sync::copyRead, sync::depth);
+    da = attach(stillShadow.view, kDepthLayout, clear, store);
+    da.clearValue.depthStencil = {1, 0};
+    beginPass(cmd, stillShadow.extent, nullptr, &da);
+    drawMeshes(cmd, stillBatches, 0, -1);
+    vkCmdEndRendering(cmd);
+    barrier(cmd, stillShadow.image, kDepthBit, kDepthLayout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, drawnDepth, sync::copyRead);
+    toColor(glassMap);
+    auto ga = attach(glassMap.view, kColorLayout, clear, store);
+    ga.clearValue.color = {{1, 1, 1, 0}};
+    beginPass(cmd, glassMap.extent, &ga, nullptr);
+    drawMeshes(cmd, glassBatches, 3, -1);
+    vkCmdEndRendering(cmd);
+    toRead(glassMap);
+    touched.assign(1, {{0, 0}, {shadowSize, shadowSize}});
+  }
+  if (!touched.empty() || !shadowBatches.empty()) {
+    barrier(cmd, shadowMap.image, kDepthBit, stillFresh ? kDepthReadLayout : kUndefined, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, {sync::depthRead.stage, 0}, sync::copyWrite);
+    // Pieces that meet are joined, so that no texel is written twice.
+    for (size_t i = 0; i < touched.size(); ++i) for (size_t k = i + 1; k < touched.size(); ++k) {
+      VkRect2D &x = touched[i], &y = touched[k];
+      const int32_t l = std::max(x.offset.x, y.offset.x), t = std::max(x.offset.y, y.offset.y), r = std::min(x.offset.x + int32_t(x.extent.width), y.offset.x + int32_t(y.extent.width)), b = std::min(x.offset.y + int32_t(x.extent.height), y.offset.y + int32_t(y.extent.height));
+      if (l >= r || t >= b) continue;
+      const int32_t x0 = std::min(x.offset.x, y.offset.x), y0 = std::min(x.offset.y, y.offset.y);
+      x.extent = {uint32_t(std::max(x.offset.x + int32_t(x.extent.width), y.offset.x + int32_t(y.extent.width)) - x0), uint32_t(std::max(x.offset.y + int32_t(x.extent.height), y.offset.y + int32_t(y.extent.height)) - y0)};
+      x.offset = {x0, y0};
+      touched.erase(touched.begin() + std::ptrdiff_t(k));
+      k = i;                                 // it has grown and may meet others now
+    }
+    std::vector<VkImageCopy> mend;
+    for (const VkRect2D& r : touched) {
+      VkImageCopy c{};
+      c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+      c.srcOffset = c.dstOffset = {r.offset.x, r.offset.y, 0}; c.extent = {r.extent.width, r.extent.height, 1};
+      mend.push_back(c);
+    }
+    if (!mend.empty()) vkCmdCopyImage(cmd, stillShadow.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, shadowMap.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(mend.size()), mend.data());
+    barrier(cmd, shadowMap.image, kDepthBit, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, kDepthLayout, sync::copyWrite, sync::depth);
+    if (!shadowBatches.empty()) {
+      da = attach(shadowMap.view, kDepthLayout, load, store);
+      beginPass(cmd, shadowMap.extent, nullptr, &da);
+      drawMeshes(cmd, shadowBatches, 0, -1);
+      vkCmdEndRendering(cmd);
+    }
+    toDepthRead(shadowMap);
+    touched = moving;
+  }
+  mark(MShadow);
 
   // Depth first: the colour pass then shades every pixel once, and occlusion, decals and particles can read it.
   const Image& depthTarget = msaa ? rt.depthMs : rt.depth;
@@ -319,6 +433,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
     vkCmdEndRendering(cmd);
     toDepthRead(rt.depth);
   }
+  mark(MDepth);
 
   // Ambient occlusion.
   toColor(rt.aoRaw);
@@ -333,6 +448,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   full(pipes.aoBlur, rt.aoSet);
   vkCmdEndRendering(cmd);
   toRead(rt.ao);
+  mark(MOcclusion);
 
   // What the sun and the lamps do to the air.
   const bool air = fd.air.x > 0 || fd.air.y > 0;
@@ -344,6 +460,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
     vkCmdEndRendering(cmd);
     toRead(rt.air);
   }
+  mark(MAir);
 
   // Lit scene. Decals go between the arena and the characters, so characters always stand on top of them.
   const Image& scene = msaa ? rt.ms : rt.hdr;
@@ -359,6 +476,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   drawMeshes(cmd, solidBatches, 2, 1);
   drawMeshes(cmd, blendBatches, 2, -1);
   vkCmdEndRendering(cmd);
+  mark(MScene);
   if (msaa) {
     toRead(rt.ms);
     toColor(rt.hdr);
@@ -375,6 +493,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   if (!particles.empty()) { vkCmdBindPipeline(cmd, G, pipes.particle); vkCmdDraw(cmd, 4, uint32_t(particles.size()), 0, 0); }
   vkCmdEndRendering(cmd);
   toRead(rt.hdr);
+  mark(MEffects);
 
   // Bloom.
   Push p;
@@ -401,15 +520,17 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
     vkCmdEndRendering(cmd);
     toRead(rt.bloom[i]);
   }
+  mark(MBloom);
 
   // Tonemap, then the interface on top.
   barrier(cmd, rt.ldr.image, kColor, kUndefined, kColorLayout, {sync::sampled.stage | sync::color.stage | VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT}, sync::color);
   ca = attach(rt.ldr.view, kColorLayout, fresh, store);
-  beginPass(cmd, rt.size, &ca, nullptr);
+  beginPass(cmd, rt.window, &ca, nullptr);
   full(pipes.composite, rt.compositeSet);
   if (!ui.empty()) { vkCmdBindPipeline(cmd, G, pipes.ui); vkCmdDraw(cmd, 4, uint32_t(ui.size()), 0, 0); }
   vkCmdEndRendering(cmd);
   toRead(rt.ldr);
+  mark(MEnd);
   if (!gpu.swapchain) return;
 
   const VkImage out = gpu.swapImages[swapImage];
@@ -433,11 +554,20 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error) {
     if (!createPresentPipeline()) { error = kMemory; return false; }
   }
   const VkExtent2D want = gpu.surface ? gpu.swapExtent : VkExtent2D{width, height};
-  if ((want.width != rt.size.width || want.height != rt.size.height) && !createTargets(want.width, want.height)) { error = kMemory; return false; }
+  // The scene may be smaller than the window; the interface never is.
+  const auto fit = [&](float millions) { return std::min(1.f, std::sqrt(millions * 1e6f / (float(want.width) * float(want.height)))); };
+  const float most = std::max(fit(level().pixels) * kShares[share], fit(.6f));      // below that it only gets ugly
+  const auto part = [&](uint32_t n) { return most > .97f ? n : std::max(16u, uint32_t(float(n) * most / 2 + .5f) * 2); };
+  const VkExtent2D scene{std::min(part(want.width), want.width), std::min(part(want.height), want.height)};
+  if ((want.width != rt.window.width || want.height != rt.window.height || scene.width != rt.size.width || scene.height != rt.size.height) && !createTargets(want, scene)) { error = kMemory; return false; }
 
   Frame& f = frames[frameIndex];
   if (vkWaitForFences(gpu.device, 1, &f.done, VK_TRUE, UINT64_MAX) != VK_SUCCESS) { error = kLost; return false; }
+  gpu.collect();
+  readClock(f);
+  const auto begun = std::chrono::steady_clock::now();
   buildScene(s);
+  buildMs += (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - begun).count() - buildMs) * .1f;
   if (iconsChanged && !uploadIcons()) { error = kMemory; return false; }
   if (!uploadFrame(f)) { error = kMemory; return false; }
   writeFrameSet(f);
@@ -486,7 +616,7 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error) {
 bool Renderer::Impl::screenshot(const std::string& path) {
   if (!drawn) return false;
   vkDeviceWaitIdle(gpu.device);
-  const uint32_t w = rt.size.width, h = rt.size.height;
+  const uint32_t w = rt.window.width, h = rt.window.height;
   Buffer back;
   if (!gpu.createBuffer(VkDeviceSize(w) * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true, back, true)) return false;
   bool ok = gpu.once([&](VkCommandBuffer cmd) {
@@ -526,43 +656,47 @@ ModelId Renderer::loadModel(const std::string& rel, std::string& error) {
   if (const auto it = p->byPath.find(rel); it != p->byPath.end()) return it->second;
   std::unique_ptr<GpuModel> m;
   try {
+    std::shared_ptr<Impl::Loading> l;
     {
-      const std::lock_guard hold(p->fetchedLock);
-      if (auto it = p->fetched.find(rel); it != p->fetched.end()) {
-        m = std::move(it->second.model);
-        error = it->second.error;
-        p->fetched.erase(it);
-        if (!m) return -1;
+      std::unique_lock hold(p->loadLock);
+      if (const auto it = p->loading.find(rel); it != p->loading.end()) {
+        l = it->second;
+        if (l->state == Impl::Loading::Running) p->loaded.wait(hold, [&] { return l->state == Impl::Loading::Done; });
+        p->loading.erase(it);
       }
     }
-    if (!m) {
-      m = std::make_unique<GpuModel>();
-      if (!loadGltf(p->assetPath(rel), p->maxTexture, m->data, error)) return -1;
-    }
-    if (!p->uploadModel(*m)) { p->destroyModel(*m); error = "The model " + rel + " doesn't fit in the graphics card's memory. Close other programs and try again."; return -1; }
+    if (!l || l->state == Impl::Loading::Waiting) l = std::make_shared<Impl::Loading>(), p->readModel(rel, *l);   // nobody has begun: quicker to do it here
+    m = std::move(l->model);
+    if (!m) { error = l->error; return -1; }
+    if (!p->finishModel(*m)) { p->gpu.collect(true); p->destroyModel(*m); error = "The model " + rel + " doesn't fit in the graphics card's memory. Close other programs and try again."; return -1; }
     p->models.reserve(p->models.size() + 1);
     const ModelId id = ModelId(p->models.size());
     p->byPath.emplace(rel, id);
     p->models.push_back(std::move(m));
     return id;
-  } catch (const std::exception&) { if (m) p->destroyModel(*m); error = "The model " + rel + " could not be loaded because memory ran out."; return -1; }
+  } catch (const std::exception&) { if (m) p->gpu.collect(true), p->destroyModel(*m); error = "The model " + rel + " could not be loaded because memory ran out."; return -1; }
 }
-void Renderer::fetch(std::vector<std::string> rels) {
-  if (!p->ready || rels.empty() || fetching()) return;           // whatever is not fetched simply loads when it is needed
-  std::erase_if(rels, [&](const std::string& r) { return p->byPath.count(r) > 0; });
+void Renderer::fetch(const std::vector<std::string>& rels, bool first) {
+  if (!p->ready) return;
+  size_t added = 0;
   try {
-    p->fetchJob = std::async(std::launch::async, [this, rels = std::move(rels), limit = p->maxTexture] {
-      for (const std::string& r : rels) try {
-        Impl::Fetched f;
-        f.model = std::make_unique<GpuModel>();
-        if (!loadGltf(p->assetPath(r), limit, f.model->data, f.error)) f.model.reset();
-        const std::lock_guard hold(p->fetchedLock);
-        p->fetched.insert_or_assign(r, std::move(f));
-      } catch (const std::exception&) {}
-    });
+    const std::lock_guard hold(p->loadLock);
+    long order = first ? -(p->orders += long(rels.size())) - 1 : p->orders;
+    for (const std::string& r : rels) {
+      if (p->byPath.count(r)) continue;
+      auto& l = p->loading[r];
+      if (!l) l = std::make_shared<Impl::Loading>(), l->order = order++, ++added;
+      else if (first) l->order = order++;
+    }
+    if (!first) p->orders = order;
   } catch (const std::exception&) {}
+  for (size_t i = 0; i < added; ++i) try { p->workers.post([impl = p.get()] { impl->readNext(); }); } catch (const std::exception&) {}
 }
-bool Renderer::fetching() const { return p->fetchJob.valid() && p->fetchJob.wait_for(std::chrono::seconds(0)) != std::future_status::ready; }
+bool Renderer::fetched(const std::string& rel) const {
+  const std::lock_guard hold(p->loadLock);
+  const auto it = p->loading.find(rel);
+  return it == p->loading.end() || it->second->state == Impl::Loading::Done;
+}
 bool Renderer::loadCover(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
   try { return p->loadCover(rel, error); } catch (const std::exception&) { error = "The picture " + rel + " could not be loaded because memory ran out."; return false; }
@@ -609,6 +743,27 @@ bool Renderer::screenshot(const std::string& path) {
   try { return p->screenshot(path); } catch (const std::exception&) { return false; }
 }
 glm::vec2 Renderer::textSize(const std::string& s, float size, int face, float tracking) { return Impl::measure(s, size, face, tracking); }
+void Renderer::setQuality(Quality q) { if (p->ready) p->setQuality(q); }
+Quality Renderer::quality() const { return p->quality; }
+Quality Renderer::suggested() const {
+  const auto& g = p->gpu;
+  if (g.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) return g.localMemory > (VkDeviceSize(11) << 29) ? Quality::High : Quality::Medium;   // 5.5 GB
+  return g.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? Quality::Medium : Quality::Low;
+}
+std::string Renderer::report() const {
+  char line[256];
+  const auto& r = p->rt;
+  std::snprintf(line, sizeof line, "%u x %u of %u x %u, %s\n", r.size.width, r.size.height, r.window.width, r.window.height, p->level().name);
+  std::string all = line;
+  if (p->gpuMs > 0) {
+    const float* m = p->marks;
+    std::snprintf(line, sizeof line, "graphics card %.1f ms: shadows %.1f, depth %.1f, creases %.1f, air %.1f, scene %.1f, effects %.1f, bloom %.1f, finish %.1f\n",
+      double(p->gpuMs), double(m[MShadow]), double(m[MDepth]), double(m[MOcclusion]), double(m[MAir]), double(m[MScene]), double(m[MEffects]), double(m[MBloom]), double(m[MEnd]));
+    all += line;
+  }
+  std::snprintf(line, sizeof line, "%.2f million triangles in %u draws, put together in %.1f ms, textures %.0f MB, shapes %.0f MB", double(p->triangles) * 1e-6, p->drawn_, double(p->buildMs), double(p->textureBytes.load()) / 1048576.0, double(p->geometryBytes.load()) / 1048576.0);
+  return all + line;
+}
 std::string Renderer::deviceName() const { return p->gpu.physical ? p->gpu.props.deviceName : ""; }
 int Renderer::validationErrors() const { return p->gpu.errors; }
 }  // namespace vor

@@ -82,7 +82,7 @@ VkPipeline build(Gpu& gpu, const Desc& d) {
   ci.stageCount = fs ? 2 : 1; ci.pStages = stages; ci.pVertexInputState = &vi; ci.pInputAssemblyState = &ia; ci.pViewportState = &vp; ci.pRasterizationState = &rs;
   ci.pMultisampleState = &ms; ci.pDepthStencilState = &ds; ci.pColorBlendState = &cb; ci.pDynamicState = &dy; ci.layout = d.layout;
   VkPipeline p = VK_NULL_HANDLE;
-  if (!vs || (d.fs.words && !fs) || vkCreateGraphicsPipelines(gpu.device, VK_NULL_HANDLE, 1, &ci, nullptr, &p) != VK_SUCCESS) p = VK_NULL_HANDLE;
+  if (!vs || (d.fs.words && !fs) || vkCreateGraphicsPipelines(gpu.device, gpu.pipelines, 1, &ci, nullptr, &p) != VK_SUCCESS) p = VK_NULL_HANDLE;
   if (vs) vkDestroyShaderModule(gpu.device, vs, nullptr);
   if (fs) vkDestroyShaderModule(gpu.device, fs, nullptr);
   return p;
@@ -163,10 +163,13 @@ bool Renderer::Impl::createPresentPipeline() {  // depends on the window's forma
   return (pipes.present = build(gpu, d)) != VK_NULL_HANDLE;
 }
 
-void Renderer::Impl::destroyPipelines() {
+void Renderer::Impl::destroyPipelinesOnly() {
   for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.blend, pipes.glass}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
   for (VkPipeline p : {pipes.sky, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.ui, pipes.prefilter, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
   pipes = {};
+}
+void Renderer::Impl::destroyPipelines() {
+  destroyPipelinesOnly();
   for (VkPipelineLayout l : {meshLayout, postLayout}) vkDestroyPipelineLayout(gpu.device, l, nullptr);
   for (VkDescriptorSetLayout l : {frameLayout, materialLayout, postSetLayout}) vkDestroyDescriptorSetLayout(gpu.device, l, nullptr);
 }

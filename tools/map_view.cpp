@@ -1,4 +1,6 @@
 // Pictures of the arena without starting the game: map_view <asset dir> <out dir> [WIDTHxHEIGHT] NAME,X,Z[,DISTANCE[,PITCH[,YAW]]] ...
+// Environment: QUALITY=low|medium|high; BENCH=n draws every picture n more times with the camera on the move, tells how long the parts took and
+// saves the last one as NAME_moved; ADAPTIVE lets the resolution fall meanwhile; VALIDATE checks the use of Vulkan.
 // The camera looks at X,Z as in the game; two fighters stand there. A name that starts with "free" shows no fighters and no fog of war.
 #include <algorithm>
 #include <chrono>
@@ -23,6 +25,9 @@ int main(int argc, char** argv) {
   if (!loadArena(assets + "/arena/" + (file ? file : "knellwater") + ".json", a, error)) { std::printf("%s\n", error.c_str()); return 1; }
   RendererConfig c;
   c.width = 1600; c.height = 900; c.assetDir = assets; c.shadowSize = 4096;
+  if (const char* q = std::getenv("QUALITY")) c.quality = std::string(q) == "low" ? Quality::Low : std::string(q) == "medium" ? Quality::Medium : Quality::High;
+  const int bench = std::getenv("BENCH") ? std::atoi(std::getenv("BENCH")) : 0;
+  c.validation = std::getenv("VALIDATE") != nullptr; c.adaptive = std::getenv("ADAPTIVE") != nullptr;
   int first = 3;
   if (std::sscanf(argv[3], "%dx%d", &c.width, &c.height) == 2) ++first;
   Renderer r;
@@ -35,7 +40,7 @@ int main(int argc, char** argv) {
     const auto [it, fresh] = loaded.try_emplace(p.model, -1);
     if (fresh && (it->second = r.loadModel(p.model, error)) < 0) std::printf("%s\n", error.c_str());
     Instance i;
-    i.model = it->second; i.castShadow = p.shadow; i.seeThrough = p.thin;
+    i.model = it->second; i.castShadow = p.shadow; i.seeThrough = p.thin; i.still = true;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), p.pos), p.yaw, glm::vec3(0, 1, 0)), p.scale);
     base.instances.push_back(i);
   }
@@ -67,6 +72,15 @@ int main(int argc, char** argv) {
     }
     if (!r.draw(s, error) || !r.screenshot(out + "/" + name + ".png")) { std::printf("%s: %s\n", name, error.c_str()); return 1; }
     std::printf("%s.png (%.1f s)\n", name, since());
+    const double begun = since();
+    for (int i = 1; i <= bench; ++i) {
+      s.time += 1 / 60.f;
+      const glm::vec3 step(5 / 60.f, 0, 0);
+      s.camera.target += step; s.camera.eye += step; s.vision.eye += glm::vec2(step.x, 0);
+      if (s.instances.size() > base.instances.size()) s.instances.back().transform[3] += glm::vec4(step, 0);
+      if (!r.draw(s, error)) { std::printf("%s\n", error.c_str()); return 1; }
+    }
+    if (bench) std::printf("%.1f ms per picture\n%s\n", (since() - begun) * 1000 / bench, r.report().c_str()), r.screenshot(out + "/" + name + "_moved.png");
   }
   return r.validationErrors() ? 1 : 0;
 }

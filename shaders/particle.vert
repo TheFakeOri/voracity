@@ -33,7 +33,7 @@ void main() {
   }
   vQ = q;
   float rim;
-  vColor = vec4(p.color.rgb, p.color.a * (1.0 - 0.75 * hiddenFromPlayer(p.posSize.xyz, 1.0, rim)));   // fires and embers glow faintly through the fog of war
+  vColor = vec4(p.color.rgb, p.color.a * (1.0 - 0.75 * hiddenFromPlayer(p.posSize.xyz, 1.0, F.sight.xy, rim)));   // fires and embers glow faintly through the fog of war
   vZ = -(F.view * vec4(w, 1.0)).z;
   vSoft = max(p.posSize.w * 0.6, 0.04);
   vUv = p.uv;
