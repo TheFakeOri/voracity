@@ -29,7 +29,8 @@ void Game::newMatch() {
     v.appear = 0;
     if (const Kit* k = kit(i)) { v.actor.reset(k, v.facing); v.actor.begin(k->enter, v.facing); }
   }
-  props_.clear(); shots_.clear(); action_ = 0;
+  props_.clear(); shots_.clear(); noises_.clear(); action_ = 0;
+  hears_ = hearing_ = 0; echo_ = 1e3f;
   shotsBefore_.clear(); ghosts_.clear();
   effects_.reset(content_.arena);
   camera_.setBounds(content_.arena.half);
@@ -143,6 +144,7 @@ void Game::handle(const Event& e) {
   const CharacterDef& def = world_->def(fighters[size_t(e.fighter)].def);
   FxStyle style = eventStyle(e);
   const bool shown = e.fighter == kPlayer || inView(e.pos);   // what happens in the fog of war stays there
+  if (e.kind == EventKind::EffectFired || e.kind == EventKind::DashStart || e.kind == EventKind::Death) noise(e.fighter, e.pos, e.kind == EventKind::DashStart ? .8f : 1.f);
   switch (e.kind) {
     case EventKind::CastStart: {
       const AbilityDef& a = world_->ability(fighters[size_t(e.fighter)], e.slot);
@@ -182,6 +184,7 @@ void Game::handle(const Event& e) {
       const float heavy = saturate(e.amount / 24.f);
       if (shown) effects_.hit(e.pos, e.dir, style, heavy);
       t.flash = 1; t.jolt = e.dir * (.1f + .16f * heavy); t.health.hold = .45f;
+      noise(e.other, e.pos, .7f + .5f * heavy);
       t.stop = .045f + .05f * heavy; v.stop = .03f + .04f * heavy;
       if (fighters[size_t(e.other)].castSlot < 0) {
         t.hitAnim = .28f; ++t.hitKey;
@@ -193,7 +196,7 @@ void Game::handle(const Event& e) {
       if (e.other == kPlayer) { hurt_ = std::min(1.f, hurt_ + .35f + .5f * heavy); camera_.shake(.18f); }
       break;
     }
-    case EventKind::WallHit: if (inView(e.pos)) effects_.wallHit(e.pos, e.dir, style); break;
+    case EventKind::WallHit: noise(-1, e.pos, .6f); if (inView(e.pos)) effects_.wallHit(e.pos, e.dir, style); break;
     case EventKind::DashStart:
       v.dashDir = e.dir; v.dashStyle = style; v.streak = 0;
       if (shown) effects_.dashStart(e.pos, e.dir, style);
@@ -251,7 +254,7 @@ void Game::animate(size_t index, float dt) {
     v.anim.play(clips.run, PoseRun, d, true);
     rate = d > 0 ? std::clamp(glm::length(f.vel) * d / clips.runStride, .5f, 2.2f) : 1.f;
     v.step += glm::length(f.vel) * dt;
-    if (v.step > clips.runStride * .5f) { v.step = 0; if (v.seen > .5f) effects_.footstep(v.pos, f.vel); }
+    if (v.step > clips.runStride * .5f) { v.step = 0; noise(f.id, v.pos, .55f); if (v.seen > .5f) effects_.footstep(v.pos, f.vel); }
   } else {
     v.anim.play(clips.idle, PoseIdle, duration(clips.idle), true);
   }
@@ -271,7 +274,7 @@ void Game::animateActor(size_t index, float dt) {
   const float speed = glm::length(f.vel), stride = k.stances.front().stride[0];
   if (speed > .4f && f.act != Act::Dead) {
     v.step += speed * dt;
-    if (v.step > stride * .5f) { v.step = 0; if (v.seen > .5f) effects_.footstep(v.pos, f.vel); }
+    if (v.step > stride * .5f) { v.step = 0; noise(f.id, v.pos, .55f); if (v.seen > .5f) effects_.footstep(v.pos, f.vel); }
   }
   cues_.clear();
   v.actor.update({f.act == Act::Dead ? glm::vec2(0) : f.vel, aimOf(index), k.watch || v.engaged > 0 || f.brain == Brain::Bot}, f.weapon, v.stop > 0 ? dt * .05f : dt, cues_);
@@ -312,6 +315,11 @@ void Game::perform(size_t index, const Actor::Cue& c) {
     }
     case Actor::Cue::Glow: if (v.seen > .5f) effects_.aura(v.pos, c.move->glow); break;
     case Actor::Cue::Prompt: props_.prompt(k, c.move->prompts[size_t(c.index)], f.id); break;
+    case Actor::Cue::Hear:
+      if (index != size_t(kPlayer)) break;
+      hears_ = hears_ > 0 ? 0 : c.move->hears;
+      echo_ = 0;
+      break;
     case Actor::Cue::SwapWeapon: world_->setWeapon(f.id, c.index); break;
     case Actor::Cue::Become: {
       const float facing = v.actor.facing();
@@ -319,6 +327,7 @@ void Game::perform(size_t index, const Actor::Cue& c) {
       const Kit* now = kit(index);
       v.actor.reset(now, facing);
       if (now) v.actor.begin(now->arrive, facing);
+      if (index == size_t(kPlayer)) hears_ = 0;
       v.facing = v.facingBefore = facing;
       if (index == size_t(kPlayer)) action_ = 0;
       break;
@@ -367,6 +376,13 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     }
   }
   props_.update(dt, *world_, effects_);
+  shine(dt);
+  hears_ = fighters[kPlayer].act == Act::Dead ? 0 : std::max(0.f, hears_ - dt);
+  hearing_ = approach(hearing_, hears_ > 0 ? 1.f : 0.f, dt / .45f);
+  echo_ += dt;
+  if (hears_ > 0 && echo_ > 3.2f) echo_ = 0;
+  for (Noise& n : noises_) n.age += dt;
+  std::erase_if(noises_, [](const Noise& n) { return n.age >= n.life; });
   shots_.clear();
   for (const Projectile& p : world_->projectiles()) {
     glm::vec2 before = p.pos - p.vel * World::kStep;
@@ -392,6 +408,33 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (views_[i].seen > .5f && fighters[i].act != Act::Dead && fighters[kPlayer].act != Act::Dead) lean = (views_[i].pos - views_[kPlayer].pos) * .2f;
   camera_.update(dt, views_[kPlayer].pos, lean, pointerNdc);
   hud_.update(dt, *world_, kPlayer);
+}
+
+void Game::noise(int fighter, glm::vec2 pos, float loud) {
+  if (fighter == kPlayer) return;
+  if (noises_.size() >= 24) noises_.erase(noises_.begin());
+  const float lit = fighter >= 0 ? views_[size_t(fighter)].lit : 0.f;
+  noises_.push_back({pos, loud * (1 + lit * .12f), 0, .9f + .5f * loud, std::fmod(time_ * 7.31f, 40.f), lit >= 1});
+}
+void Game::shine(float dt) {
+  const auto& fighters = world_->fighters();
+  for (size_t j = 0; j < fighters.size(); ++j) {
+    const Fighter& t = fighters[j];
+    FighterView& v = views_[j];
+    bool on = false;
+    for (size_t i = 0; i < fighters.size() && !on; ++i) {
+      const Kit* k = kit(i);
+      if (!k || fighters[i].team == t.team || fighters[i].act == Act::Dead || !views_[i].actor.lit()) continue;
+      const glm::vec2 to = v.pos - views_[i].pos;
+      const float gap = glm::length(to), widen = std::asin(std::min(1.f, world_->def(t.def).radius / std::max(gap, .01f)));
+      on = gap < k->beamLength && std::abs(wrapAngle(angleOf(to) - views_[i].actor.looking())) < k->beamAngle + widen && world_->clearSight(views_[i].pos, v.pos);
+    }
+    const float before = v.lit;
+    v.lit = t.act == Act::Dead ? 0 : std::clamp(v.lit + (on ? dt : -dt * .5f), 0.f, 7.f);
+    if (before < 7 && v.lit >= 7 && v.seen > .5f) effects_.aura(v.pos, {2.6f, 1.9f, .9f});
+    v.breath -= dt;
+    if (v.breath <= 0 && t.act != Act::Dead) { v.breath = 1.1f; noise(t.id, v.pos, .4f); }
+  }
 }
 
 Instance Game::fighterInstance(size_t index) const {
@@ -489,7 +532,8 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
     if (f.act == Act::Dead) body.dissolve = saturate((v.dead - fall) / kDissolve);
     else body.dissolve = 1 - v.appear;
     if (v.seen < 1) { body.tint.a = v.seen; body.castShadow = false; }
-    if (v.seen <= 0) continue;
+    if (int(i) != kPlayer && hearing_ > 0) { body.tint.a *= 1 - hearing_; body.castShadow = false; }
+    if (v.seen <= 0 || body.tint.a <= 0) continue;
     if (body.dissolve < 1) {
       scene.instances.push_back(body);
       v.actor.holding(scene.instances, int(scene.instances.size()) - 1);
@@ -506,6 +550,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
       if (reach > 1.5f) scene.decals.push_back({DecalShape::Line, v.pos + dir * 1.2f, angleOf(dir), {reach - 1.2f, .05f}, glm::vec4(team, .3f), 1});
       scene.decals.push_back({DecalShape::Ring, aim_, 0, {.2f, .035f}, glm::vec4(.9f, .95f, 1.f, .5f), 1});
     }
+    if (v.lit > .05f) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.95f, .07f}, glm::vec4(2.6f, 1.9f, .9f, std::min(1.f, v.lit) * v.seen), v.lit / 7});
     telegraphs(scene, f, v);
     if (v.actor.lit()) {                  // a hand light: a soft beam on the ground and a few soft lights along it
       const Kit& k = *kit(i);
@@ -520,15 +565,21 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
     i.dissolve = .45f + .55f * g.age / kGhostLife;
     scene.instances.push_back(i);
   }
-  props_.emit(scene, *world_, kPlayer, fog_ < .5f);
-  scene.instances.insert(scene.instances.end(), shots_.begin(), shots_.end());
+  props_.emit(scene, *world_, kPlayer, fog_ < .5f, hearing_ > .5f);
+  if (hearing_ < .5f) scene.instances.insert(scene.instances.end(), shots_.begin(), shots_.end());
+  scene.hearing.strength = hearing_;
+  scene.hearing.pulse = echo_;
+  if (hearing_ > 0) for (const Noise& n : noises_) {   // light clings to what it touched: gold; everything else is cold and faint
+    const float left = 1 - n.age / n.life, k = saturate(n.age * 14) * left * left;
+    scene.hearing.sounds.push_back({ground(n.pos, .9f), (n.gold ? 1.5f : 1.f) * n.loud * (1 + .5f * n.age), (n.gold ? glm::vec3(1.f, .80f, .46f) : glm::vec3(.42f, .55f, .66f) * .75f) * k, n.seed});
+  }
   effects_.emit(scene);
   if (!showHud) return;
   std::vector<glm::vec2> placed;
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
     glm::vec2 at;
-    if (f.act == Act::Dead || views_[i].seen < .5f || !camera_.project(ground(views_[i].pos, content_.looks[size_t(f.def)].height + .6f), screen, at)) continue;
+    if (f.act == Act::Dead || views_[i].seen < .5f || (int(i) != kPlayer && hearing_ > .3f) || !camera_.project(ground(views_[i].pos, content_.looks[size_t(f.def)].height + .6f), screen, at)) continue;
     const glm::vec2 room = Hud::barRoom(screen);          // bars of fighters standing together stack instead of covering each other
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec2 other : placed) if (std::abs(at.x - other.x) < room.x && std::abs(at.y - other.y) < room.y) at.y = other.y - room.y;

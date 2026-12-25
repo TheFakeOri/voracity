@@ -139,7 +139,7 @@ private:
     if (t.model >= 0 && t.node >= 0) to.push_back(t);
   }
   Move move(const Node& n) {
-    n.object().known({"name", "clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "lob", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "becomes", "becomesAt", "drop", "hop", "hopFrom", "hopTo", "prompt"});
+    n.object().known({"name", "clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "lob", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "becomes", "becomesAt", "drop", "hop", "hopFrom", "hopTo", "prompt", "hears", "hearsAt"});
     Move m;
     n.get("name", m.name);
     if (ClipRef c = clip(n, "clip")) m.clips.push_back(c);
@@ -169,6 +169,7 @@ private:
     n.get("shotScale", m.shotScale, .01f, 100); n.get("shotSpin", m.shotSpin, -100, 100);
     if (n.has("glow")) m.glow = n.at("glow").vec3(0, 100);
     n.get("glowAt", m.glowAt, 0, 60);
+    n.get("hears", m.hears, 0, 600); n.get("hearsAt", m.hearsAt, 0, 60);
     n.get("becomes", m.becomes); n.get("becomesAt", m.becomesAt, 0, 60);
     n.get("drop", m.drop, 0, 50); n.get("hop", m.hop, 0, 10); n.get("hopFrom", m.hopFrom, 0, 60); m.hopTo = m.length; n.get("hopTo", m.hopTo, 0, 60);
     jsonio::each(n, "prompt", [&](const Node& p) {

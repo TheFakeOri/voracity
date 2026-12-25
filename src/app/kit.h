@@ -44,6 +44,7 @@ struct Move {
   std::vector<int> shown; float shownFrom = 0;                  // meshes that are hidden otherwise
   ModelId shot = -1; float shotScale = 1, shotSpin = 0;         // replaces the glowing ball of a projectile
   glm::vec3 glow{0}; float glowAt = -1;
+  float hears = 0, hearsAt = 0;                                 // sees by ear for this many seconds, or until it does this again
   std::string becomes; float becomesAt = 0;                     // turns into this character
   float drop = 0;                                               // starts this many metres up
   float hop = 0, hopFrom = 0, hopTo = 0;                        // is this high in the middle of a jump

@@ -12,7 +12,7 @@ public:
   void lob(const Kit&, const Lob&, int owner, glm::vec3 from, glm::vec3 to);
   void prompt(const Kit&, const Prompt&, int owner);
   void update(float dt, const World&, Effects&);
-  void emit(FrameScene&, const World&, int viewer, bool seeAll) const;
+  void emit(FrameScene&, const World&, int viewer, bool seeAll, bool quiet = false) const;   // quiet: only what stands still
 private:
   struct Prop { const Kit* kit; int kind, owner; glm::vec3 pos; float yaw; size_t step = 0; float time = 0, age = 0, gone = -1; uint32_t looted = 0; const PropKind& def() const { return kit->props[size_t(kind)]; } };
   struct Flight { const Kit* kit; Lob lob; int owner; glm::vec3 from, to; float age = 0; };

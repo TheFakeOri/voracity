@@ -4,7 +4,7 @@
 #include "gpu.h"
 #include "renderer.h"
 namespace vor {
-constexpr uint32_t kMaxLights = 32, kMaxOccluders = 32, kBloomLevels = 6;
+constexpr uint32_t kMaxLights = 32, kMaxOccluders = 32, kMaxSounds = 24, kBloomLevels = 6;
 constexpr VkFormat kHdr = VK_FORMAT_R16G16B16A16_SFLOAT, kLdr = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT, kAo = VK_FORMAT_R8_UNORM;
 
 // These mirror shaders/common.glsl and the storage blocks in the effect shaders.
@@ -15,6 +15,8 @@ struct FrameData {
   GpuLight lights[kMaxLights];
   glm::vec4 sky, stage, vision;
   struct { glm::vec4 shape, more; } occluders[kMaxOccluders];
+  glm::vec4 hearing;
+  GpuLight sounds[kMaxSounds];
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch; };

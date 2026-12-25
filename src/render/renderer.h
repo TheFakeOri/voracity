@@ -50,11 +50,15 @@ struct Environment {
 // An upright pillar or box that throws shadows from point lights and, if it blocks sight, hides ground in the fog of war.
 struct Occluder { glm::vec2 center{0}, half{.5f}; float angle = 0, height = 2; bool circle = true, sight = false; };
 struct Vision { glm::vec2 eye{0}; float strength = 0; };  // fog of war seen from `eye`; strength 0 = off
+// Seeing by ear: the picture goes dark except for faint outlines of what stands around, and a rough smudge where each sound was made.
+struct Sound { glm::vec3 pos{0}; float size = 1; glm::vec3 color{1}; float seed = 0; };
+struct Hearing { float strength = 0, pulse = 1e3f; std::vector<Sound> sounds; };   // pulse: seconds since an echo went out from the vision's eye
 struct FrameScene {
   Camera camera; Environment env; float time = 0;
   std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;
   std::vector<Decal> decals; std::vector<Trail> trails; std::vector<UiRect> rects; std::vector<UiText> texts;
   std::vector<Occluder> occluders; Vision vision;  // the first 32 occluders count
+  Hearing hearing;                                 // the first 24 sounds count
 };
 struct RendererConfig { GLFWwindow* window = nullptr; int width = 1600, height = 900; // window null = offscreen
   bool vsync = true, validation = false; int msaa = 4; int shadowSize = 2048; std::string assetDir; };

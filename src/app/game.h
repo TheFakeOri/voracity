@@ -44,7 +44,10 @@ private:
     Actor actor;                              // in charge of the body when the character has a kit
     float engaged = 0;                        // seconds it still watches its aim
     glm::vec2 target{0};                      // where its last ability was aimed
+    float lit = 0;                            // seconds a hand light has been on it, up to 7; only for show
+    float breath = 0;                         // until it can be heard again while it stands still
   };
+  struct Noise { glm::vec2 pos; float loud, age, life, seed; bool gold; };
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
   const Move* moveOf(size_t index, int slot) const;   // null without a kit
@@ -57,6 +60,8 @@ private:
   const Kit* kit(size_t index) const { return content_.kits[size_t(world_->fighters()[index].def)].get(); }
   float aimOf(size_t index) const;
   void addGhost(size_t index);
+  void noise(int fighter, glm::vec2 pos, float loud);   // something the player's hearing could pick up
+  void shine(float dt);                       // hand lights on the fighters they reach
   Instance fighterInstance(size_t index) const;
   void telegraphs(FrameScene&, const Fighter&, const FighterView&) const;
   float clearDistance(glm::vec2 from, glm::vec2 dir, float range, float radius) const;
@@ -71,6 +76,7 @@ private:
   std::vector<Instance> shots_;               // projectiles with a model
   std::vector<Actor::Cue> cues_;
   std::vector<Ghost> ghosts_;
+  std::vector<Noise> noises_;
   Effects effects_;
   Props props_;
   ViewCamera camera_;
@@ -82,6 +88,7 @@ private:
   uint32_t seed_;
   int matches_ = 0;
   uint64_t steps_ = 0;
+  float hears_ = 0, hearing_ = 0, echo_ = 1e3f;   // seconds left of seeing by ear, how far it has faded in, time since the last echo
   float fog_ = 1;                             // fog of war lifts between rounds
   float alpha_ = 1, time_ = 0, hurt_ = 0;
   glm::vec2 aim_{0, 1};

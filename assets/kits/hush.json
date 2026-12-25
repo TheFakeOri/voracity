@@ -16,7 +16,7 @@
   },
   "actions": [
     { "name": "Turn back into Hask", "clip": "recede", "becomes": "hask", "becomesAt": 0.95 },
-    { "name": "Listen", "clip": "listen_ping", "glowAt": 0.18, "glow": [0.4, 0.8, 1.6] },
+    { "name": "Listen", "clip": "listen_ping", "hears": 12, "hearsAt": 0.18 },
     { "name": "Howl", "clip": "howl", "glowAt": 0.62, "glow": [0.4, 0.8, 1.6] }
   ]
 }

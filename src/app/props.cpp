@@ -5,6 +5,7 @@ namespace vor {
 namespace {
 constexpr float kGone = .55f, kGrow = .22f, kCloudLife = 6.f;
 constexpr size_t kMaxProps = 96;
+bool hunts(const PropKind& def) { return std::any_of(def.steps.begin(), def.steps.end(), [](const PropStep& s) { return s.speed > 0; }); }
 glm::vec3 arc(glm::vec3 a, glm::vec3 b, float t) { return glm::mix(a, b, t) + glm::vec3(0, 4 * t * (1 - t) * (.5f + .16f * glm::distance(a, b)), 0); }
 }
 
@@ -58,8 +59,7 @@ void Props::update(float dt, const World& world, Effects& effects) {
     const glm::vec2 to = prey ? prey->pos - at : glm::vec2(0);
     const float gap = prey ? glm::length(to) - world.def(prey->def).radius : 1e9f;
     if (gap < s.until) { next(p); continue; }
-    const bool hunts = std::any_of(def.steps.begin(), def.steps.end(), [](const PropStep& o) { return o.speed > 0; });
-    if (prey && hunts && p.step > 0 && p.step + 1 < def.steps.size()) p.yaw = lerpAngle(p.yaw, angleOf(safeDir(to, dirOf(p.yaw))), damp(s.speed > 0 ? 6.f : 3.f, dt));
+    if (prey && hunts(def) && p.step > 0 && p.step + 1 < def.steps.size()) p.yaw = lerpAngle(p.yaw, angleOf(safeDir(to, dirOf(p.yaw))), damp(s.speed > 0 ? 6.f : 3.f, dt));
     if (s.speed > 0) {
       const glm::vec2 stepTo = at + safeDir(to, dirOf(p.yaw)) * s.speed * dt;
       if (gap - def.radius < .35f || world.blocked(at, stepTo, std::min(def.radius, .6f))) { next(p); continue; }
@@ -85,12 +85,12 @@ void Props::update(float dt, const World& world, Effects& effects) {
   std::erase_if(props_, [](const Prop& p) { return p.gone >= kGone; });
 }
 
-void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll) const {
+void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll, bool quiet) const {
   const Fighter& eye = world.fighters()[size_t(viewer)];
   const auto shown = [&](int owner, glm::vec3 pos) { return seeAll || owner == viewer || world.clearSight(eye.pos, {pos.x, pos.z}); };
   for (const Prop& p : props_) {
-    if (!shown(p.owner, p.pos)) continue;
     const PropKind& def = p.def();
+    if (!shown(p.owner, p.pos) || (quiet && hunts(def))) continue;
     Instance i;
     i.model = def.model;
     const float bob = def.spin != 0 ? .06f * std::sin(p.age * 2.4f) : 0;
@@ -124,6 +124,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll)
     }
     scene.instances.push_back(i);
   }
+  if (quiet) return;
   for (const Flight& f : lobs_) {
     const float t = saturate(f.age / f.lob.flight);
     const glm::vec3 pos = arc(f.from, f.to, t);

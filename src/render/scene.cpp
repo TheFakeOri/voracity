@@ -261,6 +261,10 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
     fd.occluders[i] = {{o.center, o.half.x, o.circle ? -1.f : o.half.y}, {facing(o.angle), o.height, o.sight ? 1.f : 0.f}};
   }
 
+  const size_t sounds = std::min<size_t>(s.hearing.sounds.size(), kMaxSounds);
+  fd.hearing = {glm::clamp(s.hearing.strength, 0.f, 1.f), float(sounds), s.hearing.pulse, 0};
+  for (size_t i = 0; i < sounds; ++i) { const Sound& o = s.hearing.sounds[i]; fd.sounds[i] = {glm::vec4(o.pos, o.size), glm::vec4(o.color, o.seed)}; }
+
   for (size_t i = 0; i < s.instances.size(); ++i) {
     const Instance& in = s.instances[i];
     glm::mat4 at = in.transform;

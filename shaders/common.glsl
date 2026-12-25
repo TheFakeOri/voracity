@@ -2,6 +2,7 @@
 #define PI 3.14159265359
 #define MAX_LIGHTS 32
 #define MAX_OCCLUDERS 32
+#define MAX_SOUNDS 24
 #define SHAPE_DISC 0u
 #define SHAPE_RING 1u
 #define SHAPE_CONE 2u
@@ -30,6 +31,8 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 stage;          // xy half size of the play area, z occluder count, w unused
   vec4 vision;         // xy eye on the ground, z fog of war strength, w unused
   Occluder occluders[MAX_OCCLUDERS];
+  vec4 hearing;        // x strength of the hearing view, y sound count, z seconds since the last echo, w unused
+  Light sounds[MAX_SOUNDS];   // posRadius: where and how big; color.w: seed of the shape
 } F;
 
 struct InstanceRec {
