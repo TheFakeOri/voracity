@@ -76,12 +76,13 @@ Effect readEffect(const Node& n, float castTime) {
   n.get("hear", e.hear, 0, 600);
   if (n.has("light")) e.light = int(n.at("light").number(0, 99));
   each(n, "apply", [&](const Node& a) {
-    a.object().known({"what", "stacks", "time", "power", "self"});
+    a.object().known({"what", "stacks", "time", "power", "chance", "self"});
     Apply one;
     one.what = a.at("what").string();
     if (a.has("stacks")) one.stacks = int(a.at("stacks").number(1, 99));
     a.get("time", one.time, .05f, 600);
     a.get("power", one.power, .001f, 10000);
+    a.get("chance", one.chance, .001f, 1);
     a.get("self", one.self);
     e.apply.push_back(std::move(one));
   });

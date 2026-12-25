@@ -54,7 +54,10 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   e.fighter = by, e.other = f.id, e.amount = float(now), e.fx = k.id;
 }
 
-void World::Ops::inflict(Fighter& f, const Apply& a, int by, int slot) { inflict(f, a.index, a.stacks, a.time, a.power, by, slot); }
+void World::Ops::inflict(Fighter& f, const Apply& a, int by, int slot) {
+  if (a.chance < 1 && random() >= a.chance) return;
+  inflict(f, a.index, a.stacks, a.time, a.power, by, slot);
+}
 
 // One step of everything that is on a fighter.
 void World::Ops::wear(Fighter& f) {

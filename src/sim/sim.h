@@ -25,7 +25,7 @@ struct LastingDef { std::string id, name, icon;
   bool stun = false, blind = false; };
 // Those that every character file can use. Their numbers are 1, so `power` is the slow, the damage per second and so on.
 enum Shared { Stun = 0, Slow, Blind, Bleed, Lit, Haste, Boost, SharedCount };
-struct Apply { std::string what; int index = -1; int stacks = 1; float time = 0, power = 1; bool self = false; };   // time 0 = as long as its definition says; self: for the caster instead of whoever is hit
+struct Apply { std::string what; int index = -1; int stacks = 1; float time = 0, power = 1, chance = 1; bool self = false; };   // time 0 = as long as its definition says; self: for the caster instead of whoever is hit
 struct CharacterDef;
 std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>&);    // all of them: the common ones, then those of each character. Status::kind and Apply::index are places in this list
 struct Status { int kind = 0, stacks = 1; float left = 0, lasts = 0, power = 1; int by = 0, slot = -1; float next = 0; };   // lasts: what `left` started from; next: seconds until it hurts again

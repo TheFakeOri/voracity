@@ -989,14 +989,18 @@ struct Curse : Rig {
     return c;
   }
   Curse(std::vector<Apply> apply, std::vector<LastingDef> own = {}) : Rig(flat(), with(std::move(apply), std::move(own)), {0, 0}, Brain::Dummy, {1.8f, 0}) {}
-  void blow() { while (me().castSlot >= 0 || me().cooldown[Attack] > 0) step(); tap(Attack); for (int i = 0; i < 20 && !count(w, EventKind::Hit, 0); ++i) step(); }
+  void blow() { while (me().castSlot >= 0 || me().cooldown[Attack] > 0) step(); tap(Attack); for (int i = 0; i < 20 && !struck(); ++i) step(); }
+  bool struck() const { return std::any_of(w.events().begin(), w.events().end(), [](const Event& e) { return e.kind == EventKind::Hit && e.fx != "bleed"; }); }
 };
 TEST(lasting, stacks_add_up_and_end_together) {
   Curse r({{"bleed", -1, 1, 4, 2}});
   int told = 0;
   for (int n = 1; n <= 8; ++n) {
     r.blow();
-    for (const Event& e : r.w.events()) if (e.kind == EventKind::Afflicted) CHECK(e.fx == "bleed" && e.other == 1 && e.fighter == 0 && e.amount == float(n)), ++told;
+    for (const Event& e : r.w.events()) if (e.kind == EventKind::Afflicted) {
+      ++told;
+      CHECK(e.fx == "bleed" && e.other == 1 && e.fighter == 0 && e.amount == float(n));
+    }
     CHECK(r.w.stacks(r.foe(), Bleed) == std::min(n, 6));
     CHECK(r.foe().lasting.size() == 1);
     if (!r.foe().lasting.empty()) NEAR(r.foe().lasting[0].left, 4, .02);         // renewed by every blow
@@ -1031,7 +1035,7 @@ TEST(lasting, characters_bring_their_own) {
   rot.id = "rot", rot.most = 3, rot.time = 2, rot.slow = .1f, rot.frail = .5f;
   LastingDef zeal;
   zeal.id = "zeal", zeal.most = 4, zeal.good = true, zeal.haste = .1f, zeal.boost = .25f;
-  Curse r({{"rot", -1, 2}, {"zeal", -1, 1, 0, 1, true}}, {rot, zeal});
+  Curse r({{"rot", -1, 2}, {"zeal", -1, 1, 0, 1, 1, true}}, {rot, zeal});
   r.blow();
   CHECK(r.w.lasting(r.foe().lasting.at(0).kind).id == "rot" && r.w.lasting(r.me().lasting.at(0).kind).id == "zeal");   // one for them, the other for himself
   NEAR(r.foe().slowAmount, .2, 1e-6);
@@ -1049,6 +1053,16 @@ TEST(lasting, characters_bring_their_own) {
   NEAR(s.foe().stunned, .5, .02);
   s.step(32);
   CHECK(s.foe().stunned == 0);
+}
+TEST(lasting, some_only_come_now_and_then) {
+  Apply cut{"bleed", -1, 1, 1, 1, .3f};
+  LastingDef tally;
+  tally.id = "tally", tally.most = 99, tally.time = 600;
+  cut.what = "tally", cut.time = 0;
+  Curse r({cut}, {tally});
+  for (int i = 0; i < 60; ++i) r.blow(), r.step(4);
+  const int got = r.foe().lasting.empty() ? 0 : r.foe().lasting[0].stacks;
+  CHECK(got > 8 && got < 30);
 }
 TEST(lasting, unknown_ones_are_reported) {
   std::vector<CharacterDef> defs{Curse::with({{"sneezing"}}, {})};
