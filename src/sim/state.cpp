@@ -57,7 +57,7 @@ template <class A, class T> void one(A& a, T& v) {
 }
 template <class A, class... T> void each(A& a, T&... v) { (one(a, v), ...); }
 
-template <class A> void fields(A& a, Apply& p) { each(a, p.what, p.index, p.stacks, p.time, p.power, p.self); }
+template <class A> void fields(A& a, Apply& p) { each(a, p.what, p.index, p.stacks, p.time, p.power, p.chance, p.self); }
 template <class A> void fields(A& a, Status& s) { each(a, s.kind, s.stacks, s.left, s.lasts, s.power, s.by, s.slot, s.next); }
 template <class A> void fields(A& a, Noise& n) { each(a, n.owner, n.pos, n.loud, n.age, n.life, n.ears, n.lit, n.body); }
 template <class A> void fields(A& a, Effect& e) {
