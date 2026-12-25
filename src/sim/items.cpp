@@ -169,7 +169,7 @@ void World::Ops::furnish(Fighter& f) {
   const float weapon = armed(w.def(f.self));
   std::vector<float> liked;
   for (const ItemDef& d : all) {
-    const float fits = d.group == 0 ? .35f + 1.3f * weapon : d.group == 2 ? .35f + 1.3f * (1 - weapon) : 1.f;
+    const float fits = d.group == 0 ? .35f + 1.3f * weapon : d.group == 2 ? .35f + 1.3f * (1 - weapon) : 1.3f;
     liked.push_back(fits * random(.6f, 1.4f));
   }
   for (int tries = 0; tries < 12; ++tries) {

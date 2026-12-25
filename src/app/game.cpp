@@ -270,6 +270,10 @@ const Effect* Game::effectOf(const Event& e) const {
       for (const auto* list : {&def.ability(s, i).effects, &def.ability(s, i).raged}) if (const Effect* x = in(*list)) return x;
     for (const ThingDef& t : def.things) if (const Effect* x = in(t.effects)) return x;
   }
+  for (int i = 0; i < kItems; ++i) if (const ItemDef* d = world_->item(f, i)) {       // a hit doesn't tell where it comes from
+    if (d->power.strikes && d->power.strike.fx == e.fx) return &d->power.strike;
+    if (const Effect* x = in(d->power.effects)) return x;
+  }
   return nullptr;
 }
 FxStyle Game::eventStyle(const Event& e) const {

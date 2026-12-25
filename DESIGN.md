@@ -106,7 +106,8 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   The common kinds are in `lasting.cpp`, the rest in the character files. `EventKind::Afflicted` tells when a stack was added.
 - **Damage types.** `Effect::type` is physical or magical. The loader sets it: weapons physical, the rest magical, unless the JSON says otherwise. Shots, fire, shadows and
   wounds carry it with them, and `Event::type` tells it with every hit. `World::bonus` and `World::resist` are the only places that make a fighter stronger or tougher
-  against one type. Items should add to what these two return, and creatures should get what their owner has (`Fighter::owner`). What an item gives has to be on the `Fighter` and in `state.cpp`, or online matches drift apart.
+  against one type. Both count the fighter's items, and creatures get
+  what their owner has (`Fighter::owner`).
 - **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 60 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
   (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
@@ -135,6 +136,19 @@ Rendering for them: an instance can play any number of masked clip layers, ride 
 `FrameScene::hearing` switches to the wolf's hearing: the arena goes dark except for faint outlines, and every sound becomes a light that falls on the ground around it, gold for enemies who have been lit.
 While he listens, an echo sweeps over the outlines. `Game::inView` is false everywhere for a blind player, so anything that would give an opponent away has to ask it first.
 
+
+## Items
+
+`ShopDef` is `assets/items.json`, and the world gets it when it is made. `items.cpp` holds the rules, `src/app/shop.cpp` the page. The version check of online matches covers the file.
+
+- **Phases.** With `Market::Rounds` a `Phase::Shop` comes before the countdown of every round. It ends when everybody is `done`, or after `World::shopTime()` if two people play. `Market::Open` is training: free, at any time.
+- **Orders.** Buying, selling and being ready are one byte in `Input::order`, so they travel and roll back like every other key. An order counts in the step in which it changes, so there has to be a 0 between two of them. `World::deal` says whether something can be bought, and if not, why.
+- **Numbers.** `World::stats` adds up the `Stats` of the items a fighter carries, tricks included. Never read a character's `health`, `cooldown` or cast times directly when a fighter is meant: `most(f)`, `cooldown(f, slot, pick)` and `pace(f, slot)` include the items.
+- **Powers.** `trigger` is told what happened (`When`) and `release` does the effects through the same `fire` as abilities, but beside the cast that is going on (`perform`). Hits of items have slot -1, and nothing an item did sets off another one, so there are no loops. A `fatal` power is asked in `deaths`.
+- **Tricks** are the items with a rule of their own. What they remember is in `itemTally`, `itemTime`, `itemSpot` and `itemMate`, by place. A new one needs a word in `Trick`, its rule in `items.cpp`, a line in `press` if a bot has to use it, and, if it can be seen, something in `Game::carried`.
+- **Bots** buy what suits a fighter with a taste of its own each match (`furnish`), and press keys in `press`.
+
+Bot fights with one item against none, over all pairs of fighters, gave the balance: about 53% for no item, then on average about 59, 66, 70 and 91% for the four tiers.
 
 ## Loading and speed
 
