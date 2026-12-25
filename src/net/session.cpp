@@ -4,7 +4,7 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 2;                       // raise it when messages change
+constexpr int kProtocol = 3;                       // raise it when messages change
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr float kResults = 5;                      // seconds the result stays on screen
 constexpr int kMostCommands = 128;
@@ -330,7 +330,7 @@ void Session::send() {
   w.u32(uint32_t(check.step)).u32(check.sum).u32(uint32_t(first)).u8(uint8_t(n));
   for (int i = first; i < first + n; ++i) {
     const Command c = match_->mine(i);
-    w.u8(uint8_t(c.moveX)).u8(uint8_t(c.moveY)).u16(uint16_t(c.aimX)).u16(uint16_t(c.aimY)).u8(c.hold);
+    w.u8(uint8_t(c.moveX)).u8(uint8_t(c.moveY)).u16(uint16_t(c.aimX)).u16(uint16_t(c.aimY)).u8(c.hold).u8(c.more);
   }
   channel_->quick(w.out);
   sentAt_ = now_;
@@ -347,7 +347,7 @@ void Session::readCommands(Reader& r) {
   for (Command& c : list) {
     c.moveX = int8_t(r.u8()), c.moveY = int8_t(r.u8());
     c.aimX = int16_t(r.u16()), c.aimY = int16_t(r.u16());
-    c.hold = r.u8();
+    c.hold = r.u8(), c.more = r.u8();
   }
   if (!r.done() || have > match_->sent()) return;
   theyHave_ = std::max(theyHave_, have);

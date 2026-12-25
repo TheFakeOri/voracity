@@ -20,6 +20,7 @@ struct HudMode {
   float waiting = 0;                                   // online, seconds the game has stood still because nothing comes from the opponent
   std::string loading{};                               // the character that was chosen and still loads
   int held = -1;                                       // the slot whose choices the wheel turns through, while its key is down
+  bool drafting = false;                               // choosing one of the new cards
 };
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
 
@@ -50,9 +51,15 @@ private:
   void state(FrameScene&, glm::vec2 left, float k, const TextMeasure&, const World&, const Content&, const Fighter&) const;
   void rage(FrameScene&, glm::vec2 centre, float k, const Fighter&, const CharacterLook&) const;
   Panel hint(FrameScene&, glm::vec2 screen, const TextMeasure&, const CharacterDef&, const HudMode&) const;
+  void cards(FrameScene&, glm::vec2 screen, float k, const TextMeasure&, const World&, const Fighter&, const CharacterLook&, const HudMode&) const;
+  void card(FrameScene&, glm::vec2 pos, float width, int picture, float tone, float alpha, glm::vec4 edge, float border) const;
+  std::string price(const World&, const std::vector<std::string>& asked) const;
+  static float paragraph(FrameScene&, glm::vec2 pos, float width, float size, glm::vec4 color, const std::string&, const TextMeasure&);   // returns where the next line would go
   std::vector<Number> numbers_;
   struct Note { std::string text; glm::vec3 color; float age = 0; };
   std::vector<Note> notes_;
+  struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
+  std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{};
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;

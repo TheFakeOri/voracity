@@ -367,6 +367,17 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
       look.icon[s] = iconOf(def.abilities[s], s);
       if (s < kInputSlots) for (const AbilityDef& a : def.more[s]) look.choices[s].push_back(iconOf(a, s));
     }
+    if (const std::string& art = def.deck.art; !art.empty()) {
+      look.cards.assign(size_t(kInputSlots) * kCarried, -1);
+      const auto card = [&](const std::string& name) {
+        const int id = renderer.loadPicture(art + name + ".png", problem);
+        if (id < 0) logLine("a card goes without its picture: " + problem);
+        return id;
+      };
+      for (const DeckDef::Card& each : def.deck.cards) look.cards[size_t(each.code)] = card(each.id);
+      for (int n = 0; n < std::min(kCarried, def.choices(Ult)); ++n) if (look.cards[size_t(Ult * kCarried + n)] < 0) look.cards[size_t(Ult * kCarried + n)] = card(def.ability(Ult, n).id);
+      look.back = card("back");
+    }
     if (def.rage.meter.empty()) continue;
     const auto layer = [&](const char* name) {
       const int id = renderer.loadPicture(def.rage.meter + name + ".png", problem, 8, 2);

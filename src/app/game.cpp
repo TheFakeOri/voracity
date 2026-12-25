@@ -74,6 +74,7 @@ void Game::begin() {
   if (sounds_) sounds_->newMatch(*world_);
   hurt_ = 0;
   for (float& l : latched_) l = 0;
+  grow_ = draft_ = 0;
   input_ = {};
   input_.aim = aim_ = world_->fighters()[size_t(1 - me_)].pos;
 }
@@ -125,7 +126,12 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc) {
     slot(s, held, pressed);
   };
   slot(Attack, in.buttonDown(GLFW_MOUSE_BUTTON_LEFT), in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT));
-  keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, GLFW_MOUSE_BUTTON_RIGHT);
+  const bool grows = world_->def(me.def).grow.exists();      // then the right button belongs to that
+  keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, grows ? -1 : GLFW_MOUSE_BUTTON_RIGHT);
+  input_.grow = grows && in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT);
+  if (grows && in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT)) grow_ = World::kStep;
+  input_.draft = me.offered() && in.keyDown(GLFW_KEY_G);
+  if (me.offered() && in.keyPressed(GLFW_KEY_G)) draft_ = World::kStep;
   keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E});
   keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F});
   keys(Ult, {GLFW_KEY_4, GLFW_KEY_R});
@@ -139,6 +145,7 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc) {
 
 void Game::idle() {
   input_.move = {0, 0};
+  input_.grow = input_.draft = false, grow_ = draft_ = 0;
   turns_ = 0;
   for (int s = 0; s < SlotCount; ++s) latched_[s] = 0;
   for (bool& h : input_.hold) h = false;
@@ -179,6 +186,8 @@ bool Game::step() {
   remember();
   Input in = input_;
   for (int s = 0; s < SlotCount; ++s) { in.hold[s] = in.hold[s] || latched_[s] > 0; latched_[s] = std::max(0.f, latched_[s] - World::kStep); }
+  in.grow = in.grow || grow_ > 0, in.draft = in.draft || draft_ > 0;
+  grow_ = std::max(0.f, grow_ - World::kStep), draft_ = std::max(0.f, draft_ - World::kStep);
   in.turn = (turns_ > 0) - (turns_ < 0);
   turns_ -= in.turn;
   ++steps_;
@@ -252,6 +261,11 @@ void Game::handle(const Event& e) {
       v.castSlot = e.slot; v.castShown = 0; v.fired = 0; ++v.castKey;
       v.castFor = a.castTime + a.recover;
       for (const Effect& x : a.list(f.castRaged)) v.castFor = std::max(v.castFor, x.at + (x.kind == EffectKind::Dash ? x.duration : 0));
+      v.jump.on = false;
+      if (a.free()) {                        // up onto a card, or down from it
+        const float length = std::max(.1f, a.effects.front().duration);
+        v.jump = a.from == AbilityDef::From::ToCard ? FighterView::Jump{true, v.up, props_.height(f.castPoint), .75f, length} : FighterView::Jump{true, v.up, 0, .9f + .35f * v.up, length};
+      }
       const Kit* k = kit(size_t(e.fighter));
       if (!k || v.def != f.def) break;
       const Weapon* weapon = e.slot == Attack && size_t(e.pick) < k->weapons.size() ? &k->weapons[size_t(e.pick)] : nullptr;
@@ -404,7 +418,13 @@ void Game::handle(const Event& e) {
       if (shown) effects_.burst(e.pos, 1.3f, styleFor("dust", EffectKind::AreaBurst, def.color));
       if (e.fighter == me_) turns_ = 0;
       break;
-    case EventKind::Tribute: leave(e, int(e.amount), true); break;
+    case EventKind::Tribute: leave(e, int(e.amount), true); if (shown) effects_.aura(e.pos, {1.f, .72f, .38f}); break;
+    case EventKind::Drew: if (const Kit* k = kit(size_t(e.fighter)); k && v.def == f.def && !v.actor.busy() && f.castSlot < 0 && f.stunned <= 0) v.actor.begin(k->draw, v.actor.facing()); break;
+    case EventKind::Drafted:
+      if (const Kit* k = kit(size_t(e.fighter)); k && v.def == f.def && !v.actor.busy() && f.castSlot < 0 && f.stunned <= 0) v.actor.begin(k->draft, v.actor.facing());
+      if (e.fighter == me_) hud_.note(def.ability(e.slot, e.pick).name + " goes into your deck", {.95f, .80f, .52f});
+      break;
+    case EventKind::Perched: if (shown) camera_.shake(e.fighter == me_ ? .08f : 0.f); break;
     case EventKind::Expired: leave(e, int(e.amount), false); break;
     case EventKind::Summoned: {
       const int hitKey = v.hitKey, castKey = v.castKey;
@@ -602,7 +622,13 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (absent(f)) { v.castSlot = -1; continue; }
     if (f.act != Act::Dead) v.dead = -1;
     if (f.air > v.airFor || f.air <= 0) v.airFor = f.air;
-    v.up += (props_.rise(v.pos) - v.up) * damp(f.act == Act::Dead ? 0.f : 18.f, dt);
+    if (v.jump.on && f.castSlot == Dash && f.dashing) {
+      const float t = saturate((f.castTime - (1 - alpha_) * World::kStep) / v.jump.length);
+      v.up = std::max(0.f, glm::mix(v.jump.from, v.jump.to, t) + 4 * v.jump.high * t * (1 - t));
+    } else {
+      v.jump.on = false;
+      v.up += ((f.perch > 0 ? props_.height(f.perch) : props_.rise(v.pos)) - v.up) * damp(f.act == Act::Dead ? 5.f : 18.f, dt);
+    }
     v.vel = f.vel;
     const float speed = glm::length(f.vel);
     const glm::vec2 lean = f.act == Act::Dead ? glm::vec2(0) : f.vel / std::max(speed, 1.f) * (f.dashing ? .3f : std::min(speed, 6.f) * .016f);
@@ -647,7 +673,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const glm::vec3 color = world_->def(fighters[size_t(p.owner)].def).color;
     if (p.owner != me_ && !inView(p.pos)) continue;
     const FxStyle style = styleFor(p.effect.fx, EffectKind::Projectile, color);
-    const glm::vec2 gun = muzzleOf(p.owner);
+    const glm::vec2 gun = muzzleOf(p.owner) + glm::vec2(0, views_[size_t(p.owner)].up);     // from up there it comes down on its way
     if (style.gun && p.travelled < gun.x) continue;      // still inside the barrel
     effects_.projectile(p.id, shotPos(p), p.vel, p.radius, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 5.f)), style, dt, !p.effect.model.empty() || shotOf(p));
   }
@@ -699,7 +725,7 @@ Instance Game::fighterInstance(size_t index) const {
   Instance i;
   i.model = look.model;
   float up = v.up;
-  if (f.air > 0 && v.airFor > 0 && (v.actor.ready() || !look.clips.leaps)) {        // this model has no leap of its own
+  if (f.air > 0 && v.airFor > 0 && !v.jump.on && f.perch == 0 && (v.actor.ready() || !look.clips.leaps)) {        // this model has no leap of its own
     const float t = 1 - (f.air + (1 - alpha_) * World::kStep) / v.airFor;
     up += std::max(0.f, (v.actor.ready() ? 4 * kSprung : 2.f) * t * (1 - t));
   }
@@ -785,7 +811,7 @@ void Game::throws(FrameScene& scene) const {
     if (const Move* m = shotOf(p); m && (p.owner == me_ || inView(p.pos))) {
       Instance i;
       i.model = m->shot;
-      i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(shotPos(p), 1.1f)), angleOf(p.vel) + m->shotSpin * p.travelled, glm::vec3(0, 1, 0));
+      i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(shotPos(p), 1.1f + views_[size_t(p.owner)].up * (1 - saturate(p.travelled / 5.f)))), angleOf(p.vel) + m->shotSpin * p.travelled, glm::vec3(0, 1, 0));
       i.transform = glm::scale(i.transform, glm::vec3(m->shotScale));
       scene.instances.push_back(i);
       continue;
@@ -891,7 +917,21 @@ void Game::preview(FrameScene& scene) const {
     if (!input_.hold[s]) continue;
     const AbilityDef& a = world_->ability(me, s);
     if (!a.exists() || !a.onRelease || !world_->owns(me, s)) continue;
-    const bool ready = world_->wait(me, s) <= 0 && me.stunned <= 0;
+    const bool ready = world_->ready(me, s) && me.stunned <= 0;
+    // Whoever would be given up for it.
+    World::Price price;
+    std::vector<int> asked = a.needed;
+    if (world_->wait(me, s) > 0) asked.insert(asked.end(), a.sooner.begin(), a.sooner.end());
+    if (!asked.empty() && world_->pays(me, asked, a.found > 0 ? s * kCarried + world_->choice(me, s) : int(kNoCard), &price)) {
+      const glm::vec4 gold(.62f, .44f, .18f, .9f);
+      for (int id : price.creatures) scene.decals.push_back({DecalShape::Ring, views_[size_t(id)].pos, 0, {world_->def(world_->fighters()[size_t(id)].def).radius + .35f, .11f}, gold, 1});
+      for (const Thing& t : world_->things()) if (std::find(price.things.begin(), price.things.end(), t.id) != price.things.end()) scene.decals.push_back({DecalShape::Ring, t.pos, 0, {world_->kind(t).radius + .35f, .11f}, gold, 1});
+    }
+    for (const Effect& e : a.effects) if (e.kind == EffectKind::Summon && e.index >= 0) {
+      const glm::vec2 to = aim_ - me.pos, at = me.pos + safeDir(to, dirOf(me.facing)) * std::min(e.range, glm::length(to));
+      const glm::vec4 color(ready ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f), .8f);
+      scene.decals.push_back({DecalShape::Ring, e.tribute && !price.creatures.empty() ? views_[size_t(price.creatures.front())].pos : at, 0, {world_->def(e.index).radius + .2f, .06f}, color, 1});
+    }
     if (World::Spot at; world_->spot(me, s, aim_, at)) { props_.ghost(scene, content_, at, ready); return; }
     for (const Effect& e : a.effects) if (e.kind == EffectKind::Lob) {
       const glm::vec2 to = aim_ - me.pos;
@@ -941,7 +981,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
     if (f.cover && f.team == fighters[size_t(me_)].team) body.tint.a *= .8f;       // out of sight, as long as it keeps still
     if (body.dissolve < 1) {
       scene.instances.push_back(body);
-      v.actor.holding(scene.instances, int(scene.instances.size()) - 1);
+      v.actor.holding(scene.instances, int(scene.instances.size()) - 1, f.hand);
     }
     if (f.act == Act::Dead) continue;
     const float r = world_->def(f.def).radius;
@@ -972,6 +1012,8 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
         scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + 1.5f * t, .06f}, glm::vec4(c, f.hopMissed ? .5f : .9f), 1});
       }
     }
+    if (int(i) == me_ && f.foothold > 0)          // the card a jump would lead to
+      for (const Thing& t : world_->things()) if (t.id == f.foothold) scene.decals.push_back({DecalShape::Ring, t.pos, 0, {1.15f, .08f}, glm::vec4(.72f, .54f, .24f, .85f), 1});
     telegraphs(scene, f, v);
   }
   props_.emit(scene, *world_, me_, fog_ < .5f, teamColor(fighters[size_t(me_)].team), teamColor(1 - fighters[size_t(me_)].team));
@@ -1005,7 +1047,8 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
   }
   HudMode mode = mode_;
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
-  for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && !world_->def(fighters[size_t(me_)].def).dealt[s] && world_->def(fighters[size_t(me_)].def).choices(s) > 1) mode.held = s;
+  for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->def(fighters[size_t(me_)].def).choices(s) > 1) mode.held = s;
+  mode.drafting = input_.draft;
   hud_.draw(scene, camera_, screen, measure, *world_, me_, mode, content_);
 }
 
@@ -1035,6 +1078,12 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Summoned: std::printf("%.2f summoned %s\n", t, name(e.fighter)); break;
     case EventKind::Expired: std::printf("%.2f gone again %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
     case EventKind::Tribute: std::printf("%.2f tribute %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
+    case EventKind::Drew: std::printf("%.2f drew %s %s, %.0f in hand\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str(), double(e.amount)); break;
+    case EventKind::Discarded: std::printf("%.2f gave up %s %s\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str()); break;
+    case EventKind::Offered: std::printf("%.2f new cards for %s\n", t, name(e.fighter)); break;
+    case EventKind::Drafted: std::printf("%.2f drafted %s %s, %.0f in the deck\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str(), double(e.amount)); break;
+    case EventKind::Grown: std::printf("%.2f grown %s to %.0f at %.1f %.1f\n", t, name(e.fighter), double(e.amount), double(e.pos.x), double(e.pos.y)); break;
+    case EventKind::Perched: std::printf("%.2f on a card %s %.0f\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::Became: std::printf("%.2f became %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
     case EventKind::Aided:
       if (e.fx == "found") std::printf("%.2f found %s %s %d\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).id.c_str(), int(e.amount));

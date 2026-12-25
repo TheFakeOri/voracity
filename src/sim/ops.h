@@ -31,16 +31,26 @@ struct World::Ops {
   void load(Fighter&);                              // reloading
   void move(Fighter&, const Input&, bool canAct);
   void equip(Fighter&);
-  void deal(Fighter&, int slot);                    // the next card
   void turn(Fighter&, const Input&);                // through the choices
   void draw(Fighter&, int now, int old);             // another weapon
   bool cycle(Fighter&, int slot, int by);           // to the next choice that is there
   void aid(Fighter&, const Effect&, int def = -1, int rarity = 0);   // def: the character the effect belongs to, if it isn't the fighter's own
   void find(Fighter&, const Effect&, int rarity);
-  void spend(Fighter&);                             // what the cast uses up
+  bool spend(Fighter&);                             // what the cast uses up. False if something it needs is gone by now
+  // Cards
+  void gather(Fighter&);                            // the deck to start the match with
+  void shuffle(Fighter&);                           // for a new round
+  int another(const Fighter&, int slot, const uint8_t* not_ = nullptr, int count = 0);   // a random one that fits; slot -1 = for any
+  void drawCard(Fighter&);
+  void discard(Fighter&, uint8_t code, bool used);
+  void cards(Fighter&, const Input&);
+  void grow(Fighter&, const Input&);                // shots that stay in the air
+  Thing* hanging(const Fighter&, int id) const;
+  void play(const Fighter&, Input&);                // a bot's part in all of this
+  void perch(Fighter&);                             // stands on one, for as long as it is there
   void become(Fighter&, int def, float lasts);
   void summon(Fighter&, const Effect&);
-  void dismiss(Fighter&);                           // a creature leaves
+  void dismiss(Fighter&, bool given = false);        // a creature leaves; given: up for something else
   // Things
   void place(Fighter&, const Effect&);
   Thing* put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from = -1);

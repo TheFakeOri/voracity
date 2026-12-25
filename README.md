@@ -34,7 +34,7 @@ The game starts against the dummy. Another character's models load while the gam
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
 | Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
 | Hask | Night warden with a pistol and a searchlight. Whoever stands in his light gets lit, more and more. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
-| Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a boss. |
+| Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
 
 Grudge's abilities:
 
@@ -88,16 +88,49 @@ The Hush is blind. You see the arena dimly, but no opponents, shots or traps. Ev
 
 Hask's searchlight adds a stack of Lit for every quarter of a second in it, his cameras three at once. The stacks wear off one by one, one every 3 seconds. Each makes your noises carry 5% farther and lets the Hush hurt you 2% more, and the Hush hears lit opponents breathe. At 20 stacks you are stunned for 3.5 seconds, and then all of them are gone.
 
-Orsin's abilities:
+Orsin plays with a deck. It is put together at random when the match starts: six monsters, three traps and three spells. He holds up to five cards, begins each round with four and draws one every 5 seconds. A used card goes to the discards, which are shuffled into a new pile when the old one is empty. Every 18 seconds he is offered three new cards. Hold G and turn the wheel to choose one, or the marked one joins the deck after 12 seconds. The deck keeps its new cards for the whole match, up to 24.
 
 | Ability | What it does |
 |---|---|
-| Card throw (left click) | A spinning card. |
-| Giant card (1) | A card the size of a door that slams down. |
-| Monster card (2) | Calls the monster that was dealt: Ashmoth, Bellwarden, Briar Stag or Cairn Tortoise. While a Briar Stag stands, he can give it up for the much stronger Cathedral Stag. |
-| Trap or spell card (3) | Jaw of Debts, Hanging Verdict and Mirror Grave wait for opponents or throw shots back. Ember Writ burns the ground, Ninefold Blades circle him, Borrowed Hour makes his cooldowns shorter. |
-| Boss card (R) | The Ossuary Regent, Solenne or Vhal fights for him for a while. |
-| Leap (Space) | A leap with his coat spread out. |
+| Card throw (left click) | A spinning card. One in three leaves a paper cut, which bleeds and stacks up to three times. This never uses up cards from his hand. |
+| Grow (right click) | The card in flight grows and stays in the air for as long as nobody breaks it. It shoves everybody away. Grow another one over it to stack them, up to three high. |
+| Monster (1) | Calls a monster from his hand, up to three at a time. |
+| Trap (2) | Lays a trap from his hand on the ground. |
+| Spell (3) | Uses a spell from his hand. |
+| Legend (R) | The Ossuary Regent, Solenne or Vhal fights beside him for a while. Before it is charged, he can sacrifice the right monsters for it instead. |
+| Leap (Space) | A leap. Close to a floating card he jumps onto it. Up there nothing hits him, but opponents can break the card under him, and Space is a high leap that hits whoever he lands on. The higher the stack, the farther and harder. |
+
+Hold a card's key and turn the wheel to choose among the cards of that sort. The game shows what each one does and what it asks for.
+
+| Monster | Kind | Asks for | What it does |
+|---|---|---|---|
+| Ashmoth | Winged | | Flies. While it lives, his thrown cards cut more often. |
+| Inkhound | Beast | | Very fast. Its bites are paper cuts, and its howl makes him faster. |
+| Briar Stag | Beast | | Charges, cuts and nearly stops enemies for a moment. |
+| Candle Shepherd | Warden | | Heals him and itself. |
+| Bellwarden | Warden | any monster | Rings a bell that stuns, and takes shots for him. |
+| Cairn Tortoise | Stone | any monster | Very tough. Its stones burst when it is killed. |
+| Cathedral Stag | Beast | a Briar Stag | Its bells stun everybody close to it. |
+| Tollgate Ox | Stone | a trap on the ground and another card | Tosses enemies aside and stuns with its gate. |
+| Ossuary Regent | Legend | a Warden and any other | Four arms, and a slam that shakes the ground. |
+| Solenne | Legend | a Winged one and any other | Flies, throws rays from afar and calls the black sun down. |
+| Vhal | Legend | a Stone one and a Beast | Bites hard and breathes fire for a long time. |
+
+| Trap or spell | What it does |
+|---|---|
+| Jaw of Debts | Holds the first enemy who steps in, and leaves two paper cuts. |
+| Hanging Verdict | Its chains drag enemies to the post and slow them. |
+| Mirror Grave | Throws enemies away and sends their shots back for a while. |
+| Bramble Cellar | Briars that reach far, cut and slow. |
+| Widow Lantern | Shows enemies around it. Whoever comes close takes 25% more damage for a while. |
+| Ember Writ | Burns the ground. Twice as hard for those who bleed. |
+| Ninefold Blades | Nine cards circle him, then fly outward. |
+| Borrowed Hour | Draws a card. Close to it his cooldowns run much faster and enemies are slower. |
+| Magpie's Due | Draws two cards. |
+| Wax Seal | A shield for him and all his monsters. |
+| Long Winter | Freezes the ground. Enemies on it are slowed and hurt. |
+
+Nobody takes damage from falling, Orsin included.
 
 Bleeding, slows, stuns and the like show as small icons above the health bar of whoever has them, with the number of stacks and a line for the time that is left. Your own are also listed with names above your health.
 
@@ -149,7 +182,7 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
 
 `stacks` is how many fit on one fighter; with 1, a new one only renews the old. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `stun` and `blind` are `true` or `false`, and `good` marks what helps. `"full": { "what": "stun", "time": 3.5 }` sets off another effect when all stacks are there; when that is over, the stacks are gone. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
 
-A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows cards that are dealt, monsters and bosses. `DESIGN.md` explains all of it.
+A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `DESIGN.md` explains all of it.
 
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask and Orsin into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 

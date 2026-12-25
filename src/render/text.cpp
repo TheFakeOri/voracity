@@ -46,7 +46,7 @@ bool Renderer::Impl::createFont() {
   return ok;
 }
 
-// All pictures share one image of 8 x 20 cells. Each takes the first free block that is large enough.
+// All pictures share one image of kIconColumns x kIconRows cells. Each takes the first free block that is large enough.
 int Renderer::Impl::addPicture(const std::string& rel, uint32_t wide, uint32_t high, std::string& error) {
   if (const auto it = pictureByPath.find(rel); it != pictureByPath.end()) return it->second;
   wide = std::clamp(wide, 1u, kIconColumns); high = std::clamp(high, 1u, kIconRows);

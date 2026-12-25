@@ -1,20 +1,22 @@
 {
-  "id": "solenne", "name": "Solenne", "model": "models/orsin/solenne.glb", "health": 200, "speed": 3.2, "radius": 1.0, "color": [1.0, 0.86, 0.55],
-  "creature": { "life": 14, "enter": 2.0, "boss": true, "flies": true },
+  "id": "solenne", "name": "Solenne", "model": "models/orsin/solenne.glb", "health": 170, "speed": 3.2, "radius": 1.0, "color": [1.0, 0.86, 0.55],
+  "creature": { "life": 14, "enter": 2.0, "boss": true, "flies": true, "kind": "winged" },
   "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "heavy": "heavy_attack" },
   "abilities": {
     "attack": {
       "id": "solenne_rays", "name": "Rays", "clip": "attack", "cooldown": 1.7, "castTime": 0.95, "recover": 0.6, "moveScale": 0.5,
       "effects": [
         {
-          "kind": "projectile", "at": 0.77, "damage": 9, "knockback": 2, "count": 3, "fan": 22, "speed": 18, "range": 10, "radius": 0.2,
+          "kind": "projectile", "at": 0.77, "damage": 8.1, "knockback": 2, "count": 3, "fan": 22, "speed": 18, "range": 10, "radius": 0.2,
           "fx": "sun_ray"
         }
       ]
     },
     "skill": {
       "id": "solenne_dawn", "name": "Dawn", "clip": "heavy", "cooldown": 7, "castTime": 1.7, "recover": 1.4, "moveScale": 0.1, "warmup": 2.5,
-      "effects": [ { "kind": "area_burst", "at": 1.4, "damage": 24, "knockback": 4, "blind": 0, "light": 0, "range": 7, "radius": 2.8, "fx": "sun_dawn" } ]
+      "effects": [
+        { "kind": "area_burst", "at": 1.4, "damage": 21.6, "knockback": 4, "blind": 0, "light": 0, "range": 7, "radius": 2.8, "fx": "sun_dawn" }
+      ]
     }
   }
 }

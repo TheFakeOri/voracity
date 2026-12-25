@@ -65,7 +65,7 @@ Two scripted games on one PC: `voracity --real-time --host 27965 --script a.txt`
 Everything that decides a fight is in the simulation and in `assets/characters`. The parts beyond plain abilities:
 
 - **Choices.** An ability in the JSON may be a list. The wheel turns through the choices of the slot whose key is held, or through the weapons.
-  `dealt` slots choose by themselves, like cards. `onRelease` abilities start when the key is let go, so that the player can aim them (`World::spot`).
+  `onRelease` abilities start when the key is let go, so that the player can aim them (`World::spot`).
   A cast keeps the choice it began with (`castPick`), whatever is in hand by then. `charges` saves up uses, `shells` is a magazine per weapon.
 - **Things** (`ThingDef`, `Thing`, `things.cpp`): walls, traps, cameras, chests, loot, smoke, spells that stay. A thing arms, waits for its trigger, fires its
   effects, can be shot to pieces and wears off. A thing with `loot` throws other things out: after arming, or, if it has a `trigger`, once somebody who
@@ -74,8 +74,17 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   A weapon is found once and keeps its rarity, which `finds.damage` turns into damage. Of anything else `found` can be carried, and each use takes one. Ask `World::owns`.
   `finds` in the character's JSON lets chests turn up at random places (`Ops::stock`). `odds` of a chest are the chances for common, rare, epic and mythic weapons.
   `anywhere` places something at a random reachable spot. The bag is emptied every round.
-- **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds two seats for everyone who can summon, one for a monster and one for
-  a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players.
+- **Decks** (`cards.cpp`, `DeckDef`). Every card is an ability with a number of its own, slot * `kCarried` + choice. `Fighter::library` is the deck, `pile` what can still be drawn,
+  `hand` what he holds; `bag` counts the hand per ability, so `World::owns` works as for finds. A cast takes its card when it starts. `Input::draft` (G) and the wheel choose from `offer`.
+  The deck lasts for the match, hand and pile start anew every round. Only its owner is shown the cards; the rollback of an opponent knows them all the same.
+- **Prices.** `needs` of an ability names what it costs besides its card, `early` what lets a boss come before its cooldown is over: ids of creatures, kinds of creatures (`creature.kind`),
+  `any` creature, `trap` (one lying out there) or `card` (the oldest other one in the hand). `World::pays` finds the cheapest way and never counts anything twice.
+- **Growing cards** (`grow`). `Input::grow` turns the owner's flying projectile into the thing named there. Things of that kind within `near` of each other stack up to `most` storeys.
+  Whoever leaps onto one has `Fighter::perch` and `storey` set. `lift` is the height that is drawn. The simulation is flat, so height is a rule and not a coordinate:
+  while `up()`, nothing hits the fighter. Blows, shots and bursts hit the card instead, which has little health, and when it breaks or its time is over he stands on the ground again. Falling never hurts anybody.
+- **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
+  a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
+  what its owner inflicts by chance more likely.
 - **Forms** (`EffectKind::Become`) change `Fighter::def`; `self` is the character that was chosen. Cooldowns of the other form wait in `rest`.
 - **Lasting effects** (`lasting.cpp`). `Fighter::lasting` is the list of what somebody has, `LastingDef` says what a kind does, and `Effect::apply` puts it on people.
   Only `inflict`, `wear` and `cure` change the list. `stunned`, `slowAmount`, `boost`, `lit` and the like are added up from it by `sum`, so never set those yourself.

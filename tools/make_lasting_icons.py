@@ -46,7 +46,12 @@ def listen(p):
     p.disc(38, 64, 11)
     for r in (28, 46, 64): p.arc(34, 64, r, -42, 42, 10)
 
-ICONS = {bleed: (198, 74, 66), slow: (122, 160, 190), haste: (140, 184, 122), stun: (222, 190, 112), lit: (232, 184, 98), blind: (196, 196, 190), boost: (214, 142, 92), listen: (150, 178, 190)}
+def paper_cut(p):                  # a card on its edge, and the cut it left
+    p.poly([(60, 14), (98, 28), (76, 88), (38, 74)]); p.line([(24, 104), (104, 104)], 9); p.poly([(24, 104), (64, 96), (104, 104), (64, 114)])
+def widows_mark(p):                # a lantern under a veil
+    p.arc(64, 26, 11, 0, 360, 7); p.poly([(64, 34), (92, 56), (108, 112), (88, 100), (84, 62), (44, 62), (40, 100), (20, 112), (36, 56)]); p.poly([(50, 68), (78, 68), (76, 100), (52, 100)]); p.line([(64, 68), (64, 100)], 5, True)
+
+ICONS = {paper_cut: (214, 96, 78), widows_mark: (186, 160, 204), bleed: (198, 74, 66), slow: (122, 160, 190), haste: (140, 184, 122), stun: (222, 190, 112), lit: (232, 184, 98), blind: (196, 196, 190), boost: (214, 142, 92), listen: (150, 178, 190)}
 
 def make(draw, color):
     pen = Pen(); draw(pen)

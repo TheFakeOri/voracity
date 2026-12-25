@@ -1,9 +1,7 @@
 {
   "folder": "models/orsin/", "upper": "spine_01", "hand": "socket_card_r", "torso": ["spine_01", "spine_02", "spine_03"],
-  "stances": { "cards": {"idle": "idle", "run": "run", "strides": [2, 2, 2, 2]} },
-  "hit": "hit", "death": "death", "stunned": "stunned",
-  "enter": { "clip": "shuffle" },
-  "win": { "clip": "victory" },
+  "stances": { "cards": { "idle": "idle", "run": "run", "strides": [2, 2, 2, 2] } },
+  "hit": "hit", "death": "death", "stunned": "stunned", "enter": { "clip": "shuffle" }, "win": { "clip": "victory" },
   "carried": [
     { "model": "ashmoth_card", "node": "socket_fan_l", "offset": [0.061, 0.006, -0.014], "turn": [0, 26, 0] },
     { "model": "ember_writ_card", "node": "socket_fan_l", "offset": [0.031, 0.003, -0.004], "turn": [0, 13, 0] },
@@ -16,13 +14,11 @@
       "stance": "cards",
       "fire": {
         "clip": "throw_right", "either": ["throw_backhand"], "strike": 0.285, "upper": true,
-        "held": [ { "model": "ninefold_blades_card", "until": 0.285 } ],
-        "shot": "ninefold_blades_card", "shotScale": 2.2, "shotSpin": 5
+        "held": [ { "model": "ninefold_blades_card", "until": 0.285 } ], "shot": "ninefold_blades_card", "shotScale": 2.2, "shotSpin": 5
       }
     }
   ],
   "abilities": {
-    "giant_card": { "clips": ["giant_card_charge", "giant_card_slam"], "spawn": [{"prop": "giant_card", "at": 0}] },
     "coat_leap": { "clips": ["leap", "land"], "strike": 0.24, "hop": 0.9, "hopFrom": 0.24, "hopTo": 0.68 },
     "call_ashmoth": {
       "clip": "summon", "strike": 0.48,
@@ -44,11 +40,6 @@
       "held": [ { "model": "cairn_tortoise_card", "node": "socket_card_r", "until": 0.48 } ],
       "spawn": [ { "prop": "cairn_tortoise_card", "at": 0.4 } ]
     },
-    "tribute": {
-      "clips": ["sacrifice", "summon"], "strike": 1.88,
-      "held": [ { "model": "cathedral_stag_card", "node": "socket_card_r", "from": 1.4, "until": 1.88 } ],
-      "spawn": [ { "prop": "cathedral_stag_card", "at": 1.7 } ]
-    },
     "jaw_of_debts": {
       "clip": "set_trap", "strike": 0.51,
       "held": [ { "model": "jaw_of_debts_card", "node": "socket_card_r", "until": 0.51 } ],
@@ -64,9 +55,12 @@
       "held": [ { "model": "mirror_grave_card", "node": "socket_card_r", "until": 0.51 } ],
       "spawn": [ { "prop": "mirror_grave_card", "at": 0.45 } ]
     },
-    "ember_writ": { "clip": "cast_spell", "strike": 0.45, "held": [{"model": "ember_writ_card", "node": "socket_card_r", "until": 0.45}] },
-    "ninefold_blades": { "clip": "cast_spell", "strike": 0.45, "held": [{"model": "ninefold_blades_card", "node": "socket_card_r", "until": 0.45}] },
-    "borrowed_hour": { "clip": "cast_spell", "strike": 0.45, "held": [{"model": "borrowed_hour_card", "node": "socket_card_r", "until": 0.45}] },
+    "ember_writ": { "clip": "cast_spell", "strike": 0.45, "held": [ { "model": "ember_writ_card", "node": "socket_card_r", "until": 0.45 } ] },
+    "ninefold_blades": {
+      "clip": "cast_spell", "strike": 0.45,
+      "held": [ { "model": "ninefold_blades_card", "node": "socket_card_r", "until": 0.45 } ]
+    },
+    "borrowed_hour": { "clip": "cast_spell", "strike": 0.45, "held": [ { "model": "borrowed_hour_card", "node": "socket_card_r", "until": 0.45 } ] },
     "call_ossuary_regent": {
       "clip": "ultimate", "strike": 1.14,
       "held": [ { "model": "ossuary_regent_card", "node": "socket_card_r", "until": 1.14 } ],
@@ -81,28 +75,82 @@
       "clip": "ultimate", "strike": 1.14,
       "held": [ { "model": "vhal_card", "node": "socket_card_r", "until": 1.14 } ],
       "spawn": [ { "prop": "vhal_card", "at": 1.0 } ]
-    }
+    },
+    "call_cathedral_stag": {
+      "clips": ["sacrifice", "summon"], "strike": 1.88,
+      "held": [ { "model": "cathedral_stag_card", "node": "socket_card_r", "from": 1.4, "until": 1.88 } ],
+      "spawn": [ { "prop": "cathedral_stag_card", "at": 1.7 } ]
+    },
+    "card_hop": { "clips": ["leap", "land"], "strike": 0.2 },
+    "high_leap": { "clips": ["giant_card_charge", "giant_card_slam"], "strike": 0.12 },
+    "call_inkhound": {
+      "clip": "summon", "strike": 0.48,
+      "held": [ { "model": "inkhound_card", "node": "socket_card_r", "until": 0.48 } ],
+      "spawn": [ { "prop": "inkhound_card", "at": 0.4 } ]
+    },
+    "call_candle_shepherd": {
+      "clip": "summon", "strike": 0.48,
+      "held": [ { "model": "candle_shepherd_card", "node": "socket_card_r", "until": 0.48 } ],
+      "spawn": [ { "prop": "candle_shepherd_card", "at": 0.4 } ]
+    },
+    "call_tollgate_ox": {
+      "clip": "summon", "strike": 0.48,
+      "held": [ { "model": "tollgate_ox_card", "node": "socket_card_r", "until": 0.48 } ],
+      "spawn": [ { "prop": "tollgate_ox_card", "at": 0.4 } ]
+    },
+    "bramble_cellar": {
+      "clip": "set_trap", "strike": 0.51,
+      "held": [ { "model": "bramble_cellar_card", "node": "socket_card_r", "until": 0.51 } ],
+      "spawn": [ { "prop": "bramble_cellar_card", "at": 0.45 } ]
+    },
+    "widow_lantern": {
+      "clip": "set_trap", "strike": 0.51,
+      "held": [ { "model": "widow_lantern_card", "node": "socket_card_r", "until": 0.51 } ],
+      "spawn": [ { "prop": "widow_lantern_card", "at": 0.45 } ]
+    },
+    "magpies_due": { "clip": "cast_spell", "strike": 0.45, "held": [ { "model": "magpies_due_card", "node": "socket_card_r", "until": 0.45 } ] },
+    "wax_seal": { "clip": "cast_spell", "strike": 0.45, "held": [ { "model": "wax_seal_card", "node": "socket_card_r", "until": 0.45 } ] },
+    "long_winter": { "clip": "cast_spell", "strike": 0.45, "held": [ { "model": "long_winter_card", "node": "socket_card_r", "until": 0.45 } ] }
   },
   "props": {
-    "giant_card": { "model": "giant_card", "steps": [{"clip": "grow", "rate": 1.63}, {"clip": "slam"}, {"clip": "idle", "seconds": 0.6}, {"clip": "break"}] },
-    "ashmoth_card": { "model": "ashmoth_card", "scale": 3, "steps": [{"clip": "play"}, {"seconds": 0.6}] },
-    "bellwarden_card": { "model": "bellwarden_card", "scale": 3, "steps": [{"clip": "play"}, {"seconds": 0.6}] },
-    "briar_stag_card": { "model": "briar_stag_card", "scale": 3, "steps": [{"clip": "play"}, {"seconds": 0.6}] },
-    "cairn_tortoise_card": { "model": "cairn_tortoise_card", "scale": 3, "steps": [{"clip": "play"}, {"seconds": 0.6}] },
-    "cathedral_stag_card": { "model": "cathedral_stag_card", "scale": 3, "steps": [{"clip": "play"}, {"seconds": 0.6}] },
-    "jaw_of_debts_card": { "model": "jaw_of_debts_card", "scale": 2.4, "steps": [{"clip": "set"}, {"seconds": 0.6}] },
-    "hanging_verdict_card": { "model": "hanging_verdict_card", "scale": 2.4, "steps": [{"clip": "set"}, {"seconds": 0.6}] },
-    "mirror_grave_card": { "model": "mirror_grave_card", "scale": 2.4, "steps": [{"clip": "set"}, {"seconds": 0.6}] },
-    "ossuary_regent_card": { "model": "ossuary_regent_card", "scale": 4, "steps": [{"clip": "play"}, {"seconds": 0.6}] },
-    "solenne_card": { "model": "solenne_card", "scale": 4, "steps": [{"clip": "play"}, {"seconds": 0.6}] },
-    "vhal_card": { "model": "vhal_card", "scale": 4, "steps": [{"clip": "play"}, {"seconds": 0.6}] }
+    "ashmoth_card": { "model": "ashmoth_card", "scale": 3, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "bellwarden_card": { "model": "bellwarden_card", "scale": 3, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "briar_stag_card": { "model": "briar_stag_card", "scale": 3, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "cairn_tortoise_card": { "model": "cairn_tortoise_card", "scale": 3, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "cathedral_stag_card": { "model": "cathedral_stag_card", "scale": 3, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "jaw_of_debts_card": { "model": "jaw_of_debts_card", "scale": 2.4, "steps": [ { "clip": "set" }, { "seconds": 0.6 } ] },
+    "hanging_verdict_card": { "model": "hanging_verdict_card", "scale": 2.4, "steps": [ { "clip": "set" }, { "seconds": 0.6 } ] },
+    "mirror_grave_card": { "model": "mirror_grave_card", "scale": 2.4, "steps": [ { "clip": "set" }, { "seconds": 0.6 } ] },
+    "ossuary_regent_card": { "model": "ossuary_regent_card", "scale": 4, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "solenne_card": { "model": "solenne_card", "scale": 4, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "vhal_card": { "model": "vhal_card", "scale": 4, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "inkhound_card": { "model": "inkhound_card", "scale": 3, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "candle_shepherd_card": { "model": "candle_shepherd_card", "scale": 3, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "tollgate_ox_card": { "model": "tollgate_ox_card", "scale": 3, "steps": [ { "clip": "play" }, { "seconds": 0.6 } ] },
+    "bramble_cellar_card": { "model": "bramble_cellar_card", "scale": 2.4, "steps": [ { "clip": "set" }, { "seconds": 0.6 } ] },
+    "widow_lantern_card": { "model": "widow_lantern_card", "scale": 2.4, "steps": [ { "clip": "set" }, { "seconds": 0.6 } ] }
   },
   "things": {
+    "raised_card": { "model": "giant_card", "storey": 1.1, "lift": 1.35, "hidden": ["plate1", "plate2", "plate3", "plate4"] },
     "jaw_of_debts": { "model": "jaw_of_debts", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire" },
     "hanging_verdict": { "model": "hanging_verdict", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire" },
     "mirror_grave": { "model": "mirror_grave", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire" },
     "ember_writ": { "model": "ember_writ", "scale": 1.6, "glow": [1.2, 0.5, 0.18], "arm": "arm", "idle": "idle", "trigger": ["trigger"] },
     "ninefold_blades": { "model": "ninefold_blades", "arm": "arm", "idle": "idle", "trigger": ["trigger"] },
-    "borrowed_hour": { "model": "borrowed_hour", "glow": [0.3, 0.22, 0.12], "arm": "arm", "idle": "idle", "trigger": ["trigger"] }
+    "borrowed_hour": { "model": "borrowed_hour", "glow": [0.3, 0.22, 0.12], "arm": "arm", "idle": "idle", "trigger": ["trigger"] },
+    "bramble_cellar": { "model": "bramble_cellar", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire" },
+    "widow_lantern": { "model": "widow_lantern", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "glow": [0.5, 0.38, 0.2] },
+    "magpies_due": { "model": "magpies_due", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "trigger" },
+    "wax_seal": { "model": "wax_seal", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "trigger" },
+    "long_winter": { "model": "long_winter", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "trigger" }
+  },
+  "draw": { "clip": "draw", "upper": true }, "draft": { "clip": "draft", "upper": true },
+  "cards": {
+    "call_ashmoth": "ashmoth_card", "call_bellwarden": "bellwarden_card", "call_briar_stag": "briar_stag_card",
+    "call_cairn_tortoise": "cairn_tortoise_card", "call_cathedral_stag": "cathedral_stag_card", "jaw_of_debts": "jaw_of_debts_card",
+    "hanging_verdict": "hanging_verdict_card", "mirror_grave": "mirror_grave_card", "ember_writ": "ember_writ_card",
+    "ninefold_blades": "ninefold_blades_card", "borrowed_hour": "borrowed_hour_card", "call_inkhound": "inkhound_card",
+    "call_candle_shepherd": "candle_shepherd_card", "call_tollgate_ox": "tollgate_ox_card", "bramble_cellar": "bramble_cellar_card",
+    "widow_lantern": "widow_lantern_card", "magpies_due": "magpies_due_card", "wax_seal": "wax_seal_card", "long_winter": "long_winter_card"
   }
 }

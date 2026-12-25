@@ -9,7 +9,7 @@ namespace vor::net {
 struct Command {
   int8_t moveX = 0, moveY = 0;
   int16_t aimX = 0, aimY = 0;                     // 1/512 m
-  uint8_t hold = 0;
+  uint8_t hold = 0, more = 0;                     // one bit for each key
   bool operator==(const Command&) const = default;
 };
 Command pack(const Input&);

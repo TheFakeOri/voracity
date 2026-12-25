@@ -60,7 +60,11 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
 }
 
 void World::Ops::inflict(Fighter& f, const Apply& a, int by, int slot) {
-  if (a.chance < 1 && random() >= a.chance) return;
+  if (a.chance < 1) {
+    float chance = a.chance;
+    for (const Fighter& c : w.fighters_) if (c.owner == by && c.act != Act::Dead) chance += w.def(c.def).summon.cuts;
+    if (random() >= chance) return;
+  }
   inflict(f, a.index, a.stacks, a.time, a.power, by, slot);
 }
 

@@ -25,7 +25,7 @@ public:
   bool emptyHanded() const { return top_.move && top_.move->away && !top_.leaving; }      // what it always carries is put away
   float height() const;                                       // metres above the ground
   void pose(Instance&) const;
-  void holding(std::vector<Instance>& scene, int body) const; // adds what it holds, on the hand of the instance `body`
+  void holding(std::vector<Instance>& scene, int body, const std::vector<uint8_t>& cards) const; // adds what it holds, on the hand of the instance `body`; cards: Fighter::hand
 private:
   struct Track { const Move* move = nullptr; ClipRef first; float time = 0, pace = 1, weight = 0; bool leaving = false, repeat = false, stay = false, ability = false; };
   void fade(Track&, float dt) const;

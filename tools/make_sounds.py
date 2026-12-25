@@ -726,9 +726,6 @@ def giant_card():                           # a card as big as a door comes down
         out.append(yard(drive(mix((level(board), 0), (level(paper), 0), (level(gust), -6, .03), (level(dust), -14, .1), (smack(int(b)), -5)), 1.5), -15, 1.1, .5, True))
     return out
 @recipe
-def card_air():                             # the big card on its way down; the ground is 0.40 s in
-    return [yard(lp(pitch(peak_at(F3 + 'R24-18', t, .62 * .7, .36 * .7, .6), .7), 5000), -22) for t in (4.44, 12.58)]
-@recipe
 def coat_leap():                            # the long coat opens
     out = []
     for i, (t, w) in enumerate(((8.34, 14.6), (12.58, 16.8), (4.44, 18.8))):
@@ -1012,6 +1009,133 @@ def dragon_breath():                        # two seconds of fire out of a throa
     return out
 
 
+# ---- more of his cards, and the cards themselves -----------------------------------------------------------------------------------
+@recipe
+def cards_new():                            # three new cards are fanned out: a riffle that ends with a tap
+    out = []
+    for k, a in enumerate((9.12, 13.20)):
+        riffle = [(level(flick((3.27, 8.47, 10.79, 13.20)[(i + k) % 4], .07, 1.35)), -3 - .5 * abs(i - 4), .030 * i + .0012 * i * i) for i in range(9)]
+        out.append(yard(mix(*riffle, (level(flick(a, .2, .95)), -1, .40), (level(slap(1.3, .12)), -4, .47)), -26))
+    return out
+@recipe
+def card_taken():                           # and one of them goes into the deck
+    return [yard(mix((level(flick(a, .2, 1.1)), 0), (level(slap(1.25, .16)), -1, .13), (level(lp(cut(F2 + 'R19-09', b, .15), 1400)), -5, .135)), -26) for a, b in ((10.79, 4.0), (3.27, 6.13))]
+@recipe
+def card_grows():                           # a card stops in the air and snaps open like a sail. Stereo
+    out = []
+    for t, w in ((4.44, 3.9), (12.58, 9.85)):
+        sail = bite(sizzle(hp(pitch(peak_at(F3 + 'R24-18', t, .8 * .8, .05, .5, .003), .8), 90), -11), 5, .02)
+        flap = lp(pitch(peak_at(F5 + 'R27-32', 4.0, .7, .10, .5), .75), 4000)
+        out.append(yard(drive(mix((level(sail), 0), (level(slap(.6, .5)), -2), (level(whoosh('R26-31', w, .72, .08, .6)), -4), (level(flap), -6, .12), (level(lp(cut(FT + 'R15-20', 3.04, .3), 260)), -4)), 1.3), -17, .9, .5, True))
+    return out
+@recipe
+def card_landing():                         # two feet on a big card: it gives, and shivers
+    out = []
+    for i, (a, t) in enumerate(((.03, 3.27), (.03, 13.20))):
+        plank = bell(lp(pitch(cut('SSE_Library_WOOD/WOODImpt_Wooden object', a, .35), .8 + .06 * i), 2600), 130, 4)
+        shiver = flick(t, .4, .7); shiver = shiver * (.7 + .3 * np.sin(2 * np.pi * 15 * np.arange(len(shiver)) / RATE))
+        out.append(yard(mix((level(plank), 0), (level(slap(.8, .28)), -3), (level(shiver), -9, .03)), -22))
+    return out
+@recipe
+def leap_down():                            # from high up: the coat, the wind, half a second to the ground
+    return [yard(mix((level(lp(sizzle(hp(pitch(peak_at(F3 + 'R24-18', t, .8 * .85, .42 * .85, .6), .85), 120), -13), 7000)), 0), (level(whoosh('R26-31', w, .66, .44, .8, -10)), -2), (level(hp(peak_at(F5 + 'R27-32', 9.0, .6, .1, .4), 160)), -6)), -23) for t, w in ((8.34, 5.85), (4.44, 13.75))]
+def wet(at, length, by=1.0): return hp(pitch(cut(F5 + 'R30-23', at, length * by, start=.004, end=length * by * .5), by), 180)
+def hound(name, at, length, by): return wolf(name, at, length, by)
+@recipe
+def hound_voice():                          # smaller and faster than a wolf, and wet in the throat
+    return [yard(mix((level(hound(n_, t, d, by)), 0), (level(wet(g, .3, .8)), -11, .04)), -23) for n_, t, d, by, g in ((WG, 1.33, .5, 1.32, 8.0), (WG, 22.96, .5, 1.38, 10.61), (WB, 6.30, .55, 1.28, 8.0), (WG, 28.78, .5, 1.3, 10.61))]
+@recipe
+def hound_howl():                           # Stereo
+    return [yard(hp(mix((level(fade(glide(source(name)[n(a):n(a + d)], .75, .72, .35, .8), .06, .6)), 0), (level(wet(8.0, .5, .7)), -18, .1)), 170), -13, 1.8, .45, True) for name, a, d in (('fs/519592', 21.4, 2.1), ('fs/500646', 13.0, 2.1))]
+@recipe
+def ink_spill():                            # it runs apart into a puddle, or rises out of one
+    return [yard(mix((level(wet(a, .7, .62)), 0), (level(wet(b, .4, .9)), -5, .22), (level(lp(sizzle(hp(cut(FT + 'R19-27', c, .4), 200), -12), 5000)), -6)), -20) for a, b, c in ((8.0, 10.61, 2.2), (10.61, 8.0, 5.0))]
+@recipe
+def step_hound():
+    return [yard(mix((level(lp(bell(pitch(cut('Red_Library_Footsteps_2/R10-48', t, .16 * 1.1), 1.1), 140, 3), 2200)), 0), (level(hp(cut(F4 + 'R26-22', (7.49, 11.39, 19.05)[i % 3], .04), 2200)), -12, .01)), -28) for i, t in enumerate(pick('Red_Library_Footsteps_2/R10-48', 6, .15))]
+@recipe
+def candles():                              # a dozen small flames flare up, and a little bell. Stereo
+    out = []
+    for i, (f, b) in enumerate(((.5, 1.12), (1.3, 1.0))):
+        flare = lp(shape(sizzle(hp(peak_at(FI + 'R09-57', f, 1.6, .30, .5), 90), -11), .5, 2.4), 6500)
+        glow = fade(source('Red_Library_Music/R05-03')[n(14.0 + i):n(16.0 + i)], .5, 1.2)
+        out.append(yard(mix((level(flare), 0), (level(shape(toll('R04-36', 1.6, b), .05, 2.2)), -10, .28), (level(hp(glow, 200)), -6)), -15, 1.4, .5, True))
+    return out
+@recipe
+def wax_breath():                           # there is somebody under the wax: a flame gutters in a slow breath
+    return [yard(mix((level(lp(hp(quiet(part(WT, t, 1.0, .1, .5)), 160), 2600)), 0), (level(lp(sizzle(hp(peak_at(FI + 'R09-57', f, .9, .2, .4), 120), -12), 5000)), -3, .05)), -21) for t, f in ((42.39, .5), (48.87, 1.3), (30.8, .5))]
+@recipe
+def crook():                                # the staff is swung with a lamp on it
+    return [yard(mix((level(whoosh('R26-31', w, .8, .20, .6, -11)), 0), (level(air(hp(part(F4 + 'R26-19', first(F4 + 'R26-19') / RATE + c, .5, .04, .2), 500), -14)), -9, .08), (level(hp(part(BELLS + 'R05-01', 1.0 + c, .4, .08, .2), 300)), -13)), -23) for w, c in ((5.85, .2), (15.6, 1.6))]
+@recipe
+def ox_voice():                             # a bellow out of a chest of stone
+    return [yard(mix((level(beast('CREADino_Mastodon', t, d, by, 55)), 0), (level(beast(YOUNG, 11.46, d, by * .9, 55)), -5, .06), (level(lp(part(ND + 'NATDAval_Rocks', 12.0 + d, .9, .15, .5), 1500)), -11)), -17) for t, d, by in ((.07, 1.4, .78), (.07, 1.1, .92))]
+@recipe
+def gate_slam():                            # a barrier drops and the ground jumps. Stereo
+    out = []
+    for r, m, a in ((14.19, 0, 2.65), (16.63, 2, 6.67)):
+        door = bite(bell(cut('SSE_Library_WOOD/WOODImpt_Battering ram hits', r, .9, start=.001, end=.6), 75, 5), 6, .02)
+        iron = bite(cut(ME + 'METLCrsh', PLATE[m], .7, start=.001, end=.5), 4)
+        stone = bell(lp(cut(RK + 'ROCK', a, .7), 3000), 75, 5)
+        coins = [(level(hp(cut('Red_Library_Foley_Props_1/R15-81', .62 + .2 * i, .4, end=.3), 1200)), -16 - 2 * i, .10 + .12 * i) for i in range(2)]
+        out.append(yard(drive(mix((level(door), 0), (level(iron), -4), (level(stone), -2, .008), *coins, (level(sizzle(part('SSE_Library_DIRT_SAND/DIRTMvmt', 5 + a, 1.2, .1, .9), -12)), -15, .1)), 1.6), -14, 1.2, .5, True))
+    return out
+@recipe
+def cellar_opens():                         # two doors fly open and briars whip out. Stereo
+    out = []
+    for name, t, a in (('2', .12, 5.62), ('1', .71, 9.54)):
+        doors = bite(cut('SSE_Library_WOOD/WOODImpt_Gallows trap being sprung ' + name, t, .8, start=.001, end=.5), 5)
+        whips = [(level(pitch(peak_at(WP + 'WEAPWhip_Whip swishes; several', SWISH[i + 2], .34, .09, .3), .9 + .1 * i)), -3 - i, .05 + .07 * i) for i in range(4)]
+        cane = [(level(snap(b, 'R27-08', .28, .9 + .07 * i)), -5 - i, .07 + .06 * i) for i, b in enumerate((9.68, 3.27, 6.30))]
+        out.append(yard(drive(mix((level(doors), 0), *whips, *cane, (level(twigs(a, .9)), -3, .08)), 1.3), -16, .9, .5, True))
+    return out
+@recipe
+def lantern_opens():                        # hinges, glass, and a sigh as the light gets out. Stereo
+    out = []
+    for c, w, g in ((1.0, 2.0, 28.30), (6.0, 9.0, 8.99)):
+        hinge = hp(part(BELLS + 'R05-01', c, .5, .01, .3), 250)
+        glass = shape(air(cut(F5 + 'R28-32', g, .6, start=.001, end=.4), -13), .02, .8)
+        sigh = lp(part('SSE_Library_WIND/WINDTonl_Spooky', w, 1.8, .12, 1.3), 3000)
+        light = shape(lp(sizzle(hp(peak_at(FI + 'R09-57', .5, 1.4, .08, .4, .01), 90), -11), 6000), .15, 1.8)
+        out.append(yard(mix((level(hinge), -4), (level(glass), -7, .04), (level(sigh), -4, .06), (level(light), 0, .05)), -15, 1.4, .5, True))
+    return out
+@recipe
+def lantern_set():                          # an iron post goes into the ground and the lamp swings from it
+    return [yard(mix((level(anvil(a, .4, .8)), -4), (level(lp(cut(RK + 'ROCK', b, .3), 1600)), 0), (level(air(hp(part(BELLS + 'R05-01', c, .9, .05, .5), 250), -15)), -8, .22)), -21) for a, b, c in ((2, 4.54, 1.0), (5, 6.67, 6.0))]
+@recipe
+def magpie():                               # quick wings, a chatter, two cards. Stereo
+    out = []
+    for k, w in enumerate((1.0, 3.4)):
+        wings = lp(sizzle(hp(pitch(part(WINGS, w, 1.1 * 1.35, .05, .4), 1.35), 200), -13), 9000)
+        x = source('Red_Library_Animals_Birds/R30-35'); e = envelope(x, 20); at = [n(1.5), n(3.0)][k] + int(np.argmax(e[[n(1.5), n(3.0)][k]:][:n(1.5)]))
+        note = hp(fade(x[max(0, at - n(.03)):at + n(.05)], .008, .03), 900)
+        chatter = [(level(air(drive(pitch(note, .52 + .03 * ((i * 5) % 3)), 3), -10)), -8 - 1.2 * abs(i - 2), .24 + .085 * i) for i in range(7)]
+        cards = [(level(flick(t, .2, 1.1)), -5, d) for t, d in ((8.47, .46), (10.79, .62))]
+        out.append(yard(mix((level(wings), 0), *chatter, *cards), -18, .8, .5, True))
+    return out
+@recipe
+def seal_stamp():                           # hot wax hisses, a heavy die comes down on it 0.30 s in
+    out = []
+    for m, a, c in ((.64, 2.65, 1), (3.90, 6.67, 4)):
+        hiss = shape(sizzle(hp(cut('Red_Library_Foley_Props_1/R16-13', m, .7, start=.05, end=.4), 700), -10), .3, 1.2)
+        thump = bite(bell(lp(cut(FT + 'R15-20', 5.74, .4), 1800), 80, 6), 7, .02)
+        out.append(yard(drive(mix((level(hiss), -9, .02), (level(thump), 0, .30), (level(anvil(c, .5, .55)), -7, .30), (level(lp(cut(RK + 'ROCK', a, .3), 1200)), -4, .30), (level(wet(8.0, .3, .7)), -9, .33), (level(hp(fade(source('Red_Library_Music/R05-03')[n(14.0):n(15.6)], .3, 1.1), 200)), -12, .32)), 1.4), -18))
+    return out
+def frost(i): return hp(cut('SSE_Library_GLASS/GLASCrsh_Small', (3.67, 13.72)[i % 2], .35, end=.25), 1500)
+@recipe
+def winter_comes():                         # frost runs over the stones, then the wind takes over; 6.4 s. Stereo
+    r = np.random.default_rng(21); cracks = []
+    for i in range(16):
+        t = .02 + .055 * i * (1 + .02 * i); cracks.append((level(shape(pitch(cut(F5 + 'R27-14', (3.6, 5.58, 13.88)[i % 3], .12, start=.0005), r.uniform(1.5, 2.3)), .004, .12)), -5 - r.uniform(0, 7), t))
+    late = [(level(shape(pitch(cut(F5 + 'R27-14', (3.6, 5.58, 13.88)[i % 3], .1, start=.0005), r.uniform(1.6, 2.6)), .004, .1)), -13 - r.uniform(0, 6), 1.6 + i * .5 + r.uniform(0, .3)) for i in range(9)]
+    gale = lp(hp(part('Red_Library_Nature_Wind/R27-27', 12.0, 6.2, .5, 2.0), 200), 5000)
+    ghost = lp(part('SSE_Library_WIND/WINDTonl_Spooky', 4.0, 5.5, .8, 2.5), 2800)
+    return [yard(mix(*cracks, *late, (level(frost(0)), -6, .5), (level(frost(1)), -8, .72), (level(gale), -6, .15), (level(ghost), -13, .4), (level(bell(lp(cut(RK + 'ROCK', 4.54, .5), 1500), 80, 4)), -4)), -15, 1.4, .6, True)]
+@recipe
+def winter_breaks():                        # Stereo
+    return [yard(mix((level(bite(hp(cut('SSE_Library_GLASS/GLASBrk', a, .9, start=.001, end=.6), 700), 3)), -3), (level(frost(i)), -5, .06), (level(sizzle(hp(part(ND + 'NATDAval_Rocks', .4, .9, .01, .6), 700), -9)), -4)), -17, 1.0, .6, True) for i, a in enumerate((11.24, 34.64))]
+
+
 # ---- rounds, the place, the menu -------------------------------------------------------------------------------------------------
 @recipe
 def gong(): return [yard(hp(fade(source('Red_Library_Music/R05-02')[n(.27):n(5.3)], .002, 3.4), 40), -18, 1.4, .5, True)]
@@ -1040,7 +1164,7 @@ def menu_press(): return [mix(click('SSE_Library_MECHANICAL/MECHClik', a, .16, -
 
 
 STRIKES = {'awp_fire': 2, 'shotgun': 2, 'shotgun_rage': 2, 'boom_grenade': 3, 'boom_flash': 1, 'slam': 3, 'execute': 2, 'molotov_break': 1, 'landing': 1, 'lance_wall': 1,
-           'hit_blade': 1, 'hit_axe': 2, 'hit_knife': 1, 'hit_bullet': 1, 'hit_awp': 2, 'hit_buckshot': 1, 'wrecker_fire': 2, 'build_steel': 0, 'break_timber': 1, 'break_stone': 1, 'break_steel': 1, 'spikes_up': 1, 'hit_claw': 1, 'wolf_land': 2, 'giant_card': 2, 'boss_card': 2, 'jaw_snap': 2, 'verdict': 2, 'mirror_break': 1, 'fire_gust': 1, 'card_hit': 1, 'bell_hit': 2, 'horns_hit': 1, 'jaws': 2, 'bones_hit': 1, 'briar_burst': 1, 'dawn_burst': 2, 'sun_hit': 1, 'quake_hit': 2, 'charge_hit': 2, 'lance_hit': 1}      # dB by which the first moment stands out
+           'hit_blade': 1, 'hit_axe': 2, 'hit_knife': 1, 'hit_bullet': 1, 'hit_awp': 2, 'hit_buckshot': 1, 'wrecker_fire': 2, 'build_steel': 0, 'break_timber': 1, 'break_stone': 1, 'break_steel': 1, 'spikes_up': 1, 'hit_claw': 1, 'wolf_land': 2, 'giant_card': 2, 'boss_card': 2, 'card_grows': 1, 'gate_slam': 2, 'cellar_opens': 1, 'jaw_snap': 2, 'verdict': 2, 'mirror_break': 1, 'fire_gust': 1, 'card_hit': 1, 'bell_hit': 2, 'horns_hit': 1, 'jaws': 2, 'bones_hit': 1, 'briar_burst': 1, 'dawn_burst': 2, 'sun_hit': 1, 'quake_hit': 2, 'charge_hit': 2, 'lance_hit': 1}      # dB by which the first moment stands out
 LOOPS = {'quake_roll', 'fire_big', 'rage_pulse', 'wind', 'fire_small'}
 PEAKY = {'ak_shot', 'brad_shot', 'longspan_shot', 'stitcher_shot', 'wrecker_fire', 'struck_timber', 'struck_steel', 'tool_pick', 'mag_out', 'mag_in', 'night_shot', 'shutter', 'remote', 'card_wall', 'slide_back', 'awp_fire', 'shotgun', 'shotgun_rage', 'boom_grenade', 'boom_flash', 'slam', 'execute', 'shell_drop', 'clink', 'menu_move', 'menu_press', 'pin', 'reload_shell', 'reload_open', 'reload_close'}
 

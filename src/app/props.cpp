@@ -62,6 +62,7 @@ void Props::update(float dt, const World& world, const Content& content, const s
     }
     ThingView& v = *it;
     v.there = true;
+    if (t.level != v.thing.level) v.grown = 0;
     v.thing = t;
     v.pos = v.def->follows && size_t(t.owner) < fighters.size() ? fighters[size_t(t.owner)] : t.pos;
     v.age += dt, v.since += dt;            // smooth between the steps of the simulation
@@ -72,6 +73,13 @@ void Props::update(float dt, const World& world, const Content& content, const s
     if (!v.there && v.ending < 0) v.why = 4, v.ending = 0;       // online it may turn out that it never was
     if (v.ending >= 0) v.ending += dt, v.age += dt * float(!v.there), v.since += dt * float(!v.there);
     v.flash = std::max(0.f, v.flash - dt * 6);
+    v.grown += dt;
+    if (v.look->storey > 0) {
+      const bool stood = std::any_of(world.fighters().begin(), world.fighters().end(), [&](const Fighter& f) { return f.perch == v.thing.id; });
+      v.sag += ((stood ? .16f : 0.f) - v.sag) * damp(9, dt);
+      const float up = v.look->lift + v.look->storey * float(v.thing.level - 1) - v.sag + .05f * std::sin(v.age * 1.7f);
+      v.top = v.top <= 0 ? up : v.top + (up - v.top) * damp(14, dt);
+    }
     if (v.look->drop > 0 && !v.landed && v.age >= v.def->arm) v.landed = true, effects.thud(v.pos, v.def->radius * (v.look->drop > 3 ? 2.2f : 1.2f));
     const Pose p = pose(v);
     if (p.clip != v.now.clip) v.before = v.now, v.blend = v.now.clip < 0 ? 1.f : 0.f;
@@ -104,6 +112,15 @@ float Props::rise(glm::vec2 pos) const {
     if (std::abs(l.x) <= v.def->half.x && std::abs(l.y) <= v.def->half.y) up = std::max(up, v.look->rise * (l.y / v.def->half.y * .5f + .5f) * saturate(v.age / std::max(.01f, armTime(v))));
   }
   return up;
+}
+
+float Props::height(int thing) const {
+  for (const ThingView& v : things_) if (v.thing.id == thing && v.ending < 0) return v.top;
+  return 0;
+}
+float Props::height(glm::vec2 pos) const {
+  for (const ThingView& v : things_) if (v.look->storey > 0 && v.ending < 0 && glm::distance(v.pos, pos) < .3f) return v.top;
+  return 0;
 }
 
 glm::mat4 Props::place(const ThingLook& k, glm::vec3 pos, float yaw, float size) {
@@ -157,6 +174,20 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     i.dissolve = std::max(over, k.fade && !v.thrown ? 1 - saturate(v.age / kAppear) : 0.f);
     i.flash = glm::vec3(1.f, .9f, .8f) * (v.flash * v.flash * .16f);
     if (d.health > 0) i.tint = glm::vec4(glm::vec3(.62f + .38f * saturate(v.thing.health / d.health * 1.25f)), 1);     // damage shows
+    i.hidden = k.hidden;
+    if (k.storey > 0) {                          // one above the other; the newest has yet to unfold
+      for (int l = 0; l < v.thing.level; ++l) {
+        const bool newest = l + 1 == v.thing.level;
+        const float t = newest ? saturate(v.grown / .24f) : 1.f, back = t - 1, swell = 1 + 2.2f * back * back * back + 1.2f * back * back;    // a little too large at first
+        const float turn = float((l * 5) % 3 - 1) * .32f + (1 - t) * 2.6f + .03f * std::sin(v.age * 1.1f + float(l));
+        const float high = (newest ? v.top : k.lift + k.storey * float(l) - v.sag * .5f) - (v.ending >= 0 ? over * over * .9f : 0.f);
+        i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos, high)), v.thing.angle + k.yaw + turn, glm::vec3(0, 1, 0));
+        i.transform = glm::scale(glm::rotate(i.transform, .035f * std::sin(v.age * 1.4f + 2 * float(l)), glm::vec3(1, 0, 0)), glm::vec3(k.scale * std::max(.08f, swell)));
+        i.seeThrough = false;
+        scene.instances.push_back(i);
+      }
+      continue;
+    }
     i.seeThrough = glm::distance(v.pos, eye.pos) < 7;  // a wall never hides the player
     if (k.glow != glm::vec3(0)) scene.lights.push_back({at + glm::vec3(0, k.lift + .4f, 0), 2.6f, k.glow * (there * (.88f + .12f * std::sin(v.age * 3)))});
     scene.instances.push_back(i);

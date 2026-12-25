@@ -64,7 +64,8 @@ private:
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
     Actor actor;                              // in charge of the body when the character has a kit
     int def = -1, held = 0;                   // the character and the weapon that are shown
-    float up = 0;                             // stands on a slope
+    float up = 0;                             // stands on a slope, or on something that hangs in the air
+    struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
   };
   // What is left of a creature. Its seat in the world may be somebody else's by then.
@@ -119,6 +120,7 @@ private:
   Sounds* sounds_ = nullptr;
   Input input_;
   float latched_[SlotCount]{};                // seconds a press still counts as held, so a tap during a swing is not lost
+  float grow_ = 0, draft_ = 0;                // the same for these two keys
   float wheel_ = 0; int turns_ = 0;           // steps of the wheel that were not used yet
   int character_ = 0, opponent_ = 1;
   int nextCharacter_ = -1, nextOpponent_ = -1;                  // chosen, but still loading

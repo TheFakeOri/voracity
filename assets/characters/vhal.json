@@ -1,23 +1,23 @@
 {
-  "id": "vhal", "name": "Vhal", "model": "models/orsin/vhal.glb", "health": 260, "speed": 3.4, "radius": 1.2, "girth": 0.55,
+  "id": "vhal", "name": "Vhal", "model": "models/orsin/vhal.glb", "health": 221, "speed": 3.4, "radius": 1.2, "girth": 0.55,
   "color": [0.62, 0.5, 0.42],
-  "creature": { "life": 14, "enter": 1.9, "boss": true },
+  "creature": { "life": 14, "enter": 1.9, "boss": true, "kind": "drowned" },
   "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "heavy": "heavy_attack" },
   "abilities": {
     "attack": {
       "id": "vhal_bite", "name": "Bite", "clip": "attack", "cooldown": 1.8, "castTime": 0.95, "recover": 0.55, "moveScale": 0.5,
-      "effects": [ { "kind": "melee_cone", "at": 0.73, "damage": 20, "knockback": 8, "range": 3.4, "halfAngle": 48, "fx": "heavy_bite" } ]
+      "effects": [ { "kind": "melee_cone", "at": 0.73, "damage": 18.0, "knockback": 8, "range": 3.4, "halfAngle": 48, "fx": "heavy_bite" } ]
     },
     "skill": {
       "id": "vhal_breath", "name": "Breath", "clip": "heavy", "cooldown": 8, "castTime": 2.5, "recover": 0.8, "moveScale": 0.15, "track": true,
       "warmup": 2.5,
       "effects": [
-        { "kind": "melee_cone", "at": 0.8, "damage": 6, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
-        { "kind": "melee_cone", "at": 1.1, "damage": 6, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
-        { "kind": "melee_cone", "at": 1.4, "damage": 6, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
-        { "kind": "melee_cone", "at": 1.7, "damage": 6, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
-        { "kind": "melee_cone", "at": 2.0, "damage": 6, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
-        { "kind": "melee_cone", "at": 2.3, "damage": 6, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" }
+        { "kind": "melee_cone", "at": 0.8, "damage": 5.4, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
+        { "kind": "melee_cone", "at": 1.1, "damage": 5.4, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
+        { "kind": "melee_cone", "at": 1.4, "damage": 5.4, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
+        { "kind": "melee_cone", "at": 1.7, "damage": 5.4, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
+        { "kind": "melee_cone", "at": 2.0, "damage": 5.4, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" },
+        { "kind": "melee_cone", "at": 2.3, "damage": 5.4, "range": 5.2, "halfAngle": 30, "fx": "fire_breath" }
       ]
     }
   }

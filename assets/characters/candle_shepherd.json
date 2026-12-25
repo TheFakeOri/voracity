@@ -1,0 +1,15 @@
+{
+  "id": "candle_shepherd", "name": "Candle Shepherd", "model": "models/orsin/candle_shepherd.glb", "health": 43, "speed": 3.4, "radius": 0.5,
+  "color": [0.86, 0.68, 0.42], "creature": { "life": 20, "enter": 1.1, "kind": "warden" },
+  "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "effect": "effect" },
+  "abilities": {
+    "attack": {
+      "id": "crook_swing", "name": "Crook", "clip": "attack", "cooldown": 2.0, "castTime": 0.8, "recover": 0.5, "moveScale": 0.5,
+      "effects": [ { "kind": "melee_cone", "at": 0.58, "damage": 6.4, "knockback": 3, "range": 2.5, "halfAngle": 55, "fx": "heavy_crook" } ]
+    },
+    "skill": {
+      "id": "candle_light", "name": "Candlelight", "clip": "effect", "cooldown": 5, "castTime": 1.2, "recover": 0.5, "moveScale": 0.2, "warmup": 2,
+      "effects": [ { "kind": "aid", "at": 0.9, "heal": 7, "fx": "candle_light" } ]
+    }
+  }
+}

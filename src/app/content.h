@@ -21,7 +21,9 @@ struct ClipSet {
 };
 struct MeterArt { int back = -1, fill = -1, frame = -1, glow = -1; };  // layers of the rage meter, for UiRect::icon
 struct CharacterLook { ModelId model = -1; float scale = 1, yaw = 0, height = 1.8f; ClipSet clips, swapped, raged; std::vector<ClipInfo> info;   // swapped: with the other weapon in hand; raged: at full rage
-  int icon[SlotCount]{}; std::vector<int> choices[kInputSlots]; MeterArt meter;                        // for UiRect::icon; choices: those of CharacterDef::more
+  int icon[SlotCount]{}; std::vector<int> choices[kInputSlots]; MeterArt meter; std::vector<int> cards; int back = -1;   // cards: by slot * kCarried + choice, -1 = no card
+                        // for UiRect::icon; choices: those of CharacterDef::more
+  int cardOf(int code) const { return size_t(code) < cards.size() ? cards[size_t(code)] : -1; }
   int iconOf(int slot, int pick) const { return pick > 0 && slot < kInputSlots && size_t(pick) <= choices[slot].size() ? choices[slot][size_t(pick - 1)] : icon[slot]; } };
 struct FxArt { int smoke = -1, blood = -1, crater = -1; };             // pictures for effects, -1 = not there
 struct Content {

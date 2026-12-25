@@ -143,7 +143,7 @@ void Actor::pose(Instance& in) const {
   for (int n : kit_->hidden) if (!top_.move || top_.time < top_.move->shownFrom || std::find(top_.move->shown.begin(), top_.move->shown.end(), n) == top_.move->shown.end()) in.hidden.push_back(n);
 }
 
-void Actor::holding(std::vector<Instance>& scene, int body) const {
+void Actor::holding(std::vector<Instance>& scene, int body, const std::vector<uint8_t>& cards) const {
   if (!kit_) return;
   const auto add = [&](ModelId model, int node, const glm::mat4& offset, ClipRef clip, float time) {
     if (model < 0 || node < 0) return;
@@ -158,7 +158,14 @@ void Actor::holding(std::vector<Instance>& scene, int body) const {
   };
   const Move* m = top_.move;
   if (m && !top_.leaving) for (const HeldThing& h : m->held) if (top_.time >= h.from && top_.time < h.until) add(h.model, h.node, h.offset, h.clip, top_.time - h.from);
-  if (!m || !m->away || top_.leaving) for (const HeldThing& h : kit_->carried) add(h.model, h.node, h.offset, h.clip, idle_);
+  if (!m || !m->away || top_.leaving) {
+    const size_t places = kit_->carried.size(), from = kit_->cards.empty() || cards.size() >= places ? 0 : (places - cards.size()) / 2;    // fewer cards stay in the middle of the fan
+    for (size_t i = 0; i < places; ++i) {
+      const HeldThing& h = kit_->carried[i];
+      if (kit_->cards.empty()) add(h.model, h.node, h.offset, h.clip, idle_);
+      else if (i >= from && i - from < cards.size() && size_t(cards[i - from]) < kit_->cards.size()) add(kit_->cards[size_t(cards[i - from])], h.node, h.offset, {}, 0);
+    }
+  }
   if ((m && (m->bare || m->away) && !top_.leaving) || weapon_ < 0 || size_t(weapon_) >= kit_->weapons.size()) return;
   const Weapon& w = kit_->weapons[size_t(weapon_)];
   add(w.model, kit_->handNode, glm::translate(glm::mat4(1), w.offset), m ? own_ : ClipRef{}, top_.time);

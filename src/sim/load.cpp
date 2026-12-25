@@ -29,12 +29,12 @@ Effect readEffect(const Node& n, float castTime) {
                     "pierce", "invulnerable", "hitOnPass", "fx", "spread", "moveSpread", "fuse", "blind", "burn", "burnDamage", "shots", "model",
                     "count", "fan", "bleed", "bleedTime", "apply", "execute", "toAim", "echo", "purge",
                     "angle", "splash", "heal", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
-                    "what", "amount", "anywhere", "lasts", "tribute"});
+                    "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
   n.get("damage", e.damage, 0, 10000);
-  n.get("knockback", e.knockback, 0, 24);
+  n.get("knockback", e.knockback, -24, 24);              // below zero: pulls
   n.get("stun", e.stun, 0, 10);
   n.get("slow", e.slow, 0, .95f);
   n.get("slowTime", e.slowTime, 0, 30);
@@ -97,6 +97,11 @@ Effect readEffect(const Node& n, float castTime) {
   if (e.anywhere && e.kind != EffectKind::Place) n.at("anywhere").fail("only works for place");
   n.get("lasts", e.lasts, 0, 600);
   n.get("tribute", e.tribute);
+  n.get("over", e.over);
+  if (e.over && e.kind != EffectKind::Dash) n.at("over").fail("only works for a dash");
+  if (n.has("cards")) e.cards = int(n.at("cards").number(0, 9));
+  n.get("pack", e.pack);
+  n.get("wounded", e.wounded, 0, 10);
   if ((e.toAim || e.echo > 0) && e.kind != EffectKind::Dash) n.at(e.toAim ? "toAim" : "echo").fail("only works for a dash");
   if (e.echo > 0 && !e.hitOnPass) n.at("echo").fail("needs hitOnPass");
   const auto need = [&](const char* key, float v) { if (!(v > 0)) n.at(key).fail("must be above zero for this kind of effect"); };
@@ -116,7 +121,7 @@ Effect readEffect(const Node& n, float castTime) {
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload",
-                    "onRelease", "charges", "needsNoble", "found"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -132,6 +137,7 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c) {
   n.get("track", a.track);
   n.get("warmup", a.warmup, 0, 600);
   n.get("icon", a.icon);
+  n.get("about", a.about);
   if (n.has("hop")) {
     const Node h = n.at("hop").object();
     h.known({"window", "gain", "max", "clip", "land"});
@@ -148,7 +154,14 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c) {
   }
   n.get("needsRage", a.needsRage);
   n.get("onRelease", a.onRelease);
-  n.get("needsNoble", a.needsNoble);
+  each(n, "needs", [&](const Node& one) { a.needs.push_back(one.string()); });
+  each(n, "early", [&](const Node& one) { a.early.push_back(one.string()); });
+  if (n.has("from")) {
+    const std::string from = n.at("from").string();
+    if (from != "to_card" && from != "off_card") n.at("from").fail("must be \"to_card\" or \"off_card\"");
+    if (!c.grow.exists()) n.at("from").fail("needs a character with \"grow\"");
+    a.from = from == "to_card" ? AbilityDef::From::ToCard : AbilityDef::From::OffCard;
+  }
   if (n.has("found")) a.found = int(n.at("found").number(1, 99));
   if (n.has("charges")) a.charges = int(n.at("charges").number(1, 20));
   const auto read = [&](const Node& list, std::vector<Effect>& to) {
@@ -267,7 +280,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "dealt", "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -310,12 +323,17 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("creature")) {
     const Node s = n.at("creature").object();
-    s.known({"life", "enter", "boss", "noble", "flies"});
+    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls"});
     c.summon.life = s.at("life").number(.1f, 3600);
     s.get("enter", c.summon.enter, 0, 30);
     s.get("boss", c.summon.boss);
-    s.get("noble", c.summon.noble);
     s.get("flies", c.summon.flies);
+    s.get("kind", c.summon.kind);
+    s.get("cuts", c.summon.cuts, 0, 1);
+    if (s.has("falls")) for (size_t i = 0, count = s.at("falls").array(); i < count; ++i) {
+      c.summon.falls.push_back(readEffect(s.at("falls").at(i), 60));
+      if (c.summon.falls.back().kind != EffectKind::AreaBurst) s.at("falls").at(i).fail("must be an area_burst");
+    }
     c.hidden = true;
   }
   if (n.has("things")) for (const auto& item : n.at("things").object().j->items()) c.things.push_back(readThing(n.at("things").at(item.key()), item.key()));
@@ -334,6 +352,19 @@ void readCharacter(const Node& n, CharacterDef& c) {
     for (const auto& item : f.at("chests").object().j->items()) c.finds.chests.push_back({item.key(), -1, f.at("chests").at(item.key()).number(.01f, 1000)});
     if (f.has("damage")) weights(f.at("damage"), c.finds.damage, .1f, 10);
   }
+  if (n.has("grow")) {
+    const Node g = n.at("grow").object();
+    g.known({"thing", "cooldown", "stack", "most", "reach", "near", "stronger", "farther"});
+    c.grow.thing = g.at("thing").string();
+    g.get("cooldown", c.grow.cooldown, .1f, 600);
+    g.get("stack", c.grow.stack, 0, 10);
+    if (g.has("most")) c.grow.most = int(g.at("most").number(1, 9));
+    g.get("reach", c.grow.reach, .5f, 20);
+    g.get("near", c.grow.near, .1f, 10);
+    g.get("stronger", c.grow.stronger, 0, 5);
+    g.get("farther", c.grow.farther, 0, 10);
+  }
+  if (n.has("pack")) c.pack = int(n.at("pack").number(1, 6));
   const Node abilities = n.at("abilities").object();
   const char* names[SlotCount] = {"attack", "skill", "dash", "skill2", "skill3", "ult", "alt_attack", "swap_back"};
   abilities.known({names[0], names[1], names[2], names[3], names[4], names[5], names[6], names[7]});
@@ -359,12 +390,33 @@ void readCharacter(const Node& n, CharacterDef& c) {
       swaps |= s == Ult;
     }
   }
-  if (n.has("dealt")) for (size_t i = 0, count = n.at("dealt").array(); i < count; ++i) {
-    const Node d = n.at("dealt").at(i);
-    int slot = -1;
-    for (int s = Skill; s < kInputSlots; ++s) if (d.string() == names[s] && !c.more[s].empty()) slot = s;
-    if (slot < 0) d.fail("names no ability with choices");
-    c.dealt[slot] = true;
+  if (n.has("deck")) {
+    const Node d = n.at("deck").object();
+    d.known({"start", "hand", "opening", "most", "copies", "every", "first", "offer", "decide", "cards", "art"});
+    DeckDef& k = c.deck;
+    if (d.has("hand")) k.hand = int(d.at("hand").number(1, 9));
+    if (d.has("opening")) k.opening = int(d.at("opening").number(0, k.hand));
+    if (d.has("most")) k.most = int(d.at("most").number(1, 60));
+    if (d.has("copies")) k.copies = int(d.at("copies").number(1, 60));
+    d.get("every", k.every, .2f, 600);
+    d.get("first", k.first, 0, 600);
+    d.get("offer", k.offer, 1, 600);
+    d.get("decide", k.decide, 1, 600);
+    d.get("art", k.art);
+    for (const auto& item : d.at("cards").object().j->items()) {
+      DeckDef::Card one{item.key(), -1, d.at("cards").at(item.key()).number(.01f, 1000)};
+      for (int s = Skill; s < kInputSlots; ++s) for (int i = 0; i < std::min(kCarried, c.choices(s)); ++i) if (c.ability(s, i).exists() && c.ability(s, i).id == one.id) one.code = s * kCarried + i;
+      if (one.code < 0) d.at("cards").at(item.key()).fail("names no ability with choices of this character (only the first eight of a slot can be cards)");
+      AbilityDef& a = one.code % kCarried ? c.more[one.code / kCarried][size_t(one.code % kCarried - 1)] : c.abilities[one.code / kCarried];
+      a.found = k.hand;                          // it has to be in the hand
+      k.cards.push_back(std::move(one));
+    }
+    if (k.cards.empty() || k.cards.size() > 60) d.at("cards").fail("must hold between 1 and 60 cards");
+    int all = 0;
+    const Node start = d.at("start").object();
+    start.known({names[1], names[3], names[4], names[5]});
+    for (int s = Skill; s < kInputSlots; ++s) if (start.has(names[s])) all += k.start[s] = int(start.at(names[s]).number(0, 30));
+    if (all < 1 || all > k.most) start.fail("must add up to at least one card and no more than \"most\"");
   }
   if (swaps) {
     abilities.at("alt_attack"), abilities.at("swap_back");

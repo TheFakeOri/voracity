@@ -16,8 +16,8 @@ struct Use {
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
 // Moves that are more than a blow, and when they are good.
-enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen };
-struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; };
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw };
+struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
   for (const Effect& e : a.effects) {
@@ -33,11 +33,13 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
       if (!k.loot.empty()) return {Purpose::Chest, e.range, 0, thing};
       if (k.sight > 0) return {Purpose::Watch, e.range, 0, thing};
       if (k.quick > 0) return {Purpose::Hurry, e.range, 0, thing};
+      if (k.effects.empty() && k.damage <= 0 && k.slow <= 0 && k.haste <= 0 && k.boost <= 0 && !k.hides && !k.own) continue;   // only there to be looked at
       if (k.follows) return {Purpose::Ring, k.area, 0, thing};
       if (k.haste > 0 || k.boost > 0 || k.hides || k.own) return {Purpose::Perch, e.range, 0, thing};
       return {Purpose::Trap, e.range, 0, thing};
     }
-    if (e.kind == EffectKind::Aid && (e.heal > 0 || e.shield > 0)) return {Purpose::Mend, 0, e.heal > 0 ? e.heal : e.shield, -1};
+    if (e.kind == EffectKind::Aid && e.cards > 0) return {Purpose::Draw, 0, 0, -1};
+    if (e.kind == EffectKind::Aid && (e.heal > 0 || e.shield > 0)) return {Purpose::Mend, 0, e.heal > 0 ? e.heal : e.shield, -1, e.heal > 0};
     if (e.kind == EffectKind::Aid && e.hear > 0) return {Purpose::Listen, 0, 0, -1};
   }
   return {Purpose::Blow, range, 0, -1};
@@ -198,11 +200,13 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
   for (const int s : {int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3), int(Slot::Ult)}) busy += self.cooldown[s] > 2.5f;
   float most = .5f;
   for (const int s : {int(Slot::Ult), int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3)}) {
-    if (!me.abilities[s].exists() || w.wait(self, s) > 0) continue;
+    if (!me.abilities[s].exists()) continue;
+    const bool waits = w.wait(self, s) > 0;
     const int now = w.choice(self, s);
     for (int i = 0; i < me.choices(s); ++i) {
       const AbilityDef& a = me.ability(s, i);
-      if (((me.dealt[s] || a.needsNoble || now >= me.choices(s)) && i != now) || !w.owns(self, s, i)) continue;
+      if ((now >= me.choices(s) && i != now) || !w.owns(self, s, i) || !w.affords(self, s, i)) continue;
+      if (waits && (a.sooner.empty() || !w.pays(self, a.sooner))) continue;
       const Special p = specialOf(me, a);
       const ThingDef* k = p.thing >= 0 ? &me.things[size_t(p.thing)] : nullptr;
       float worth = 0;
@@ -230,12 +234,15 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
         }
         case Purpose::Hurry: if (busy >= 2) worth = .75f, aim = self.pos + dir; break;
         case Purpose::Chest: if (dist > 4 || !m.visible) worth = .9f, aim = self.pos + dir * 1.2f; break;
-        case Purpose::Call: if (w.phaseTime_ > 1.f || m.visible) worth = w.creature(self.id, false) && !a.needsNoble && s != Slot::Ult ? .3f : 1.f; break;
+        case Purpose::Draw: if (int(self.hand.size()) <= me.deck.hand - 1) worth = .8f; break;
+        case Purpose::Call:
+          if (s == Slot::Ult && w.creature(self.id, true)) break;
+          if (w.phaseTime_ > 1.f || m.visible) worth = w.creatures(self.id, false) >= me.pack && a.needed.empty() && s != Slot::Ult ? .3f : 1.f; break;
         case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 11 ? .3f : foe.lit > 5 ? 1.f : .7f; break;    // close to the stun, the light is worth more
         case Purpose::Flash:
           for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0) worth = 1;
           break;
-        case Purpose::Mend: if (dist > 3 || !m.visible) worth = a.effects.front().heal > 0 ? (me.health - self.health > p.amount * .8f ? .9f : 0.f) : self.shield <= 0 ? .75f : 0.f; break;
+        case Purpose::Mend: if (dist > 3 || !m.visible) worth = p.heals ? (me.health - self.health > p.amount * .8f ? .9f : 0.f) : self.shield <= 0 ? .75f : 0.f; break;
         case Purpose::Listen: if (!m.visible) worth = .9f; break;
       }
       if (worth <= 0) continue;
@@ -262,7 +269,7 @@ Input World::Ops::think(const Fighter& self) {
       const Noise* n = heard(self, o.id);
       away = n ? glm::distance(n->pos, self.pos) : o.id == m.target ? glm::distance(m.seenPos, self.pos) : 50.f;
     }
-    const float score = away - (o.id == m.target ? 2.f : 0.f) + (o.brain == Brain::Creature ? 3.f : 0.f);
+    const float score = away - (o.id == m.target ? 2.f : 0.f) + (o.brain == Brain::Creature ? 6.f : 0.f);
     if (score < foeScore) foe = &o, foeScore = score;
   }
   if (!foe) return m.target = -1, in;
@@ -511,7 +518,7 @@ Input World::Ops::think(const Fighter& self) {
     in.aim = m.taskAim;
     if (self.castSlot == task || m.taskTime > .7f) { m.task = -1; return in; }
     const int have = self.pick[task], n = me.choices(task);
-    if (!me.dealt[task] && n > 1 && have != m.taskPick) in.hold[task] = true, in.turn = (m.taskPick - have + n) % n * 2 <= n ? 1 : -1;
+    if (n > 1 && have != m.taskPick) in.hold[task] = true, in.turn = (m.taskPick - have + n) % n * 2 <= n ? 1 : -1;
     else in.hold[task] = !(w.ability(self, task).onRelease && m.held[task]);
     return in;
   }

@@ -23,6 +23,8 @@ struct ThingLook {
   ModelId model = -1, under = -1;      // under: a second model on the ground below it
   float scale = 1, tall = 1, yaw = 0, lift = 0, spin = 0;     // tall: stretches it upwards; spin: radians per second, and it bobs
   float rise = 0;                      // a slope: whoever stands on its far edge is this high up
+  float storey = 0;                    // hangs in the air at `lift`, and every storey more (Thing::level) this much higher
+  std::vector<int> hidden;             // nodes that aren't drawn
   glm::vec3 glow{0};                   // light it gives off
   bool fade = false;                   // appears softly, for want of a clip that shows it
   ClipRef arm, idle, expire, destroyed;
@@ -63,6 +65,8 @@ struct Kit {
   std::vector<Weapon> weapons;         // same order as the choices for the attack; may be empty
   Move enter, arrive, win, swap;       // arrive: right after turning into this character; swap: its strike is when the weapon changes
   Move jump;                           // thrown into the air by something
+  Move draw, draft;                    // a card is drawn from the deck, a new one goes into it
+  std::vector<ModelId> cards;          // by the number of a card, see DeckDef. With them the carried things are places for the cards in the hand
   Move hit, stunned, death;            // stunned repeats, death stays on its last frame
   std::vector<std::pair<std::string, Move>> abilities;         // by ability id
   std::vector<PropKind> props;
