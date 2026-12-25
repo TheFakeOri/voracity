@@ -14,6 +14,7 @@ struct Effect {
   float damage = 0, knockback = 0, stun = 0, slow = 0, slowTime = 0;
   float range = 0, radius = 0, halfAngle = 0;  // MeleeCone: range+halfAngle. AreaBurst: radius at range towards aim (0 = on self)
   float speed = 0, duration = 0;               // Projectile: speed, range, radius. Dash: range over duration
+  float angle = 0;                             // Projectile: turned away from the aim by this much, for spreads
   bool pierce = false, invulnerable = false, hitOnPass = false; // Dash flags; hitOnPass uses damage/radius
   std::string fx;                              // visual id for the app
 };
@@ -21,6 +22,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
 enum Slot { Attack = 0, Skill = 1, Dash = 2, SlotCount = 3 };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount];
+  std::vector<AbilityDef> loadout;             // basic attacks of further weapons; weapon 0 is abilities[Attack], weapon n is loadout[n - 1]
   std::vector<std::pair<std::string,std::string>> clips; };  // role (idle, run, hit, death...) -> clip name in the model
 struct Wall { glm::vec2 center{0}, half{1}; float angle = 0; bool circle = false; bool low = false;  // circle: radius = half.x; low: blocks movement, not projectiles
   float height = 2.5f, core = 1;               // metres; core: share of `half` that is as tall as `height` (a pillar is thinner than its plinth)
@@ -40,6 +42,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float health = 0, stunned = 0, slowed = 0, slowAmount = 0, invulnerable = 0; Act act = Act::Idle; float actTime = 0;
   int castSlot = -1; float castTime = 0; glm::vec2 castDir{0,1}; bool dashing = false;
   float cooldown[SlotCount]{}; float respawn = 0; glm::vec2 home{0};
+  int weapon = 0;                              // in the hand; back to 0 on every respawn
   glm::vec2 castPoint{0}; };  // world point aimed at by the current cast, fixed at its start: where a ranged AreaBurst lands
 struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; float radius = .2f, travelled = 0; Effect effect;
   uint64_t hitMask = 0; int slot = -1; };  // fighters already hit, one bit per id
@@ -65,11 +68,14 @@ public:
   int addFighter(int def, int team, Brain, glm::vec2 pos);
   void step(const Input& human);                         // advance exactly kStep; clears and refills events
   void restart();                                        // new round, keeps the score
+  bool changeForm(int fighter, int def);                 // turns into another character on the spot, with the same share of health
+  bool setWeapon(int fighter, int weapon);               // false when there is no such weapon, or the current one is in use
   Input botInput(const Fighter&);                        // works for any brain, so a human seat can be put on autopilot
   const std::vector<Fighter>& fighters() const { return fighters_; }
   const std::vector<Projectile>& projectiles() const { return projectiles_; }
   const std::vector<Event>& events() const { return events_; }
   const CharacterDef& def(int i) const { return defs_[size_t(i)]; }
+  const AbilityDef& ability(const Fighter& f, int slot) const { const CharacterDef& d = def(f.def); return slot == Attack && f.weapon > 0 ? d.loadout[size_t(f.weapon - 1)] : d.abilities[slot]; }
   const ArenaDef& arena() const { return arena_; }
   Phase phase() const { return phase_; } float phaseTime() const { return phaseTime_; }  // seconds since the phase began
  

@@ -1,0 +1,41 @@
+{
+  "tack": {
+    "from": "tack",
+    "defaults": {"texture": 1024, "quality": 88},
+    "files": {
+      "tack": {"source": "character/tack_lod2", "texture": 2048},
+      "weapons/wpn_pistol_brad": {"texture": 512},
+      "weapons/wpn_rifle_longspan": {"texture": 512},
+      "weapons/wpn_smg_stitcher": {"texture": 512},
+      "weapons/wpn_shotgun_twinjoist": {"texture": 512},
+      "weapons/wpn_sniper_plumbline": {"texture": 512},
+      "weapons/wpn_launcher_wrecker": {"texture": 512},
+      "weapons/wpn_tool_splitter": {"texture": 512},
+      "items/item_heal_bandage_roll": {"texture": 256},
+      "items/item_heal_bandages": {"texture": 512},
+      "items/item_shield_bottle": {"texture": 512},
+      "items/item_throw_nailbloom": {"texture": 512},
+      "items/item_throw_smokecan": {"texture": 512},
+      "items/item_trap_spikes": {},
+      "chests/chest_bloomcache": {},
+      "chests/chest_grandbloom": {},
+      "chests/chest_nailtin": {},
+      "items/mat_timber": {"texture": 512},
+      "items/item_utility_springpad": {},
+      "items/item_tool_sitehammer": {"texture": 512},
+      "builds_lod1/build_steel_floor": {},
+      "builds_lod1/build_steel_ramp": {},
+      "builds_lod1/build_steel_roof": {},
+      "builds_lod1/build_steel_wall_door": {},
+      "builds_lod1/build_steel_wall_window": {},
+      "builds_lod1/build_stone_wall": {},
+      "builds_lod1/build_stone_wall_window": {},
+      "builds_lod1/build_timber_floor": {},
+      "builds_lod1/build_timber_ramp": {},
+      "builds_lod1/build_timber_roof": {},
+      "builds_lod1/build_timber_wall": {},
+      "builds_lod1/build_timber_wall_door": {},
+      "builds_lod1/build_timber_wall_window": {}
+    }
+  }
+}

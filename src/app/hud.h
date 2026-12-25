@@ -10,6 +10,7 @@ using TextMeasure = std::function<glm::vec2(const std::string&, float)>;
 float uiScale(glm::vec2 screen);
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
 
+struct KitView { std::string weapon, action; int weapons = 0, characters = 2; };   // what the kit keys do right now; empty = no such key
 class Hud {
 public:
   void reset();
@@ -21,11 +22,12 @@ public:
   static glm::vec2 barRoom(glm::vec2 screen);
   void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, const std::string& name, float health, float maxHealth,
            const HealthView&, glm::vec3 color, bool stunned) const;
-  void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const TextMeasure&, const World&, int player, bool versusBot) const;
+  void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const TextMeasure&, const World&, int player, bool versusBot, const KitView&) const;
 private:
   struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; };
   void abilities(FrameScene&, glm::vec2 screen, const World&, const Fighter&) const;
-  void hint(FrameScene&, glm::vec2 screen, const TextMeasure&, const CharacterDef&, bool versusBot) const;
+  void hint(FrameScene&, glm::vec2 screen, const TextMeasure&, const World&, const Fighter&, bool versusBot, const KitView&) const;
+  void kitPanel(FrameScene&, glm::vec2 screen, const TextMeasure&, const KitView&) const;
   std::vector<Number> numbers_;
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{};
   float hintTime_ = 0, fight_ = 0, banner_ = 0;

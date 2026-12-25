@@ -1,6 +1,6 @@
 add_executable(voracity
   main.cpp options.cpp platform.cpp input.cpp script.cpp view_camera.cpp content.cpp
-  animator.cpp effects.cpp game.cpp hud.cpp menu.cpp)
+  animator.cpp kit.cpp actor.cpp props.cpp effects.cpp game.cpp hud.cpp menu.cpp)
 target_link_libraries(voracity PRIVATE vor_sim vor_render vor_deps glfw)
 target_compile_definitions(voracity PRIVATE GLFW_INCLUDE_NONE VOR_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets")
 

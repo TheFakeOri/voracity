@@ -66,7 +66,7 @@ struct Renderer::Impl {
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
 
   // Per-frame CPU data. Vectors keep their capacity between frames.
-  FrameData fd{}; PoseScratch pose; std::vector<DrawItem> solidItems, blendItems, shadowItems;
+  FrameData fd{}; PoseScratch pose; mutable PoseScratch query; std::vector<DrawItem> solidItems, blendItems, shadowItems;
   std::vector<uint32_t> order; std::vector<Batch> solidBatches, blendBatches, shadowBatches;
   std::vector<InstanceRec> recs; std::vector<glm::vec4> joints; std::vector<GpuParticle> particles; std::vector<GpuDecal> decals;
   std::vector<TrailVertex> trailVerts; std::vector<glm::vec4> trailPoints; std::vector<UiItem> ui; std::vector<PointLight> lightList;
@@ -80,7 +80,8 @@ struct Renderer::Impl {
   bool uploadModel(GpuModel&); void destroyModel(GpuModel&);
   bool uploadImage(const void* px, uint32_t w, uint32_t h, VkFormat, uint32_t pixelBytes, bool mips, Image&);
   // scene.cpp
-  void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye);
+  void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye);
+  bool nodeWorld(const Instance&, int node, PoseScratch&, glm::mat4& out) const;
   void buildEffects(const FrameScene&); void makeBatches(std::vector<DrawItem>&, bool byKey, std::vector<Batch>&);
   // text.cpp
   bool createFont(); void addText(const UiText&); static glm::vec2 measure(const std::string&, float size);

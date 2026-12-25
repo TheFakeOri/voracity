@@ -2,19 +2,22 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "actor.h"
 #include "animator.h"
 #include "content.h"
 #include "effects.h"
 #include "hud.h"
+#include "props.h"
 #include "view_camera.h"
 namespace vor {
 class InputLayer;
 // Runs the simulation and turns its state and events into a scene.
 class Game {
 public:
-  Game(const Content& content, bool versusBot, uint32_t seed, bool log);
+  Game(Content& content, bool versusBot, uint32_t seed, bool log);
   void newMatch();
   void setCharacter(int index);          // ignored when there is no such character
+  void setOpponent(int index);
   void setVersusBot(bool);
   bool versusBot() const { return versusBot_; }
 
@@ -22,6 +25,7 @@ public:
   void step();                                                  // one fixed simulation step
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
   void setAspect(float aspect) { camera_.setAspect(aspect); }
+  void setZoom(float zoom) { camera_.setZoom(zoom); camera_.snap(views_[kPlayer].pos); }
   void build(FrameScene&, glm::vec2 screen, const TextMeasure&, bool showHud) const;
 private:
   struct FighterView {
@@ -37,12 +41,21 @@ private:
     FxStyle dashStyle;
     HealthView health;
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
+    Actor actor;                              // in charge of the body when the character has a kit
+    float engaged = 0;                        // seconds it still watches its aim
+    glm::vec2 target{0};                      // where its last ability was aimed
   };
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
+  const Move* moveOf(size_t index, int slot) const;   // null without a kit
   void handle(const Event&);
   bool inView(glm::vec2 pos) const;           // for the player
   void animate(size_t index, float dt);
+  void animateActor(size_t index, float dt);
+  void perform(size_t index, const Actor::Cue&);
+  void useKit(const InputLayer&);             // the player's kit keys
+  const Kit* kit(size_t index) const { return content_.kits[size_t(world_->fighters()[index].def)].get(); }
+  float aimOf(size_t index) const;
   void addGhost(size_t index);
   Instance fighterInstance(size_t index) const;
   void telegraphs(FrameScene&, const Fighter&, const FighterView&) const;
@@ -51,17 +64,20 @@ private:
   void logEvent(const Event&) const;
   glm::vec3 teamColor(int team) const;
 
-  const Content& content_;
+  Content& content_;
   std::unique_ptr<World> world_;
   std::vector<FighterView> views_;
   std::vector<ShotBefore> shotsBefore_;
+  std::vector<Instance> shots_;               // projectiles with a model
+  std::vector<Actor::Cue> cues_;
   std::vector<Ghost> ghosts_;
   Effects effects_;
+  Props props_;
   ViewCamera camera_;
   Hud hud_;
   Input input_;
   float latched_[SlotCount]{};                // seconds a press still counts as held, so a tap during a swing is not lost
-  int character_ = 0;
+  int character_ = 0, opponent_ = 1, action_ = 0;
   bool versusBot_, log_;
   uint32_t seed_;
   int matches_ = 0;

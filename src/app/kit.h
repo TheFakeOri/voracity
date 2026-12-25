@@ -1,0 +1,65 @@
+#pragma once
+#include <string>
+#include <vector>
+#include "render/renderer.h"
+#include "sim/sim.h"
+namespace vor {
+// How a character looks while it plays: ways to run, what it holds, moves for its abilities, and things it leaves in the world.
+// Loaded from assets/kits/<character id>.json. A kit is only for show; damage, speed and cooldowns stay in assets/characters.
+struct ClipRef { int clip = -1; float duration = 0; explicit operator bool() const { return clip >= 0; } };
+
+struct Stance {                        // one way to stand and run, usually one per kind of weapon
+  std::string name;
+  ClipRef idle, run[4];                // forward, left, back, right; only forward when the character turns its torso instead
+  float stride[4]{2, 2, 2, 2};         // metres covered by one cycle
+};
+
+struct PropStep {                      // what a thing in the world does, one step after the other
+  ClipRef clip;                        // none = keep the last pose
+  float seconds = 0;                   // 0 = once through the clip; longer than the clip loops it
+  float speed = 0;                     // walks towards the nearest opponent, and the step ends once it is there
+};
+struct Loot { int prop = -1; float at = 0; };
+struct PropKind { std::string name; ModelId model = -1; float scale = 1, yaw = 0, lift = 0, spin = 0, radius = .5f; std::vector<PropStep> steps; std::vector<Loot> loot;
+  glm::vec3 glow{0}; int limit = 12; }; // limit: how many of this kind one fighter keeps in the world
+
+struct HeldThing { ModelId model = -1; int node = -1; ClipRef clip; glm::vec3 offset{0}; float from = 0, until = 1e9f; };
+struct Spawn { int prop = -1; float at = 0, ahead = 1.5f, side = 0, grid = 0, yaw = 0; bool inHand = false, atAim = false; };
+struct Lob { ModelId model = -1; int node = -1; float at = 0, flight = .45f; int prop = -1; bool smoke = false; };   // thrown in an arc; prop appears where it lands
+// Something a fighter does with its body. Times are seconds into its clips, which play one after the other.
+struct Move {
+  std::string id, name;
+  std::vector<ClipRef> clips; float length = 0;
+  std::vector<ClipRef> either;         // takes turns with clips.front() from one use to the next
+  bool upper = false;                  // legs keep running underneath
+  float strike = 0;                    // when the first effect of the ability lands; 0 = as the simulation says
+  bool fit = false;                    // squeeze or stretch the clips to the length of the ability
+  bool bare = false;                   // puts the weapon away meanwhile
+  std::vector<HeldThing> held; std::vector<Spawn> spawns; std::vector<Lob> lobs;
+  std::vector<int> shown; float shownFrom = 0;                  // meshes that are hidden otherwise
+  ModelId shot = -1; float shotScale = 1, shotSpin = 0;         // replaces the glowing ball of a projectile
+  glm::vec3 glow{0}; float glowAt = -1;
+  std::string becomes; float becomesAt = 0;                     // turns into this character
+  float drop = 0;                                               // starts this many metres up
+};
+struct Weapon { std::string name; ModelId model = -1; glm::vec3 offset{0}; int stance = 0; Move fire, reload; ClipRef ownFire, ownReload; };
+
+struct Kit {
+  bool strafe = false;                 // has runs for all directions, so it keeps facing its aim
+  int upperNode = -1, handNode = -1;
+  std::vector<int> torso;              // share the turn towards the aim when it can't strafe
+  std::vector<int> hidden;             // meshes that only some moves show
+  std::vector<Stance> stances; ClipRef sprint; float sprintStride = 3;
+  std::vector<HeldThing> carried;      // always in the hands, unless a move puts the weapon away
+  glm::vec3 beam{0}; float beamLength = 0, beamAngle = .35f;   // light thrown ahead, 0 = none
+  std::vector<Weapon> weapons;         // same order as in the simulation; may be empty
+  Move enter, arrive, win, swap;       // arrive: right after turning into this character; swap: its strike is when the weapon changes
+  Move hit, stunned, death;            // stunned repeats, death stays on its last frame
+  std::vector<Move> abilities;         // by ability id
+  std::vector<Move> actions;           // for show, chosen by the player
+  std::vector<PropKind> props;
+  const Move* ability(const std::string& id) const { for (const Move& m : abilities) if (m.id == id) return &m; return nullptr; }
+};
+// False when the file is there but can't be used. Models and clips that don't exist are logged and left out.
+bool loadKit(Renderer&, const std::string& path, ModelId body, Kit&, std::string& error);
+}

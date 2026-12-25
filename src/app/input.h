@@ -8,6 +8,7 @@ public:
   void key(int key, bool down);
   void button(int button, bool down);
   void mouse(glm::vec2 windowPos) { mouse_ = windowPos; mouseMoved_ = true; }
+  void wheel(float steps) { wheel_ += steps; }         // up is positive
   void focus(bool gained);
 
   bool keyDown(int key) const { return valid(key) && keyDown_[size_t(key)]; }
@@ -16,6 +17,7 @@ public:
   bool buttonPressed(int b) const { return b >= 0 && b < kButtons && buttonPressed_[size_t(b)]; }
   glm::vec2 mousePos() const { return mouse_; }        // window coordinates
   bool mouseMoved() const { return mouseMoved_; }
+  float wheelSteps() const { return wheel_; }          // since the last endFrame
   bool focusLost() const { return focusLost_; }
   void releaseAll();                                   // also forgets presses, so a menu click never becomes an attack
   void endFrame();
@@ -25,6 +27,7 @@ private:
   std::array<bool, kKeys> keyDown_{}, keyPressed_{};
   std::array<bool, kButtons> buttonDown_{}, buttonPressed_{};
   glm::vec2 mouse_{0};
+  float wheel_ = 0;
   bool mouseMoved_ = false, focusLost_ = false;
 };
 }

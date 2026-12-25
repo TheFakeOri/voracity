@@ -11,6 +11,9 @@ struct ClipInfo { std::string name; float duration = 0; };
 struct ModelInfo { glm::vec3 boundsMin{0}, boundsMax{0}; std::vector<ClipInfo> clips; };
 
 struct Camera { glm::vec3 eye{0,16,9}, target{0}; float fovY = 0.6f, nearZ = 0.5f, farZ = 120.f; };
+// One more clip on top of the pose below it. `mask` is a node whose subtree the clip moves, -1 = the whole model.
+struct ClipLayer { int clip = -1; float time = 0, weight = 1; int mask = -1; };
+struct NodeTurn { int node = -1; float yaw = 0; };  // turns a node and what hangs on it around the model's up axis, after the clips
 struct Instance {
   ModelId model = -1; glm::mat4 transform{1};
   int clipA = -1, clipB = -1;                  // indexes into ModelInfo::clips; -1 is bind pose
@@ -20,6 +23,10 @@ struct Instance {
   glm::vec3 rim{0};                            // team-colour rim light, 0 = none
   float dissolve = 0;                          // 0 solid .. 1 gone, noisy glowing edge
   bool castShadow = true;
+  std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
+  std::vector<NodeTurn> turns;                 // only together with layers
+  std::vector<int> hidden;                     // nodes whose meshes are not drawn
+  int parent = -1, parentNode = -1;            // rides on this node of an earlier instance in the scene; `transform` is then relative to the node
 };
 struct PointLight { glm::vec3 pos{0}; float radius = 5; glm::vec3 color{1}; };  // HDR colour
 struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; }; // additive HDR soft billboard
@@ -58,6 +65,8 @@ public:
   ModelId loadModel(const std::string& relPath, std::string& error); // relative to assetDir; repeated loads are shared
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
   const ModelInfo& info(ModelId) const;
+  int node(ModelId, const std::string& name) const;       // -1 when the model has no node of that name
+  bool nodeTransform(const Instance&, int node, glm::mat4& world) const; // where a node of a posed instance is; ignores Instance::parent
   void resize(int w, int h);                              // framebuffer pixels; 0x0 = minimised, draw() then does nothing
   bool draw(const FrameScene&, std::string& error);
   bool screenshot(const std::string& pngPath);            // last drawn frame

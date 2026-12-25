@@ -517,6 +517,15 @@ const ModelInfo& Renderer::info(ModelId id) const {
   static const ModelInfo none;
   return id >= 0 && size_t(id) < p->models.size() ? p->models[size_t(id)]->data.info : none;
 }
+int Renderer::node(ModelId id, const std::string& name) const {
+  if (id < 0 || size_t(id) >= p->models.size()) return -1;
+  const auto& nodes = p->models[size_t(id)]->data.nodes;
+  for (size_t i = 0; i < nodes.size(); ++i) if (nodes[i].name == name) return int(i);
+  return -1;
+}
+bool Renderer::nodeTransform(const Instance& in, int node, glm::mat4& world) const {
+  try { return p->nodeWorld(in, node, p->query, world); } catch (const std::exception&) { return false; }
+}
 void Renderer::resize(int w, int h) {
   p->width = uint32_t(std::max(w, 0));
   p->height = uint32_t(std::max(h, 0));

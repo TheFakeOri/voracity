@@ -84,9 +84,9 @@ void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const F
     s.rects.push_back(icon);
     if (cooling) {
       UiRect wedge; wedge.pos = {x, top}; wedge.size = glm::vec2(box); wedge.color = {0, 0, 0, .62f}; wedge.radius = 8 * k;
-      wedge.radial = saturate(f.cooldown[i] / std::max(.01f, def.abilities[i].cooldown));
+      wedge.radial = saturate(f.cooldown[i] / std::max(.01f, world.ability(f, i).cooldown));
       s.rects.push_back(wedge);
-      if (f.cooldown[i] > .05f && def.abilities[i].cooldown >= 1.5f) {
+      if (f.cooldown[i] > .05f && world.ability(f, i).cooldown >= 1.5f) {
         char left[16];
         if (f.cooldown[i] >= 1) std::snprintf(left, sizeof left, "%d", int(std::ceil(f.cooldown[i])));
         else std::snprintf(left, sizeof left, "%.1f", double(f.cooldown[i]));
@@ -98,16 +98,16 @@ void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const F
   }
 }
 
-void Hud::hint(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, const CharacterDef& def, bool versusBot) const {
+void Hud::hint(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, const World& world, const Fighter& f, bool versusBot, const KitView& kit) const {
   if (hintTime_ > kHint) return;
   const float k = uiScale(screen), a = saturate((kHint - hintTime_) / .6f) * saturate(hintTime_ / .25f), size = 16 * k, line = 25 * k, pad = 16 * k;
-  const std::pair<std::string, std::string> rows[] = {
-    {"WASD", "Move"}, {"Mouse", "Aim"}, {"Left click", def.abilities[Attack].name}, {"Right click or Q", def.abilities[Skill].name},
-    {"Space or Shift", def.abilities[Dash].name}, {"1 / 2", "Change character"}, {"Tab", versusBot ? "Train on the dummy" : "Fight the bot"},
+  const std::vector<std::pair<std::string, std::string>> rows = {
+    {"WASD", "Move"}, {"Mouse", "Aim"}, {"Left click", world.ability(f, Attack).name}, {"Right click or Q", world.ability(f, Skill).name},
+    {"Space or Shift", world.ability(f, Dash).name}, {kit.characters > 2 ? "1 - " + std::to_string(kit.characters) : "1 / 2", "Change character"}, {"Tab", versusBot ? "Train on the dummy" : "Fight the bot"},
     {"R", "Restart"}, {"Esc", "Menu"}};
   float left = 0, right = 0;
   for (const auto& r : rows) { left = std::max(left, measure(r.first, size).x); right = std::max(right, measure(r.second, size).x); }
-  const glm::vec2 panel(left + right + 18 * k + 2 * pad, line * float(std::size(rows)) + 2 * pad - 6 * k);
+  const glm::vec2 panel(left + right + 18 * k + 2 * pad, line * float(rows.size()) + 2 * pad - 6 * k);
   glm::vec2 pos(std::round(24 * k), std::round(screen.y - panel.y - 24 * k));
   if (pos.x + panel.x > screen.x / 2 - 155 * k) pos.y -= std::round(120 * k);   // narrow window: sit above the ability bar
   rect(s, pos, panel, faded(kPanel, a), 10 * k);
@@ -119,7 +119,25 @@ void Hud::hint(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, cons
   }
 }
 
-void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const TextMeasure& measure, const World& world, int player, bool versusBot) const {
+void Hud::kitPanel(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, const KitView& kit) const {
+  std::vector<std::pair<std::string, std::string>> rows;
+  if (!kit.weapon.empty()) rows.push_back({kit.weapons > 1 ? "F" : "", kit.weapon});
+  if (!kit.action.empty()) { rows.push_back({"E", kit.action}); rows.push_back({"Wheel or Z / X", "Next"}); }
+  if (rows.empty()) return;
+  const float k = uiScale(screen), size = 16 * k, line = 25 * k, pad = 14 * k;
+  float left = 0, right = 0;
+  for (const auto& r : rows) { left = std::max(left, measure(r.first, size).x); right = std::max(right, measure(r.second, size).x); }
+  const glm::vec2 panel(left + right + 16 * k + 2 * pad, line * float(rows.size()) + 2 * pad - 6 * k), pos = glm::round(screen - panel - 24 * k);
+  rect(s, pos, panel, kPanel, 10 * k);
+  float y = pos.y + pad;
+  for (const auto& r : rows) {
+    label(s, {pos.x + pad, y}, size, kGold, r.first);
+    label(s, {pos.x + pad + left + 16 * k, y}, size, kText, r.second);
+    y += line;
+  }
+}
+
+void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const TextMeasure& measure, const World& world, int player, bool versusBot, const KitView& kit) const {
   const float k = uiScale(screen);
   const Fighter& me = world.fighters()[size_t(player)];
   for (const Number& n : numbers_) {
@@ -133,7 +151,8 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     label(s, at - glm::vec2(0, size / 2), size, faded(c, saturate((1 - t) * 2.5f)), whole(n.amount), 1);
   }
   abilities(s, screen, world, me);
-  hint(s, screen, measure, world.def(me.def), versusBot);
+  hint(s, screen, measure, world, me, versusBot, kit);
+  kitPanel(s, screen, measure, kit);
   const float cx = screen.x / 2;
   // Score, or what this mode is for
   if (versusBot) {

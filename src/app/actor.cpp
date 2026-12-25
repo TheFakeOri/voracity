@@ -1,0 +1,165 @@
+#include "actor.h"
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/matrix_transform.hpp>
+#include "mathx.h"
+namespace vor {
+namespace {
+constexpr float kFadeIn = .07f, kFadeOut = .16f, kTurnRate = 15.f, kMaxCycles = 3.6f, kMaxTwist = 1.75f, kAim = kPi / 2;
+}
+
+void Actor::reset(const Kit* kit, float facing) { *this = {}; kit_ = kit; facing_ = lock_ = facing; }
+
+void Actor::begin(const Move& m, float facing, float pace, ClipRef own, bool ability) {
+  if (!kit_ || m.clips.empty()) return;
+  if (top_.move && top_.weight > .3f) below_ = top_;
+  top_ = {};
+  top_.move = &m;
+  top_.first = m.clips.front();
+  if (!m.either.empty() && uses_++ % 2) top_.first = m.either[size_t(uses_ / 2 - 1) % m.either.size()];
+  top_.pace = pace > 0 ? pace : 1;
+  top_.time = pace > 0 ? 0 : m.strike;                         // the blow lands at once: start in the strike
+  top_.ability = ability;
+  own_ = own;
+  lock_ = facing;
+  fired_ = 0;
+  nextWeapon_ = -1;
+}
+void Actor::swapTo(int weapon) {
+  if (!kit_ || weapon < 0 || size_t(weapon) >= kit_->weapons.size()) return;
+  begin(kit_->swap, lock_);
+  nextWeapon_ = weapon;
+}
+void Actor::cancel() { if (top_.move) top_.leaving = true; }
+void Actor::hold(const Move& m, bool repeat) {
+  if (!kit_ || m.clips.empty() || doing(m)) return;
+  begin(m, facing_);
+  top_.repeat = repeat;
+  top_.stay = true;
+}
+float Actor::height() const {
+  if (!top_.move || top_.move->drop <= 0 || top_.move->strike <= 0) return 0;
+  const float k = saturate(top_.time / top_.move->strike);
+  return top_.move->drop * (1 - k * k);
+}
+void Actor::fade(Track& t, float dt) const {
+  if (!t.move) return;
+  t.time += dt * (t.time < t.move->strike || t.move->fit ? t.pace : 1.f);
+  if (t.repeat) t.time = std::fmod(t.time, std::max(t.move->length, .01f));
+  else if (!t.stay && t.time > t.move->length - kFadeOut * .6f) t.leaving = true;
+  t.weight = approach(t.weight, t.leaving ? 0.f : 1.f, dt / (t.leaving ? kFadeOut : kFadeIn));
+}
+
+void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due) {
+  if (!kit_) return;
+  const float speed = glm::length(in.vel), heading = angleOf(in.vel);
+  const bool moving = speed > .4f;
+  // Something shown for the player ends when the feet move; abilities don't.
+  if (top_.move && !top_.move->upper && !top_.ability && !top_.stay && moving && top_.time > .15f) top_.leaving = true;
+  const Move* now = busy() ? top_.move : nullptr;
+
+  // Where to look.
+  bool backwards = false;
+  float want = in.aim;
+  if (now && !now->upper) want = lock_;
+  else if (moving && kit_->strafe) want = in.engaged || now ? in.aim : heading;
+  else if (moving) {
+    backwards = in.engaged && std::abs(wrapAngle(heading - in.aim)) > 1.9f;
+    want = backwards ? heading + kPi : heading;
+  }
+  facing_ = wrapAngle(lerpAngle(facing_, want, damp(kTurnRate, dt)));
+  const float twist = moving && !kit_->strafe && in.engaged && (!now || now->upper) ? std::clamp(wrapAngle(in.aim - facing_), -kMaxTwist, kMaxTwist) : 0.f;
+  turn_ += (twist - turn_) * damp(kTurnRate, dt);
+
+  // How the legs go.
+  moving_ = approach(moving_, moving ? 1.f : 0.f, dt / .14f);
+  const float along = wrapAngle(heading - facing_);
+  sprint_ = approach(sprint_, kit_->sprint && moving && !in.engaged && !now && std::abs(along) < .7f ? 1.f : 0.f, dt / .2f);
+  weapon_ = weapon;
+  const int stance = kit_->weapons.empty() ? 0 : kit_->weapons[size_t(std::clamp(weapon, 0, int(kit_->weapons.size()) - 1))].stance;
+  if (stance != stance_) { oldStance_ = stance_; stance_ = stance; fadeStance_ = 0; }
+  fadeStance_ = std::min(1.f, fadeStance_ + dt / .18f);
+  const Stance& s = kit_->stances[size_t(stance_)];
+  float stride = 0;
+  for (int i = 0; i < 4; ++i) {
+    const float w = kit_->strafe ? std::max(0.f, 1 - std::abs(wrapAngle(along - float(i) * kAim)) / kAim) : i == 0 ? 1.f : 0.f;
+    if (moving) dir_[i] += (w - dir_[i]) * damp(14, dt);
+    stride += dir_[i] * s.stride[i];
+  }
+  stride = std::max(.2f, glm::mix(stride, kit_->sprintStride, sprint_));
+  if (moving_ <= 0) phase_ = 0;
+  phase_ += std::min(speed / stride, kMaxCycles) * dt * (backwards ? -1.f : 1.f);
+  phase_ -= std::floor(phase_);
+  idle_ += dt;
+
+  // The move on top, and what is due in it.
+  fade(top_, dt);
+  if (below_.move) { fade(below_, dt); if (!top_.move || top_.weight >= 1 || below_.weight <= 0) below_ = {}; }
+  if (top_.move && !(top_.leaving && top_.time < top_.move->length * .6f)) {
+    const Move& m = *top_.move;
+    uint32_t bit = 1;
+    const auto cue = [&](float at, Cue::Kind kind, int index) { if (top_.time >= at && !(fired_ & bit)) { fired_ |= bit; due.push_back({kind, index, &m}); } bit <<= 1; };
+    for (size_t i = 0; i < m.spawns.size(); ++i) cue(m.spawns[i].at, Cue::SpawnProp, int(i));
+    for (size_t i = 0; i < m.lobs.size(); ++i) cue(m.lobs[i].at, Cue::ThrowLob, int(i));
+    if (m.glowAt >= 0) cue(m.glowAt, Cue::Glow, 0);
+    if (!m.becomes.empty()) cue(m.becomesAt, Cue::Become, 0);
+    if (nextWeapon_ >= 0) cue(m.strike, Cue::SwapWeapon, nextWeapon_);
+  }
+  if (top_.move && top_.leaving && top_.weight <= 0) { top_ = {}; own_ = {}; }
+}
+
+void Actor::addTrack(const Track& t, std::vector<ClipLayer>& out) const {
+  if (!t.move || t.weight <= 0) return;
+  float time = std::clamp(t.time, 0.f, t.move->length);
+  ClipRef c = t.first;
+  for (size_t i = 1; i < t.move->clips.size() && time > c.duration; ++i) { time -= c.duration; c = t.move->clips[i]; }
+  time = std::min(time, c.duration * .999f);
+  const float w = t.weight * t.weight * (3 - 2 * t.weight);
+  if (!t.move->upper || kit_->upperNode < 0) { out.push_back({c.clip, time, w, -1}); return; }
+  if (moving_ < 1) out.push_back({c.clip, time, w * (1 - moving_), -1});   // standing still, the whole body joins in
+  out.push_back({c.clip, time, w, kit_->upperNode});
+}
+
+void Actor::pose(Instance& in) const {
+  if (!kit_) return;
+  float total = 0;
+  const auto mix = [&](ClipRef c, float time, float share) {   // shares add up to 1, however many clips there are
+    if (!c || share <= .001f) return;
+    total += share;
+    in.layers.push_back({c.clip, time, share / total, -1});
+  };
+  const auto ground = [&](const Stance& s, float share) {
+    mix(s.idle, s.idle.duration > 0 ? std::fmod(idle_, s.idle.duration) : 0, share * (1 - moving_));
+    for (int i = 0; i < 4; ++i) mix(s.run[i], phase_ * s.run[i].duration, share * moving_ * (1 - sprint_) * dir_[i]);
+  };
+  if (fadeStance_ < 1) ground(kit_->stances[size_t(oldStance_)], 1 - fadeStance_);
+  ground(kit_->stances[size_t(stance_)], fadeStance_);
+  mix(kit_->sprint, phase_ * kit_->sprint.duration, moving_ * sprint_);
+  addTrack(below_, in.layers);
+  addTrack(top_, in.layers);
+  if (std::abs(turn_) > .01f) for (int n : kit_->torso) if (n >= 0) in.turns.push_back({n, turn_ / float(kit_->torso.size())});
+  for (int n : kit_->hidden) if (!top_.move || top_.time < top_.move->shownFrom || std::find(top_.move->shown.begin(), top_.move->shown.end(), n) == top_.move->shown.end()) in.hidden.push_back(n);
+}
+
+void Actor::holding(std::vector<Instance>& scene, int body) const {
+  if (!kit_) return;
+  const auto add = [&](ModelId model, int node, glm::vec3 offset, ClipRef clip, float time) {
+    if (model < 0 || node < 0) return;
+    const Instance& owner = scene[size_t(body)];
+    Instance i;
+    i.model = model;
+    i.parent = body; i.parentNode = node;
+    i.transform = glm::translate(glm::mat4(1), offset);
+    i.tint = owner.tint; i.flash = owner.flash; i.rim = owner.rim * .4f; i.dissolve = owner.dissolve; i.castShadow = owner.castShadow;
+    if (clip) { i.clipA = clip.clip; i.timeA = std::clamp(time, 0.f, clip.duration * .999f); }
+    scene.push_back(i);
+  };
+  const Move* m = top_.move;
+  if (m && !top_.leaving) for (const HeldThing& h : m->held) if (top_.time >= h.from && top_.time < h.until) add(h.model, h.node, h.offset, h.clip, top_.time - h.from);
+  if (m && m->bare && !top_.leaving) return;
+  for (const HeldThing& h : kit_->carried) add(h.model, h.node, h.offset, h.clip, idle_);
+  if (weapon_ < 0 || size_t(weapon_) >= kit_->weapons.size()) return;
+  const Weapon& w = kit_->weapons[size_t(weapon_)];
+  add(w.model, kit_->handNode, w.offset, m ? own_ : ClipRef{}, top_.time);
+}
+}
