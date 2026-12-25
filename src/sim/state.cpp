@@ -85,7 +85,7 @@ template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z
 }  // namespace
 
 template <class A> bool World::all(A& a, World& w) {
-  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_);
+  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_);
   uint32_t n = uint32_t(w.memory_.size());
   one(a, n);
   if (n != w.memory_.size()) return false;
@@ -96,7 +96,7 @@ template <class A> bool World::all(A& a, World& w) {
          m.grow, m.grew, m.drafted, m.goal, m.leapt, m.early, m.perched);
     each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,
          m.waypoint, m.stuckPos, m.heading, m.visible, m.lost, m.avoided, m.pick, m.attack, m.skill, m.hopping, m.dashIn, m.dashOut,
-         m.task, m.taskPick, m.taskTime, m.taskAim, m.arm);
+         m.task, m.taskPick, m.taskTime, m.taskAim, m.arm, m.level);
     m.nextEffect = size_t(next);
   }
   return true;
@@ -134,7 +134,7 @@ bool World::sane() const {
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
   const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Become && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0; };
   const int characters = int(fixed_->defs.size());
-  if (phase_ > Phase::RoundOver || toWin_ < 0 || rng_ == 0) return false;
+  if (phase_ > Phase::RoundOver || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
   for (const int n : made_) if (n < 0) return false;
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter& f = fighters_[i];
@@ -153,7 +153,7 @@ bool World::sane() const {
     for (const uint8_t c : f.offer) { if (c != kNoCard && !card(c)) return false; offered += c != kNoCard; }
     if (offered && (f.marked >= offered || f.offer[0] == kNoCard)) return false;
     if (m.lastHitBy != -1 && !someone(m.lastHitBy)) return false;
-    if (m.target < -1 || m.target >= int(fighters_.size()) || m.task < -1 || m.task >= kInputSlots || m.taskPick < 0 || m.arm < 0) return false;
+    if (m.target < -1 || m.target >= int(fighters_.size()) || m.task < -1 || m.task >= kInputSlots || m.taskPick < 0 || m.arm < 0 || m.level > BotLevel::Brutal) return false;
   }
   for (const Noise& n : noises_) if (!someone(n.owner)) return false;
   const auto things = [&](const auto& list) {

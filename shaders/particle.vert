@@ -27,9 +27,13 @@ void main() {
     }
   }
   vec3 w = p.posSize.xyz + right * q.x * len + up * q.y * p.posSize.w;
+  if (p.uv.z < 0.0) {                                      // a flame stands on its place and leans a little towards the eye
+    vec3 rise = normalize(vec3(0, 1, 0) + up * 0.75);
+    w = p.posSize.xyz + right * q.x * p.posSize.w + rise * (q.y * 0.5 + 0.44) * p.posSize.w * 2.7;
+  }
   vQ = q;
   float rim;
-  vColor = vec4(p.color.rgb, p.color.a * (1.0 - 0.75 * hiddenFromPlayer(p.posSize.xyz, 1.0, rim)));   // fires and embers glow faintly through the fog of war
+  vColor = vec4(p.color.rgb, p.color.a * (1.0 - 0.75 * hiddenFromPlayer(p.posSize.xyz, 1.0, F.sight.xy, rim)));   // fires and embers glow faintly through the fog of war
   vZ = -(F.view * vec4(w, 1.0)).z;
   vSoft = max(p.posSize.w * 0.6, 0.04);
   vUv = p.uv;

@@ -1,7 +1,7 @@
 // Shared by every shader. Must match the structs in src/render/impl.h.
 #define PI 3.14159265359
 #define MAX_LIGHTS 32
-#define MAX_OCCLUDERS 48
+#define MAX_OCCLUDERS 64
 #define MAX_SOUNDS 24
 #define SHAPE_DISC 0u
 #define SHAPE_RING 1u
@@ -34,6 +34,11 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   Occluder occluders[MAX_OCCLUDERS];
   vec4 hearing;        // x strength of the hearing view, y sound count, z seconds since the last echo, w unused
   Light sounds[MAX_SOUNDS];   // posRadius: where and how big; color.w: seed of the shape
+  vec4 cover;          // xy world -> uCover, z height of the lake, w 1 = uCover is there
+  vec4 air;            // x mist, y sunlight seen in the air
+  vec4 window;         // w, h, 1/w, 1/h of the finished picture; the scene in it is drawn at the size in `screen`
+  uvec4 sight;         // xy the occluders that block sight, one bit each
+  vec4 detail;         // x effort for sun shadows 0..2, y steps through the air, z directions and w steps of the ambient occlusion
 } F;
 
 struct InstanceRec {
@@ -41,9 +46,11 @@ struct InstanceRec {
   vec4 tint;
   vec4 flashDissolve;      // w above 0: how far it has dissolved, below 0: thins out where it hides the player
   vec4 rimScale;           // rgb rim, w local units -> metres
-  uvec4 misc;              // first joint row, light mask, 1 small prop, 1 character / 2 swaying leaves
-  vec4 extra;              // x scales the emissive light
+  uvec4 misc;              // first joint row, light mask, kind (see below), what scales the emissive light as a float
+  uvec4 near;              // one bit per occluder: xy those that may hide some of it from the player, zw those that may shade it from its lights
 };
+#define KIND(r) ((r).misc.z & 3u)              // 1 character, 2 swaying leaves
+#define SMALL(r) (((r).misc.z & 4u) != 0u)     // a small prop
 layout(set = 0, binding = 1, std430) readonly buffer Instances { InstanceRec inst[]; };
 layout(set = 0, binding = 2, std430) readonly buffer Joints { vec4 jointRows[]; };
 layout(set = 0, binding = 3) uniform sampler2DShadow uShadow;
@@ -52,6 +59,12 @@ layout(set = 0, binding = 5) uniform sampler2D uBrdf;
 layout(set = 0, binding = 6) uniform sampler2D uAo;
 layout(set = 0, binding = 7) uniform sampler2D uDepth;
 layout(set = 0, binding = 13) uniform sampler2D uPictures;   // icons and effect pictures, colour multiplied by opacity
+
+layout(set = 0, binding = 14) uniform sampler2D uCover;      // the ground seen from above: moss, water, mist, open sky
+layout(set = 0, binding = 15) uniform sampler2D uMoss;
+layout(set = 0, binding = 16) uniform sampler2D uMossNormal;
+layout(set = 0, binding = 17) uniform sampler2D uRipple;     // slope of small waves, b their height
+layout(set = 0, binding = 18) uniform sampler2D uGlass;      // coloured panes seen from the sun: tint, and a their depth
 
 layout(push_constant) uniform Push { vec4 pcA; vec4 pcB; uvec4 pcU; } PC;
 
@@ -94,6 +107,13 @@ vec3 worldFromDepth(vec2 uv, float depth) {
   vec4 h = F.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);
   return h.xyz / h.w;
 }
+vec4 coverAt(vec2 p) { return textureLod(uCover, p * F.cover.xy + 0.5, 0.0); }
+// Slope of moving water, from three sets of waves that run apart.
+vec2 ripples(vec2 p, float strength) {
+  float t = F.eyeTime.w;
+  vec2 s = texture(uRipple, p * 0.085 + t * vec2(0.010, 0.006)).rg + texture(uRipple, p.yx * 0.21 - t * vec2(0.013, 0.021)).rg * 0.8 + texture(uRipple, p * 0.53 + t * vec2(-0.031, 0.024)).rg * 0.5;
+  return (s - 1.15) * strength;
+}
 float viewDepth(float depth) { return F.proj[3][2] / (depth + F.proj[2][2]); } // positive metres in front of the eye
 
 // How much of the line a -> b on the ground is cut by an occluder, 0..1 with a soft edge that widens with distance. `at` is where, 0..1.
@@ -122,14 +142,15 @@ float cutBy(Occluder o, vec2 a, vec2 b, float soft, float spread, out float at) 
 }
 
 // 1 where a tall wall stands between the player and this point. `edge` is how much the point lies on the open border of the hidden area.
+// `near` has the bits of the occluders that can matter; F.sight has all of them.
 // Whatever stands within `own` times the size of a pillar is taken as part of it and stays clear with it.
-float hiddenFromPlayer(vec3 p, float own, out float edge) {
+float hiddenFromPlayer(vec3 p, float own, uvec2 near, out float edge) {
   float seen = 1.0, at, clear = 1.0;
   edge = 0.0;
   if (F.vision.z <= 0.0) return 0.0;
-  for (int i = 0; i < int(F.stage.z); ++i) {
-    Occluder o = F.occluders[i];
-    if (o.more.w < 0.5) continue;
+  if (near == uvec2(0)) return 0.0;
+  for (int word = 0; word < 2; ++word) for (uint mask = near[word]; mask != 0u; mask &= mask - 1u) {
+    Occluder o = F.occluders[word * 32 + findLSB(mask)];
     float reach = max(o.shape.z, o.shape.w), away = distance(p.xz, o.shape.xy);
     float apart = p.y > 0.08 ? smoothstep(reach * own * 0.85, reach * own * 1.15, away) : 1.0;   // a pillar's own stone, plinth included, stays clear
     if (apart > 0.0) seen *= 1.0 - apart * cutBy(o, F.vision.xy, p.xz, 0.05, 0.035, at);

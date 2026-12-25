@@ -45,7 +45,7 @@ void main() {
     vec2 at = l / max(d.size.x, 1e-3) * vec2(0.5, -0.5) + 0.5;
     if (any(lessThan(at, vec2(0))) || any(greaterThan(at, vec2(1)))) discard;
     vec4 t = picture(d.uv, at, vec2(2.0 * d.size.x / aa));
-    float rim, seen = 1.0 - 0.8 * hiddenFromPlayer(vec3(p.x, 0.0, p.z), 1.0, rim);
+    float rim, seen = 1.0 - 0.8 * hiddenFromPlayer(vec3(p.x, 0.0, p.z), 1.0, F.sight.xy, rim);
     vec3 c = pow(t.rgb / max(t.a, 1e-3), vec3(2.2)) * d.color.rgb;      // the picture is stored as it looks on a screen
     float a = t.a * d.color.a * height * seen;
     oColor = vec4(c * a, a);

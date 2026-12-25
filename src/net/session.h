@@ -14,7 +14,7 @@ std::string versionOf(const std::string& files, const ArenaDef&, const std::vect
 
 class Session {
 public:
-  static constexpr int kRoundChoices[] = {3, 5, 7, 10};
+  static constexpr int kRoundChoices[] = {2, 3, 5, 7, 10};
   enum class Stage { Off, Opening, Joining, Lobby, Match };
   struct Seat { std::string name; int character = 0; bool here = false, ready = false; };
   struct Invitation { uint64_t lobby = 0; std::string from; double until = 0; };
@@ -78,7 +78,7 @@ private:
   bool hosting_ = false, local_ = false, called_ = false;
   steam::Reach reach_ = steam::Reach::Everyone;
   Seat me_, them_;
-  int rounds_ = 5;
+  int rounds_ = 3;
   double now_ = 0, since_ = 0;                      // since_: when the stage began
   std::optional<Invitation> invitation_;
 

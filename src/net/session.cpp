@@ -297,7 +297,8 @@ void Session::start(uint32_t seed, int hostCharacter, int guestCharacter) {
   w.addFighter(hostCharacter, 0, Brain::Human, arena_.spawns[0]);
   w.addFighter(guestCharacter, 1, Brain::Human, arena_.spawns[1]);
   w.seat();
-  w.playTo(rounds_);
+  w.playTo(rounds_, World::kRoundLimit);
+  w.opening(World::kOpening);
   match_ = std::make_unique<Rollback>(std::move(w), hosting_ ? 0 : 1);
   ++number_;
   result_ = {};

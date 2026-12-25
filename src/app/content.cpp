@@ -204,7 +204,7 @@ void buildPlainScenery(Renderer& renderer, const std::string& assetDir, Content&
   }
   Random rng(7);
   auto add = [&](ModelId id, glm::vec3 pos, float yaw, glm::vec3 scale, glm::vec3 tint, bool shadow) {
-    Instance i; i.model = id; i.tint = glm::vec4(tint, 1); i.castShadow = shadow;
+    Instance i; i.model = id; i.tint = glm::vec4(tint, 1); i.castShadow = shadow; i.still = true;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), pos), yaw, glm::vec3(0, 1, 0)), scale);
     c.scenery.push_back(i);
   };
@@ -228,11 +228,11 @@ void buildPlainScenery(Renderer& renderer, const std::string& assetDir, Content&
   for (const LightDef& l : a.lights) if (l.flicker) add(cylinder, {l.pos.x, 0, l.pos.z}, 0, {.28f, std::max(.2f, l.pos.y - .3f), .28f}, glm::vec3(.7f), true);
 }
 
-ModelId loadFrom(Renderer& r, const fs::path& assets, const std::string& name, std::string& error) {
+std::string pathOf(const fs::path& assets, const std::string& name) {   // the folder "models" may be left out
   std::error_code ec;
-  if (!fs::exists(assets / fs::path(name), ec) && fs::exists(assets / "models" / fs::path(name), ec)) return r.loadModel("models/" + name, error);
-  return r.loadModel(name, error);
+  return !fs::exists(assets / fs::path(name), ec) && fs::exists(assets / "models" / fs::path(name), ec) ? "models/" + name : name;
 }
+ModelId loadFrom(Renderer& r, const fs::path& assets, const std::string& name, std::string& error) { return r.loadModel(pathOf(assets, name), error); }
 }
 
 // Windows line ends don't make other rules.
@@ -255,15 +255,28 @@ std::vector<int> Content::family(int index) const {
   }
   return all;
 }
-bool Content::ready(int index) const {
-  for (int i : family(index)) if (looks[size_t(i)].model < 0) return false;
-  return true;
+Content::Ready Content::state(int index) const {
+  if (index < 0 || size_t(index) >= defs.size()) return Ready::Failed;
+  bool all = true;
+  for (int i : family(index)) if (looks[size_t(i)].model < 0) { if (failed_.count(i)) return Ready::Failed; all = false; }
+  return all ? Ready::Yes : Ready::No;
+}
+std::string Content::problem(int index) const {
+  if (index < 0 || size_t(index) >= defs.size()) return "There is no such character.";
+  for (int i : family(index)) if (const auto it = failed_.find(i); it != failed_.end()) return it->second;
+  return {};
 }
 bool Content::prepare(int index, std::string& error) {
   if (index < 0 || size_t(index) >= defs.size()) { error = "There is no such character."; return false; }
-  std::string problem;
-  for (int i : family(index)) if (!prepareOne(i, i == index ? error : problem) && i == index) return false;
-  return true;
+  bool all = true;
+  for (int i : family(index)) {
+    std::string problem;
+    if (prepareOne(i, problem)) { failed_.erase(i); continue; }
+    failed_[i] = problem;
+    if (all) error = problem;
+    all = false;
+  }
+  return all;
 }
 bool Content::prepareOne(int index, std::string& error) {
   CharacterLook& look = looks[size_t(index)];
@@ -301,34 +314,57 @@ bool Content::prepareOne(int index, std::string& error) {
   return true;
 }
 
-void Content::begin(int character) {
-  asked_.resize(defs.size());
-  if (character < 0 || size_t(character) >= defs.size() || (asked_[size_t(character)] && !ready(character))) return;
-  asked_[size_t(character)] = true;
+void Content::begin(int character, bool first) {
+  if (character < 0 || size_t(character) >= defs.size() || ready(character)) return;
+  const auto at = std::find_if(coming_.begin(), coming_.end(), [&](const Coming& c) { return c.character == character; });
+  if (at != coming_.end()) {
+    if (!first || at == coming_.begin()) return;
+    std::rotate(coming_.begin(), at, at + 1);
+    renderer->fetch(coming_.front().files, true);
+    return;
+  }
+  Coming coming{character, {}};
   for (int c : family(character)) if (looks[size_t(c)].model < 0) {
+    failed_.erase(c);
     // A character with a folder of its own keeps everything it needs in there.
     const fs::path file(defs[size_t(c)].model), folder = file.parent_path();
     std::error_code ec;
-    if (folder.empty() || folder == fs::path("models")) { waiting_.push_back(defs[size_t(c)].model); continue; }
+    if (folder.empty() || folder == fs::path("models")) {
+      const CharacterDef& d = defs[size_t(c)];
+      const auto want = [&](const std::string& model) { if (const std::string f = pathOf(assetDir, model); std::find(coming.files.begin(), coming.files.end(), f) == coming.files.end()) coming.files.push_back(f); };
+      want(d.model);
+      for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < d.choices(s); ++n) for (const auto* list : {&d.ability(s, n).effects, &d.ability(s, n).raged}) for (const Effect& e : *list) if (!e.model.empty()) want(e.model);
+      continue;
+    }
+    const size_t begun = coming.files.size();
     for (fs::directory_iterator it(fs::path(assetDir) / folder, ec), end; !ec && it != end; it.increment(ec))
-      if (it->path().extension() == ".glb") waiting_.push_back((folder / it->path().filename()).generic_string());
+      if (it->path().extension() == ".glb") coming.files.push_back((folder / it->path().filename()).generic_string());
+    std::sort(coming.files.begin() + std::ptrdiff_t(begun), coming.files.end());
   }
-  std::sort(waiting_.begin(), waiting_.end());
-  waiting_.erase(std::unique(waiting_.begin(), waiting_.end()), waiting_.end());
+  renderer->fetch(coming.files, first);
+  coming_.insert(first ? coming_.begin() : coming_.end(), std::move(coming));
 }
 bool Content::proceed(float seconds) {
-  if (renderer->fetching()) return false;
   const auto start = std::chrono::steady_clock::now();
-  while (!read_.empty()) {
-    std::string ignored;                        // prepare() reports it, if the file turns out to matter
-    renderer->loadModel(read_.back(), ignored);
-    read_.pop_back();
-    if (std::chrono::steady_clock::now() - start > std::chrono::duration<float>(seconds)) return false;
+  // Whatever has been read goes to the graphics card, a little per frame. Whoever has everything can come on, whether or not those before have.
+  for (size_t i = 0; i < coming_.size(); ++i) {
+    Coming& c = coming_[i];
+    while (!c.files.empty()) {
+      const auto done = std::find_if(c.files.begin(), c.files.end(), [&](const std::string& f) { return renderer->fetched(f); });
+      if (done == c.files.end()) break;
+      std::string ignored;                      // prepare() reports it, if the file turns out to matter
+      renderer->loadModel(*done, ignored);
+      c.files.erase(done);
+      if (std::chrono::steady_clock::now() - start > std::chrono::duration<float>(seconds)) return false;
+    }
+    if (!c.files.empty()) continue;
+    const int character = c.character;
+    coming_.erase(coming_.begin() + std::ptrdiff_t(i));
+    std::string problem;
+    if (!prepare(character, problem)) logLine(problem);
+    return coming_.empty();
   }
-  if (waiting_.empty()) return true;
-  read_.swap(waiting_);
-  renderer->fetch(read_);
-  return false;
+  return coming_.empty();
 }
 
 bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, std::string& error) {
@@ -370,7 +406,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     if (const std::string& art = def.deck.art; !art.empty()) {
       look.cards.assign(size_t(kInputSlots) * kCarried, -1);
       const auto card = [&](const std::string& name) {
-        const int id = renderer.loadPicture(art + name + ".png", problem);
+        const int id = renderer.loadPicture(art + name + ".png", problem, 1, 2);
         if (id < 0) logLine("a card goes without its picture: " + problem);
         return id;
       };
@@ -398,16 +434,22 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   };
   c.art = {picture("smoke_puff.png", 2), picture("bleed_splat.png", 2), picture("crater_decal_rage.png", 4)};
   // Arena
-  const std::string arenaFile = narrow(assets / "arena" / "ruins.json");
-  if (!loadArena(arenaFile, c.arena, problem)) {
-    logLine("using the plain arena: " + problem);
-    c.arena = fallbackArena();
-  } else c.rules += rulesIn(assets / "arena" / "ruins.json");
+  bool placeFound = false;
+  for (const char* name : {"knellwater.json", "ruins.json"}) {
+    const fs::path file = assets / "arena" / name;
+    placeFound = loadArena(narrow(file), c.arena, problem);
+    if (placeFound) { c.rules += rulesIn(file); break; }
+    logLine("going on without an arena: " + problem);
+  }
+  if (!placeFound) c.arena = fallbackArena();
   ArenaDef& a = c.arena;
   if (a.spawns.empty()) a.spawns.push_back({-a.half.x * .6f, 0});
   if (a.spawns.size() < 2) a.spawns.push_back(-a.spawns[0]);
   std::map<std::string, ModelId> loaded;
   int placed = 0;
+  std::vector<std::string> files;
+  for (const PropDef& prop : a.props) if (const std::string f = pathOf(assets, prop.model); std::find(files.begin(), files.end(), f) == files.end()) files.push_back(f);
+  renderer.fetch(files, true);          // several at a time
   for (const PropDef& prop : a.props) {
     auto [it, fresh] = loaded.try_emplace(prop.model, -1);
     if (fresh) {
@@ -416,11 +458,12 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     }
     if (it->second < 0) continue;
     ++placed;
-    Instance i; i.model = it->second;
+    Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin; i.still = true;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), prop.pos), prop.yaw, glm::vec3(0, 1, 0)), prop.scale);
     c.scenery.push_back(i);
   }
   if (!placed) buildPlainScenery(renderer, assetDir, c);
+  if (!a.look.cover.empty() && !(c.covered = renderer.loadCover(a.look.cover, problem))) logLine("the ground stays bare: " + problem);
   if (!a.environment.empty() && !renderer.loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
   return true;
 }

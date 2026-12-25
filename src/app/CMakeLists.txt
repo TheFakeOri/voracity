@@ -1,6 +1,7 @@
 add_executable(voracity
   main.cpp options.cpp platform.cpp input.cpp script.cpp view_camera.cpp content.cpp
-  animator.cpp kit.cpp actor.cpp props.cpp effects.cpp game.cpp hud.cpp menu.cpp online_menu.cpp sounds.cpp settings.cpp)
+  animator.cpp kit.cpp actor.cpp props.cpp effects.cpp game.cpp hud.cpp menu.cpp online_menu.cpp sounds.cpp settings.cpp
+  ui.cpp roster.cpp stage.cpp pages.cpp front.cpp match_stats.cpp)
 target_link_libraries(voracity PRIVATE vor_net vor_sim vor_render vor_audio vor_deps glfw)
 target_compile_definitions(voracity PRIVATE GLFW_INCLUDE_NONE VOR_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets")
 
@@ -32,3 +33,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/assets)
     COMMENT "Copying assets next to the executable")
   add_dependencies(voracity voracity_assets)
 endif()
+
+# Developer tool, built only when asked for by name.
+add_executable(map_view EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/map_view.cpp)
+target_include_directories(map_view PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(map_view PRIVATE vor_render vor_sim)

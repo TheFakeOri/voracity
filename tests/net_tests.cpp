@@ -29,9 +29,10 @@ std::vector<CharacterDef> shipped() {
   return c;
 }
 constexpr int kFighters = 7;                      // the first ones can be chosen, the rest are called or turned into
-ArenaDef ruins() { ArenaDef a; std::string err; CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", a, err)); return a; }
+ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
+ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
 World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0) {
-  static const ArenaDef arena = ruins();
+  static const ArenaDef arena = load(VOR_ASSETS "/arena/ruins.json");
   static const std::vector<CharacterDef> defs = shipped();
   World w(arena, defs, seed);
   w.addFighter(a, 0, brain, arena.spawns[0]);
@@ -284,7 +285,7 @@ struct Pair {
   Session host, guest;
   double now = 0;
   std::mt19937 minds[2]{std::mt19937(1), std::mt19937(2)};
-  Pair() : host(ruins(), shipped(), "same"), guest(ruins(), shipped(), "same") {}
+  Pair() : host(place(), shipped(), "same"), guest(place(), shipped(), "same") {}
   void run(double seconds, bool play = false) {
     for (const double end = now + seconds; now < end;) {
       now += 1 / 60.;
@@ -312,9 +313,9 @@ TEST(session, lobby_match_and_back) {
   p.run(.5);
   CHECK(p.guest.stage() == Stage::Lobby && p.host.them().here && p.guest.them().here && p.host.them().character == 2);
   p.host.choose(3);
-  p.host.setRounds(3);
+  p.host.setRounds(5);
   p.run(.3);
-  CHECK(p.guest.them().character == 3 && p.guest.rounds() == 3);
+  CHECK(p.guest.them().character == 3 && p.guest.rounds() == 5);
   p.host.ready(true);
   p.run(.3);
   CHECK(p.guest.them().ready && p.host.stage() == Stage::Lobby);
@@ -339,7 +340,7 @@ TEST(session, lobby_match_and_back) {
   p.guest.joinLocal("127.0.0.1:28111");
   p.run(.5);
   CHECK(p.guest.stage() == Stage::Lobby && p.host.them().here);
-  Session third(ruins(), shipped(), "same");
+  Session third(place(), shipped(), "same");
   third.update(p.now);
   third.joinLocal("127.0.0.1:28111");
   for (int i = 0; i < 30; ++i) third.update(p.now), p.run(.02);
@@ -351,7 +352,7 @@ TEST(session, lobby_match_and_back) {
 }
 TEST(session, other_version_and_nobody_there) {
   Pair p;
-  Session old(ruins(), shipped(), "older");
+  Session old(place(), shipped(), "older");
   p.host.hostLocal(28112);
   old.joinLocal("127.0.0.1:28112");
   for (int i = 0; i < 30; ++i) old.update(i / 60.), p.run(.02);
@@ -389,9 +390,9 @@ TEST(session, brought_back_together) {
 }
 TEST(session, version_is_stable) {
   const auto t0 = std::chrono::steady_clock::now();
-  const std::string v = versionOf("files", ruins(), shipped());
+  const std::string v = versionOf("files", place(), shipped());
   std::printf("  %s in %.0f ms\n", v.c_str(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-  CHECK(v == versionOf("files", ruins(), shipped()) && v != versionOf("other", ruins(), shipped()));
+  CHECK(v == versionOf("files", place(), shipped()) && v != versionOf("other", place(), shipped()));
 }
 
 int main(int argc, char** argv) {

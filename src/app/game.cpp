@@ -3,7 +3,9 @@
 #include <initializer_list>
 #include <GLFW/glfw3.h>
 #include <glm/gtc/matrix_transform.hpp>
+#include "front.h"
 #include "input.h"
+#include "look.h"
 #include "mathx.h"
 #include "platform.h"
 #include "sounds.h"
@@ -18,7 +20,7 @@ constexpr int kEchoKey = 1000, kThingKey = 900;          // slashes of shadows a
 enum Pose { PoseIdle = 1, PoseRun, PoseDead, PoseLand, PoseReload, PoseRoar, PoseEnter, PoseHit = 1000, PoseCast = 100000 };
 }
 
-Game::Game(Content& content, bool versusBot, uint32_t seed, bool log, Sounds* sounds) : content_(content), sounds_(sounds), versusBot_(versusBot), log_(log), seed_(seed) {
+Game::Game(Content& content, const Roster& roster, bool versusBot, uint32_t seed, bool log, Sounds* sounds) : content_(content), roster_(roster), sounds_(sounds), versusBot_(versusBot), log_(log), seed_(seed) {
   opponent_ = content.playable(1) ? 1 : 0;
   newMatch();
 }
@@ -30,13 +32,35 @@ void Game::newMatch() {
   offline_ = std::make_unique<World>(content_.arena, content_.defs, seed_ + uint32_t(matches_++));
   offline_->addFighter(character_, 0, Brain::Human, content_.arena.spawns[0]);
   offline_->addFighter(opponent_, 1, versusBot_ ? Brain::Bot : Brain::Dummy, content_.arena.spawns[1]);
+  offline_->setLevel(1, BotLevel(level_));
   offline_->seat();
+  if (rounds_ > 0) offline_->playTo(rounds_, World::kRoundLimit);
+  if (opens_) offline_->opening(World::kOpening);
   world_ = offline_.get();
   me_ = 0;
-  mode_ = {versusBot_, false, "Bot"};
+  mode_ = {versusBot_, false, versusBot_ ? std::string(kLevels[level_].name) + " bot" : "Dummy"};
   begin();
   if (log_) std::printf("%.2f match %s against %s (%s)\n", double(steps_) * World::kStep, content_.defs[size_t(character_)].name.c_str(),
                         content_.defs[size_t(opponent_)].name.c_str(), versusBot_ ? "bot" : "dummy");
+}
+void Game::start(const MatchPlan& plan, bool opening) {
+  if (match_) return;
+  nextCharacter_ = nextOpponent_ = -1;
+  character_ = plan.me, opponent_ = plan.rival;
+  versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
+  rounds_ = plan.training ? 0 : plan.rounds;
+  opens_ = opening && !plan.training;
+  newMatch();
+  opens_ = false;
+}
+int Game::victor() const {
+  if (!world_->matchOver() || world_->phaseTime() < Hud::kEnding) return -1;
+  for (int i = 0; i < 2; ++i) if (const Fighter& f = world_->fighters()[size_t(i)]; f.act != Act::Dead && world_->score(f.team) >= world_->roundsToWin()) return i;
+  return -1;
+}
+float Game::pace() const {
+  if (match_ || !world_->matchOver()) return 1;
+  return .24f + .76f * saturate((world_->phaseTime() - .28f) / .20f);
 }
 void Game::startOnline(net::Rollback& match, const std::string& opponent) {
   match_ = &match;
@@ -52,6 +76,7 @@ void Game::startOnline(net::Rollback& match, const std::string& opponent) {
 }
 void Game::endOnline() {
   match_ = nullptr;
+  rounds_ = 0;
   newMatch();
 }
 void Game::begin() {
@@ -71,6 +96,10 @@ void Game::begin() {
   camera_.setBounds(content_.arena.half);
   camera_.snap(views_[me_].pos);
   hud_.reset();
+  stats_.begin(*world_, me_, mode_.opponent, mode_.online);
+  entered_ = ended_ = posed_ = false;
+  close_ = 0;
+  camera_.setZoom(zoom_);
   if (sounds_) sounds_->newMatch(*world_);
   hurt_ = 0;
   for (float& l : latched_) l = 0;
@@ -82,7 +111,7 @@ void Game::choose(int character, int opponent) {
   if (!content_.playable(character) || !content_.playable(opponent) || match_) return;
   if (!patient_ && !(content_.ready(character) && content_.ready(opponent))) {
     nextCharacter_ = character, nextOpponent_ = opponent;
-    content_.begin(character), content_.begin(opponent);
+    content_.begin(opponent, true), content_.begin(character, true);
     return;
   }
   nextCharacter_ = nextOpponent_ = -1;
@@ -159,7 +188,7 @@ void Game::remember() {
   shotsBefore_.clear();
   for (const Projectile& p : world_->projectiles()) shotsBefore_.push_back({p.id, p.pos});
 }
-void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); handle(e); } }
+void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); handle(e); } }
 
 // The opponent did something else than expected, so the world is another one now. The picture glides over to it instead of jumping.
 void Game::catchUp() {
@@ -199,6 +228,7 @@ bool Game::step() {
     offline_->step(in);
     show(offline_->events());
   }
+  stats_.step(*world_);
   return true;
 }
 
@@ -246,6 +276,7 @@ void Game::handle(const Event& e) {
     return;
   }
   if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
+  if (e.kind == EventKind::Hunger) { camera_.shake(.5f); return; }
   if (!valid(e.fighter)) return;
   FighterView& v = views_[size_t(e.fighter)];
   const Fighter& f = fighters[size_t(e.fighter)];
@@ -595,7 +626,7 @@ void Game::leave(const Event& e, int def, bool tribute) {
   if (inView(e.pos)) effects_.thud(e.pos, world_->def(def).radius + .3f);
 }
 void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
-  if (nextCharacter_ >= 0 && !match_ && content_.idle()) {      // the files are in; what little is left happens at once
+  if (nextCharacter_ >= 0 && !match_ && content_.state(nextCharacter_) != Content::Ready::No && content_.state(nextOpponent_) != Content::Ready::No) {
     for (int i : {nextCharacter_, nextOpponent_}) if (std::string problem; !content_.prepare(i, problem)) logLine(problem);
     if (content_.looks[size_t(nextCharacter_)].model >= 0 && content_.looks[size_t(nextOpponent_)].model >= 0) {
       character_ = nextCharacter_, opponent_ = nextOpponent_;
@@ -608,7 +639,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   hurt_ = std::max(0.f, hurt_ - dt * 2.4f);
   effects_.update(dt);
   const auto& fighters = world_->fighters();
-  const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].act == Act::Dead;
+  const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
@@ -688,6 +719,19 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   glm::vec2 lean(0);
   for (size_t i = 0; i < fighters.size(); ++i)
     if (fighters[i].team != fighters[size_t(me_)].team && fighters[i].brain != Brain::Creature && views_[i].seen > .5f && fighters[i].act != Act::Dead && fighters[me_].act != Act::Dead) lean = (views_[i].pos - views_[me_].pos) * .2f;
+  if (world_->matchOver()) {                  // the camera goes to whoever is left
+    for (size_t i = 0; i < 2; ++i) if (fighters[i].act != Act::Dead) lean = views_[i].pos - views_[me_].pos;
+    close_ += dt;
+    camera_.setZoom(zoom_ * (1 + .55f * smooth(close_ / 2.6f)));
+  }
+  if (opening() && !entered_ && world_->phaseTime() > -.48f * World::kOpening) {        // now it is this player's turn to come in
+    entered_ = true;
+    if (const Kit* k = kit(size_t(me_))) views_[size_t(me_)].actor.begin(k->enter, views_[size_t(me_)].facing);
+  }
+  if (const int v = victor(); v >= 0 && !posed_) {
+    posed_ = true;
+    if (const Kit* k = kit(size_t(v))) views_[size_t(v)].actor.begin(k->enter, views_[size_t(v)].facing);
+  }
   camera_.update(dt, views_[me_].pos, lean, pointerNdc);
   hud_.update(dt, *world_, me_);
   if (sounds_) sounds_->frame(*world_, me_, views_[me_].pos, dt, [&](glm::vec2 p) { return inView(p); });
@@ -942,26 +986,46 @@ void Game::preview(FrameScene& scene) const {
   }
 }
 
-void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure, bool showHud) const {
+// A fighter from close by. side: which way the camera stands to look past them, and which side of the picture they are on.
+Camera Game::closeUp(const FighterView& v, float side, float along) const {
+  float best = 0, room = -1;
+  for (const float a : {.55f, .85f, .25f, 1.2f, -.55f, -.9f, 1.6f, -1.3f}) {      // where nothing stands in between
+    const float clear = clearDistance(v.pos, dirOf(v.facing + a * side), 4.2f, .35f);
+    if (clear > room + .3f) room = clear, best = a;
+  }
+  const float turn = v.facing + (best - .16f * along * (best < 0 ? -1.f : 1.f)) * side, far = std::max(1.9f, std::min(room, 4.0f)) - .35f * along;
+  const glm::vec3 body = ground(v.pos, 1.18f), eye = body + glm::vec3(std::sin(turn) * far, .12f + .10f * along, std::cos(turn) * far);
+  const glm::vec3 look = glm::normalize(body - eye), right = glm::normalize(glm::cross(look, glm::vec3(0, 1, 0)));
+  Camera c;
+  c.fovY = std::min(1.05f, 2 * std::atan(1.28f / far)), c.nearZ = .15f, c.farZ = 120;      // as much of a fighter in a corner as anywhere else
+  c.eye = eye + right * (.52f * side), c.target = body + right * (.52f * side);
+  return c;
+}
+Camera Game::openingCamera() const {
+  const float t = 1 + world_->phaseTime() / World::kOpening;
+  if (t < .5f) return closeUp(views_[size_t(1 - me_)], 1, t / .5f);
+  const Camera own = closeUp(views_[size_t(me_)], -1, std::min(1.f, (t - .5f) / .36f)), over = camera_.camera();
+  const float k = smooth((t - .84f) / .16f);
+  Camera c = own;
+  c.eye = glm::mix(own.eye, over.eye, k), c.target = glm::mix(own.target, over.target, k), c.fovY = glm::mix(own.fovY, over.fovY, k), c.nearZ = glm::mix(own.nearZ, over.nearZ, k);
+  return c;
+}
+
+void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   scene.time = time_;
-  scene.camera = camera_.camera();
+  const int winner = victor();
+  const bool posed = winner >= 0 || opening();
+  scene.camera = opening() ? openingCamera() : winner >= 0 ? closeUp(views_[size_t(winner)], winner == me_ ? -1.f : 1.f, saturate((world_->phaseTime() - Hud::kEnding) / 4)) : camera_.camera();
   scene.instances = content_.scenery;
   scene.decals = content_.scenery2d;
   const auto& fighters = world_->fighters();
   const float playerHealth = fighters[me_].health / std::max(1.f, world_->def(fighters[me_].def).health);
-  const float low = playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
-  // Late sun from the left through leaves, blue sky in the shade, fires doing the rest.
-  scene.env.sunDir = {.62f, -.80f, .30f};
-  scene.env.sunColor = glm::vec3(7.6f, 5.8f, 3.7f);
-  scene.env.iblIntensity = .6f;
-  scene.env.skyTint = {.93f, .97f, 1.03f};
-  scene.env.canopy = .8f;
-  scene.env.stage = content_.arena.half;
-  scene.env.fogDensity = .006f; scene.env.fogColor = {.045f, .06f, .095f};
+  const float low = !posed && playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
+  scene.env = placeLight(content_.arena, content_.covered);
   scene.vision = {views_[me_].pos, fog_};
   for (const Wall& w : content_.arena.walls) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
-  scene.env.hurt = std::max(hurt_ * .3f, low);
+  scene.env.hurt = posed ? 0.f : std::max(hurt_ * .3f, low);
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
     const FighterView& v = views_[i];
@@ -984,6 +1048,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
       v.actor.holding(scene.instances, int(scene.instances.size()) - 1, f.hand);
     }
     if (f.act == Act::Dead) continue;
+    if (posed) continue;
     const float r = world_->def(f.def).radius;
     scene.occluders.push_back({v.pos, glm::vec2(r * .75f), 0, 1.7f, true, false});   // soft shadows from fires and spells
     const bool creature = f.brain == Brain::Creature;
@@ -1035,7 +1100,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
   }
   if (!showHud) return;
   std::vector<glm::vec3> placed;                          // z: how far it reaches up
-  for (size_t i = 0; i < fighters.size(); ++i) {
+  for (size_t i = 0; i < fighters.size() && !posed; ++i) {
     const Fighter& f = fighters[i];
     glm::vec2 at;
     if (f.act == Act::Dead || f.entering > 0 || views_[i].seen < .5f || !camera_.project(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f), screen, at)) continue;
@@ -1048,8 +1113,8 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
   HudMode mode = mode_;
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
   for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->def(fighters[size_t(me_)].def).choices(s) > 1) mode.held = s;
-  mode.drafting = input_.draft;
-  hud_.draw(scene, camera_, screen, measure, *world_, me_, mode, content_);
+  mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft;
+  hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
 }
 
 void Game::logEvent(const Event& e) const {

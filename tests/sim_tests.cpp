@@ -1502,6 +1502,71 @@ TEST(round, dummy_respawns_and_never_ends_it) {
   CHECK(r.foe().health == c.health && r.foe().pos == r.foe().home);
   CHECK(r.w.score(0) == 0 && r.w.phase() == Phase::Fighting);
 }
+TEST(round, a_match_opens_and_pauses_between_rounds) {
+  CharacterDef c = brawler();
+  c.abilities[Attack].effects[0].damage = 500;
+  World w(flat(), {c});
+  w.addFighter(0, 0, Brain::Human, {0, 0});
+  w.addFighter(0, 1, Brain::Human, {1.4f, 0});
+  w.seat();
+  w.playTo(2);
+  w.opening(2);
+  Input hit[2];
+  hit[0].move = {-1, 0}, hit[0].aim = {9, 0}, hit[0].hold[Attack] = true;
+  const auto until = [&](Phase p) { int n = 0; while (w.phase() != p && n < 2000) w.step(hit, 2), ++n; return n; };
+  w.step(hit, 2);
+  CHECK(w.phaseTime() < 0 && w.phase() == Phase::Countdown);
+  NEAR(until(Phase::Fighting), 209, 1);
+  CHECK(w.round() == 1 && glm::distance(w.fighters()[0].pos, vec2(0, 0)) < .2f);      // nobody left early
+  until(Phase::RoundOver);
+  CHECK(w.score(0) == 1 && !w.matchOver());
+  NEAR(until(Phase::Countdown), 180, 1);
+  CHECK(w.round() == 2);
+  NEAR(until(Phase::Fighting), 174, 1);
+  until(Phase::RoundOver);
+  CHECK(w.matchOver() && w.score(0) == 2);
+  for (int i = 0; i < 600; ++i) w.step(hit, 2);
+  CHECK(w.phase() == Phase::RoundOver && w.round() == 2);       // the winner is known, nothing starts again
+  World quick(flat(), {c});
+  quick.opening(30);
+  quick.skipOpening();
+  CHECK(quick.phaseTime() == 0);
+}
+TEST(round, the_hunger_ends_what_takes_too_long) {
+  const CharacterDef c = brawler();
+  const auto play = [&](float first, float second, int& winner) {
+    World w(flat(), {c});
+    w.addFighter(0, 0, Brain::Human, {-5, 0});
+    w.addFighter(0, 1, Brain::Human, {5, 0});
+    w.seat();
+    w.playTo(3, 4);
+    const Input none[2];
+    int began = 0, steps = 0;
+    while (w.phase() != Phase::RoundOver && steps < 60 * 60) {
+      w.step(none, 2), ++steps;
+      began += count(w, EventKind::Hunger);
+      if (began == 0) CHECK(w.fighters()[0].health == c.health);
+      if (steps == 60) {                    // somebody was hurt before
+        std::vector<uint8_t> data = w.save();
+        World hurt = w;
+        CHECK(hurt.load(data));
+        const_cast<Fighter&>(hurt.fighters()[0]).health *= first, const_cast<Fighter&>(hurt.fighters()[1]).health *= second;
+        w = hurt;
+        if (first < 1) break;
+      }
+    }
+    if (first < 1) while (w.phase() != Phase::RoundOver && steps < 60 * 60) w.step(none, 2), ++steps, began += count(w, EventKind::Hunger);
+    CHECK(began == 1);
+    winner = w.score(0) ? 0 : w.score(1) ? 1 : -1;
+    return float(steps) / 60;
+  };
+  int winner = 0;
+  const float even = play(1, 1, winner);
+  CHECK(winner == -1);                      // both fall in the same moment
+  CHECK(even > 14 && even < 26);
+  CHECK(play(.4f, .8f, winner) < even);
+  CHECK(winner == 1);
+}
 TEST(round, flow_and_score) {
   CharacterDef c = brawler();
   c.abilities[Attack].effects[0].damage = 60;
@@ -1579,7 +1644,7 @@ TEST(determinism, same_seed_same_fight) {
   CHECK(digest(3, 6000) != digest(4, 6000));
 }
 struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0, dazzled = 0; double bright = 0; std::set<std::string> used; };
-Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
+Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel levelA = BotLevel::Normal, BotLevel levelB = BotLevel::Normal) {
   Tally t;
   const auto defs = shipped();
   for (int s = 0; s < seeds; ++s) {
@@ -1587,6 +1652,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
     const bool swap = s & 1;  // swap the sides, so that the arena favours nobody
     w.addFighter(defA, 0, Brain::Bot, arena.spawns[swap ? 1 : 0]);
     w.addFighter(defB, 1, Brain::Bot, arena.spawns[swap ? 0 : 1]);
+    w.setLevel(0, levelA), w.setLevel(1, levelB);
     int steps = 0;
     vec2 rest[2]{};
     int still[2]{}, brightest = 0;
@@ -1617,8 +1683,8 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
         if (still[i] == 0) rest[i] = f.pos;
         if (still[i] == 240) ++t.stuck;
       }
-      for (const Projectile& p : w.projectiles())
-        if (!std::isfinite(p.pos.x + p.pos.y) || overlaps(arena, p.pos, p.radius - .01f, false)) { CHECK(!"a projectile is in a wall"); return t; }
+      for (const Projectile& p : w.projectiles())            // whoever flies may shoot from above a wall
+        if (const Fighter& by = w.fighters()[size_t(p.owner)]; !std::isfinite(p.pos.x + p.pos.y) || (!w.def(by.def).summon.flies && !by.up() && overlaps(arena, p.pos, p.radius - .01f, false))) { CHECK(!"a projectile is in a wall"); return t; }
     }
     if (w.phase() != Phase::RoundOver) { ++t.unfinished; continue; }
     const double secs = steps / 60. - World::kCountdown;
@@ -2021,6 +2087,60 @@ TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "stitc
 TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swipe", "trail_camera", "vivid_mode", "turn_hush", "hush_claws", "launch", "slip", "listen", "howl"}); }
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap", "card_hop", "high_leap", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "call_cathedral_stag", "call_inkhound", "call_candle_shepherd", "call_tollgate_ox",
   "jaw_of_debts", "hanging_verdict", "mirror_grave", "bramble_cellar", "widow_lantern", "ember_writ", "ninefold_blades", "borrowed_hour", "magpies_due", "wax_seal", "long_winter", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
+// The main map
+ArenaDef knellwater() {
+  ArenaDef a;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/knellwater.json", a, err)) { ++failures; std::printf("  %s\n", err.c_str()); }
+  return a;
+}
+TEST(knellwater, is_the_same_from_both_ends) {
+  const ArenaDef a = knellwater();
+  CHECK(a.walls.size() > 60 && a.spawns.size() == 2);
+  if (a.spawns.size() != 2) return;
+  CHECK(glm::length(a.spawns[0] + a.spawns[1]) < 1e-4f && glm::distance(a.spawns[0], a.spawns[1]) >= 12);
+  for (const vec2 s : a.spawns) CHECK(!overlaps(a, s, 3, true));
+  CHECK(std::any_of(a.walls.begin(), a.walls.end(), [&](const Wall& w) { return cutsSight(w, a.spawns[0], a.spawns[1]); }));       // the bell stands between them
+  int differ = 0;
+  for (float x = -a.half.x + .25f; x < a.half.x; x += .5f)
+    for (float y = -a.half.y + .25f; y < a.half.y; y += .5f)
+      for (const bool low : {false, true}) differ += overlaps(a, {x, y}, .45f, low) != overlaps(a, {-x, -y}, .45f, low);
+  if (differ) std::printf("  %d places differ from their twins\n", differ);
+  CHECK(differ == 0);
+}
+TEST(knellwater, every_place_can_be_reached) {
+  const ArenaDef a = knellwater();
+  const float cell = .25f, r = .5f;
+  const int w = int(a.half.x * 2 / cell), h = int(a.half.y * 2 / cell);
+  const auto at = [&](int i) { return (vec2(float(i % w), float(i / w)) + .5f) * cell - a.half; };
+  std::vector<char> state(size_t(w * h));                 // 0 closed, 1 free, 2 reached
+  int open = 0, reached = 0;
+  for (int i = 0; i < w * h; ++i) open += state[size_t(i)] = !overlaps(a, at(i), r, true) && glm::all(glm::lessThanEqual(glm::abs(at(i)), a.half - r));
+  std::vector<int> todo;
+  const auto visit = [&](int x, int y) { if (x >= 0 && y >= 0 && x < w && y < h && state[size_t(y * w + x)] == 1) state[size_t(y * w + x)] = 2, ++reached, todo.push_back(y * w + x); };
+  const vec2 start = (a.spawns[0] + a.half) / cell;
+  visit(int(start.x), int(start.y));
+  while (!todo.empty()) { const int i = todo.back(), x = i % w, y = i / w; todo.pop_back(); visit(x + 1, y), visit(x - 1, y), visit(x, y + 1), visit(x, y - 1); }
+  std::printf("  %d of %d open places reached, %.0f%% of the map\n", reached, open, 100. * open / (w * h));
+  CHECK(reached > open * .995 && open > w * h * .5);
+}
+TEST(knellwater, everyone_fights_here) {
+  const ArenaDef a = knellwater();
+  const auto defs = shipped();
+  const int seeds = std::max(4, seedCount / 50);
+  for (int who = 0; who < 7; ++who) {
+    int unfinished = 0, stuck = 0, squeezed = 0;
+    double time = 0;
+    for (int foe = who; foe < 7; ++foe) {
+      const Tally t = tournament(a, who, foe, seeds);
+      unfinished += t.unfinished, stuck += t.stuck, squeezed += t.squeezed, time += t.time;
+      if (t.unfinished || t.stuck) report((defs[size_t(who)].id + ", " + defs[size_t(foe)].id).c_str(), t, seeds);
+    }
+    const int fights = (7 - who) * seeds;
+    std::printf("  %-8s %d fights, %.1f s each, %d unfinished, %d stuck\n", defs[size_t(who)].id.c_str(), fights, time / std::max(1, fights - unfinished), unfinished, stuck);
+    CHECK(unfinished <= std::max(1, fights / 10) && stuck <= std::max(1, fights / 6) && squeezed == 0);
+  }
+}
 TEST(collide, tall_walls_block_sight) {
   ArenaDef a = flat();
   a.walls = {{{0, 0}, {1, 1}, 0, true, false}, {{6, 0}, {1, .3f}, .5f, false, true}, {{-6, 0}, {1, .3f}, 1.5707963f, false, false}};
@@ -2064,6 +2184,26 @@ TEST(bots, mirrors_are_even) {
     CHECK(t.unfinished == 0);
     CHECK(t.wins[0] > 70 && t.wins[0] < 130);
   }
+}
+TEST(bots, every_level_beats_the_one_below) {
+  constexpr const char* kNames[] = {"easy", "normal", "hard", "brutal"};
+  for (int l = 1; l < 4; ++l) {
+    int won = 0;
+    for (int d = 0; d < 7; ++d) {                // the ones to choose from; the rest are forms and creatures
+      const Tally t = tournament(pit(), d, d, 40, BotLevel(l), BotLevel(l - 1));
+      CHECK(t.unfinished == 0 && t.wins[0] >= 20);
+      won += t.wins[0];
+    }
+    std::printf("  %s beats %s %d of 280\n", kNames[l], kNames[l - 1], won);
+    CHECK(won >= 280 * .65);
+  }
+}
+TEST(bots, a_level_outlasts_the_round) {
+  World a(pit(), shipped(), 3), b(pit(), shipped(), 3);
+  for (World* w : {&a, &b}) w->addFighter(0, 0, Brain::Bot, w->arena().spawns[0]), w->addFighter(1, 1, Brain::Bot, w->arena().spawns[1]);
+  b.setLevel(1, BotLevel::Easy);
+  a.restart(), b.restart();
+  CHECK(a.checksum() != b.checksum());
 }
 TEST(bots, finds_a_way_out_of_a_pocket) {
   ArenaDef a = flat();  // a U between them, opening away from the opponent

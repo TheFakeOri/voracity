@@ -56,8 +56,20 @@ vec3 heard(vec3 seen) {
   c += heart / (1.0 + 0.9 * luma(heart));
   return c;
 }
+// Enlarges the scene with a Catmull-Rom filter in five looks, which keeps edges crisp; held between the nearest pixels, so bright ones get no halo.
+vec3 enlarged() {
+  vec2 px = F.screen.zw, at = vUv * F.screen.xy, c = floor(at - 0.5) + 0.5, f = at - c, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = f2 - 0.5 * (f3 + f), w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w3 = 0.5 * (f3 - f2), w2 = 1.0 - w0 - w1 - w3, w12 = w1 + w2;
+  vec2 p0 = (c - 1.0) * px, p12 = (c + w2 / w12) * px, p3 = (c + 2.0) * px;
+  vec4 s = vec4(textureLod(uHdr, vec2(p12.x, p0.y), 0.0).rgb, 1.0) * (w12.x * w0.y) + vec4(textureLod(uHdr, vec2(p0.x, p12.y), 0.0).rgb, 1.0) * (w0.x * w12.y)
+    + vec4(textureLod(uHdr, p12, 0.0).rgb, 1.0) * (w12.x * w12.y) + vec4(textureLod(uHdr, vec2(p3.x, p12.y), 0.0).rgb, 1.0) * (w3.x * w12.y) + vec4(textureLod(uHdr, vec2(p12.x, p3.y), 0.0).rgb, 1.0) * (w12.x * w3.y);
+  ivec2 q = ivec2(c - 0.5), last = ivec2(F.screen.xy) - 1;
+  vec3 a = texelFetch(uHdr, clamp(q, ivec2(0), last), 0).rgb, b = texelFetch(uHdr, clamp(q + ivec2(1, 0), ivec2(0), last), 0).rgb;
+  vec3 d = texelFetch(uHdr, clamp(q + ivec2(0, 1), ivec2(0), last), 0).rgb, e = texelFetch(uHdr, clamp(q + ivec2(1), ivec2(0), last), 0).rgb;
+  return clamp(s.rgb / s.a, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
+}
 void main() {
-  vec3 c = textureLod(uHdr, vUv, 0.0).rgb * F.params.y + textureLod(uBloom, vUv, 0.0).rgb * 0.05;
+  vec3 c = (F.window.x > F.screen.x ? enlarged() : textureLod(uHdr, vUv, 0.0).rgb) * F.params.y + textureLod(uBloom, vUv, 0.0).rgb * 0.05;
   vec2 q = vUv * 2.0 - 1.0;
   float r2 = dot(q, q) * 0.5;
   c *= 1.0 - F.params.z * smoothstep(0.15, 1.0, r2) * 1.6 * (1.0 - 0.35 * F.params.z);

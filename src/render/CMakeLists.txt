@@ -1,9 +1,10 @@
 find_package(Threads REQUIRED)
-add_library(vor_render STATIC renderer.cpp gpu.cpp pipelines.cpp models.cpp scene.cpp gltf.cpp environment.cpp text.cpp vendor.cpp renderer.h)
+add_library(vor_render STATIC renderer.cpp gpu.cpp pipelines.cpp models.cpp scene.cpp gltf.cpp texture.cpp environment.cpp text.cpp vendor.cpp renderer.h)
 target_include_directories(vor_render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(vor_render PUBLIC GLFW_INCLUDE_NONE PRIVATE VK_NO_PROTOTYPES)
 target_link_libraries(vor_render PUBLIC vor_deps glfw PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
 if(NOT MSVC)
+  set_source_files_properties(texture.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math")   # compressing textures is most of the loading time
   target_compile_options(vor_render PRIVATE -Wno-missing-field-initializers)  # the usual way to zero Vulkan structs
 endif()
 

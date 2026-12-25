@@ -114,7 +114,9 @@ void World::step(const Input* byFighter, size_t count) {
     phaseTime_ = 0;
     events_.push_back({EventKind::RoundStart, -1, -1, -1, {0, 0}, {0, 1}, 0, {}});
   } else if (phase_ == Phase::RoundOver && phaseTime_ >= kRoundOver - kEps && !matchOver()) {
+    ++round_;
     ops.resetRound(events_);
+    if (toWin_ > 0) phaseTime_ = -kBetween;
   }
 
   // Everyone decides on the same picture of the world, then everyone acts.
@@ -149,6 +151,7 @@ void World::step(const Input* byFighter, size_t count) {
   ops.things();
   for (Fighter& f : fighters_) ops.bleed(f);
   ops.applyHits();
+  ops.hunger();
   ops.deaths();
   ops.rounds();
   for (Fighter& f : fighters_) ops.animate(f, kStep);
@@ -197,7 +200,9 @@ void World::Ops::toHome(Fighter& f) {
   fresh.library = std::move(f.library);                                               // and so does the deck
   f = fresh;
   Memory& m = w.memory_[size_t(f.id)];
+  const BotLevel level = m.level;
   m = Memory{};
+  m.level = level;
   if (f.brain == Brain::Creature) return;
   equip(f);
   for (int s = 0; s < SlotCount; ++s) f.cooldown[s] = w.def(f.def).abilities[s].warmup;
@@ -858,6 +863,16 @@ void World::Ops::deaths() {
     }
   }
   if (!hits.empty()) applyHits(), deaths();
+}
+
+// Takes the same share of everybody's health, so whoever is worse off falls first, and more of it the longer it goes on.
+void World::Ops::hunger() {
+  constexpr float kFirst = .02f, kMore = .006f;      // of the full health per second, and how much that grows every second
+  if (!w.hunger()) return;
+  const float since = std::max(0.f, w.phaseTime_ - w.limit_);
+  if (w.phaseTime_ < w.limit_ + kStep / 2) { Event e; e.kind = EventKind::Hunger; w.events_.push_back(e); }
+  for (Fighter& f : w.fighters_)
+    if (f.act != Act::Dead && f.brain != Brain::Dummy && f.brain != Brain::Creature) f.health = std::max(0.f, f.health - w.def(f.def).health * (kFirst + kMore * since) * kStep);
 }
 
 void World::Ops::rounds() {

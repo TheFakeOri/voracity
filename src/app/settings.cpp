@@ -15,13 +15,21 @@ void Settings::load() {
   std::ifstream in(file());
   const nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
   if (!j.is_object()) return;
-  if (const auto v = j.find("volume"); v != j.end() && v->is_number()) volume = int(std::clamp(v->get<double>(), 0., 100.) / 10 + .5) * 10;
-  if (const auto m = j.find("muted"); m != j.end() && m->is_boolean()) muted = m->get<bool>();
+  const auto flag = [&](const char* key, bool& to) { if (const auto it = j.find(key); it != j.end() && it->is_boolean()) to = it->get<bool>(); };
+  const auto number = [&](const char* key, int& to, int most, int step) { if (const auto it = j.find(key); it != j.end() && it->is_number()) to = int(std::clamp(it->get<double>(), 0., double(most)) / step + .5) * step; };
+  const auto text = [&](const char* key, std::string& to) { if (const auto it = j.find(key); it != j.end() && it->is_string()) to = it->get<std::string>(); };
+  number("volume", volume, 100, 10), number("shake", shake, 100, 50), number("rounds", rounds, 10, 1), number("bot", level, 3, 1);
+  int q = 0;                                // saved one higher, 0 = automatic
+  number("quality", q, 3, 1), quality = q - 1;
+  flag("muted", muted), flag("fullscreen", fullscreen), flag("numbers", numbers), flag("frames", frames);
+  text("fighter", fighter), text("rival", rival);
+  rounds = std::max(1, rounds);
 }
 void Settings::save() {
   if (!changed) return;
   changed = false;
-  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}}.dump(2) << '\n';
+  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fullscreen", fullscreen}, {"shake", shake}, {"quality", quality + 1}, {"numbers", numbers}, {"frames", frames},
+                                        {"rounds", rounds}, {"bot", level}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
 }
 void Settings::turn(int steps, bool wrap) {
   const int now = muted ? 0 : volume;
@@ -30,5 +38,4 @@ void Settings::turn(int steps, bool wrap) {
   changed = true;
 }
 float Settings::loudness() const { const float v = muted ? 0 : float(volume) / 100; return v * v; }
-std::string Settings::words() const { return muted || volume == 0 ? "Sound: off" : "Sound: " + std::to_string(volume) + "%"; }
 }

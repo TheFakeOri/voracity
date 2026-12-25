@@ -12,7 +12,7 @@ constexpr uint32_t kFrames = 2;  // frames in flight
 
 struct Buffer { VkBuffer buffer = VK_NULL_HANDLE; VmaAllocation memory = VK_NULL_HANDLE; VkDeviceSize size = 0; void* mapped = nullptr; };
 struct Image { VkImage image = VK_NULL_HANDLE; VmaAllocation memory = VK_NULL_HANDLE; VkImageView view = VK_NULL_HANDLE; VkFormat format{}; VkExtent2D extent{}; uint32_t mips = 1; VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT; };
-struct ImageDesc { VkFormat format{}; uint32_t width = 1, height = 1, mips = 1, layers = 1; VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; VkImageUsageFlags usage = 0; bool cube = false; };
+struct ImageDesc { VkFormat format{}; uint32_t width = 1, height = 1, mips = 1, layers = 1; VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; VkImageUsageFlags usage = 0; bool cube = false; VkComponentMapping swizzle{}; };
 struct Sync { VkPipelineStageFlags2 stage; VkAccessFlags2 access; };
 namespace sync {
 constexpr Sync none{VK_PIPELINE_STAGE_2_NONE, 0};
@@ -30,8 +30,9 @@ struct Gpu {
   VkSurfaceKHR surface = VK_NULL_HANDLE; GLFWwindow* window = nullptr;
   VkPhysicalDevice physical = VK_NULL_HANDLE; VkPhysicalDeviceProperties props{}; VkDeviceSize localMemory = 0;
   VkDevice device = VK_NULL_HANDLE; uint32_t family = 0; VkQueue queue = VK_NULL_HANDLE; VmaAllocator vma = VK_NULL_HANDLE;
-  bool anisotropy = false, depthClamp = false;
-  VkDescriptorPool descriptors = VK_NULL_HANDLE;
+  bool anisotropy = false, depthClamp = false, compressed = false;   // compressed: BC textures can be used
+  VkDescriptorPool descriptors = VK_NULL_HANDLE; VkPipelineCache pipelines = VK_NULL_HANDLE;
+  float tick = 0;   // nanoseconds per step of the card's clock, 0 = it can't tell the time
   VkCommandPool oncePool = VK_NULL_HANDLE; VkCommandBuffer onceCmd = VK_NULL_HANDLE; VkFence onceFence = VK_NULL_HANDLE;
   std::vector<std::pair<SamplerDesc, VkSampler>> samplers;
 
@@ -47,11 +48,16 @@ struct Gpu {
   bool createBuffer(VkDeviceSize, VkBufferUsageFlags, bool hostVisible, Buffer&, bool readBack = false);
   void destroyBuffer(Buffer&);
   bool createImage(const ImageDesc&, Image&);
-  VkImageView createView(const Image&, VkImageViewType, uint32_t mip, uint32_t mips, uint32_t layer, uint32_t layers);
+  VkImageView createView(const Image&, VkImageViewType, uint32_t mip, uint32_t mips, uint32_t layer, uint32_t layers, VkComponentMapping = {});
   void destroyImage(Image&);
   VkSampler sampler(const SamplerDesc&);
   bool allocateSet(VkDescriptorSetLayout, VkDescriptorSet&);
   bool once(const std::function<void(VkCommandBuffer)>&);            // records, submits and waits
+  // Records and submits without waiting. Whatever is submitted later sees the result; the buffer goes once the card is done with it.
+  bool later(const std::function<void(VkCommandBuffer)>&, Buffer& giveBack);
+  void collect(bool wait = false);                                   // frees what later() has finished with
+  struct Pending { VkCommandBuffer cmd; VkFence fence; Buffer buffer; };
+  std::vector<Pending> pending; std::vector<std::pair<VkCommandBuffer, VkFence>> spare;
   VkShaderModule module(const uint32_t* code, size_t bytes);
 };
 const char* resultName(VkResult);

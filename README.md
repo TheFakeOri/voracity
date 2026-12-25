@@ -16,13 +16,22 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap |
 | Mouse wheel or V | Next weapon (Tack). While you hold a skill with several choices, the wheel goes through them; let go to use it |
-| C / X | Next character / next opponent |
-| Tab | Switch between the training dummy and the bot |
-| Backspace | Restart |
+| H | Show what the abilities do |
 | Esc / F11 / F3 | Menu / fullscreen / frame time |
+| C / X | In training: next character / next opponent |
+| Tab | In training: switch between the dummy and the bot |
+| Backspace | In training: restart |
 | M | Sound on or off. The volume is in the menu |
 
-The game starts against the dummy. Another character's models load while the game goes on; the switch happens as soon as they are there.
+The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
+
+- **Play** against the bot: choose your fighter and press Next, then choose the opponent, the bot's level and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
+- **Online duel**: see below.
+- **Training**: no rounds and no clock, against a dummy that stands still or the bot. Another character's models load while the game goes on; the switch happens as soon as they are there.
+
+## A match
+
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. The camera shows both fighters before the first round (Space skips it). A round ends when somebody falls. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 ## The fighters
 
@@ -144,7 +153,7 @@ You can't hear an opponent you can't see either. Everything else comes from the 
 Online matches are one against one and go through Steam lobbies.
 
 1. Start Steam, sign in, then start the game. `steam_api64.dll` has to be next to `voracity.exe`.
-2. Press Esc and choose "Play online".
+2. Choose "Online duel" in the main menu.
 3. Host a game for everyone or only for friends, or join one from the list. A host can invite friends who are online. They see the invitation in the game and accept it with J.
 4. In the lobby, choose your fighter and press "Ready up". The host sets how many rounds win the match. It starts when both are ready.
 
@@ -186,11 +195,26 @@ A character with more than seven animations also gets a file in `assets/kits`, n
 
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask and Orsin into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 
-To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6.
+`assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
+
+To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6. Options like these skip the menu; `--menu` brings it back, and `--rounds 3` or `--level hard` starts a match against the bot.
 
 ## Change the arena
 
-`assets/arena/ruins.json` holds the walls, props and lights. A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base.
+The fights take place in Knellwater, an abbey that sank into its lake. Its bell lies cracked where the tower dropped it, in the middle of the map.
+Around it are a chapel without a roof (north-west), a cloister with a pool (north-east), a boat quay (south-west) and a graveyard (south-east).
+Every wall has a twin on the other side of the bell, so both players start with the same map. Canals stop fighters but not shots.
+
+Scripts make the whole map from nothing: textures, models, ground, sky and layout. The plan is in `tools/knellwater/build.py`. To change it:
+
+    pip install numpy scipy pillow shapely trimesh embreex
+    python tools/knellwater/textures.py assets/models/tex      # about a minute, only after a change to the textures
+    python tools/knellwater/sky.py assets/env/knellwater.hdr   # only after a change to the sky
+    python tools/knellwater/build.py .                         # half a minute
+
+`map_view`, built next to the game, takes pictures of chosen places without playing.
+
+`assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`. The game falls back to it if Knellwater is missing.
 
 After changing a file in `shaders`, run `python tools/build_shaders.py`. That one step needs `glslangValidator` from the Vulkan SDK.
 
@@ -198,7 +222,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, which needs numpy, scipy and ffmpeg.
 
 ## Guesses to confirm
 
@@ -208,11 +232,14 @@ Nobody has decided these yet. Each one is a guess.
 |---|---|
 | Online | One against one first. Bigger modes can come later. |
 | Platform | Windows PC first, with mouse and keyboard. No gamepad. |
-| Match format | One against one, a round ends on a kill, no lanes, minions, items or shrinking zone. |
+| Match format | One against one, first to 3 rounds, a round ends on a kill, no lanes, minions, items or shrinking zone. |
+| Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
+| Look of the menus | Black, bone and brass with a fang as the sign of the game. |
+| Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |
 | Controls | Direct WASD movement, not click to move. |
 | Abilities | Basic attack, a dash and one to three skills per character, and an ultimate for some. |
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
-| Sound | Real recordings, no music yet. An opponent hidden by the fog of war is silent too. |
+| Sound | Real recordings, and a dark drone behind the menus. No music in the fight yet. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
 | Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush and Orsin Vale were made for this game. |
 | Build tools | CMake, with all libraries kept in the project. |

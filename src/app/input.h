@@ -13,6 +13,7 @@ public:
 
   bool keyDown(int key) const { return valid(key) && keyDown_[size_t(key)]; }
   bool keyPressed(int key) const { return valid(key) && keyPressed_[size_t(key)]; }   // since the last endFrame
+  bool anyPressed() const;                             // any key
   bool buttonDown(int b) const { return b >= 0 && b < kButtons && buttonDown_[size_t(b)]; }
   bool buttonPressed(int b) const { return b >= 0 && b < kButtons && buttonPressed_[size_t(b)]; }
   glm::vec2 mousePos() const { return mouse_; }        // window coordinates

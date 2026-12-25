@@ -86,6 +86,7 @@ struct World::Ops {
   void bleed(Fighter&);
   void applyHits();
   void deaths();
+  void hunger();                                    // once a round has taken too long
   void rounds();
   void animate(Fighter&, float dt);
 

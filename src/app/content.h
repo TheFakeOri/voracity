@@ -39,22 +39,28 @@ struct Content {
   ArenaDef arena;
   std::string rules;                    // the text of all files that decide how a fight goes, to compare with another player's
   std::vector<Instance> scenery;
+  bool covered = false;                 // the picture for the ground is there
   std::vector<Decal> scenery2d;         // walls drawn on the ground when no geometry could be loaded
 
   int find(const std::string& id) const { for (size_t i = 0; i < defs.size(); ++i) if (defs[i].id == id) return int(i); return -1; }
   bool playable(int index) const { return index >= 0 && size_t(index) < defs.size() && !defs[size_t(index)].hidden; }
   std::vector<int> family(int index) const;     // the character, its other forms and the creatures it calls
-  bool ready(int index) const;                  // with its family
+  enum class Ready { No, Yes, Failed };
+  Ready state(int index) const;                 // with its family. Failed: nothing to show for it, problem() says why, and begin() tries again
+  bool ready(int index) const { return state(index) == Ready::Yes; }
+  std::string problem(int index) const;         // a sentence for the player; empty unless it failed
   bool prepare(int index, std::string& error);  // loads the models of a character and its family, once
   // The same without stopping the game: begin() asks for a character, proceed() goes on in the background and works for about that long per
-  // frame until it returns true. Then prepare() is quick.
-  void begin(int character);
+  // frame until it returns true. By then they are prepared as well, in the order they were asked for. `first` puts one before all others,
+  // also when it was asked for already.
+  void begin(int character, bool first = false);
   bool proceed(float seconds);
-  bool idle() const { return waiting_.empty() && read_.empty() && !renderer->fetching(); }
+  bool idle() const { return coming_.empty(); }
 private:
   bool prepareOne(int index, std::string& error);
-  std::vector<std::string> waiting_, read_;     // model files: still to be read, and those the renderer was asked for
-  std::vector<bool> asked_;
+  struct Coming { int character; std::vector<std::string> files; };
+  std::vector<Coming> coming_;                  // asked for, but not prepared yet
+  std::map<int, std::string> failed_;           // characters without any model, and why
 };
 // False only when the game cannot run at all; everything else falls back and is logged.
 bool loadContent(Renderer&, const std::string& assetDir, Content&, std::string& error);

@@ -8,7 +8,10 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
 - `src/render` library `vor_render`. Vulkan only. Knows nothing of gameplay.
 - `src/audio`  library `vor_audio`: the sound device, the mixer, loading and playing cues. Knows nothing of the sim or the app.
 - `src/app`    executable `voracity`: window, input, camera, HUD, turning sim state into a render scene.
-- `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
+  - `front` title, main menu, choosing fighters, versus, results. `online_menu` the lobby. `menu` the pause menu. `pages` what they share: settings, controls, lists of abilities.
+  - `stage` the 3D scene behind the menus and the camera shots on it. `hud` everything over the fight. `match_stats` counts for the results.
+  - `ui` draws and handles all of them: the palette (`tone`), `Ui` for shapes and text in units of its own, `Focus` for choosing with pointer or keys. Menus are laid out on 1600 x 900 and scaled.
+- `assets/ui/roster.json` texts for the menus. `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
 - `assets/kits/<character id>.json` how a character with a richer set of animations moves and what it shows. Optional.
 - `assets/arena/*.json` arena layout: walls, props, spawn points, lights.
 - `assets/sounds/sounds.json` which recordings there are, and what plays when. See README.md.
@@ -59,6 +62,18 @@ messages) over a `Transport` (Steam relay, or UDP in the local network). Only co
 - **Steam** is loaded at run time through its flat C interface (`steam.cpp`), so there is no SDK in this repository. Never add SDK files.
 
 Two scripted games on one PC: `voracity --real-time --host 27965 --script a.txt` and `voracity --real-time --join 127.0.0.1 --script b.txt`.
+
+## The look of a map
+
+An arena's optional `look` block sets sun, sky, fog and water (`LookDef` in `sim.h`, turned into an `Environment` by `placeLight` in `look.h`). None of it affects the fight.
+
+- **Cover picture.** One picture lies over the whole map: red is moss, green is damp and puddles, blue is mist, alpha is how much open sky a place sees.
+  `forward.frag` grows moss, stains and puddles on everything from it, so a wall and the ground below it match. A vertex colour's alpha says how much a surface takes on.
+- **Shared textures.** Models may point to pictures outside their file (`../tex/stone_base.jpg`). Each is loaded once.
+- **Water.** A material named `water` is drawn with waves, depth and reflection. One named `glass` colours the sunlight that falls through it.
+- **Air.** `air.frag` walks through the air at half resolution and gathers sunlight between shadows, mist and the glow of lamps.
+- **Props** may have `"shadow": false`, and `"thin": true` turns them see-through when a fighter is behind them.
+- **Fires.** A light with `flicker` and a radius of 6 m or more is a brazier with flames and sound. Smaller ones are candles.
 
 ## Characters with more to them
 
@@ -117,5 +132,13 @@ Rendering for them: an instance can play any number of masked clip layers, ride 
 `FrameScene::hearing` switches to the wolf's hearing: the arena goes dark except for faint outlines, and every sound becomes a light that falls on the ground around it, gold for enemies who have been lit.
 While he listens, an echo sweeps over the outlines. `Game::inView` is false everywhere for a blind player, so anything that would give an opponent away has to ask it first.
 
-Models are read on another thread (`Renderer::fetch`) and handed to the GPU a few milliseconds' worth per frame (`Content::proceed`), so choosing a character doesn't stop the game.
+
+## Loading and speed
+
+- **Loading.** `Renderer::fetch` reads models on several threads, `Content::proceed` hands them to the graphics card a few milliseconds' worth per frame, and nothing ever waits for the card. `Content::begin(fighter, true)` lets one overtake the rest. `Content::state` tells whether a fighter is there, on the way or failed, and `problem` why.
+- **Textures** are compressed while loading (`texture.cpp`): BC7 for colours, BC5 for normals and for roughness with metal, a quarter of the memory. Shaders read only x and y of a normal. Software drivers get plain pixels unless `VORACITY_COMPRESS` is set.
+- **Quality** is a table in `Renderer::Impl::level()`: smoothing, shadow map, most pixels in the scene, effort for shadows, air and creases, texture sizes. With `RendererConfig::adaptive` the scene, never the interface, loses resolution while frames take more than 15.5 ms, and `composite.frag` enlarges it.
+- **Kept shadows.** Instances marked `still` are drawn into a shadow map of their own, and only again when the light's view moves on by a stride. Each frame mends the map in use where something moved and draws the moving things over it. Mark nothing `still` that moves.
+- **Occluders** for the fog of war and the lamps are picked per instance (`nearOccluders`), so a pixel looks at a few instead of 64.
+- **Measuring.** `Renderer::report()` has the time of every part of the picture. `BENCH=40 QUALITY=medium map_view assets out 960x540 name,0,6` prints it for a moving camera; `VALIDATE=1` checks the use of Vulkan.
 Only the chosen characters, with their creatures and forms, are loaded (`Content::prepare`). Together they would not fit on many graphics cards.
