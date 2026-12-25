@@ -76,6 +76,12 @@ Source: https://sketchfab.com/3d-models/legendary-robot-free-model-with-animatio
 Licence for all three: CC BY 4.0
 Modified for this project.
 
+## Fighters made for this game
+
+`models/tack`, `models/hask` and `models/orsin`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells.
+Modelled, textured and animated for Voracity. The bodies of Tack, Hask and Orsin start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0.
+The names on the cards are set in IM Fell English SC by Igino Marini, SIL Open Font License 1.1. The font itself is not part of the game.
+
 ## Placeholder fighter
 
 `models/placeholder_fighter.glb` is the Knight from "KayKit: Adventurers Character Pack" by Kay Lousberg (https://www.kaylousberg.com), CC0. The game shows it only if a fighter's own model can't be loaded.
