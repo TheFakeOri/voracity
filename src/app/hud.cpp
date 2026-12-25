@@ -237,7 +237,7 @@ void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const F
     rect(s, {hx - b, hy - 12 * k}, {hw + 2 * b, 6 * k}, kPanel, 3 * k);
     rect(s, {hx, hy - 11 * k}, {hw * f.form / most, 4 * k}, kGold, 2 * k);
   }
-  state(s, {hx, hy - 40 * k}, k, measure, world, content, f);
+  state(s, {hx, hy - (def.rage.exists() ? 112 : 40) * k}, k, measure, world, content, f);     // above the rage meter
   float up = hy - 74 * k;                          // the newest find is the lowest
   if (mode.held >= 0 || turned_ > 0) up -= 92 * k;
   for (size_t n = notes_.size(); n-- > 0; up -= 24 * k) {
