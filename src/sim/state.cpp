@@ -59,10 +59,10 @@ template <class A, class T> void one(A& a, T& v) {
 template <class A, class... T> void each(A& a, T&... v) { (one(a, v), ...); }
 
 template <class A> void fields(A& a, Apply& p) { each(a, p.what, p.index, p.stacks, p.time, p.power, p.chance, p.self); }
-template <class A> void fields(A& a, Status& s) { each(a, s.kind, s.stacks, s.left, s.lasts, s.power, s.by, s.slot, s.next); }
+template <class A> void fields(A& a, Status& s) { each(a, s.kind, s.stacks, s.left, s.lasts, s.power, s.by, s.slot, s.next, s.type); }
 template <class A> void fields(A& a, Noise& n) { each(a, n.owner, n.pos, n.loud, n.age, n.life, n.ears, n.lit, n.body); }
 template <class A> void fields(A& a, Effect& e) {
-  each(a, e.kind, e.at, e.damage, e.knockback, e.stun, e.slow, e.slowTime, e.range, e.radius, e.halfAngle, e.speed, e.duration, e.pierce, e.invulnerable, e.hitOnPass,
+  each(a, e.kind, e.at, e.damage, e.type, e.knockback, e.stun, e.slow, e.slowTime, e.range, e.radius, e.halfAngle, e.speed, e.duration, e.pierce, e.invulnerable, e.hitOnPass,
        e.fx, e.spread, e.moveSpread, e.fuse, e.blind, e.burn, e.burnDamage, e.shots, e.model, e.count, e.fan, e.bleed, e.bleedTime, e.apply, e.execute, e.toAim, e.echo, e.purge,
        e.angle, e.splash, e.heal, e.shield, e.shieldTime, e.haste, e.hasteTime, e.hear, e.light, e.boost, e.boostTime, e.supply, e.material,
        e.what, e.index, e.amount, e.anywhere, e.lasts, e.tribute, e.over, e.cards, e.pack, e.wounded);
@@ -132,7 +132,7 @@ bool World::load(const std::vector<uint8_t>& data) {
 bool World::sane() const {
   const auto someone = [&](int id) { return id >= 0 && size_t(id) < fighters_.size(); };
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
-  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Become && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0; };
+  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Become && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0; };
   const int characters = int(fixed_->defs.size());
   if (phase_ > Phase::RoundOver || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
   for (const int n : made_) if (n < 0) return false;
@@ -146,7 +146,7 @@ bool World::sane() const {
     if (f.act > Act::Dead || !slot(f.castSlot) || (f.castSlot >= 0 && castEffects(f).empty()) || !effect(m.dash)) return false;
     if (f.swapped && (!def(f.def).abilities[Slot::AltAttack].exists() || !def(f.def).abilities[Slot::SwapBack].exists())) return false;
     for (const Status& s : f.lasting)
-      if (s.kind < 0 || size_t(s.kind) >= fixed_->lasting.size() || s.stacks < 1 || s.stacks > lasting(s.kind).most || !someone(s.by) || !slot(s.slot)) return false;
+      if (s.kind < 0 || size_t(s.kind) >= fixed_->lasting.size() || s.stacks < 1 || s.stacks > lasting(s.kind).most || !someone(s.by) || !slot(s.slot) || s.type > DamageType::Magical) return false;
     const auto card = [&](uint8_t c) { return def(f.def).deck.card(c) != nullptr; };
     for (const std::vector<uint8_t>* list : {&f.library, &f.pile, &f.hand}) if (list->size() > 64 || !std::all_of(list->begin(), list->end(), card)) return false;
     int offered = 0;

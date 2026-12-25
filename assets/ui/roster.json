@@ -84,7 +84,7 @@
         "vivid_mode": "Sets off all his cameras at once.",
         "turn_hush": "Becomes the Hush for twelve seconds, a blind wolf that hunts by ear and hurts lit opponents more."
       },
-      "note": "The Hush sees no opponents, only the lights of what it hears. Whoever stands still can't be found. Twenty stacks of light stun."
+      "note": "The Hush sees no opponents, only the lights of what it hears. Whoever stands still can't be found. Every stack of light lets in more magic damage, and sixty stun."
     },
     "orsin": {
       "face": [0.046, 1.745, 0.41],

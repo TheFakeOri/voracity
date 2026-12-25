@@ -69,8 +69,8 @@ struct World::Ops {
   void burst(const Projectile&, int struck);
   void beams();
   // Lasting effects
-  void inflict(Fighter&, int kind, int stacks, float time, float power, int by, int slot);   // time 0 = as long as the kind says
-  void inflict(Fighter&, const Apply&, int by, int slot);
+  void inflict(Fighter&, int kind, int stacks, float time, float power, int by, int slot, DamageType = DamageType::Magical);   // time 0 = as long as the kind says
+  void inflict(Fighter&, const Apply&, int by, int slot, DamageType = DamageType::Magical);
   void wear(Fighter&);
   void cure(Fighter&);                              // of all of them
   void sum(Fighter&);                               // what they add up to

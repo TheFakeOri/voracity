@@ -95,7 +95,7 @@ Hask's abilities, and what they are while he is the Hush:
 
 The Hush is blind. You see the arena dimly, but no opponents, shots or traps. Every noise puts a light on the place where it was made, and the light fades within a second or two. Steps carry about 8 metres, blows and dashes 14, and shots, thrown knives and explosions the whole arena. Whoever stands still and does nothing can't be found. When somebody hunts you as the Hush, pale rings on the ground show which of your noises he has just heard. A bot that plays the Hush knows no more than you would.
 
-Hask's searchlight adds a stack of Lit for every quarter of a second in it, his cameras three at once. The stacks wear off one by one, one every 3 seconds. Each makes your noises carry 5% farther and lets the Hush hurt you 2% more, and the Hush hears lit opponents breathe. At 20 stacks you are stunned for 3.5 seconds, and then all of them are gone.
+Hask's searchlight adds a stack of Lit for every quarter of a second in it, his cameras three at once. The stacks wear off one by one, one every 3 seconds. With each you take 0.5% more magic damage from everybody. Each also makes your noises carry 5% farther and lets the Hush hurt you 2% more, but only the first 20 count for that. The Hush hears lit opponents breathe. At 60 stacks you are stunned for 3.5 seconds, and then all of them are gone.
 
 Orsin plays with a deck. It is put together at random when the match starts: six monsters, three traps and three spells. He holds up to five cards, begins each round with four and draws one every 5 seconds. A used card goes to the discards, which are shuffled into a new pile when the old one is empty. Every 18 seconds he is offered three new cards. Hold G and turn the wheel to choose one, or the marked one joins the deck after 12 seconds. The deck keeps its new cards for the whole match, up to 24.
 
@@ -143,6 +143,15 @@ Nobody takes damage from falling, Orsin included.
 
 Bleeding, slows, stuns and the like show as small icons above the health bar of whoever has them, with the number of stacks and a line for the time that is left. Your own are also listed with names above your health.
 
+There are two types of damage, and the numbers in a fight show which one it was:
+
+| Type | What does it | Colour of the numbers you deal | And that you take |
+|---|---|---|---|
+| Physical | Weapons: everything on the left mouse button, and Strafe's AWP | Yellow | Red |
+| Magical | Abilities, and all that they leave behind: traps, fire, called creatures | Violet | Purple |
+
+Bleeding and fire have the type of the attack they came from. For now both types hurt everybody the same. They are there for items to build on.
+
 Look away from a flash and it blinds you for a much shorter time.
 
 Tall walls, pillars and boulders block sight. You can't see an opponent, their attacks or their health bar behind one, and the bot can't see you either. Low walls and braziers don't hide anything.
@@ -189,7 +198,9 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
 
     "lasting": { "rot": { "name": "Rot", "icon": "ui/lasting/rot.png", "stacks": 4, "time": 5, "wear": "one_by_one", "damage": 1, "slow": 0.05, "frail": 0.05 } }
 
-`stacks` is how many fit on one fighter; with 1, a new one only renews the old. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `stun` and `blind` are `true` or `false`, and `good` marks what helps. `"full": { "what": "stun", "time": 3.5 }` sets off another effect when all stacks are there; when that is over, the stacks are gone. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
+`stacks` is how many fit on one fighter; with 1, a new one only renews the old. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `"weak": { "magical": 0.005 }` is like `frail`, but for only one type of damage. `stun` and `blind` are `true` or `false`, and `good` marks what helps. `"full": { "what": "stun", "time": 3.5 }` sets off another effect when all stacks are there; when that is over, the stacks are gone. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
+
+Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less.
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `DESIGN.md` explains all of it.
 

@@ -24,8 +24,13 @@ EffectKind kindOf(const Node& n) {
   n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon or become");
 }
 
-Effect readEffect(const Node& n, float castTime) {
-  n.object().known({"kind", "at", "damage", "knockback", "stun", "slow", "slowTime", "range", "radius", "halfAngle", "speed", "duration",
+DamageType readType(const Node& n) {
+  if (n.string() != "physical" && n.string() != "magical") n.fail("must be \"physical\" or \"magical\"");
+  return n.string() == "physical" ? DamageType::Physical : DamageType::Magical;
+}
+
+Effect readEffect(const Node& n, float castTime, DamageType type) {
+  n.object().known({"kind", "at", "damage", "type", "knockback", "stun", "slow", "slowTime", "range", "radius", "halfAngle", "speed", "duration",
                     "pierce", "invulnerable", "hitOnPass", "fx", "spread", "moveSpread", "fuse", "blind", "burn", "burnDamage", "shots", "model",
                     "count", "fan", "bleed", "bleedTime", "apply", "execute", "toAim", "echo", "purge",
                     "angle", "splash", "heal", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
@@ -34,6 +39,7 @@ Effect readEffect(const Node& n, float castTime) {
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
   n.get("damage", e.damage, 0, 10000);
+  e.type = n.has("type") ? readType(n.at("type")) : type;
   n.get("knockback", e.knockback, -24, 24);              // below zero: pulls
   n.get("stun", e.stun, 0, 10);
   n.get("slow", e.slow, 0, .95f);
@@ -119,7 +125,7 @@ Effect readEffect(const Node& n, float castTime) {
   return e;
 }
 
-AbilityDef readAbility(const Node& n, const CharacterDef& c) {
+AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload",
                     "onRelease", "charges", "needs", "early", "from", "found", "about"});
   AbilityDef a;
@@ -166,7 +172,7 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c) {
   if (n.has("charges")) a.charges = int(n.at("charges").number(1, 20));
   const auto read = [&](const Node& list, std::vector<Effect>& to) {
     if (list.array() == 0) list.fail("must hold at least one effect");
-    for (size_t i = 0; i < list.j->size(); ++i) to.push_back(readEffect(list.at(i), a.castTime));
+    for (size_t i = 0; i < list.j->size(); ++i) to.push_back(readEffect(list.at(i), a.castTime, type));
   };
   read(n.at("effects"), a.effects);
   if (n.has("raged")) read(n.at("raged"), a.raged);
@@ -228,7 +234,7 @@ ThingDef readThing(const Node& n, const std::string& id) {
   n.get("mirror", t.mirror, 0, 60);
   n.get("follows", t.follows);
   n.get("pickup", t.pickup);
-  if (n.has("effects")) for (size_t i = 0, count = n.at("effects").array(); i < count; ++i) t.effects.push_back(readEffect(n.at("effects").at(i), 60));
+  if (n.has("effects")) for (size_t i = 0, count = n.at("effects").array(); i < count; ++i) t.effects.push_back(readEffect(n.at("effects").at(i), 60, DamageType::Magical));
   if (n.has("walls")) for (size_t i = 0, count = n.at("walls").array(); i < count; ++i) t.walls.push_back(readWall(n.at("walls").at(i)));
   if (n.has("loot")) for (size_t i = 0, count = n.at("loot").array(); i < count; ++i) {
     const Node l = n.at("loot").at(i).object();
@@ -249,8 +255,16 @@ ThingDef readThing(const Node& n, const std::string& id) {
   return t;
 }
 
+void byType(const Node& n, const char* key, float (&to)[kDamageTypes], float lo, float hi) {
+  if (!n.has(key)) return;
+  const Node one = n.at(key).object();
+  one.known({"physical", "magical"});
+  one.get("physical", to[size_t(DamageType::Physical)], lo, hi);
+  one.get("magical", to[size_t(DamageType::Magical)], lo, hi);
+}
+
 LastingDef readLasting(const Node& n, const std::string& id) {
-  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "stun", "blind", "full"});
+  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "weak", "stun", "blind", "full"});
   LastingDef k;
   k.id = k.name = id;
   n.get("name", k.name);
@@ -268,6 +282,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   n.get("haste", k.haste, 0, 3);
   n.get("boost", k.boost, 0, 10);
   n.get("frail", k.frail, 0, 10);
+  byType(n, "weak", k.weak, 0, 10);
   n.get("stun", k.stun);
   n.get("blind", k.blind);
   if (n.has("full")) {
@@ -280,7 +295,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -312,6 +327,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   n.get("hidden", c.hidden);
   n.get("blind", c.blind);
+  byType(n, "bonus", c.bonus, -.9f, 10);
+  byType(n, "resist", c.resist, -10, .9f);
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) c.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
   n.get("girth", c.girth, 0, 3);
   if (n.has("beam")) {
@@ -331,7 +348,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     s.get("kind", c.summon.kind);
     s.get("cuts", c.summon.cuts, 0, 1);
     if (s.has("falls")) for (size_t i = 0, count = s.at("falls").array(); i < count; ++i) {
-      c.summon.falls.push_back(readEffect(s.at("falls").at(i), 60));
+      c.summon.falls.push_back(readEffect(s.at("falls").at(i), 60, DamageType::Magical));
       if (c.summon.falls.back().kind != EffectKind::AreaBurst) s.at("falls").at(i).fail("must be an area_burst");
     }
     c.hidden = true;
@@ -372,17 +389,19 @@ void readCharacter(const Node& n, CharacterDef& c) {
   for (int s = 0; s < SlotCount; ++s) {
     if ((s > Dash || (s != Attack && c.summon.life > 0)) && !abilities.has(names[s])) continue;
     const Node one = abilities.at(names[s]);
+    // A weapon is what the attack button uses. Creatures are called by an ability, so all they do is magical.
+    const DamageType type = (s == Attack || s == AltAttack) && c.summon.life <= 0 ? DamageType::Physical : DamageType::Magical;
     if (one.j->is_array()) {                     // a list of choices
       if (one.array() == 0 || s >= kInputSlots || one.array() > 32) one.fail(s >= kInputSlots ? "can't be a list" : "must hold between 1 and 32 choices");
-      c.abilities[s] = readAbility(one.at(size_t(0)), c);
-      for (size_t i = 1; i < one.array(); ++i) c.more[s].push_back(readAbility(one.at(i), c));
+      c.abilities[s] = readAbility(one.at(size_t(0)), c, type);
+      for (size_t i = 1; i < one.array(); ++i) c.more[s].push_back(readAbility(one.at(i), c, type));
       for (const AbilityDef& a : c.more[s]) if (a.onRelease != c.abilities[s].onRelease || a.charges != c.abilities[s].charges) one.fail("holds choices that differ in onRelease or charges");
       if (s == Attack && one.array() > 8) one.fail("can hold at most 8 weapons");
       for (size_t i = size_t(kCarried) - 1; i < c.more[s].size(); ++i) if (c.more[s][i].found > 0) one.at(i + 1).at("found").fail("only works for the first eight choices");
       if (s == Attack && c.abilities[s].found > 0) one.at(size_t(0)).at("found").fail("can't be used for the first weapon; everybody starts with that one");
       continue;
     }
-    c.abilities[s] = readAbility(one, c);
+    c.abilities[s] = readAbility(one, c, type);
     if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
     for (const Effect& e : c.abilities[s].effects) {
       if (e.kind != EffectKind::SwapWeapon) continue;

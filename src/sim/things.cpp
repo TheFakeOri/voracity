@@ -194,7 +194,7 @@ void World::Ops::aid(Fighter& f, const Effect& e, int def, int rarity) {
   if (e.shield > 0) f.shield = std::max(f.shield, e.shield), f.shielded = e.shieldTime, tell("shield", e.shield);
   if (e.haste > 0) inflict(f, Haste, 1, e.hasteTime, e.haste, f.id, f.castSlot), tell("haste", e.haste);
   if (e.boost > 0) inflict(f, Boost, 1, e.boostTime, e.boost, f.id, f.castSlot), tell("boost", e.boost);
-  for (const Apply& a : e.apply) if (a.self || e.kind == EffectKind::Aid) inflict(f, a, f.id, f.castSlot);
+  for (const Apply& a : e.apply) if (a.self || e.kind == EffectKind::Aid) inflict(f, a, f.id, f.castSlot, e.type);
   if (e.hear > 0) f.hearing = std::max(f.hearing, e.hear), tell("hear", e.hear);
   if (e.supply > 0 && own) f.material = e.material, f.supply = e.supply, tell("supply", float(e.supply));
 }

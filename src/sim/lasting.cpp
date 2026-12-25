@@ -14,7 +14,7 @@ const std::vector<LastingDef>& common() {        // in the order of enum Shared
     one(Slow, "slow", "Slowed").slow = 1;
     one(Blind, "blind", "Blinded").blind = true, c[Blind].time = 2;
     one(Bleed, "bleed", "Bleeding").damage = 1, c[Bleed].most = 6, c[Bleed].time = 8;
-    one(Lit, "lit", "Lit").most = 20, c[Lit].time = 3, c[Lit].wear = Wear::OneByOne, c[Lit].full = "stun", c[Lit].fullIndex = Stun, c[Lit].fullTime = 3.5f;
+    one(Lit, "lit", "Lit").most = 60, c[Lit].weak[size_t(DamageType::Magical)] = .005f, c[Lit].time = 3, c[Lit].wear = Wear::OneByOne, c[Lit].full = "stun", c[Lit].fullIndex = Stun, c[Lit].fullTime = 3.5f;
     one(Haste, "haste", "Faster").haste = 1, c[Haste].good = true;
     one(Boost, "boost", "Stronger").boost = 1, c[Boost].good = true;
     return c;
@@ -30,7 +30,7 @@ std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>& defs) {
 }
 
 // Without a new stack it only renews what is already there.
-void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float power, int by, int slot) {
+void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float power, int by, int slot, DamageType type) {
   if (kind < 0 || size_t(kind) >= w.fixed_->lasting.size() || power <= 0 || f.act == Act::Dead) return;
   const LastingDef& k = w.lasting(kind);
   if (k.blind && w.def(f.def).blind) return;             // nothing to take away
@@ -38,7 +38,7 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   auto s = std::find_if(f.lasting.begin(), f.lasting.end(), [&](const Status& each) { return each.kind == kind; });
   if (s == f.lasting.end()) {
     if (stacks <= 0) return;
-    s = f.lasting.insert(s, Status{kind, 0, 0, time, power, by, slot, kLastingTick});
+    s = f.lasting.insert(s, Status{kind, 0, 0, time, power, by, slot, kLastingTick, type});
   }
   const bool sets = k.fullIndex >= 0;
   if (sets && s->stacks >= k.most) return;                // it has gone off already
@@ -47,7 +47,7 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   s->power = std::max(s->power, power);
   if (time >= s->left) s->left = s->lasts = time;
   if (sets && now >= k.most) s->left = s->lasts = k.fullTime;
-  if (stacks > 0) s->by = by, s->slot = slot;
+  if (stacks > 0) s->by = by, s->slot = slot, s->type = type;
   sum(f);
   if (k.stun && stacks > 0) {
     endDash(f);
@@ -59,13 +59,13 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   if (sets && now >= k.most) inflict(f, k.fullIndex, 1, k.fullTime, 1, by, slot);
 }
 
-void World::Ops::inflict(Fighter& f, const Apply& a, int by, int slot) {
+void World::Ops::inflict(Fighter& f, const Apply& a, int by, int slot, DamageType type) {
   if (a.chance < 1) {
     float chance = a.chance;
     for (const Fighter& c : w.fighters_) if (c.owner == by && c.act != Act::Dead) chance += w.def(c.def).summon.cuts;
     if (random() >= chance) return;
   }
-  inflict(f, a.index, a.stacks, a.time, a.power, by, slot);
+  inflict(f, a.index, a.stacks, a.time, a.power, by, slot, type);
 }
 
 // One step of everything that is on a fighter.
@@ -76,7 +76,7 @@ void World::Ops::wear(Fighter& f) {
     if (k.damage > 0 && w.phase_ == Phase::Fighting && (s.next -= kStep) < kEps) {
       s.next += kLastingTick;
       Effect bite;
-      bite.damage = k.damage * s.power * float(s.stacks) * kLastingTick, bite.fx = k.id;
+      bite.damage = k.damage * s.power * float(s.stacks) * kLastingTick, bite.fx = k.id, bite.type = s.type;
       hits.push_back({s.by, f.id, s.slot, dirOf(f.facing), std::move(bite), true});
     }
     s.left -= kStep;

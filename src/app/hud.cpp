@@ -39,12 +39,12 @@ glm::vec3 rarityColor(int r) {
 }
 
 void Hud::reset() { *this = {}; }
-void Hud::damage(glm::vec3 pos, float amount, bool toPlayer, float side) {
+void Hud::damage(glm::vec3 pos, float amount, DamageType type, bool toPlayer, float side) {
   for (Number& n : numbers_)      // hits in quick succession add up instead of printing over each other
-    if (!n.text && !n.gain && n.toPlayer == toPlayer && n.age < .3f && glm::length(n.pos - pos) < 1.2f) { n.amount += amount; n.pos = pos; n.age = 0; return; }
+    if (!n.text && !n.gain && n.toPlayer == toPlayer && n.type == type && n.age < .3f && glm::length(n.pos - pos) < 1.2f) { n.amount += amount; n.pos = pos; n.age = 0; return; }
   if (numbers_.size() >= kMaxNumbers) numbers_.erase(numbers_.begin());
   spread_ = (spread_ + 1) % 5;
-  numbers_.push_back({pos, amount, (float(spread_) - 2) * .22f, 0, toPlayer, side});
+  numbers_.push_back({pos, amount, (float(spread_) - 2) * .22f, 0, toPlayer, side, nullptr, 0, type});
 }
 void Hud::gain(glm::vec3 pos, float amount, bool shield) {
   if (numbers_.size() >= kMaxNumbers) numbers_.erase(numbers_.begin());
@@ -548,7 +548,8 @@ void Hud::numbers(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const HudM
     if (n.text) { ui.text(at - glm::vec2(0, 16 + 40 * t), upper(n.text), {28, with(kBad, out), kNarrow, .14f, 1}); continue; }
     if (!mode.numbers && !n.gain) continue;
     const std::string text = (n.gain ? "+" : "") + whole(n.amount);
-    const Letters l{(27 + std::min(n.amount, 30.f) * .6f) * (1 + .55f * std::max(0.f, 1 - n.age / .12f)), with(n.gain == 1 ? kGood : n.gain == 2 ? kShield : n.toPlayer ? glm::vec4(1.f, .36f, .28f, 1) : glm::vec4(1.f, .93f, .74f, 1), out), kNarrow, 0, 1, 1, .15f};
+    const bool magical = n.type == DamageType::Magical;
+    const Letters l{(27 + std::min(n.amount, 30.f) * .6f) * (1 + .55f * std::max(0.f, 1 - n.age / .12f)), with(n.gain == 1 ? kGood : n.gain == 2 ? kShield : n.toPlayer ? (magical ? glm::vec4(.80f, .36f, .72f, 1) : glm::vec4(1.f, .36f, .28f, 1)) : magical ? glm::vec4(.76f, .68f, .98f, 1) : glm::vec4(1.f, .93f, .74f, 1), out), kNarrow, 0, 1, 1, .15f};
     at += glm::vec2(n.side * (Ui::width(text, l) / 2 + 68 + std::abs(n.drift) * 40 * (1 + t)), -4 - rise * 46);   // beside the health bar, never over it
     ui.text(at, text, l);
   }
