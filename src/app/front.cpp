@@ -60,7 +60,7 @@ void Front::rematch() {
   go(Screen::Versus);
   stage_.one.set(plan.me), stage_.two.set(plan.rival);
   stage_.shot(Stage::Shot::Versus, veil_ > .5f);
-  content_.begin(plan.me), content_.begin(plan.rival);
+  content_.begin(plan.rival, true), content_.begin(plan.me, true);
 }
 void Front::results(const MatchReport& r) {
   report_ = r;
@@ -77,7 +77,7 @@ void Front::look(int index) {
   want_ = -1;
   if (!die_) {
     shown_ = index;
-    content_.begin(shown().def);
+    content_.begin(shown().def, true);
     stage_.one.set(shown().def);
   }
 }
@@ -190,7 +190,12 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     return Ask::None;
   }
   if (screen_ == Screen::Versus) {
-    const bool ready = content_.ready(plan.me) && content_.ready(plan.rival) && content_.idle();
+    const bool ready = content_.ready(plan.me) && content_.ready(plan.rival);
+    if (failed() >= 0) {                         // say so instead of waiting for ever
+      if (enter || in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT)) content_.begin(failed(), true), sound_ = "press";
+      if (escape) { sound_ = "back"; choose(); }
+      return Ask::None;
+    }
     if (leaving_ < 0 && ready && (age_ > kVersus || (age_ > .8f && (enter || in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))))) leaving_ = 0;
     if (escape && leaving_ < 0) { sound_ = "back"; choose(); return Ask::None; }
     if (leaving_ >= 0 && (leaving_ += dt / .45f) >= 1) { close(); return Ask::Fight; }
@@ -239,7 +244,7 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     if (did.pressed >= 0 && did.pressed <= n) {
       const bool click = in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT);
       if (did.pressed == n) random(), focus_.on = shown_;
-      else if (did.pressed != shown_ || die_) look(did.pressed);
+      else if (did.pressed != shown_ || die_ || content_.state(shown().def) == Content::Ready::Failed) look(did.pressed);
       else if (!click) return confirm();         // Enter on the one that already stands there
       sound_ = "press";
       return Ask::None;
@@ -335,6 +340,8 @@ void Front::drawChoice(Ui& ui) const {
     if (stage_.one.wanted() != stage_.one.def() || !stage_.one.here()) {
       const float beat = std::fmod(time_ * 1.4f, 3.f);
       for (int i = 0; i < 3; ++i) ui.sign(Sign::Fang, {ui.room.x / 2 + 22 * float(i - 1), top - 116}, 8, with(kBrass, .25f + .75f * std::max(0.f, 1 - std::abs(beat - float(i) - .5f))));
+      const bool lost = content_.state(r.def) == Content::Ready::Failed;
+      ui.text({ui.room.x / 2 + 22, top - 146}, lost ? content_.problem(r.def) + " Click the card to try again." : "Loading " + d.name, {19, lost ? kBad : kBone, kNarrow, .06f, 1, .8f});
     }
   } else {
     ui.text({kEdge - 3, 168}, "ANYONE", {84, kBone, kTitle, .03f, 0, .8f, .28f});
@@ -361,6 +368,12 @@ void Front::drawChoice(Ui& ui) const {
     const std::string name = i < n ? content_.defs[size_t(roster_.list[size_t(i)].def)].name : "Random";
     const Letters l{16, lit ? kGlow : kBone, kNarrow, .05f, 1, .8f};
     ui.text({b.mid().x, b.bottom() - 13}, Ui::fit(name, b.size.x - 6, l), l);
+    if (const Content::Ready s = i < n ? content_.state(roster_.list[size_t(i)].def) : Content::Ready::Yes; s != Content::Ready::Yes) {       // still on its way, or lost
+      const Box bar{{b.pos.x + 8, b.bottom() - 4}, {b.size.x - 16, 2}};
+      const float at = std::fmod(time_ * .7f + float(i) * .13f, 1.3f) - .3f, a = std::clamp(at, 0.f, 1.f), z = std::clamp(at + .3f, 0.f, 1.f);
+      ui.rect(bar, s == Content::Ready::Failed ? kBad : with(kBone, .15f));
+      if (s == Content::Ready::No && z > a) ui.rect({{bar.pos.x + bar.size.x * a, bar.pos.y}, {bar.size.x * (z - a), 2}}, kBrass);
+    }
     if (i < n && rival && roster_.list[size_t(i)].def == plan.me) ui.sign(Sign::Fang, {b.right() - 13, b.pos.y + 14}, 7, kOwn);
     if (lit) ui.sign(Sign::Fang, {b.mid().x, b.pos.y - 13}, 8, kGlow);
     ui.alpha = 1;
@@ -403,7 +416,11 @@ void Front::drawVersus(Ui& ui) const {
   if (!plan.training) ui.text({cx, y + 80}, "First to " + std::to_string(plan.rounds), {21, kBone, kNarrow, .10f, 1});
   ui.text({cx, 62}, upper(content_.arena.title), {21, kDim, kNarrow, .30f, 1});
   ui.alpha = 1;
-  if (!(content_.ready(plan.me) && content_.ready(plan.rival)) && age_ > 1) {
+  if (const int lost = failed(); lost >= 0) {
+    ui.text({cx, ui.room.y - 62}, content_.problem(lost), {20, kBad, kNarrow, .04f, 1});
+    ui.text({cx, ui.room.y - 34}, "Enter or click to try again, Esc to choose somebody else", {17, kBone, kNarrow, .04f, 1});
+  } else if (!(content_.ready(plan.me) && content_.ready(plan.rival)) && age_ > 1) {
+    ui.text({cx, ui.room.y - 60}, "Loading " + content_.defs[size_t(content_.ready(plan.me) ? plan.rival : plan.me)].name, {18, kDim, kNarrow, .08f, 1});
     const float at = std::fmod(time_ * .55f, 1.4f) - .2f, w = 260;
     ui.rect({{cx - w / 2, ui.room.y - 40}, {w, 2}}, with(kBone, .12f));
     const float a = std::clamp(at, 0.f, 1.f), z = std::clamp(at + .2f, 0.f, 1.f);

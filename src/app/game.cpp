@@ -111,7 +111,7 @@ void Game::choose(int character, int opponent) {
   if (!content_.playable(character) || !content_.playable(opponent) || match_) return;
   if (!patient_ && !(content_.ready(character) && content_.ready(opponent))) {
     nextCharacter_ = character, nextOpponent_ = opponent;
-    content_.begin(character), content_.begin(opponent);
+    content_.begin(opponent, true), content_.begin(character, true);
     return;
   }
   nextCharacter_ = nextOpponent_ = -1;
@@ -626,7 +626,7 @@ void Game::leave(const Event& e, int def, bool tribute) {
   if (inView(e.pos)) effects_.thud(e.pos, world_->def(def).radius + .3f);
 }
 void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
-  if (nextCharacter_ >= 0 && !match_ && content_.idle()) {      // the files are in; what little is left happens at once
+  if (nextCharacter_ >= 0 && !match_ && content_.state(nextCharacter_) != Content::Ready::No && content_.state(nextOpponent_) != Content::Ready::No) {
     for (int i : {nextCharacter_, nextOpponent_}) if (std::string problem; !content_.prepare(i, problem)) logLine(problem);
     if (content_.looks[size_t(nextCharacter_)].model >= 0 && content_.looks[size_t(nextOpponent_)].model >= 0) {
       character_ = nextCharacter_, opponent_ = nextOpponent_;

@@ -34,6 +34,7 @@ private:
   void look(int index);                         // at a fighter of the roster, or the die behind the last one
   void random();
   Ask press(int id);
+  int failed() const { for (const int i : {plan.me, plan.rival}) if (content_.state(i) == Content::Ready::Failed) return i; return -1; }      // whose models could not be loaded
   Ask confirm();                                // the fighter that is shown, and on to the next screen
   std::vector<Button> buttons(const Ui&) const;
   Box forward(const Ui&) const;                 // the large button that leads on
