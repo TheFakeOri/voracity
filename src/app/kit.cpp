@@ -11,9 +11,9 @@ class Reader {
 public:
   Reader(Renderer& r, ModelId body, Kit& kit) : r_(r), body_(body), kit_(kit) {}
   void read(const Node& n) {
-    n.known({"folder", "strafe", "upper", "hand", "torso", "hidden", "stances", "sprint", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "abilities", "actions", "props", "carried", "beam"});
+    n.known({"folder", "strafe", "watch", "upper", "hand", "torso", "hidden", "stances", "sprint", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "abilities", "actions", "props", "carried", "beam"});
     n.get("folder", folder_);
-    n.get("strafe", kit_.strafe);
+    n.get("strafe", kit_.strafe); n.get("watch", kit_.watch);
     kit_.upperNode = node(n, "upper");
     kit_.handNode = node(n, "hand");
     jsonio::each(n, "torso", [&](const Node& t) { kit_.torso.push_back(r_.node(body_, t.string())); });
@@ -93,10 +93,11 @@ private:
     if (n.has("glow")) p.glow = n.at("glow").vec3(0, 100);
     float limit = float(p.limit); n.get("limit", limit, 1, 64); p.limit = int(limit);
     jsonio::each(n, "steps", [&](const Node& s) {
-      s.object().known({"clip", "seconds", "speed"});
+      s.object().known({"clip", "seconds", "speed", "light", "area"});
       PropStep step;
       step.clip = clip(s, "clip", p.model);
-      s.get("seconds", step.seconds, 0, 3600); s.get("speed", step.speed, 0, 30);
+      s.get("seconds", step.seconds, 0, 3600); s.get("speed", step.speed, 0, 30); s.get("area", step.area, 0, 20);
+      if (s.has("light")) step.light = s.at("light").vec3(0, 100);
       p.steps.push_back(step);
     });
     jsonio::each(n, "loot", [&](const Node& l) { l.object().known({"prop", "at"}); Loot o; o.prop = prop(l, "prop"); l.get("at", o.at, 0, 60); p.loot.push_back(o); });
@@ -127,14 +128,14 @@ private:
     if (t.model >= 0 && t.node >= 0) to.push_back(t);
   }
   Move move(const Node& n) {
-    n.object().known({"name", "clip", "clips", "either", "upper", "strike", "fit", "bare", "held", "spawn", "lob", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "becomes", "becomesAt", "drop"});
+    n.object().known({"name", "clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "lob", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "becomes", "becomesAt", "drop", "prompt"});
     Move m;
     n.get("name", m.name);
     if (ClipRef c = clip(n, "clip")) m.clips.push_back(c);
     jsonio::each(n, "clips", [&](const Node& c) { if (ClipRef r = clipOf(body_, c.string())) m.clips.push_back(r); });
     jsonio::each(n, "either", [&](const Node& c) { if (ClipRef r = clipOf(body_, c.string())) m.either.push_back(r); });
     for (const ClipRef& c : m.clips) m.length += c.duration;
-    n.get("upper", m.upper); n.get("strike", m.strike, 0, 60); n.get("fit", m.fit); n.get("bare", m.bare);
+    n.get("upper", m.upper); n.get("strike", m.strike, 0, 60); n.get("fit", m.fit); n.get("bare", m.bare); n.get("away", m.away);
     jsonio::each(n, "held", [&](const Node& h) { readHeld(h, m.held); });
     jsonio::each(n, "spawn", [&](const Node& s) {
       s.object().known({"prop", "at", "ahead", "side", "grid", "yaw", "inHand", "atAim"});
@@ -159,6 +160,13 @@ private:
     n.get("glowAt", m.glowAt, 0, 60);
     n.get("becomes", m.becomes); n.get("becomesAt", m.becomesAt, 0, 60);
     n.get("drop", m.drop, 0, 50);
+    if (n.has("prompt")) {
+      const Node p = n.at("prompt").object();
+      p.known({"prop", "step", "at"});
+      m.prompt = prop(p, "prop");
+      float step = 0; p.get("step", step, 0, 64); m.promptStep = int(step);
+      p.get("at", m.promptAt, 0, 60);
+    }
     return m;
   }
 

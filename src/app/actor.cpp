@@ -62,13 +62,19 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
   bool backwards = false;
   float want = in.aim;
   if (now && !now->upper) want = lock_;
-  else if (moving && kit_->strafe) want = in.engaged || now ? in.aim : heading;
+  else if (moving && kit_->strafe) {
+    want = in.engaged || now ? in.aim : heading;
+    if (in.engaged && !kit_->torso.empty()) {                  // the hips meet the run halfway
+      const float off = wrapAngle(heading - in.aim);
+      want += .5f * (std::abs(off) > 1.9f ? wrapAngle(off + kPi) : off);
+    }
+  }
   else if (moving) {
     backwards = in.engaged && std::abs(wrapAngle(heading - in.aim)) > 1.9f;
     want = backwards ? heading + kPi : heading;
   }
   facing_ = wrapAngle(lerpAngle(facing_, want, damp(kTurnRate, dt)));
-  const float twist = moving && !kit_->strafe && in.engaged && (!now || now->upper) ? std::clamp(wrapAngle(in.aim - facing_), -kMaxTwist, kMaxTwist) : 0.f;
+  const float twist = moving && !kit_->torso.empty() && in.engaged && (!now || now->upper) ? std::clamp(wrapAngle(in.aim - facing_), -kMaxTwist, kMaxTwist) : 0.f;
   turn_ += (twist - turn_) * damp(kTurnRate, dt);
 
   // How the legs go.
@@ -102,6 +108,7 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
     for (size_t i = 0; i < m.spawns.size(); ++i) cue(m.spawns[i].at, Cue::SpawnProp, int(i));
     for (size_t i = 0; i < m.lobs.size(); ++i) cue(m.lobs[i].at, Cue::ThrowLob, int(i));
     if (m.glowAt >= 0) cue(m.glowAt, Cue::Glow, 0);
+    if (m.prompt >= 0) cue(m.promptAt, Cue::Prompt, 0);
     if (!m.becomes.empty()) cue(m.becomesAt, Cue::Become, 0);
     if (nextWeapon_ >= 0) cue(m.strike, Cue::SwapWeapon, nextWeapon_);
   }
@@ -156,9 +163,8 @@ void Actor::holding(std::vector<Instance>& scene, int body) const {
   };
   const Move* m = top_.move;
   if (m && !top_.leaving) for (const HeldThing& h : m->held) if (top_.time >= h.from && top_.time < h.until) add(h.model, h.node, h.offset, h.clip, top_.time - h.from);
-  if (m && m->bare && !top_.leaving) return;
-  for (const HeldThing& h : kit_->carried) add(h.model, h.node, h.offset, h.clip, idle_);
-  if (weapon_ < 0 || size_t(weapon_) >= kit_->weapons.size()) return;
+  if (!m || !m->away || top_.leaving) for (const HeldThing& h : kit_->carried) add(h.model, h.node, h.offset, h.clip, idle_);
+  if ((m && (m->bare || m->away) && !top_.leaving) || weapon_ < 0 || size_t(weapon_) >= kit_->weapons.size()) return;
   const Weapon& w = kit_->weapons[size_t(weapon_)];
   add(w.model, kit_->handNode, w.offset, m ? own_ : ClipRef{}, top_.time);
 }

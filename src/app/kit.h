@@ -18,6 +18,7 @@ struct PropStep {                      // what a thing in the world does, one st
   ClipRef clip;                        // none = keep the last pose
   float seconds = 0;                   // 0 = once through the clip; longer than the clip loops it
   float speed = 0;                     // walks towards the nearest opponent, and the step ends once it is there
+  glm::vec3 light{0}; float area = 0;  // lights up the ground around it
 };
 struct Loot { int prop = -1; float at = 0; };
 struct PropKind { std::string name; ModelId model = -1; float scale = 1, yaw = 0, lift = 0, spin = 0, radius = .5f; std::vector<PropStep> steps; std::vector<Loot> loot;
@@ -34,11 +35,12 @@ struct Move {
   bool upper = false;                  // legs keep running underneath
   float strike = 0;                    // when the first effect of the ability lands; 0 = as the simulation says
   bool fit = false;                    // squeeze or stretch the clips to the length of the ability
-  bool bare = false;                   // puts the weapon away meanwhile
+  bool bare = false, away = false;     // puts the weapon away meanwhile; away: what it always carries, too
   std::vector<HeldThing> held; std::vector<Spawn> spawns; std::vector<Lob> lobs;
   std::vector<int> shown; float shownFrom = 0;                  // meshes that are hidden otherwise
   ModelId shot = -1; float shotScale = 1, shotSpin = 0;         // replaces the glowing ball of a projectile
   glm::vec3 glow{0}; float glowAt = -1;
+  int prompt = -1, promptStep = 0; float promptAt = 0;          // sends its props of this kind to one of their steps
   std::string becomes; float becomesAt = 0;                     // turns into this character
   float drop = 0;                                               // starts this many metres up
 };
@@ -46,8 +48,9 @@ struct Weapon { std::string name; ModelId model = -1; glm::vec3 offset{0}; int s
 
 struct Kit {
   bool strafe = false;                 // has runs for all directions, so it keeps facing its aim
+  bool watch = false;                  // looks at its aim all the time, not only in a fight
   int upperNode = -1, handNode = -1;
-  std::vector<int> torso;              // share the turn towards the aim when it can't strafe
+  std::vector<int> torso;              // share the turn towards the aim: all of it, or half of it when it can also strafe
   std::vector<int> hidden;             // meshes that only some moves show
   std::vector<Stance> stances; ClipRef sprint; float sprintStride = 3;
   std::vector<HeldThing> carried;      // always in the hands, unless a move puts the weapon away

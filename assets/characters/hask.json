@@ -1,0 +1,29 @@
+{
+  "id": "hask",
+  "name": "Hask",
+  "model": "models/hask/hask.glb",
+  "health": 160,
+  "speed": 4.6,
+  "radius": 0.45,
+  "color": [1.0, 0.82, 0.5],
+  "clips": {
+    "idle": "idle_aim", "run": "run", "attack": "fire", "cast": "claw_swipe", "dash": "dodge", "hit": "hit", "death": "death"
+  },
+  "abilities": {
+    "attack": {
+      "id": "night_pistol", "name": "Pistol", "clip": "attack",
+      "cooldown": 0.38, "castTime": 0.05, "recover": 0.12, "moveScale": 0.7,
+      "effects": [ { "kind": "projectile", "at": 0, "damage": 9, "knockback": 1, "speed": 26, "range": 10, "radius": 0.1, "fx": "night_shot" } ]
+    },
+    "skill": {
+      "id": "claw_swipe", "name": "Claw", "clip": "cast",
+      "cooldown": 5, "castTime": 0.5, "recover": 0.3, "moveScale": 0.4,
+      "effects": [ { "kind": "melee_cone", "at": 0.36, "damage": 26, "knockback": 8, "range": 2.5, "halfAngle": 60, "fx": "heavy_claw" } ]
+    },
+    "dash": {
+      "id": "night_dodge", "name": "Dodge", "clip": "dash",
+      "cooldown": 2.8, "castTime": 0.42, "recover": 0.1, "moveScale": 1,
+      "effects": [ { "kind": "dash", "at": 0.05, "range": 3.2, "duration": 0.36, "radius": 0.45, "invulnerable": true, "fx": "dodge" } ]
+    }
+  }
+}

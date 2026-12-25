@@ -1,0 +1,39 @@
+{
+  "folder": "models/hask/",
+  "strafe": true,
+  "watch": true,
+  "upper": "spine_01",
+  "hand": "socket_pistol",
+  "torso": ["spine_01", "spine_02", "spine_03"],
+  "hidden": ["ClawArm", "ClawArmFur"],
+  "stances": {
+    "night": { "idle": "idle_aim", "run": ["run", "strafe_left", "run_backward", "strafe_right"], "strides": [2.76, 1.15, 1.22, 1.15] }
+  },
+  "hit": "hit", "death": "death", "stunned": "stunned",
+  "arrive": { "clip": "return_from_wolf", "bare": true, "away": true },
+  "carried": [ { "model": "searchlight", "node": "socket_flashlight" } ],
+  "beam": { "color": [2.6, 1.9, 1.0], "length": 7.5, "halfAngle": 17 },
+  "weapons": [
+    { "name": "Pistol", "model": "pistol", "stance": "night", "fire": { "clip": "fire", "upper": true }, "reload": { "clip": "reload", "upper": true } }
+  ],
+  "abilities": {
+    "claw_swipe": { "clip": "claw_swipe", "strike": 0.36, "upper": true, "bare": true, "show": ["ClawArm", "ClawArmFur"] },
+    "night_dodge": { "clip": "dodge" }
+  },
+  "actions": [
+    { "name": "Turn into the Hush", "clip": "transform_to_wolf", "bare": true, "away": true, "show": ["ClawArm", "ClawArmFur"], "showFrom": 1.0,
+      "glowAt": 1.7, "glow": [0.5, 0.75, 1.4], "becomes": "hush", "becomesAt": 1.95 },
+    { "name": "Place a trail camera", "clip": "place_camera", "bare": true,
+      "held": [ { "model": "trail_camera", "from": 0.2, "until": 0.72 } ], "spawn": [ { "prop": "camera", "at": 0.72, "ahead": 0.7 } ] },
+    { "name": "Light up the cameras", "clip": "vivid_mode", "upper": true, "bare": true, "prompt": { "prop": "camera", "step": 2, "at": 0.58 } },
+    { "name": "Switch camera", "clip": "switch_camera", "upper": true, "bare": true },
+    { "name": "Watch the cameras", "clip": "monitor_view", "upper": true, "bare": true },
+    { "name": "Rest", "clip": "idle" }
+  ],
+  "props": {
+    "camera": { "model": "trail_camera", "radius": 0.2, "limit": 3, "steps": [
+      { "clip": "deploy" }, { "clip": "scan_loop", "seconds": 60 },
+      { "clip": "vivid_open", "light": [2.6, 1.9, 0.9], "area": 2.6 }, { "clip": "vivid_loop", "seconds": 5, "light": [3.2, 2.3, 1.1], "area": 2.6 }, { "clip": "vivid_close" },
+      { "clip": "scan_loop", "seconds": 60 }, { "clip": "destroyed" } ] }
+  }
+}

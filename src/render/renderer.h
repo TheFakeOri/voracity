@@ -30,7 +30,7 @@ struct Instance {
 };
 struct PointLight { glm::vec3 pos{0}; float radius = 5; glm::vec3 color{1}; };  // HDR colour
 struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; }; // additive HDR soft billboard
-enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow };
+enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow, Beam };
 struct Decal {                                 // projected on the ground plane y~0
   DecalShape shape = DecalShape::Ring; glm::vec2 pos{0}; float angle = 0;
   glm::vec2 size{1};                           // Disc/Ring: radius,x thickness,y. Cone: radius, half-angle. Line/Arrow: length, width

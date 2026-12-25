@@ -37,5 +37,16 @@
       "builds_lod1/build_timber_wall_door": {},
       "builds_lod1/build_timber_wall_window": {}
     }
+  },
+  "hask": {
+    "from": "hask/models",
+    "defaults": {"texture": 2048, "quality": 88},
+    "files": {
+      "hask": {},
+      "hush": {"tone": {"hush_fur": 0.45, "hush_mane": 0.45, "hush_hide": 0.75}},
+      "pistol": {"texture": 512},
+      "searchlight": {"texture": 512},
+      "trail_camera": {"texture": 1024}
+    }
   }
 }

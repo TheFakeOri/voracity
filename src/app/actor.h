@@ -6,7 +6,7 @@ namespace vor {
 class Actor {
 public:
   struct Drive { glm::vec2 vel{0}; float aim = 0; bool engaged = false; };          // engaged: watches its aim while it runs
-  struct Cue { enum Kind { SpawnProp, ThrowLob, Glow, Become, SwapWeapon } kind; int index = 0; const Move* move = nullptr; };
+  struct Cue { enum Kind { SpawnProp, ThrowLob, Glow, Prompt, Become, SwapWeapon } kind; int index = 0; const Move* move = nullptr; };
 
   void reset(const Kit*, float facing);
   // `pace` stretches the move until its strike and then runs on at normal speed. A null `own` leaves the weapon still.
@@ -21,7 +21,8 @@ public:
   bool doing(const Move& m) const { return top_.move == &m && !top_.leaving; }
   int nextWeapon() const { return nextWeapon_; }
   float facing() const { return facing_; }
-  bool lit() const { return kit_ && kit_->beamLength > 0 && !(top_.move && top_.move->bare); }
+  float looking() const { return facing_ + turn_; }           // where its upper body faces
+  bool lit() const { return kit_ && kit_->beamLength > 0 && !(top_.move && top_.move->away); }
   float height() const;                                       // metres above the ground while dropping in
   void pose(Instance&) const;
   void holding(std::vector<Instance>& scene, int body) const; // adds what it holds, on the hand of the instance `body`

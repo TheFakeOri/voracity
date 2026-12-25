@@ -39,6 +39,9 @@ def convert(job):
         glow = m.get("extensions", {}).get("KHR_materials_emissive_strength")
         if glow and "emissive" in opt:
             glow["emissiveStrength"] = opt["emissive"]
+        if m.get("name") in opt.get("tone", {}):        # the game's daylight is brighter than the artist's
+            pbr = m.setdefault("pbrMetallicRoughness", {})
+            pbr["baseColorFactor"] = [c * opt["tone"][m["name"]] for c in pbr.get("baseColorFactor", [1, 1, 1, 1])[:3]] + [1]
 
     images = {}
     for i, im in enumerate(g.get("images", [])):

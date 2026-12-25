@@ -28,6 +28,11 @@ void Props::spawn(const Kit& kit, int kind, int owner, glm::vec2 pos, float yaw)
 }
 void Props::lob(const Kit& kit, const Lob& l, int owner, glm::vec3 from, glm::vec3 to) { lobs_.push_back({&kit, l, owner, from, to}); }
 
+void Props::prompt(const Kit& kit, int kind, int owner, size_t step) {
+  for (Prop& p : props_)
+    if (p.kit == &kit && p.kind == kind && p.owner == owner && p.gone < 0 && step < p.def().steps.size() && p.step != step) { p.step = step; p.time = 0; }
+}
+
 void Props::update(float dt, const World& world, Effects& effects) {
   struct Drop { const Kit* kit; int kind, owner; glm::vec3 from, to; };
   std::vector<Drop> drops;
@@ -104,6 +109,12 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll)
     if (def.glow != glm::vec3(0)) {
       const float k = (1 - i.dissolve) * (.85f + .15f * std::sin(p.age * 3));
       scene.lights.push_back({p.pos + glm::vec3(0, def.lift + .5f, 0), 2.4f + def.radius, def.glow * k});
+    }
+    if (const PropStep* s = def.steps.empty() ? nullptr : &def.steps[p.step]; s && s->area > 0) {
+      const float k = (1 - i.dissolve) * saturate(p.time * 4);
+      scene.decals.push_back({DecalShape::Disc, {p.pos.x, p.pos.z}, 0, {s->area, 0}, glm::vec4(s->light * .3f, .3f * k), 1});
+      scene.decals.push_back({DecalShape::Ring, {p.pos.x, p.pos.z}, 0, {s->area, .05f}, glm::vec4(s->light, .8f * k), 1});
+      scene.lights.push_back({p.pos + glm::vec3(0, .9f, 0), s->area * 1.3f, s->light * k});
     }
     scene.instances.push_back(i);
   }

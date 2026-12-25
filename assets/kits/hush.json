@@ -1,0 +1,22 @@
+{
+  "folder": "models/hask/",
+  "upper": "spine2",
+  "torso": ["spine1", "spine2", "chest"],
+  "stances": { "wolf": { "idle": "idle", "run": "run", "strides": [3.78, 3.78, 3.78, 3.78] } },
+  "hit": "hit", "death": "death", "stunned": "stunned",
+  "enter": { "clip": "emerge" },
+  "arrive": { "clip": "emerge" },
+  "win": { "clip": "howl" },
+  "weapons": [
+    { "name": "Claws", "stance": "wolf", "fire": { "clip": "claw_left", "either": ["claw_right"], "strike": 0.18, "upper": true } }
+  ],
+  "abilities": {
+    "launch": { "clips": ["launch_windup", "launch_air", "launch_land"] },
+    "slip": { "clip": "launch_air" }
+  },
+  "actions": [
+    { "name": "Turn back into Hask", "clip": "recede", "becomes": "hask", "becomesAt": 0.95 },
+    { "name": "Listen", "clip": "listen_ping", "glowAt": 0.18, "glow": [0.4, 0.8, 1.6] },
+    { "name": "Howl", "clip": "howl", "glowAt": 0.62, "glow": [0.4, 0.8, 1.6] }
+  ]
+}

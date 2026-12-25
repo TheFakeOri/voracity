@@ -1,0 +1,32 @@
+{
+  "id": "hush",
+  "name": "The Hush",
+  "model": "models/hask/hush.glb",
+  "health": 160,
+  "speed": 6.2,
+  "radius": 0.55,
+  "color": [0.5, 0.75, 1.0],
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "claw_left", "cast": "launch_air", "dash": "launch_air", "hit": "hit", "death": "death"
+  },
+  "abilities": {
+    "attack": {
+      "id": "hush_claws", "name": "Claws", "clip": "attack",
+      "cooldown": 0.46, "castTime": 0.3, "recover": 0.12, "moveScale": 0.7,
+      "effects": [ { "kind": "melee_cone", "at": 0.18, "damage": 12, "knockback": 3, "range": 2.3, "halfAngle": 58, "fx": "heavy_claws" } ]
+    },
+    "skill": {
+      "id": "launch", "name": "Launch", "clip": "cast",
+      "cooldown": 6, "castTime": 0.82, "recover": 0.3, "moveScale": 0.1,
+      "effects": [
+        { "kind": "dash", "at": 0.33, "damage": 10, "knockback": 4, "stun": 0.3, "range": 6.5, "duration": 0.4, "radius": 0.8, "hitOnPass": true, "fx": "heavy_leap" },
+        { "kind": "area_burst", "at": 0.76, "damage": 14, "knockback": 7, "radius": 2.0, "fx": "quake_landing" }
+      ]
+    },
+    "dash": {
+      "id": "slip", "name": "Slip away", "clip": "dash",
+      "cooldown": 2.4, "castTime": 0.26, "recover": 0.08, "moveScale": 1,
+      "effects": [ { "kind": "dash", "at": 0, "range": 4.4, "duration": 0.26, "radius": 0.5, "invulnerable": true, "fx": "slip" } ]
+    }
+  }
+}

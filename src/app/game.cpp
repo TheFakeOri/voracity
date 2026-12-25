@@ -274,7 +274,7 @@ void Game::animateActor(size_t index, float dt) {
     if (v.step > stride * .5f) { v.step = 0; if (v.seen > .5f) effects_.footstep(v.pos, f.vel); }
   }
   cues_.clear();
-  v.actor.update({f.act == Act::Dead ? glm::vec2(0) : f.vel, aimOf(index), v.engaged > 0 || f.brain == Brain::Bot}, f.weapon, v.stop > 0 ? dt * .05f : dt, cues_);
+  v.actor.update({f.act == Act::Dead ? glm::vec2(0) : f.vel, aimOf(index), k.watch || v.engaged > 0 || f.brain == Brain::Bot}, f.weapon, v.stop > 0 ? dt * .05f : dt, cues_);
   for (const Actor::Cue& c : cues_) perform(index, c);
 }
 
@@ -308,6 +308,7 @@ void Game::perform(size_t index, const Actor::Cue& c) {
       break;
     }
     case Actor::Cue::Glow: if (v.seen > .5f) effects_.aura(v.pos, c.move->glow); break;
+    case Actor::Cue::Prompt: props_.prompt(k, c.move->prompt, f.id, size_t(c.move->promptStep)); break;
     case Actor::Cue::SwapWeapon: world_->setWeapon(f.id, c.index); break;
     case Actor::Cue::Become: {
       const float facing = v.actor.facing();
@@ -503,10 +504,10 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
       scene.decals.push_back({DecalShape::Ring, aim_, 0, {.2f, .035f}, glm::vec4(.9f, .95f, 1.f, .5f), 1});
     }
     telegraphs(scene, f, v);
-    if (v.actor.lit()) {                  // a hand light: a bright cone on the ground and a few soft lights along it
+    if (v.actor.lit()) {                  // a hand light: a soft beam on the ground and a few soft lights along it
       const Kit& k = *kit(i);
-      const float angle = v.actor.facing(), reach = clearDistance(v.pos, dirOf(angle), k.beamLength, .15f);
-      scene.decals.push_back({DecalShape::Cone, v.pos, angle, {reach, k.beamAngle}, glm::vec4(k.beam * .3f, .3f * v.seen), 1});
+      const float angle = v.actor.looking(), reach = clearDistance(v.pos, dirOf(angle), k.beamLength, .15f);
+      scene.decals.push_back({DecalShape::Beam, v.pos, angle, {reach, k.beamAngle}, glm::vec4(k.beam, .22f * v.seen), 1});
       for (float at : {.3f, .6f, .9f}) scene.lights.push_back({ground(v.pos + dirOf(angle) * reach * at, 1.1f), 1.2f + reach * at * .42f, k.beam * v.seen});
     }
   }
