@@ -29,7 +29,7 @@ void Game::newMatch() {
     v.appear = 0;
     if (const Kit* k = kit(i)) { v.actor.reset(k, v.facing); v.actor.begin(k->enter, v.facing); }
   }
-  props_.clear(); shots_.clear(); noises_.clear(); action_ = 0;
+  props_.clear(); shots_.clear(); noises_.clear(); action_ = 0; reachFor_ = -1;
   hears_ = hearing_ = 0; echo_ = 1e3f;
   shotsBefore_.clear(); ghosts_.clear();
   effects_.reset(content_.arena);
@@ -97,9 +97,10 @@ void Game::useKit(const InputLayer& in) {
     }
   }
   if (in.keyPressed(GLFW_KEY_E)) wanted_ = steps_ + 24;    // a press that comes a little early still counts
+  if (in.keyPressed(GLFW_KEY_F) && k->weapons.size() > 1) reachFor_ = ((reachFor_ >= 0 ? reachFor_ : f.weapon) + 1) % int(k->weapons.size());
+  if (f.act == Act::Dead || reachFor_ == f.weapon || reachFor_ >= int(k->weapons.size())) reachFor_ = -1;
   if (f.act == Act::Dead || f.castSlot >= 0) return;
-  if (in.keyPressed(GLFW_KEY_F) && k->weapons.size() > 1)
-    v.actor.swapTo(((v.actor.nextWeapon() >= 0 ? v.actor.nextWeapon() : f.weapon) + 1) % int(k->weapons.size()));
+  if (reachFor_ >= 0 && !(v.actor.busy() && v.actor.nextWeapon() == reachFor_)) v.actor.swapTo(reachFor_);
   if (v.actor.busy() && !v.actor.doing(k->enter)) return;
   if (steps_ < wanted_ && size_t(action_) < k->actions.size()) { v.actor.begin(k->actions[size_t(action_)], aimOf(kPlayer)); wanted_ = 0; }
   if (in.keyPressed(GLFW_KEY_G) && size_t(f.weapon) < k->weapons.size()) v.actor.begin(k->weapons[size_t(f.weapon)].reload, aimOf(kPlayer), 1, k->weapons[size_t(f.weapon)].ownReload);
@@ -129,6 +130,7 @@ void Game::step() {
   for (const Projectile& p : world_->projectiles()) shotsBefore_.push_back({p.id, p.pos});
   Input in = input_;
   for (int s = 0; s < SlotCount; ++s) { in.hold[s] = in.hold[s] || latched_[s] > 0; latched_[s] = std::max(0.f, latched_[s] - World::kStep); }
+  if (reachFor_ >= 0) in.hold[Attack] = false;   // holding fire doesn't keep the old weapon in the hands
   world_->step(in);
   ++steps_;
   for (const Event& e : world_->events()) { if (log_) logEvent(e); handle(e); }
@@ -352,7 +354,7 @@ void Game::perform(size_t index, const Actor::Cue& c) {
       if (now) v.actor.begin(now->arrive, facing);
       if (index == size_t(kPlayer)) hears_ = 0;
       v.facing = v.facingBefore = facing;
-      if (index == size_t(kPlayer)) action_ = 0;
+      if (index == size_t(kPlayer)) { action_ = 0; reachFor_ = -1; }
       break;
     }
   }

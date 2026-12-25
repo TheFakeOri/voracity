@@ -90,7 +90,8 @@ private:
   bool versusBot_, log_, patient_ = true;
   uint32_t seed_;
   int matches_ = 0;
-  uint64_t steps_ = 0, wanted_ = 0;
+  uint64_t steps_ = 0, wanted_ = 0;            // wanted_: until when a press of E waits for its turn
+  int reachFor_ = -1;                          // the weapon the player is changing to
   float hears_ = 0, hearing_ = 0, echo_ = 1e3f;   // seconds left of seeing by ear, how far it has faded in, time since the last echo
   float fog_ = 1;                             // fog of war lifts between rounds
   float alpha_ = 1, time_ = 0, hurt_ = 0;
