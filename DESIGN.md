@@ -80,14 +80,33 @@ An arena's optional `look` block sets sun, sky, fog and water (`LookDef` in `sim
 Everything that decides a fight is in the simulation and in `assets/characters`. The parts beyond plain abilities:
 
 - **Choices.** An ability in the JSON may be a list. The wheel turns through the choices of the slot whose key is held, or through the weapons.
-  `dealt` slots choose by themselves, like cards. `onRelease` abilities start when the key is let go, so that the player can aim them (`World::spot`).
+  `onRelease` abilities start when the key is let go, so that the player can aim them (`World::spot`).
   A cast keeps the choice it began with (`castPick`), whatever is in hand by then. `charges` saves up uses, `shells` is a magazine per weapon.
 - **Things** (`ThingDef`, `Thing`, `things.cpp`): walls, traps, cameras, chests, loot, smoke, spells that stay. A thing arms, waits for its trigger, fires its
-  effects, can be shot to pieces and wears off. Walls of things are in `World::built()`; ask `World::ground()` for the arena with them.
-- **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds two seats for everyone who can summon, one for a monster and one for
-  a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players.
+  effects, can be shot to pieces and wears off. A thing with `loot` throws other things out: after arming, or, if it has a `trigger`, once somebody who
+  looks for such things has opened it (`World::opens`). An entry of `loot` may be a list, of which one is picked. Walls of things are in `World::built()`; ask `World::ground()` for the arena with them.
+- **Finds.** An ability with `found` isn't there until somebody picks it up: a thing with an `aid` effect whose `what` names the ability puts it into `Fighter::bag`.
+  A weapon is found once and keeps its rarity, which `finds.damage` turns into damage. Of anything else `found` can be carried, and each use takes one. Ask `World::owns`.
+  `finds` in the character's JSON lets chests turn up at random places (`Ops::stock`). `odds` of a chest are the chances for common, rare, epic and mythic weapons.
+  `anywhere` places something at a random reachable spot. The bag is emptied every round.
+- **Decks** (`cards.cpp`, `DeckDef`). Every card is an ability with a number of its own, slot * `kCarried` + choice. `Fighter::library` is the deck, `pile` what can still be drawn,
+  `hand` what he holds; `bag` counts the hand per ability, so `World::owns` works as for finds. A cast takes its card when it starts. `Input::draft` (G) and the wheel choose from `offer`.
+  The deck lasts for the match, hand and pile start anew every round. Only its owner is shown the cards; the rollback of an opponent knows them all the same.
+- **Prices.** `needs` of an ability names what it costs besides its card, `early` what lets a boss come before its cooldown is over: ids of creatures, kinds of creatures (`creature.kind`),
+  `any` creature, `trap` (one lying out there) or `card` (the oldest other one in the hand). `World::pays` finds the cheapest way and never counts anything twice.
+- **Growing cards** (`grow`). `Input::grow` turns the owner's flying projectile into the thing named there. Things of that kind within `near` of each other stack up to `most` storeys.
+  Whoever leaps onto one has `Fighter::perch` and `storey` set. `lift` is the height that is drawn. The simulation is flat, so height is a rule and not a coordinate:
+  while `up()`, nothing hits the fighter. Blows, shots and bursts hit the card instead, which has little health, and when it breaks or its time is over he stands on the ground again. Falling never hurts anybody.
+- **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
+  a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
+  what its owner inflicts by chance more likely.
 - **Forms** (`EffectKind::Become`) change `Fighter::def`; `self` is the character that was chosen. Cooldowns of the other form wait in `rest`.
-- **Light and hearing.** `beam` lights opponents up (`lit`), and `hunts` characters see lit ones anywhere and hurt them more. `hearing` shows sounds instead of the scene.
+- **Lasting effects** (`lasting.cpp`). `Fighter::lasting` is the list of what somebody has, `LastingDef` says what a kind does, and `Effect::apply` puts it on people.
+  Only `inflict`, `wear` and `cure` change the list. `stunned`, `slowAmount`, `boost`, `lit` and the like are added up from it by `sum`, so never set those yourself.
+  The common kinds are in `lasting.cpp`, the rest in the character files. `EventKind::Afflicted` tells when a stack was added.
+- **Light.** `beam` lights opponents up, a stack of Lit after the other. All 20 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
+- **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
+  (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
 
 How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 
@@ -102,14 +121,16 @@ How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 | `upper`, `torso`, `hand` | Where the upper body starts, which joints turn to the aim, and the node that holds things. |
 | `weapons` | In the order of the choices of `attack`: model, stance, firing and reloading. |
 | `abilities` | The move for each ability id. `strike` is when it lands in the clip; the clip is shifted so that this meets the first effect. |
-| `things` | How each thing of the character looks: its model, clips for arming, waiting, triggering and ending, height, a glow. |
+| `things` | How each thing of the character looks: its model, clips for arming, waiting, triggering and ending, height, a glow. `rate` speeds the trigger clips up, `drop` lets it fall from that high while it arms, `icon` marks the way to it. |
+| `rings` | Four models for the ground under a found weapon: common, rare, epic, mythic. |
 | `props` | What moves can leave behind for show. |
 | `enter`, `arrive`, `swap`, `hit`, `stunned`, `death`, `win`, `jump` | Moves for these moments. |
 
 A move's times (`at`, `from`, `strike`) are seconds into its clips.
 
 Rendering for them: an instance can play any number of masked clip layers, ride on a node of another instance, hide nodes, and thin out where it hides the player (`Instance`).
-`FrameScene::hearing` switches to the wolf's hearing: a faint outline of the surroundings that an echo sweeps over, and a rough smudge for every sound, gold for enemies who have been lit.
+`FrameScene::hearing` switches to the wolf's hearing: the arena goes dark except for faint outlines, and every sound becomes a light that falls on the ground around it, gold for enemies who have been lit.
+While he listens, an echo sweeps over the outlines. `Game::inView` is false everywhere for a blind player, so anything that would give an opponent away has to ask it first.
 
 
 ## Loading and speed

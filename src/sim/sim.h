@@ -13,6 +13,25 @@ struct Ground;
 // Aid only does what heal, shield, haste and hear say, which every kind may carry as well. Place puts a thing into the world, Trigger sets
 // the caster's own things off, Summon calls a creature, Become turns the caster into another character.
 enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become };
+// ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
+// define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
+enum class Wear : uint8_t { Together, OneByOne };   // Together: one clock for all stacks. A new stack renews it, and at the end they all go. OneByOne: each time the clock runs out, one stack goes
+struct LastingDef { std::string id, name, icon;
+  bool good = false;                           // helps whoever has it
+  int most = 1;                                // this many stacks at once; 1 = a new one only renews it
+  float time = 4; Wear wear = Wear::Together;  // seconds, unless the ability says something else
+  float damage = 0;                            // per second, dealt every kLastingTick
+  float slow = 0, haste = 0;                   // fractions of the run speed
+  float boost = 0, frail = 0;                  // a fraction more damage dealt, and taken
+  bool stun = false, blind = false;
+  // With all its stacks it sets off another effect for so long. Until that is over it neither grows nor wears off, then all its stacks are gone.
+  std::string full; int fullIndex = -1; float fullTime = 0; };
+// Those that every character file can use. Their numbers are 1, so `power` is the slow, the damage per second and so on.
+enum Shared { Stun = 0, Slow, Blind, Bleed, Lit, Haste, Boost, SharedCount };
+struct Apply { std::string what; int index = -1; int stacks = 1; float time = 0, power = 1, chance = 1; bool self = false; };   // time 0 = as long as its definition says; self: for the caster instead of whoever is hit
+struct CharacterDef;
+std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>&);    // all of them: the common ones, then those of each character. Status::kind and Apply::index are places in this list
+struct Status { int kind = 0, stacks = 1; float left = 0, lasts = 0, power = 1; int by = 0, slot = -1; float next = 0; };   // lasts: what `left` started from; next: seconds until it hurts again
 struct Effect {
   EffectKind kind{}; float at = 0;             // seconds after the cast starts
   float damage = 0, knockback = 0, stun = 0, slow = 0, slowTime = 0;
@@ -27,7 +46,9 @@ struct Effect {
   int shots = 0;                               // SwapWeapon: shots with the other weapon, 0 = back to the first one
   std::string model;                           // Lob: what flies
   int count = 1; float fan = 0;                // Projectile: this many at once, spread evenly over `fan`
-  float bleed = 0, bleedTime = 0;              // damage per second for bleedTime seconds; up to kMostBleeds hits add up and each renews the time
+  // stun, slow, blind, haste, boost and light are short forms of the common lasting effects, and so is this one: a stack of Bleed.
+  float bleed = 0, bleedTime = 0;              // damage per second and stack, for bleedTime seconds
+  std::vector<Apply> apply;                    // lasting effects for whoever is hit, or for the caster
   float execute = 0;                           // a victim left with this share of its health or less dies
   bool toAim = false;                          // Dash: ends at the aimed point if that is closer than range
   float echo = 0;                              // Dash with hitOnPass: this long after it ends a shadow repeats it along the same path
@@ -37,15 +58,20 @@ struct Effect {
   // For whoever does it. Things give it to whoever sets them off, creatures to their owner as well.
   float heal = 0, shield = 0, shieldTime = 6, haste = 0, hasteTime = 0;   // haste is a fraction (0.3 = 30% faster)
   float hear = 0;                              // seconds of hearing opponents through walls
-  float light = 0;                             // seconds the victim stays lit, see BeamDef
+  int light = 0;                               // stacks of Lit for the victim, see BeamDef
   float boost = 0, boostTime = 0;              // a fraction more damage dealt
   int supply = 0, material = 0;                // this many of the next buildings are made of a better material, see ThingDef::better
-  int draw = 0;                                // takes this one of the choices for the attack in hand, counted from 1, with full magazine
-  bool refill = false, refresh = false;        // fills every magazine; makes the other abilities (not the ultimate) ready at once
-  // Place, Lob (where it goes off) and Trigger: a thing of this character. Summon and Become: a character id. The index is filled in by link().
-  std::string what; int index = -1;
+  // Place, Lob (where it goes off) and Trigger: a thing of this character. Summon and Become: a character id. Aid: an ability that has to be found
+  // (AbilityDef::found); whoever plays this character gets `amount` of it, and only others get the heal and shield of the effect.
+  // The index is filled in by link(); for an ability it is slot * kCarried + choice.
+  std::string what; int index = -1, amount = 1;
+  bool anywhere = false;                       // Place: at a random spot of the arena instead of where the caster aims
   float lasts = 0;                             // Become: seconds until it wears off, 0 = for good
-  bool tribute = false;                        // Summon: takes the place of a noble creature, which is given up for it
+  bool tribute = false;                        // Summon: comes up where the first creature stood that was given up for it, see AbilityDef::needs
+  bool over = false;                           // Dash: over walls and people. Nothing on the ground reaches whoever is up there, only shots do
+  int cards = 0;                               // draws this many cards
+  bool pack = false;                           // what it gives goes to all creatures of whoever does it as well
+  float wounded = 0;                           // a fraction more damage to somebody who is bleeding from anything
 };
 // Leaping again just as the feet touch the ground chains hops, each faster than the last.
 struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land; };  // window: seconds before and after landing; gain: speed added per hop
@@ -58,13 +84,23 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   int shells = 0; float reload = 0;             // Attack: shots before a reload of that many seconds, 0 = never reloads
   bool onRelease = false;                       // starts when the key is let go; until then the player sees where it will go and can choose
   int charges = 1;                              // can be saved up; the cooldown is what one of them takes to come back
-  bool needsNoble = false;                      // only with a noble creature in the world, and then instead of the choices without this
+  std::string about{};                          // a line or two for the player
+  // What is given up for it: creatures of these characters or of this kind (SummonDef::kind), "any" creature, a "trap" (something lying there with this in its group) or a "card" from
+  // the hand. `needs` is always asked for, `early` only from somebody who doesn't wait for the cooldown. link() fills in the numbers.
+  std::vector<std::string> needs{}, early{}; std::vector<int> needed{}, sooner{};
+  enum class From : uint8_t { Anywhere, ToCard, OffCard } from = From::Anywhere;   // Dash: onto a card that hangs in the air, or down from it (see GrowDef). Both instead of the usual dash when they can be, and at any time
+  bool free() const { return from != From::Anywhere; }
+  int found = 0;                                // not there until it is found: a weapon once, anything else up to this many, and each use takes one. 0 = always there
   bool exists() const { return !effects.empty(); }
   const std::vector<Effect>& list(bool enraged) const { return enraged && !raged.empty() ? raged : effects; } };
 // The first six are pressed by the player; every kit has Attack, Skill and Dash, the others are optional.
 // AltAttack replaces Attack while the other weapon is out, SwapBack puts that weapon away after its last shot.
 enum Slot { Attack = 0, Skill = 1, Dash = 2, Skill2 = 3, Skill3 = 4, Ult = 5, AltAttack = 6, SwapBack = 7, SlotCount = 8 };
 constexpr int kInputSlots = 6;
+enum Need { AnyCreature = -1, OneTrap = -2, OneCard = -3, OfKind = -10 };    // in AbilityDef::needed, besides characters. From OfKind downwards: any creature of the kind OfKind - n, see SummonDef::tribe
+constexpr int kCarried = 8;                     // abilities to be found are among the first eight choices of their slot
+enum Rarity : uint8_t { None = 0, Common = 1, Rare = 2, Epic = 3, Mythic = 4 };   // of a weapon that was found
+constexpr int kRarities = 4;
 struct SwapDef { std::string name, clipPrefix; float speed = 1; };  // the other weapon: clips with this prefix replace the normal ones; speed: share of the run speed
 // Rage fills with damage dealt. Once full it lasts `lasts` seconds and drains, longer while hits keep landing.
 struct RageDef { float full = 0;               // damage that fills it, 0 = this character has no rage
@@ -74,9 +110,12 @@ struct RageDef { float full = 0;               // damage that fills it, 0 = this
   std::string clipPrefix, meter;               // clips with this prefix replace the normal ones; meter: pictures for the HUD
   bool exists() const { return full > 0; } };
 struct GritDef { float share = 0, time = 0; };  // this share of the damage taken arrives late, spread over `time` seconds
-// Light thrown ahead. Opponents in it get lit: they stay so for a while, and whoever hunts by it sees them anywhere and hits them harder.
-struct BeamDef { float length = 0, halfAngle = 0, hunts = 0; };          // hunts: a fraction more damage to lit opponents; not only for those with a beam
-struct SummonDef { float life = 0, enter = 0; bool boss = false, noble = false, flies = false; };   // life above zero = a creature that others call
+// Light thrown ahead. Opponents in it get lit, one stack after the other. Lit opponents are louder, and whoever hunts by it hits them harder.
+struct BeamDef { float length = 0, halfAngle = 0, hunts = 0; };          // hunts: a fraction more damage per stack of Lit; not only for those with a beam
+struct SummonDef { float life = 0, enter = 0; bool boss = false, flies = false;   // life above zero = a creature that others call
+  std::string kind; int tribe = -1;            // what sort of creature it is, for those that ask for one; link() numbers them
+  float cuts = 0;                              // while it lives, whatever its owner inflicts by chance happens that much more often
+  std::vector<Effect> falls{}; };              // area bursts around it when it is killed, not when its time is over or it is given up
 struct Wall { glm::vec2 center{0}, half{1}; float angle = 0; bool circle = false; bool low = false;  // circle: radius = half.x; low: blocks movement, not projectiles
   float height = 2.5f, core = 1;               // metres; core: share of `half` that is as tall as `height` (a pillar is thinner than its plinth)
   static constexpr float kTall = 1.8f;         // from here on it hides a standing fighter
@@ -98,15 +137,43 @@ struct ThingDef { std::string id, name;
   bool hides = false;                          // nobody outside sees its own side inside
   float smoke = 0, sight = 0, mirror = 0;      // smoke: nobody sees through it. sight: shows opponents this close. mirror: seconds it sends shots back after going off
   bool follows = false, pickup = false;        // follows: stays with its owner. pickup: only for somebody who has a use for it
-  struct Loot { std::string thing; int index = -1; float at = 0; }; std::vector<Loot> loot;   // thrown out after it is armed
+  struct Loot { std::vector<std::string> things; std::vector<int> index; float at = 0; };
+  std::vector<Loot> loot;                      // each time one of `things` is thrown out: after arming, or with a trigger once somebody who looks for such things has opened it
+  float odds[kRarities]{1, 0, 0, 0};           // how likely each rarity is for the weapons among them
+  float lingers = 0;                           // stays this long after it went off for the last time
   std::string better[2]; int upgrade[2]{-1, -1};  // the same out of a better material
 };
+// Chests that turn up at random places while somebody plays this character, so that there is something to find.
+struct FindsDef { int start = 0, most = 0; float every = 8;               // so many at the start of a round, a new one every so many seconds while there are fewer than `most`
+  struct Chest { std::string thing; int index = -1; float weight = 1; }; std::vector<Chest> chests;
+  float damage[kRarities]{1, 1.2f, 1.45f, 1.75f};                       // what the rarity of a weapon does to its damage
+  bool exists() const { return most > 0 && !chests.empty(); } };
+// ---- A deck. Every card is an ability with a number of its own, slot * kCarried + choice, and works while it is in the hand (Fighter::bag). Using
+// it puts it away until the pile is shuffled again. The deck is put together at random at the start of the match and grows for as long as it lasts.
+struct DeckDef { int start[kInputSlots]{};      // so many random cards for each slot
+  int hand = 5, opening = 4, most = 24, copies = 3;   // most cards in the hand; in it at the start of a round; most in the deck; of each kind
+  float every = 4;                             // seconds until the next card is drawn
+  float first = 1, offer = 18, decide = 12;    // a choice of kOffered new cards: the first one this long into the round, then every so often; the marked one is taken after `decide`
+  struct Card { std::string id; int code = -1; float weight = 1; }; std::vector<Card> cards;
+  std::string art;                             // for the HUD: the folder with a picture of each card, named after its ability, and of the back
+  bool exists() const { return !cards.empty(); }
+  const Card* card(int code) const { for (const Card& c : cards) if (c.code == code) return &c; return nullptr; } };
+constexpr int kOffered = 3;
+constexpr uint8_t kNoCard = 255;
+// The attack's shots can be stopped in mid-air, where they grow into a thing to stand on. Another one that grows close to it makes it a storey higher.
+struct GrowDef { std::string thing; int kind = -1;
+  float cooldown = 6, stack = 1.8f; int most = 3;      // stack: this close; most: storeys
+  float reach = 5, near = 1.5f;                        // jumped onto from this far away, with the mouse this close to it or running towards it
+  float stronger = .3f, farther = 1;                   // for each storey more the leap down from it hits harder (a fraction) and goes farther (metres)
+  bool exists() const { return !thing.empty(); } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
   std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
-  std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them, unless they are
-  bool dealt[kInputSlots]{};                   // dealt like cards, a new one after each use
-  std::vector<ThingDef> things; BeamDef beam; SummonDef summon;
+  std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
+  std::vector<ThingDef> things; BeamDef beam; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow;
+  int pack = 1;                                // this many creatures at once, not counting a boss
+  std::vector<LastingDef> lasting;             // its own lasting effects
+  bool blind = false;                          // sees no opponents and nothing of theirs, only the noise they make (see Noise)
   bool hidden = false;                         // can't be chosen: a creature, or another form of somebody
   float girth = 0;                             // for walls, where it isn't the radius
   float width() const { return girth > 0 ? girth : radius; }
@@ -127,33 +194,43 @@ bool loadArena(const std::string& path, ArenaDef&, std::string& error);
 // Fills in Effect::index and its like once all characters are known. False if somebody asks for a thing or a character that isn't there.
 bool link(std::vector<CharacterDef>&, std::string& error);
 
-struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; };  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack
+struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; bool grow = false, draft = false; };  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack; draft: held to choose among the new cards, taken when it is let go
 enum class BotLevel : uint8_t { Easy, Normal, Hard, Brutal };  // how well a bot plays, see kHabits in bot.cpp
 enum class Brain : uint8_t { Human, Dummy, Bot, Creature }; // Dummy stands and respawns; Bot moves, dodges and fights; a Creature serves its owner and isn't there (Act::Dead) until it is called
 enum class Act : uint8_t { Idle, Run, Cast, Hit, Dead };
 struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2 pos{0}, vel{0}, knock{0}; float facing = 0;
-  float health = 0, stunned = 0, slowed = 0, slowAmount = 0, invulnerable = 0; Act act = Act::Idle; float actTime = 0;
+  float health = 0, invulnerable = 0; Act act = Act::Idle; float actTime = 0;
+  // What the lasting effects add up to. These follow from `lasting`, so only World::Ops::inflict and wear change them.
+  float stunned = 0, slowed = 0, slowAmount = 0;           // seconds, seconds, a fraction
+  float blinded = 0, blindFor = 0;                         // seconds left, and how long this blindness was at first
+  float haste = 0, hasted = 0, boost = 0, boosted = 0, frail = 0;   // fractions, and seconds they last
+  int lit = 0;                                             // stacks
   int castSlot = -1; float castTime = 0; glm::vec2 castDir{0,1}; bool dashing = false;
   float cooldown[SlotCount]{}; float respawn = 0; glm::vec2 home{0};
   glm::vec2 castPoint{0};     // world point aimed at by the current cast, fixed at its start: where a ranged AreaBurst or a Lob lands
-  float blinded = 0, blindFor = 0;            // seconds left, and how long this blindness was at first
   bool swapped = false; int shots = 0;        // the other weapon is out, shots left in it
   int hops = 0; float air = 0; bool hopMissed = false;    // chained hops so far, seconds until the feet touch the ground, pressed too early
   float rage = 0; bool enraged = false, castRaged = false; // rage 0..1; enraged from the moment it is full until it is empty; castRaged: the current cast started enraged
   int shells = 0; float reload = 0, reloadFor = 0;         // shots left in the gun; seconds until it is loaded again, 0 = not reloading, and how long that takes in all
   float wound = 0;                                         // delayed damage still to come
-  int bleeds = 0; float bleed = 0;                         // bleeding wounds and seconds until they close
+  std::vector<Status> lasting;                             // the lasting effects on it, oldest first
   int owner = -1; float life = 0, entering = 0;            // creatures: whose they are, seconds left, seconds until they can act
   int self = 0; float form = 0; float rest[SlotCount]{};   // the character chosen for the match; seconds left in another form, 0 = no limit; cooldowns of the form it isn't in
   uint8_t pick[kInputSlots]{}; uint8_t castPick = 0;       // the choice for each slot, and the one the current cast began with
   uint8_t magazine[8]{};                                   // what is left in the weapons that aren't in hand
+  uint8_t bag[kInputSlots][kCarried]{};                    // what was found in this round: of the attack the Rarity of each weapon, of the others how many are left
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
-  float haste = 0, hasted = 0, boost = 0, boosted = 0;     // fractions, and seconds they last
-  float hearing = 0, lit = 0, shown = 0;                   // seconds: hears opponents, is lit, is visible to the other side wherever it is
+  float hearing = 0, shown = 0;                            // seconds: hears every opponent, is visible to the other side wherever it is
   int material = 0, supply = 0;                            // what the next `supply` buildings are made of, 0 = the usual
+  // The deck: every card of it, the pile it is drawn from (the last one is on top), and the hand in the order it was drawn. `bag` counts the hand.
+  std::vector<uint8_t> library, pile, hand;
+  float draw = 0, draft = 0;                               // seconds until the next card; until the next offer, or while there is one, until it is decided
+  uint8_t offer[kOffered]{kNoCard, kNoCard, kNoCard}, marked = 0;
+  float growing = 0; int perch = 0, foothold = 0; uint8_t lift = 0;   // seconds until a shot can grow again; the thing it stands on, and the one a jump would lead to (ids, 0 = none); storeys above the ground
+  bool offered() const { return offer[0] != kNoCard; }
+  bool up() const { return lift > 0; }                     // blows, blasts and traps on the ground don't reach it
   float ground = 0, power = 0, quick = 0, mud = 0; bool cover = false; };  // from the things it stands on: faster, stronger, quicker cooldowns, slower, out of sight
-constexpr float kMostLit = 7;
 struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; float radius = .2f, travelled = 0; Effect effect;
   uint64_t hitMask = 0; int slot = -1; };  // fighters already hit, one bit per id
 struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect;  // goes off at flight + effect.fuse
@@ -163,7 +240,11 @@ struct Echo { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{
   float along() const { return duration <= 0 ? 1.f : glm::clamp(time / duration, 0.f, 1.f); } glm::vec2 pos() const { return from + (to - from) * along(); } };
 struct Thing { int id = 0, owner = 0, team = 0, slot = -1; int16_t def = 0, kind = 0;     // kind: index in CharacterDef::things of character `def`
   glm::vec2 pos{0}; float angle = 0, health = 0, age = 0; int uses = 0; float since = 100;     // times it went off, seconds since the last time
-  int by = -1; int next = 0, loot = 0; float tick = 0; int from = -1; uint8_t gone = 0; int taker = -1; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of
+  int by = -1; int next = 0, loot = 0; float tick = 0; int from = -1; uint8_t gone = 0; int taker = -1; uint8_t rarity = 0; uint8_t level = 1; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of; rarity: of the weapon that lies there; level: storeys of a card that has grown
+// A noise that somebody can hear who is blind or listens: a light in the dark at the place where it was made. Noises that no ear can catch
+// aren't kept, so the list is empty in most fights.
+struct Noise { int owner = 0; glm::vec2 pos{0}; float loud = 1, age = 0, life = 1; uint64_t ears = 0;   // ears: who hears it, one bit per fighter
+  int lit = 0; bool body = true; };                        // stacks of Lit on whoever made it; body: made by the body itself, not by what it threw or built
 struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; float radius = 1, age = 0, life = 1, next = 0; Effect effect; };  // burning ground
 // Fighter::id is its index in World::fighters(). castTime counts up from the start of the cast; cooldown[] counts down.
 // Event fields: `fighter` acts and `other` is acted upon.
@@ -176,6 +257,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Landed      fighter = who threw it, slot, pos, amount = radius
 //  Detonated   fighter = who threw it, slot, pos, amount = radius
 //  Blinded     fighter = attacker, other = victim, amount = seconds
+//  Afflicted   fighter = who did it, other = who has it, slot, amount = stacks it has now, fx = id of the lasting effect. Only when there are more than before
 //  WeaponSwap  fighter, amount = shots, 0 = back to the first weapon
 //  RageFull, RageOver  fighter
 //  Reload      fighter, amount = seconds it takes
@@ -195,19 +277,25 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Summoned    fighter = the creature, other = owner, pos, dir. Expired: its time is over (without a Death)
 //  Tribute     fighter = the creature that is given up, amount = its character. The new one follows with Summoned under the same id
 //  Became      fighter, amount = the character it is from now on
-//  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "refill", "haste" or "hear"
+//  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "haste" or "hear".
+//              fx = "found": slot and pick tell what it was, amount = its rarity (attack) or how many there are now
 //  ShieldBroke fighter
 //  Hunger      it begins
+//  Drew        fighter, slot, pick: the card, amount = cards in the hand now. Discarded: the same for one that was given up
+//  Offered     fighter: new cards to choose from. Drafted: slot, pick = the one that was taken
+//  Grown       fighter, other = the thing that hangs there now, pos, amount = its storeys
+//  Perched     fighter, other = the thing it landed on, amount = storeys
 // def and pick belong to CastStart, EffectFired and Reload: the character and the choice at that moment.
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
-  Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger };
+  Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
+  Drew, Discarded, Offered, Drafted, Grown, Perched };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver };
 class World {
 public:
   static constexpr float kStep = 1.f / 60.f;
-  static constexpr int kMostBleeds = 3;
+  static constexpr float kLastingTick = .5f;             // seconds between two bites of a lasting effect that hurts
   static constexpr float kPullOut = .35f;                // seconds until a weapon just turned to can fire
   static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kBetween = 1.4f, kDummyRespawn = 2.f, kBuffer = .15f;
   static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
@@ -230,17 +318,34 @@ public:
   const std::vector<Zone>& zones() const { return zones_; }
   const std::vector<Echo>& echoes() const { return echoes_; }
   const std::vector<Thing>& things() const { return things_; }
+  const std::vector<Noise>& noises() const { return noises_; }
+  bool hears(const Fighter& f, const Noise& n) const { return n.ears >> unsigned(f.id) & 1; }
+  bool byEar(const Fighter& f) const { return f.act != Act::Dead && (f.hearing > 0 || def(f.def).blind); }   // sees noises as lights
+  const LastingDef& lasting(int kind) const { return fixed_->lasting[size_t(kind)]; }
+  int stacks(const Fighter& f, int kind) const { for (const Status& s : f.lasting) if (s.kind == kind) return s.stacks; return 0; }
   const ThingDef& kind(const Thing& t) const { return def(t.def).things[size_t(t.kind)]; }
   const AbilityDef& casting(const Fighter& f) const { return def(f.def).ability(f.castSlot, f.castPick); }   // the cast in progress
   const std::vector<Effect>& castEffects(const Fighter& f) const { return casting(f).list(f.castRaged); }
   int choice(const Fighter& f, int slot) const;              // what pressing the key would do now, for ability()
   const AbilityDef& ability(const Fighter& f, int slot) const { return def(f.def).ability(slot, choice(f, slot)); }
+  bool owns(const Fighter& f, int slot, int pick) const;     // false for what has yet to be found
+  bool owns(const Fighter& f, int slot) const { return owns(f, slot, choice(f, slot)); }
+  float strength(const Fighter& f, int slot, int pick) const; // factor on the damage: how rare the weapon is
+  bool opens(const Fighter& f, const Thing& t) const;        // a chest that is still closed, and this fighter can open it
   float wait(const Fighter& f, int slot) const;              // seconds until it can be used again
-  const Fighter* creature(int owner, bool boss) const;       // the one in the world, or null
+  const Fighter* creature(int owner, bool boss) const;       // the one in the world that has the least time left, or null
+  int creatures(int owner, bool boss) const;
+  struct Price { std::vector<int> creatures, things; std::vector<uint8_t> cards; };   // ids of what would be given up
+  bool pays(const Fighter& f, const std::vector<int>& needed, int keep = kNoCard, Price* what = nullptr) const;   // whether everything is there; keep: the card that is played
+  bool affords(const Fighter& f, int slot, int pick) const;  // everything it needs is there
+  bool sooner(const Fighter& f, int slot) const;             // it would have to wait, but what it asks for instead is there
+  bool ready(const Fighter& f, int slot) const { return owns(f, slot) && affords(f, slot, choice(f, slot)) && (wait(f, slot) <= 0 || sooner(f, slot)); }
+  bool fits(const Fighter& f, int code) const;               // may be added to the deck
   struct Spot { glm::vec2 pos{0}; float angle = 0; int def = -1, kind = -1; };
   bool spot(const Fighter& f, int slot, glm::vec2 aim, Spot& out) const;   // where the thing of this ability would go
   void spot(const Fighter& f, const Effect& placing, glm::vec2 aim, Spot& out) const;
   const std::vector<Event>& events() const { return events_; }
+  int defCount() const { return int(fixed_->defs.size()); }
   const CharacterDef& def(int i) const { return fixed_->defs[size_t(i)]; }
   const ArenaDef& arena() const { return fixed_->arena; }
   Phase phase() const { return phase_; } float phaseTime() const { return phaseTime_; }  // seconds since the phase began; below zero while the countdown still waits
@@ -251,7 +356,7 @@ public:
   bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }
   bool matchOver() const { return toWin_ > 0 && (score_[0] >= toWin_ || score_[1] >= toWin_); }   // stays in RoundOver from then on
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
-  bool canSee(const Fighter& viewer, const Fighter& target) const; // any part of the target is in view and the viewer isn't blinded; fighters only know about opponents they can see
+  bool canSee(const Fighter& viewer, const Fighter& target) const; // any part of the target is in view and the viewer isn't blind; fighters only know about opponents they can see or hear
   bool blocked(glm::vec2 a, glm::vec2 b, float radius) const; // swept circle against non-low walls and the border
   const std::vector<Wall>& built() const { return built_; }   // the walls of the things
   // Copying a world is cheap: copies share what never changes. Two worlds made and fed alike stay equal to the last bit,
@@ -260,11 +365,12 @@ public:
   std::vector<uint8_t> save() const;
   bool load(const std::vector<uint8_t>&);                     // from a world with the same fighters; false and unchanged if it makes no sense
 private:
-  struct Fixed { ArenaDef arena; std::vector<CharacterDef> defs;
-    std::vector<uint8_t> grid; int gridW = 0, gridH = 0; float gridCell = .5f; };  // walkable cells for bot paths
+  struct Fixed { ArenaDef arena; std::vector<CharacterDef> defs; std::vector<LastingDef> lasting;
+    std::vector<uint8_t> grid; int gridW = 0, gridH = 0; float gridCell = .5f;     // walkable cells for bot paths
+    std::vector<glm::vec2> open; };                                               // the middle of each cell that can be reached from the first spawn
   std::shared_ptr<const Fixed> fixed_;
   std::vector<Fighter> fighters_; std::vector<Projectile> projectiles_;
-  std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_; std::vector<Thing> things_;
+  std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_; std::vector<Thing> things_; std::vector<Noise> noises_;
   std::vector<Wall> built_; std::vector<int> builtBy_;       // follows from things_: their walls, and the id each belongs to
   bool seated_ = false;
   void rebuild();
@@ -276,13 +382,17 @@ private:
     size_t nextEffect = 0; float dashLeft = 0; glm::vec2 dashVel{0}; Effect dash; uint64_t dashHits = 0; float castReach = 0; float flinch = 0;
     bool hopQueued = false; float grounded = 0;           // a well timed press waits for the landing; seconds since the last one
     int lastHitBy = -1;
-    glm::vec2 dashFrom{0}; float sinceShot = 0, calm = 0, woundRate = 0, bleedRate = 0, bleedNext = 0; int bleedBy = -1, bleedSlot = -1;
+    float grow = 0; bool grew = false, drafted = false; int goal = 0; uint8_t leapt = 0; bool early = false;   // seconds a press is remembered, keys that are down; the card it jumps to; storeys it leapt from; the cast didn't wait
+    bool stocked = false; float chest = 0;                // the chests of the round are out; seconds until the next one
+    glm::vec2 dashFrom{0}; float sinceShot = 0, calm = 0, woundRate = 0;
+    float inLight = 0, stride = 0, breath = 0;            // seconds in somebody's beam; metres since the last step, seconds until the next breath
     // bot
     BotLevel level = BotLevel::Normal;
     int target = -1, dodged = 0; float think = 0, seenAge = 0, aimError = 0, lead = 1, strafe = 1, strafeTime = 0, pathTime = 0;
     float evade = 0, stuckTime = 0, want = 1; glm::vec2 seenPos{0}, seenVel{0}, evadeDir{0}, waypoint{0}, stuckPos{0}, heading{0};
     int task = -1, taskPick = 0, arm = 0; float taskTime = 0; glm::vec2 taskAim{0};   // a move that has to be chosen or placed first; the weapon it wants
-    bool visible = false; float lost = 0; int avoided = 0, pick = 0; bool attack = false, skill = false, hopping = false, dashIn = false, dashOut = false, detour = false;
+    float perched = 0;                                    // seconds on the card so far
+    bool visible = false; float lost = 0; int avoided = 0, pick = 0; bool attack = false, skill = false, hopping = false, dashIn = false, dashOut = false;
   };
   std::vector<Memory> memory_; std::vector<Event> pending_;
   std::vector<int> made_;                               // things each fighter has thrown so far

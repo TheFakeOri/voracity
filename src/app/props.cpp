@@ -1,4 +1,5 @@
 #include "props.h"
+#include "hud.h"
 #include <algorithm>
 #include <glm/gtc/matrix_transform.hpp>
 namespace vor {
@@ -32,13 +33,15 @@ float Props::length(const ThingView& v) {
 }
 Props::Pose Props::pose(const ThingView& v) {
   const ThingLook& k = *v.look;
-  const auto held = [](ClipRef c, float t) { return Pose{c.clip, std::clamp(t, 0.f, c.duration * .999f)}; };
+  const auto held = [](ClipRef c, float t, float rate = 1) { return Pose{c.clip, std::clamp(t, 0.f, c.duration * .999f) * rate}; };
   if (v.ending >= 0 && v.why == 2 && k.destroyed) return held(k.destroyed, v.ending);
   if (v.thing.uses > 0 && !k.trigger.empty()) {
     float t = v.since;
-    for (const ClipRef& c : k.trigger) { if (t < c.duration) return held(c, t); t -= c.duration; }
-    if (v.ending >= 0) return k.expire ? held(k.expire, t) : held(k.trigger.back(), 1e9f);
+    for (const ClipRef& c : k.trigger) { if (t < c.duration) return held(c, t, k.rate); t -= c.duration; }
+    if (v.ending >= 0 && k.expire) return held(k.expire, t);
+    if (v.ending >= 0 || v.thing.uses >= v.def->uses) return held(k.trigger.back(), 1e9f, k.rate);      // an open chest stays open
   } else if (v.ending >= 0 && k.expire) return held(k.expire, v.ending);
+  if (!k.trigger.empty() && !k.arm && !k.idle) return held(k.trigger.front(), 0);
   const float arm = armTime(v);
   if (k.arm && (v.age < arm || !k.idle)) return held(k.arm, arm > 0 ? v.age / arm * k.arm.duration : 1e9f);
   return k.idle ? Pose{k.idle.clip, std::fmod(std::max(0.f, v.age - arm), std::max(.01f, k.idle.duration))} : Pose{};
@@ -51,7 +54,7 @@ void Props::update(float dt, const World& world, const Content& content, const s
     if (!kit || size_t(t.kind) >= kit->things.size()) continue;
     auto it = std::find_if(things_.begin(), things_.end(), [&](const ThingView& v) { return v.thing.id == t.id && v.ending < 0; });
     if (it == things_.end()) {
-      ThingView v{t, &kit->things[size_t(t.kind)], &world.kind(t)};
+      ThingView v{t, &kit->things[size_t(t.kind)], &world.kind(t), kit};
       v.age = t.age;
       if (t.from >= 0) for (const ThingView& o : things_) if (o.thing.id == t.from) v.from = o.pos, v.thrown = true;
       things_.push_back(v);
@@ -59,6 +62,7 @@ void Props::update(float dt, const World& world, const Content& content, const s
     }
     ThingView& v = *it;
     v.there = true;
+    if (t.level != v.thing.level) v.grown = 0;
     v.thing = t;
     v.pos = v.def->follows && size_t(t.owner) < fighters.size() ? fighters[size_t(t.owner)] : t.pos;
     v.age += dt, v.since += dt;            // smooth between the steps of the simulation
@@ -69,6 +73,14 @@ void Props::update(float dt, const World& world, const Content& content, const s
     if (!v.there && v.ending < 0) v.why = 4, v.ending = 0;       // online it may turn out that it never was
     if (v.ending >= 0) v.ending += dt, v.age += dt * float(!v.there), v.since += dt * float(!v.there);
     v.flash = std::max(0.f, v.flash - dt * 6);
+    v.grown += dt;
+    if (v.look->storey > 0) {
+      const bool stood = std::any_of(world.fighters().begin(), world.fighters().end(), [&](const Fighter& f) { return f.perch == v.thing.id; });
+      v.sag += ((stood ? .16f : 0.f) - v.sag) * damp(9, dt);
+      const float up = v.look->lift + v.look->storey * float(v.thing.level - 1) - v.sag + .05f * std::sin(v.age * 1.7f);
+      v.top = v.top <= 0 ? up : v.top + (up - v.top) * damp(14, dt);
+    }
+    if (v.look->drop > 0 && !v.landed && v.age >= v.def->arm) v.landed = true, effects.thud(v.pos, v.def->radius * (v.look->drop > 3 ? 2.2f : 1.2f));
     const Pose p = pose(v);
     if (p.clip != v.now.clip) v.before = v.now, v.blend = v.now.clip < 0 ? 1.f : 0.f;
     v.now = p;
@@ -102,12 +114,22 @@ float Props::rise(glm::vec2 pos) const {
   return up;
 }
 
+float Props::height(int thing) const {
+  for (const ThingView& v : things_) if (v.thing.id == thing && v.ending < 0) return v.top;
+  return 0;
+}
+float Props::height(glm::vec2 pos) const {
+  for (const ThingView& v : things_) if (v.look->storey > 0 && v.ending < 0 && glm::distance(v.pos, pos) < .3f) return v.top;
+  return 0;
+}
+
 glm::mat4 Props::place(const ThingLook& k, glm::vec3 pos, float yaw, float size) {
   return glm::scale(glm::rotate(glm::translate(glm::mat4(1), pos + glm::vec3(0, k.lift, 0)), yaw + k.yaw, glm::vec3(0, 1, 0)), glm::vec3(1, k.tall, 1) * (k.scale * size));
 }
 bool Props::shown(const World& world, const ThingView& v, int viewer) {
   const Fighter& eye = world.fighters()[size_t(viewer)];
-  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos)) return true;
+  if (world.def(eye.def).blind && v.thing.team != eye.team) return !v.def->walls.empty();     // feels its way along walls and nothing else
+  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.opens(eye, v.thing)) return true;
   if (v.def->walls.empty()) return false;
   // A wall hides its own middle, so look at the side of it that is turned here.
   const glm::vec2 along = dirOf(v.thing.angle + kPi / 2), face = dirOf(v.thing.angle) * (glm::dot(dirOf(v.thing.angle), eye.pos - v.pos) < 0 ? -.35f : .35f);
@@ -144,6 +166,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
       const float t = saturate(v.ending / kTaken);
       at = glm::mix(at, ground(v.taker, 1.f), t * t), size = 1 - .7f * t;
     }
+    if (const float t = saturate(v.age / std::max(.01f, d.arm)); k.drop > 0 && t < 1) at.y += k.drop * (1 - t * t);
     if (k.spin != 0) at.y += .05f * std::sin(v.age * 2.4f);
     i.transform = place(k, at, v.thing.angle + k.spin * v.age, size);
     i.clipA = v.now.clip, i.timeA = v.now.time;
@@ -151,17 +174,34 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     i.dissolve = std::max(over, k.fade && !v.thrown ? 1 - saturate(v.age / kAppear) : 0.f);
     i.flash = glm::vec3(1.f, .9f, .8f) * (v.flash * v.flash * .16f);
     if (d.health > 0) i.tint = glm::vec4(glm::vec3(.62f + .38f * saturate(v.thing.health / d.health * 1.25f)), 1);     // damage shows
+    i.hidden = k.hidden;
+    if (k.storey > 0) {                          // one above the other; the newest has yet to unfold
+      for (int l = 0; l < v.thing.level; ++l) {
+        const bool newest = l + 1 == v.thing.level;
+        const float t = newest ? saturate(v.grown / .24f) : 1.f, back = t - 1, swell = 1 + 2.2f * back * back * back + 1.2f * back * back;    // a little too large at first
+        const float turn = float((l * 5) % 3 - 1) * .32f + (1 - t) * 2.6f + .03f * std::sin(v.age * 1.1f + float(l));
+        const float high = (newest ? v.top : k.lift + k.storey * float(l) - v.sag * .5f) - (v.ending >= 0 ? over * over * .9f : 0.f);
+        i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos, high)), v.thing.angle + k.yaw + turn, glm::vec3(0, 1, 0));
+        i.transform = glm::scale(glm::rotate(i.transform, .035f * std::sin(v.age * 1.4f + 2 * float(l)), glm::vec3(1, 0, 0)), glm::vec3(k.scale * std::max(.08f, swell)));
+        i.seeThrough = false;
+        scene.instances.push_back(i);
+      }
+      continue;
+    }
     i.seeThrough = glm::distance(v.pos, eye.pos) < 7;  // a wall never hides the player
     if (k.glow != glm::vec3(0)) scene.lights.push_back({at + glm::vec3(0, k.lift + .4f, 0), 2.6f, k.glow * (there * (.88f + .12f * std::sin(v.age * 3)))});
     scene.instances.push_back(i);
-    if (k.under < 0 || (v.thrown && v.age < kFlight) || v.why == 3) continue;
-    i.model = k.under, i.clipA = i.clipB = -1, i.blend = 0, i.castShadow = false, i.flash = {}, i.tint = glm::vec4(1);
+    const int rarity = v.thing.rarity;
+    const ModelId under = rarity > 0 && rarity <= kRarities && v.kit->rings[rarity - 1] >= 0 ? v.kit->rings[rarity - 1] : k.under;
+    if (under < 0 || (v.thrown && v.age < kFlight) || v.why == 3) continue;
+    if (rarity >= Epic) scene.lights.push_back({at + glm::vec3(0, .3f, 0), 1.7f, rarityColor(rarity) * (1.1f * there)});
+    i.model = under, i.clipA = i.clipB = -1, i.blend = 0, i.castShadow = false, i.flash = {}, i.tint = glm::vec4(1);
     i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos, .02f)), -.35f * k.spin * v.age, glm::vec3(0, 1, 0));
     scene.instances.push_back(i);
   }
   for (const Prop& p : props_) {
     const PropKind& def = p.def();
-    if (!seeAll && p.owner != viewer && !world.clearSight(eye.pos, p.pos)) continue;
+    if (!seeAll && p.owner != viewer && (world.def(eye.def).blind || !world.clearSight(eye.pos, p.pos))) continue;
     Instance i;
     i.model = def.model;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), ground(p.pos, def.lift + .02f)), p.yaw + def.yaw, glm::vec3(0, 1, 0)), glm::vec3(def.scale));

@@ -47,7 +47,7 @@
       "weight": 4, "reach": 2, "speed": 4, "trick": 3,
       "moves": {
         "sawed_off": "Six pellets in a fan, two shells, then he reloads. Get close.",
-        "barbed_knife": "Leaves a bleeding wound. Up to three add up.",
+        "barbed_knife": "Leaves a bleeding wound. Up to six add up.",
         "grit": "A third of the damage he takes arrives late. Grit wipes most of it away and shoves enemies back.",
         "carve": "Dashes through and cuts whoever he passes.",
         "settle_the_score": "Only at full rage. Leaps and slams down, and finishes anyone left with a fifth of their health."
@@ -56,19 +56,20 @@
     },
     "tack": {
       "face": [-0.005, 1.635, 0.4],
-      "title": "The Barricade", "role": "Builder",
-      "about": "He outlived three sieges with a belt of tools and other people's guns. Give him five seconds and there will be a wall.",
+      "title": "The Barricade", "role": "Scavenger",
+      "about": "He walks in with a maul and walks out with other people's guns. Give him five seconds and there will be a wall.",
       "weight": 3, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
-        "nail_bloom": "A grenade packed with nails.",
+        "nail_bloom": "A grenade packed with nails. He has to find them first.",
         "dodge_roll": "A quick roll out of trouble."
       },
       "keys": {
-        "attack": ["Seven weapons", "Pistol, rifle, SMG, shotgun, sniper, launcher and maul. The wheel or V changes them, and each has its own magazine."],
+        "attack": ["Weapons", "Starts with a maul. Six guns wait in chests, in four rarities: the rarer, the harder they hit. The wheel or V changes them."],
         "skill2": ["Build", "Hold and turn the wheel: wall, window, doorway, floor, ramp or roof. Walls stop shots and sight."],
-        "skill3": ["Pocket", "Hold and turn the wheel: a shield, bandages, smoke, a floor trap or a spring pad."],
-        "ult": ["Crate", "The next of three crates of loot: a stronger weapon, better walls, ammunition, healing."]
-      }
+        "skill3": ["Pocket", "What he found: a shield, bandages, smoke, floor traps, spring pads. Hold and turn the wheel."],
+        "ult": ["Grand Bloom", "Drops a great chest somewhere on the map, always with an epic or mythic weapon and steel for his walls."]
+      },
+      "note": "He opens a chest by walking into it. Marks at the edge of the screen show the way to the nearest ones."
     },
     "hask": {
       "face": [0.056, 1.62, 0.41],
@@ -76,14 +77,14 @@
       "about": "He kept the forest's gates for thirty winters. Something in there kept him in return.",
       "weight": 3, "reach": 3, "speed": 3, "trick": 4,
       "moves": {
-        "night_pistol": "A steady pistol. Whoever stands in his searchlight stays marked.",
+        "night_pistol": "A steady pistol. His searchlight lights up whoever stands in it, more and more.",
         "claw_swipe": "One heavy swipe with a hand that isn't quite his.",
         "night_dodge": "A short step aside.",
         "trail_camera": "Lights up opponents who come near it and shows them to you.",
         "vivid_mode": "Sets off all his cameras at once.",
-        "turn_hush": "Becomes the Hush for twelve seconds, a wolf that hears through walls and hurts marked opponents more."
+        "turn_hush": "Becomes the Hush for twelve seconds, a blind wolf that hunts by ear and hurts lit opponents more."
       },
-      "note": "The Hush has five moves of its own: claws, a long launch, listening, a howl and a way to slip off."
+      "note": "The Hush sees no opponents, only the lights of what it hears. Whoever stands still can't be found. Twenty stacks of light stun."
     },
     "orsin": {
       "face": [0.046, 1.745, 0.41],
@@ -91,15 +92,17 @@
       "about": "He has never lost a game, only the people he played with. The deck keeps them all.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
-        "card_throw": "A spinning card with a very sharp edge.",
-        "giant_card": "A card the size of a door slams down.",
-        "coat_leap": "Leaps with his coat spread out."
+        "card_throw": "A sharp spinning card. One in three leaves a paper cut.",
+        "grow": "The card in flight grows, shoves everybody away and stays in the air. Up to three stack.",
+        "coat_leap": "A leap. Near a floating card he jumps onto it, and off it onto somebody's head."
       },
       "keys": {
-        "skill2": ["Monster card", "Calls the monster he was dealt. A Briar Stag can be given up for the far stronger Cathedral Stag."],
-        "skill3": ["Trap or spell", "Three traps that wait, three spells that don't. Every use deals the next card."],
-        "ult": ["Boss card", "The Ossuary Regent, Solenne or Vhal fights at his side for a while."]
-      }
+        "skill": ["Monster", "Calls a monster from his hand. Hold and turn the wheel to choose. The strongest ask for a sacrifice."],
+        "skill2": ["Trap", "Lays a trap from his hand on the ground."],
+        "skill3": ["Spell", "Uses a spell from his hand."],
+        "ult": ["Legend", "The Ossuary Regent, Solenne or Vhal fights at his side. Sooner, if he sacrifices the right monsters."]
+      },
+      "note": "He holds up to five cards and draws one every five seconds. Now and then he may add a new one to his deck: hold G to choose."
     }
   }
 }

@@ -41,16 +41,16 @@ A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. The camera shows
 | Holgrun | Slow, tough axe fighter whose slam and charge stun. |
 | Strafe | Shooter with an AK-47, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
-| Tack | Builder with seven weapons. Puts up walls, traps and spring pads, patches himself up and opens crates for loot. |
-| Hask | Night warden with a pistol and a searchlight. Whoever stands in his light stays marked. Then he turns into the Hush, a wolf that finds marked opponents anywhere and hurts them more. |
-| Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a boss. |
+| Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
+| Hask | Night warden with a pistol and a searchlight. Whoever stands in his light gets lit, more and more. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
+| Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
 
 Grudge's abilities:
 
 | Ability | What it does | At full rage |
 |---|---|---|
 | Sawed-off (left click) | A fan of six pellets. Two shells, then he reloads by himself. | Eight pellets, faster reload |
-| Barbed Knife (1) | A thrown knife that leaves a bleeding wound. Up to three wounds add up. | Three knives in a fan |
+| Barbed Knife (1) | A thrown knife that leaves a wound that bleeds for 8 seconds. Every knife that hits adds a stack, up to six, and starts the 8 seconds again. | Three knives in a fan, a stack for each |
 | Grit (2) | A third of the damage he takes arrives late, shown dark on his health bar. Grit wipes most of it away and shoves enemies back. | Wipes all of it away |
 | Carve (Space) | A dash that cuts whoever he passes. | A shadow repeats the cut |
 | Settle the Score (R) | Only at full rage: leaps to the pointer and slams down. Anyone left with a fifth of their health or less dies. | |
@@ -59,12 +59,28 @@ Tack's abilities:
 
 | Ability | What it does |
 |---|---|
-| Seven weapons (left click) | Brad pistol, Longspan rifle, Stitcher SMG, Twin Joist shotgun, Plumbline sniper, Wrecker launcher and Splitter maul. Each has its own magazine. |
-| Nail Bloom (1) | A nail grenade. |
+| Weapon (left click) | The Splitter maul is always there. The Brad pistol, Longspan rifle, Stitcher SMG, Twin Joist shotgun, Plumbline sniper and Wrecker launcher have to be found. Each has its own magazine. |
+| Nail Bloom (1) | A nail grenade. Has to be found, up to four. |
 | Build (2) | Wall, window, doorway, floor, ramp or roof on a grid. Walls stop shots and sight until they are shot down, a window lets both through, a floor makes him faster and a ramp stronger while he stands on it, and a roof hides him below it. |
-| Pocket (3) | Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) or a Spring Pad that throws him ahead. |
-| Crate (R) | The next of three crates with loot to pick up: a weapon with more punch for a while, stone or steel for stronger walls, ammunition, healing. |
+| Pocket (3) | What he found of these: Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) and a Spring Pad that throws him ahead. Each use takes one. |
+| Grand Bloom (R) | A large chest drops at a random place on the map. It always holds an epic or mythic weapon, steel for the strongest walls, a Guard Bottle, Nail Blooms and Bandages. |
 | Dodge roll (Space) | A quick roll. |
+
+Tack's chests:
+
+- Five wait at random places when a round starts. A new one turns up every eight seconds while fewer than five are left.
+- He opens one by walking into it, and picks up what falls out by touching it. Marks at the edge of the screen show where the nearest ones are, and always the way to a Grand Bloom.
+- Everything found is gone in the next round. Nobody else can open chests, but opponents may snatch the bandages and bottles that fall out.
+- With two Tacks in a fight, both can open every chest except the other one's Grand Bloom.
+
+| Weapon rarity | Colour | Damage | Nail Tin (small chest) | Bloom Cache (large chest) | Grand Bloom (ultimate) |
+|---|---|---|---|---|---|
+| Common | Grey | normal | 60% | 15% | never |
+| Rare | Blue | +20% | 29% | 45% | never |
+| Epic | Purple | +45% | 9% | 32% | 62% |
+| Mythic | Gold | +75% | 2% | 8% | 38% |
+
+A weapon he already has is only worth picking up if it is rarer.
 
 Hask's abilities, and what they are while he is the Hush:
 
@@ -72,21 +88,60 @@ Hask's abilities, and what they are while he is the Hush:
 |---|---|---|
 | Left click | Pistol | Claws |
 | 1 | A heavy claw | A long leap that crashes down |
-| 2 | Trail camera: lights up opponents who come near and shows them to you | Listen: the screen goes dark, but you see every sound, even behind walls |
+| 2 | Trail camera: lights up opponents who come near and shows them to you | Listen: you hear everything everywhere for a few seconds, even somebody who stands still |
 | 3 | Lights up all his cameras at once | Howl: slows opponents and makes him faster |
 | Space | Dodge | Slip away |
 | R | Hush form: turns into the wolf for 12 seconds | Turn back |
 
-Orsin's abilities:
+The Hush is blind. You see the arena dimly, but no opponents, shots or traps. Every noise puts a light on the place where it was made, and the light fades within a second or two. Steps carry about 8 metres, blows and dashes 14, and shots, thrown knives and explosions the whole arena. Whoever stands still and does nothing can't be found. When somebody hunts you as the Hush, pale rings on the ground show which of your noises he has just heard. A bot that plays the Hush knows no more than you would.
+
+Hask's searchlight adds a stack of Lit for every quarter of a second in it, his cameras three at once. The stacks wear off one by one, one every 3 seconds. Each makes your noises carry 5% farther and lets the Hush hurt you 2% more, and the Hush hears lit opponents breathe. At 20 stacks you are stunned for 3.5 seconds, and then all of them are gone.
+
+Orsin plays with a deck. It is put together at random when the match starts: six monsters, three traps and three spells. He holds up to five cards, begins each round with four and draws one every 5 seconds. A used card goes to the discards, which are shuffled into a new pile when the old one is empty. Every 18 seconds he is offered three new cards. Hold G and turn the wheel to choose one, or the marked one joins the deck after 12 seconds. The deck keeps its new cards for the whole match, up to 24.
 
 | Ability | What it does |
 |---|---|
-| Card throw (left click) | A spinning card. |
-| Giant card (1) | A card the size of a door that slams down. |
-| Monster card (2) | Calls the monster that was dealt: Ashmoth, Bellwarden, Briar Stag or Cairn Tortoise. While a Briar Stag stands, he can give it up for the much stronger Cathedral Stag. |
-| Trap or spell card (3) | Jaw of Debts, Hanging Verdict and Mirror Grave wait for opponents or throw shots back. Ember Writ burns the ground, Ninefold Blades circle him, Borrowed Hour makes his cooldowns shorter. |
-| Boss card (R) | The Ossuary Regent, Solenne or Vhal fights for him for a while. |
-| Leap (Space) | A leap with his coat spread out. |
+| Card throw (left click) | A spinning card. One in three leaves a paper cut, which bleeds and stacks up to three times. This never uses up cards from his hand. |
+| Grow (right click) | The card in flight grows and stays in the air for as long as nobody breaks it. It shoves everybody away. Grow another one over it to stack them, up to three high. |
+| Monster (1) | Calls a monster from his hand, up to three at a time. |
+| Trap (2) | Lays a trap from his hand on the ground. |
+| Spell (3) | Uses a spell from his hand. |
+| Legend (R) | The Ossuary Regent, Solenne or Vhal fights beside him for a while. Before it is charged, he can sacrifice the right monsters for it instead. |
+| Leap (Space) | A leap. Close to a floating card he jumps onto it. Up there nothing hits him, but opponents can break the card under him, and Space is a high leap that hits whoever he lands on. The higher the stack, the farther and harder. |
+
+Hold a card's key and turn the wheel to choose among the cards of that sort. The game shows what each one does and what it asks for.
+
+| Monster | Kind | Asks for | What it does |
+|---|---|---|---|
+| Ashmoth | Winged | | Flies. While it lives, his thrown cards cut more often. |
+| Inkhound | Beast | | Very fast. Its bites are paper cuts, and its howl makes him faster. |
+| Briar Stag | Beast | | Charges, cuts and nearly stops enemies for a moment. |
+| Candle Shepherd | Warden | | Heals him and itself. |
+| Bellwarden | Warden | any monster | Rings a bell that stuns, and takes shots for him. |
+| Cairn Tortoise | Stone | any monster | Very tough. Its stones burst when it is killed. |
+| Cathedral Stag | Beast | a Briar Stag | Its bells stun everybody close to it. |
+| Tollgate Ox | Stone | a trap on the ground and another card | Tosses enemies aside and stuns with its gate. |
+| Ossuary Regent | Legend | a Warden and any other | Four arms, and a slam that shakes the ground. |
+| Solenne | Legend | a Winged one and any other | Flies, throws rays from afar and calls the black sun down. |
+| Vhal | Legend | a Stone one and a Beast | Bites hard and breathes fire for a long time. |
+
+| Trap or spell | What it does |
+|---|---|
+| Jaw of Debts | Holds the first enemy who steps in, and leaves two paper cuts. |
+| Hanging Verdict | Its chains drag enemies to the post and slow them. |
+| Mirror Grave | Throws enemies away and sends their shots back for a while. |
+| Bramble Cellar | Briars that reach far, cut and slow. |
+| Widow Lantern | Shows enemies around it. Whoever comes close takes 25% more damage for a while. |
+| Ember Writ | Burns the ground. Twice as hard for those who bleed. |
+| Ninefold Blades | Nine cards circle him, then fly outward. |
+| Borrowed Hour | Draws a card. Close to it his cooldowns run much faster and enemies are slower. |
+| Magpie's Due | Draws two cards. |
+| Wax Seal | A shield for him and all his monsters. |
+| Long Winter | Freezes the ground. Enemies on it are slowed and hurt. |
+
+Nobody takes damage from falling, Orsin included.
+
+Bleeding, slows, stuns and the like show as small icons above the health bar of whoever has them, with the number of stacks and a line for the time that is left. Your own are also listed with names above your health.
 
 Look away from a flash and it blinds you for a much shorter time.
 
@@ -126,7 +181,17 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 
 Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. The game loads every JSON file in that folder, and C steps through them. `DESIGN.md` has the model requirements.
 
-A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons to choose from, walls, traps, chests with loot and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows cards that are dealt, monsters and bosses. `DESIGN.md` explains all of it.
+Any effect of an ability can also leave lasting effects, in stacks if you like:
+
+    "apply": [ { "what": "bleed", "stacks": 1, "time": 8, "power": 1.5 }, { "what": "haste", "power": 0.2, "time": 3, "self": true } ]
+
+`what` is `stun`, `slow`, `blind`, `bleed`, `lit`, `haste`, `boost`, or one of your own from the same file:
+
+    "lasting": { "rot": { "name": "Rot", "icon": "ui/lasting/rot.png", "stacks": 4, "time": 5, "wear": "one_by_one", "damage": 1, "slow": 0.05, "frail": 0.05 } }
+
+`stacks` is how many fit on one fighter; with 1, a new one only renews the old. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `stun` and `blind` are `true` or `false`, and `good` marks what helps. `"full": { "what": "stun", "time": 3.5 }` sets off another effect when all stacks are there; when that is over, the stacks are gone. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
+
+A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `DESIGN.md` explains all of it.
 
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask and Orsin into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 

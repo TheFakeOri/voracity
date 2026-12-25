@@ -36,19 +36,24 @@ vec3 heard(vec3 seen) {
   vec3 c = vec3(0.30, 0.42, 0.52) * line * mix(broken * (0.05 + 0.16 * exp(-away * 0.16)) + 0.5 * echo * broken, 0.42, self);
   c += vec3(0.05, 0.075, 0.10) * echo * 0.35;
   c += luma(seen) * vec3(0.05, 0.065, 0.08) * self;
-  // Sounds: smoke with a bright heart, at the place where they were made.
+  // Sounds: a light where each was made. It falls on the ground and on whatever stands there, with a little drifting smoke around its heart.
   float aspect = F.screen.x * F.screen.w;
+  vec3 fall = vec3(0), heart = vec3(0);
   for (int i = 0; i < int(F.hearing.y); ++i) {
     vec4 s = F.sounds[i].posRadius, tint = F.sounds[i].color, h = F.vp[0] * vec4(s.xyz, 1.0);
+    vec3 to = (p - s.xyz) / (s.w * 1.15);
+    fall += tint.rgb * exp(-dot(to, to));
     if (h.w <= 0.1) continue;
-    float radius = s.w * abs(F.proj[1][1]) * 0.5 / h.w;
+    float radius = s.w * 0.62 * abs(F.proj[1][1]) * 0.5 / h.w;
     vec2 q = (vUv - (h.xy / h.w * 0.5 + 0.5)) * vec2(aspect, 1.0) / radius;
     if (dot(q, q) > 2.6) continue;
     vec2 bent = q + (vec2(smoke(vec3(q * 1.3, tint.w + t * 0.5)), smoke(vec3(q * 1.3 + 7.7, tint.w + 3.0 + t * 0.5))) - 0.5) * 1.3;
     float d = length(bent), n = smoke(vec3(bent * 2.2, tint.w * 1.7 - t * 0.35));
     float body = smoothstep(1.0, 0.15, d + (n - 0.5) * 0.9) * (0.25 + 0.75 * smoothstep(0.3, 0.75, n));
-    c += tint.rgb * (body * 0.42 + exp(-dot(bent, bent) * 13.0) * 0.9);
+    heart += tint.rgb * (body * 0.16 + exp(-dot(bent, bent) * 11.0) * 0.5);
   }
+  c += fall / (1.0 + 0.5 * luma(fall)) * (seen * 1.35 + luma(seen) * 0.2 + 0.03 + 0.35 * line);    // many at once don't glare
+  c += heart / (1.0 + 0.9 * luma(heart));
   return c;
 }
 // Enlarges the scene with a Catmull-Rom filter in five looks, which keeps edges crisp; held between the nearest pixels, so bright ones get no halo.

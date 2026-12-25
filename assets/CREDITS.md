@@ -103,7 +103,8 @@ Modified: repainted, refitted, rigged again and reduced. The grenade, flash, mol
 
 `models/tack`, `models/hask` and `models/orsin`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells.
 Modelled, textured and animated for Voracity. The bodies of Tack, Hask and Orsin start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0.
-The names on the cards are set in IM Fell English SC by Igino Marini, SIL Open Font License 1.1. The font itself is not part of the game.
+The names on the cards are set in IM Fell English SC by Igino Marini, the texts in Crimson Text by Sebastian Kosch, both SIL Open Font License 1.1. The fonts themselves are not part of the game.
+All cards, monsters, traps and spells are designs of this game.
 Their icons (`ui/tack`, `ui/hask`, `ui/orsin`) are pictures of these models.
 
 ## Sounds

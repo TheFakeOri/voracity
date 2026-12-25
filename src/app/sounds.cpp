@@ -64,7 +64,9 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     }
     // Things on the ground go by their own names, creatures by theirs.
     case EventKind::Picked: if (ability) p.seconds = 0, audio_.cue("picked", ability->id, p); break;
-    case EventKind::Placed: p.owner = -1; p.seconds = 0; audio_.cue("placed", e.fx, p); break;
+    case EventKind::Placed:
+      if (w.phase() == Phase::Countdown) break;                     // the chests of a new round are simply there
+      p.owner = -1; p.seconds = 0; audio_.cue("placed", e.fx, p); break;
     case EventKind::Sprung: p.owner = -1; p.seconds = 0; audio_.cue("sprung", e.fx, p); break;
     case EventKind::Struck: p.owner = -1; p.seconds = 0; audio_.cue("struck", e.fx, p); break;
     case EventKind::Reflected: p.owner = -1; p.seconds = 0; audio_.cue("reflected", e.fx, p); break;
@@ -75,6 +77,12 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Became: p.seconds = 0; audio_.cue("became", def.id, p); break;
     case EventKind::Aided: p.seconds = 0; audio_.cue("aided", e.fx, p); break;
     case EventKind::ShieldBroke: p.owner = -1; p.seconds = 0; audio_.cue("shieldbroke", {}, p); break;
+    case EventKind::Drew: case EventKind::Offered: case EventKind::Drafted:      // nobody else hears him shuffle
+      if (e.fighter == me) flat.volume = p.volume, audio_.cue(e.kind == EventKind::Drew ? "drew" : e.kind == EventKind::Offered ? "offered" : "drafted", ability ? ability->id : std::string(), flat);
+      break;
+    case EventKind::Discarded: p.seconds = 0; audio_.cue("discarded", ability ? ability->id : std::string(), p); break;
+    case EventKind::Grown: p.owner = -1; p.seconds = 0; p.pitch = 1 - .06f * (e.amount - 1); audio_.cue("grown", def.id, p); break;     // the higher, the deeper
+    case EventKind::Perched: p.seconds = 0; audio_.cue("perched", def.id, p); break;
     case EventKind::Executed: p.owner = -1; audio_.cue("executed", e.fx, p); break;
     case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;

@@ -1,20 +1,20 @@
 {
-  "id": "ossuary_regent", "name": "Ossuary Regent", "model": "models/orsin/ossuary_regent.glb", "health": 240, "speed": 2.8, "radius": 1.1,
+  "id": "ossuary_regent", "name": "Ossuary Regent", "model": "models/orsin/ossuary_regent.glb", "health": 204, "speed": 2.8, "radius": 1.1,
   "girth": 0.55, "color": [0.85, 0.8, 0.68],
-  "creature": { "life": 14, "enter": 1.9, "boss": true },
+  "creature": { "life": 14, "enter": 1.9, "boss": true, "kind": "undead" },
   "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "heavy": "heavy_attack", "effect": "effect" },
   "abilities": {
     "attack": {
       "id": "regent_rake", "name": "Rake", "clip": "attack", "cooldown": 1.9, "castTime": 0.95, "recover": 0.6, "moveScale": 0.4,
-      "effects": [ { "kind": "melee_cone", "at": 0.7, "damage": 18, "knockback": 7, "range": 3.3, "halfAngle": 65, "fx": "heavy_bones" } ]
+      "effects": [ { "kind": "melee_cone", "at": 0.7, "damage": 16.2, "knockback": 7, "range": 3.3, "halfAngle": 65, "fx": "heavy_bones" } ]
     },
     "skill": {
       "id": "regent_slam", "name": "Grave slam", "clip": "heavy", "cooldown": 6, "castTime": 1.5, "recover": 0.8, "moveScale": 0.1, "warmup": 2,
-      "effects": [ { "kind": "area_burst", "at": 1.3, "damage": 26, "knockback": 9, "stun": 0.4, "radius": 3.6, "fx": "crater_regent" } ]
+      "effects": [ { "kind": "area_burst", "at": 1.3, "damage": 23.4, "knockback": 9, "stun": 0.4, "radius": 3.6, "fx": "crater_regent" } ]
     },
     "skill2": {
       "id": "regent_dread", "name": "Dread", "clip": "effect", "cooldown": 9, "castTime": 1.2, "recover": 1.4, "moveScale": 0.1, "warmup": 5,
-      "effects": [ { "kind": "area_burst", "at": 1.0, "damage": 6, "slow": 0.45, "slowTime": 2.2, "radius": 5, "fx": "dust_dread" } ]
+      "effects": [ { "kind": "area_burst", "at": 1.0, "damage": 5.4, "slow": 0.45, "slowTime": 2.2, "radius": 5, "fx": "dust_dread" } ]
     }
   }
 }

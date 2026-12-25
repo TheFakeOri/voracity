@@ -1,0 +1,15 @@
+{
+  "id": "tollgate_ox", "name": "Tollgate Ox", "model": "models/orsin/tollgate_ox.glb", "health": 133, "speed": 3.0, "radius": 0.95, "girth": 0.55,
+  "color": [0.58, 0.55, 0.48], "creature": { "life": 22, "enter": 1.1, "kind": "stone" },
+  "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "effect": "effect" },
+  "abilities": {
+    "attack": {
+      "id": "ox_gore", "name": "Gore", "clip": "attack", "cooldown": 2.0, "castTime": 0.9, "recover": 0.6, "moveScale": 0.5,
+      "effects": [ { "kind": "melee_cone", "at": 0.68, "damage": 15.2, "knockback": 11, "range": 2.7, "halfAngle": 45, "fx": "heavy_ox" } ]
+    },
+    "skill": {
+      "id": "gate_shut", "name": "Gate shut", "clip": "effect", "cooldown": 8, "castTime": 1.1, "recover": 0.6, "moveScale": 0.1, "warmup": 2.5,
+      "effects": [ { "kind": "area_burst", "at": 0.8, "damage": 11.2, "knockback": 3, "stun": 0.8, "radius": 3.0, "fx": "crater_gate" } ]
+    }
+  }
+}

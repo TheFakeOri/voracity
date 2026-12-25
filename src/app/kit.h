@@ -23,10 +23,15 @@ struct ThingLook {
   ModelId model = -1, under = -1;      // under: a second model on the ground below it
   float scale = 1, tall = 1, yaw = 0, lift = 0, spin = 0;     // tall: stretches it upwards; spin: radians per second, and it bobs
   float rise = 0;                      // a slope: whoever stands on its far edge is this high up
+  float storey = 0;                    // hangs in the air at `lift`, and every storey more (Thing::level) this much higher
+  std::vector<int> hidden;             // nodes that aren't drawn
   glm::vec3 glow{0};                   // light it gives off
   bool fade = false;                   // appears softly, for want of a clip that shows it
   ClipRef arm, idle, expire, destroyed;
-  std::vector<ClipRef> trigger;        // one after the other when it goes off
+  std::vector<ClipRef> trigger;        // one after the other when it goes off; without arm and idle it waits in the first pose. Durations are already divided by `rate`
+  float rate = 1;                      // how fast these clips play
+  float drop = 0;                      // comes down from this high while it arms
+  int icon = -1;                       // for UiRect::icon, where the HUD shows the way to it
   float triggerLength() const { float t = 0; for (const ClipRef& c : trigger) t += c.duration; return t; }
 };
 
@@ -60,10 +65,13 @@ struct Kit {
   std::vector<Weapon> weapons;         // same order as the choices for the attack; may be empty
   Move enter, arrive, win, swap;       // arrive: right after turning into this character; swap: its strike is when the weapon changes
   Move jump;                           // thrown into the air by something
+  Move draw, draft;                    // a card is drawn from the deck, a new one goes into it
+  std::vector<ModelId> cards;          // by the number of a card, see DeckDef. With them the carried things are places for the cards in the hand
   Move hit, stunned, death;            // stunned repeats, death stays on its last frame
   std::vector<std::pair<std::string, Move>> abilities;         // by ability id
   std::vector<PropKind> props;
   std::vector<ThingLook> things;       // parallel to CharacterDef::things
+  ModelId rings[kRarities]{-1, -1, -1, -1};      // under a weapon that lies on the ground, by its rarity
   const Move* ability(const std::string& id) const { for (const auto& m : abilities) if (m.first == id) return &m.second; return nullptr; }
 };
 // False when the file is there but can't be used. Models and clips that don't exist are logged and left out.

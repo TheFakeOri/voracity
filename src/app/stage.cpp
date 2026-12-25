@@ -88,7 +88,9 @@ void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at,
   else anim_.apply(i);
   if (c.defs[size_t(def_)].rage.exists()) i.glow = .25f;
   out.push_back(i);
-  actor_.holding(out, int(out.size()) - 1);
+  std::vector<uint8_t> hand;                    // some of everything in the deck
+  if (const DeckDef& deck = c.defs[size_t(def_)].deck; deck.exists()) for (size_t n = 0; n < size_t(deck.hand); ++n) hand.push_back(uint8_t(deck.cards[n * deck.cards.size() / size_t(deck.hand)].code));
+  actor_.holding(out, int(out.size()) - 1, hand);
 }
 
 void Stage::load(Content& c) {

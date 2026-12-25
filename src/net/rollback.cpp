@@ -19,6 +19,7 @@ Command pack(const Input& in) {
   c.aimX = fixed(in.aim.x), c.aimY = fixed(in.aim.y);
   for (int s = 0; s < kInputSlots; ++s) if (in.hold[s]) c.hold |= uint8_t(1 << s);
   if (in.turn) c.hold |= in.turn > 0 ? 0x40 : 0x80;            // the two bits that are left
+  c.more = uint8_t((in.grow ? 1 : 0) | (in.draft ? 2 : 0));
   return c;
 }
 Input unpack(const Command& c) {
@@ -27,6 +28,7 @@ Input unpack(const Command& c) {
   in.aim = glm::vec2(c.aimX, c.aimY) / kAimScale;
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = c.hold >> s & 1;
   in.turn = (c.hold >> 6 & 1) - (c.hold >> 7 & 1);
+  in.grow = c.more & 1, in.draft = c.more & 2;
   return in;
 }
 
@@ -44,7 +46,11 @@ Rollback::Rollback(World start, int me) : now_(std::move(start)), me_(me), befor
 int Rollback::final() const { const int n = std::min(heard_, steps_); return wrong_ >= 0 ? std::min(wrong_, n) : n; }
 bool Rollback::waits(EventKind k) { return k == EventKind::Death || k == EventKind::RoundWon || k == EventKind::Executed; }
 
-Command Rollback::guess(int step) const { return commands_[1 - me_][at(std::min(step, heard_ - 1))]; }
+Command Rollback::guess(int step) const {
+  Command c = commands_[1 - me_][at(std::min(step, heard_ - 1))];
+  if (step >= heard_) c.hold &= 0x3f;             // keys stay down, but nobody turns the wheel at every step
+  return c;
+}
 
 void Rollback::play(int step) {
   before_[size_t(step % kSnapshots)] = now_;

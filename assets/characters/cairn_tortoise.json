@@ -1,12 +1,15 @@
 {
-  "id": "cairn_tortoise", "name": "Cairn Tortoise", "model": "models/orsin/cairn_tortoise.glb", "health": 170, "speed": 2.0, "radius": 0.9,
+  "id": "cairn_tortoise", "name": "Cairn Tortoise", "model": "models/orsin/cairn_tortoise.glb", "health": 119, "speed": 2.0, "radius": 0.9,
   "girth": 0.55, "color": [0.6, 0.58, 0.5],
-  "creature": { "life": 22, "enter": 1.4 },
+  "creature": {
+    "life": 22, "enter": 1.4, "kind": "stone",
+    "falls": [ { "kind": "area_burst", "at": 0, "damage": 12.8, "knockback": 10, "radius": 2.8, "fx": "crater_cairn" } ]
+  },
   "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "effect": "effect" },
   "abilities": {
     "attack": {
       "id": "cairn_bite", "name": "Bite", "clip": "attack", "cooldown": 2.3, "castTime": 1.05, "recover": 0.8, "moveScale": 0.3,
-      "effects": [ { "kind": "melee_cone", "at": 0.92, "damage": 15, "knockback": 4, "range": 2.2, "halfAngle": 50, "fx": "heavy_bite" } ]
+      "effects": [ { "kind": "melee_cone", "at": 0.92, "damage": 12.0, "knockback": 4, "range": 2.2, "halfAngle": 50, "fx": "heavy_bite" } ]
     },
     "skill": {
       "id": "cairn_shelter", "name": "Shelter", "clip": "effect", "cooldown": 9, "castTime": 0.9, "recover": 1.0, "moveScale": 0.1, "warmup": 1,

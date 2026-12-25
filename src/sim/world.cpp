@@ -4,9 +4,9 @@
 namespace vor {
 namespace {
 constexpr float kPi = 3.14159265f, kEps = 1e-4f, kKnockKeep = .8607079764f /* exp(-9 * kStep) */, kMaxKnock = 24.f, kFlinch = .2f;
-constexpr float kBleedTick = .5f, kReloadIdle = 1.2f;   // a gun that isn't empty is topped up after this long without a shot
+constexpr float kReloadIdle = 1.2f;   // a gun that isn't empty is topped up after this long without a shot
 constexpr float kZoneTick = .25f, kLobRadius = .12f, kBlindSight = .3f, kAirTurn = 3.2f;
-constexpr float kLitRate = 4.f, kUnderRoof = 2.4f, kFormOver = .001f;
+constexpr float kUnderRoof = 2.4f, kFormOver = .001f;
 constexpr float kFollowThrough = .1f;      // seconds a fighter keeps facing its blow after it fell
 constexpr size_t kMaxFighters = 64;  // one bit each in the hit masks
 uint64_t bit(int id) { return uint64_t(1) << unsigned(id); }
@@ -27,6 +27,7 @@ World::World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed) {
   fixed->defs = std::move(defs);
   std::string ignored;
   link(fixed->defs, ignored);
+  fixed->lasting = lastingOf(fixed->defs);
   const auto inOrder = [](std::vector<Effect>& list) { std::stable_sort(list.begin(), list.end(), [](const Effect& l, const Effect& r) { return l.at < r.at; }); };
   for (CharacterDef& d : fixed->defs) {
     for (AbilityDef& a : d.abilities) inOrder(a.effects), inOrder(a.raged);
@@ -70,7 +71,8 @@ bool World::clearSight(glm::vec2 a, glm::vec2 b) const {
   return true;
 }
 bool World::canSee(const Fighter& viewer, const Fighter& target) const {
-  if (target.shown > 0 || (target.lit > 0 && def(viewer.def).beam.hunts > 0)) return true;
+  if (def(viewer.def).blind) return false;              // knows the others by their noise, see hears()
+  if (target.shown > 0) return true;
   if (viewer.blinded > kBlindSight) return false;       // shapes come back shortly before the last glare is gone
   if (target.cover && target.castSlot < 0 && glm::distance(viewer.pos, target.pos) > kUnderRoof) return false;
   for (const Thing& t : things_)                        // smoke hides whatever is more than a step behind its edge, from both sides
@@ -93,7 +95,10 @@ void World::restart() {
 
 Input World::botInput(const Fighter& f) {
   if (f.id < 0 || size_t(f.id) >= fighters_.size()) return {};
-  return Ops{*this}.think(f);
+  Ops ops{*this};
+  Input in = ops.think(f);
+  ops.play(f, in);
+  return in;
 }
 
 void World::step(const Input& human) { seat(); step(std::vector<Input>(fighters_.size(), human).data(), fighters_.size()); }
@@ -120,7 +125,7 @@ void World::step(const Input* byFighter, size_t count) {
     const Fighter& f = fighters_[i];
     inputs[i].aim = f.pos + dirOf(f.facing);
     if (f.brain == Brain::Human && i < count) inputs[i] = byFighter[i];
-    if (f.brain == Brain::Bot) inputs[i] = ops.think(f);
+    if (f.brain == Brain::Bot) inputs[i] = ops.think(f), ops.play(f, inputs[i]);
     if (f.brain == Brain::Creature) inputs[i] = ops.serve(f);
     if (f.brain == Brain::Dummy && f.knock == glm::vec2(0)) {   // walks back after being knocked away, so it stays easy to train on
       const glm::vec2 back = f.home - f.pos;
@@ -150,6 +155,7 @@ void World::step(const Input* byFighter, size_t count) {
   ops.deaths();
   ops.rounds();
   for (Fighter& f : fighters_) ops.animate(f, kStep);
+  ops.listen();
 }
 
 float World::Ops::random() {
@@ -191,6 +197,7 @@ void World::Ops::toHome(Fighter& f) {
   if (f.brain == Brain::Creature) fresh.act = Act::Dead, fresh.actTime = 1000;
   else fresh.health = w.def(f.self).health;
   if (f.def == f.self) std::copy(std::begin(f.pick), std::end(f.pick), fresh.pick);   // the player's choices outlast the round
+  fresh.library = std::move(f.library);                                               // and so does the deck
   f = fresh;
   Memory& m = w.memory_[size_t(f.id)];
   const BotLevel level = m.level;
@@ -202,12 +209,16 @@ void World::Ops::toHome(Fighter& f) {
   m.think = random(.15f, .5f);  // nobody reacts to the gong instantly
 }
 
-// Full magazines and charges, and fresh cards.
+// Full magazines and charges, and a fresh hand.
 void World::Ops::equip(Fighter& f) {
   const CharacterDef& d = w.def(f.def);
+  if (d.deck.exists()) {
+    if (f.library.empty()) gather(f);
+    shuffle(f);
+  }
   for (int s = 0; s < kInputSlots; ++s) {
     if (int(f.pick[s]) >= d.choices(s)) f.pick[s] = 0;
-    if (d.dealt[s]) f.pick[s] = 255, deal(f, s);
+    if (!w.owns(f, s, f.pick[s])) { f.pick[s] = 0; for (int i = d.choices(s); --i >= 0;) if (w.owns(f, s, i)) f.pick[s] = uint8_t(i); }
     f.stock[s] = float(d.abilities[s].charges);
   }
   for (int i = 0; i < int(std::size(f.magazine)); ++i) f.magazine[i] = i < d.choices(Slot::Attack) ? uint8_t(d.ability(Slot::Attack, i).shells) : uint8_t(0);
@@ -221,6 +232,7 @@ void World::Ops::resetRound(std::vector<Event>& out) {
   w.echoes_.clear();
   w.zones_.clear();
   w.things_.clear();
+  w.noises_.clear();
   w.rebuild();
   w.phase_ = Phase::Countdown;
   w.phaseTime_ = 0;
@@ -260,14 +272,14 @@ void World::Ops::control(Fighter& f, const Input& in) {
         if (f.stock[s] < most) f.cooldown[s] = d.abilities[s].cooldown;
       }
     }
-  for (float* t : {&f.stunned, &f.slowed, &f.invulnerable, &f.blinded, &m.flinch, &f.shielded, &f.hasted, &f.boosted, &f.hearing, &f.lit, &f.shown}) countDown(*t);
-  if (f.slowed <= 0) f.slowAmount = 0;
+  for (float* t : {&f.invulnerable, &m.flinch, &f.shielded, &f.hearing, &f.shown}) countDown(*t);
   if (f.shielded <= 0) f.shield = 0;
-  if (f.hasted <= 0) f.haste = 0;
-  if (f.boosted <= 0) f.boost = 0;
+  wear(f);
   if (f.form > 0) f.form = std::max(kFormOver, f.form - (w.phase_ == Phase::Fighting ? kStep : 0.f));
   rage(f);
-  if (in.turn != 0) turn(f, in);
+  if (in.turn != 0 && !in.draft) turn(f, in);
+  cards(f, in);
+  grow(f, in);
 
   // A press is remembered for a moment, and for as long as it is held. Only the attack repeats while held.
   const bool leapPressed = in.hold[Slot::Dash] && !m.held[Slot::Dash];
@@ -295,7 +307,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
     for (const int pressed : {int(Slot::Dash), int(Slot::Ult), int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3), int(Slot::Attack)}) {
       const int s = pressed == Slot::Attack && f.swapped ? int(Slot::AltAttack) : pressed;
       const AbilityDef& a = w.ability(f, s);
-      if (m.buffer[pressed] <= 0 || !a.exists() || w.wait(f, s) > 0) continue;
+      if (m.buffer[pressed] <= 0 || !a.exists() || !w.ready(f, s)) continue;
       if (f.swapped && (s == Slot::Ult || (s == Slot::AltAttack && f.shots <= 0))) continue;
       if ((a.needsRage && !f.enraged) || (a.shells > 0 && f.shells <= 0)) continue;
       if (f.castSlot >= 0) {
@@ -386,26 +398,35 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops) {
   if (a.shells > 0) --f.shells, f.reload = 0, m.sinceShot = 0;
   f.castRaged = f.enraged;
   const std::vector<Effect>& effects = a.list(f.castRaged);
-  if (a.charges > 1) {
+  m.early = !a.free() && w.wait(f, slot) > 0 && !a.sooner.empty();   // paid for in another way
+  m.goal = a.from == AbilityDef::From::ToCard ? f.foothold : 0, m.leapt = f.lift;
+  if (m.early || a.free()) {
+  } else if (a.charges > 1) {
     if (f.stock[slot] >= float(a.charges)) f.cooldown[slot] = a.cooldown;
     f.stock[slot] -= 1;
   } else {
     f.cooldown[slot] = a.cooldown;
   }
   f.castSlot = slot, f.castPick = uint8_t(pick), f.castTime = 0, f.actTime = 0;
-  if (slot < kInputSlots && w.def(f.def).dealt[slot]) deal(f, slot);
-  const glm::vec2 toAim = in.aim - f.pos;
+  const Thing* goal = hanging(f, m.goal);
+  const glm::vec2 toAim = (goal ? goal->pos : in.aim) - f.pos;
   f.castDir = hops > 0 ? f.castDir : norm(toAim, dirOf(f.facing));
-  if (slot == Slot::Dash && glm::length(in.move) > .1f) f.castDir = glm::normalize(in.move);  // dash where you run
+  if (slot == Slot::Dash && !a.free() && glm::length(in.move) > .1f) f.castDir = glm::normalize(in.move);  // dash where you run
   float reach = 0;
-  bool leaps = false;
+  bool leaps = false, over = false;
   for (const Effect& e : effects) {
     if (e.kind == EffectKind::AreaBurst || e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.toAim) reach = std::max(reach, e.range);
-    leaps |= e.toAim;
+    leaps |= e.toAim, over |= e.over;
   }
+  if (a.from == AbilityDef::From::OffCard) reach += w.def(f.def).grow.farther * float(std::max(0, m.leapt - 1));
+  if (goal) reach = std::max(reach, glm::length(toAim));
   m.castReach = std::min(reach, glm::length(toAim));
-  if (leaps) m.castReach *= sweepCircle(w.ground(), f.pos, f.pos + f.castDir * m.castReach, w.def(f.def).width(), true).t;   // comes down in front of a wall
+  if (leaps && !over) m.castReach *= sweepCircle(w.ground(), f.pos, f.pos + f.castDir * m.castReach, w.def(f.def).width(), true).t;   // comes down in front of a wall
   f.castPoint = f.pos + f.castDir * m.castReach;
+  if (over && !goal) {                           // comes down where there is room
+    f.castPoint = freeSpot(w.ground(), glm::clamp(f.castPoint, -w.arena().half, w.arena().half), w.def(f.def).width());
+    m.castReach = glm::distance(f.castPoint, f.pos), f.castDir = norm(f.castPoint - f.pos, f.castDir);
+  }
   Event& e = emit(EventKind::CastStart, f, f.castDir, slot);
   e.fx = a.fx;
   e.def = f.def, e.pick = pick;
@@ -416,7 +437,16 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops) {
 void World::Ops::fireEffects(Fighter& f) {
   Memory& m = w.memory_[size_t(f.id)];
   const std::vector<Effect>& effects = w.castEffects(f);
-  while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) fire(f, effects[m.nextEffect++]);
+  float strength = w.strength(f, f.castSlot, f.castPick);
+  if (f.castSlot >= 0 && w.casting(f).from == AbilityDef::From::OffCard) strength *= 1 + w.def(f.def).grow.stronger * float(std::max(0, m.leapt - 1));
+  while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) {
+    if (m.nextEffect == 0 && !spend(f)) return;            // whoever is stunned before that keeps it
+    const Effect& e = effects[m.nextEffect++];
+    if (strength == 1 || e.damage <= 0) { fire(f, e); continue; }
+    Effect stronger = e;
+    stronger.damage *= strength;
+    fire(f, stronger);
+  }
 }
 
 void World::Ops::fire(Fighter& f, const Effect& e) {
@@ -429,6 +459,8 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     emit(EventKind::Purged, f, f.castDir, f.castSlot).amount = gone;
   }
   aid(f, e);
+  if (e.pack) for (Fighter& o : w.fighters_) if (o.owner == f.id) aid(o, e);
+  for (int i = 0; i < e.cards; ++i) drawCard(f);
   if (f.brain == Brain::Creature && (e.heal > 0 || e.shield > 0 || e.haste > 0)) aid(w.fighters_[size_t(f.owner)], e);
   switch (e.kind) {
     case EffectKind::Aid: { Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot); ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick; return; }
@@ -445,7 +477,9 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     m.dash = e, m.dashLeft = e.duration, m.dashVel = f.castDir * ((e.toAim ? m.castReach : e.range) / e.duration * (1 + h.gain * float(f.hops))), m.dashHits = 0;
     m.dashFrom = f.pos;
     m.grounded = 0;
-    if (h.window > 0) f.air = e.duration;
+    if (h.window > 0 || e.over) f.air = e.duration;
+    f.perch = 0, f.lift = 0;
+    if (e.over) { const Thing* goal = hanging(f, m.goal); f.lift = goal ? goal->level : std::max(uint8_t(1), m.leapt); }
     if (e.invulnerable) f.invulnerable = std::max(f.invulnerable, e.duration);
     Event& ev = emit(EventKind::DashStart, f, f.castDir, f.castSlot);
     ev.fx = e.fx, ev.amount = float(f.hops);
@@ -471,7 +505,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       strike(t, f, e.damage, near, f.castDir);
     }
     for (const Fighter& t : w.fighters_) {
-      if (!canHit(f.team, t)) continue;
+      if (!canHit(f.team, t) || t.up()) continue;
       const float tr = w.def(t.def).radius;
       const glm::vec2 to = t.pos - f.pos;
       const float d = glm::length(to);
@@ -492,7 +526,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     for (Thing& t : w.things_) if (const glm::vec2 near = nearest(t, c); glm::distance(near, c) <= e.radius) strike(t, f, e.damage, near, norm(near - c, f.castDir));
     const bool buried = overlaps(w.ground(), c, 0, false);
     for (const Fighter& t : w.fighters_) {
-      if (!canHit(f.team, t) || glm::distance(t.pos, c) > e.radius + w.def(t.def).radius) continue;
+      if (!canHit(f.team, t) || t.up() || glm::distance(t.pos, c) > e.radius + w.def(t.def).radius) continue;
       if (buried || sees(c, t.pos)) hits.push_back({f.id, t.id, f.castSlot, norm(t.pos - c, f.castDir), e});
     }
   } else if (e.kind == EffectKind::Lob) {
@@ -606,12 +640,12 @@ bool World::Ops::fly(Lob& l) {
   for (Fighter& t : w.fighters_) {
     const float d = glm::distance(t.pos, l.to);
     if (!canHit(l.team, t) || d > e.radius + w.def(t.def).radius || !w.clearSight(l.to, t.pos)) continue;
-    if (e.damage > 0 || e.stun > 0 || e.slow > 0) hits.push_back({l.owner, t.id, l.slot, norm(t.pos - l.to, dirOf(t.facing)), e});
-    if (e.blind > 0) {
+    if (e.damage > 0 || e.stun > 0 || e.slow > 0 || !e.apply.empty()) hits.push_back({l.owner, t.id, l.slot, norm(t.pos - l.to, dirOf(t.facing)), e});
+    if (e.blind > 0 && !w.def(t.def).blind) {
       const bool looking = d < .5f || glm::dot(dirOf(t.facing), (l.to - t.pos) / d) > -.2f;
       const float seconds = e.blind * (looking ? 1.f : .35f) * (1 - .4f * std::clamp(d / e.radius, 0.f, 1.f));
       if (seconds <= t.blinded) continue;
-      t.blinded = t.blindFor = seconds;
+      inflict(t, Blind, 1, seconds, 1, l.owner, l.slot);
       Event& ev = emit(EventKind::Blinded, t, norm(l.to - t.pos, {0, 1}), l.slot);
       ev.fighter = l.owner, ev.other = t.id, ev.amount = seconds, ev.fx = e.fx;
     }
@@ -620,7 +654,8 @@ bool World::Ops::fly(Lob& l) {
     Zone z;
     z.id = l.id, z.owner = l.owner, z.team = l.team, z.slot = l.slot, z.pos = l.to, z.radius = e.radius, z.life = e.burn, z.effect = e;
     z.effect.damage = e.burnDamage * kZoneTick;
-    z.effect.knockback = z.effect.stun = z.effect.slow = z.effect.slowTime = 0;
+    z.effect.knockback = z.effect.stun = z.effect.slow = z.effect.slowTime = z.effect.bleed = 0;   // those come with the blast alone
+    z.effect.light = 0, z.effect.apply.clear();
     w.zones_.push_back(std::move(z));
   }
   return false;
@@ -652,7 +687,7 @@ bool World::Ops::retrace(Echo& x) {
   const glm::vec2 to = x.pos();
   for (const Fighter& t : w.fighters_) {
     float at = 0;
-    if ((x.hitMask & bit(t.id)) || !canHit(x.team, t)) continue;
+    if ((x.hitMask & bit(t.id)) || !canHit(x.team, t) || t.up()) continue;
     if (!sweepHits(from, to, x.radius, t.pos, w.def(t.def).radius, at) || !sees(to, t.pos)) continue;
     x.hitMask |= bit(t.id);
     hits.push_back({x.owner, t.id, x.slot, dir, x.effect});
@@ -660,26 +695,14 @@ bool World::Ops::retrace(Echo& x) {
   return x.time < x.duration - kEps;
 }
 
-// Open wounds and the delayed part of earlier blows.
+// The delayed part of earlier blows.
 void World::Ops::bleed(Fighter& f) {
   Memory& m = w.memory_[size_t(f.id)];
   if (f.act == Act::Dead || w.phase_ != Phase::Fighting) return;
-  if (f.wound > 0) {
-    const float now = std::min(f.wound, m.woundRate * kStep);
-    f.wound = f.wound - now < kEps ? 0 : f.wound - now;
-    f.health = std::max(0.f, f.health - now);
-  }
-  if (f.bleed <= 0) return;
-  countDown(f.bleed);
-  m.bleedNext -= kStep;
-  if (m.bleedNext < kEps) {
-    m.bleedNext += kBleedTick;
-    Effect e;
-    e.damage = m.bleedRate * float(f.bleeds) * kBleedTick;
-    e.fx = "bleed";
-    hits.push_back({m.bleedBy, f.id, m.bleedSlot, dirOf(f.facing), std::move(e)});
-  }
-  if (f.bleed <= 0) f.bleeds = 0;
+  if (f.wound <= 0) return;
+  const float now = std::min(f.wound, m.woundRate * kStep);
+  f.wound = f.wound - now < kEps ? 0 : f.wound - now;
+  f.health = std::max(0.f, f.health - now);
 }
 
 void World::Ops::endDash(Fighter& f) {
@@ -687,6 +710,7 @@ void World::Ops::endDash(Fighter& f) {
   if (!f.dashing) return;
   f.dashing = false;
   m.dashLeft = f.air = 0;
+  f.lift = 0;
   f.vel = m.dash.toAim ? glm::vec2(0) : norm(m.dashVel, f.castDir) * w.def(f.def).speed;  // run on out of it
   if (m.dash.echo > 0 && f.health > 0 && glm::distance(m.dashFrom, f.pos) > .3f) {
     Echo x;
@@ -697,6 +721,14 @@ void World::Ops::endDash(Fighter& f) {
   }
   Event& ev = emit(EventKind::DashEnd, f, f.castDir, f.castSlot);
   ev.fx = m.dash.fx, ev.amount = float(f.hops);
+  if (!m.dash.over) return;
+  if (const Thing* goal = f.health > 0 ? hanging(f, m.goal) : nullptr; goal && glm::distance(goal->pos, f.pos) < .8f) {
+    f.perch = goal->id, f.lift = goal->level, f.pos = goal->pos, f.vel = {0, 0}, f.air = kStep;
+    Event& on = emit(EventKind::Perched, f, f.castDir, f.castSlot);
+    on.other = goal->id, on.amount = float(goal->level);
+  } else if (overlaps(w.ground(), f.pos, w.def(f.def).width() - .02f, true)) {
+    f.pos = freeSpot(w.ground(), f.pos, w.def(f.def).width());
+  }
 }
 
 void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
@@ -709,20 +741,22 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     const float l = glm::length(want);
     if (l > 1) want /= l;
   }
+  if (!f.dashing) perch(f);
   if (f.dashing) {
-    if (f.air > 0 && glm::length(want) > .1f) {   // a leap can be steered a little in the air
+    if (f.air > 0 && !m.dash.over && glm::length(want) > .1f) {   // a leap can be steered a little in the air
       const float turn = std::clamp(std::remainder(angleOf(want) - angleOf(m.dashVel), 2 * kPi), -kAirTurn * kStep, kAirTurn * kStep);
       const float speed = glm::length(m.dashVel);
       f.castDir = dirOf(angleOf(m.dashVel) + turn);
       m.dashVel = f.castDir * speed;
     }
     const glm::vec2 from = f.pos;
-    slide(w.ground(), f.pos, m.dashVel * std::min(kStep, m.dashLeft) + f.knock * kStep, d.width(), nullptr, &f.knock);
+    if (m.dash.over) f.pos = glm::clamp(f.pos + m.dashVel * std::min(kStep, m.dashLeft), -w.arena().half + radius, w.arena().half - radius);
+    else slide(w.ground(), f.pos, m.dashVel * std::min(kStep, m.dashLeft) + f.knock * kStep, d.width(), nullptr, &f.knock);
     f.vel = m.dashVel;
     if (m.dash.hitOnPass)
       for (const Fighter& t : w.fighters_) {
         float at = 0;
-        if ((m.dashHits & bit(t.id)) || !canHit(f.team, t)) continue;
+        if ((m.dashHits & bit(t.id)) || !canHit(f.team, t) || t.up()) continue;
         if (!sweepHits(from, f.pos, std::max(m.dash.radius, radius), t.pos, w.def(t.def).radius, at) || !sees(f.pos, t.pos)) continue;
         m.dashHits |= bit(t.id);
         hits.push_back({f.id, t.id, f.castSlot, norm(f.castDir + .5f * norm(t.pos - from, f.castDir), f.castDir), m.dash});
@@ -730,7 +764,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     m.dashLeft -= kStep;
     if (f.air > 0) f.air = std::max(kEps, m.dashLeft);
     if (m.dashLeft < kEps) endDash(f);
-  } else {
+  } else if (f.perch == 0) {
     float speed = d.speed * (1 - std::max(f.slowAmount, f.mud)) * (f.swapped ? d.swap.speed : 1.f) * (f.enraged ? d.rage.speed : 1.f) * (1 + std::max(f.haste, f.ground));
     if (f.castSlot >= 0 && f.castTime < w.casting(f).castTime - kEps) speed *= w.casting(f).moveScale;
     const glm::vec2 goal = want * speed;
@@ -753,7 +787,7 @@ void World::Ops::separate() {
   for (size_t i = 0; i < w.fighters_.size(); ++i)
     for (size_t j = i + 1; j < w.fighters_.size(); ++j) {
       Fighter &a = w.fighters_[i], &b = w.fighters_[j];
-      if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing) continue;
+      if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing || a.up() || b.up()) continue;
       const CharacterDef &da = w.def(a.def), &db = w.def(b.def);
       if (da.summon.flies || db.summon.flies) continue;
       const float ra = w.def(a.def).radius, rb = w.def(b.def).radius, overlap = ra + rb - glm::distance(a.pos, b.pos);
@@ -766,6 +800,7 @@ void World::Ops::separate() {
 }
 
 void World::Ops::applyHits() {
+  const auto bleeds = [&](const Fighter& f) { return std::any_of(f.lasting.begin(), f.lasting.end(), [&](const Status& s) { return w.lasting(s.kind).damage > 0; }); };
   for (const PendingHit& h : hits) {
     Fighter& t = w.fighters_[size_t(h.victim)];
     if (!canHit(t.team + 1, t)) continue;  // already down, or gone invulnerable in this very step
@@ -773,7 +808,7 @@ void World::Ops::applyHits() {
     const Effect& e = h.effect;
     const Fighter& by = w.fighters_[size_t(h.attacker)];
     const GritDef& grit = w.def(t.def).grit;
-    const float damage = e.damage * (1 + by.boost + by.power + (t.lit > 0 ? w.def(by.def).beam.hunts : 0.f)), taken = damage - std::min(damage, t.shield);
+    const float damage = e.damage * (1 + by.boost + by.power + t.frail + w.def(by.def).beam.hunts * float(t.lit) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f)), taken = damage - std::min(damage, t.shield);
     if (t.shield > 0 && damage > 0) {
       t.shield = std::max(0.f, t.shield - damage);
       if (t.shield <= 0) t.shielded = 0, emit(EventKind::ShieldBroke, t, h.dir, h.slot);
@@ -781,23 +816,16 @@ void World::Ops::applyHits() {
     const float later = taken * grit.share, before = t.health;
     if (later > 0) t.wound += later, m.woundRate = t.wound / grit.time;
     t.health = std::max(0.f, t.health - (taken - later));
-    if (e.light > 0) t.lit = std::min(kMostLit, t.lit + e.light);
     const bool finished = e.execute > 0 && t.health > 0 && t.health <= e.execute * w.def(t.def).health;
     if (finished) t.health = 0;
-    if (e.bleed > 0) {
-      if (t.bleed <= 0) m.bleedRate = 0, m.bleedNext = kBleedTick, t.bleeds = 0;
-      t.bleeds = std::min(kMostBleeds, t.bleeds + 1), t.bleed = e.bleedTime;
-      m.bleedRate = std::max(m.bleedRate, e.bleed), m.bleedBy = h.attacker, m.bleedSlot = h.slot;
-    }
     t.knock += h.dir * (e.knockback * (w.def(t.def).summon.boss ? .25f : 1.f));
     if (const float k = glm::length(t.knock); k > kMaxKnock) t.knock *= kMaxKnock / k;
-    if (e.slowTime > 0 && e.slow > 0) t.slowAmount = std::max(t.slowAmount, e.slow), t.slowed = std::max(t.slowed, e.slowTime);
-    if (e.stun > 0) {
-      t.stunned = std::max(t.stunned, e.stun);
-      endDash(t);
-      t.castSlot = -1, t.castTime = 0, t.hops = 0;
-    }
-    if (e.damage >= 5 || e.stun > 0) m.flinch = kFlinch;   // bullets and burning don't stagger
+    if (e.slowTime > 0 && e.slow > 0) inflict(t, Slow, 1, e.slowTime, e.slow, h.attacker, h.slot);
+    if (e.stun > 0) inflict(t, Stun, 1, e.stun, 1, h.attacker, h.slot);
+    if (e.bleed > 0) inflict(t, Bleed, 1, e.bleedTime, e.bleed, h.attacker, h.slot);
+    if (e.light > 0) inflict(t, Lit, e.light, 0, 1, h.attacker, h.slot);
+    for (const Apply& a : e.apply) if (!a.self) inflict(t, a, h.attacker, h.slot);
+    if (!h.bite && (e.damage >= 5 || e.stun > 0)) m.flinch = kFlinch;   // bullets and burning don't stagger
     m.lastHitBy = h.attacker;
     Event& ev = emit(EventKind::Hit, t, h.dir, h.slot);
     ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : damage, ev.fx = e.fx;
@@ -817,13 +845,24 @@ void World::Ops::deaths() {
     f.act = Act::Dead, f.actTime = 0;
     f.vel = f.knock = {0, 0};
     f.castSlot = -1, f.castTime = 0;
-    f.stunned = f.slowed = f.slowAmount = f.invulnerable = f.blinded = 0;
+    f.invulnerable = 0;
+    cure(f);
     f.swapped = f.hopMissed = f.enraged = false, f.shots = f.hops = 0;
-    f.rage = f.reload = f.wound = f.bleed = 0, f.bleeds = 0;
-    f.shield = f.shielded = f.haste = f.hasted = f.boost = f.boosted = f.hearing = f.lit = f.form = f.entering = 0;
+    f.rage = f.reload = f.wound = 0;
+    f.shield = f.shielded = f.hearing = f.form = f.entering = f.air = 0;
+    f.perch = f.foothold = 0, f.lift = 0;
     f.respawn = f.brain == Brain::Dummy ? kDummyRespawn : 0;
     emit(EventKind::Death, f, dirOf(f.facing)).other = w.memory_[size_t(f.id)].lastHitBy;
+    if (f.owner < 0) continue;
+    for (const Effect& e : w.def(f.def).summon.falls) {      // some take others with them
+      Event& ev = emit(EventKind::Detonated, f, dirOf(f.facing));
+      ev.fighter = f.owner, ev.amount = e.radius, ev.fx = e.fx;
+      for (const Fighter& o : w.fighters_)
+        if (canHit(f.team, o) && !o.up() && glm::distance(o.pos, f.pos) <= e.radius + w.def(o.def).radius && w.clearSight(f.pos, o.pos))
+          hits.push_back({f.owner, o.id, -1, norm(o.pos - f.pos, dirOf(f.facing)), e});
+    }
   }
+  if (!hits.empty()) applyHits(), deaths();
 }
 
 // Takes the same share of everybody's health, so whoever is worse off falls first, and more of it the longer it goes on.

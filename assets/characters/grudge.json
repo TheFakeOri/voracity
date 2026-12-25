@@ -32,11 +32,11 @@
       "id": "barbed_knife", "name": "Barbed Knife", "clip": "cast", "fx": "steel_ready", "icon": "ui/grudge/cast_knife_throw.png",
       "cooldown": 5, "castTime": 0.24, "recover": 0.2, "moveScale": 0.6,
       "effects": [
-        { "kind": "projectile", "at": 0.2, "damage": 6, "knockback": 2, "bleed": 2.5, "bleedTime": 4,
+        { "kind": "projectile", "at": 0.2, "damage": 6, "knockback": 2, "bleed": 1.5, "bleedTime": 8,
           "speed": 21, "range": 9, "radius": 0.16, "model": "models/grudge_knife.glb", "fx": "steel_knife" }
       ],
       "raged": [
-        { "kind": "projectile", "at": 0.2, "damage": 4, "knockback": 1, "bleed": 2.5, "bleedTime": 4, "count": 3, "fan": 24,
+        { "kind": "projectile", "at": 0.2, "damage": 4, "knockback": 1, "bleed": 1.5, "bleedTime": 8, "count": 3, "fan": 24,
           "speed": 21, "range": 9, "radius": 0.16, "model": "models/grudge_knife.glb", "fx": "steel_knife" }
       ]
     },
