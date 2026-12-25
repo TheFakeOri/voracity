@@ -33,8 +33,12 @@ const std::string* mapped(const CharacterDef& def, const std::string& role) {
   for (const auto& c : def.clips) if (c.first == role) return &c.second;
   return nullptr;
 }
-int findRole(const CharacterDef& def, const std::vector<ClipInfo>& clips, std::initializer_list<const char*> names) {
+int findRole(const CharacterDef& def, const std::vector<ClipInfo>& clips, std::initializer_list<const char*> names, const std::string& prefix = "") {
   for (const char* n : names) {
+    if (!prefix.empty()) {
+      const std::string* m = mapped(def, n);
+      if (int c = findClip(clips, prefix + (m ? *m : n)); c >= 0) return c;
+    }
     if (const std::string* m = mapped(def, n)) if (int c = findClip(clips, *m); c >= 0) return c;
     if (int c = findClip(clips, n); c >= 0) return c;
   }
@@ -48,22 +52,28 @@ float tuning(const CharacterDef& def, const std::string& key, float fallback) {
   float v = std::strtof(s->c_str(), &end);
   return end != s->c_str() && v > 0 ? v : fallback;
 }
-ClipSet resolveClips(const CharacterDef& def, const std::vector<ClipInfo>& clips) {
+ClipSet resolveClips(const CharacterDef& def, const std::vector<ClipInfo>& clips, const std::string& prefix = "") {
   ClipSet r;
-  r.idle = findRole(def, clips, {"idle", "Idle"});
-  r.run = findRole(def, clips, {"run", "Running_A"});
-  r.hit = findRole(def, clips, {"hit", "Hit_A"});
-  r.death = findRole(def, clips, {"death", "Death_A"});
+  r.idle = findRole(def, clips, {"idle", "Idle"}, prefix);
+  r.run = findRole(def, clips, {"run", "Running_A"}, prefix);
+  r.hit = findRole(def, clips, {"hit", "Hit_A"}, prefix);
+  r.death = findRole(def, clips, {"death", "Death_A"}, prefix);
   if (r.run < 0) r.run = r.idle;
   if (r.hit < 0) r.hit = r.idle;
   r.runStride = tuning(def, "run.stride", r.runStride);
-  const char* roles[SlotCount] = {"attack", "cast", "dash"};
-  const char* kaykit[SlotCount] = {"1H_Melee_Attack_Slice_Diagonal", "Spellcast_Shoot", "Dodge_Forward"};
-  const float strikes[SlotCount] = {0.35f, 0.36f, 0.12f};
+  if (!prefix.empty()) r.runStride = tuning(def, prefix + "run.stride", r.runStride);
+  r.muzzle = {tuning(def, "muzzle.forward", r.muzzle.x), tuning(def, "muzzle.height", r.muzzle.y)};
+  if (!prefix.empty()) r.muzzle = {tuning(def, prefix + "muzzle.forward", r.muzzle.x), tuning(def, prefix + "muzzle.height", r.muzzle.y)};
+  const char* roles[SlotCount] = {"attack", "cast", "dash", "cast", "cast", "cast", "attack", "cast"};
+  const char *shoot = "1H_Ranged_Shoot", *throwing = "Throw", *spell = "Spellcast_Shoot";
+  const char* kaykit[SlotCount] = {"1H_Melee_Attack_Slice_Diagonal", spell, "Dodge_Forward", throwing, throwing, spell, shoot, spell};
+  const float strikes[SlotCount] = {0.35f, 0.36f, 0.12f, 0.36f, 0.36f, 0.36f, 0.1f, 0.36f};
   for (int s = 0; s < SlotCount; ++s) {
+    if (!def.abilities[s].exists()) continue;
     const std::string& own = def.abilities[s].clip;
-    int c = own.empty() ? -1 : findRole(def, clips, {own.c_str()});
-    if (c < 0) c = findRole(def, clips, {roles[s], kaykit[s]});
+    int c = own.empty() ? -1 : findRole(def, clips, {own.c_str()}, prefix);
+    if (s == Dash) r.leaps = c >= 0;
+    if (c < 0) c = findRole(def, clips, {roles[s], kaykit[s]}, prefix);
     if (c < 0) c = r.idle;
     if (c < 0) continue;
     float d = clips[size_t(c)].duration;
@@ -71,6 +81,15 @@ ClipSet resolveClips(const CharacterDef& def, const std::vector<ClipInfo>& clips
     if (!own.empty()) strike = tuning(def, own + ".strike", strike);
     r.ability[s] = {c, d, std::min(strike, 0.95f) * d};
   }
+  const HopDef& hop = def.abilities[Dash].hop;
+  const auto extra = [&](const std::string& name, ClipSet::Action& to) {
+    if (int c = name.empty() ? -1 : findRole(def, clips, {name.c_str()}, prefix); c >= 0) to = {c, clips[size_t(c)].duration, 0};
+  };
+  r.chain = r.ability[Dash];
+  extra(hop.clip, r.chain);
+  extra(hop.land, r.land);
+  if (def.abilities[Attack].shells > 0) extra("reload", r.reload);
+  if (def.rage.exists()) extra("roar", r.roar);
   return r;
 }
 
@@ -208,6 +227,14 @@ ModelId loadFrom(Renderer& r, const fs::path& assets, const std::string& name, s
 }
 }
 
+// Windows line ends don't make other rules.
+static std::string rulesIn(const fs::path& file) {
+  std::ifstream in(file, std::ios::binary);
+  std::string text((std::istreambuf_iterator<char>(in)), {});
+  std::erase(text, '\r');
+  return text + '\0';
+}
+
 bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, std::string& error) {
   const fs::path assets(assetDir);
   std::error_code ec;
@@ -220,7 +247,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   std::string problem;
   for (const fs::path& f : files) {
     CharacterDef def;
-    if (loadCharacter(narrow(f), def, problem)) c.defs.push_back(std::move(def));
+    if (loadCharacter(narrow(f), def, problem)) c.defs.push_back(std::move(def)), c.rules += rulesIn(f);
     else logLine("skipping " + narrow(f) + ": " + problem);
   }
   if (c.defs.empty()) {
@@ -240,15 +267,41 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     const ModelInfo& info = renderer.info(look.model);
     look.info = info.clips;
     look.clips = resolveClips(def, info.clips);
+    look.swapped = def.swap.clipPrefix.empty() ? look.clips : resolveClips(def, info.clips, def.swap.clipPrefix);
+    look.raged = def.rage.clipPrefix.empty() ? look.clips : resolveClips(def, info.clips, def.rage.clipPrefix);
+    if (!def.rage.meter.empty()) {
+      const auto layer = [&](const char* name) {
+        const int id = renderer.loadPicture(def.rage.meter + name + ".png", problem, 8, 2);
+        if (id < 0) logLine("the rage meter of " + def.name + " is drawn plainly: " + problem);
+        return id;
+      };
+      look.meter = {layer("_back"), layer("_fill"), layer("_frame"), layer("_full_glow")};
+    }
+    for (int s = 0; s < SlotCount; ++s) {
+      const AbilityDef& a = def.abilities[s];
+      look.icon[s] = s == Attack || s == AltAttack ? 0 : s == Dash ? 2 : 1;
+      if (!a.icon.empty())
+        if (const int id = renderer.loadPicture(a.icon, problem); id >= 0) look.icon[s] = id;
+      for (const auto* list : {&a.effects, &a.raged})
+        for (const Effect& e : *list)
+          if (!e.model.empty() && !c.thrown.count(e.model))
+            if (const ModelId id = loadFrom(renderer, assets, e.model, problem); id >= 0) c.thrown[e.model] = id;
+    }
     look.height = std::clamp(info.boundsMax.y * look.scale, 1.f, 3.5f);
     c.looks.push_back(std::move(look));
   }
+  const auto picture = [&](const char* name, int cells) {
+    const int id = renderer.loadPicture(std::string("ui/grudge/fx/") + name, problem, cells, cells);
+    if (id < 0) logLine("an effect goes without its picture: " + problem);
+    return id;
+  };
+  c.art = {picture("smoke_puff.png", 2), picture("bleed_splat.png", 2), picture("crater_decal_rage.png", 4)};
   // Arena
   const std::string arenaFile = narrow(assets / "arena" / "ruins.json");
   if (!loadArena(arenaFile, c.arena, problem)) {
     logLine("using the plain arena: " + problem);
     c.arena = fallbackArena();
-  }
+  } else c.rules += rulesIn(assets / "arena" / "ruins.json");
   ArenaDef& a = c.arena;
   if (a.spawns.empty()) a.spawns.push_back({-a.half.x * .6f, 0});
   if (a.spawns.size() < 2) a.spawns.push_back(-a.spawns[0]);

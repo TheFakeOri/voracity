@@ -1,12 +1,13 @@
 #pragma once
 #include "sim.h"
+#include "trig.h"
 #include <cmath>
 // Geometry for circles moving among rotated boxes, circles and the arena border. Internal to vor_sim.
 namespace vor {
 struct Sweep { bool hit = false; float t = 1; glm::vec2 normal{0}; };  // t is the fraction of the way from a to b
 
-inline glm::vec2 dirOf(float angle) { return {std::sin(angle), std::cos(angle)}; }
-inline float angleOf(glm::vec2 d) { return std::atan2(d.x, d.y); }
+inline glm::vec2 dirOf(float angle) { return {sinOf(angle), cosOf(angle)}; }
+inline float angleOf(glm::vec2 d) { return atan2Of(d.x, d.y); }
 inline glm::vec2 norm(glm::vec2 v, glm::vec2 fallback) {
   const float l = glm::length(v);
   return l > 1e-5f ? v / l : fallback;

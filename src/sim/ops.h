@@ -20,19 +20,27 @@ struct World::Ops {
   void resetRound(std::vector<Event>& out);
 
   void control(Fighter&, const Input&);  // timers, buffer, casting, movement
-  void startCast(Fighter&, int slot, const Input&);
+  void startCast(Fighter&, int slot, const Input&, int hops = 0);
+  void hop(Fighter&, const Input&, bool pressed);   // chaining leaps
   void fireEffects(Fighter&);
   void fire(Fighter&, const Effect&);
   void endDash(Fighter&);
+  void rage(Fighter&);                              // the meter over time
+  void enrage(Fighter&, float damage);              // and with every hit dealt
+  void load(Fighter&);                              // reloading
   void move(Fighter&, const Input&, bool canAct);
   void separate();
   bool advance(Projectile&, float distance);  // false when it is spent
+  bool fly(Lob&);
+  bool burn(Zone&);
+  bool retrace(Echo&);
+  void bleed(Fighter&);
   void applyHits();
   void deaths();
   void rounds();
   void animate(Fighter&, float dt);
 
-  void buildGrid();
+  static void buildGrid(Fixed&);
   glm::vec2 waypoint(glm::vec2 from, glm::vec2 to, float radius) const;
   Input think(const Fighter&);
 };

@@ -1,4 +1,4 @@
-// Self-contained tests of vor_sim. Arguments: [group] [fights per arena].
+// Self-contained tests of vor_sim. Arguments: [group or test name] [fights per arena].
 #include "sim/collide.h"
 #include "sim/sim.h"
 #include <algorithm>
@@ -52,9 +52,10 @@ struct Rig {
   World w;
   Input in;
   int hits = 0, casts = 0, wallHits = 0, deaths = 0;
-  Rig(ArenaDef a, CharacterDef c, vec2 me, Brain foe, vec2 foePos) : w(std::move(a), {std::move(c)}, 7) {
+  Rig(ArenaDef a, CharacterDef c, vec2 me, Brain foe, vec2 foePos) : Rig(std::move(a), {std::move(c)}, 0, me, foe, foePos) {}
+  Rig(ArenaDef a, std::vector<CharacterDef> defs, int foeDef, vec2 me, Brain foe, vec2 foePos) : w(std::move(a), std::move(defs), 7) {
     w.addFighter(0, 0, Brain::Human, me);
-    w.addFighter(0, 1, foe, foePos);
+    w.addFighter(foeDef, 1, foe, foePos);
     in.aim = foePos;
     while (w.phase() == Phase::Countdown) w.step({});
   }
@@ -70,8 +71,9 @@ struct Rig {
 };
 
 std::string slurp(const std::string& path) { std::ifstream f(path); std::stringstream s; s << f.rdbuf(); return s.str(); }
+std::string running = "all";     // the group, so that groups running side by side don't share the file
 std::string temp(const std::string& text) {
-  const std::string path = std::string(VOR_TEST_TMP) + "/vor_test_input.json";
+  const std::string path = std::string(VOR_TEST_TMP) + "/vor_test_input_" + running + ".json";
   std::ofstream(path) << text;
   return path;
 }
@@ -91,7 +93,7 @@ TEST(load, arena_file) {
   CHECK(a.lights[0].flicker && a.lights[0].radius == 6.f);
 }
 TEST(load, shipped_characters) {
-  for (const char* file : {"hero", "rival"}) {
+  for (const char* file : {"hero", "rival", "strafe", "grudge"}) {
     CharacterDef c;
     std::string err;
     const bool ok = loadCharacter(std::string(VOR_ASSETS) + "/characters/" + file + ".json", c, err);
@@ -101,7 +103,7 @@ TEST(load, shipped_characters) {
     for (const char* role : {"idle", "run", "attack", "dash", "cast", "hit", "death"})
       CHECK(std::any_of(c.clips.begin(), c.clips.end(), [&](const auto& clip) { return clip.first == role; }));
     CHECK(c.health >= 100 && c.health <= 300);
-    for (const AbilityDef& a : c.abilities) CHECK(a.cooldown > 0 && !a.effects.empty());
+    for (int s : {Attack, Skill, Dash}) CHECK(c.abilities[s].cooldown > 0 && c.abilities[s].exists());
   }
 }
 TEST(load, shipped_arenas_if_present) {
@@ -242,7 +244,6 @@ TEST(move, quick_start_and_stop) {
   NEAR(r.me().vel.x, 5, .01);
   CHECK(r.me().act == Act::Run);
   r.step(20);
-  NEAR(r.me().facing, kPi / 2, .01);
   r.in.move = {3, 3};
   r.step(30);
   NEAR(glm::length(r.me().vel), 5, .01);
@@ -250,6 +251,18 @@ TEST(move, quick_start_and_stop) {
   r.step(8);
   NEAR(glm::length(r.me().vel), 0, .01);
   CHECK(r.me().act == Act::Idle);
+}
+TEST(move, faces_the_aim_while_running_anywhere) {
+  Rig r(flat(), brawler(), {-10, 0}, Brain::Dummy, {10, 8});
+  for (const glm::vec2 way : {glm::vec2{1, 0}, glm::vec2{-1, 0}, glm::vec2{0, 1}, glm::vec2{0, 0}}) {
+    r.in.move = way;
+    r.in.aim = r.me().pos + glm::vec2{40, 0};
+    r.step(20);
+    NEAR(std::remainder(r.me().facing - kPi / 2, 2 * kPi), 0, .06);
+  }
+  r.in.aim = r.me().pos - glm::vec2{40, 0};
+  r.step(9);
+  NEAR(std::remainder(r.me().facing + kPi / 2, 2 * kPi), 0, .02);   // half a turn within .15 s
 }
 TEST(move, slides_along_cover_and_border) {
   ArenaDef a = flat();
@@ -584,10 +597,12 @@ TEST(round, flow_and_score) {
 
 // ---- whole fights
 std::vector<CharacterDef> shipped() {
-  std::vector<CharacterDef> c(2);
+  std::vector<CharacterDef> c(4);
   std::string err;
   CHECK(loadCharacter(VOR_ASSETS "/characters/hero.json", c[0], err));
   CHECK(loadCharacter(VOR_ASSETS "/characters/rival.json", c[1], err));
+  CHECK(loadCharacter(VOR_ASSETS "/characters/strafe.json", c[2], err));
+  CHECK(loadCharacter(VOR_ASSETS "/characters/grudge.json", c[3], err));
   return c;
 }
 ArenaDef pit() { ArenaDef a; std::string err; CHECK(loadArena(VOR_TEST_DATA "/pit.json", a, err)); return a; }
@@ -613,7 +628,7 @@ TEST(determinism, same_seed_same_fight) {
   CHECK(digest(3, 6000) == digest(3, 6000));
   CHECK(digest(3, 6000) != digest(4, 6000));
 }
-struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][3]{}, hits[2][3]{}; };
+struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0; };
 Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
   Tally t;
   const auto defs = shipped();
@@ -630,6 +645,9 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
       for (const Event& e : w.events()) {
         if (e.kind == EventKind::CastStart) ++t.casts[e.fighter][e.slot];
         if (e.kind == EventKind::Hit) ++t.hits[e.fighter][e.slot];
+        if (e.kind == EventKind::RageFull) t.rages += e.fighter == 0;
+        if (e.kind == EventKind::Executed) t.executions += e.fighter == 0;
+        if (e.kind == EventKind::DashStart) t.bestHop = std::max(t.bestHop, int(e.amount));
       }
       for (const Fighter& f : w.fighters()) {
         const float r = w.def(f.def).radius - .01f;
@@ -653,8 +671,13 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
 void report(const char* name, const Tally& t, int seeds) {
   std::printf("  %-24s first %d, second %d, draws %d, unfinished %d, stuck %d; length %.1f s (%.1f to %.1f)\n", name, t.wins[0], t.wins[1], t.draws,
               t.unfinished, t.stuck, t.time / std::max(1, seeds - t.unfinished), t.shortest, t.longest);
-  for (int i = 0; i < 2; ++i)
-    std::printf("      %s: casts %d/%d/%d hits %d/%d/%d\n", i ? "second" : "first ", t.casts[i][0], t.casts[i][1], t.casts[i][2], t.hits[i][0], t.hits[i][1], t.hits[i][2]);
+  for (int i = 0; i < 2; ++i) {
+    std::printf("      %s: casts", i ? "second" : "first ");
+    for (int n : t.casts[i]) std::printf(" %d", n);
+    std::printf(", hits");
+    for (int n : t.hits[i]) std::printf(" %d", n);
+    std::printf("\n");
+  }
 }
 TEST(bots, hero_against_rival) {
   const int kSeeds = seedCount;
@@ -668,6 +691,318 @@ TEST(bots, hero_against_rival) {
     CHECK(t.unfinished == 0 && t.stuck == 0);
     CHECK(t.wins[0] > kSeeds * .35 && t.wins[0] < kSeeds * .65);
     CHECK(t.time / kSeeds > 12 && t.time / kSeeds < 28);
+  }
+}
+// ---- Strafe: throws, weapon swap and chained leaps, on the frozen kit in tests/data
+CharacterDef shooter() {
+  CharacterDef c;
+  std::string err;
+  if (!loadCharacter(VOR_TEST_DATA "/shooter.json", c, err)) { ++failures; std::printf("  %s\n", err.c_str()); }
+  return c;
+}
+TEST(kit, throws_land_and_go_off) {
+  Rig r(flat(), shooter(), {-4, 0}, Brain::Dummy, {2, 0});
+  const float full = r.foe().health;
+  r.tap(Skill);
+  while (r.w.lobs().empty()) r.step();
+  NEAR(r.w.lobs()[0].to.x, 2, .01);
+  int landed = 0, boom = 0, airborne = 0;
+  while (!r.w.lobs().empty()) { r.step(); ++airborne; landed += count(r.w, EventKind::Landed), boom += count(r.w, EventKind::Detonated); }
+  CHECK(landed == 1 && boom == 1 && r.hits == 1);
+  NEAR(airborne / 60., 6 / 12. + .5, .05);
+  NEAR(full - r.foe().health, 20, .01);
+
+  ArenaDef walled = flat();
+  Wall w; w.center = {-1, 0}; w.half = {.3f, 2};
+  walled.walls.push_back(w);
+  Rig b(walled, shooter(), {-4, 0}, Brain::Dummy, {1.5f, 0});
+  b.tap(Skill);
+  while (b.w.lobs().empty()) b.step();
+  CHECK(b.w.lobs()[0].to.x < -1.3f);          // a tall wall stops it
+  b.step(120);
+  CHECK(b.hits == 0);
+  walled.walls[0].low = true, walled.walls[0].height = .8f;
+  Rig over(walled, shooter(), {-4, 0}, Brain::Dummy, {1.5f, 0});
+  over.tap(Skill);
+  over.step(120);
+  CHECK(over.hits == 1);                      // and flies over a low one
+}
+TEST(kit, flash_blinds_those_who_look) {
+  const auto blindness = [](float x) {
+    Rig r(flat(), shooter(), {-4, 0}, Brain::Dummy, {2, 0});   // the dummy looks at the thrower
+    r.in.aim = {x, 0};
+    r.tap(Skill2);
+    for (int i = 0; i < 120 && r.foe().blinded <= 0; ++i) r.step();
+    const float seconds = r.foe().blinded;
+    CHECK(seconds > .3f && !r.w.canSee(r.foe(), r.me()) && r.w.canSee(r.me(), r.foe()));
+    CHECK(r.me().blinded == 0);
+    r.step(int(seconds * 60) + 2);
+    CHECK(r.foe().blinded == 0 && r.w.canSee(r.foe(), r.me()));
+    return seconds;
+  };
+  const float before = blindness(0), behind = blindness(4);
+  CHECK(before > 1.4f && before > behind * 2);
+}
+TEST(kit, fire_burns_until_it_dies_and_leaps_clear_it) {
+  Rig r(flat(), shooter(), {-4, 0}, Brain::Dummy, {1, 0});
+  const float full = r.foe().health;
+  r.tap(Skill3);
+  while (r.w.zones().empty()) r.step();
+  int alive = 0;
+  while (!r.w.zones().empty()) r.step(), ++alive;
+  NEAR(alive / 60., 3, .05);
+  NEAR(full - r.foe().health, 3 * 10, 2.6);
+  CHECK(r.w.fighters()[0].health == r.w.def(0).health);
+}
+TEST(kit, ultimate_swaps_weapons_for_five_shots) {
+  Rig r(flat(), shooter(), {-4, 0}, Brain::Dummy, {4, 0});
+  r.tap(Ult);
+  r.step(20);
+  CHECK(!r.me().swapped);                     // not ready at the start of a round
+  r.step(60);
+  r.tap(Ult);
+  r.step(60);
+  CHECK(r.me().swapped && r.me().shots == 5);
+  NEAR(r.me().cooldown[Ult], 12 - .4, .05);   // waits for the weapon to be put away
+  int shots = 0, back = 0;
+  r.in.hold[Attack] = true;
+  for (int i = 0; i < 60 * 12; ++i) {
+    r.step();
+    for (const Event& e : r.w.events()) shots += e.kind == EventKind::EffectFired && e.slot == AltAttack, back += e.kind == EventKind::WeaponSwap && e.amount == 0;
+    if (back) break;
+  }
+  CHECK(shots == 5 && back == 1 && !r.me().swapped && r.me().shots == 0);
+  r.step(60);
+  CHECK(r.me().cooldown[Ult] < 12 && r.me().castSlot == Attack);
+}
+TEST(kit, well_timed_leaps_chain_and_speed_up) {
+  // Presses space again `early` steps before each landing (negative: after it) and returns the speed of every leap.
+  const auto run = [](int early, int leaps) {
+    ArenaDef wide = flat();
+    wide.half = {90, 10};
+    Rig r(wide, shooter(), {-80, 0}, Brain::Dummy, {80, 0});
+    std::vector<float> speeds;
+    r.in.move = {1, 0};
+    r.tap(Dash);
+    int sinceLanding = -1;
+    for (int i = 0; i < 60 * 8 && int(speeds.size()) < leaps; ++i) {
+      for (const Event& e : r.w.events()) if (e.kind == EventKind::DashStart) speeds.push_back(glm::length(r.me().vel)), sinceLanding = -1;
+      const int left = int(std::lround(r.me().air * 60));
+      if (r.me().air <= 0 && sinceLanding >= -1 && !speeds.empty()) ++sinceLanding;
+      const bool now = early >= 0 ? r.me().air > 0 && left == early : r.me().air <= 0 && sinceLanding == -early;
+      r.in.hold[Dash] = now;
+      r.step();
+    }
+    return speeds;
+  };
+  const std::vector<float> good = run(3, 6), late = run(-3, 6), early = run(12, 2), sluggish = run(-9, 2);
+  CHECK(good.size() == 6 && late.size() == 6);
+  for (size_t i = 1; i < good.size(); ++i) CHECK(i > 4 ? std::abs(good[i] - good[i - 1]) < .01f : good[i] > good[i - 1] * 1.05f);  // up to the limit of 4
+  CHECK(early.size() == 1 && sluggish.size() == 1);   // too early or too late ends the chain, and the cooldown runs
+  // Holding the key down is no chain either.
+  Rig h(flat(), shooter(), {-10, 0}, Brain::Dummy, {10, 0});
+  h.in.move = {1, 0}, h.in.hold[Dash] = true;
+  int leaps = 0;
+  for (int i = 0; i < 60 * 3; ++i) h.step(), leaps += count(h.w, EventKind::DashStart, 0);
+  CHECK(leaps == 1);
+}
+TEST(kit, bad_kits) {
+  const std::string good = slurp(VOR_TEST_DATA "/shooter.json");
+  const auto with = [&](const std::string& a, const std::string& b) {
+    std::string s = good;
+    const size_t at = s.find(a);
+    CHECK(at != std::string::npos);
+    return at == std::string::npos ? s : s.replace(at, a.size(), b);
+  };
+  rejects(true, with("\"shots\": 5", "\"shots\": 0"), "ult");
+  rejects(true, with("\"window\": 0.1", "\"window\": 0.5"), "window");
+  rejects(true, with("\"swap_back\"", "\"swap_bakc\""), "swap_bakc");
+}
+
+// ---- Grudge: shells, bleeding, rage and delayed damage, on the frozen kit in tests/data
+CharacterDef brute() {
+  CharacterDef c;
+  std::string err;
+  if (!loadCharacter(VOR_TEST_DATA "/brute.json", c, err)) { ++failures; std::printf("  %s\n", err.c_str()); }
+  return c;
+}
+CharacterDef sandbag(float health) { CharacterDef c = brawler(); c.health = health; return c; }
+// The brute against somebody who just stands there and takes it.
+Rig bout(float health, vec2 foe = {-2.5f, 0}) { return Rig(flat(), {brute(), sandbag(health)}, 1, {-4, 0}, Brain::Dummy, foe); }
+void enrage(Rig& r) {
+  r.in.hold[Attack] = true;
+  for (int i = 0; i < 60 * 20 && !r.me().enraged; ++i) r.step();
+  r.in.hold[Attack] = false;
+  CHECK(r.me().enraged);
+  while (r.me().castSlot >= 0) r.step();
+}
+TEST(kit, two_shells_of_pellets_then_a_reload) {
+  Rig r = bout(1000, {-1, 0});
+  r.in.hold[Attack] = true;
+  std::vector<int> shots, reloads;
+  for (int i = 0; i < 60 * 3; ++i) {
+    r.step();
+    if (count(r.w, EventKind::EffectFired, 0)) {
+      shots.push_back(i);
+      CHECK(r.w.projectiles().size() == 6);
+      if (r.w.projectiles().empty()) return;
+      const vec2 first = r.w.projectiles().front().vel, last = r.w.projectiles().back().vel;
+      NEAR(std::abs(std::remainder(std::atan2(first.x, first.y) - std::atan2(last.x, last.y), 2 * kPi)), 24 * kPi / 180, 1e-3);
+    }
+    if (count(r.w, EventKind::Reload, 0)) reloads.push_back(i);
+  }
+  CHECK(shots.size() >= 4 && reloads.size() >= 1);
+  if (shots.size() < 4 || reloads.empty()) return;
+  NEAR((shots[1] - shots[0]) / 60., .5, .03);
+  CHECK(reloads[0] > shots[1] && shots[2] - reloads[0] >= int(.95f * 60));
+  CHECK(r.hits >= 4 * 4);                      // most of the pellets at this distance
+  // One shell left: topped up once the shooting stops.
+  Rig t = bout(1000);
+  t.tap(Attack);
+  t.step(60);
+  CHECK(t.me().shells == 1 && t.me().reload == 0);
+  t.step(120);
+  CHECK(t.me().shells == 2);
+}
+TEST(kit, bleeding_adds_up_to_three_wounds) {
+  Rig r = bout(1000, {0, 0});
+  int most = 0;
+  for (int n = 0; n < 4; ++n) {
+    r.tap(Skill);
+    while (count(r.w, EventKind::Hit, 0) == 0 || r.foe().bleeds < std::min(n + 1, 3)) r.step();
+    most = std::max(most, r.foe().bleeds);
+    r.step(24);
+  }
+  CHECK(most == 3);
+  while (r.me().castSlot >= 0) r.step();
+  const float left = r.foe().bleed, before = r.foe().health;
+  CHECK(left > 2);
+  r.step(60 * 5);
+  CHECK(r.foe().bleeds == 0 && r.foe().bleed == 0);
+  NEAR(before - r.foe().health, left * 3 * 2.5, 4.);
+}
+TEST(kit, rage_fills_with_damage_and_drains) {
+  Rig r = bout(1000);
+  r.tap(Ult);
+  r.step(30);
+  CHECK(r.casts == 0);                         // locked until the meter is full
+  r.tap(Attack);
+  r.step(20);
+  const float part = r.me().rage, dealt = 1000 - r.foe().health;
+  CHECK(part > 0 && !r.me().enraged);
+  NEAR(part, dealt / 60, 1e-3);
+  r.step(60 * 3);
+  NEAR(r.me().rage, part, 1e-4);               // waits a while
+  r.step(60 * 3);
+  CHECK(r.me().rage < part);                   // then drops
+  enrage(r);
+  const float slow = r.w.def(0).speed;
+  r.in.move = {-1, 0};
+  r.step(30);
+  NEAR(glm::length(r.me().vel), slow * 1.12f, .05);
+  int over = 0, steps = 0;
+  while (r.me().enraged && steps < 60 * 10) r.step(), ++steps, over += count(r.w, EventKind::RageOver, 0);
+  CHECK(over == 1 && r.me().rage == 0);
+  CHECK(steps > 60 * 3 && steps < 60 * 7);
+}
+TEST(kit, full_rage_changes_the_abilities) {
+  Rig r = bout(1000, {-2, 0});
+  enrage(r);
+  // More pellets
+  while (r.me().reload > 0 || r.me().shells == 0) r.step();
+  r.tap(Attack);
+  size_t pellets = 0;
+  for (int i = 0; i < 12; ++i) r.step(), pellets = std::max(pellets, r.w.projectiles().size());
+  CHECK(pellets == 8);
+  while (r.me().castSlot >= 0 || r.me().cooldown[Dash] > 0) r.step();
+  // The dash cuts on the way past, and its shadow does so again.
+  int cuts = 0, shadows = 0;
+  r.in.move = {1, 0};
+  r.tap(Dash);
+  r.in.move = {0, 0};
+  for (int i = 0; i < 60; ++i) {
+    r.step();
+    shadows += count(r.w, EventKind::EchoStart, 0);
+    for (const Event& e : r.w.events()) cuts += e.kind == EventKind::Hit && e.slot == Dash;
+    if (shadows == 0) CHECK(cuts <= 1);
+  }
+  CHECK(shadows == 1 && cuts == 2 && r.w.echoes().empty());
+}
+TEST(kit, delayed_damage_can_be_shrugged_off) {
+  Rig r(flat(), {brute(), brawler()}, 1, {-1, 0}, Brain::Bot, {1, 0});
+  const float full = r.me().health;
+  for (int i = 0; i < 60 * 5 && r.me().wound == 0; ++i) r.step();
+  NEAR(full - r.me().health, 10 * .65, 1e-3);  // a third of the blow is still to come
+  NEAR(r.me().wound, 10 * .35, 1e-3);
+  const float before = r.me().wound;
+  r.tap(Skill2);
+  float gone = 0;
+  for (int i = 0; i < 30 && gone == 0; ++i) {
+    r.step();
+    for (const Event& e : r.w.events()) if (e.kind == EventKind::Purged) gone = e.amount;
+  }
+  CHECK(gone > before * .4f);
+
+  Rig l(flat(), {brute(), brawler()}, 1, {-1, 0}, Brain::Bot, {1, 0});
+  while (l.me().wound == 0) l.step();
+  l.in.move = {-1, 0};
+  float taken = 0;
+  for (int i = 0; i < 60 * 12; ++i) { l.step(); for (const Event& e : l.w.events()) taken += e.kind == EventKind::Hit && e.other == 0 ? e.amount : 0; }
+  NEAR(full - l.me().health, 10 + taken - l.me().wound, .02);   // in the end all of it arrives
+}
+TEST(kit, leap_finishes_the_weak) {
+  for (const float left : {39.f, 60.f}) {      // 20 of damage leaves them just under a fifth of 100, or well over
+    Rig r = bout(100, {-1, 0});
+    while (r.me().cooldown[Ult] > 0) r.step();
+    const_cast<Fighter&>(r.foe()).health = left;
+    const_cast<Fighter&>(r.me()).rage = 1, const_cast<Fighter&>(r.me()).enraged = true;
+    r.tap(Ult);
+    int finished = 0;
+    for (int i = 0; i < 90; ++i) r.step(), finished += count(r.w, EventKind::Executed, 0);
+    CHECK(finished == (left < 40 ? 1 : 0) && r.deaths == finished);
+    NEAR(r.me().pos.x, -1, 1.5);               // came down on top of them
+  }
+}
+TEST(kit, bad_rage_kits) {
+  const std::string good = slurp(VOR_TEST_DATA "/brute.json");
+  const auto with = [&](const std::string& a, const std::string& b) {
+    std::string s = good;
+    const size_t at = s.find(a);
+    CHECK(at != std::string::npos);
+    return at == std::string::npos ? s : s.replace(at, a.size(), b);
+  };
+  rejects(true, with("\"rage\": {", "\"rgae\": {"), "rgae");
+  rejects(true, with("\"bleedTime\": 4", "\"bleedTime\": 0"), "bleed");
+  rejects(true, with("\"shells\": 2", "\"shells\": 0"), "shells");
+  rejects(true, with("\"share\": 0.35", "\"share\": 1.5"), "share");
+  rejects(true, with("\"count\": 6", "\"count\": 100"), "count");
+}
+
+TEST(bots, shooter_against_everyone) {
+  ArenaDef ruins;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
+  for (int foe : {0, 1, 2}) {
+    const Tally t = tournament(ruins, 2, foe, seedCount);
+    report(foe == 0 ? "strafe, orrek" : foe == 1 ? "strafe, holgrun" : "strafe, strafe", t, seedCount);
+    CHECK(t.unfinished == 0 && t.stuck == 0);
+    CHECK(t.wins[0] > seedCount * .25 && t.wins[0] < seedCount * .85);   // a gun suits some opponents better than others
+    CHECK(t.bestHop > 0);
+    for (int s = 0; s < SlotCount; ++s) CHECK(t.casts[0][s] > 0);
+  }
+}
+TEST(bots, grudge_against_everyone) {
+  ArenaDef ruins;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
+  for (int foe : {0, 1, 2, 3}) {
+    const Tally t = tournament(ruins, 3, foe, seedCount);
+    report(foe == 0 ? "grudge, orrek" : foe == 1 ? "grudge, holgrun" : foe == 2 ? "grudge, strafe" : "grudge, grudge", t, seedCount);
+    std::printf("      enraged %.2f times and %.2f executions per fight\n", double(t.rages) / seedCount, double(t.executions) / seedCount);
+    CHECK(t.unfinished == 0 && t.stuck == 0);
+    CHECK(t.wins[0] > seedCount * .25 && t.wins[0] < seedCount * .85);
+    CHECK(t.rages > 0 && t.executions > 0);
+    for (int s : {Attack, Skill, Dash, Skill2, Ult}) CHECK(t.casts[0][s] > 0);
   }
 }
 TEST(collide, tall_walls_block_sight) {
@@ -736,9 +1071,10 @@ TEST(bots, busy_world_with_many_fighters) {
 
 int main(int argc, char** argv) {
   int ran = 0;
+  if (argc > 1) running = argv[1];
   if (argc > 2) seedCount = std::max(1, std::atoi(argv[2]));
   for (const Test& t : tests()) {
-    if (argc > 1 && std::strcmp(argv[1], t.group) != 0) continue;
+    if (argc > 1 && std::strcmp(argv[1], t.group) != 0 && std::strcmp(argv[1], t.name) != 0) continue;
     const int before = failures;
     std::printf("%s: %s\n", t.group, t.name);
     t.run();

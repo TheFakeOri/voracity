@@ -1,0 +1,397 @@
+// Tests of online play without Steam: the channel, the replaying, and two sessions talking over a bad connection.
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <random>
+#include <set>
+#include <thread>
+#include <chrono>
+#include "net/rollback.h"
+#include "net/session.h"
+#include "sim/collide.h"
+using namespace vor;
+using namespace vor::net;
+namespace {
+struct Test { const char *group, *name; void (*run)(); };
+std::vector<Test>& tests() { static std::vector<Test> t; return t; }
+struct Register { Register(const char* g, const char* n, void (*f)()) { tests().push_back({g, n, f}); } };
+int failures = 0;
+#define TEST(group, name) static void name(); static Register reg_##name(#group, #name, name); static void name()
+#define CHECK(x) do { if (!(x)) { ++failures; std::printf("  %s:%d: %s\n", __FILE__, __LINE__, #x); } } while (0)
+
+std::vector<CharacterDef> shipped() {
+  std::vector<CharacterDef> c;
+  std::string err;
+  for (const char* n : {"hero", "rival", "strafe", "grudge"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
+  return c;
+}
+ArenaDef ruins() { ArenaDef a; std::string err; CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", a, err)); return a; }
+World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0) {
+  static const ArenaDef arena = ruins();
+  static const std::vector<CharacterDef> defs = shipped();
+  World w(arena, defs, seed);
+  w.addFighter(a, 0, brain, arena.spawns[0]);
+  w.addFighter(b, 1, brain, arena.spawns[1]);
+  w.playTo(rounds);
+  return w;
+}
+// Chases, strafes and uses everything, knowing nothing but the picture in front of it.
+Input wild(const World& w, int me, std::mt19937& rng) {
+  const Fighter &f = w.fighters()[size_t(me)], &o = w.fighters()[size_t(1 - me)];
+  const glm::vec2 to = o.pos - f.pos;
+  const float d = std::max(.01f, glm::length(to)), turn = float((w.fighters()[0].actTime > .5f) ^ me) * 1.2f - .6f;
+  Input in;
+  in.move = dirOf(angleOf(to) + (w.blocked(f.pos, o.pos, .5f) ? turn * 2.4f : turn));
+  in.aim = o.pos;
+  for (int s = 0; s < kInputSlots; ++s) in.hold[s] = int(rng() % 100) < (s == Attack ? 70 : d < 6 ? 6 : 2);
+  return in;
+}
+std::string words(const Event& e) {
+  char t[160];
+  std::snprintf(t, sizeof t, "%d %d %d %d %.4f %.4f %.4f %s", int(e.kind), e.fighter, e.other, e.slot, double(e.pos.x), double(e.pos.y), double(e.amount), e.fx.c_str());
+  return t;
+}
+}
+
+TEST(trig, close_to_the_library) {
+  double worst = 0;
+  for (int i = -40000; i <= 40000; ++i) {
+    const float a = float(i) * .00091f;
+    worst = std::max({worst, std::fabs(double(sinOf(a)) - std::sin(double(a))), std::fabs(double(cosOf(a)) - std::cos(double(a)))});
+    const float x = std::cos(a) * 3, y = std::sin(a * 1.7f);
+    worst = std::max(worst, std::fabs(double(atan2Of(y, x)) - std::atan2(double(y), double(x))) / 2);
+    worst = std::max(worst, std::fabs(double(asinOf(y)) - std::asin(double(y))) / 8);
+  }
+  CHECK(worst < 1.3e-7);
+  for (const float y : {0.f, -0.f, 1.f, -1.f}) for (const float x : {0.f, -0.f, 1.f, -1.f}) CHECK(std::fabs(atan2Of(y, x) - std::atan2(y, x)) < 1e-6f);
+}
+
+// A saved world goes on exactly like the one it was taken from.
+TEST(state, saved_worlds_go_on_the_same) {
+  for (int a = 0; a < 4; ++a)
+    for (int b = 0; b < 4; ++b) {
+      World w = fight(a, b, uint32_t(a * 4 + b + 1), Brain::Bot, 3);
+      for (int i = 0; i < 3000; ++i) {
+        w.step({});
+        if (i % 97) continue;
+        World other = fight(a, b, 99, Brain::Bot);
+        CHECK(other.load(w.save()));
+        World copy = w;
+        CHECK(other.checksum() == w.checksum());
+        for (int k = 0; k < 40; ++k) {
+          other.step({}), copy.step({});
+          CHECK(other.events().size() == copy.events().size());
+          for (size_t e = 0; e < std::min(other.events().size(), copy.events().size()); ++e) CHECK(words(other.events()[e]) == words(copy.events()[e]));
+        }
+        CHECK(other.checksum() == copy.checksum());
+        if (failures) return;
+      }
+    }
+}
+TEST(state, broken_worlds_are_refused) {
+  World w = fight(2, 3, 5, Brain::Human);
+  std::mt19937 play(1);
+  for (int i = 0; i < 900; ++i) { const Input in[2] = {wild(w, 0, play), wild(w, 1, play)}; w.step(in, 2); }
+  const std::vector<uint8_t> good = w.save();
+  std::mt19937 rng(7);
+  int taken = 0;
+  for (int i = 0; i < 6000; ++i) {
+    std::vector<uint8_t> bad = good;
+    if (i % 3 == 0) bad.resize(rng() % bad.size());
+    else for (int k = 0; k < 1 + i % 4; ++k) bad[rng() % bad.size()] = uint8_t(rng());
+    World other = w;
+    if (other.load(bad)) { ++taken; for (int k = 0; k < 30; ++k) other.step({}); }      // whatever is accepted must not crash
+  }
+  CHECK(taken > 0 && taken < 6000);
+  World three = fight(2, 1, 5, Brain::Human);
+  CHECK(!three.load(good));
+}
+
+TEST(channel, reliable_messages_survive_a_bad_line) {
+  Channel a, b;
+  std::mt19937 rng(3);
+  std::multimap<double, std::pair<Channel*, Bytes>> line;
+  std::vector<Bytes> sent, got;
+  int quick = 0;
+  for (int step = 0; step < 6000; ++step) {
+    const double now = step / 60.;
+    if (step < 3000 && step % 20 == 0) {
+      Bytes m(rng() % 5 == 0 ? rng() % 9000 : rng() % 60);
+      for (uint8_t& v : m) v = uint8_t(rng());
+      a.reliable(m);
+      sent.push_back(m);
+    }
+    b.quick({1, 2, 3});
+    for (Channel* c : {&a, &b}) {
+      std::vector<Bytes> out;
+      c->flush(now, out);
+      for (const Bytes& d : out) {
+        CHECK(d.size() <= Channel::kDatagram);
+        for (int copies = rng() % 100 < 30 ? 0 : rng() % 100 < 5 ? 2 : 1; copies > 0; --copies) line.insert({now + .02 + rng() % 80 / 1000., {c == &a ? &b : &a, d}});
+      }
+    }
+    for (; !line.empty() && line.begin()->first <= now; line.erase(line.begin())) CHECK(line.begin()->second.first->receive(line.begin()->second.second.data(), line.begin()->second.second.size(), now));
+    Bytes m;
+    while (b.next(m)) got.push_back(m);
+    while (a.next(m)) ++quick;
+  }
+  CHECK(got == sent && a.idle());
+  CHECK(quick > 3000);
+  CHECK(a.roundTrip() > .1f && a.roundTrip() < .18f && b.roundTrip() > .1f && b.roundTrip() < .18f);     // 20 to 100 ms each way
+}
+TEST(channel, garbage_is_harmless) {
+  Channel a, b;
+  std::mt19937 rng(11);
+  for (int i = 0; i < 20000; ++i) {
+    if (i % 50 == 0) a.reliable(Bytes(rng() % 3000));
+    std::vector<Bytes> out;
+    a.flush(i * .1, out);
+    for (Bytes& d : out) { for (int k = 0; k < 3; ++k) if (d.size() > 4) d[4 + rng() % (d.size() - 4)] = uint8_t(rng()); if (i % 2) d.resize(rng() % (d.size() + 1)); b.receive(d.data(), d.size(), i * .1); }
+    Bytes m;
+    while (b.next(m)) {}
+  }
+}
+
+namespace {
+struct Net { int delay, jitter, loss; };      // steps, steps, percent
+struct Outcome { uint32_t sums[2]{}; int steps = 0, replays = 0, stalls = 0; std::multiset<std::string> certain[2]; int shown[2]{}, truth = 0; float worstJump = 0; };
+Outcome duel(int a, int b, uint32_t seed, Net net, int length, int lateStart = 0) {
+  Outcome o;
+  const World start = fight(a, b, seed, Brain::Human);
+  Rollback side[2] = {Rollback(start, 0), Rollback(start, 1)};
+  std::mt19937 rng(seed), minds[2]{std::mt19937(seed + 1), std::mt19937(seed + 2)};
+  struct Mail { int at, to, first; std::vector<Command> list; int have; };
+  std::vector<Mail> mail;
+  int theyHave[2]{};
+  for (int t = 0; t < length * 4 && (side[0].steps() < length || side[1].steps() < length); ++t) {
+    for (int p = 0; p < 2; ++p) {
+      Rollback& r = side[p];
+      if (p == 1 && t < lateStart) continue;
+      for (size_t i = 0; i < mail.size();) {
+        if (mail[i].to != p || mail[i].at > t) { ++i; continue; }
+        CHECK(r.receive(mail[i].first, mail[i].list));
+        theyHave[p] = std::max(theyHave[p], mail[i].have);
+        mail.erase(mail.begin() + std::ptrdiff_t(i));
+      }
+      std::vector<Event> events;
+      const glm::vec2 before = r.world().fighters()[size_t(1 - p)].pos;
+      if (r.correct(events)) { ++o.replays; o.worstJump = std::max(o.worstJump, glm::distance(before, r.world().fighters()[size_t(1 - p)].pos)); }
+      if (r.steps() < length) {
+        if (r.canStep()) r.step(pack(wild(r.world(), p, minds[p])), events);
+        else ++o.stalls;
+      }
+      o.shown[p] += int(events.size());
+      for (const Event& e : events) if (e.kind == EventKind::Death || e.kind == EventKind::RoundWon || e.kind == EventKind::Executed) o.certain[p].insert(words(e));
+      if (int(rng() % 100) >= net.loss) {
+        Mail m{t + net.delay + (net.jitter ? int(rng() % unsigned(net.jitter + 1)) : 0), 1 - p, theyHave[p], {}, r.heard()};
+        for (int n = m.first; n < r.sent(); ++n) m.list.push_back(r.mine(n));
+        mail.push_back(m);
+      }
+    }
+  }
+  // The rest of the mail, so that both know everything.
+  for (int p = 0; p < 2; ++p) {
+    std::vector<Command> all;
+    const int first = side[p].heard();
+    for (int n = first; n < side[1 - p].sent(); ++n) all.push_back(side[1 - p].mine(n));
+    CHECK(side[p].receive(first, all));
+    std::vector<Event> events;
+    side[p].correct(events);
+    for (const Event& e : events) if (e.kind == EventKind::Death || e.kind == EventKind::RoundWon || e.kind == EventKind::Executed) o.certain[p].insert(words(e));
+    o.sums[p] = side[p].world().checksum();
+  }
+  o.steps = std::min(side[0].steps(), side[1].steps());
+  return o;
+}
+}
+TEST(rollback, both_sides_see_the_same_fight) {
+  const Net nets[] = {{1, 0, 0}, {3, 2, 2}, {7, 5, 10}, {15, 6, 20}};
+  for (const Net& n : nets) {
+    int replays = 0, stalls = 0, deaths = 0;
+    float jump = 0;
+    for (int a = 0; a < 4; ++a)
+      for (int b = 0; b < 4; ++b) {
+        const Outcome o = duel(a, b, uint32_t(a * 7 + b + 1), n, 2400, a * 6);
+        CHECK(o.steps == 2400);
+        CHECK(o.sums[0] == o.sums[1]);
+        CHECK(o.certain[0] == o.certain[1]);
+        replays += o.replays, stalls += o.stalls, deaths += int(o.certain[0].size());
+        jump = std::max(jump, o.worstJump);
+      }
+    std::printf("  delay %d-%d steps, %d%% lost: %.0f%% of steps corrected, %.2f%% waited, %d deaths and wins, largest correction %.2f m\n", n.delay, n.delay + n.jitter, n.loss,
+                replays / (16 * 2400 * .02), stalls / (16 * 2400 * .02), deaths, double(jump));
+    CHECK(deaths > 5);
+  }
+}
+// What is shown may be a little more than what really happens, because of wrong guesses, but nothing is missing and nothing comes twice.
+TEST(rollback, nothing_is_missing_or_shown_twice) {
+  const World start = fight(0, 2, 4, Brain::Human);
+  std::mt19937 mind(5), other(6);
+  std::vector<Command> theirs;
+  Rollback r(start, 0);
+  theirs.push_back(pack({}));                       // the step before the first command counts
+  std::vector<Command> played;
+  std::map<int, int> shown, real;
+  constexpr int kLength = 4000;
+  for (int s = 0; s < kLength; ++s) {
+    std::vector<Event> events;
+    if (s % 5 == 0 && int(theirs.size()) - 6 > r.heard()) CHECK(r.receive(r.heard(), std::vector<Command>(theirs.begin() + r.heard(), theirs.end() - 6)));
+    r.correct(events);
+    CHECK(r.canStep());
+    theirs.push_back(pack(wild(r.world(), 1, other)));
+    played.push_back(pack(wild(r.world(), 0, mind)));
+    r.step(played.back(), events);
+    for (const Event& e : events) ++shown[int(e.kind)];
+  }
+  CHECK(r.receive(r.heard(), std::vector<Command>(theirs.begin() + r.heard(), theirs.end())));
+  std::vector<Event> events;
+  r.correct(events);
+  for (const Event& e : events) ++shown[int(e.kind)];
+  CHECK(r.final() == kLength);
+  // The same fight once more, with everything known from the start.
+  World truth = start;
+  Input still[2] = {{}, {}};
+  still[0].aim = start.fighters()[1].pos, still[1].aim = start.fighters()[0].pos;
+  for (int s = 0; s < kLength; ++s) {
+    Input in[2] = {s ? unpack(played[size_t(s - 1)]) : unpack(pack(still[0])), s ? unpack(theirs[size_t(s)]) : unpack(pack(still[1]))};
+    truth.step(in, 2);
+    for (const Event& e : truth.events()) ++real[int(e.kind)];
+  }
+  CHECK(truth.checksum() == r.world().checksum());
+  for (const auto& [kind, n] : real) {
+    std::printf("  event %d: %d happened, %d shown\n", kind, n, shown[kind]);
+    CHECK(shown[kind] >= n && shown[kind] <= n + n / 4 + 3);
+  }
+  CHECK(real[int(EventKind::Hit)] > 20 && shown[int(EventKind::Death)] == real[int(EventKind::Death)]);
+}
+
+namespace {
+struct Pair {
+  Session host, guest;
+  double now = 0;
+  std::mt19937 minds[2]{std::mt19937(1), std::mt19937(2)};
+  Pair() : host(ruins(), shipped(), "same"), guest(ruins(), shipped(), "same") {}
+  void run(double seconds, bool play = false) {
+    for (const double end = now + seconds; now < end;) {
+      now += 1 / 60.;
+      for (Session* s : {&host, &guest}) {
+        s->update(now);
+        if (!play || !s->match()) continue;
+        Rollback& r = *s->match();
+        std::vector<Event> events;
+        r.correct(events);
+        if (r.canStep()) r.step(pack(wild(r.world(), r.me(), minds[r.me()])), events);
+        s->send();
+      }
+      std::this_thread::sleep_for(std::chrono::microseconds(60));    // the datagrams go through the real network of this PC
+    }
+  }
+};
+}
+TEST(session, lobby_match_and_back) {
+  using Stage = Session::Stage;
+  Pair p;
+  p.host.hostLocal(28111);
+  CHECK(p.host.stage() == Stage::Lobby && p.host.status().empty());
+  p.guest.choose(2);
+  p.guest.joinLocal("127.0.0.1:28111");
+  p.run(.5);
+  CHECK(p.guest.stage() == Stage::Lobby && p.host.them().here && p.guest.them().here && p.host.them().character == 2);
+  p.host.choose(3);
+  p.host.setRounds(3);
+  p.run(.3);
+  CHECK(p.guest.them().character == 3 && p.guest.rounds() == 3);
+  p.host.ready(true);
+  p.run(.3);
+  CHECK(p.guest.them().ready && p.host.stage() == Stage::Lobby);
+  p.guest.ready(true);
+  p.run(.3);
+  CHECK(p.host.stage() == Stage::Match && p.guest.stage() == Stage::Match);
+  if (!p.host.match() || !p.guest.match()) return;
+  CHECK(p.host.match()->world().fighters()[0].def == 3 && p.guest.match()->world().fighters()[1].def == 2);
+  p.run(5, true);
+  CHECK(p.host.match() && p.host.match()->steps() > 250 && p.host.match()->lastCheck().step > 200);
+  CHECK(p.guest.match() && p.guest.match()->agrees(p.host.match()->lastCheck()));
+  for (int i = 0; i < 60 && p.host.stage() == Stage::Match; ++i) p.run(10, true);
+  CHECK(p.host.stage() == Stage::Lobby && !p.host.me().ready && p.host.them().here);
+  p.run(1, true);
+  CHECK(p.guest.stage() == Stage::Lobby && !p.guest.me().ready);
+  p.host.ready(true), p.guest.ready(true);          // and again
+  p.run(1, true);
+  CHECK(p.host.stage() == Stage::Match && p.guest.stage() == Stage::Match);
+  p.guest.leave();
+  p.run(.5);
+  CHECK(p.host.stage() == Stage::Lobby && !p.host.them().here && p.host.status() == "Guest left.");
+  p.guest.joinLocal("127.0.0.1:28111");
+  p.run(.5);
+  CHECK(p.guest.stage() == Stage::Lobby && p.host.them().here);
+  Session third(ruins(), shipped(), "same");
+  third.update(p.now);
+  third.joinLocal("127.0.0.1:28111");
+  for (int i = 0; i < 30; ++i) third.update(p.now), p.run(.02);
+  CHECK(third.stage() == Stage::Off && third.status() == "That lobby is full.");
+  p.host.leave();
+  p.run(.5);
+  CHECK(p.guest.stage() == Stage::Off && p.guest.status() == "Host left.");
+  CHECK(p.host.stage() == Stage::Off);
+}
+TEST(session, other_version_and_nobody_there) {
+  Pair p;
+  Session old(ruins(), shipped(), "older");
+  p.host.hostLocal(28112);
+  old.joinLocal("127.0.0.1:28112");
+  for (int i = 0; i < 30; ++i) old.update(i / 60.), p.run(.02);
+  CHECK(old.stage() == Session::Stage::Off && old.status().find("another version") != std::string::npos);
+  CHECK(p.host.status().find("another version") != std::string::npos && !p.host.them().here);
+  p.host.leave();
+  p.guest.joinLocal("127.0.0.1:28113");
+  p.run(16);
+  CHECK(p.guest.stage() == Session::Stage::Off && !p.guest.status().empty());
+}
+// The host's word counts when the two fights have run apart.
+TEST(session, brought_back_together) {
+  Pair p;
+  p.host.hostLocal(28114);
+  p.guest.joinLocal("127.0.0.1:28114");
+  p.run(.3);
+  p.host.ready(true), p.guest.ready(true);
+  p.run(3, true);
+  CHECK(p.guest.match() && p.host.match());
+  if (!p.guest.match() || !p.host.match()) return;
+  int step = 0;
+  World w = p.guest.match()->world();
+  CHECK(w.load(p.guest.match()->save(step)));
+  Input nudge[2];
+  nudge[0].move = {1, 0};
+  for (int i = 0; i < 5; ++i) w.step(nudge, 2);
+  CHECK(p.guest.match()->load(step, w.save()));
+  p.run(.7, true);
+  p.run(3, true);
+  CHECK(p.guest.match() && p.guest.match()->lastCheck().step > 200 && p.guest.match()->agrees(p.host.match()->lastCheck()));
+  // Without a network the last steps still differ, so compare what is certain on both.
+  int a = 0, b = 0;
+  const auto x = p.host.match()->save(a), y = p.guest.match()->save(b);
+  std::printf("  certain up to %d and %d\n", a, b);
+}
+TEST(session, version_is_stable) {
+  const auto t0 = std::chrono::steady_clock::now();
+  const std::string v = versionOf("files", ruins(), shipped());
+  std::printf("  %s in %.0f ms\n", v.c_str(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+  CHECK(v == versionOf("files", ruins(), shipped()) && v != versionOf("other", ruins(), shipped()));
+}
+
+int main(int argc, char** argv) {
+  std::setvbuf(stdout, nullptr, _IONBF, 0);
+  int ran = 0;
+  for (const Test& t : tests()) {
+    if (argc > 1 && std::strcmp(argv[1], t.group) != 0 && std::strcmp(argv[1], t.name) != 0) continue;
+    const int before = failures;
+    std::printf("%s: %s\n", t.group, t.name);
+    t.run();
+    ++ran;
+    if (failures != before) std::printf("  FAILED\n");
+  }
+  std::printf("%d tests, %d failures\n", ran, failures);
+  return failures || !ran ? 1 : 0;
+}

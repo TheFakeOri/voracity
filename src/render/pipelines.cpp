@@ -95,7 +95,7 @@ bool Renderer::Impl::createLayouts() {
     return vkCreateDescriptorSetLayout(gpu.device, &ci, nullptr, &out) == VK_SUCCESS;
   };
   constexpr auto U = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, S = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, T = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
+  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
   const VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
   const auto pipeLayout = [&](VkDescriptorSetLayout second, VkPipelineLayout& out) {
     const VkDescriptorSetLayout sets[] = {frameLayout, second};
@@ -143,7 +143,7 @@ bool Renderer::Impl::createPipelines() {
   Desc fx;
   fx.layout = postLayout; fx.strip = true; fx.color = kHdr;
   { Desc d = fx; d.vs = code(spv_decal_vert); d.fs = code(spv_decal_frag); d.samples = samples; d.blend = Blend::Premultiplied; d.depth = true; d.compare = VK_COMPARE_OP_ALWAYS; make(pipes.decal, d); }
-  { Desc d = fx; d.vs = code(spv_particle_vert); d.fs = code(spv_particle_frag); d.blend = Blend::Add; make(pipes.particle, d); }
+  { Desc d = fx; d.vs = code(spv_particle_vert); d.fs = code(spv_particle_frag); d.blend = Blend::Premultiplied; make(pipes.particle, d); }
   { Desc d = fx; d.vs = code(spv_trail_vert); d.fs = code(spv_trail_frag); d.blend = Blend::Add; d.strip = false; make(pipes.trail, d); }
   { Desc d = fx; d.vs = code(spv_ui_vert); d.fs = code(spv_ui_frag); d.color = kLdr; d.blend = Blend::Premultiplied; make(pipes.ui, d); }
   return ok;

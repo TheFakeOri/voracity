@@ -40,11 +40,15 @@ struct ModelData {
   std::vector<ImageData> images; std::vector<MaterialData> materials; std::vector<Primitive> prims;
   std::vector<Node> nodes; std::vector<Skin> skins; std::vector<MeshNode> meshNodes; std::vector<Clip> clips;  // parents come before children
   std::vector<glm::mat4> restGlobals; ModelInfo info;
+  std::vector<int> spine;       // joints from the waist to the chest that turn the upper body against the legs; may be empty
+  std::vector<bool> upper;      // nodes that hang off the spine
 };
 // maxTexture caps the longer side of every texture.
 bool loadGltf(const std::filesystem::path&, int maxTexture, ModelData&, std::string& error);
 
-struct PoseScratch { std::vector<Trs> a, b; std::vector<glm::mat4> globals; };
+struct PoseScratch { std::vector<Trs> a, b; std::vector<glm::mat4> globals, turned; };
+// The part of a pose that sets the legs apart from the upper body.
+struct LowerBody { int clip = -1; float time = 0, weight = 0, twist = 0; };   // twist: radians the upper body turns about the vertical axis
 // Fills scratch.globals with model-space node matrices. Clip -1 is the bind pose.
-void evaluatePose(const ModelData&, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch&);
+void evaluatePose(const ModelData&, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch&, const LowerBody& legs = {});
 }

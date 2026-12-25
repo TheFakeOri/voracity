@@ -2,12 +2,15 @@
 #include <string>
 #include <vector>
 #include "mathx.h"
+#include "content.h"
 #include "render/renderer.h"
 #include "sim/sim.h"
 namespace vor {
 struct FxStyle {
   glm::vec3 color{1}, core{1};   // linear, roughly 0..1; brightness is added where it is drawn
   float weight = 1;              // 0.7 light and quick .. 1.6 heavy
+  int gun = 0;                   // 1 rifle, 2 sniper, 3 shotgun: tracers and muzzle flashes instead of magic
+  enum Stuff { Light, Steel, Blood, Dust, Rubble } stuff = Light;   // what flies about; Rubble is dust that leaves a crater
   float lift = 0;                // upward acceleration of its sparks: positive burns, negative falls
 };
 // Known words in the fx id pick a look ("frost_nova", "fire_slash"); anything else uses the character colour.
@@ -16,22 +19,32 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
 // Everything short-lived on screen. All pools are capped: when one is full, new pieces are skipped.
 class Effects {
 public:
-  void reset(const ArenaDef&);
+  void reset(const ArenaDef&, const FxArt&);
   void slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, float halfAngle, const FxStyle&);
-  void muzzle(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
+  void muzzle(glm::vec2 pos, glm::vec2 dir, glm::vec2 gun, const FxStyle&);
   void wallHit(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
   void burst(glm::vec2 pos, float radius, const FxStyle&);
+  void explosion(glm::vec2 pos, float radius);
+  void flash(glm::vec2 pos);                                                // a flashbang going off
+  void ignite(glm::vec2 pos, float radius);                                 // a bottle of burning petrol breaking
+  void leap(glm::vec2 pos, glm::vec2 dir, int hops);                        // dust, and more light with every chained hop
   void hit(glm::vec2 pos, glm::vec2 dir, const FxStyle&, float strength);   // strength 0..1
   void dashStart(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
   void dashEnd(glm::vec2 pos, glm::vec2 dir);
   void death(glm::vec2 pos, const FxStyle&);
   void respawn(glm::vec2 pos, const FxStyle&);
+  void roar(glm::vec2 pos);                                                 // the rage meter is full
+  void calm(glm::vec2 pos);                                                 // and empty again
+  void shells(glm::vec2 pos, glm::vec2 dir, float height, int count);       // empty ones thrown out of a shotgun
   void charge(glm::vec2 pos, const FxStyle&, float dt);                     // while winding up
   void footstep(glm::vec2 pos, glm::vec2 vel);
   void update(float dt);                                                    // once per frame, before the calls below
   // Every frame for things that exist; what is not mentioned fades out.
   void anchor(int fighter, glm::vec2 pos);
-  void projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, const FxStyle&, float dt);
+  void projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, float height, const FxStyle&, float dt);
+  void thrown(int id, glm::vec3 pos, bool burning, bool inAir, float dt);
+  void fire(glm::vec2 pos, float radius, float strength, float dt);         // burning ground
+  void rage(glm::vec2 pos, float strength, float dt);                       // embers around somebody at full rage
   void dashStreak(int fighter, glm::vec2 pos, glm::vec2 dir, const FxStyle&, float dt);
   void emit(FrameScene&) const;
 private:
@@ -42,6 +55,12 @@ private:
   struct Ribbon { int key; std::vector<glm::vec3> points; std::vector<float> ages; glm::vec3 color; float width, keep; bool alive = true, fed = true; };
   struct Shot { glm::vec3 pos, vel; float radius; FxStyle style; };
   struct Ember { glm::vec3 pos, vel; float phase; };
+  struct Puff { int picture; glm::vec3 pos, vel; glm::vec4 color; float size0, size1, life, lift, drag, angle, spin, age = 0; };   // smoke, dust, drops
+  struct Stain { int picture; glm::vec2 pos; float angle, size; glm::vec3 hot, cold; float opacity, cooling, life, age = 0; };      // stays on the ground for a while
+  void puff(glm::vec3 pos, glm::vec3 vel, glm::vec3 color, float opacity, float s0, float s1, float life, float lift = 0, float drag = 2);
+  void drops(glm::vec3 pos, glm::vec2 dir, int count);
+  void stain(int picture, glm::vec2 pos, float size, glm::vec3 hot, glm::vec3 cold, float opacity, float cooling, float life);
+  std::vector<Puff> puffs_; std::vector<Stain> stains_; FxArt art_;
   void spark(glm::vec3 pos, glm::vec3 vel, glm::vec3 color, float s0, float s1, float life, float lift = 0, float drag = 2, float stretch = 0);
   void glow(glm::vec3 pos, glm::vec3 color, float radius, float life);
   void mark(DecalShape, glm::vec2 pos, float angle, glm::vec2 from, glm::vec2 to, glm::vec4 color, float life);
@@ -49,6 +68,7 @@ private:
   void addPoint(Ribbon&, glm::vec3);
   std::vector<Spark> sparks_; std::vector<Glow> glows_; std::vector<Mark> marks_; std::vector<Slash> slashes_;
   std::vector<Ribbon> ribbons_; std::vector<Shot> shots_; std::vector<Ember> embers_;
+  std::vector<PointLight> fires_;
   std::vector<LightDef> lights_; std::vector<float> flameDebt_;
   glm::vec2 half_{14, 10};
   float time_ = 0, side_ = 1;

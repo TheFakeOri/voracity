@@ -15,22 +15,27 @@ struct Instance {
   ModelId model = -1; glm::mat4 transform{1};
   int clipA = -1, clipB = -1;                  // indexes into ModelInfo::clips; -1 is bind pose
   float timeA = 0, timeB = 0, blend = 0;       // blend 0 = all A, 1 = all B; times in seconds, caller wraps
+  int clipLegs = -1; float timeLegs = 0, legs = 0;   // a clip for the legs alone, mixed in by `legs`
+  float twist = 0;                             // radians the upper body turns against the legs
   glm::vec4 tint{1};                           // multiplies base colour
   glm::vec3 flash{0};                          // added emissive (hit flash)
   glm::vec3 rim{0};                            // team-colour rim light, 0 = none
   float dissolve = 0;                          // 0 solid .. 1 gone, noisy glowing edge
+  float glow = 1;                              // multiplies the light the materials give off by themselves
   bool castShadow = true;
 };
 struct PointLight { glm::vec3 pos{0}; float radius = 5; glm::vec3 color{1}; };  // HDR colour
-struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; }; // additive HDR soft billboard
-enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow };
+// An additive HDR soft billboard. With a picture it covers what is behind it instead, turned by `angle`.
+struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; int picture = -1; float angle = 0; };
+enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow, Picture };
 struct Decal {                                 // projected on the ground plane y~0
   DecalShape shape = DecalShape::Ring; glm::vec2 pos{0}; float angle = 0;
-  glm::vec2 size{1};                           // Disc/Ring: radius,x thickness,y. Cone: radius, half-angle. Line/Arrow: length, width
+  glm::vec2 size{1};                           // Disc/Ring: radius,x thickness,y. Cone: radius, half-angle. Line/Arrow: length, width. Picture: half its side
   glm::vec4 color{1}; float fill = 1;          // 0..1 progress sweep
+  int picture = -1;                            // from loadPicture, for DecalShape::Picture
 };
 struct Trail { std::vector<glm::vec4> points; glm::vec4 color{1}; };  // xyz + half width, additive ribbon (slashes, dash streaks)
-struct UiRect { glm::vec2 pos, size; glm::vec4 color; float radius = 0; float radial = -1; int icon = -1; }; // pixels, top-left origin; radial>=0 = clockwise cooldown wedge 0..1
+struct UiRect { glm::vec2 pos, size; glm::vec4 color; float radius = 0; float radial = -1; int icon = -1; glm::vec4 part{0,0,1,1}; };  // icon: 0..3 built in, or from loadPicture, of which `part` (left, top, right, bottom) is shown. Pixels, top-left origin; radial>=0 = clockwise cooldown wedge 0..1
 struct UiText { glm::vec2 pos; float size = 18; glm::vec4 color{1}; std::string text; int align = 0; };  // align 0 left, 1 centre, 2 right; ASCII
 struct Environment {
   glm::vec3 sunDir{-.45f,-1.f,-.35f}, sunColor{3.2f,2.9f,2.5f};
@@ -56,6 +61,8 @@ public:
   Renderer(); ~Renderer();
   bool init(const RendererConfig&, std::string& error);   // error is a sentence the player can act on
   ModelId loadModel(const std::string& relPath, std::string& error); // relative to assetDir; repeated loads are shared
+  // A .png for UiRect::icon, decals and particles, scaled to fit cells of 128 pixels. Repeated loads are shared; -1 if it can't be used.
+  int loadPicture(const std::string& relPng, std::string& error, int cellsWide = 1, int cellsHigh = 1);
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
   const ModelInfo& info(ModelId) const;
   void resize(int w, int h);                              // framebuffer pixels; 0x0 = minimised, draw() then does nothing

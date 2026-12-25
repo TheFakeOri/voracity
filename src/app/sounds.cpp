@@ -1,0 +1,98 @@
+#include "sounds.h"
+#include <algorithm>
+#include "audio/audio.h"
+namespace vor {
+namespace {
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32 };
+constexpr float kCry = 14;                  // a fighter cries out after this much damage
+}
+void Sounds::newMatch(const World& w) { pain_.assign(w.fighters().size(), 0.f); audio_.reset(); }
+
+void Sounds::event(const World& w, const Event& e, int me, bool heard) {
+  const auto& fighters = w.fighters();
+  auto known = [&](int id) { return id >= 0 && size_t(id) < fighters.size(); };
+  Play flat; flat.placed = false;
+  if (e.kind == EventKind::RoundStart) { audio_.cue("round", "start", flat); return; }
+  if (e.kind == EventKind::RoundWon) { audio_.cue("round", e.fighter < 0 ? "draw" : int(e.amount) == fighters[size_t(me)].team ? "won" : "lost", flat); return; }
+  if (!known(e.fighter)) return;
+  pain_.resize(fighters.size(), 0.f);
+  const Fighter& f = fighters[size_t(e.fighter)];
+  const CharacterDef& def = w.def(f.def);
+  const AbilityDef* ability = e.slot >= 0 && e.slot < SlotCount ? &def.abilities[e.slot] : nullptr;
+  if (e.kind == EventKind::Death) { audio_.hush(e.fighter); pain_[size_t(e.fighter)] = 0; }     // a reload or shout ends here, seen or not
+  if (!heard) return;
+  Play p; p.pos = e.pos; p.owner = e.fighter; p.seconds = e.amount;
+  switch (e.kind) {
+    case EventKind::CastStart: if (ability) audio_.cue("cast", f.castRaged && audio_.has("cast", ability->id + "+rage") ? ability->id + "+rage" : ability->id, p); break;
+    case EventKind::EffectFired: p.seconds = 0; audio_.cue("fire", e.fx, p); break;
+    case EventKind::DashStart: p.seconds = 0; p.pitch = 1 + .025f * e.amount; audio_.cue("dash", e.fx, p); break;     // every chained hop a little higher
+    case EventKind::DashEnd: p.seconds = 0; audio_.cue("dashend", ability ? ability->id : std::string(), p); break;
+    case EventKind::HopMissed: audio_.cue("hopmissed", def.id, p); break;
+    case EventKind::EchoStart: audio_.cue("echo", e.fx, p); break;
+    case EventKind::WallHit: p.owner = -1; audio_.cue("wall", e.fx, p); break;
+    case EventKind::Landed: p.owner = -1; audio_.cue("landed", e.fx, p); break;
+    case EventKind::Detonated: p.owner = -1; audio_.cue("boom", e.fx, p); break;
+    case EventKind::Reload: if (ability) audio_.cue("reload", ability->id, p); break;
+    case EventKind::Purged: audio_.cue("purged", def.id, p); break;
+    case EventKind::RageFull: audio_.cue("rage", def.id, p); break;
+    case EventKind::RageOver: audio_.cue("calm", def.id, p); break;
+    case EventKind::Blinded:
+      if (e.other != me) break;
+      audio_.deafen(e.amount);
+      flat.seconds = e.amount; audio_.cue("blinded", e.fx, flat);
+      break;
+    case EventKind::Hit: {
+      if (!known(e.other)) break;
+      p.owner = -1; p.seconds = 0;
+      if (e.other == me) p.volume = 1.12f;                        // what hurts me matters more
+      audio_.cue("hit", e.fx, p);
+      float& pain = pain_[size_t(e.other)];
+      pain += e.amount;
+      if (pain < kCry || fighters[size_t(e.other)].health <= 0) break;
+      pain = 0;
+      p.volume = 1; p.owner = e.other;
+      audio_.cue("hurt", w.def(fighters[size_t(e.other)].def).id, p);
+      break;
+    }
+    case EventKind::Executed: p.owner = -1; audio_.cue("executed", e.fx, p); break;
+    case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); break;
+    case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
+    default: break;
+  }
+}
+
+void Sounds::menu(const char* what) { Play flat; flat.placed = false; if (what) audio_.cue("menu", what, flat); }
+void Sounds::step(const World& w, int fighter, glm::vec2 pos, bool heard) {
+  if (!heard) return;
+  Play p; p.pos = pos;
+  audio_.cue("step", w.def(w.fighters()[size_t(fighter)].def).id, p);
+}
+
+void Sounds::begin(glm::vec2 ear) { audio_.ear(ear); }
+void Sounds::zone(const Zone& z) {
+  Play p; p.pos = z.pos; p.volume = std::clamp((z.life - z.age) / .8f, 0.f, 1.f);
+  audio_.hold(ZoneKey | uint32_t(z.id), "zone", z.effect.fx, p);
+}
+void Sounds::flying(int id, glm::vec2 pos, const std::string& fx) {
+  if (!audio_.has("fly", fx)) return;
+  Play p; p.pos = pos;
+  audio_.hold(FlyKey | uint32_t(id), "fly", fx, p);
+}
+void Sounds::fighter(const World& w, const Fighter& f) {
+  if (!f.enraged || f.act == Act::Dead) return;
+  Play p; p.pos = f.pos;
+  audio_.hold(RageKey | uint32_t(f.id), "raging", w.def(f.def).id, p);
+}
+void Sounds::end(const World& w, float dt) {
+  Play flat; flat.placed = false;
+  audio_.hold(AirKey, "ambience", w.arena().name, flat);
+  uint32_t n = 0;
+  for (const LightDef& l : w.arena().lights) {
+    ++n;
+    if (!l.flicker) continue;
+    Play p; p.pos = {l.pos.x, l.pos.z}; p.pitch = 1 + .04f * float(n % 5) - .08f;       // no two fires alike
+    audio_.hold(FireKey | n, "brazier", {}, p);
+  }
+  audio_.update(dt);
+}
+}

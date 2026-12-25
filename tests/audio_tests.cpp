@@ -1,0 +1,192 @@
+// Tests of the sound without a sound device: the shipped recordings, the cues of every character, and the mix.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <set>
+#include <string>
+#include <vector>
+#include <json.hpp>
+#include "audio/audio.h"
+#include "sim/sim.h"
+using namespace vor;
+namespace {
+struct Test { const char *group, *name; void (*run)(); };
+std::vector<Test>& tests() { static std::vector<Test> t; return t; }
+struct Register { Register(const char* g, const char* n, void (*f)()) { tests().push_back({g, n, f}); } };
+int failures = 0;
+#define TEST(group, name) static void name(); static Register reg_##name(#group, #name, name); static void name()
+#define CHECK(x) do { if (!(x)) { ++failures; std::printf("  %s:%d: %s\n", __FILE__, __LINE__, #x); } } while (0)
+
+constexpr int kStep = 800;                  // frames in 1/60 s
+struct Heard { float peak = 0, left = 0, right = 0; };
+Heard listen(Audio& a, float seconds, const std::function<void()>& each = {}) {
+  Heard h;
+  std::vector<float> out(kStep * 2);
+  for (int i = 0; i < int(seconds * 60); ++i) {
+    if (each) each();
+    a.update(1 / 60.f);
+    a.render(out.data(), kStep);
+    for (int n = 0; n < kStep; ++n) {
+      const float l = out[size_t(n) * 2], r = out[size_t(n) * 2 + 1];
+      if (!std::isfinite(l) || !std::isfinite(r)) { ++failures; std::printf("  the mix is not a number\n"); return h; }
+      h.peak = std::max({h.peak, std::abs(l), std::abs(r)});
+      h.left += l * l, h.right += r * r;
+    }
+  }
+  return h;
+}
+Audio& shipped() {
+  static Audio a;
+  static const bool once = [] { a.init(VOR_ASSETS, false); a.finishLoading(); return true; }();
+  (void)once;
+  a.pause(false), a.volume(1), a.ear({0, 0}), a.reset();
+  listen(a, .5f);
+  return a;
+}
+Play at(float x, float y, int owner = -1) { Play p; p.pos = {x, y}; p.owner = owner; return p; }
+Play flat() { Play p; p.placed = false; return p; }
+
+TEST(files, every_recording_is_there_and_listed) {
+  namespace fs = std::filesystem;
+  std::ifstream in(VOR_ASSETS "/sounds/sounds.json");
+  const nlohmann::json j = nlohmann::json::parse(in, nullptr, false, true);
+  CHECK(j.is_object());
+  if (!j.is_object()) return;
+  std::set<std::string> listed, used;
+  for (const auto& [name, s] : j["sounds"].items()) {
+    CHECK(!s["files"].empty());
+    for (const auto& f : s["files"]) {
+      listed.insert(f.get<std::string>());
+      if (!fs::exists(fs::path(VOR_ASSETS "/sounds") / f.get<std::string>())) { ++failures; std::printf("  %s misses %s\n", name.c_str(), f.get<std::string>().c_str()); }
+    }
+  }
+  for (const auto& [name, parts] : j["cues"].items())
+    for (const auto& p : parts) {
+      const std::string sound = p.is_string() ? p.get<std::string>() : p["play"].get<std::string>();
+      used.insert(sound);
+      if (!j["sounds"].contains(sound)) { ++failures; std::printf("  %s asks for %s\n", name.c_str(), sound.c_str()); }
+    }
+  for (const auto& [name, s] : j["sounds"].items()) if (!used.count(name)) { ++failures; std::printf("  nothing plays %s\n", name.c_str()); }
+  for (const auto& e : fs::directory_iterator(VOR_ASSETS "/sounds"))
+    if (e.path().extension() == ".ogg" && !listed.count(e.path().filename().string())) { ++failures; std::printf("  %s is never played\n", e.path().filename().string().c_str()); }
+}
+TEST(files, all_of_them_can_be_read) { CHECK(shipped().broken() == 0); }
+
+// Whatever a character does can be heard. A new character without sounds shows up here.
+TEST(cues, every_character_is_covered) {
+  Audio& a = shipped();
+  const auto need = [&](const char* kind, const std::string& what) { if (!a.has(kind, what)) { ++failures; std::printf("  no sound for %s.%s\n", kind, what.c_str()); } };
+  for (const auto& file : std::filesystem::directory_iterator(VOR_ASSETS "/characters")) {
+    CharacterDef c;
+    std::string err;
+    CHECK(loadCharacter(file.path().string(), c, err));
+    for (const char* kind : {"step", "hurt", "death"}) need(kind, c.id);
+    if (c.rage.full > 0) for (const char* kind : {"rage", "raging", "calm"}) need(kind, c.id);
+    for (const AbilityDef& ability : c.abilities) {
+      if (!ability.exists()) continue;
+      bool used = a.has("cast", ability.id);
+      for (const auto* list : {&ability.effects, &ability.raged})
+        for (const Effect& e : *list) {
+          used |= a.has(e.kind == EffectKind::Dash ? "dash" : e.kind == EffectKind::Lob ? "boom" : "fire", e.fx);
+          if (e.damage > 0) need("hit", e.fx);
+          if (e.kind == EffectKind::Dash) need("dash", e.fx);
+          if (e.kind == EffectKind::Projectile) need("wall", e.fx);
+          if (e.kind == EffectKind::Lob) need("boom", e.fx);
+          if (e.burn > 0) need("zone", e.fx);
+        }
+      if (!used) { ++failures; std::printf("  %s makes no sound\n", ability.id.c_str()); }
+      if (ability.shells > 0) need("reload", ability.id);
+    }
+  }
+}
+TEST(cues, longer_names_fall_back_to_shorter_ones) {
+  Audio& a = shipped();
+  CHECK(a.has("hit", "bullet_ak"));
+  CHECK(a.has("hit", "something_new"));
+  CHECK(!a.has("zone", "something_new"));
+  CHECK(!a.cue("no", "such_thing", at(0, 0)));
+}
+
+TEST(mix, quiet_when_nothing_happens) { Audio& a = shipped(); CHECK(listen(a, 3).peak < 1e-4f); }
+TEST(mix, sides_and_distance) {
+  Audio& a = shipped();
+  a.cue("fire", "buckshot", at(9, 0));
+  Heard h = listen(a, 1.5f);
+  CHECK(h.right > h.left * 2 && h.left > 0);
+  a.cue("fire", "buckshot", at(-9, 0));
+  h = listen(a, 1.5f);
+  CHECK(h.left > h.right * 2 && h.right > 0);
+  a.cue("death", "orrek", at(0, 1));
+  const float near = listen(a, 2).peak;
+  a.cue("death", "orrek", at(0, 60));
+  CHECK(listen(a, 2).peak < near * .25f);
+}
+TEST(mix, never_too_loud) {
+  Audio& a = shipped();
+  int i = 0;
+  const Heard h = listen(a, 2, [&] {
+    if (i++ % 3) return;
+    for (const char* fx : {"buckshot_rage", "bullet_awp", "quake_slam", "crater_slam"}) a.cue("fire", fx, at(0, 0));
+    a.cue("boom", "fire_grenade", at(0, 0));
+    a.cue("executed", "crater_slam", at(0, 0));
+  });
+  CHECK(h.peak > .7f && h.peak < .95f);
+  CHECK(a.squeezed() < .9f && a.squeezed() > .05f);
+}
+TEST(mix, loops_end_when_nobody_holds_them) {
+  Audio& a = shipped();
+  const Heard on = listen(a, 1, [&] { a.hold(7, "zone", "fire_molotov", at(1, 0)); });
+  CHECK(on.peak > .02f);
+  listen(a, .5f);
+  CHECK(listen(a, .5f).peak < 1e-4f);
+}
+TEST(mix, hush_pause_and_volume) {
+  Audio& a = shipped();
+  Play p = at(0, 0, 3);
+  p.seconds = .95f;
+  a.cue("reload", "sawed_off", p);
+  a.hush(3);
+  listen(a, .1f);
+  CHECK(listen(a, 1.5f).peak < 1e-4f);         // also what was still to come
+  a.cue("fire", "buckshot", at(0, 0));
+  a.pause(true);
+  listen(a, .1f);
+  CHECK(listen(a, 1).peak < 1e-4f);
+  a.cue("menu", "press", flat());
+  CHECK(listen(a, .5f).peak > .01f);           // the menu can be heard while the fight stands still
+  a.pause(false);
+  CHECK(listen(a, 1).peak > .1f);              // and the fight goes on where it was
+  a.volume(0);
+  listen(a, .2f);
+  a.cue("fire", "buckshot", at(0, 0));
+  CHECK(listen(a, 1.5f).peak < 1e-3f);
+}
+TEST(mix, same_input_same_sound) {
+  std::vector<float> out[2];
+  for (auto& o : out) {
+    Audio a;
+    a.init(VOR_ASSETS, false), a.finishLoading();
+    o.assign(size_t(kStep) * 2 * 60, 0);
+    for (int i = 0; i < 60; ++i) {
+      if (i % 6 == 0) a.cue("fire", "bullet_ak", at(float(i % 7), 2));
+      a.update(1 / 60.f);
+      a.render(o.data() + size_t(i) * kStep * 2, kStep);
+    }
+  }
+  CHECK(out[0] == out[1]);
+}
+}
+int main(int argc, char** argv) {
+  int ran = 0;
+  for (const Test& t : tests()) {
+    if (argc > 1 && std::strcmp(argv[1], t.group)) continue;
+    std::printf("%s: %s\n", t.group, t.name);
+    t.run(), ++ran;
+  }
+  std::printf("%d tests, %d failures\n", ran, failures);
+  return failures || !ran ? 1 : 0;
+}

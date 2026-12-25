@@ -6,11 +6,16 @@ namespace vor {
 const char* usage() {
   return "voracity [options]\n"
          "  --opponent dummy|bot   who to fight (default dummy)\n"
+         "  --host PORT            open a lobby in the local network, usually at port 27965\n"
+         "  --join ADDRESS         enter the lobby of a PC in the local network\n"
          "  --size WxH             window size (default 1600x900)\n"
          "  --seed N               seed for the simulation\n"
          "  --assets DIR           use this assets folder\n"
          "  --script FILE          play back timed input with fixed time steps\n"
+         "  --real-time            with --script, keep to the clock and use Steam\n"
          "  --draw-every N         with --script, draw only every Nth step\n"
+         "  --sound-out FILE       with --script, write the sound to this .wav file\n"
+         "  --mute                 play without sound\n"
          "  --log                  print hits, deaths and rounds to stdout\n"
          "  --validation           enable Vulkan validation layers\n";
 }
@@ -24,9 +29,11 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
     if (a == "--log") { o.log = true; continue; }
+    if (a == "--real-time") { o.realTime = true; continue; }
     if (a == "--validation") { o.validation = true; continue; }
+    if (a == "--mute") { o.mute = true; continue; }
     if (a == "--help" || a == "-h") { o.help = true; continue; }
-    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every") {
+    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "+connect_lobby") {
       error = "Unknown option " + a + ".\n\n" + usage();
       return false;
     }
@@ -35,7 +42,13 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     unsigned long n = 0;
     if (a == "--script") o.script = v;
     else if (a == "--assets") o.assets = v;
-    else if (a == "--opponent") {
+    else if (a == "--join") o.join = v;
+    else if (a == "--sound-out") o.soundOut = v;
+    else if (a == "+connect_lobby") o.lobby = std::strtoull(v, nullptr, 10);
+    else if (a == "--host") {
+      if (!toNumber(v, n) || n < 1 || n > 65535) { error = "--host must be a port between 1 and 65535."; return false; }
+      o.host = uint16_t(n);
+    } else if (a == "--opponent") {
       if (!std::strcmp(v, "bot")) o.versusBot = true;
       else if (!std::strcmp(v, "dummy")) o.versusBot = false;
       else { error = "--opponent must be dummy or bot."; return false; }

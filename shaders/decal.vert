@@ -1,7 +1,7 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
-struct D { vec4 posDir; vec4 size; vec4 color; vec4 bounds; uvec4 shape; };
+struct D { vec4 posDir; vec4 size; vec4 color; vec4 bounds; vec4 uv; uvec4 shape; };
 layout(set = 0, binding = 9, std430) readonly buffer Decals { D decals[]; };
 layout(location = 0) flat out uint vId;
 void main() {

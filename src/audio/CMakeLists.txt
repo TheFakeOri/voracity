@@ -1,0 +1,5 @@
+find_package(Threads REQUIRED)
+add_library(vor_audio STATIC audio.cpp mixer.cpp vendor.cpp audio.h mixer.h)
+target_include_directories(vor_audio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(vor_audio SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/miniaudio)
+target_link_libraries(vor_audio PUBLIC vor_deps PRIVATE Threads::Threads ${CMAKE_DL_LIBS})

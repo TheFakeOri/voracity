@@ -1,0 +1,37 @@
+#pragma once
+#include <string>
+#include <vector>
+#include "sim/sim.h"
+namespace vor {
+class Audio;
+// Turns what happens in the fight into cues for the audio library. Reads the world and never changes it.
+// The names of the cues come from the character files, so a new character only needs entries in assets/sounds/sounds.json:
+//  cast.<ability id>, fire.<fx>, dash.<fx>, echo.<fx>, dashend.<fx>, hit.<fx>, wall.<fx>, landed.<fx>, boom.<fx>, reload.<ability id>,
+//  step.<character id>, hurt.<character id>, death.<character id>, rage.<character id>, calm.<character id>,
+//  and loops: fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
+class Sounds {
+public:
+  explicit Sounds(Audio& audio) : audio_(audio) {}
+  void newMatch(const World&);
+  void event(const World&, const Event&, int me, bool heard);           // each event once. heard: false for what the fog of war hides
+  void menu(const char* what);                                         // "move", "press" or null for nothing
+  void step(const World&, int fighter, glm::vec2 pos, bool heard);      // a foot touches the ground
+  // Once per frame: loops and the listener. inView: whether the player can see a place.
+  template <class InView> void frame(const World& w, int me, glm::vec2 ear, float dt, InView&& inView) {
+    begin(ear);
+    for (const Zone& z : w.zones()) if (z.owner == me || inView(z.pos)) zone(z);
+    for (const Projectile& p : w.projectiles()) if (p.owner == me || inView(p.pos)) flying(p.id, p.pos, p.effect.fx);
+    for (const Lob& l : w.lobs()) if (!l.landed() && (l.owner == me || inView(l.pos()))) flying(l.id, l.pos(), l.effect.fx);
+    for (const Fighter& f : w.fighters()) if (f.id == me || inView(f.pos)) fighter(w, f);
+    end(w, dt);
+  }
+private:
+  void begin(glm::vec2 ear);
+  void zone(const Zone&);
+  void flying(int id, glm::vec2 pos, const std::string& fx);
+  void fighter(const World&, const Fighter&);
+  void end(const World&, float dt);
+  Audio& audio_;
+  std::vector<float> pain_;                 // per fighter: damage since the last cry
+};
+}

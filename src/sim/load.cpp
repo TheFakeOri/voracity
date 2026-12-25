@@ -94,12 +94,15 @@ EffectKind kindOf(const Node& n) {
   if (key == "projectile") return EffectKind::Projectile;
   if (key == "dash") return EffectKind::Dash;
   if (key == "areaburst") return EffectKind::AreaBurst;
-  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash or area_burst");
+  if (key == "lob") return EffectKind::Lob;
+  if (key == "swapweapon") return EffectKind::SwapWeapon;
+  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob or swap_weapon");
 }
 
 Effect readEffect(const Node& n, float castTime) {
   n.object().known({"kind", "at", "damage", "knockback", "stun", "slow", "slowTime", "range", "radius", "halfAngle", "speed", "duration",
-                    "pierce", "invulnerable", "hitOnPass", "fx"});
+                    "pierce", "invulnerable", "hitOnPass", "fx", "spread", "moveSpread", "fuse", "blind", "burn", "burnDamage", "shots", "model",
+                    "count", "fan", "bleed", "bleedTime", "execute", "toAim", "echo", "purge"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
@@ -118,12 +121,33 @@ Effect readEffect(const Node& n, float castTime) {
   n.get("invulnerable", e.invulnerable);
   n.get("hitOnPass", e.hitOnPass);
   n.get("fx", e.fx);
+  n.get("spread", e.spread, 0, 45, kDeg);
+  n.get("moveSpread", e.moveSpread, 0, 45, kDeg);
+  n.get("fuse", e.fuse, 0, 10);
+  n.get("blind", e.blind, 0, 10);
+  n.get("burn", e.burn, 0, 30);
+  n.get("burnDamage", e.burnDamage, 0, 1000);
+  if (n.has("shots")) e.shots = int(n.at("shots").number(0, 99));
+  n.get("model", e.model);
+  if (n.has("count")) e.count = int(n.at("count").number(1, 24));
+  n.get("fan", e.fan, 0, 180, kDeg);
+  n.get("bleed", e.bleed, 0, 1000);
+  n.get("bleedTime", e.bleedTime, 0, 30);
+  if ((e.bleed > 0) != (e.bleedTime > 0)) n.at(e.bleed > 0 ? "bleed" : "bleedTime").fail("needs both bleed and bleedTime above zero");
+  n.get("execute", e.execute, 0, 1);
+  n.get("toAim", e.toAim);
+  n.get("echo", e.echo, 0, 5);
+  n.get("purge", e.purge, 0, 1);
+  if ((e.toAim || e.echo > 0) && e.kind != EffectKind::Dash) n.at(e.toAim ? "toAim" : "echo").fail("only works for a dash");
+  if (e.echo > 0 && !e.hitOnPass) n.at("echo").fail("needs hitOnPass");
   const auto need = [&](const char* key, float v) { if (!(v > 0)) n.at(key).fail("must be above zero for this kind of effect"); };
   switch (e.kind) {
     case EffectKind::MeleeCone: need("range", e.range); need("halfAngle", e.halfAngle); break;
     case EffectKind::Projectile: need("speed", e.speed); need("range", e.range); need("radius", e.radius); break;
     case EffectKind::Dash: need("range", e.range); need("duration", e.duration); break;
     case EffectKind::AreaBurst: need("radius", e.radius); break;
+    case EffectKind::Lob: need("range", e.range); need("speed", e.speed); need("radius", e.radius); if (e.burn > 0) need("burnDamage", e.burnDamage); break;
+    case EffectKind::SwapWeapon: break;
   }
   if (e.at + e.duration > castTime + 1e-4f)
     n.fail("ends after the castTime of its ability (" + Node::text(castTime) + " s); effects must fit inside it");
@@ -131,7 +155,7 @@ Effect readEffect(const Node& n, float castTime) {
 }
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c) {
-  n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects"});
+  n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -144,14 +168,36 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c) {
   a.castTime = n.at("castTime").number(0, 10);
   n.get("recover", a.recover, 0, 10);
   n.get("moveScale", a.moveScale, 0, 2);
-  const Node effects = n.at("effects");
-  if (effects.array() == 0) effects.fail("must hold at least one effect");
-  for (size_t i = 0; i < effects.j->size(); ++i) a.effects.push_back(readEffect(effects.at(i), a.castTime));
+  n.get("track", a.track);
+  n.get("warmup", a.warmup, 0, 600);
+  n.get("icon", a.icon);
+  if (n.has("hop")) {
+    const Node h = n.at("hop").object();
+    h.known({"window", "gain", "max", "clip", "land"});
+    a.hop.window = h.at("window").number(.02f, 1);
+    a.hop.gain = h.at("gain").number(0, 2);
+    a.hop.max = int(h.at("max").number(1, 50));
+    h.get("clip", a.hop.clip);
+    h.get("land", a.hop.land);
+    if (a.recover < a.hop.window) h.at("window").fail("must not be longer than the recover time of the ability");
+  }
+  if (n.has("shells")) {
+    a.shells = int(n.at("shells").number(1, 99));
+    a.reload = n.at("reload").number(.1f, 10);
+  }
+  n.get("needsRage", a.needsRage);
+  const auto read = [&](const Node& list, std::vector<Effect>& to) {
+    if (list.array() == 0) list.fail("must hold at least one effect");
+    for (size_t i = 0; i < list.j->size(); ++i) to.push_back(readEffect(list.at(i), a.castTime));
+  };
+  read(n.at("effects"), a.effects);
+  if (n.has("raged")) read(n.at("raged"), a.raged);
+  if (!c.rage.exists() && (a.needsRage || !a.raged.empty())) n.at(a.needsRage ? "needsRage" : "raged").fail("needs a character with \"rage\"");
   return a;
 }
 
 void readCharacter(const Node& n, CharacterDef& c) {
-  n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities"});
+  n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -168,10 +214,50 @@ void readCharacter(const Node& n, CharacterDef& c) {
   } else {
     for (const char* role : {"idle", "run", "attack", "dash", "cast", "hit", "death"}) c.clips.emplace_back(role, role);
   }
+  if (n.has("rage")) {
+    const Node r = n.at("rage").object();
+    r.known({"full", "calm", "decay", "lasts", "refill", "speed", "reload", "clipPrefix", "meter"});
+    c.rage.full = r.at("full").number(1, 100000);
+    r.get("calm", c.rage.calm, 0, 600);
+    r.get("decay", c.rage.decay, 0, 10);
+    r.get("lasts", c.rage.lasts, .5f, 600);
+    r.get("refill", c.rage.refill, 0, 1);
+    r.get("speed", c.rage.speed, .1f, 3);
+    r.get("reload", c.rage.reload, .1f, 10);
+    r.get("clipPrefix", c.rage.clipPrefix);
+    r.get("meter", c.rage.meter);
+  }
+  if (n.has("grit")) {
+    const Node g = n.at("grit").object();
+    g.known({"share", "time"});
+    c.grit.share = g.at("share").number(0, .9f);
+    c.grit.time = g.at("time").number(.1f, 60);
+  }
   const Node abilities = n.at("abilities").object();
-  abilities.known({"attack", "skill", "dash"});
-  const char* names[SlotCount] = {"attack", "skill", "dash"};
-  for (int s = 0; s < SlotCount; ++s) c.abilities[s] = readAbility(abilities.at(names[s]), c);
+  const char* names[SlotCount] = {"attack", "skill", "dash", "skill2", "skill3", "ult", "alt_attack", "swap_back"};
+  abilities.known({names[0], names[1], names[2], names[3], names[4], names[5], names[6], names[7]});
+  bool swaps = false;
+  for (int s = 0; s < SlotCount; ++s) {
+    if (s > Dash && !abilities.has(names[s])) continue;
+    c.abilities[s] = readAbility(abilities.at(names[s]), c);
+    if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
+    for (const Effect& e : c.abilities[s].effects) {
+      if (e.kind != EffectKind::SwapWeapon) continue;
+      if ((e.shots > 0) != (s == Ult) || (e.shots == 0) != (s == SwapBack)) abilities.at(names[s]).fail("may not swap weapons like this: \"ult\" takes the other weapon out with \"shots\" above zero, \"swap_back\" puts it away with 0");
+      swaps |= s == Ult;
+    }
+  }
+  if (swaps) {
+    abilities.at("alt_attack"), abilities.at("swap_back");
+    if (c.abilities[SwapBack].effects[0].kind != EffectKind::SwapWeapon) abilities.at("swap_back").fail("must hold a swap_weapon effect");
+  }
+  if (n.has("swapped")) {
+    const Node w = n.at("swapped").object();
+    w.known({"name", "clipPrefix", "speed"});
+    w.get("name", c.swap.name);
+    w.get("clipPrefix", c.swap.clipPrefix);
+    w.get("speed", c.swap.speed, .1f, 3);
+  }
 }
 
 template <class Fn> void each(const Node& n, const char* key, Fn fn) {

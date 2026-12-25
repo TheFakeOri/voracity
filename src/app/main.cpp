@@ -1,14 +1,23 @@
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <thread>
 #include <GLFW/glfw3.h>
+#include "audio/audio.h"
 #include "content.h"
 #include "game.h"
 #include "input.h"
 #include "mathx.h"
 #include "menu.h"
+#include "net/session.h"
+#include "net/steam.h"
+#include "online_menu.h"
 #include "options.h"
 #include "platform.h"
 #include "script.h"
+#include "settings.h"
+#include "sound_file.h"
+#include "sounds.h"
 namespace vor {
 namespace {
 constexpr float kLongestFrame = 0.1f;     // a stall longer than this slows the game down instead of making it jump
@@ -95,6 +104,11 @@ int run(const Options& options) {
   const std::string assets = findAssets(options.assets, error);
   if (assets.empty()) { showError(error); return 1; }
 
+  // Steam comes before the window, so that its overlay finds the game. Without Steam only online play is missing.
+  struct SteamUse { ~SteamUse() { net::steam::stop(); } } steamUse;
+  std::string noSteam;
+  if ((!scripted || options.realTime) && !net::steam::start(noSteam)) logLine("no online play: " + noSteam);
+
   Window window;                          // declared before the renderer, so it outlives it
   window.live = !scripted;
   if (!window.create(options, error)) { showError(error); return 1; }
@@ -111,12 +125,31 @@ int run(const Options& options) {
   Content content;
   if (!loadContent(renderer, assets, content, error)) { showError(error); return 1; }
 
-  Game game(content, options.versusBot, options.seed, options.log);
+  Settings settings;
+  if (!scripted) settings.load();         // a script always runs the same, whatever this user has chosen
+  Audio audio;
+  Sounds sounds(audio);
+  SoundFile recording;                    // a script has no sound device, so its sound goes to a file
+  const bool recorded = scripted && !options.soundOut.empty();
+  if (!options.mute && (!scripted || recorded)) audio.init(assets, !scripted, options.log);
+  if (recorded) audio.finishLoading();
+  bool away = false;                      // the player has gone to another window, so the game is quiet
+  const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()); };
+  setVolume();
+  Game game(content, options.versusBot, options.seed, options.log, &sounds);
   PauseMenu menu;
+  net::Session session(content.arena, content.defs, net::versionOf(content.rules, content.arena, content.defs));
+  OnlineMenu lobby(session, content);
+  session.update(glfwGetTime());
+  if (options.host) session.hostLocal(options.host);
+  else if (!options.join.empty()) session.joinLocal(options.join);
+  else if (options.lobby) session.joinSteam(options.lobby);
+  if (options.host || !options.join.empty() || options.lobby) lobby.show(0);
   const TextMeasure measure = [&](const std::string& t, float size) { return renderer.textSize(t, size); };
   window.showCursor(true);
-  bool stats = false, wasOpen = false, failed = false;
-  float smoothMs = 0, accumulator = 0;
+  bool stats = false, wasOpen = false, failed = false, hadCompany = false, wasPaused = false;
+  int matchNumber = 0;
+  float smoothMs = 0, accumulator = 0, waiting = 0;
   double last = glfwGetTime(), scriptTime = 0;
   long frame = 0;
   FrameScene scene;
@@ -137,6 +170,7 @@ int run(const Options& options) {
       }
     }
 
+    if (scripted && options.realTime) std::this_thread::sleep_for(std::chrono::duration<double>(last + World::kStep - glfwGetTime()));
     const double now = glfwGetTime();
     const float elapsed = float(now - last);
     last = now;
@@ -153,29 +187,81 @@ int run(const Options& options) {
 
     if (input.keyPressed(GLFW_KEY_F11)) window.toggleFullscreen();
     if (input.keyPressed(GLFW_KEY_F3)) stats = !stats;
-    if (menu.open()) {
-      switch (menu.update(input, pointer, screen)) {
+    if (input.keyPressed(GLFW_KEY_M)) { settings.muted = !settings.muted; settings.changed = true; setVolume(); }
+
+    // What the other player and Steam have to say. A match opens and closes by itself.
+    using Stage = net::Session::Stage;
+    session.update(now);
+    const auto openLobby = [&] { menu.hide(); lobby.show(game.character()); input.releaseAll(); };
+    if (net::Rollback* match = session.match(); match && session.number() != matchNumber) {
+      matchNumber = session.number();
+      game.startOnline(*match, session.them().name);
+      menu.hide(); lobby.hide();
+      input.releaseAll();
+      accumulator = waiting = 0;
+    } else if (!match && game.online()) {
+      game.endOnline();
+      openLobby();
+    }
+    const bool company = session.stage() == Stage::Lobby && session.them().here;
+    if (session.calledAway() || (company && !hadCompany)) openLobby();
+    hadCompany = company;
+    if (lobby.updateInvitation(input)) openLobby();
+    const bool online = game.online();
+
+    if (lobby.open()) {
+      const bool stay = lobby.update(input, pointer, screen, now);
+      sounds.menu(lobby.sound());
+      if (!stay) { lobby.hide(); input.releaseAll(); accumulator = 0; }
+    } else if (menu.open()) {
+      using Item = PauseMenu::Item;
+      if (online) menu.setItems("Menu", {Item{MenuAction::Resume, "Resume"}, Item{MenuAction::Sound, settings.words()}, Item{MenuAction::LeaveMatch, "Leave the match"}, Item{MenuAction::Quit, "Quit"}});
+      else menu.setItems("Paused", {Item{MenuAction::Resume, "Resume"}, Item{MenuAction::Online, session.stage() == Stage::Off ? "Play online" : "Back to the lobby"},
+                                    Item{MenuAction::ToggleOpponent, game.versusBot() ? "Opponent: bot" : "Opponent: training dummy"}, Item{MenuAction::Sound, settings.words()}, Item{MenuAction::Quit, "Quit"}});
+      const MenuAction action = menu.update(input, pointer, screen);
+      switch (action) {
         case MenuAction::Resume: menu.hide(); break;
+        case MenuAction::Online: openLobby(); break;
         case MenuAction::ToggleOpponent: game.setVersusBot(!game.versusBot()); break;
+        case MenuAction::Sound: case MenuAction::SoundLess: case MenuAction::SoundMore: settings.turn(action == MenuAction::SoundLess ? -1 : 1, action == MenuAction::Sound); setVolume(); break;
+        case MenuAction::LeaveMatch: session.leave(); game.endOnline(); openLobby(); break;
         case MenuAction::Quit: running = false; break;
         case MenuAction::None: break;
       }
+      sounds.menu(menu.sound());
       if (!menu.open()) { input.releaseAll(); accumulator = 0; }
-    } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.focusLost() || minimised) {
+    } else if (input.keyPressed(GLFW_KEY_ESCAPE) || (!online && (input.focusLost() || minimised))) {
       menu.show();
       input.releaseAll();
-    } else {
+    } else if (!online) {
       if (input.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());
-      if (input.keyPressed(GLFW_KEY_1)) game.setCharacter(0);
-      if (input.keyPressed(GLFW_KEY_2)) game.setCharacter(1);
-      if (input.keyPressed(GLFW_KEY_R)) game.newMatch();
+      if (input.keyPressed(GLFW_KEY_C)) game.nextCharacter();
+      if (input.keyPressed(GLFW_KEY_X)) game.nextOpponent();
+      if (input.keyPressed(GLFW_KEY_BACKSPACE)) game.newMatch();
     }
-    if (menu.open() != wasOpen) { wasOpen = menu.open(); window.showCursor(!wasOpen); }
+    const bool anyMenu = menu.open() || lobby.open(), paused = anyMenu && !game.online();      // an online match goes on behind the menu
+    if (anyMenu != wasOpen) { wasOpen = anyMenu; window.showCursor(!wasOpen); if (!scripted) settings.save(); }
+    if (paused != wasPaused) { wasPaused = paused; audio.pause(paused); }
+    const bool gone = !scripted && paused && (minimised || !glfwGetWindowAttrib(window.handle, GLFW_FOCUSED));
+    if (gone != away) { away = gone; setVolume(); }
 
     game.setAspect(screen.x / screen.y);
-    if (!menu.open()) {
-      game.collectInput(input, ndc);
-      if (scripted) { game.step(); game.update(dt, 1, ndc); }
+    if (!paused) {
+      if (anyMenu) game.idle();
+      else game.collectInput(input, ndc);
+      if (game.online()) {
+        game.catchUp();
+        bool stuck = false;
+        for (accumulator += dt * session.pace(); accumulator >= World::kStep && !stuck;) {
+          stuck = !game.step();
+          if (!stuck) accumulator -= World::kStep;
+        }
+        waiting = stuck ? waiting + dt : 0;
+        if (stuck) accumulator = World::kStep;        // no hurry afterwards
+        session.send();
+        game.setLine(session.ping(), waiting);
+        game.update(dt, std::min(1.f, accumulator / World::kStep), ndc);
+      } else if (scripted) { game.step(); game.update(dt, 1, ndc); }
       else {
         for (accumulator += dt; accumulator >= World::kStep; accumulator -= World::kStep) game.step();
         game.update(dt, accumulator / World::kStep, ndc);
@@ -183,16 +269,25 @@ int run(const Options& options) {
     }
     input.endFrame();
     scriptTime += World::kStep;
+    if (recorded) recording.add(audio);
 
-    if (minimised) { glfwWaitEventsTimeout(0.05); continue; }
+    if (minimised) { glfwWaitEventsTimeout(session.stage() == Stage::Off ? 0.05 : 0.008); continue; }
     if (scripted && !shot && frame % options.drawEvery != 0) continue;
     scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.rects.clear(); scene.texts.clear(); scene.occluders.clear();
-    game.build(scene, screen, measure, !menu.open());
-    if (menu.open()) menu.draw(scene, screen, game.versusBot());
+    game.build(scene, screen, measure, !paused);
+    if (menu.open()) menu.draw(scene, screen);
+    if (lobby.open()) lobby.draw(scene, screen, measure);
+    lobby.drawNotice(scene, screen, measure);
+    if (settings.muted) drawSoundOff(scene, screen);
     if (stats) drawStats(scene, screen, smoothMs, renderer.deviceName());
     if (!renderer.draw(scene, error)) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
       if (c.kind == ScriptCommand::Shot && !renderer.screenshot(c.path)) { logLine("could not write the screenshot " + c.path); failed = true; }
+  }
+  if (!scripted) settings.save();
+  if (recorded) {
+    if (!recording.save(options.soundOut)) { logLine("could not write the sound " + options.soundOut); failed = true; }
+    logLine("sound: lowest gain of the limiter " + std::to_string(audio.squeezed()));
   }
   if (options.validation) logLine(std::to_string(renderer.validationErrors()) + " validation errors");
   return failed ? 1 : 0;

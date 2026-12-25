@@ -107,6 +107,7 @@ void main() {
   if (M.tex[3].o.w > 0.5) occ = 1.0 + M.mr.z * (texture(uOcclusion, uvFor(3, vUv)).r - 1.0);
   vec3 emissive = M.emissive.rgb;
   if (M.tex[4].o.w > 0.5) emissive *= texture(uEmissive, uvFor(4, vUv)).rgb;
+  emissive *= r.extra.x;
   metal = saturate(metal);
   rough = clamp(rough, r.misc.w == 2u ? 0.8 : 0.05, 1.0);   // moving leaves must not glitter
   // Widen the lobe where normals vary within a pixel, which stops sparkling highlights (Tokuyoshi & Kaplanyan).
@@ -160,8 +161,8 @@ void main() {
   }
   color += r.flashDissolve.rgb * (0.55 + 0.9 * grazing);
   if (dissolveEdge > 0.0) {
-    vec3 hot = dot(r.rimScale.rgb, vec3(1)) > 0.0 ? r.rimScale.rgb / max(max(r.rimScale.r, max(r.rimScale.g, r.rimScale.b)), 1e-3) : vec3(1.0, 0.36, 0.08);
-    color = mix(color, color * 0.15, saturate(dissolveEdge * 2.0)) + mix(hot, vec3(1), dissolveEdge * dissolveEdge * 0.5) * (dissolveEdge * dissolveEdge * 9.0);
+    vec3 hot = dot(r.rimScale.rgb, vec3(1)) > 0.0 ? r.rimScale.rgb / max(max(r.rimScale.r, max(r.rimScale.g, r.rimScale.b)), 1e-3) : vec3(0.8, 0.45, 0.22);
+    color = mix(color, color * 0.15, saturate(dissolveEdge * 2.0)) + mix(hot, vec3(1), dissolveEdge * dissolveEdge * 0.5) * (dissolveEdge * dissolveEdge * 1.6);
   }
   if (F.stage.x > 0.0 && r.misc.w != 1u) {   // the ground outside the arena falls into shade and leads the eye inwards
     float outside = length(max(abs(vWorld.xz) - F.stage.xy - 0.6, vec2(0)));

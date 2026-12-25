@@ -286,14 +286,14 @@
     {"model": "models/env/column_broken.glb", "pos": [-3.2, 0.0, 6.2], "yaw": 240.0, "scale": [1.0, 1.3, 1.0]}
   ],
   "lights": [
-    {"pos": [2.75, 1.32, -9.45], "color": [11.0, 5.0, 1.7], "radius": 8.5, "flicker": true},
-    {"pos": [-2.75, 1.32, -9.45], "color": [11.0, 5.0, 1.7], "radius": 8.5, "flicker": true},
-    {"pos": [12.9, 1.32, 5.6], "color": [11.0, 5.0, 1.7], "radius": 8.0, "flicker": true},
-    {"pos": [-12.9, 1.32, 5.6], "color": [11.0, 5.0, 1.7], "radius": 8.0, "flicker": true},
-    {"pos": [6.42, 1.2, 1.92], "color": [4.2, 2.1, 0.8], "radius": 5.0, "flicker": false},
-    {"pos": [-6.42, 1.2, 1.92], "color": [4.2, 2.1, 0.8], "radius": 5.0, "flicker": false},
-    {"pos": [12.05, 1.35, -9.3], "color": [4.2, 2.1, 0.8], "radius": 5.0, "flicker": false},
-    {"pos": [-8.95, 1.35, -10.1], "color": [5.4, 2.7, 1.0], "radius": 6.0, "flicker": false}
+    {"pos": [2.75, 1.32, -9.45], "color": [8.5, 4.6, 2.1], "radius": 8.5, "flicker": true},
+    {"pos": [-2.75, 1.32, -9.45], "color": [8.5, 4.6, 2.1], "radius": 8.5, "flicker": true},
+    {"pos": [12.9, 1.32, 5.6], "color": [8.5, 4.6, 2.1], "radius": 8.0, "flicker": true},
+    {"pos": [-12.9, 1.32, 5.6], "color": [8.5, 4.6, 2.1], "radius": 8.0, "flicker": true},
+    {"pos": [6.42, 1.2, 1.92], "color": [3.4, 2.0, 1.0], "radius": 5.0, "flicker": false},
+    {"pos": [-6.42, 1.2, 1.92], "color": [3.4, 2.0, 1.0], "radius": 5.0, "flicker": false},
+    {"pos": [12.05, 1.35, -9.3], "color": [3.4, 2.0, 1.0], "radius": 5.0, "flicker": false},
+    {"pos": [-8.95, 1.35, -10.1], "color": [4.4, 2.6, 1.25], "radius": 6.0, "flicker": false}
   ],
   "spawns": [[-10.5, 0], [10.5, 0]]
 }

@@ -1,5 +1,6 @@
 #include "platform.h"
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <vector>
 #ifdef _WIN32
@@ -54,6 +55,19 @@ static fs::path executablePath() {
 void logLine(const std::string& message) { std::fprintf(stderr, "voracity: %s\n", message.c_str()); std::fflush(stderr); }
 
 static std::string narrow(const fs::path& p) { auto u = p.generic_u8string(); return std::string(u.begin(), u.end()); }
+std::string settingsFolder() {
+  fs::path base;
+#ifdef _WIN32
+  if (const wchar_t* p = _wgetenv(L"APPDATA")) base = p;
+#else
+  if (const char* p = std::getenv("XDG_CONFIG_HOME"); p && *p) base = p;
+  else if (const char* home = std::getenv("HOME")) base = fs::path(home) / ".config";
+#endif
+  if (base.empty()) return {};
+  std::error_code ec;
+  fs::create_directories(base / "voracity", ec);
+  return ec ? std::string() : narrow(base / "voracity");
+}
 std::string findAssets(const std::string& override, std::string& error) {
   std::error_code ec;
   if (!override.empty()) {

@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
 // Telegraphs painted onto whatever ground the depth buffer holds near y = 0. Characters are drawn after this pass and cover it.
-struct D { vec4 posDir; vec4 size; vec4 color; vec4 bounds; uvec4 shape; };
+struct D { vec4 posDir; vec4 size; vec4 color; vec4 bounds; vec4 uv; uvec4 shape; };
 layout(set = 0, binding = 9, std430) readonly buffer Decals { D decals[]; };
 layout(location = 0) flat in uint vId;
 layout(location = 0) out vec4 oColor;
@@ -41,6 +41,16 @@ void main() {
   vec2 l = vec2(dot(rel, vec2(fwd.y, -fwd.x)), dot(rel, fwd));
   // Derivatives come from the flat plane: the depth buffer jumps at silhouettes.
   float aa = max(length(fwidth(flatP.xz)) * 0.7, 1e-4);
+  if (d.shape.x == SHAPE_PICTURE) {
+    vec2 at = l / max(d.size.x, 1e-3) * vec2(0.5, -0.5) + 0.5;
+    if (any(lessThan(at, vec2(0))) || any(greaterThan(at, vec2(1)))) discard;
+    vec4 t = picture(d.uv, at, vec2(2.0 * d.size.x / aa));
+    float rim, seen = 1.0 - 0.8 * hiddenFromPlayer(vec3(p.x, 0.0, p.z), 1.0, rim);
+    vec3 c = pow(t.rgb / max(t.a, 1e-3), vec3(2.2)) * d.color.rgb;      // the picture is stored as it looks on a screen
+    float a = t.a * d.color.a * height * seen;
+    oColor = vec4(c * a, a);
+    return;
+  }
   float r = length(l), sd, sweep, edgeW = 0.055, fillSoft;
   uint shape = d.shape.x;
   float fill = saturate(d.size.z);
@@ -50,11 +60,9 @@ void main() {
     float ang = atan(l.x, l.y) / (2.0 * PI);                       // clockwise from the facing direction
     float turn = fract(ang + 1.0);
     float cut = fill >= 1.0 ? 1.0 : fill <= 0.0 ? 0.0 : saturate((fill - turn) * 2.0 * PI * r / aa + 0.5);
-    float body = saturate(0.5 - sd / aa);
-    float glow = exp(-max(sd, 0.0) * 9.0) * 0.16;
-    float hot = exp(-pow(abs(r - (d.size.x - th * 0.5)) / (th * 0.35), 2.0));
-    float a = (body * mix(0.22, 1.0, cut) + glow * mix(0.3, 1.0, cut)) * d.color.a * height;
-    oColor = vec4(d.color.rgb * a * (1.0 + 0.7 * hot * cut), a * 0.55);
+    float body = saturate(0.5 - sd / aa) * mix(0.22, 1.0, cut) * d.color.a * height;
+    float shade = exp(-max(sd, 0.0) * 16.0) * 0.22 * d.color.a * height;     // a dark edge keeps the line readable on bright stone
+    oColor = vec4(d.color.rgb * body, max(body * 0.9, shade));
     return;
   } else if (shape == SHAPE_DISC) {
     sd = r - d.size.x;
@@ -86,13 +94,10 @@ void main() {
   }
   float body = saturate(0.5 - sd / aa);
   float edge = saturate(0.5 + (sd + edgeW) / aa) * body;
-  float inner = exp(-max(-sd, 0.0) * 5.0);                          // light bleeding in from the edge
-  float outer = exp(-max(sd, 0.0) * 9.0) * (1.0 - body) * 0.3;
   float extent = shape == SHAPE_CONE || shape == SHAPE_DISC || shape == SHAPE_LINE || shape == SHAPE_ARROW ? d.size.x : 1.0;
   float swept = fill >= 1.0 ? 1.0 : fill <= 0.0 ? 0.0 : saturate((fill - sweep) * extent / aa + 0.5);
-  float front = fill > 0.0 && fill < 1.0 ? exp(-abs(fill - sweep) * extent * 14.0) : 0.0;
-  float a = body * (0.10 + 0.14 * inner + swept * (0.20 + 0.20 * fillSoft)) + edge * 0.62 + outer + body * front * 0.4;
+  float front = fill > 0.0 && fill < 1.0 ? exp(-abs(fill - sweep) * extent * 18.0) : 0.0;
+  float a = body * (0.14 + swept * (0.20 + 0.14 * fillSoft)) + edge * 0.45 + body * front * 0.25;
   a = saturate(a) * d.color.a * height;
-  vec3 c = d.color.rgb * (1.0 + 0.9 * edge + 0.5 * front * body);
-  oColor = vec4(c * a, a * 0.7);
+  oColor = vec4(d.color.rgb * a, a * 0.85);
 }

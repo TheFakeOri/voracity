@@ -1,0 +1,244 @@
+{
+ "id": "shooter",
+ "name": "shooter",
+ "model": "models/x.glb",
+ "health": 300,
+ "speed": 5.4,
+ "radius": 0.45,
+ "color": [
+  1.0,
+  0.78,
+  0.36
+ ],
+ "swapped": {
+  "name": "AWP",
+  "clipPrefix": "awp_",
+  "speed": 0.8
+ },
+ "clips": {
+  "idle": "idle",
+  "run": "run",
+  "attack": "attack",
+  "dash": "leap",
+  "cast": "throw_grenade",
+  "hit": "hit",
+  "death": "death",
+  "flash": "throw_flash",
+  "molotov": "throw_molotov",
+  "ult": "ult",
+  "awp_attack": "awp_attack",
+  "ult_end": "ult_end",
+  "attack.strike": "0.125",
+  "cast.strike": "0.5",
+  "flash.strike": "0.5",
+  "molotov.strike": "0.5",
+  "ult.strike": "0.571",
+  "awp_attack.strike": "0.073",
+  "ult_end.strike": "0.5"
+ },
+ "abilities": {
+  "attack": {
+   "id": "ak47",
+   "name": "AK-47",
+   "clip": "attack",
+   "fx": "bullet_ready",
+   "cooldown": 0.4,
+   "castTime": 0.26,
+   "recover": 0.14,
+   "moveScale": 0.6,
+   "track": true,
+   "effects": [
+    {
+     "kind": "projectile",
+     "at": 0.05,
+     "damage": 3,
+     "speed": 34,
+     "range": 10.5,
+     "radius": 0.1,
+     "spread": 1,
+     "moveSpread": 6,
+     "fx": "bullet_ak"
+    },
+    {
+     "kind": "projectile",
+     "at": 0.15,
+     "damage": 3,
+     "speed": 34,
+     "range": 10.5,
+     "radius": 0.1,
+     "spread": 2,
+     "moveSpread": 7,
+     "fx": "bullet_ak"
+    },
+    {
+     "kind": "projectile",
+     "at": 0.25,
+     "damage": 3,
+     "speed": 34,
+     "range": 10.5,
+     "radius": 0.1,
+     "spread": 3,
+     "moveSpread": 8,
+     "fx": "bullet_ak"
+    }
+   ]
+  },
+  "skill": {
+   "id": "grenade",
+   "name": "Grenade",
+   "clip": "cast",
+   "fx": "throw",
+   "cooldown": 7,
+   "castTime": 0.34,
+   "recover": 0.26,
+   "moveScale": 0.7,
+   "effects": [
+    {
+     "kind": "lob",
+     "at": 0.3,
+     "damage": 20,
+     "knockback": 0,
+     "range": 8,
+     "speed": 12,
+     "fuse": 0.5,
+     "radius": 2,
+     "model": "models/strafe_grenade.glb",
+     "fx": "fire_grenade"
+    }
+   ]
+  },
+  "skill2": {
+   "id": "flash",
+   "name": "Flash",
+   "clip": "flash",
+   "fx": "throw",
+   "cooldown": 10,
+   "castTime": 0.34,
+   "recover": 0.26,
+   "moveScale": 0.7,
+   "effects": [
+    {
+     "kind": "lob",
+     "at": 0.3,
+     "range": 8,
+     "speed": 14,
+     "fuse": 0.35,
+     "radius": 6,
+     "blind": 1.8,
+     "model": "models/strafe_flash.glb",
+     "fx": "flash_bang"
+    }
+   ]
+  },
+  "skill3": {
+   "id": "molotov",
+   "name": "Molotov",
+   "clip": "molotov",
+   "fx": "throw",
+   "cooldown": 11,
+   "castTime": 0.34,
+   "recover": 0.26,
+   "moveScale": 0.7,
+   "effects": [
+    {
+     "kind": "lob",
+     "at": 0.3,
+     "range": 7.5,
+     "speed": 12,
+     "radius": 2.1,
+     "burn": 3,
+     "burnDamage": 10,
+     "model": "models/strafe_molotov.glb",
+     "fx": "fire_molotov"
+    }
+   ]
+  },
+  "dash": {
+   "id": "leap",
+   "name": "Leap",
+   "clip": "dash",
+   "fx": "leap",
+   "cooldown": 1.6,
+   "castTime": 0.42,
+   "recover": 0.12,
+   "moveScale": 1,
+   "hop": {
+    "window": 0.1,
+    "gain": 0.15,
+    "max": 4,
+    "clip": "hop",
+    "land": "land"
+   },
+   "effects": [
+    {
+     "kind": "dash",
+     "at": 0,
+     "range": 2.6,
+     "duration": 0.42,
+     "fx": "leap"
+    }
+   ]
+  },
+  "ult": {
+   "id": "awp",
+   "name": "AWP",
+   "clip": "ult",
+   "fx": "swap",
+   "cooldown": 12,
+   "warmup": 1,
+   "castTime": 0.42,
+   "recover": 0.28,
+   "moveScale": 0.6,
+   "effects": [
+    {
+     "kind": "swap_weapon",
+     "at": 0.4,
+     "shots": 5,
+     "fx": "swap"
+    }
+   ]
+  },
+  "alt_attack": {
+   "id": "awp_shot",
+   "name": "AWP",
+   "clip": "awp_attack",
+   "fx": "awp_ready",
+   "cooldown": 1.25,
+   "castTime": 0.1,
+   "recover": 1.0,
+   "moveScale": 0.3,
+   "track": true,
+   "effects": [
+    {
+     "kind": "projectile",
+     "at": 0.08,
+     "damage": 34,
+     "knockback": 6,
+     "speed": 70,
+     "range": 16,
+     "radius": 0.13,
+     "moveSpread": 7,
+     "fx": "bullet_awp"
+    }
+   ]
+  },
+  "swap_back": {
+   "id": "awp_away",
+   "name": "AK-47",
+   "clip": "ult_end",
+   "fx": "swap",
+   "cooldown": 0.1,
+   "castTime": 0.26,
+   "recover": 0.24,
+   "moveScale": 0.7,
+   "effects": [
+    {
+     "kind": "swap_weapon",
+     "at": 0.25,
+     "shots": 0,
+     "fx": "swap"
+    }
+   ]
+  }
+ }
+}

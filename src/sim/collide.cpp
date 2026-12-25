@@ -4,7 +4,7 @@
 namespace vor {
 namespace {
 constexpr float kSkin = 1e-3f;
-glm::vec2 axisX(float a) { return {std::cos(a), -std::sin(a)}; }
+glm::vec2 axisX(float a) { return {cosOf(a), -sinOf(a)}; }
 
 bool rayCircle(glm::vec2 a, glm::vec2 d, glm::vec2 c, float r, float& t) {
   const glm::vec2 m = a - c;

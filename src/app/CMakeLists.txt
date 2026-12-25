@@ -1,7 +1,7 @@
 add_executable(voracity
   main.cpp options.cpp platform.cpp input.cpp script.cpp view_camera.cpp content.cpp
-  animator.cpp effects.cpp game.cpp hud.cpp menu.cpp)
-target_link_libraries(voracity PRIVATE vor_sim vor_render vor_deps glfw)
+  animator.cpp effects.cpp game.cpp hud.cpp menu.cpp online_menu.cpp sounds.cpp settings.cpp)
+target_link_libraries(voracity PRIVATE vor_net vor_sim vor_render vor_audio vor_deps glfw)
 target_compile_definitions(voracity PRIVATE GLFW_INCLUDE_NONE VOR_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets")
 
 if(WIN32)
@@ -18,6 +18,11 @@ if(WIN32)
     target_link_options(voracity PRIVATE /ENTRY:mainCRTStartup)
     set_target_properties(voracity PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   endif()
+endif()
+
+# Valve's library isn't part of the project. If somebody put it into the main folder, it goes next to the game.
+if(WIN32 AND EXISTS ${CMAKE_SOURCE_DIR}/steam_api64.dll)
+  add_custom_command(TARGET voracity POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/steam_api64.dll $<TARGET_FILE_DIR:voracity>)
 endif()
 
 # A target of its own rather than a post-build step, so changed assets are copied even when nothing is relinked.

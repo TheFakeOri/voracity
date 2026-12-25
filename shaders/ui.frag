@@ -68,6 +68,11 @@ void main() {
   vec2 hs = u.rect.zw * 0.5, c = vPos - hs;
   float radius = min(u.p.x, min(hs.x, hs.y));
   float a = saturate(0.5 - box(c, hs, radius));
+  if (u.p.z > 63.5) {
+    vec4 t = picture(u.uv, vPos / u.rect.zw, u.rect.zw);
+    oColor = vec4(t.rgb * u.color.rgb, t.a) * (a * u.color.a);
+    return;
+  }
   if (u.p.z >= 0.0) {
     float s = min(hs.x, hs.y);
     a = saturate(0.5 - icon(int(u.p.z + 0.5), c / s) * s);

@@ -13,14 +13,14 @@ vec3 aces(vec3 c) {
 }
 vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0)), vec3(1.0 / 2.4)) - 0.055, greaterThan(c, vec3(0.0031308))); }
 void main() {
-  vec3 c = textureLod(uHdr, vUv, 0.0).rgb * F.params.y + textureLod(uBloom, vUv, 0.0).rgb * 0.11;
+  vec3 c = textureLod(uHdr, vUv, 0.0).rgb * F.params.y + textureLod(uBloom, vUv, 0.0).rgb * 0.05;
   vec2 q = vUv * 2.0 - 1.0;
   float r2 = dot(q, q) * 0.5;
   c *= 1.0 - F.params.z * smoothstep(0.15, 1.0, r2) * 1.6 * (1.0 - 0.35 * F.params.z);
   c = aces(c * 1.35);
   float l = luma(c);
-  c = mix(vec3(l), c, 1.14);
-  c = saturate(c * mix(vec3(0.95, 0.99, 1.06), vec3(1.035, 1.0, 0.94), smoothstep(0.02, 0.55, l)));   // cool shadows, warm lights
+  c = mix(vec3(l), c, 0.98);
+  c = saturate(c * mix(vec3(0.97, 1.0, 1.035), vec3(1.02, 1.0, 0.965), smoothstep(0.02, 0.55, l)));   // cool shadows, warm lights
   float hurt = saturate(F.params.w);
   if (hurt > 0.0) {
     vec2 e = abs(q);

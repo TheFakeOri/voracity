@@ -1,0 +1,222 @@
+{
+ "id": "grit_and_rage",
+ "name": "grit_and_rage",
+ "model": "models/x.glb",
+ "health": 300,
+ "speed": 5.4,
+ "radius": 0.45,
+ "color": [
+  0.86,
+  0.42,
+  0.32
+ ],
+ "rage": {
+  "full": 60,
+  "calm": 4,
+  "decay": 0.12,
+  "lasts": 6,
+  "refill": 0.15,
+  "speed": 1.12,
+  "reload": 1.5,
+  "clipPrefix": "rage_"
+ },
+ "grit": {
+  "share": 0.35,
+  "time": 4
+ },
+ "clips": {
+  "idle": "idle",
+  "run": "run",
+  "attack": "attack",
+  "dash": "dash",
+  "cast": "cast",
+  "hit": "hit",
+  "death": "death",
+  "reload": "reload",
+  "guard": "guard",
+  "finisher": "finisher",
+  "roar": "rage_start"
+ },
+ "abilities": {
+  "attack": {
+   "id": "sawed_off",
+   "name": "Sawed-off",
+   "clip": "attack",
+   "fx": "buckshot_ready",
+   "cooldown": 0.5,
+   "castTime": 0.14,
+   "recover": 0.36,
+   "moveScale": 0.7,
+   "track": true,
+   "shells": 2,
+   "reload": 0.95,
+   "effects": [
+    {
+     "kind": "projectile",
+     "at": 0.1,
+     "damage": 2,
+     "knockback": 0.35,
+     "count": 6,
+     "fan": 24,
+     "speed": 30,
+     "range": 6,
+     "radius": 0.09,
+     "fx": "buckshot"
+    }
+   ],
+   "raged": [
+    {
+     "kind": "projectile",
+     "at": 0.1,
+     "damage": 2,
+     "knockback": 0.4,
+     "count": 8,
+     "fan": 26,
+     "speed": 30,
+     "range": 6.5,
+     "radius": 0.09,
+     "fx": "buckshot_rage"
+    }
+   ]
+  },
+  "skill": {
+   "id": "barbed_knife",
+   "name": "Barbed Knife",
+   "clip": "cast",
+   "fx": "steel_ready",
+   "cooldown": 0.6,
+   "castTime": 0.24,
+   "recover": 0.2,
+   "moveScale": 0.6,
+   "effects": [
+    {
+     "kind": "projectile",
+     "at": 0.2,
+     "damage": 6,
+     "knockback": 2,
+     "bleed": 2.5,
+     "bleedTime": 4,
+     "speed": 21,
+     "range": 9,
+     "radius": 0.16,
+     "fx": "steel_knife"
+    }
+   ],
+   "raged": [
+    {
+     "kind": "projectile",
+     "at": 0.2,
+     "damage": 4,
+     "knockback": 1,
+     "bleed": 2.5,
+     "bleedTime": 4,
+     "count": 3,
+     "fan": 24,
+     "speed": 21,
+     "range": 9,
+     "radius": 0.16,
+     "fx": "steel_knife"
+    }
+   ]
+  },
+  "skill2": {
+   "id": "grit",
+   "name": "Grit",
+   "clip": "guard",
+   "fx": "grit_ready",
+   "cooldown": 9,
+   "castTime": 0.3,
+   "recover": 0.12,
+   "moveScale": 0.8,
+   "effects": [
+    {
+     "kind": "area_burst",
+     "at": 0.25,
+     "damage": 5,
+     "knockback": 8,
+     "radius": 1.8,
+     "purge": 0.6,
+     "fx": "dust_grit"
+    }
+   ],
+   "raged": [
+    {
+     "kind": "area_burst",
+     "at": 0.25,
+     "damage": 5,
+     "knockback": 10,
+     "radius": 2.1,
+     "purge": 1,
+     "fx": "dust_grit"
+    }
+   ]
+  },
+  "dash": {
+   "id": "carve",
+   "name": "Carve",
+   "clip": "dash",
+   "fx": "steel_dash",
+   "cooldown": 4.5,
+   "castTime": 0.2,
+   "recover": 0.08,
+   "moveScale": 1,
+   "effects": [
+    {
+     "kind": "dash",
+     "at": 0,
+     "damage": 8,
+     "knockback": 2,
+     "range": 4.4,
+     "duration": 0.2,
+     "radius": 0.75,
+     "hitOnPass": true,
+     "fx": "steel_carve"
+    }
+   ],
+   "raged": [
+    {
+     "kind": "dash",
+     "at": 0,
+     "damage": 8,
+     "knockback": 2,
+     "range": 4.4,
+     "duration": 0.2,
+     "radius": 0.75,
+     "hitOnPass": true,
+     "echo": 0.45,
+     "fx": "steel_carve"
+    }
+   ]
+  },
+  "ult": {
+   "id": "settle_the_score",
+   "name": "Settle the Score",
+   "clip": "finisher",
+   "fx": "steel_leap",
+   "cooldown": 12,
+   "castTime": 0.62,
+   "recover": 0.4,
+   "moveScale": 0.3,
+   "needsRage": true,
+   "effects": [
+    {
+     "kind": "dash",
+     "at": 0.2,
+     "range": 6,
+     "duration": 0.4,
+     "toAim": true,
+     "fx": "steel_leap"
+    },
+    {
+     "kind": "area_burst",
+     "at": 0.6,
+     "damage": 20,
+     "knockback": 6,
+     "radius": 1.9,
+     "execute": 0.2,
+     "fx": "crater_slam"
+    }
+   ]
+  }
+ }
+}

@@ -289,6 +289,36 @@ glm::mat4 toMatrix(const Trs& t) {
 }
 }  // namespace
 
+namespace {
+// Finds the joints between the hips and the head by name, leaving out any that also carry the legs.
+void findSpine(const std::vector<const cgltf_node*>& order, ModelData& m) {
+  std::vector<std::string> names;
+  for (const cgltf_node* n : order) {
+    std::string s = n->name ? n->name : "";
+    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    names.push_back(std::move(s));
+  }
+  const auto has = [&](size_t i, std::initializer_list<const char*> words) {
+    return std::any_of(words.begin(), words.end(), [&](const char* w) { return names[i].find(w) != std::string::npos; });
+  };
+  std::vector<bool> legs(names.size(), false);
+  for (size_t i = names.size(); i-- > 0;) {
+    if (has(i, {"thigh", "upleg", "upperleg", "calf"})) legs[i] = true;
+    if (const int p = m.nodes[i].parent; legs[i] && p >= 0) legs[size_t(p)] = true;
+  }
+  for (size_t i = 0; i < names.size() && m.spine.empty(); ++i) {
+    if (!has(i, {"head", "neck"})) continue;
+    for (int p = m.nodes[i].parent; p >= 0; p = m.nodes[size_t(p)].parent)
+      if (!legs[size_t(p)] && has(size_t(p), {"waist", "spine", "chest", "torso"})) m.spine.insert(m.spine.begin(), p);
+  }
+  m.upper.assign(names.size(), false);
+  for (size_t i = 0; i < names.size(); ++i) {
+    const int p = m.nodes[i].parent;
+    m.upper[i] = (!m.spine.empty() && int(i) == m.spine.front()) || (p >= 0 && m.upper[size_t(p)]);
+  }
+}
+}  // namespace
+
 bool loadGltf(const fs::path& path, int maxTexture, ModelData& m, std::string& error) {
   const std::string shown = utf8(path.filename());
   std::vector<unsigned char> bytes;
@@ -415,6 +445,7 @@ bool loadGltf(const fs::path& path, int maxTexture, ModelData& m, std::string& e
     }
     m.nodes.push_back(n);
   }
+  findSpine(order, m);
   for (size_t i = 0; i < d->skins_count; ++i) {
     const cgltf_skin& s = d->skins[i];
     Skin o;
@@ -531,7 +562,7 @@ void samplePose(const ModelData& m, int clip, float time, std::vector<Trs>& out)
 }
 }  // namespace
 
-void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch& s) {
+void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch& s, const LowerBody& legs) {
   const auto valid = [&](int c) { return c >= 0 && size_t(c) < m.clips.size(); };
   const int a = valid(clipA) ? clipA : -1, b = valid(clipB) ? clipB : -1;
   blend = std::isfinite(blend) ? glm::clamp(blend, 0.f, 1.f) : 0.f;
@@ -545,7 +576,9 @@ void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float t
       for (size_t i = 0; i < s.a.size(); ++i) {
         s.a[i].t = glm::mix(s.a[i].t, s.b[i].t, blend);
         s.a[i].r = glm::normalize(glm::slerp(s.a[i].r, s.b[i].r, blend));  // glm takes the short way round
-        s.a[i].s = glm::mix(s.a[i].s, s.b[i].s, blend);
+        const float sizeA = glm::length(s.a[i].s), sizeB = glm::length(s.b[i].s);
+        if (std::min(sizeA, sizeB) < .1f * std::max(sizeA, sizeB)) s.a[i].s = blend < .5f ? s.a[i].s : s.b[i].s;   // shown or hidden by its scale: switch at once
+        else s.a[i].s = glm::mix(s.a[i].s, s.b[i].s, blend);
       }
     }
   }
@@ -554,5 +587,34 @@ void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float t
     const glm::mat4 local = n.useMatrix ? n.matrix : toMatrix(posed ? s.a[i] : n.rest);
     s.globals[i] = n.parent >= 0 ? s.globals[size_t(n.parent)] * local : local;
   }
+  if (posed && !m.spine.empty() && valid(legs.clip) && legs.weight > 0) {
+    // The upper body rides on the moving hips but keeps the direction of its own clip, or a rifle would swing with every step.
+    samplePose(m, legs.clip, legs.time, s.b);
+    const float w = std::min(1.f, legs.weight);
+    const size_t base = size_t(m.spine.front());
+    const auto blended = [&](size_t i) {
+      return m.nodes[i].useMatrix ? m.nodes[i].matrix : toMatrix({glm::mix(s.a[i].t, s.b[i].t, w), glm::normalize(glm::slerp(s.a[i].r, s.b[i].r, w)), glm::mix(s.a[i].s, s.b[i].s, w)});
+    };
+    for (size_t i = 0; i < m.nodes.size(); ++i)
+      if (!m.upper[i]) { const int p = m.nodes[i].parent; s.globals[i] = p >= 0 ? s.globals[size_t(p)] * blended(i) : blended(i); }
+    const int hips = m.nodes[base].parent;
+    const glm::mat4 local = m.nodes[base].useMatrix ? m.nodes[base].matrix : toMatrix(s.a[base]);
+    const glm::vec3 moved = glm::vec3((hips >= 0 ? s.globals[size_t(hips)] * local : local)[3] - s.globals[base][3]);
+    for (size_t i = 0; i < m.nodes.size(); ++i) if (m.upper[i]) s.globals[i][3] += glm::vec4(moved, 0) * s.globals[i][3].w;
+  }
+  if (m.spine.empty() || std::abs(legs.twist) < 1e-3f) return;
+  // Each spine joint takes its share, turning everything above it about the upright line through the joint.
+  const glm::mat4 share = glm::rotate(glm::mat4(1), legs.twist / float(m.spine.size()), glm::vec3(0, 1, 0));
+  s.turned.assign(m.nodes.size(), glm::mat4(1));
+  for (size_t i = 0; i < m.nodes.size(); ++i) {
+    if (!m.upper[i]) continue;
+    glm::mat4& t = s.turned[i];
+    if (const int p = m.nodes[i].parent; p >= 0) t = s.turned[size_t(p)];
+    if (std::find(m.spine.begin(), m.spine.end(), int(i)) != m.spine.end()) {
+      const glm::vec3 at(s.globals[i][3]);
+      t = t * glm::translate(glm::mat4(1), at) * share * glm::translate(glm::mat4(1), -at);
+    }
+  }
+  for (size_t i = 0; i < m.nodes.size(); ++i) if (m.upper[i]) s.globals[i] = s.turned[i] * s.globals[i];
 }
 }  // namespace vor

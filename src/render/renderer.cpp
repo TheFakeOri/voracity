@@ -116,7 +116,7 @@ void Renderer::Impl::destroy() {
       vkDestroySemaphore(gpu.device, f.acquired, nullptr);
       for (Buffer* b : {&f.uniform, &f.instances, &f.joints, &f.particles, &f.decals, &f.trails, &f.ui}) gpu.destroyBuffer(*b);
     }
-    for (Image* im : {&shadowMap, &brdfLut, &font, &white, &flatNormal, &env.cube}) gpu.destroyImage(*im);
+    for (Image* im : {&shadowMap, &brdfLut, &font, &icons, &white, &flatNormal, &env.cube}) gpu.destroyImage(*im);
     for (VkSampler s : {linearClamp, linearRepeat, nearest, shadowSampler}) vkDestroySampler(gpu.device, s, nullptr);
     destroyPipelines();
   }
@@ -216,6 +216,7 @@ void Renderer::Impl::writeFrameSet(Frame& f) {
   img(BAo, nearest, rt.ao.view, kReadLayout);
   img(BDepth, nearest, rt.depth.view, kDepthReadLayout);
   img(BFont, linearClamp, font.view, kReadLayout);
+  img(BIcons, linearClamp, icons.view ? icons.view : white.view, kReadLayout);
   vkUpdateDescriptorSets(gpu.device, BCount, w, 0, nullptr);
 }
 
@@ -406,6 +407,7 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error) {
   Frame& f = frames[frameIndex];
   if (vkWaitForFences(gpu.device, 1, &f.done, VK_TRUE, UINT64_MAX) != VK_SUCCESS) { error = kLost; return false; }
   buildScene(s);
+  if (iconsChanged && !uploadIcons()) { error = kMemory; return false; }
   if (!uploadFrame(f)) { error = kMemory; return false; }
   writeFrameSet(f);
 
@@ -483,6 +485,10 @@ Renderer::Renderer() : p(std::make_unique<Impl>()) {}
 Renderer::~Renderer() { if (p) p->destroy(); }
 bool Renderer::init(const RendererConfig& c, std::string& error) {
   try { return p->init(c, error); } catch (const std::exception&) { error = "The graphics system could not start because memory ran out. Close other programs and try again."; return false; }
+}
+int Renderer::loadPicture(const std::string& rel, std::string& error, int cellsWide, int cellsHigh) {
+  if (!p->ready) { error = "The graphics system isn't running."; return -1; }
+  return p->addPicture(rel, uint32_t(std::max(cellsWide, 1)), uint32_t(std::max(cellsHigh, 1)), error);
 }
 ModelId Renderer::loadModel(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return -1; }

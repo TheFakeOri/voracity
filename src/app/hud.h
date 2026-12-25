@@ -8,30 +8,42 @@
 namespace vor {
 using TextMeasure = std::function<glm::vec2(const std::string&, float)>;
 float uiScale(glm::vec2 screen);
+struct CharacterLook;
+struct HudMode {
+  bool versus = false, online = false;                 // versus: there is somebody who fights back, so the score counts
+  std::string opponent;
+  int ping = 0;                                        // online, milliseconds
+  float waiting = 0;                                   // online, seconds the game has stood still because nothing comes from the opponent
+};
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
 
 class Hud {
 public:
   void reset();
   void damage(glm::vec3 pos, float amount, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
+  void word(glm::vec3 pos, const char* text);          // rises like a number
   void roundWon(int winningTeam, int playerTeam);      // -1 = draw
   void roundStarted();
   void update(float dt, const World&, int player);
 
+  static glm::vec3 sideColor(bool own);
   static glm::vec2 barRoom(glm::vec2 screen);
-  void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, const std::string& name, float health, float maxHealth,
-           const HealthView&, glm::vec3 color, bool stunned) const;
-  void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const TextMeasure&, const World&, int player, bool versusBot) const;
+  void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, bool own, const CharacterDef&, const Fighter&, const HealthView&, const char* state) const;   // state replaces the name, or null
+  void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const TextMeasure&, const World&, int player, const HudMode&, const CharacterLook&) const;   // the look of the player's character
 private:
-  struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; };
-  void abilities(FrameScene&, glm::vec2 screen, const World&, const Fighter&) const;
-  void hint(FrameScene&, glm::vec2 screen, const TextMeasure&, const CharacterDef&, bool versusBot) const;
+  struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; };
+  void abilities(FrameScene&, glm::vec2 screen, const World&, const Fighter&, const CharacterLook&) const;
+  void rage(FrameScene&, glm::vec2 centre, float k, const Fighter&, const CharacterLook&) const;
+  void hint(FrameScene&, glm::vec2 screen, const TextMeasure&, const CharacterDef&, const HudMode&) const;
   std::vector<Number> numbers_;
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{};
+  float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
+  bool wasEnraged_ = false;
   float hintTime_ = 0, fight_ = 0, banner_ = 0;
   int bannerKind_ = 0;                                 // 1 won, 2 lost, 3 draw
   int spread_ = 0;
 };
+void drawSoundOff(FrameScene&, glm::vec2 screen);
 void drawStats(FrameScene&, glm::vec2 screen, float frameMs, const std::string& device);
 void label(FrameScene&, glm::vec2 pos, float size, glm::vec4 color, const std::string& text, int align = 0);
 }

@@ -71,7 +71,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::vec4* camPlanes,
   const ModelData& m = g.data;
   const bool animated = !m.clips.empty() && (in.clipA >= 0 || in.clipB >= 0);
   const bool ghost = in.tint.a < .999f;
-  if (animated) evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, pose);
+  if (animated) evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, pose, {in.clipLegs, in.timeLegs, in.legs, in.twist});
   const std::vector<glm::mat4>& globals = animated ? pose.globals : m.restGlobals;
   const bool shadows = in.castShadow && !ghost && fd.sunColor.w > 0;
   const uint64_t modelKey = uint64_t(in.model) & 0xFFF;
@@ -123,6 +123,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::vec4* camPlanes,
     it.rec.tint = in.tint;
     it.rec.flashDissolve = glm::vec4(in.flash, glm::clamp(in.dissolve, 0.f, 1.f));
     it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
+    it.rec.extra = {std::max(in.glow, 0.f), 0, 0, 0};
     uint32_t mask = 0;
     if (inView) for (size_t i = 0; i < lightList.size(); ++i) {
       const PointLight& l = lightList[i];
@@ -159,14 +160,19 @@ void Renderer::Impl::makeBatches(std::vector<DrawItem>& items, bool byKey, std::
 }
 
 void Renderer::Impl::buildEffects(const FrameScene& s) {
-  for (const Particle& p : s.particles) if (p.size > 0 && p.color.a > 0) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(p.vel, std::max(p.stretch, 0.f))});
+  for (const Particle& p : s.particles) {
+    if (p.size <= 0 || p.color.a <= 0) continue;
+    if (p.picture < 0) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(p.vel, std::max(p.stretch, 0.f)), glm::vec4(0)});
+    else particles.push_back({glm::vec4(p.pos, p.size), p.color, {facing(p.angle), 0, -1}, pictureUv(p.picture)});
+  }
 
   for (const Decal& d : s.decals) {
     constexpr float kMargin = .6f;  // glow, and ground that isn't exactly level
     const float r = d.size.x + kMargin;
     glm::vec4 b(-r, -r, r, r);
     if (d.shape == DecalShape::Line || d.shape == DecalShape::Arrow) { const float w = d.size.y * .5f + kMargin; b = {-w, -kMargin, w, r}; }
-    decals.push_back({glm::vec4(d.pos, facing(d.angle)), glm::vec4(d.size, d.fill, 0), d.color, b, glm::uvec4(uint32_t(d.shape), 0, 0, 0)});
+    if (d.shape == DecalShape::Picture) b = glm::vec4(-1, -1, 1, 1) * d.size.x;
+    decals.push_back({glm::vec4(d.pos, facing(d.angle)), glm::vec4(d.size, d.fill, 0), d.color, b, pictureUv(d.picture), glm::uvec4(uint32_t(d.shape), 0, 0, 0)});
   }
 
   for (const Trail& t : s.trails) {
@@ -205,7 +211,12 @@ void Renderer::Impl::buildEffects(const FrameScene& s) {
     }
   }
 
-  for (const UiRect& r : s.rects) if (r.size.x > 0 && r.size.y > 0 && r.color.a > 0) ui.push_back({glm::vec4(r.pos, r.size), r.color, glm::vec4(0), {r.radius, r.radial, float(r.icon), 0}});
+  for (const UiRect& r : s.rects) {
+    if (r.size.x <= 0 || r.size.y <= 0 || r.color.a <= 0) continue;
+    const glm::vec4 uv = pictureUv(r.icon);
+    const glm::vec2 from(uv), span = glm::vec2(uv.z, uv.w) - from;
+    ui.push_back({glm::vec4(r.pos, r.size), r.color, glm::vec4(from + span * glm::vec2(r.part), from + span * glm::vec2(r.part.z, r.part.w)), {r.radius, r.radial, float(r.icon), 0}});
+  }
   for (const UiText& t : s.texts) addText(t);
 }
 

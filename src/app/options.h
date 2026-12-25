@@ -8,8 +8,13 @@ struct Options {
   uint32_t seed = 1;
   std::string script;       // empty = live input
   std::string assets;       // empty = search next to the executable, then the source tree
+  bool realTime = false;    // script mode only: keep to the clock, as two games that play each other have to
+  std::string soundOut;     // script mode only: the sound of the game goes to this .wav file
   int drawEvery = 1;        // script mode only: draw every Nth step (screenshots always draw)
-  bool log = false, validation = false, help = false;
+  uint16_t host = 0;        // open a lobby in the local network at this port
+  std::string join;         // or enter the one at this address
+  uint64_t lobby = 0;       // or a lobby of Steam, which it asks for when an invitation starts the game
+  bool log = false, validation = false, help = false, mute = false;
 };
 bool parseOptions(int argc, char** argv, Options&, std::string& error);
 const char* usage();

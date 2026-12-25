@@ -5,7 +5,7 @@
   "health": 208,
   "speed": 5.1,
   "radius": 0.5,
-  "color": [1.0, 0.5, 0.2],
+  "color": [0.9, 0.68, 0.48],
   "clips": {
     "idle": "idle", "run": "run", "attack": "attack", "dash": "dash", "cast": "cast", "hit": "hit", "death": "death",
     "attack.strike": "0.32", "cast.strike": "0.6"

@@ -7,6 +7,7 @@
 #define SHAPE_CONE 2u
 #define SHAPE_LINE 3u
 #define SHAPE_ARROW 4u
+#define SHAPE_PICTURE 5u
 
 struct Occluder { vec4 shape; vec4 more; };   // xy centre, z half x or radius, w half z or -1 for a circle; more: sin, cos, height, blocks sight
 struct Light { vec4 posRadius; vec4 color; };
@@ -37,6 +38,7 @@ struct InstanceRec {
   vec4 flashDissolve;
   vec4 rimScale;           // rgb rim, w local units -> metres
   uvec4 misc;              // first joint row, light mask, 1 small prop, 1 character / 2 swaying leaves
+  vec4 extra;              // x scales the emissive light
 };
 layout(set = 0, binding = 1, std430) readonly buffer Instances { InstanceRec inst[]; };
 layout(set = 0, binding = 2, std430) readonly buffer Joints { vec4 jointRows[]; };
@@ -45,9 +47,18 @@ layout(set = 0, binding = 4) uniform samplerCube uEnv;
 layout(set = 0, binding = 5) uniform sampler2D uBrdf;
 layout(set = 0, binding = 6) uniform sampler2D uAo;
 layout(set = 0, binding = 7) uniform sampler2D uDepth;
+layout(set = 0, binding = 13) uniform sampler2D uPictures;   // icons and effect pictures, colour multiplied by opacity
 
 layout(push_constant) uniform Push { vec4 pcA; vec4 pcB; uvec4 pcU; } PC;
 
+// A picture out of uPictures: `at` runs 0..1 across it, `rect` is its place there and `size` how many screen pixels it covers.
+// Stays clear of the neighbours at every level of detail.
+vec4 picture(vec4 rect, vec2 at, vec2 size) {
+  vec2 texels = (rect.zw - rect.xy) * vec2(textureSize(uPictures, 0));
+  float lod = clamp(log2(max(texels.x / max(size.x, 1e-3), texels.y / max(size.y, 1e-3))), 0.0, 5.0);
+  vec2 inset = min(vec2(0.5 * exp2(ceil(lod))) / max(texels, vec2(1e-3)), vec2(0.5));
+  return textureLod(uPictures, mix(rect.xy, rect.zw, clamp(at, inset, 1.0 - inset)), lod);
+}
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0), vec3(1)); }
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -109,12 +120,12 @@ float hiddenFromPlayer(vec3 p, float own, out float edge) {
     Occluder o = F.occluders[i];
     if (o.more.w < 0.5) continue;
     float reach = max(o.shape.z, o.shape.w), away = distance(p.xz, o.shape.xy);
-    if (p.y > 0.08 && away < reach * own) continue;            // a pillar's own stone, plinth included, stays clear
-    seen *= 1.0 - cutBy(o, F.vision.xy, p.xz, 0.05, 0.035, at);
+    float apart = p.y > 0.08 ? smoothstep(reach * own * 0.85, reach * own * 1.15, away) : 1.0;   // a pillar's own stone, plinth included, stays clear
+    if (apart > 0.0) seen *= 1.0 - apart * cutBy(o, F.vision.xy, p.xz, 0.05, 0.035, at);
     clear *= smoothstep(reach * 1.5, reach * 1.5 + 0.8, away);
   }
   // Nobody can walk outside the arena, so there is nothing to hide there.
-  float inside = F.stage.x > 0.0 ? 1.0 - smoothstep(0.2, 1.6, length(max(abs(p.xz) - F.stage.xy, vec2(0)))) : 1.0;
+  float inside = F.stage.x > 0.0 ? 1.0 - smoothstep(0.2, p.y > 0.08 ? 0.6 : 1.6, length(max(abs(p.xz) - F.stage.xy, vec2(0)))) : 1.0;
   float hidden = (1.0 - seen) * inside;
   edge = hidden * (1.0 - hidden) * 4.0 * clear * inside * F.vision.z;
   return hidden * F.vision.z;

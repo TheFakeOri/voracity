@@ -16,14 +16,14 @@ struct FrameData {
   glm::vec4 sky, stage, vision;
   struct { glm::vec4 shape, more; } occluders[kMaxOccluders];
 };
-struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc; };
-struct GpuParticle { glm::vec4 posSize, color, velStretch; };
-struct GpuDecal { glm::vec4 posDir, size, color, bounds; glm::uvec4 shape; };
+struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc; glm::vec4 extra; };
+struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
+struct GpuDecal { glm::vec4 posDir, size, color, bounds, uv; glm::uvec4 shape; };
 struct TrailVertex { glm::vec4 posAcross, color; };
 struct UiItem { glm::vec4 rect, color, uv, p; };
 struct GpuMaterial { glm::vec4 base, emissive, mr; glm::uvec4 flags; struct { glm::vec4 m, o; } tex[5]; };
 struct Push { glm::vec4 a{0}, b{0}; glm::uvec4 u{0}; };
-static_assert(sizeof(InstanceRec) == 112 && sizeof(Push) == 48 && sizeof(GpuDecal) == 80);
+static_assert(sizeof(InstanceRec) == 128 && sizeof(Push) == 48 && sizeof(GpuDecal) == 96);
 
 struct GpuModel {
   ModelData data;                     // vertices, indices and pixels are dropped after the upload
@@ -38,7 +38,7 @@ struct DrawItem {
 };
 struct Batch { const GpuModel* model; uint32_t prim, first, count; bool skinned, masked, core, twoSided, flipped, dynamic; };
 
-enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BCount };
+enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCount };
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
@@ -62,7 +62,7 @@ struct Renderer::Impl {
   } pipes;
   VkFormat presentFormat = VK_FORMAT_UNDEFINED;
   VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};
-  Frame frames[kFrames]; Targets rt; Image shadowMap, brdfLut, font, white, flatNormal; Environment3d env;
+  Frame frames[kFrames]; Targets rt; Image shadowMap, brdfLut, font, icons, white, flatNormal; Environment3d env;
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
 
   // Per-frame CPU data. Vectors keep their capacity between frames.
@@ -83,6 +83,11 @@ struct Renderer::Impl {
   void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye);
   void buildEffects(const FrameScene&); void makeBatches(std::vector<DrawItem>&, bool byKey, std::vector<Batch>&);
   // text.cpp
+  static constexpr uint32_t kIconCell = 128, kIconColumns = 8, kIconRows = 20;
+  static constexpr int kFirstPicture = 64;   // ids below are the shapes ui.frag draws by itself
+  std::vector<uint8_t> iconPixels; std::vector<glm::vec4> pictures; std::unordered_map<std::string, int> pictureByPath; std::vector<bool> cellTaken; bool iconsChanged = false;
+  int addPicture(const std::string& rel, uint32_t wide, uint32_t high, std::string& error); bool uploadIcons();
+  glm::vec4 pictureUv(int id) const { const size_t i = size_t(id - kFirstPicture); return id >= kFirstPicture && i < pictures.size() ? pictures[i] : glm::vec4(0); }
   bool createFont(); void addText(const UiText&); static glm::vec2 measure(const std::string&, float size);
   // renderer.cpp
   bool init(const RendererConfig&, std::string&); void destroy(); bool createTargets(uint32_t w, uint32_t h); void destroyTargets();
