@@ -177,14 +177,15 @@ void OnlineMenu::drawCard(Ui& ui, int side) const {
   ui.text({c.mid().x, c.pos.y + 90}, text, name);
   ui.text({c.mid().x, c.pos.y + 126}, upper(r.title), {15, kDim, kNarrow, .20f, 1, 0});
   float y = c.pos.y + 176;
+  const float step = std::min(45.f, (c.bottom() - 92 - 19 - y) / std::max(1.f, float(r.moves.size()) - 1)), half = std::min(19.f, step / 2 - 2);     // closer together where there are many, clear of the button
   for (const RosterMove& m : r.moves) {
-    const Box icon{{c.pos.x + 22, y - 19}, {38, 38}};
+    const Box icon{{c.pos.x + 41 - half, y - half}, glm::vec2(2 * half)};
     ui.rect(icon, {.03f, .031f, .038f, 1}, 3);
     ui.picture(m.icon, icon, m.icon >= 64 ? glm::vec4(1) : glm::vec4(m.color, 1), 3);
     ui.frame(icon, m.slot == Ult ? kBrass : with(kBone, .2f), 1, 3);
-    ui.text({icon.right() + 14, y}, m.name, {19, m.slot == Ult ? kBrass : kBone, kNarrow, .03f, 0, 0});
+    ui.text({c.pos.x + 74, y}, m.name, {19, m.slot == Ult ? kBrass : kBone, kNarrow, .03f, 0, 0});
     if (!side) ui.key({c.right() - 20 - Ui::keyWidth(m.key, 21), y}, m.key, 21, .8f);
-    y += 45;
+    y += step;
   }
   if (side) ui.text({c.mid().x, c.bottom() - 46}, seat.ready ? "READY" : "NOT READY YET", {21, seat.ready ? kGood : kFaint, kNarrow, .14f, 1, 0});
 }
