@@ -488,13 +488,12 @@ void Effects::update(float dt) {
   std::erase_if(ribbons_, [](const Ribbon& r) { return r.points.empty(); });
   // Braziers and embers
   for (size_t i = 0; i < lights_.size(); ++i) {
-    if (!lights_[i].flicker) continue;
+    if (!isFire(lights_[i])) continue;
     glm::vec3 tint = unitColor(lights_[i].color);
-    for (flameDebt_[i] += dt * 30; flameDebt_[i] >= 1; flameDebt_[i] -= 1) {
+    for (flameDebt_[i] += dt * 7; flameDebt_[i] >= 1; flameDebt_[i] -= 1) {
       glm::vec2 d = dirOf(rng_.range(0, 2 * kPi)) * rng_.range(0, .2f);
       glm::vec3 p = lights_[i].pos + glm::vec3(d.x, rng_.range(-.3f, -.1f), d.y);
-      if (rng_.unit() < .1f) spark(p, {rng_.range(-.5f, .5f), rng_.range(1.5f, 3.f), rng_.range(-.5f, .5f)}, tint * 3.f, .05f, .01f, rng_.range(.6f, 1.2f), .5f, .6f);
-      else spark(p, {-d.x * 1.3f, rng_.range(.9f, 1.9f), -d.y * 1.3f}, whiter(tint, rng_.range(0, .12f)) * glm::vec3(1.1f, .85f, .7f), rng_.range(.24f, .34f), .04f, rng_.range(.35f, .65f), .6f, .8f);
+      spark(p, {rng_.range(-.5f, .5f), rng_.range(1.5f, 3.f), rng_.range(-.5f, .5f)}, tint * 3.f, .05f, .01f, rng_.range(.6f, 1.2f), .5f, .6f);
     }
   }
   for (Ember& e : embers_) {
@@ -535,6 +534,11 @@ void Effects::emit(FrameScene& scene) const {
     scene.particles.push_back({s.pos, s.radius * 1.25f, glm::vec4(whiter(s.style.color, .25f) * .95f, 1), 0, {}});
     scene.lights.push_back({s.pos, 4.f, s.style.color * 2.2f});
     scene.decals.push_back({DecalShape::Disc, {s.pos.x, s.pos.z}, 0, {s.radius * 2.2f, 0}, glm::vec4(s.style.color * .4f, .2f), 1});
+  }
+  for (size_t i = 0; i < lights_.size(); ++i) {
+    if (!isFire(lights_[i])) continue;
+    Particle q; q.pos = lights_[i].pos - glm::vec3(0, .42f, 0); q.size = .40f; q.picture = kFlame; q.angle = float(i) * 3.7f;
+    scene.particles.push_back(q);
   }
   for (const Ember& e : embers_) {
     float k = .55f + .45f * wobble(time_ * 1.4f, e.phase);

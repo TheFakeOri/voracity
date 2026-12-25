@@ -5,6 +5,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include "front.h"
 #include "input.h"
+#include "look.h"
 #include "mathx.h"
 #include "platform.h"
 #include "sounds.h"
@@ -959,14 +960,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   const auto& fighters = world_->fighters();
   const float playerHealth = fighters[me_].health / std::max(1.f, world_->def(fighters[me_].def).health);
   const float low = !posed && playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
-  // Late sun from the left through leaves, blue sky in the shade, fires doing the rest.
-  scene.env.sunDir = {.62f, -.80f, .30f};
-  scene.env.sunColor = glm::vec3(7.6f, 5.8f, 3.7f);
-  scene.env.iblIntensity = .6f;
-  scene.env.skyTint = {.93f, .97f, 1.03f};
-  scene.env.canopy = .8f;
-  scene.env.stage = content_.arena.half;
-  scene.env.fogDensity = .006f; scene.env.fogColor = {.045f, .06f, .095f};
+  scene.env = placeLight(content_.arena, content_.covered);
   scene.vision = {views_[me_].pos, fog_};
   for (const Wall& w : content_.arena.walls) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});

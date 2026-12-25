@@ -3,3 +3,4 @@
 /_raw/
 .vs/
 steam_api64.dll
+__pycache__/

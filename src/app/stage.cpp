@@ -177,7 +177,7 @@ void Stage::build(FrameScene& s, const Content& c, glm::vec2 screen) const {
   e = {};
   e.sunDir = glm::normalize(glm::vec3(.50f, -.95f, -.62f));
   e.sunColor = glm::vec3(3.5f, 3.05f, 2.6f) * 1.15f;
-  e.iblIntensity = .22f, e.skyTint = {.80f, .92f, 1.12f};
+  e.iblIntensity = .22f, e.skyTint = {.60f, 1.02f, 2.05f};       // the evening sky of the arena, turned to night
   e.exposure = 1.1f, e.fogDensity = .085f, e.fogColor = {.0105f, .0125f, .0165f};
   e.vignette = .42f;
   s.vision = {{0, 0}, 0};

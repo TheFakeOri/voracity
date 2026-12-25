@@ -137,7 +137,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
     const glm::vec3 c = (box.lo + box.hi) * .5f;
     it.distance = glm::length(c - eye);
     if (inView) (it.blend ? blendItems : solidItems).push_back(it);
-    if (inSun) { it.key &= ~(uint64_t(1) << 63); shadowItems.push_back(it); }  // who is a character doesn't matter for shadows
+    if (inSun && mat.kind != 1) { it.key &= ~(uint64_t(1) << 63); (mat.kind == 2 ? glassItems : shadowItems).push_back(it); }  // who is a character doesn't matter for shadows
   }
 }
 
@@ -169,7 +169,8 @@ void Renderer::Impl::makeBatches(std::vector<DrawItem>& items, bool byKey, std::
 void Renderer::Impl::buildEffects(const FrameScene& s) {
   for (const Particle& p : s.particles) {
     if (p.size <= 0 || p.color.a <= 0) continue;
-    if (p.picture < 0) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(p.vel, std::max(p.stretch, 0.f)), glm::vec4(0)});
+    if (p.picture == kFlame) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(0), {p.angle, 0, -1, 0}});
+    else if (p.picture < 0) particles.push_back({glm::vec4(p.pos, p.size), p.color, glm::vec4(p.vel, std::max(p.stretch, 0.f)), glm::vec4(0)});
     else particles.push_back({glm::vec4(p.pos, p.size), p.color, {facing(p.angle), 0, -1}, pictureUv(p.picture)});
   }
 
@@ -238,7 +239,7 @@ void Renderer::Impl::addRect(const UiRect& r) {
 
 void Renderer::Impl::buildScene(const FrameScene& s) {
   recs.clear(); joints.clear(); particles.clear(); decals.clear(); trailVerts.clear(); ui.clear();
-  solidItems.clear(); blendItems.clear(); shadowItems.clear(); lightList.clear();
+  solidItems.clear(); blendItems.clear(); shadowItems.clear(); glassItems.clear(); lightList.clear();
 
   const Camera& cam = s.camera;
   const glm::vec3 look = glm::normalize(glm::length(cam.target - cam.eye) > 1e-5f ? cam.target - cam.eye : glm::vec3(0, -1, 0));
@@ -273,13 +274,25 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   fd.envInfo = {float(env.cube.mips - 1), float(lightList.size()), float(shadowSize), 0};
 
   fd.sky = glm::vec4(glm::max(e.skyTint, 0.f), glm::clamp(e.canopy, 0.f, 1.f));
-  const uint32_t occluders = uint32_t(std::min<size_t>(s.occluders.size(), kMaxOccluders));
+  // Walls far from the picture neither hide nor shade anything in it.
+  occluderList = s.occluders;
+  const glm::vec2 middle(cam.target.x, cam.target.z);
+  const auto apart = [&](const Occluder& o) { return glm::length(o.center - middle) - std::max(o.half.x, o.half.y); };
+  std::erase_if(occluderList, [&](const Occluder& o) { return o.height < .3f || apart(o) > 26; });
+  if (occluderList.size() > kMaxOccluders) {
+    std::nth_element(occluderList.begin(), occluderList.begin() + kMaxOccluders, occluderList.end(), [&](const Occluder& a, const Occluder& b) { return apart(a) < apart(b); });
+    occluderList.resize(kMaxOccluders);
+  }
+  const uint32_t occluders = uint32_t(occluderList.size());
   fd.stage = {glm::max(e.stage, 0.f), float(occluders), 0};
   fd.vision = {s.vision.eye, glm::clamp(s.vision.strength, 0.f, 1.f), 0};
   for (uint32_t i = 0; i < occluders; ++i) {
-    const Occluder& o = s.occluders[i];
+    const Occluder& o = occluderList[i];
     fd.occluders[i] = {{o.center, o.half.x, o.circle ? -1.f : o.half.y}, {facing(o.angle), o.height, o.sight ? 1.f : 0.f}};
   }
+
+  fd.cover = {.5f / glm::max(e.coverHalf, 1.f), e.lake, e.cover && cover.view ? 1.f : 0.f};
+  fd.air = {std::max(e.mist, 0.f), std::max(e.shafts, 0.f), 0, 0};
 
   const size_t sounds = std::min<size_t>(s.hearing.sounds.size(), kMaxSounds);
   fd.hearing = {glm::clamp(s.hearing.strength, 0.f, 1.f), float(sounds), s.hearing.pulse, 0};
@@ -297,6 +310,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   makeBatches(solidItems, true, solidBatches);
   makeBatches(blendItems, false, blendBatches);
   makeBatches(shadowItems, true, shadowBatches);
+  makeBatches(glassItems, true, glassBatches);
   buildEffects(s);
 }
 }  // namespace vor

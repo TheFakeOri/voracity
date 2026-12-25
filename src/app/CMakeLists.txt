@@ -33,3 +33,8 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/assets)
     COMMENT "Copying assets next to the executable")
   add_dependencies(voracity voracity_assets)
 endif()
+
+# Developer tool, built only when asked for by name.
+add_executable(map_view EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/map_view.cpp)
+target_include_directories(map_view PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(map_view PRIVATE vor_render vor_sim)
