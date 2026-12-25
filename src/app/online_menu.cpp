@@ -268,7 +268,7 @@ bool OnlineMenu::updateInvitation(const InputLayer& in) {
 }
 void OnlineMenu::drawNotice(FrameScene& s, glm::vec2 screen) const {
   const auto& i = session_.invitation();
-  if (session_.stage() == net::Session::Stage::Match || (!i && !(inLobby() && !open_))) return;
+  if (session_.stage() == net::Session::Stage::Match || (!i && (!inLobby() || open_ || session_.them().here))) return;
   s.layer();
   Ui ui(s, screen, uiScale(screen));
   if (!i) {

@@ -927,15 +927,15 @@ void Game::preview(FrameScene& scene) const {
 // A fighter from close by. side: which way the camera stands to look past them, and which side of the picture they are on.
 Camera Game::closeUp(const FighterView& v, float side, float along) const {
   float best = 0, room = -1;
-  for (const float a : {.55f, .85f, .25f, 1.2f}) {      // where nothing stands in between
+  for (const float a : {.55f, .85f, .25f, 1.2f, -.55f, -.9f, 1.6f, -1.3f}) {      // where nothing stands in between
     const float clear = clearDistance(v.pos, dirOf(v.facing + a * side), 4.2f, .35f);
     if (clear > room + .3f) room = clear, best = a;
   }
-  const float turn = v.facing + (best - .16f * along) * side, far = std::max(1.9f, std::min(room, 4.0f)) - .35f * along;
+  const float turn = v.facing + (best - .16f * along * (best < 0 ? -1.f : 1.f)) * side, far = std::max(1.9f, std::min(room, 4.0f)) - .35f * along;
   const glm::vec3 body = ground(v.pos, 1.18f), eye = body + glm::vec3(std::sin(turn) * far, .12f + .10f * along, std::cos(turn) * far);
   const glm::vec3 look = glm::normalize(body - eye), right = glm::normalize(glm::cross(look, glm::vec3(0, 1, 0)));
   Camera c;
-  c.fovY = .62f, c.nearZ = .15f, c.farZ = 120;
+  c.fovY = std::min(1.05f, 2 * std::atan(1.28f / far)), c.nearZ = .15f, c.farZ = 120;      // as much of a fighter in a corner as anywhere else
   c.eye = eye + right * (.52f * side), c.target = body + right * (.52f * side);
   return c;
 }

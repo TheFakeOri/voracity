@@ -3,10 +3,16 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32 };
+constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
 }
-void Sounds::newMatch(const World& w) { pain_.assign(w.fighters().size(), 0.f); audio_.reset(); }
+void Sounds::newMatch(const World& w) {
+  pain_.assign(w.fighters().size(), 0.f); audio_.reset();
+  count_ = -1;
+  opening_ = w.phase() == Phase::Countdown && w.phaseTime() < 0 && w.round() == 1;
+  if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
+}
 
 void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   const auto& fighters = w.fighters();
@@ -79,7 +85,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
 void Sounds::menu(const char* what) { Play flat; flat.placed = false; if (what) audio_.cue("menu", what, flat); }
 void Sounds::menuFrame(float dt) {
   Play flat; flat.placed = false;
-  audio_.hold(AirKey, "ambience", "menu", flat);
+  audio_.hold(MenuKey, "ambience", "menu", flat);
   audio_.update(dt);
 }
 void Sounds::step(const World& w, int fighter, glm::vec2 pos, bool heard) {
@@ -106,6 +112,12 @@ void Sounds::fighter(const World& w, const Fighter& f) {
 void Sounds::end(const World& w, float dt) {
   Play flat; flat.placed = false;
   audio_.hold(AirKey, "ambience", w.arena().name, flat);
+  if (opening_ && w.phaseTime() >= 0) opening_ = false, audio_.hush(kStage, .5f);          // it may have been skipped
+  const float left = w.roundLimit() - w.phaseTime();
+  const bool counts = w.phase() == Phase::Countdown && w.phaseTime() >= 0, late = w.phase() == Phase::Fighting && w.roundLimit() > 0 && left > 0 && left <= 5;
+  const int now = counts ? int(w.phaseTime() / World::kCountdown * 3) : late ? 10 + int(left) : -1;
+  if (now >= 0 && now != count_) audio_.cue("round", counts ? "count" : "clock", flat);
+  count_ = now;
   uint32_t n = 0;
   for (const LightDef& l : w.arena().lights) {
     ++n;

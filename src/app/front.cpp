@@ -280,7 +280,7 @@ void Front::drawChoice(Ui& ui) const {
   ui.text({kEdge, 62}, upper(plan.training ? (rival ? "Training against" : "Training") : rival ? "Choose your opponent" : "Choose your fighter"), {21, kBrass, kNarrow, .28f});
   if (rival) {                                   // who was chosen before
     const RosterEntry& me = roster_.of(plan.me);
-    const Box b{{ui.room.x / 2 - 118, 34}, {58, 58}};
+    const Box b{{kEdge + 340, 33}, {58, 58}};             // clear of the head of the one on the stage
     drawPortrait(ui, content_, me, b);
     ui.frame(b, kOwn, 2, 2);
     ui.text({b.right() + 14, 50}, "Your fighter", {16, kDim, kNarrow, .08f});

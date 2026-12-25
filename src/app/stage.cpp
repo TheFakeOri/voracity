@@ -124,7 +124,7 @@ Stage::View Stage::viewOf(Shot s) const {
     case Shot::Menu: return {{-.55f, 1.25f, 4.55f}, {0, 1.30f, 0}, .56f, .40f};
     case Shot::Pick: return {{0, 1.32f, 5.3f}, {0, 1.02f, 0}, .54f, -.02f};
     case Shot::Versus: return {{0, 1.05f, 6.1f}, {0, 1.32f, 0}, .52f, 0};
-    case Shot::Lobby: return {{0, 1.25f, 6.6f}, {0, 1.12f, 0}, .56f, 0};
+    case Shot::Lobby: return {{0, 1.35f, 10.2f}, {0, 1.00f, 0}, .52f, 0};      // between the two cards
     case Shot::Portrait: { const glm::vec3 at(face.x, kSlab + face.y, 0); return {at + glm::vec3(0, .06f, 3.4f), at, 2 * std::atan(face.z / 2 / 3.4f), 0}; }
     case Shot::Results: return {{.5f, .95f, 4.7f}, {0, 1.28f, 0}, .56f, .46f};
   }

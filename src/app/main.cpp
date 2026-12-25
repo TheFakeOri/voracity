@@ -314,7 +314,7 @@ int run(const Options& options) {
       input.releaseAll();
     } else {
       if (input.keyPressed(GLFW_KEY_H)) game.toggleMoves();
-      if (game.opening() && (input.keyPressed(GLFW_KEY_SPACE) || input.keyPressed(GLFW_KEY_ENTER) || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
+      if (!online && game.opening() && (input.keyPressed(GLFW_KEY_SPACE) || input.keyPressed(GLFW_KEY_ENTER) || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
       if (input.keyPressed(GLFW_KEY_SPACE) || input.keyPressed(GLFW_KEY_ENTER)) game.skipEnding();
       if (game.training()) {
         if (input.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());

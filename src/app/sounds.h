@@ -15,7 +15,7 @@ public:
   void newMatch(const World&);
   void event(const World&, const Event&, int me, bool heard);           // each event once. heard: false for what the fog of war hides
   void menu(const char* what);                                         // "move", "press", "back", "lock", "victory", "defeat" or null for nothing
-  void menuFrame(float dt);                                             // instead of frame() while no fight is on
+  void menuFrame(float dt);                                            // instead of frame() while no fight is on
   void step(const World&, int fighter, glm::vec2 pos, bool heard);      // a foot touches the ground
   // Once per frame: loops and the listener. inView: whether the player can see a place.
   template <class InView> void frame(const World& w, int me, glm::vec2 ear, float dt, InView&& inView) {
@@ -33,6 +33,7 @@ private:
   void fighter(const World&, const Fighter&);
   void end(const World&, float dt);
   Audio& audio_;
+  bool opening_ = false; int count_ = -1;   // what the clock last showed
   std::vector<float> pain_;                 // per fighter: damage since the last cry
 };
 }

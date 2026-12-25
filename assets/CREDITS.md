@@ -105,6 +105,7 @@ Their icons (`ui/tack`, `ui/hask`, `ui/orsin`) are pictures of these models.
 ## Sounds
 
 Every file in `sounds/` was cut, cleaned, layered and levelled for this project from the recordings below by `tools/make_sounds.py`.
+The exceptions are the sounds of the menus and the match (`menu_drone`, `menu_back`, `menu_lock`, `drum_far`, `drum_big`, `count`, `rise`, `hunger`): `tools/make_menu_sounds.py` calculates them, no recording is involved.
 Licence for every recording: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
 
 ### Freesound
@@ -173,6 +174,16 @@ miniaudio 0.11.25 by David Reid (https://miniaud.io), public domain or MIT-0; it
 
 `models/placeholder_fighter.glb` is the Knight from "KayKit: Adventurers Character Pack" by Kay Lousberg (https://www.kaylousberg.com), CC0. The game shows it only if a fighter's own model can't be loaded.
 
-## Font
+## Fonts
 
-Inter by The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1. See `ui/Inter-LICENSE.txt`.
+All under the SIL Open Font License 1.1; the texts of the licences are in `ui/`.
+
+- Inter by The Inter Project Authors (https://github.com/rsms/inter): descriptions
+- Barlow Condensed by The Barlow Project Authors (https://github.com/jpt/barlow): labels, numbers and keys
+- Marcellus by Astigmatic (https://fonts.google.com/specimen/Marcellus): titles
+
+The wordmark was drawn for the game (`tools/make_logo.py`).
+
+## Menus
+
+The stage behind the menus (`models/menu`) was made for the game by `tools/make_stage.py`. The portraits (`ui/portraits`) are pictures of the fighters' models, written by the game itself with `--portraits`.
