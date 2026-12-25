@@ -50,7 +50,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
 }
 
 void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
-  constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Picture quality", "Lower is faster. Auto picks one for this graphics card"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
+  constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Picture quality", "Lower is faster. Textures follow after a restart"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
                                                            {"Fullscreen", "F11 does the same"}, {"Frame time", "Top left, or F3"}};
   const int volume = set.muted ? 0 : set.volume;
   for (int i = 0; i < RowBack; ++i) {
