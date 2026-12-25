@@ -47,6 +47,7 @@ struct World::Ops {
   void grow(Fighter&, const Input&);                // shots that stay in the air
   Thing* hanging(const Fighter&, int id) const;
   void play(const Fighter&, Input&);                // a bot's part in all of this
+  void direct(const Fighter&, Input&);              // and in moving pieces and pressing a key again
   void perch(Fighter&);                             // stands on one, for as long as it is there
   void become(Fighter&, int def, float lasts);
   void summon(Fighter&, const Effect&);
@@ -68,11 +69,19 @@ struct World::Ops {
   void mirror(Projectile&);
   void burst(const Projectile&, int struck);
   void beams();
+  // Pieces and squares
+  void command(Fighter&, const Input&);             // orders for the pieces
+  void ride(Thing&);
+  void squares(int owner, int team, int slot, glm::vec2 pos, const Effect&);
+  bool board(Board&);
+  bool rebound(Projectile&, glm::vec2 normal);      // off a wall
+  void settle(const Projectile&);                   // leaves its thing where it comes to rest
   // Lasting effects
   void inflict(Fighter&, int kind, int stacks, float time, float power, int by, int slot);   // time 0 = as long as the kind says
   void inflict(Fighter&, const Apply&, int by, int slot);
   void wear(Fighter&);
   void cure(Fighter&);                              // of all of them
+  void cleanse(Fighter&);                           // of the harmful ones
   void sum(Fighter&);                               // what they add up to
   // Noise
   void noise(const Fighter& who, glm::vec2 pos, float reach, float loud, bool body);

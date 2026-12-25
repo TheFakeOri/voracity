@@ -66,13 +66,13 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
         if (n != "any" && to.back() == -1) miss(n, "character");
       }
     };
-    const auto ability = [&](AbilityDef& a) { effects(a.effects), effects(a.raged), prices(a.needs, a.needed), prices(a.early, a.sooner); };
+    const auto ability = [&](AbilityDef& a) { effects(a.effects), effects(a.raged), effects(a.last), prices(a.needs, a.needed), prices(a.early, a.sooner); };
     for (AbilityDef& a : c.abilities) ability(a);
     effects(c.summon.falls);
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) ability(a);
     if (c.grow.exists() && (c.grow.kind = thing(c.grow.thing)) < 0) miss(c.grow.thing, "thing");
     for (ThingDef& t : c.things) {
-      effects(t.effects);
+      effects(t.effects), effects(t.orders.pass);
       for (ThingDef::Loot& l : t.loot) {
         l.index.clear();
         for (const std::string& each : l.things) { l.index.push_back(thing(each)); if (l.index.back() < 0) miss(each, "thing"); }
@@ -89,6 +89,10 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
 // ---- choices, forms and creatures
 int World::choice(const Fighter& f, int slot) const {
   if (slot >= kInputSlots) return 0;
+  if (f.again[slot] > 0) {
+    const std::vector<AbilityDef>& more = def(f.def).more[slot];
+    for (size_t i = 0; i < more.size(); ++i) if (more[i].from == AbilityDef::From::Again) return int(i) + 1;
+  }
   if (slot == Slot::Dash && (f.foothold > 0 || f.perch > 0)) {       // near a card that hangs there, or on it
     const std::vector<AbilityDef>& more = def(f.def).more[slot];
     const AbilityDef::From from = f.foothold > 0 ? AbilityDef::From::ToCard : AbilityDef::From::OffCard;
@@ -169,7 +173,7 @@ bool World::Ops::cycle(Fighter& f, int slot, int by) {
   const int old = f.pick[slot] < n ? f.pick[slot] : 0;
   for (int i = 1; i < n; ++i) {
     const int now = (old + (by > 0 ? i : n - i)) % n;
-    if (!w.owns(f, slot, now)) continue;
+    if (!w.owns(f, slot, now) || d.ability(slot, now).free()) continue;
     f.pick[slot] = uint8_t(now);
     if (slot == Slot::Attack) draw(f, now, old);
     return true;
@@ -352,6 +356,11 @@ Thing* World::Ops::put(const Fighter& owner, int kind, glm::vec2 pos, float angl
 void World::Ops::prompt(Fighter& f, const Effect& e) {
   Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
   ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick;
+  for (Projectile& p : w.projectiles_) {        // those on their way turn off to their side and go as far again
+    if (p.owner != f.id || p.effect.index != e.index || p.side == 0) continue;
+    p.vel = glm::vec2(p.vel.y, -p.vel.x) * float(p.side);
+    p.travelled = 0, p.side = 0, p.hitMask = 0;
+  }
   for (Thing& t : w.things_)
     if (!t.gone && t.owner == f.id && t.def == f.def && t.kind == e.index && armed(t, w.kind(t)) && t.uses < w.kind(t).uses) spring(t, f.id);
 }
@@ -388,6 +397,7 @@ void World::Ops::goOff(Thing& t, const Effect& e) {
       emit(EventKind::DashStart, by, dir).fx = e.fx;
       break;
     }
+    case EffectKind::Squares: squares(t.owner, t.team, t.slot, t.pos, e); break;
     default: aid(by, e, t.def, t.rarity); break;
   }
 }
@@ -515,6 +525,10 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   }
   if (!armed(t, k)) return;
   if (!before && !k.walls.empty()) solid = true;
+  if (k.orders.exists()) {
+    if (!before) spring(t, t.owner), t.rest = k.orders.cooldown * .5f;
+    ride(t);
+  }
   while (size_t(t.loot) < k.loot.size() && (k.trigger > 0 ? t.uses > 0 && t.since >= k.loot[size_t(t.loot)].at : t.age - k.arm >= k.loot[size_t(t.loot)].at)) {
     const std::vector<int>& any = k.loot[size_t(t.loot)].index;
     // A fan towards whoever opened it, or in front of the lid.
@@ -572,7 +586,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
     }
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;
-  if (done || (t.age >= k.life && t.since > rest)) t.gone = 1;
+  if (done || (t.age >= k.life && t.since > rest && t.ride <= 0)) t.gone = 1;
 }
 
 void World::Ops::things() {

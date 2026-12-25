@@ -12,11 +12,12 @@ namespace {
 constexpr float kNumberLife = .85f, kStartWord = .95f, kNoteLife = 2.6f, kNames = 5.5f;     // kNames: metres from which the name of a weapon on the ground can be read
 constexpr float kCardTall = 737.f / 384.f, kPlayed = .3f;      // a card is this much taller than wide; seconds in which a played one goes
 constexpr size_t kMaxNumbers = 24, kMaxNotes = 4;
-constexpr int kGrowing = -1;               // the box for shots that can be made to grow
+constexpr int kGrowing = -1;               // the box for shots that can be made to grow, or for pieces that wait for an order
 constexpr std::pair<int, const char*> kOrder[] = {{Attack, "LMB"}, {kGrowing, "RMB"}, {Skill, "1"}, {Skill2, "2"}, {Skill3, "3"}, {Dash, "Space"}, {Ult, "R"}};
 std::string whole(float v) { return std::to_string(int(std::ceil(v - 1e-3f))); }
 float share(const World& w, const Fighter& f) { return saturate(f.health / std::max(1.f, w.def(f.def).health)); }
-bool shows(const CharacterDef& def, int slot) { return slot == kGrowing ? def.grow.exists() : def.abilities[slot].exists(); }
+bool commands(const CharacterDef& def) { return std::any_of(def.things.begin(), def.things.end(), [](const ThingDef& t) { return t.orders.exists(); }); }
+bool shows(const CharacterDef& def, int slot) { return slot == kGrowing ? def.grow.exists() || commands(def) : def.abilities[slot].exists(); }
 // The picture of a lasting effect, or a plain square in its place.
 void mark(Ui& ui, Box b, int icon, bool good) {
   if (icon >= 64) ui.picture(icon, b, glm::vec4(1), 2);
@@ -286,6 +287,34 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   float x = cx - total / 2;
   for (const auto& [slot, key] : kOrder) {
     if (!shows(def, slot)) continue;
+    if (slot == kGrowing && commands(def)) {
+      // The piece that is ready first, and how long it still has to wait.
+      const Box b{{x, base - kBox}, glm::vec2(kBox)};
+      const Thing* next = nullptr;
+      const auto wait = [&](const Thing& t) { return std::max({0.f, t.ride, t.rest, world.kind(t).arm - t.age}); };
+      int ready = 0;
+      for (const Thing& t : world.things()) {
+        const ThingDef::Orders& o = world.kind(t).orders;
+        if (t.owner != f.id || t.def != f.def || !o.exists() || (o.most > 0 && t.orders >= o.most)) continue;
+        const int rank = next ? world.kind(*next).orders.rank : -1;
+        if (wait(t) <= 0) ++ready;
+        if (!next || (wait(t) <= 0 && (wait(*next) > 0 || o.rank > rank)) || (wait(*next) > 0 && wait(t) < wait(*next))) next = &t;
+      }
+      int slotOf = Skill, pickOf = 0;           // it wears the picture of the ability that set it down
+      if (next) for (int s = 0; s < kInputSlots; ++s) for (int n = 0; n < def.choices(s); ++n) for (const Effect& x : def.ability(s, n).effects) if (x.kind == EffectKind::Place && x.index == next->kind) slotOf = s, pickOf = n;
+      const float left = next ? wait(*next) : 0.f, tone = !next || f.act == Act::Dead ? .28f : left > 0 ? .42f : 1.f;
+      if (ready > 0) ui.soft(b, with(kBrass, .30f), 12, 3);
+      ui.rect(b.grown(2), with(kInk, .92f), 4);
+      ui.picture(look.iconOf(slotOf, pickOf), b, {tone, tone, tone, 1}, 3);
+      if (left > 0) ui.wedge(b, {0, 0, 0, .60f}, left / std::max(.01f, world.kind(*next).orders.cooldown), 3);
+      ui.frame(b, ready > 0 ? kGlow : with(kBone, .14f), ready > 0 ? 2.f : 1.f, 3);
+      if (left > 0) ui.text(b.mid(), whole(left), {kBox * .46f, kBone, kNarrow, 0, 1});
+      if (ready > 1) ui.text({b.right() - 5, b.bottom() - 11}, "x" + std::to_string(ready), {16, kBone, kNarrow, 0, 2});
+      ui.key({b.mid().x - Ui::keyWidth(key, 22) / 2, base + 19}, key, 22, ready > 0 ? 1.f : .55f);
+      ui.text({b.mid().x, b.pos.y - 11}, "Order", {15, kBone, kNarrow, .02f, 1});
+      x += kBox + kGap;
+      continue;
+    }
     if (slot == kGrowing) {
       const Box b{{x, base - kBox}, glm::vec2(kBox)};
       const bool cooling = f.growing > 0, flying = !cooling && std::any_of(world.projectiles().begin(), world.projectiles().end(), [&](const Projectile& p) { return p.owner == f.id && p.slot == Attack && p.travelled > .9f; });   // now is the time

@@ -68,6 +68,10 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       if (w.phase() == Phase::Countdown) break;                     // the chests of a new round are simply there
       p.owner = -1; p.seconds = 0; audio_.cue("placed", e.fx, p); break;
     case EventKind::Sprung: p.owner = -1; p.seconds = 0; audio_.cue("sprung", e.fx, p); break;
+    case EventKind::Ordered: p.owner = -1; p.seconds = 0; audio_.cue("ordered", e.fx, p); break;
+    case EventKind::Squares: p.owner = -1; p.seconds = 0; audio_.cue("squares", e.fx, p); break;
+    case EventKind::Stepped: p.owner = -1; p.seconds = 0; audio_.cue("stepped", e.fx, p); break;
+    case EventKind::Bounced: p.owner = -1; p.seconds = 0; audio_.cue("bounced", e.fx, p); break;
     case EventKind::Struck: p.owner = -1; p.seconds = 0; audio_.cue("struck", e.fx, p); break;
     case EventKind::Reflected: p.owner = -1; p.seconds = 0; audio_.cue("reflected", e.fx, p); break;
     case EventKind::Gone: p.owner = -1; p.seconds = 0; audio_.cue(e.amount == 3 ? "taken" : e.amount == 2 ? "broken" : "gone", e.fx, p); break;

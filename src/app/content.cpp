@@ -428,11 +428,11 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   }
   c.listening = renderer.loadPicture("ui/lasting/listen.png", problem);
   const auto picture = [&](const char* name, int cells) {
-    const int id = renderer.loadPicture(std::string("ui/grudge/fx/") + name, problem, cells, cells);
+    const int id = renderer.loadPicture(std::string("ui/") + name, problem, cells, cells);
     if (id < 0) logLine("an effect goes without its picture: " + problem);
     return id;
   };
-  c.art = {picture("smoke_puff.png", 2), picture("bleed_splat.png", 2), picture("crater_decal_rage.png", 4)};
+  c.art = {picture("grudge/fx/smoke_puff.png", 2), picture("grudge/fx/bleed_splat.png", 2), picture("grudge/fx/crater_decal_rage.png", 4), picture("maud/fx/square_edge.png", 1), picture("maud/fx/square_carving.png", 1)};
   // Arena
   bool placeFound = false;
   for (const char* name : {"knellwater.json", "ruins.json"}) {

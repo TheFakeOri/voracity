@@ -16,7 +16,7 @@ struct Use {
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
 // Moves that are more than a blow, and when they are good.
-enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw };
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece };
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
@@ -28,6 +28,7 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     if (e.kind == EffectKind::Trigger) return {Purpose::Flash, 0, 0, thing};
     if (thing >= 0) {
       const ThingDef& k = d.things[size_t(thing)];
+      if (k.orders.exists()) return {Purpose::Piece, e.range, 0, thing};
       if (k.smoke > 0) return {Purpose::Hide, e.range, 0, thing};
       if (!k.walls.empty()) return {Purpose::Wall, e.range, 0, thing};
       if (!k.loot.empty()) return {Purpose::Chest, e.range, 0, thing};
@@ -54,7 +55,7 @@ Use useOf(const AbilityDef& a, bool enraged = false) {
     if (e.kind == EffectKind::Lob) reach += e.radius * .4f;
     if (e.kind == EffectKind::MeleeCone) reach += .3f;
     if (e.kind == EffectKind::AreaBurst) reach += e.radius * .6f + leap;
-    if (e.count > 1) reach *= .6f;             // a spread of pellets only counts from close by
+    if (e.count > 1 && e.apart <= 0) reach *= .6f;             // a spread of pellets only counts from close by
     if (e.kind == EffectKind::Dash && !e.hitOnPass) continue;
     if (u.harms && reach <= u.reach) continue;
     const bool flies = e.kind == EffectKind::Projectile || e.kind == EffectKind::Lob;
@@ -203,9 +204,10 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
     if (!me.abilities[s].exists()) continue;
     const bool waits = w.wait(self, s) > 0;
     const int now = w.choice(self, s);
+    if (me.ability(s, now).free()) continue;     // a second press has its own moment, see play()
     for (int i = 0; i < me.choices(s); ++i) {
       const AbilityDef& a = me.ability(s, i);
-      if ((now >= me.choices(s) && i != now) || !w.owns(self, s, i) || !w.affords(self, s, i)) continue;
+      if (a.free() || (now >= me.choices(s) && i != now) || !w.owns(self, s, i) || !w.affords(self, s, i)) continue;
       if (waits && (a.sooner.empty() || !w.pays(self, a.sooner))) continue;
       const Special p = specialOf(me, a);
       const ThingDef* k = p.thing >= 0 ? &me.things[size_t(p.thing)] : nullptr;
@@ -242,7 +244,14 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
         case Purpose::Flash:
           for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0) worth = 1;
           break;
-        case Purpose::Mend: if (dist > 3 || !m.visible) worth = p.heals ? (me.health - self.health > p.amount * .8f ? .9f : 0.f) : self.shield <= 0 ? .75f : 0.f; break;
+        case Purpose::Piece: {
+          int mine = 0;
+          for (const Thing& t : w.things_) mine += t.owner == self.id && t.def == self.def && t.kind == p.thing;
+          if (s == Slot::Ult ? m.visible && dist < p.range + 1 : mine < k->limit) worth = s == Slot::Ult ? 1.f : m.visible ? .9f : .55f;
+          aim = m.seenPos + m.seenVel * (k->arm * m.lead);
+          break;
+        }
+        case Purpose::Mend: if (dist > 3 || !m.visible || a.again > 0) worth = p.heals ? (me.health - self.health > p.amount * .8f ? .9f : 0.f) : self.shield <= 0 ? .75f : 0.f; break;
         case Purpose::Listen: if (!m.visible) worth = .9f; break;
       }
       if (worth <= 0) continue;
@@ -427,6 +436,13 @@ Input World::Ops::think(const Fighter& self) {
     if (k.damage > 0 || k.slow > 0) dangers.push_back({t.pos, k.area});
     else if ((k.trigger > 0 || k.fuse > 0) && !k.effects.empty()) dangers.push_back({t.pos, std::max(k.trigger, k.fuse > 0 ? k.effects.front().radius : 0.f)});
   }
+  for (const Board& b : w.boards_) {              // squares that are open or about to be
+    if (me.blind || b.team == self.team || (h.blindTo && b.id % h.blindTo == 0) || (b.effect.once && (b.hitMask >> unsigned(self.id) & 1))) continue;
+    for (int n = 0; n < Board::kCells; ++n) if (b.has(n) && b.age > h.notice && b.age < b.opens(n) + b.effect.open) dangers.push_back({b.cell(n), b.effect.size * .5f - .05f});
+  }
+  for (const Thing& t : w.things_)                // and where a piece is about to come down
+    if (const ThingDef& k = w.kind(t); !me.blind && t.team != self.team && k.orders.exists() && !k.effects.empty() && (t.age < k.arm || (k.orders.leaps && t.ride > 0)) && !(h.blindTo && t.id % h.blindTo == 0))
+      if (k.effects.front().kind == EffectKind::AreaBurst) dangers.push_back({t.ride > 0 ? t.goal : t.pos, k.effects.front().radius});
   const auto burning = [&](glm::vec2 p, float margin) -> const Danger* {
     for (const Danger& z : dangers) if (glm::distance(z.pos, p) < z.radius + margin) return &z;
     return nullptr;

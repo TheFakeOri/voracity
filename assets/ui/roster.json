@@ -2,7 +2,7 @@
 // face: what the portrait shows, metres to the side, height and size (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.635, 0.56],
@@ -103,6 +103,24 @@
         "ult": ["Legend", "The Ossuary Regent, Solenne or Vhal fights at his side. Sooner, if he sacrifices the right monsters."]
       },
       "note": "He holds up to five cards and draws one every five seconds. Now and then he may add a new one to his deck: hold G to choose."
+    },
+    "maud": {
+      "face": [0.0, 1.62, 0.44],
+      "title": "The Last Arbiter", "role": "Siege master",
+      "about": "For eleven winters the lords of Calder let a board decide their siege, so that nobody had to die. She kept the pieces and the rules. When the last lord cheated, the pieces stopped waiting for a hand to move them.",
+      "weight": 2, "reach": 4, "speed": 3, "trick": 5,
+      "moves": {
+        "pawns": "Carved pawns that burst where they land. The eighth and last is promoted: a bigger burst that puts enemies in check.",
+        "grow": "Sends the piece closest to the pointer there. It hurts whoever is in its way and lights new squares where it stops.",
+        "confessor": "Sets a piece on the board. The diagonal squares around it hurt whoever steps on them. Two at most.",
+        "tempo": "A quick step, twice. Each one readies the pieces a second sooner.",
+        "regnant": "The queen drops from above and breaks the ground in eight directions. Two more orders are hers. She finishes the weak."
+      },
+      "keys": {
+        "skill2": ["Marshal", "A shield. Press again to ride the knight over walls and down on somebody. Shakes off everything bad."],
+        "skill3": ["Ramparts", "Two towers roll out, pin whoever they catch and bounce off walls. Press again to split them left and right."]
+      },
+      "note": "Being in check makes every hit count for more, up to three times over. Set the board first, then drive them across it."
     }
   }
 }

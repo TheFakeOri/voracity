@@ -121,12 +121,12 @@ TEST(load, shipped_characters_with_kits) {
     playable += !c.hidden, creatures += c.summon.life > 0;
     all.push_back(c);
   }
-  CHECK(playable >= 7 && creatures >= 8);
+  CHECK(playable >= 8 && creatures >= 8);
   std::string err;
   const bool linked = link(all, err);
   if (!linked) std::printf("  %s\n", err.c_str());
   CHECK(linked);
-  for (const char* id : {"tack", "hask", "hush", "orsin"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  for (const char* id : {"tack", "hask", "hush", "orsin", "maud"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
   all[0].abilities[Skill].effects.push_back({});
   all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
   CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
@@ -1238,6 +1238,174 @@ TEST(cards, bad_decks) {
   rejects(true, with("\"from\": \"to_card\"", "\"from\": \"nowhere\""), "from");
   rejects(true, with("\"call_ashmoth\": 3", "\"call_nobody\": 3"), "call_nobody");
 }
+// ---- pieces: orders, squares, shots that come back
+CharacterDef maud() {
+  std::vector<CharacterDef> c(1);
+  std::string err;
+  CHECK(loadCharacter(VOR_ASSETS "/characters/maud.json", c[0], err) && link(c, err));
+  for (auto* list : {&c[0].more[Skill2], &c[0].more[Skill3]}) for (AbilityDef& a : *list) a.warmup = 0;
+  for (AbilityDef& a : c[0].abilities) a.warmup = 0;
+  c[0].health = 200;
+  return c[0];
+}
+// Press and let go, then wait until the piece stands.
+void setDown(Rig& r, int slot, vec2 at) { r.in.aim = at; r.tap(slot); r.step(100); }
+int checks(const Rig& r) { for (const Status& s : r.foe().lasting) if (r.w.lasting(s.kind).id == "check") return s.stacks; return 0; }
+int seen(Rig& r, EventKind k, int steps) { int n = 0; while (steps-- > 0) r.step(), n += count(r.w, k); return n; }
+
+TEST(pieces, squares_lie_on_the_diagonals_and_go_out) {
+  Rig r(flat(), maud(), {-4, 0}, Brain::Dummy, {8, 8});
+  setDown(r, Skill, {0, 0});
+  CHECK(r.w.things().size() == 1 && r.w.boards().size() == 1 && r.hits == 0);
+  if (r.w.boards().size() != 1) return;
+  const Board b = r.w.boards()[0];
+  int open = 0;
+  for (int n = 0; n < Board::kCells; ++n) if (b.has(n)) { ++open; const vec2 c = b.cell(n) - b.pos; NEAR(std::abs(c.x), std::abs(c.y), 1e-4); }
+  CHECK(open == 8);
+  // Whoever stands on one is hurt once, is in check, and the square is gone.
+  Rig q(flat(), maud(), {-4, 0}, Brain::Dummy, {1.15f, 1.15f});
+  setDown(q, Skill, {0, 0});
+  CHECK(q.hits == 1 && q.w.boards().size() == 1);
+  CHECK(checks(q) == 1);
+  int left = 0;
+  for (int n = 0; n < Board::kCells && !q.w.boards().empty(); ++n) left += q.w.boards()[0].has(n);
+  CHECK(left == 7);
+  r.step(60 * 6);
+  CHECK(r.w.boards().empty() && r.w.things().size() == 1);          // the light goes, the piece stays
+}
+TEST(pieces, squares_end_at_walls) {
+  ArenaDef a = flat();
+  a.walls.push_back({{1.7f, 1.7f}, {.5f, .5f}});
+  Rig r(a, maud(), {-4, 0}, Brain::Dummy, {8, 8});
+  setDown(r, Skill, {0, 0});
+  int open = 0;
+  if (!r.w.boards().empty()) for (int n = 0; n < Board::kCells; ++n) open += r.w.boards()[0].has(n);
+  CHECK(open == 6 || open == 7);
+}
+TEST(pieces, an_order_moves_one_and_strikes_on_the_way) {
+  Rig r(flat(), maud(), {-4, -4}, Brain::Dummy, {3, -4});
+  setDown(r, Skill, {0, -4});
+  CHECK(r.w.piece(r.me(), {0, 0}) == nullptr);                        // a new one takes a moment, too
+  r.step(60);
+  const float before = r.foe().health;
+  r.in.aim = {6, -4};
+  r.in.grow = true;
+  CHECK(seen(r, EventKind::Ordered, 1) == 1);
+  r.in.grow = false;
+  CHECK(r.w.things()[0].ride > 0);
+  r.step(40);
+  NEAR(r.w.things()[0].pos.x, 6, .05);
+  CHECK(r.foe().health < before && checks(r) >= 1);
+  CHECK(r.w.piece(r.me(), {0, 0}) == nullptr);                        // it has to wait
+  r.in.grow = true;
+  CHECK(seen(r, EventKind::Ordered, 30) == 0);
+  r.in.grow = false;
+  r.step(60 * 4);
+  CHECK(r.w.piece(r.me(), {0, 0}) != nullptr);
+  // Never further than it can go, nor through a wall.
+  const vec2 to = r.w.bound(r.w.things()[0], {-13, -4});
+  CHECK(glm::distance(to, r.w.things()[0].pos) < 8.01f);
+}
+TEST(pieces, a_quick_step_makes_them_ready_sooner) {
+  Rig r(flat(), maud(), {-4, -4}, Brain::Dummy, {8, 8});
+  setDown(r, Skill, {0, -4});
+  r.step(60);
+  r.in.aim = {4, -4};
+  r.in.grow = true, r.step(), r.in.grow = false;
+  r.step(40);
+  const float rest = r.w.things()[0].rest;
+  r.in.move = {-1, 0};
+  r.tap(Dash);
+  r.step(2);
+  CHECK(r.w.things()[0].rest < rest - .9f && r.w.things()[0].rest > 0);
+}
+TEST(pieces, the_eighth_pawn_is_promoted) {
+  Rig r(flat(), maud(), {-4, 0}, Brain::Dummy, {1, 0});
+  r.in.hold[Attack] = true;
+  std::vector<std::string> fx;
+  for (int i = 0; i < 60 * 8 && fx.size() < 9; ++i) { r.step(); for (const Event& e : r.w.events()) if (e.kind == EventKind::EffectFired && e.fighter == 0) fx.push_back(e.fx); }
+  CHECK(fx.size() == 9);
+  for (size_t i = 0; i < fx.size(); ++i) CHECK(fx[i] == (i == 7 ? "pawn_promoted" : "pawn"));
+}
+TEST(pieces, the_second_press_rides_and_shakes_everything_off) {
+  ArenaDef a = flat();
+  a.walls.push_back({{0, 0}, {.5f, 6}});
+  Rig r(a, maud(), {-3, 0}, Brain::Dummy, {3, 0});
+  r.in.aim = {3, 0};
+  r.tap(Skill2);
+  r.step(40);
+  CHECK(r.me().shield > 0 && r.w.ability(r.me(), Skill2).id == "marshal_leap");
+  r.tap(Skill2);
+  r.step(70);
+  CHECK(r.me().pos.x > 1 && r.hits >= 1);                             // over the wall and down on them
+  CHECK(r.w.ability(r.me(), Skill2).id == "marshal");
+  r.step(30);
+  r.tap(Skill2);
+  CHECK(r.me().castSlot != Skill2 && r.w.wait(r.me(), Skill2) > 3);     // both share one cooldown
+}
+TEST(pieces, towers_pin_bounce_and_stay) {
+  ArenaDef a = flat();
+  a.walls.push_back({{5, 0}, {.5f, 9}});
+  Rig r(a, maud(), {-2, 0}, Brain::Dummy, {1.5f, .75f});
+  r.in.aim = {4, 0};
+  r.tap(Skill3);
+  int bounced = 0, rooted = 0;
+  for (int i = 0; i < 110; ++i) r.step(), bounced += count(r.w, EventKind::Bounced), rooted += r.foe().rooted > 0;
+  CHECK(bounced >= 2 && rooted > 20 && r.hits >= 1);
+  CHECK(r.w.projectiles().empty() && r.w.things().size() == 2);
+  for (const Thing& t : r.w.things()) CHECK(r.w.kind(t).id == "tower");
+  CHECK(r.w.blocked(r.w.things()[0].pos - vec2(0, 2), r.w.things()[0].pos + vec2(0, 2), .1f));
+  r.step(60 * 6);
+  CHECK(r.w.things().empty());
+}
+TEST(pieces, the_second_press_splits_the_towers) {
+  Rig r(flat(), maud(), {-6, 0}, Brain::Dummy, {8, 8});
+  r.in.aim = {4, 0};
+  r.tap(Skill3);
+  r.step(45);
+  CHECK(r.w.projectiles().size() == 2);
+  r.tap(Skill3);
+  r.step(20);
+  CHECK(r.w.projectiles().size() == 2);
+  float up = 0, down = 0;
+  for (const Projectile& p : r.w.projectiles()) { up = std::max(up, p.vel.y), down = std::min(down, p.vel.y); CHECK(std::abs(p.vel.x) < 1e-2f); }
+  CHECK(up > 5 && down < -5);
+}
+TEST(pieces, the_queen_strikes_in_eight_directions_and_ends_it) {
+  Rig r(flat(), maud(), {-6, 0}, Brain::Dummy, {3.75f, 0});
+  r.in.aim = {0, 0};
+  r.tap(Ult);
+  int widest = 0, slams = 0;
+  for (int i = 0; i < 150; ++i) {
+    r.step(), slams += count(r.w, EventKind::Detonated);
+    for (const Board& b : r.w.boards()) { int n = 0; for (int k = 0; k < Board::kCells; ++k) n += b.has(k); widest = std::max(widest, n); }
+  }
+  CHECK(slams == 1 && widest == 32 && r.hits == 1);                    // out on the third square of a line, struck once
+  CHECK(!r.w.things().empty());
+  // Two more orders, then she only stands there until her time is over.
+  int orders = 0;
+  for (int i = 0; i < 60 * 9; ++i) { r.in.aim = {i % 200 < 100 ? -4.f : 4.f, 4}; r.in.grow = i % 20 < 10; r.step(); orders += count(r.w, EventKind::Ordered); }
+  CHECK(orders == 2);
+  r.in.grow = false;
+  r.step(60 * 5);
+  CHECK(r.w.things().empty());
+}
+TEST(pieces, bad_pieces) {
+  const std::string good = slurp(VOR_ASSETS "/characters/maud.json");
+  const auto with = [&](const std::string& a, const std::string& b) { std::string s = good; const size_t at = s.find(a); CHECK(at != std::string::npos); return at == std::string::npos ? s : s.replace(at, a.size(), b); };
+  const auto rejects = [&](const std::string& text, const char* word) {
+    CharacterDef c;
+    std::string err;
+    const bool bad = !loadCharacter(temp(text), c, err);
+    if (!bad || err.find(word) == std::string::npos) std::printf("  wanted %s, got: %s\n", word, err.c_str());
+    CHECK(bad && err.find(word) != std::string::npos);
+  };
+  rejects(with("\"lines\": 4", "\"lines\": 5"), "lines");
+  rejects(with("\"reach\": 2", "\"reach\": 9"), "reach");
+  rejects(with("\"rank\": 0", "\"rnak\": 0"), "rnak");
+  rejects(with("\"bounces\": 3", "\"bounces\": -1"), "bounces");
+  rejects(with("\"arm\": 0.25", "\"arm\": 0"), "arm");
+}
 TEST(things, forms_wear_off) {
   CharacterDef c = brawler(), wolf = brawler();
   wolf.id = "wolf", wolf.hidden = true, wolf.health = c.health * 2, wolf.speed = 8;
@@ -1337,6 +1505,20 @@ TEST(lasting, others_only_get_renewed_or_wear_off_one_by_one) {
     CHECK(r.foe().lit == left);
   }
   CHECK(r.foe().lasting.empty());
+}
+TEST(lasting, whoever_is_rooted_cannot_walk) {
+  LastingDef nailed;
+  nailed.id = "nailed", nailed.time = .8f, nailed.root = true;
+  Curse r({{"nailed", -1, 1, 0, 1, 1, true}}, {nailed});
+  r.blow();
+  const vec2 at = r.me().pos;
+  CHECK(r.me().rooted > 0);
+  r.in.move = {0, 1};
+  r.tap(Dash);
+  r.step(20);
+  CHECK(glm::distance(r.me().pos, at) < .2f);
+  r.step(60);
+  CHECK(r.me().rooted == 0 && glm::distance(r.me().pos, at) > 1);
 }
 TEST(lasting, characters_bring_their_own) {
   LastingDef rot;
@@ -1613,7 +1795,7 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -2076,7 +2258,7 @@ void newcomer(int who, std::initializer_list<const char*> uses) {
     report((defs[size_t(who)].id + ", " + defs[size_t(foe)].id).c_str(), t, seeds);
     CHECK(t.unfinished <= (foe == who ? seeds / 10 : 0) && t.stuck <= seeds / 6);    // two builders can take their time, and they stand and shoot from behind their traps and walls now and then
     CHECK(t.squeezed == 0);                              // nobody is left inside a wall that was built
-    if (foe != who) wins += double(t.wins[0]) / seeds / 6;
+    if (foe != who) wins += double(t.wins[0]) / seeds / (who < 7 ? 6 : 7);
     used.insert(t.used.begin(), t.used.end()), called += t.called, changed += t.changed, dazzled += t.dazzled, bright += t.bright / 7;
   }
   std::printf("      wins %.0f%%, %d creatures called, form changed %d times, %d stuns by light, %.1f stacks of it at most\n", wins * 100, called, changed, dazzled, bright);
@@ -2087,6 +2269,7 @@ TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "stitc
 TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swipe", "trail_camera", "vivid_mode", "turn_hush", "hush_claws", "launch", "slip", "listen", "howl"}); }
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap", "card_hop", "high_leap", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "call_cathedral_stag", "call_inkhound", "call_candle_shepherd", "call_tollgate_ox",
   "jaw_of_debts", "hanging_verdict", "mirror_grave", "bramble_cellar", "widow_lantern", "ember_writ", "ninefold_blades", "borrowed_hour", "magpies_due", "wax_seal", "long_winter", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
+TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
 // The main map
 ArenaDef knellwater() {
   ArenaDef a;

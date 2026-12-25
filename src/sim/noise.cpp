@@ -34,7 +34,7 @@ void World::Ops::listen() {
       case EventKind::EffectFired: {
         EffectKind kind = EffectKind::Aid;
         const AbilityDef& a = w.def(e.def >= 0 ? e.def : f.def).ability(std::max(0, e.slot), e.pick);
-        for (const Effect& x : a.list(f.castRaged)) if (x.fx == e.fx && x.kind != EffectKind::Dash) { kind = x.kind; break; }
+        for (const Effect& x : a.list(f.castRaged, f.castLast)) if (x.fx == e.fx && x.kind != EffectKind::Dash) { kind = x.kind; break; }
         const bool here = glm::distance(e.pos, f.pos) < 1.5f;
         if (kind == EffectKind::Projectile) noise(f, f.pos, kFar, 1.f, true);           // a gun, a thrown knife: loud enough for the whole arena
         else if (kind == EffectKind::AreaBurst) noise(f, e.pos, kFar, 1.2f, here);
@@ -49,8 +49,8 @@ void World::Ops::listen() {
       case EventKind::RageFull: case EventKind::Death: noise(f, e.pos, kFar, 1.3f, true); break;
       case EventKind::Became: case EventKind::Summoned: case EventKind::ShieldBroke: noise(f, e.pos, 14, .8f, true); break;
       case EventKind::Aided: case EventKind::Purged: noise(f, e.pos, 9, .5f, true); break;
-      case EventKind::WallHit: case EventKind::Landed: case EventKind::EchoStart: case EventKind::Struck: case EventKind::Reflected: noise(f, e.pos, 14, .5f, false); break;
-      case EventKind::Placed: case EventKind::Sprung: noise(f, e.pos, 12, .7f, false); break;
+      case EventKind::WallHit: case EventKind::Landed: case EventKind::EchoStart: case EventKind::Struck: case EventKind::Reflected: case EventKind::Bounced: case EventKind::Stepped: noise(f, e.pos, 14, .5f, false); break;
+      case EventKind::Placed: case EventKind::Sprung: case EventKind::Ordered: noise(f, e.pos, 12, .7f, false); break;
       case EventKind::Gone: if (e.amount == 2) noise(f, e.pos, 14, .8f, false); break;
       case EventKind::Detonated: noise(f, e.pos, kFar, 1.3f, false); break;
       default: break;
