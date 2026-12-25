@@ -41,17 +41,23 @@ void Game::newMatch() {
   if (log_) std::printf("%.2f match %s against %s (%s)\n", double(steps_) * World::kStep, content_.defs[size_t(character_)].name.c_str(),
                         content_.defs[size_t(opponent_)].name.c_str(), versusBot_ ? "bot" : "dummy");
 }
-void Game::setCharacter(int index) {
-  if (index < 0 || index >= int(content_.defs.size()) || index == character_) return;
-  character_ = index;
-  const int count = int(content_.defs.size());         // the first two fight each other, the others the next in line
-  opponent_ = index < 2 ? (index + 1) % std::min(2, count) : index + 1 < count ? index + 1 : std::min(2, count - 1);
+void Game::choose(int character, int opponent) {
+  if (!patient_ && !(content_.ready(character) && content_.ready(opponent))) {
+    nextCharacter_ = character; nextOpponent_ = opponent;
+    content_.begin({character, opponent});
+    return;
+  }
+  nextCharacter_ = nextOpponent_ = -1;
+  character_ = character; opponent_ = opponent;
   newMatch();
 }
+void Game::setCharacter(int index) {
+  if (index < 0 || index >= int(content_.defs.size()) || index == character_ || nextCharacter_ >= 0) return;
+  const int count = int(content_.defs.size());         // the first two fight each other, the others the next in line
+  choose(index, index < 2 ? (index + 1) % std::min(2, count) : index + 1 < count ? index + 1 : std::min(2, count - 1));
+}
 void Game::setOpponent(int index) {
-  if (index < 0 || index >= int(content_.defs.size()) || index == opponent_) return;
-  opponent_ = index;
-  newMatch();
+  if (index >= 0 && index < int(content_.defs.size()) && index != opponent_ && nextCharacter_ < 0) choose(character_, index);
 }
 void Game::setVersusBot(bool on) { if (on != versusBot_) { versusBot_ = on; newMatch(); } }
 
@@ -78,8 +84,17 @@ void Game::useKit(const InputLayer& in) {
   FighterView& v = views_[kPlayer];
   const Fighter& f = world_->fighters()[kPlayer];
   if (const int n = int(k->actions.size()); n > 0) {
-    const int turn = int(in.keyPressed(GLFW_KEY_X)) - int(in.keyPressed(GLFW_KEY_Z)) - int(std::lround(in.wheelSteps()));
-    action_ = ((action_ + turn) % n + n) % n;
+    const auto group = [&](int i) -> const std::string& { return k->actions[size_t(i)].group; };
+    int turn = int(in.keyPressed(GLFW_KEY_X)) - int(in.keyPressed(GLFW_KEY_Z)) - int(std::lround(in.wheelSteps()));
+    for (; turn != 0; turn += turn > 0 ? -1 : 1) {
+      const std::string& mine = group(action_);
+      do action_ = (action_ + (turn > 0 ? 1 : n - 1)) % n; while (group(action_) != mine);
+    }
+    if (in.keyPressed(GLFW_KEY_C)) {                // the first action of the next group
+      const std::string& mine = group(action_);
+      for (int i = 1; i < n && group(action_) == mine; ++i) if (group((action_ + i) % n) != mine) action_ = (action_ + i) % n;
+      while (action_ > 0 && group(action_ - 1) == group(action_)) --action_;
+    }
   }
   if (f.act == Act::Dead || f.castSlot >= 0) return;
   if (in.keyPressed(GLFW_KEY_F) && k->weapons.size() > 1)
@@ -315,6 +330,13 @@ void Game::perform(size_t index, const Actor::Cue& c) {
     }
     case Actor::Cue::Glow: if (v.seen > .5f) effects_.aura(v.pos, c.move->glow); break;
     case Actor::Cue::Prompt: props_.prompt(k, c.move->prompts[size_t(c.index)], f.id); break;
+    case Actor::Cue::Grab: {
+      const ModelId found = props_.grab(v.pos + dir * .5f, 1.8f);
+      if (found < 0) break;
+      effects_.aura(v.pos, {1.4f, 1.1f, .6f});
+      for (size_t i = 0; i < k.weapons.size(); ++i) if (k.weapons[i].model == found) world_->setWeapon(f.id, int(i));
+      break;
+    }
     case Actor::Cue::Hear:
       if (index != size_t(kPlayer)) break;
       hears_ = hears_ > 0 ? 0 : c.move->hears;
@@ -336,6 +358,11 @@ void Game::perform(size_t index, const Actor::Cue& c) {
 }
 
 void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
+  if (nextCharacter_ >= 0 && content_.proceed(std::max(.006f, dt * .5f))) {     // the files are in; what little is left happens at once
+    for (int i : {nextCharacter_, nextOpponent_}) if (std::string problem; !content_.prepare(i, problem)) logLine(problem);
+    if (content_.ready(nextCharacter_) && content_.ready(nextOpponent_)) choose(nextCharacter_, nextOpponent_);
+    nextCharacter_ = nextOpponent_ = -1;
+  }
   time_ += dt;
   alpha_ = alpha;
   hurt_ = std::max(0.f, hurt_ - dt * 2.4f);
@@ -589,11 +616,12 @@ void Game::build(FrameScene& scene, glm::vec2 screen, const TextMeasure& measure
   }
   KitView kitView;
   kitView.characters = int(content_.defs.size());
+  if (nextCharacter_ >= 0) kitView.loading = content_.defs[size_t(nextCharacter_)].name;
   if (const Kit* k = kit(kPlayer)) {
     const int weapon = fighters[kPlayer].weapon;
     kitView.weapons = int(k->weapons.size());
     if (size_t(weapon) < k->weapons.size()) kitView.weapon = k->weapons[size_t(weapon)].name;
-    if (size_t(action_) < k->actions.size()) kitView.action = k->actions[size_t(action_)].name;
+    if (size_t(action_) < k->actions.size()) kitView.action = k->actions[size_t(action_)].name, kitView.group = k->actions[size_t(action_)].group;
   }
   hud_.draw(scene, camera_, screen, measure, *world_, kPlayer, versusBot_, kitView);
 }

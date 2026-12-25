@@ -1,5 +1,6 @@
 #include "content.h"
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -237,6 +238,31 @@ bool Content::prepare(int index, std::string& error) {
   for (const Move& m : kits[size_t(index)]->actions)          // who it turns into has to be ready before it happens
     if (const int form = find(m.becomes); form >= 0 && !prepare(form, problem)) logLine(problem);
   return true;
+}
+
+void Content::begin(const std::vector<int>& characters) {
+  waiting.clear();
+  for (int c : characters) if (!ready(c)) {
+    // A character with a folder of its own keeps everything it needs in there.
+    const fs::path file(defs[size_t(c)].model), folder = file.parent_path();
+    std::error_code ec;
+    if (folder.empty() || folder == fs::path("models")) { waiting.push_back(defs[size_t(c)].model); continue; }
+    for (fs::directory_iterator it(fs::path(assetDir) / folder, ec), end; !ec && it != end; it.increment(ec))
+      if (it->path().extension() == ".glb") waiting.push_back((folder / it->path().filename()).generic_string());
+  }
+  std::sort(waiting.begin(), waiting.end());
+  waiting.erase(std::unique(waiting.begin(), waiting.end()), waiting.end());
+  renderer->fetch(waiting);
+}
+bool Content::proceed(float seconds) {
+  if (renderer->fetching()) return false;
+  const auto start = std::chrono::steady_clock::now();
+  while (!waiting.empty() && std::chrono::steady_clock::now() - start < std::chrono::duration<float>(seconds)) {
+    std::string ignored;                        // prepare() reports it, if the file turns out to matter
+    renderer->loadModel(waiting.back(), ignored);
+    waiting.pop_back();
+  }
+  return waiting.empty();
 }
 
 bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, std::string& error) {

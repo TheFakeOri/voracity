@@ -10,6 +10,7 @@ public:
   void clear() { props_.clear(); lobs_.clear(); clouds_.clear(); }
   void spawn(const Kit&, int kind, int owner, glm::vec2 pos, float yaw);
   void lob(const Kit&, const Lob&, int owner, glm::vec3 from, glm::vec3 to);
+  ModelId grab(glm::vec2 from, float reach);                   // takes the nearest loot away and says what it was; -1 = nothing near
   void prompt(const Kit&, const Prompt&, int owner);
   void update(float dt, const World&, Effects&);
   void emit(FrameScene&, const World&, int viewer, bool seeAll, bool quiet = false) const;   // quiet: only what stands still

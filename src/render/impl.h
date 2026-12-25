@@ -1,5 +1,8 @@
 #pragma once
+#include <future>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <unordered_map>
 #include "gpu.h"
 #include "renderer.h"
@@ -66,6 +69,9 @@ struct Renderer::Impl {
   VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};
   Frame frames[kFrames]; Targets rt; Image shadowMap, brdfLut, font, white, flatNormal; Environment3d env;
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
+  struct Fetched { std::unique_ptr<GpuModel> model; std::string error; };   // model null: could not be read
+  std::mutex fetchedLock; std::map<std::string, Fetched> fetched;           // filled by the job
+  std::future<void> fetchJob;                                               // declared after what it writes to, so it ends first
 
   // Per-frame CPU data. Vectors keep their capacity between frames.
   FrameData fd{}; PoseScratch pose; mutable PoseScratch query; std::vector<DrawItem> solidItems, blendItems, shadowItems;

@@ -123,6 +123,7 @@ void Hud::kitPanel(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, 
   std::vector<std::pair<std::string, std::string>> rows;
   if (!kit.weapon.empty()) rows.push_back({kit.weapons > 1 ? "F" : "", kit.weapon});
   if (!kit.action.empty()) { rows.push_back({"E", kit.action}); rows.push_back({"Wheel or Z / X", "Next"}); }
+  if (!kit.group.empty()) rows.push_back({"C", kit.group});
   if (rows.empty()) return;
   const float k = uiScale(screen), size = 16 * k, line = 25 * k, pad = 14 * k;
   float left = 0, right = 0;
@@ -171,6 +172,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     label(s, {cx, 16 * k}, 22 * k, kText, "Training", 1);
     label(s, {cx, 44 * k}, 15 * k, kDim, "Press Tab to fight the bot", 1);
   }
+  if (!kit.loading.empty()) label(s, {cx, 74 * k}, 20 * k, faded(kText, .65f + .35f * std::sin(s.time * 5)), "Loading " + kit.loading, 1);
   // Countdown and banners
   if (world.phase() == Phase::Countdown) {
     const float left = std::max(0.f, World::kCountdown - world.phaseTime()), unit = World::kCountdown / 3;

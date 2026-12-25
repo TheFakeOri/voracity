@@ -118,6 +118,7 @@ int run(const Options& options) {
     if (content.find(*id) < 0) { showError("There is no character called " + *id + "."); return 2; }
     (game.*set)(content.find(*id));
   }
+  if (!scripted) game.loadInBackground();
   if (options.zoom != 1) game.setZoom(options.zoom);
   PauseMenu menu;
   const TextMeasure measure = [&](const std::string& t, float size) { return renderer.textSize(t, size); };

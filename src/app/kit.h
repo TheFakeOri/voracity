@@ -24,8 +24,8 @@ struct PropStep {                      // what a thing in the world does, one st
   bool last = false;                   // it goes after this one; the steps behind it need a prompt
 };
 struct Loot { int prop = -1; float at = 0; };
-struct PropKind { std::string name; ModelId model = -1; float scale = 1, yaw = 0, lift = 0, spin = 0, radius = .5f; bool follow = false; std::vector<PropStep> steps; std::vector<Loot> loot;
-  glm::vec3 glow{0}; int limit = 12; }; // follow: stays with its owner; limit: how many of this kind one fighter keeps in the world
+struct PropKind { std::string name; ModelId model = -1, under = -1; float scale = 1, yaw = 0, lift = 0, spin = 0, radius = .5f; bool follow = false; std::vector<PropStep> steps; std::vector<Loot> loot;
+  glm::vec3 glow{0}; int limit = 12; }; // under: a second model on the ground below it; follow: stays with its owner; limit: how many of this kind one fighter keeps in the world
 
 struct HeldThing { ModelId model = -1; int node = -1; ClipRef clip; glm::mat4 offset{1}; float from = 0, until = 1e9f; };
 struct Spawn { int prop = -1; float at = 0, ahead = 1.5f, side = 0, grid = 0, yaw = 0; bool inHand = false, atAim = false; };
@@ -33,7 +33,7 @@ struct Prompt { int prop = -1; size_t step = 0; float at = 0; };   // sends the 
 struct Lob { ModelId model = -1; int node = -1; float at = 0, flight = .45f; int prop = -1; bool smoke = false; };   // thrown in an arc; prop appears where it lands
 // Something a fighter does with its body. Times are seconds into its clips, which play one after the other.
 struct Move {
-  std::string id, name;
+  std::string id, name, group;         // group: actions the player leafs through together
   std::vector<ClipRef> clips; float length = 0;
   std::vector<ClipRef> either;         // takes turns with clips.front() from one use to the next
   bool upper = false;                  // legs keep running underneath
@@ -44,6 +44,7 @@ struct Move {
   std::vector<int> shown; float shownFrom = 0;                  // meshes that are hidden otherwise
   ModelId shot = -1; float shotScale = 1, shotSpin = 0;         // replaces the glowing ball of a projectile
   glm::vec3 glow{0}; float glowAt = -1;
+  float grabsAt = -1;                                           // takes the nearest loot; a weapon ends up in the hand
   float hears = 0, hearsAt = 0;                                 // sees by ear for this many seconds, or until it does this again
   std::string becomes; float becomesAt = 0;                     // turns into this character
   float drop = 0;                                               // starts this many metres up

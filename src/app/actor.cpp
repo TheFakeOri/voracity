@@ -112,6 +112,7 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
     for (size_t i = 0; i < m.lobs.size(); ++i) cue(m.lobs[i].at, Cue::ThrowLob, int(i));
     if (m.glowAt >= 0) cue(m.glowAt, Cue::Glow, 0);
     for (size_t i = 0; i < m.prompts.size(); ++i) cue(m.prompts[i].at, Cue::Prompt, int(i));
+    if (m.grabsAt >= 0) cue(m.grabsAt, Cue::Grab, 0);
     if (m.hears > 0) cue(m.hearsAt, Cue::Hear, 0);
     if (!m.becomes.empty()) cue(m.becomesAt, Cue::Become, 0);
     if (nextWeapon_ >= 0) cue(m.strike, Cue::SwapWeapon, nextWeapon_);

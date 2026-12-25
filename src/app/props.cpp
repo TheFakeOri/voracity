@@ -31,6 +31,14 @@ void Props::spawn(const Kit& kit, int kind, int owner, glm::vec2 pos, float yaw)
 }
 void Props::lob(const Kit& kit, const Lob& l, int owner, glm::vec3 from, glm::vec3 to) { lobs_.push_back({&kit, l, owner, from, to}); }
 
+ModelId Props::grab(glm::vec2 from, float reach) {
+  Prop* best = nullptr;
+  const auto away = [&](const Prop& p) { return glm::distance(from, glm::vec2(p.pos.x, p.pos.z)); };
+  for (Prop& p : props_) if (p.def().spin != 0 && p.gone < 0 && away(p) < reach && (!best || away(p) < away(*best))) best = &p;
+  if (!best) return -1;
+  best->gone = 0;
+  return best->def().model;
+}
 void Props::prompt(const Kit& kit, const Prompt& ask, int owner) {
   for (Prop& p : props_)
     if (p.kit == &kit && p.kind == ask.prop && p.owner == owner && p.gone < 0 && ask.step < p.def().steps.size() && p.step != ask.step) { p.step = ask.step; p.time = 0; }
@@ -122,6 +130,10 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
       scene.decals.push_back({DecalShape::Ring, {p.pos.x, p.pos.z}, 0, {s->area, .05f}, glm::vec4(s->light, .8f * k), 1});
       scene.lights.push_back({p.pos + glm::vec3(0, .9f, 0), s->area * 1.3f, s->light * k});
     }
+    scene.instances.push_back(i);
+    if (def.under < 0) continue;
+    i.model = def.under; i.clipA = i.clipB = -1; i.castShadow = false;
+    i.transform = glm::rotate(glm::translate(glm::mat4(1), p.pos + glm::vec3(0, .02f, 0)), -.35f * def.spin * p.age, glm::vec3(0, 1, 0));
     scene.instances.push_back(i);
   }
   if (quiet) return;

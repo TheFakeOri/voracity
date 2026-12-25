@@ -67,6 +67,8 @@ public:
   Renderer(); ~Renderer();
   bool init(const RendererConfig&, std::string& error);   // error is a sentence the player can act on
   ModelId loadModel(const std::string& relPath, std::string& error); // relative to assetDir; repeated loads are shared
+  void fetch(std::vector<std::string> relPaths);  // reads models in the background, so that loadModel only has to hand them to the graphics card
+  bool fetching() const;                          // still at it
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
   const ModelInfo& info(ModelId) const;
   int node(ModelId, const std::string& name) const;       // -1 when the model has no node of that name

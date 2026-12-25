@@ -22,6 +22,11 @@ struct Content {
   std::vector<std::unique_ptr<Kit>> kits; // parallel to defs; null for characters that only play whole-body clips
   int find(const std::string& id) const { for (size_t i = 0; i < defs.size(); ++i) if (defs[i].id == id) return int(i); return -1; }
   bool prepare(int index, std::string& error);  // loads the models of a character, once
+  bool ready(int index) const { return looks[size_t(index)].model >= 0; }
+  // The same without stopping the game: begin() starts reading in the background, proceed() works for about that long per frame until it returns true.
+  void begin(const std::vector<int>& characters);
+  bool proceed(float seconds);
+  std::vector<std::string> waiting;             // model files that proceed() still has to load
   ArenaDef arena;
   std::vector<Instance> scenery;
   std::vector<Decal> scenery2d;         // walls drawn on the ground when no geometry could be loaded

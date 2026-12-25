@@ -18,6 +18,7 @@ public:
   void newMatch();
   void setCharacter(int index);          // ignored when there is no such character
   void setOpponent(int index);
+  void loadInBackground() { patient_ = false; }                 // keep playing while the models of a new choice load
   void setVersusBot(bool);
   bool versusBot() const { return versusBot_; }
 
@@ -51,6 +52,7 @@ private:
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
   const Move* moveOf(size_t index, int slot) const;   // null without a kit
+  void choose(int character, int opponent);
   void handle(const Event&);
   bool inView(glm::vec2 pos) const;           // for the player
   void animate(size_t index, float dt);
@@ -84,7 +86,8 @@ private:
   Input input_;
   float latched_[SlotCount]{};                // seconds a press still counts as held, so a tap during a swing is not lost
   int character_ = 0, opponent_ = 1, action_ = 0;
-  bool versusBot_, log_;
+  int nextCharacter_ = -1, nextOpponent_ = -1;                  // chosen, but still loading
+  bool versusBot_, log_, patient_ = true;
   uint32_t seed_;
   int matches_ = 0;
   uint64_t steps_ = 0;

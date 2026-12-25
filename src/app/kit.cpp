@@ -88,8 +88,8 @@ private:
     kit_.stances.push_back(s);
   }
   void readProp(const Node& n, PropKind& p) {
-    n.object().known({"model", "scale", "yaw", "lift", "spin", "radius", "steps", "loot", "glow", "limit", "follow"});
-    p.model = model(n, "model");
+    n.object().known({"model", "scale", "yaw", "lift", "spin", "radius", "steps", "loot", "glow", "limit", "follow", "under"});
+    p.model = model(n, "model"); p.under = model(n, "under");
     n.get("scale", p.scale, .001f, 100); n.get("yaw", p.yaw, -360, 360, kDeg); n.get("lift", p.lift, -5, 20); n.get("spin", p.spin, -20, 20); n.get("radius", p.radius, 0, 10);
     n.get("follow", p.follow);
     if (n.has("glow")) p.glow = n.at("glow").vec3(0, 100);
@@ -139,9 +139,9 @@ private:
     if (t.model >= 0 && t.node >= 0) to.push_back(t);
   }
   Move move(const Node& n) {
-    n.object().known({"name", "clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "lob", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "becomes", "becomesAt", "drop", "hop", "hopFrom", "hopTo", "prompt", "hears", "hearsAt"});
+    n.object().known({"name", "group", "grabsAt", "clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "lob", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "becomes", "becomesAt", "drop", "hop", "hopFrom", "hopTo", "prompt", "hears", "hearsAt"});
     Move m;
-    n.get("name", m.name);
+    n.get("name", m.name); n.get("group", m.group); n.get("grabsAt", m.grabsAt, 0, 60);
     if (ClipRef c = clip(n, "clip")) m.clips.push_back(c);
     jsonio::each(n, "clips", [&](const Node& c) { if (ClipRef r = clipOf(body_, c.string())) m.clips.push_back(r); });
     jsonio::each(n, "either", [&](const Node& c) { if (ClipRef r = clipOf(body_, c.string())) m.either.push_back(r); });

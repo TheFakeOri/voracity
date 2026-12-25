@@ -10,7 +10,7 @@ using TextMeasure = std::function<glm::vec2(const std::string&, float)>;
 float uiScale(glm::vec2 screen);
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
 
-struct KitView { std::string weapon, action; int weapons = 0, characters = 2; };   // what the kit keys do right now; empty = no such key
+struct KitView { std::string weapon, action, group, loading; int weapons = 0, characters = 2; };   // what the kit keys do right now; empty = no such key
 class Hud {
 public:
   void reset();
