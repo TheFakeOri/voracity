@@ -76,6 +76,8 @@ bool Renderer::Impl::init(const RendererConfig& c, std::string& error) {
   if (!createPipelines()) { error = "Your graphics driver could not prepare the game's shaders. Update it from your GPU maker's site."; return false; }
   constexpr VkImageUsageFlags dsUsage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
   if (!gpu.createImage({kDepth, shadowSize, shadowSize, 1, 1, VK_SAMPLE_COUNT_1_BIT, dsUsage}, shadowMap)) return false;
+  const uint32_t glassSize = std::min(shadowSize, 2048u);
+  if (!gpu.createImage({kHdr, glassSize, glassSize, 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT}, glassMap)) return false;
   const uint8_t w[4] = {255, 255, 255, 255}, n[4] = {128, 128, 255, 255};
   if (!uploadImage(w, 1, 1, VK_FORMAT_R8G8B8A8_UNORM, 4, false, white) || !uploadImage(n, 1, 1, VK_FORMAT_R8G8B8A8_UNORM, 4, false, flatNormal)) return false;
   if (!createFont() || !createBrdf() || !defaultEnvironment()) return false;
@@ -116,7 +118,10 @@ void Renderer::Impl::destroy() {
       vkDestroySemaphore(gpu.device, f.acquired, nullptr);
       for (Buffer* b : {&f.uniform, &f.instances, &f.joints, &f.particles, &f.decals, &f.trails, &f.ui}) gpu.destroyBuffer(*b);
     }
-    for (Image* im : {&shadowMap, &brdfLut, &font, &icons, &white, &flatNormal, &env.cube}) gpu.destroyImage(*im);
+    for (auto& s : shared) gpu.destroyImage(s.second);
+    shared.clear();
+    forgetShared();
+    for (Image* im : {&shadowMap, &glassMap, &brdfLut, &font, &icons, &white, &flatNormal, &cover, &moss, &mossNormal, &ripple, &env.cube}) gpu.destroyImage(*im);
     for (VkSampler s : {linearClamp, linearRepeat, nearest, shadowSampler}) vkDestroySampler(gpu.device, s, nullptr);
     destroyPipelines();
   }
@@ -124,10 +129,10 @@ void Renderer::Impl::destroy() {
 }
 
 void Renderer::Impl::destroyTargets() {
-  for (Image* im : {&rt.ms, &rt.depthMs, &rt.hdr, &rt.depth, &rt.aoRaw, &rt.ao, &rt.ldr}) gpu.destroyImage(*im);
+  for (Image* im : {&rt.ms, &rt.depthMs, &rt.hdr, &rt.depth, &rt.aoRaw, &rt.ao, &rt.air, &rt.ldr}) gpu.destroyImage(*im);
   for (Image& im : rt.bloom) gpu.destroyImage(im);
   const auto drop = [&](VkDescriptorSet s) { if (s) vkFreeDescriptorSets(gpu.device, gpu.descriptors, 1, &s); };
-  for (VkDescriptorSet s : {rt.resolveSet, rt.depthSet, rt.aoSet, rt.compositeSet, rt.presentSet}) drop(s);
+  for (VkDescriptorSet s : {rt.resolveSet, rt.depthSet, rt.aoSet, rt.airSet, rt.compositeSet, rt.presentSet}) drop(s);
   for (VkDescriptorSet s : rt.downSets) drop(s);
   for (VkDescriptorSet s : rt.upSets) drop(s);
   rt = {};
@@ -141,7 +146,7 @@ bool Renderer::Impl::createTargets(uint32_t w, uint32_t h) {
   constexpr auto one = VK_SAMPLE_COUNT_1_BIT;
   const uint32_t hw = std::max(1u, (w + 1) / 2), hh = std::max(1u, (h + 1) / 2);
   bool ok = gpu.createImage({kHdr, w, h, 1, 1, one, color}, rt.hdr) && gpu.createImage({kDepth, w, h, 1, 1, one, depth}, rt.depth)
-    && gpu.createImage({kAo, hw, hh, 1, 1, one, color}, rt.aoRaw) && gpu.createImage({kAo, w, h, 1, 1, one, color}, rt.ao)
+    && gpu.createImage({kHdr, hw, hh, 1, 1, one, color}, rt.air) && gpu.createImage({kAo, hw, hh, 1, 1, one, color}, rt.aoRaw) && gpu.createImage({kAo, w, h, 1, 1, one, color}, rt.ao)
     && gpu.createImage({kLdr, w, h, 1, 1, one, color | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}, rt.ldr);
   if (samples != one) ok = ok && gpu.createImage({kHdr, w, h, 1, 1, samples, color}, rt.ms) && gpu.createImage({kDepth, w, h, 1, 1, samples, depth}, rt.depthMs);
   uint32_t bw = hw, bh = hh;
@@ -162,6 +167,7 @@ bool Renderer::Impl::createTargets(uint32_t w, uint32_t h) {
   };
   if (samples != one) { set(rt.resolveSet, {{rt.ms.view, nearest}}); set(rt.depthSet, {{rt.depthMs.view, nearest}}, kDepthReadLayout); }
   set(rt.aoSet, {{rt.aoRaw.view, nearest}});
+  set(rt.airSet, {{rt.air.view, nearest}});
   if (ok) set(rt.compositeSet, {{rt.hdr.view, linearClamp}, {rt.bloom[0].view, linearClamp}});
   set(rt.presentSet, {{rt.ldr.view, linearClamp}});
   rt.downSets.resize(rt.bloom.size());
@@ -207,6 +213,7 @@ void Renderer::Impl::writeFrameSet(Frame& f) {
     w[at] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, f.set, at, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &ii[at], nullptr, nullptr};
   };
   constexpr auto S = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+  const VkSampler wrap = gpu.sampler({});
   buf(BUniform, f.uniform, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
   bi[BUniform].range = sizeof(FrameData);
   buf(BInstances, f.instances, S); buf(BJoints, f.joints, S); buf(BParticles, f.particles, S); buf(BDecals, f.decals, S); buf(BTrails, f.trails, S); buf(BUi, f.ui, S);
@@ -217,10 +224,15 @@ void Renderer::Impl::writeFrameSet(Frame& f) {
   img(BDepth, nearest, rt.depth.view, kDepthReadLayout);
   img(BFont, linearClamp, font.view, kReadLayout);
   img(BIcons, linearClamp, icons.view ? icons.view : white.view, kReadLayout);
+  img(BCover, linearClamp, cover.view ? cover.view : white.view, kReadLayout);
+  img(BMoss, wrap, moss.view ? moss.view : white.view, kReadLayout);
+  img(BMossNormal, wrap, mossNormal.view ? mossNormal.view : flatNormal.view, kReadLayout);
+  img(BRipple, wrap, ripple.view ? ripple.view : flatNormal.view, kReadLayout);
+  img(BGlass, nearest, glassMap.view, kReadLayout);
   vkUpdateDescriptorSets(gpu.device, BCount, w, 0, nullptr);
 }
 
-// pass: 0 shadow, 1 depth, 2 colour. only: -1 everything, 0 static, 1 characters.
+// pass: 0 shadow, 1 depth, 2 colour, 3 glass seen from the sun. only: -1 everything, 0 static, 1 characters.
 void Renderer::Impl::drawMeshes(VkCommandBuffer cmd, const std::vector<Batch>& batches, int pass, int only) {
   VkPipeline boundPipe = VK_NULL_HANDLE;
   VkDescriptorSet boundSet = VK_NULL_HANDLE;
@@ -230,7 +242,7 @@ void Renderer::Impl::drawMeshes(VkCommandBuffer cmd, const std::vector<Batch>& b
   for (const Batch& b : batches) {
     if (only >= 0 && int(b.dynamic) != only) continue;
     if (blended && pass == 1 && !b.core) continue;
-    const auto& set = pass == 0 ? (b.masked ? pipes.shadowMasked : pipes.shadow) : pass == 1 ? (b.masked ? pipes.depthMasked : pipes.depth) : blended ? pipes.blend : b.masked ? pipes.equal : pipes.solid;
+    const auto& set = pass == 3 ? pipes.glass : pass == 0 ? (b.masked ? pipes.shadowMasked : pipes.shadow) : pass == 1 ? (b.masked ? pipes.depthMasked : pipes.depth) : blended ? pipes.blend : b.masked ? pipes.equal : pipes.solid;
     const VkPipeline pipe = set[b.skinned];
     if (pipe != boundPipe) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, boundPipe = pipe);
     if (int(b.twoSided) != cull) { cull = b.twoSided; vkCmdSetCullMode(cmd, cull ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT); }
@@ -243,7 +255,7 @@ void Renderer::Impl::drawMeshes(VkCommandBuffer cmd, const std::vector<Batch>& b
       vkCmdBindIndexBuffer(cmd, b.model->indices.buffer, 0, VK_INDEX_TYPE_UINT32);
     }
     const Primitive& p = b.model->data.prims[b.prim];
-    if (pass == 2 || b.masked) {
+    if (pass >= 2 || b.masked) {
       const VkDescriptorSet s = b.model->sets[size_t(p.material)];
       if (s != boundSet) vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, meshLayout, 1, 1, &(boundSet = s), 0, nullptr);
     }
@@ -279,6 +291,13 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   drawMeshes(cmd, shadowBatches, 0, -1);
   vkCmdEndRendering(cmd);
   toDepthRead(shadowMap);
+  toColor(glassMap);
+  auto ga = attach(glassMap.view, kColorLayout, clear, store);
+  ga.clearValue.color = {{1, 1, 1, 0}};
+  beginPass(cmd, glassMap.extent, &ga, nullptr);
+  drawMeshes(cmd, glassBatches, 3, -1);
+  vkCmdEndRendering(cmd);
+  toRead(glassMap);
 
   // Depth first: the colour pass then shades every pixel once, and occlusion, decals and particles can read it.
   const Image& depthTarget = msaa ? rt.depthMs : rt.depth;
@@ -315,6 +334,17 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   vkCmdEndRendering(cmd);
   toRead(rt.ao);
 
+  // What the sun and the lamps do to the air.
+  const bool air = fd.air.x > 0 || fd.air.y > 0;
+  if (air) {
+    toColor(rt.air);
+    ca = attach(rt.air.view, kColorLayout, fresh, store);
+    beginPass(cmd, rt.air.extent, &ca, nullptr);
+    full(pipes.air, VK_NULL_HANDLE);
+    vkCmdEndRendering(cmd);
+    toRead(rt.air);
+  }
+
   // Lit scene. Decals go between the arena and the characters, so characters always stand on top of them.
   const Image& scene = msaa ? rt.ms : rt.hdr;
   toColor(scene);
@@ -340,6 +370,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
     ca = attach(rt.hdr.view, kColorLayout, load, store);
     beginPass(cmd, rt.size, &ca, nullptr);
   }
+  if (air) full(pipes.airBlend, rt.airSet);
   if (!trailVerts.empty()) { vkCmdBindPipeline(cmd, G, pipes.trail); vkCmdDraw(cmd, uint32_t(trailVerts.size()), 1, 0, 0); }
   if (!particles.empty()) { vkCmdBindPipeline(cmd, G, pipes.particle); vkCmdDraw(cmd, 4, uint32_t(particles.size()), 0, 0); }
   vkCmdEndRendering(cmd);
@@ -532,6 +563,10 @@ void Renderer::fetch(std::vector<std::string> rels) {
   } catch (const std::exception&) {}
 }
 bool Renderer::fetching() const { return p->fetchJob.valid() && p->fetchJob.wait_for(std::chrono::seconds(0)) != std::future_status::ready; }
+bool Renderer::loadCover(const std::string& rel, std::string& error) {
+  if (!p->ready) { error = "The graphics system isn't running."; return false; }
+  try { return p->loadCover(rel, error); } catch (const std::exception&) { error = "The picture " + rel + " could not be loaded because memory ran out."; return false; }
+}
 bool Renderer::loadEnvironment(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
   try {

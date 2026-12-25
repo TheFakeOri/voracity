@@ -129,7 +129,7 @@ def garden():
 
 def cloister():
     """North-east: a walk of small arches around a pool."""
-    wall(18.5, -13.5, 3.6, 2.6, low=True, height=.1)
+    wall(18.5, -13.5, 3.6, 2.6, low=True, height=.15)
     segs = [(14.2, -9.3, 1.9, .3, 0), (22.8, -9.3, 1.9, .3, 0), (14.2, -17.7, 1.9, .3, 0), (22.8, -17.7, 1.9, .3, 0), (25.4, -13.5, .3, 2.2, 90), (11.6, -13.5, .3, 2.2, 90)]
     for i, (x, z, hx, hz, yaw) in enumerate(segs):
         wall(x, z, hx, hz, height=1.0)
@@ -160,7 +160,7 @@ def quay():
 
 def between():
     """Canals, the great tree and the fallen tower."""
-    wall(5, -18.67, 1.3, 2.33, low=True, height=.1); wall(5, -12.33, 1.3, 1.33, low=True, height=.1)
+    wall(5, -18.67, 1.3, 2.33, low=True, height=.15); wall(5, -12.33, 1.3, 1.33, low=True, height=.15)
     for z in (-16.5, -13.5): wall(5, z, 1.72, .18, low=True, height=.6)
     for s, seed in ((1, 181), (-1, 182)):
         put((kit.bridge, seed, 2.6, 2.7), 5 * s, -15 * s)
@@ -262,7 +262,7 @@ def lay(W):
     taken = [disc, water]
     broken = field(11, 1.1); low = field(12, 3.5)
 
-    def pave(area, stones, missing=.60, crack=.12, y=0.0, own=True, **k):
+    def pave(area, stones, missing=.60, crack=.12, y=0.0, own=True, sunk=1.0, **k):
         area = area.intersection(inner)
         for t in taken[(0 if own else 1):]: area = area.difference(t)
         prepare(area)
@@ -274,7 +274,7 @@ def lay(W):
                 if w + .13 * n > missing: continue
                 sink = -.020 * smooth(.25, .6, w) - .006 * float(low(x, z)[0] > 1.2)
                 for r in (cracked(q, g) if g.random() < crack + .3 * (w > .35) and q.area > .16 else [q]):
-                    slab(c.at(x, z), r, g, y + sink + (g.normal(0, .004) if r is not q else 0), tilt=.35 + 1.2 * w, **k)
+                    slab(c.at(x, z), r, g, y + sunk * sink + (g.normal(0, .004) if r is not q else 0), tilt=.35 + 1.2 * w, **k)
 
     # the round of the bell: dark stones, pale border, a compass of worn inlay
     for i, (r, w, n, t) in enumerate(((5.62, .95, 34, 1.0), (6.57, .28, 60, .72), (6.85, 1.05, 38, 1.08), (7.90, .80, 52, .92))):
@@ -300,11 +300,11 @@ def lay(W):
     taken.append(pool)
     pave(walk, courses(walk, (.55, .75), (.6, 1.15), g), .64, .14, tint=1.0)
     deck = [rect(-24.4, 16.45, -12.6, 17.15), rect(-24.4, 9.85, -12.6, 10.5)]
-    pave(dock, voronoi(dock, .40, g, .16), .66, 0, tint=.88, bevel=.045, worn=.004, spread=.13)
-    pave(yard.intersection(PATHS), voronoi(yard, .62, g, .24), 1.2, .10, y=.004, joint=.045, tint=.95)
+    pave(dock, voronoi(dock, .40, g, .16), .66, 0, tint=.88, bevel=.045, worn=.004, joint=.010, spread=.15)
+    pave(yard.intersection(PATHS), voronoi(yard, .62, g, .24), 1.2, .10, y=.034, sunk=.3, joint=.030, tint=1.0)
     taken += [church, walk, dock, yard]
     rest = ISLAND
-    pave(rest, voronoi(rest, .86, g, .26), .60, .16, joint=.02)
+    pave(rest, courses(rest, (.52, .98), (.60, 1.55), g, -9), .60, .22, joint=.010, spread=.12)
     # earth
     solid = WATER.union(Point(0, 0).buffer(5.0, 32)); prepare(solid)
     bump, fine = field(21, 1.6), field(22, .5)
@@ -312,7 +312,7 @@ def lay(W):
 
     def height(x, z):
         w = W(x, z)
-        y = -.060 + .052 * smooth(.42, .70, w) + .010 * bump(x, z) + .006 * fine(x, z)
+        y = -.036 + .030 * smooth(.40, .66, w) + .010 * bump(x, z) + .006 * fine(x, z)
         y = np.minimum(y, .012)
         y = np.where(contains_xy(canal, x, z), -1.0 + .10 * bump(x, z), y)
         y = np.where(np.hypot(x, z) < 5.3, -.14, y)
@@ -321,7 +321,7 @@ def lay(W):
 
     def colour(x, z, y):
         w = W(x, z)
-        dark = .60 + .35 * smooth(.35, .7, w)
+        dark = .62 + .30 * smooth(.35, .7, w)
         dark = np.where(y < -.5, .45, dark)
         return np.stack([dark, dark, dark * .98, np.ones_like(dark)], -1)
     lx = [3.4, 3.7, 6.3, 6.6, 14.6, 14.9, 22.1, 22.4, EDGE[0] - .26, EDGE[0]]; lz = [10.7, 11.0, 10.6, 10.9, 16.1, 16.4, EDGE[1] - .26, EDGE[1]]
@@ -342,6 +342,11 @@ def green(W):
         keep += 1
         k = g.random()
         put((kit.grass, 1 + keep % 4, .24) if k < .62 else (kit.dry_grass, 1 + keep % 3) if k < .84 else env("weed") if k < .90 else env("fern_small") if k < .97 else env("groundcover"), x, z, g.uniform(0, 360), y=-.01, scale=g.uniform(.75, 1.3), shadow=False)
+    for n in range(420):                                               # the graveyard is long unmown
+        x, z = g.uniform(7.2, 30.6), g.uniform(8.9, 21.7)
+        if PATHS.contains(Point(x, z)) and g.random() < .93: continue
+        if any(np.hypot(x - c[0], z - c[1]) < r for c, r in clear): continue
+        put((kit.grass, 1 + n % 4, .24) if n % 3 else (kit.dry_grass, 1 + n % 3), x, z, g.uniform(0, 360), y=-.01, scale=g.uniform(.8, 1.7), shadow=False)
     for n in range(46):
         a, r = g.uniform(0, 6.283), 3.2 + abs(g.normal(0, 4.2)); x, z = -1.5 + r * np.cos(a) + 1.5, -17 + r * np.sin(a) * .8 + 1.2
         if abs(x) < 30 and -21 < z < 21 and not WATER.contains(Point(x, z)): put((kit.fallen_leaves, 1 + n % 8), x, z, g.uniform(0, 360), shadow=False)
@@ -360,11 +365,13 @@ def cover(W):
     w = W(x, z)
     a, b, c = field(31, 3.2), field(32, 1.2), field(33, .45)
     moss = smooth(.18, .80, w + .05 * b(x, z) + .05 * c(x, z))
+    moss = moss * (1 - .72 * contains_xy(PATHS, x, z))
     off = lambda poly: ndimage.distance_transform_edt(~contains_xy(poly, x, z)) * (2 * COVER[0] / n[0])
     shore = np.minimum(off(WATER), np.minimum(EDGE[0] - np.abs(x), EDGE[1] - np.abs(z)).clip(0))
     r = np.hypot(x, z)
     wet = smooth(.55, 1.25, .55 * a(x, z) + .32 * b(x, z) + .10 * c(x, z) + .9 * np.exp(-shore / .8) + .55 * np.exp(-np.maximum(r - 5.2, 0) / 1.4))
     dock = smooth(-6, -8, x) * smooth(8, 10, z); wet = np.clip(wet + .22 * dock, 0, 1)
+    wet = np.where(r < 5.15, 1.0, wet)
     garden = smooth(6, 9, x) * smooth(7, 10, z)
     wet = wet * (1 - .75 * garden) * (1 - .6 * smooth(-6, -9, x) * smooth(-8, -9.5, z) * (z > -21))
     mist = np.clip(.95 * np.exp(-np.maximum(shore - .1, 0) / 1.7) + .55 * garden + .35 * np.exp(-((r - 3.6) / 2.2) ** 2) + .10 + .10 * a(x, z), 0, 1)
@@ -377,7 +384,7 @@ def cover(W):
     px = n[0] / (2 * COVER[0])
     near = ndimage.gaussian_filter(np.minimum(tall, 1.4), .55 * px) * .42 + ndimage.gaussian_filter(tall, 1.8 * px) * .17
     near += .35 * np.exp(-(((x + 1.5) ** 2 + (z + 17) ** 2) / 3.6 ** 2))
-    open_ = np.clip(1 - near, .25, 1)
+    open_ = np.clip(1 - near * smooth(2.6, 5.0, r), .42, 1)          # the bell itself stays free
     out = np.stack([moss, wet, mist, open_], -1)
     return Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8))
 
@@ -408,8 +415,8 @@ def main():
     with multiprocessing.Pool(4) as pool: made = dict(pool.map(make, [(n, f, a) for n, (f, a) in pieces.items()], chunksize=4))
     print(len(made), "pieces", sum(made.values()), "triangles;", "placed", sum(made.get(p["model"].split("/")[-1][:-4], 0) for p in props), "in", len(props), "props")
     arena = dict(name="Knellwater", title="Knellwater", environment="env/knellwater.hdr", half=list(HALF),
-                 look=dict(cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.70, -.62, .25], sunColor=[9.0, 5.9, 3.3], ambient=.62, skyTint=[.90, .97, 1.08], canopy=.45,
-                           fogColor=[.075, .095, .135], fogDensity=.007, mist=.55, shafts=.6, lake=LAKE),
+                 look=dict(cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.55, -.62, .46], sunColor=[12.0, 8.2, 5.0], ambient=.72, skyTint=[.84, .97, 1.20], canopy=.40,
+                           fogColor=[.075, .095, .135], fogDensity=.007, mist=.30, shafts=.32, lake=LAKE),
                  walls=walls, props=props, lights=lights, spawns=[[-13, 0], [13, 0]])
     def rows(v): return "[\n" + ",\n".join("    " + json.dumps(x) for x in v) + "\n  ]"
     text = "{\n" + ",\n".join(f'  "{k}": {rows(v) if k in ("walls", "props", "lights") else json.dumps(v)}' for k, v in arena.items()) + "\n}\n"

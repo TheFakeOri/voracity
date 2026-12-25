@@ -326,8 +326,23 @@ void readArena(const Node& n, ArenaDef& a) {
       const Node s = p.at("scale");
       prop.scale = s.j->is_array() ? s.vec3(.0001f, kFar) : glm::vec3(s.number(.0001f, kFar));
     }
+    p.get("shadow", prop.shadow);
+    p.get("thin", prop.thin);
     a.props.push_back(std::move(prop));
   });
+  if (n.has("look")) {
+    const Node l = n.at("look").object();
+    l.known({"sunDir", "sunColor", "ambient", "skyTint", "canopy", "fogColor", "fogDensity", "exposure", "mist", "shafts", "lake", "cover", "coverHalf"});
+    LookDef& k = a.look;
+    if (l.has("sunDir")) k.sunDir = l.at("sunDir").vec3(-1, 1);
+    if (l.has("sunColor")) k.sunColor = l.at("sunColor").vec3(0, 100);
+    if (l.has("skyTint")) k.skyTint = l.at("skyTint").vec3(0, 10);
+    if (l.has("fogColor")) k.fogColor = l.at("fogColor").vec3(0, 10);
+    l.get("ambient", k.ambient, 0, 10); l.get("canopy", k.canopy, 0, 1); l.get("fogDensity", k.fogDensity, 0, 1); l.get("exposure", k.exposure, .05f, 10);
+    l.get("mist", k.mist, 0, 10); l.get("shafts", k.shafts, 0, 10); l.get("lake", k.lake, -kFar, 0);
+    l.get("cover", k.cover);
+    if (l.has("coverHalf")) k.coverHalf = l.at("coverHalf").vec2(1, kFar);
+  }
   each(n, "lights", [&](const Node& l) {
     l.object();
     LightDef light;

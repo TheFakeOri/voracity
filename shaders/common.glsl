@@ -1,7 +1,7 @@
 // Shared by every shader. Must match the structs in src/render/impl.h.
 #define PI 3.14159265359
 #define MAX_LIGHTS 32
-#define MAX_OCCLUDERS 48
+#define MAX_OCCLUDERS 64
 #define MAX_SOUNDS 24
 #define SHAPE_DISC 0u
 #define SHAPE_RING 1u
@@ -34,6 +34,8 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   Occluder occluders[MAX_OCCLUDERS];
   vec4 hearing;        // x strength of the hearing view, y sound count, z seconds since the last echo, w unused
   Light sounds[MAX_SOUNDS];   // posRadius: where and how big; color.w: seed of the shape
+  vec4 cover;          // xy world -> uCover, z height of the lake, w 1 = uCover is there
+  vec4 air;            // x mist, y sunlight seen in the air
 } F;
 
 struct InstanceRec {
@@ -52,6 +54,12 @@ layout(set = 0, binding = 5) uniform sampler2D uBrdf;
 layout(set = 0, binding = 6) uniform sampler2D uAo;
 layout(set = 0, binding = 7) uniform sampler2D uDepth;
 layout(set = 0, binding = 13) uniform sampler2D uPictures;   // icons and effect pictures, colour multiplied by opacity
+
+layout(set = 0, binding = 14) uniform sampler2D uCover;      // the ground seen from above: moss, water, mist, open sky
+layout(set = 0, binding = 15) uniform sampler2D uMoss;
+layout(set = 0, binding = 16) uniform sampler2D uMossNormal;
+layout(set = 0, binding = 17) uniform sampler2D uRipple;     // slope of small waves, b their height
+layout(set = 0, binding = 18) uniform sampler2D uGlass;      // coloured panes seen from the sun: tint, and a their depth
 
 layout(push_constant) uniform Push { vec4 pcA; vec4 pcB; uvec4 pcU; } PC;
 
@@ -93,6 +101,13 @@ float solidBefore(vec3 p) {
 vec3 worldFromDepth(vec2 uv, float depth) {
   vec4 h = F.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);
   return h.xyz / h.w;
+}
+vec4 coverAt(vec2 p) { return textureLod(uCover, p * F.cover.xy + 0.5, 0.0); }
+// Slope of moving water, from three sets of waves that run apart.
+vec2 ripples(vec2 p, float strength) {
+  float t = F.eyeTime.w;
+  vec2 s = texture(uRipple, p * 0.085 + t * vec2(0.010, 0.006)).rg + texture(uRipple, p.yx * 0.21 - t * vec2(0.013, 0.021)).rg * 0.8 + texture(uRipple, p * 0.53 + t * vec2(-0.031, 0.024)).rg * 0.5;
+  return (s - 1.15) * strength;
 }
 float viewDepth(float depth) { return F.proj[3][2] / (depth + F.proj[2][2]); } // positive metres in front of the eye
 

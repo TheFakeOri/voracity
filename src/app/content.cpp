@@ -382,11 +382,11 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   };
   c.art = {picture("smoke_puff.png", 2), picture("bleed_splat.png", 2), picture("crater_decal_rage.png", 4)};
   // Arena
-  const std::string arenaFile = narrow(assets / "arena" / "ruins.json");
-  if (!loadArena(arenaFile, c.arena, problem)) {
+  const fs::path arenaFile = assets / "arena" / "knellwater.json";
+  if (!loadArena(narrow(arenaFile), c.arena, problem)) {
     logLine("using the plain arena: " + problem);
     c.arena = fallbackArena();
-  } else c.rules += rulesIn(assets / "arena" / "ruins.json");
+  } else c.rules += rulesIn(arenaFile);
   ArenaDef& a = c.arena;
   if (a.spawns.empty()) a.spawns.push_back({-a.half.x * .6f, 0});
   if (a.spawns.size() < 2) a.spawns.push_back(-a.spawns[0]);
@@ -400,11 +400,12 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     }
     if (it->second < 0) continue;
     ++placed;
-    Instance i; i.model = it->second;
+    Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), prop.pos), prop.yaw, glm::vec3(0, 1, 0)), prop.scale);
     c.scenery.push_back(i);
   }
   if (!placed) buildPlainScenery(renderer, assetDir, c);
+  if (!a.look.cover.empty() && !(c.covered = renderer.loadCover(a.look.cover, problem))) logLine("the ground stays bare: " + problem);
   if (!a.environment.empty() && !renderer.loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
   return true;
 }

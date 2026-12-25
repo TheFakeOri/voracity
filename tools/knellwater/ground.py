@@ -79,7 +79,7 @@ def rings(r0, widths, stones, g, centre=(0, 0)):
         r += w
 
 
-def slab(m, poly, g, y=0.0, joint=.014, bevel=.016, thick=.10, tint=1.0, tilt=.35, worn=.008, mat="flag", warm=.025, spread=.09, turn=None):
+def slab(m, poly, g, y=0.0, joint=.008, bevel=.016, thick=.10, tint=1.0, tilt=.35, worn=.008, mat="flag", warm=.025, spread=.09, turn=None):
     """One paving stone with worn, rounded edges."""
     for p in parts(poly.buffer(-joint, join_style="mitre")):
         if p.area < .012: continue
@@ -90,7 +90,7 @@ def slab(m, poly, g, y=0.0, joint=.014, bevel=.016, thick=.10, tint=1.0, tilt=.3
         for i in range(len(q)):                                     # edges chipped by feet and frost
             a, b = q[i], q[(i + 1) % len(q)]
             l = np.linalg.norm(b - a); out.append(a)
-            for k in range(1, int(l / .30)): out.append(a + (b - a) * (k + g.uniform(-.2, .2)) / int(l / .30) + np.array([b[1] - a[1], a[0] - b[0]]) / l * g.normal(0, worn))
+            for k in range(1, int(l / .30)): out.append(a + (b - a) * (k + g.uniform(-.2, .2)) / int(l / .30) + np.array([b[1] - a[1], a[0] - b[0]]) / l * g.normal(0, worn * 1.4))
         q = np.array(out)
         c = q.mean(0); n = len(q)
         inner = q + unit(c - q) * bevel * g.uniform(.7, 1.6, (n, 1))
@@ -106,7 +106,7 @@ def slab(m, poly, g, y=0.0, joint=.014, bevel=.016, thick=.10, tint=1.0, tilt=.3
         pos = np.concatenate([top, rim, rim, low])
         nor = np.concatenate([np.tile(unit(up), (n, 1)), unit(up * .8 + side * .8), unit(side + up * .25), side])
         base = np.concatenate([uv(top), uv(rim), uv(rim), uv(rim) + [0, thick / 2.5]])
-        shade = np.repeat([1.0, .80, .62, .30], n)[:, None]
+        shade = np.repeat([1.0, .90, .78, .42], n)[:, None]
         i = np.arange(n); j = (i + 1) % n
         tri = [[0, k, k + 1] for k in range(1, n - 1)]
         tri = np.concatenate([tri, np.stack([i, i + n, j + n], -1), np.stack([i, j + n, j], -1), np.stack([i + 2 * n, i + 3 * n, j + 3 * n], -1), np.stack([i + 2 * n, j + 3 * n, j + 2 * n], -1)])

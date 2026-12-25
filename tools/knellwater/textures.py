@@ -77,9 +77,14 @@ def mix(a, b, t):
 def lerp(a, b, t): return a * (1 - t) + b * t
 
 
+GREYER = dict(stone=.55, flag=.45)                              # the evening sun brings warmth enough
+
+
 def save(out, name, colour, rough, occ, h, metres, depth, metal=0.0, alpha=None, quality=88):
     def u8(x): return (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)
-    base = u8(np.asarray(colour) * 1.135)                           # models carry tints up to 1.33, stored as 0..1
+    colour = np.asarray(colour)
+    if name in GREYER: colour = colour.mean(-1, keepdims=True) + (colour - colour.mean(-1, keepdims=True)) * GREYER[name]
+    base = u8(colour * 1.135)                           # models carry tints up to 1.33, stored as 0..1
     if alpha is not None: Image.fromarray(np.dstack([base, u8(alpha)])).save(out / f"{name}_base.png", optimize=True)
     else: Image.fromarray(base).save(out / f"{name}_base.jpg", quality=quality, subsampling=0)
     orm = np.stack([occ, rough, np.broadcast_to(np.asarray(metal, float), h.shape)], -1)
@@ -218,13 +223,13 @@ def bronze(out):
     big, mid, fine = fractal(501, 2.2, 1, 40), fractal(502, 1.8, 6, 256), fractal(503, .9, 60, 512)
     run = warp(fractal(504, 1.6, 4, 300, (1, 14)), (fractal(505, 2.6, 1, 10) - .5) * 30, 0)
     pit = pitting(506)
-    green = smooth(.36, .60, .22 * run + .48 * big + .3 * mid)
+    green = smooth(.30, .52, .22 * run + .48 * big + .3 * mid)
     pale = smooth(.48, .72, .40 * run + .35 * mid + .25 * fractal(507, 2.0, 2, 80)) * green
     h = .4 * mid + .2 * fine + .22 * green + .15 * pale - .25 * pit
     h = (h - h.min()) / np.ptp(h)
     c = mix([.20, .135, .08], [.45, .32, .175], smooth(.2, .85, .8 * mid + .2 * run))
-    c = mix(c, [.215, .345, .305], green * .92)
-    c = mix(c, [.44, .575, .51], .70 * pale)
+    c = mix(c, [.150, .385, .345], green * .92)
+    c = mix(c, [.38, .66, .58], .70 * pale)
     c = c * (.80 + .40 * fine[..., None]) * (1 - .35 * pit)[..., None] * (.75 + .25 * cavity(h, 5, 5))[..., None]
     save(out, "bronze", c, .40 + .42 * green + .16 * (fine - .5), .65 + .35 * cavity(h, 6, 5), h, 2.0, .010, 1 - .92 * green)
 
@@ -299,7 +304,21 @@ def leaves(out):
     save(out, "leaves", col, np.full((size, size), .78), np.full((size, size), 1.), height, 1.2, .06, alpha=alpha)
 
 
-ALL = dict(stone=stone, flag=flag, earth=earth, moss=moss, wood=wood, bark=bark, bronze=bronze, iron=iron, leaves=leaves)
+def ripple(out):
+    """Water: red and green hold the slope of the waves, blue a cloudy noise for everything that must not look even."""
+    n = 512
+    f = np.fft.fftfreq(n) * n
+    fy, fx = np.meshgrid(f, f, indexing="ij"); r = np.hypot(fx, fy); r[0, 0] = 1
+    wind = np.abs(fx * .82 + fy * .57) / r
+    amp = r ** -2.1 * (r >= 3) * (r <= 90) * (.25 + .75 * wind ** 2)
+    spec = np.fft.fft2(rng(701).standard_normal((n, n))) * amp
+    sx, sy = np.fft.ifft2(spec * 1j * fx).real, np.fft.ifft2(spec * 1j * fy).real
+    k = .16 / np.std([sx, sy])
+    im = np.stack([.5 + sx * k, .5 + sy * k, fractal(702, 2.0, 1, 200, n=n)], -1)
+    Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)).save(out / "ripple.png", optimize=True)
+
+
+ALL = dict(ripple=ripple, stone=stone, flag=flag, earth=earth, moss=moss, wood=wood, bark=bark, bronze=bronze, iron=iron, leaves=leaves)
 
 
 def run(job):

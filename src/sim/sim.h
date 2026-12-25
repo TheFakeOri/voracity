@@ -111,9 +111,13 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   float width() const { return girth > 0 ? girth : radius; }
   int choices(int slot) const { return slot < kInputSlots ? 1 + int(more[slot].size()) : 1; }
   const AbilityDef& ability(int slot, int pick) const { return pick <= 0 || slot >= kInputSlots || size_t(pick) > more[slot].size() ? abilities[slot] : more[slot][size_t(pick - 1)]; } };
-struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; };
+struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; bool shadow = true, thin = false; };  // thin: lets you see a fighter behind it
+// How a place is lit and what lies on its ground. Only for the eye.
+struct LookDef { glm::vec3 sunDir{.62f, -.80f, .30f}, sunColor{7.6f, 5.8f, 3.7f}, skyTint{.93f, .97f, 1.03f}, fogColor{.045f, .06f, .095f};
+  float ambient = .6f, canopy = .8f, fogDensity = .006f, exposure = 1, mist = 0, shafts = 0, lake = -1000;
+  std::string cover; glm::vec2 coverHalf{0}; };  // a picture of the whole ground: red moss, green water, blue mist, alpha open sky
 struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = false; };
-struct ArenaDef { std::string name, environment; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
+struct ArenaDef { std::string name, environment; LookDef look; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
   std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // spawn 0 = player, 1 = opponent
 bool loadCharacter(const std::string& path, CharacterDef&, std::string& error);
 bool loadArena(const std::string& path, ArenaDef&, std::string& error);

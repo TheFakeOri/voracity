@@ -20,12 +20,14 @@ struct Box { glm::vec3 lo{1e30f}, hi{-1e30f}; void add(glm::vec3 p) { lo = glm::
   void add(const Box& b) { lo = glm::min(lo, b.lo); hi = glm::max(hi, b.hi); } bool valid() const { return lo.x <= hi.x; } };
 Box transformed(const Box&, const glm::mat4&);
 
-struct ImageData { int width = 0, height = 0; bool srgb = false, translucent = false; std::vector<unsigned char> rgba; };
+struct ImageData { int width = 0, height = 0; bool srgb = false, translucent = false; std::vector<unsigned char> rgba;
+  std::string shared; std::shared_ptr<const ImageData> from; };   // a picture in a file of its own that several models use: its name, and its pixels until they are uploaded
 struct SamplerDesc { int wrapS = 10497, wrapT = 10497, mag = 9729, min = 9987; bool operator==(const SamplerDesc&) const = default; };
 struct TextureRef { int image = -1; SamplerDesc sampler; int uvSet = 0; glm::vec4 m{1, 0, 0, 1}; glm::vec2 offset{0}; };
 enum class AlphaMode { Opaque, Mask, Blend };
 struct MaterialData { glm::vec4 base{1}; glm::vec3 emissive{0}; float metallic = 1, roughness = 1, normalScale = 1, occlusion = 1, cutoff = .5f;
-  AlphaMode alpha = AlphaMode::Opaque; bool doubleSided = false, unlit = false; std::array<TextureRef, 5> tex; };
+  AlphaMode alpha = AlphaMode::Opaque; bool doubleSided = false, unlit = false; int kind = 0; std::array<TextureRef, 5> tex; };
+// MaterialData::kind, by the name of the material: 1 "water", 2 "glass", whose colour also shines.
 struct Primitive { uint32_t firstIndex = 0, indexCount = 0; int32_t vertexOffset = 0; int material = 0; bool skinned = false;
   Box bounds; std::vector<std::pair<int, Box>> jointBounds; float metresPerUnit = 1; };  // jointBounds: vertices each joint moves, in mesh space
 struct Trs { glm::vec3 t{0}; glm::quat r{1, 0, 0, 0}; glm::vec3 s{1}; };
@@ -44,6 +46,9 @@ struct ModelData {
   std::vector<bool> upper;      // nodes that hang off the spine
 };
 // maxTexture caps the longer side of every texture.
+bool loadImageFile(const std::filesystem::path&, bool srgb, ImageData&);   // PNG or JPEG
+void sharedUploaded(const std::string& name);   // from now on nobody needs its pixels ...
+void forgetShared();                             // ... until this
 bool loadGltf(const std::filesystem::path&, int maxTexture, ModelData&, std::string& error);
 
 struct PoseScratch { std::vector<Trs> a, b; std::vector<uint8_t> masked; std::vector<glm::mat4> globals, turned; };

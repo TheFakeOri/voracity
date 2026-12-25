@@ -1,4 +1,6 @@
 #include "impl.h"
+#include "spv/air_blend_frag.h"
+#include "spv/air_frag.h"
 #include "spv/ao_blur_frag.h"
 #include "spv/ao_frag.h"
 #include "spv/bloom_down_frag.h"
@@ -10,6 +12,7 @@
 #include "spv/depth_resolve_frag.h"
 #include "spv/forward_frag.h"
 #include "spv/fullscreen_vert.h"
+#include "spv/glass_frag.h"
 #include "spv/ibl_brdf_frag.h"
 #include "spv/ibl_prefilter_frag.h"
 #include "spv/mesh_skinned_vert.h"
@@ -74,7 +77,7 @@ VkPipeline build(Gpu& gpu, const Desc& d) {
   dy.dynamicStateCount = d.mesh ? 4 : 2; dy.pDynamicStates = dyn;
   VkPipelineRenderingCreateInfo ri{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
   ri.colorAttachmentCount = d.color ? 1 : 0; ri.pColorAttachmentFormats = &d.color;
-  if (d.depth || d.depthWrite || d.mesh || d.samples != VK_SAMPLE_COUNT_1_BIT) ri.depthAttachmentFormat = kDepth;
+  if (d.depth || d.depthWrite || d.samples != VK_SAMPLE_COUNT_1_BIT) ri.depthAttachmentFormat = kDepth;
   VkGraphicsPipelineCreateInfo ci{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri};
   ci.stageCount = fs ? 2 : 1; ci.pStages = stages; ci.pVertexInputState = &vi; ci.pInputAssemblyState = &ia; ci.pViewportState = &vp; ci.pRasterizationState = &rs;
   ci.pMultisampleState = &ms; ci.pDepthStencilState = &ds; ci.pColorBlendState = &cb; ci.pDynamicState = &dy; ci.layout = d.layout;
@@ -95,7 +98,7 @@ bool Renderer::Impl::createLayouts() {
     return vkCreateDescriptorSetLayout(gpu.device, &ci, nullptr, &out) == VK_SUCCESS;
   };
   constexpr auto U = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, S = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, T = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
+  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
   const VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
   const auto pipeLayout = [&](VkDescriptorSetLayout second, VkPipelineLayout& out) {
     const VkDescriptorSetLayout sets[] = {frameLayout, second};
@@ -116,6 +119,7 @@ bool Renderer::Impl::createPipelines() {
     make(pipes.shadow[s], sh);
     sh.fs = code(spv_depth_frag);
     make(pipes.shadowMasked[s], sh);
+    { Desc g; g.vs = d.vs; g.fs = code(spv_glass_frag); g.layout = meshLayout; g.mesh = s + 1; g.color = kHdr; make(pipes.glass[s], g); }
     d.samples = samples; d.specSamples = int32_t(samples);
     make(pipes.depth[s], d);
     d.fs = code(spv_depth_frag);
@@ -132,6 +136,8 @@ bool Renderer::Impl::createPipelines() {
   const auto post = [&](VkPipeline& out, Code fs, VkFormat format, Blend blend = Blend::Off) { Desc d = full; d.fs = fs; d.color = format; d.blend = blend; make(out, d); };
   post(pipes.ao, code(spv_ao_frag), kAo);
   post(pipes.aoBlur, code(spv_ao_blur_frag), kAo);
+  post(pipes.air, code(spv_air_frag), kHdr);
+  post(pipes.airBlend, code(spv_air_blend_frag), kHdr, Blend::Premultiplied);
   post(pipes.bloomDown, code(spv_bloom_down_frag), kHdr);
   post(pipes.bloomUp, code(spv_bloom_up_frag), kHdr, Blend::Add);
   post(pipes.composite, code(spv_composite_frag), kLdr);
@@ -158,8 +164,8 @@ bool Renderer::Impl::createPresentPipeline() {  // depends on the window's forma
 }
 
 void Renderer::Impl::destroyPipelines() {
-  for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.blend}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
-  for (VkPipeline p : {pipes.sky, pipes.decal, pipes.ao, pipes.aoBlur, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.ui, pipes.prefilter, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
+  for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.blend, pipes.glass}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
+  for (VkPipeline p : {pipes.sky, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.ui, pipes.prefilter, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
   pipes = {};
   for (VkPipelineLayout l : {meshLayout, postLayout}) vkDestroyPipelineLayout(gpu.device, l, nullptr);
   for (VkDescriptorSetLayout l : {frameLayout, materialLayout, postSetLayout}) vkDestroyDescriptorSetLayout(gpu.device, l, nullptr);

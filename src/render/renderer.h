@@ -51,6 +51,9 @@ struct Environment {
   float vignette = .25f; float hurt = 0;       // hurt: red screen edge pulse 0..1
   glm::vec3 skyTint{1};                        // multiplies the image-based light
   float canopy = 0;                            // 0..1 drifting leaf and cloud shade in the sunlight
+  float lake = -1e3f;                          // height of the water around the play area
+  float mist = 0, shafts = 0;                  // ground mist where the cover picture has it, and sunlight seen in the air
+  bool cover = false; glm::vec2 coverHalf{1};  // lay the picture from loadCover over the ground, which reaches this far around the origin
   glm::vec2 stage{0};                          // half size of the play area around the origin; the ground outside gets darker. 0 = off
 };
 // An upright pillar or box that throws shadows from point lights and, if it blocks sight, hides ground in the fog of war.
@@ -63,7 +66,7 @@ struct FrameScene {
   Camera camera; Environment env; float time = 0;
   std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;
   std::vector<Decal> decals; std::vector<Trail> trails; std::vector<UiRect> rects; std::vector<UiText> texts;
-  std::vector<Occluder> occluders; Vision vision;  // the first 48 occluders count
+  std::vector<Occluder> occluders; Vision vision;  // the 64 occluders nearest to the camera's target count
   Hearing hearing;                                 // the first 24 sounds count
 };
 struct RendererConfig { GLFWwindow* window = nullptr; int width = 1600, height = 900; // window null = offscreen
@@ -77,6 +80,8 @@ public:
   int loadPicture(const std::string& relPng, std::string& error, int cellsWide = 1, int cellsHigh = 1);
   void fetch(std::vector<std::string> relPaths);  // reads models in the background, so that loadModel only has to hand them to the graphics card
   bool fetching() const;                          // still at it
+  // One picture for the whole ground: red moss, green water, blue mist, alpha how open the sky is there. Optional.
+  bool loadCover(const std::string& relPng, std::string& error);
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
   const ModelInfo& info(ModelId) const;
   int node(ModelId, const std::string& name) const;       // -1 when the model has no node of that name

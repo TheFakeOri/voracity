@@ -6,6 +6,7 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <thread>
 #include <cgltf.h>
 #include <glm/gtc/matrix_transform.hpp>
@@ -85,9 +86,40 @@ void halve(ImageData& im) {  // box filter; colour is averaged in linear light
   im.width = w; im.height = h; im.rgba.swap(out);
 }
 
+bool decode(const unsigned char* data, size_t size, ImageData& out) {
+  int comp = 0;
+  stbi_uc* px = stbi_load_from_memory(data, int(size), &out.width, &out.height, &comp, 4);
+  if (!px) return false;
+  out.rgba.assign(px, px + size_t(out.width) * size_t(out.height) * 4);
+  stbi_image_free(px);
+  if (comp == 4 || comp == 2) for (size_t k = 3; k < out.rgba.size(); k += 4) if (out.rgba[k] < 250) { out.translucent = true; break; }
+  return true;
+}
+
+// Pictures that lie beside the models and belong to many of them are read once.
+struct SharedImage { std::mutex lock; std::weak_ptr<const ImageData> pixels; bool known = false, uploaded = false, translucent = false; int width = 0, height = 0; };
+std::mutex sharedLock;
+std::map<std::string, std::shared_ptr<SharedImage>> sharedImages;
+bool readShared(const fs::path& file, int maxTexture, ImageData& out) {
+  out.shared = utf8(file.lexically_normal()) + (out.srgb ? "|colour" : "|data");
+  std::shared_ptr<SharedImage> s;
+  { const std::lock_guard hold(sharedLock); auto& at = sharedImages[out.shared]; if (!at) at = std::make_shared<SharedImage>(); s = at; }
+  const std::lock_guard hold(s->lock);
+  if (!s->uploaded && !(out.from = s->pixels.lock())) {
+    auto im = std::make_shared<ImageData>();
+    im->srgb = out.srgb;
+    if (!loadImageFile(file, out.srgb, *im)) return false;
+    while (std::max(im->width, im->height) > maxTexture) halve(*im);
+    s->width = im->width; s->height = im->height; s->translucent = im->translucent;
+    s->pixels = out.from = std::move(im);
+  }
+  out.width = s->width; out.height = s->height; out.translucent = s->translucent;
+  return true;
+}
+
 struct Encoded { const unsigned char* data = nullptr; size_t size = 0; std::vector<unsigned char> own; std::string name; };
-bool encodedBytes(const cgltf_options& opt, const cgltf_image& im, const fs::path& dir, Encoded& e) {
-  e.name = im.name ? im.name : im.uri && std::strncmp(im.uri, "data:", 5) ? im.uri : "embedded image";
+bool encodedBytes(const cgltf_options& opt, const cgltf_image& im, Encoded& e) {
+  e.name = im.name ? im.name : "embedded image";
   if (im.buffer_view) {
     e.data = cgltf_buffer_view_data(im.buffer_view);
     e.size = im.buffer_view->size;
@@ -104,11 +136,7 @@ bool encodedBytes(const cgltf_options& opt, const cgltf_image& im, const fs::pat
     if (cgltf_load_buffer_base64(&opt, size, comma + 1, &out) != cgltf_result_success) return false;
     e.own.assign(static_cast<unsigned char*>(out), static_cast<unsigned char*>(out) + size);
     std::free(out);
-  } else {
-    std::string uri = im.uri;
-    uri.resize(cgltf_decode_uri(uri.data()));
-    if (!readFile(dir / pathFromUtf8(uri), e.own)) return false;
-  }
+  } else return false;
   e.data = e.own.data();
   e.size = e.own.size();
   return true;
@@ -319,6 +347,17 @@ void findSpine(const std::vector<const cgltf_node*>& order, ModelData& m) {
 }
 }  // namespace
 
+bool loadImageFile(const fs::path& file, bool srgb, ImageData& out) {
+  std::vector<unsigned char> bytes;
+  out.srgb = srgb;
+  return readFile(file, bytes) && decode(bytes.data(), bytes.size(), out);
+}
+void sharedUploaded(const std::string& name) {
+  const std::lock_guard hold(sharedLock);
+  if (const auto it = sharedImages.find(name); it != sharedImages.end()) { const std::lock_guard one(it->second->lock); it->second->uploaded = true; }
+}
+void forgetShared() { const std::lock_guard hold(sharedLock); sharedImages.clear(); }
+
 bool loadGltf(const fs::path& path, int maxTexture, ModelData& m, std::string& error) {
   const std::string shown = utf8(path.filename());
   std::vector<unsigned char> bytes;
@@ -362,6 +401,7 @@ bool loadGltf(const fs::path& path, int maxTexture, ModelData& m, std::string& e
     o.emissive = glm::make_vec3(s.emissive_factor) * (s.has_emissive_strength ? s.emissive_strength.emissive_strength : 1.f);
     o.alpha = s.alpha_mode == cgltf_alpha_mode_mask ? AlphaMode::Mask : s.alpha_mode == cgltf_alpha_mode_blend ? AlphaMode::Blend : AlphaMode::Opaque;
     o.cutoff = s.alpha_cutoff; o.doubleSided = s.double_sided; o.unlit = s.unlit;
+    if (s.name) o.kind = !std::strcmp(s.name, "water") ? 1 : !std::strcmp(s.name, "glass") ? 2 : 0;
     m.materials.push_back(o);
   }
   MaterialData plain;
@@ -378,14 +418,14 @@ bool loadGltf(const fs::path& path, int maxTexture, ModelData& m, std::string& e
     for (size_t i; (i = next.fetch_add(1)) < list.size();) try {
       ImageData& out = m.images[i];
       out.srgb = list[i].second;
+      if (const cgltf_image& im = *list[i].first; !im.buffer_view && im.uri && std::strncmp(im.uri, "data:", 5)) {
+        std::string uri = im.uri;
+        uri.resize(cgltf_decode_uri(uri.data()));
+        if (!readShared(path.parent_path() / pathFromUtf8(uri), maxTexture, out)) bad[i] = uri;
+        continue;
+      }
       Encoded e;
-      stbi_uc* px = nullptr;
-      int comp = 0;
-      if (encodedBytes(opt, *list[i].first, path.parent_path(), e)) px = stbi_load_from_memory(e.data, int(e.size), &out.width, &out.height, &comp, 4);
-      if (!px) { bad[i] = e.name.empty() ? "an image" : e.name; continue; }
-      out.rgba.assign(px, px + size_t(out.width) * size_t(out.height) * 4);
-      stbi_image_free(px);
-      if (comp == 4 || comp == 2) for (size_t k = 3; k < out.rgba.size(); k += 4) if (out.rgba[k] < 250) { out.translucent = true; break; }
+      if (!encodedBytes(opt, *list[i].first, e) || !decode(e.data, e.size, out)) { bad[i] = e.name.empty() ? "an image" : e.name; continue; }
       while (std::max(out.width, out.height) > maxTexture) halve(out);
     } catch (const std::exception&) { bad[i] = "an image"; }
   };

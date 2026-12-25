@@ -56,7 +56,7 @@ bool Renderer::Impl::uploadModel(GpuModel& g) {
     const MaterialData& s = m.materials[i];
     GpuMaterial o{};
     o.base = s.base; o.emissive = glm::vec4(s.emissive, s.normalScale); o.mr = {s.metallic, s.roughness, s.occlusion, s.cutoff};
-    o.flags = {uint32_t(s.alpha), s.unlit, s.doubleSided, 0};
+    o.flags = {uint32_t(s.alpha), s.unlit, s.doubleSided, uint32_t(s.kind)};
     for (int t = 0; t < 5; ++t) { o.tex[t].m = s.tex[size_t(t)].m; o.tex[t].o = glm::vec4(s.tex[size_t(t)].offset, float(s.tex[size_t(t)].uvSet), s.tex[size_t(t)].image >= 0 ? 1.f : 0.f); }
     std::memcpy(at + vb + sb + ib + i * stride, &o, sizeof o);
   }
@@ -79,10 +79,16 @@ bool Renderer::Impl::uploadModel(GpuModel& g) {
 
   g.images.resize(m.images.size());
   for (size_t i = 0; i < m.images.size(); ++i) {
-    ImageData& s = m.images[i];
-    if (!uploadImage(s.rgba.data(), uint32_t(s.width), uint32_t(s.height), s.srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, 4, true, g.images[i])) return false;
+    ImageData& own = m.images[i];
+    if (!own.shared.empty() && shared.count(own.shared)) continue;
+    const ImageData& s = own.from ? *own.from : own;
+    if (s.rgba.empty()) return false;
+    Image& to = own.shared.empty() ? g.images[i] : shared[own.shared];
+    if (!uploadImage(s.rgba.data(), uint32_t(s.width), uint32_t(s.height), s.srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, 4, true, to)) { if (!own.shared.empty()) { gpu.destroyImage(to); shared.erase(own.shared); } return false; }
+    if (!own.shared.empty()) sharedUploaded(own.shared);
     textureBytes += VkDeviceSize(s.width) * VkDeviceSize(s.height) * 16 / 3;
-    s.rgba = {};
+    own.rgba = {};
+    own.from.reset();
   }
   // When textures take a large share of the card's memory, later models get smaller ones.
   if (textureBytes > gpu.localMemory / 5 * 2) maxTexture = 1024;
@@ -96,7 +102,7 @@ bool Renderer::Impl::uploadModel(GpuModel& g) {
     VkWriteDescriptorSet w[6];
     for (uint32_t t = 0; t < 5; ++t) {
       const TextureRef& r = m.materials[i].tex[t];
-      ii[t] = {gpu.sampler(r.sampler), r.image >= 0 ? g.images[size_t(r.image)].view : t == 2 ? flatNormal.view : white.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+      ii[t] = {gpu.sampler(r.sampler), r.image >= 0 ? (m.images[size_t(r.image)].shared.empty() ? g.images[size_t(r.image)] : shared.at(m.images[size_t(r.image)].shared)).view : t == 2 ? flatNormal.view : white.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
       w[t + 1] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, g.sets[i], t + 1, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &ii[t], nullptr, nullptr};
     }
     w[0] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, g.sets[i], 0, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr, &bi, nullptr};
@@ -105,6 +111,21 @@ bool Renderer::Impl::uploadModel(GpuModel& g) {
   m.vertices = {}; m.skinVertices = {}; m.indices = {}; m.images = {};
   g.dynamic = !m.skins.empty();
   return true;
+}
+
+// The picture laid over the ground, together with what grows and ripples on it.
+bool Renderer::Impl::loadCover(const std::string& rel, std::string& error) {
+  const auto load = [&](const std::string& file, bool srgb, bool mips, Image& to) {
+    ImageData im;
+    if (!loadImageFile(assetPath(file), srgb, im)) { error = "The picture " + file + " could not be read."; return false; }
+    Image fresh;
+    if (!uploadImage(im.rgba.data(), uint32_t(im.width), uint32_t(im.height), srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, 4, mips, fresh)) { gpu.destroyImage(fresh); error = "The picture " + file + " doesn't fit in the graphics card's memory."; return false; }
+    vkDeviceWaitIdle(gpu.device);
+    gpu.destroyImage(to);
+    to = fresh;
+    return true;
+  };
+  return load(rel, false, true, cover) && load("models/tex/moss_base.jpg", true, true, moss) && load("models/tex/moss_normal.jpg", false, true, mossNormal) && load("models/tex/ripple.png", false, true, ripple);
 }
 
 void Renderer::Impl::destroyModel(GpuModel& g) {

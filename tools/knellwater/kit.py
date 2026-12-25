@@ -352,7 +352,7 @@ def bell(seed=3):
     for band, h in rings:  # raised rings
         r = r + h * np.exp(-((y - band) / .0075) ** 2)
     crack = lambda a, yy: 1 - .0 * a
-    lathe(b, "bronze", np.stack([r * R, y * H], -1), 96, sharp=70, tile=2.0, wobble=crack, start=8, sweep=344)
+    lathe(b, "bronze", np.stack([r * R, y * H], -1), 96, settle=.12, sharp=70, tile=2.0, wobble=crack, start=8, sweep=344)
     worn = np.clip(sum(np.exp(-((y - q) / .010) ** 2) for q, _ in rings), 0, 1)   # the rings are rubbed clean
     b.parts["bronze"] = [(p, n, u, t_, c * np.stack([np.interp(p[:, 1], y[:140] * H, 1 + w * worn[:140]) for w in (1.3, .9, .35, 0)], -1)) for p, n, u, t_, c in b.parts["bronze"]]
     inner = np.stack([r[::-1] * R - .13, y[::-1] * H - .05], -1); inner[:, 0] = np.maximum(inner[:, 0], 0)
@@ -735,6 +735,11 @@ def cargo(seed, length=4.0):
 
 
 # ---- the living part ----
+def leaf_tint(gold):
+    """From deep red to old gold."""
+    return np.array([.92, .80, .80]) * (1 - gold) + np.array([.88, 1.28, .62]) * gold
+
+
 def tree(seed, height=7.5, spread=3.6, trunk=.42, leafy=1.0, kerb_ring=False, card_size=.85, cards=900, fill=.55):
     """An old maple in autumn. Branches grow towards points spread through the crown."""
     g, m = rnd(seed), Mesh()
@@ -800,20 +805,20 @@ def tree(seed, height=7.5, spread=3.6, trunk=.42, leafy=1.0, kerb_ring=False, ca
             s = card_size * g.uniform(.7, 1.15)
             depth = np.clip(np.linalg.norm((p - c0) / [spread, height * .34, spread]), 0, 1.1)
             tone = g.uniform(.78, 1.08) * (.42 + .62 * depth)
-            hue = g.normal(0, .05)
-            card(m, "leaves", p, r * s * .5, u * s * .5, (int(g.integers(2)), int(g.integers(2)), 2, 2), np.clip([tone * (1 + hue), tone, tone * (1 - hue)], 0, 1), normal=unit(out * .75 + f * .35), bend=.08)
+            gold = np.clip(g.beta(1.3, 1.6) + .25 * (p[1] / height - .7), 0, 1)
+            card(m, "leaves", p, r * s * .5, u * s * .5, (int(g.integers(2)), int(g.integers(2)), 2, 2), tone * leaf_tint(gold), normal=unit(out * .75 + f * .35), bend=.08)
     return m
 
 
-def fallen_leaves(seed, radius=1.6, count=46):
+def fallen_leaves(seed, radius=1.7, count=85):
     """Leaves lying on the ground."""
     g, m = rnd(seed), Mesh()
     for i in range(count):
         a, r = g.uniform(0, 6.283), radius * g.random() ** .62
-        s = g.uniform(.16, .36)
+        s = g.uniform(.10, .21)
         t = rot(g.uniform(0, 360), g.normal(0, 5), g.normal(0, 5))
         tone = g.uniform(.45, .95)
-        card(m, "leaves", (r * np.cos(a), .022 + .012 * g.random(), r * np.sin(a)), t[:, 0] * s, -t[:, 2] * s, (int(g.integers(2)), int(g.integers(2)), 2, 2), (tone, tone * g.uniform(.86, 1), tone * .9), normal=(0, 1, 0))
+        card(m, "leaves", (r * np.cos(a), .022 + .012 * g.random(), r * np.sin(a)), t[:, 0] * s, -t[:, 2] * s, (int(g.integers(2)), int(g.integers(2)), 2, 2), tone * leaf_tint(g.random()), normal=(0, 1, 0))
     return m
 
 
@@ -869,8 +874,9 @@ def banner(seed, width=.95, length=2.3):
     """A torn banner hanging from a bar at y = 0, facing +Z."""
     g, m = rnd(seed), Mesh()
     tube(m, "iron", [[-width / 2 - .1, 0, 0], [width / 2 + .1, 0, 0]], .02, 6)
-    nx, ny = 15, 22
-    cut = length * (.72 + .28 * g.random(nx)); cut[1:-1] = (cut[:-2] + 2 * cut[1:-1] + cut[2:]) / 4 + g.normal(0, .05, nx - 2)
+    nx, ny = 45, 66
+    k = np.linspace(0, 1, nx)
+    cut = length * (.84 + .10 * np.sin(k * 7 + g.uniform(0, 6)) + .05 * np.sin(k * 23 + g.uniform(0, 6)) + g.normal(0, .012, nx))
     p, c = [], []
     for j in range(ny):
         for i in range(nx):
@@ -878,7 +884,8 @@ def banner(seed, width=.95, length=2.3):
             x = (u - .5) * width * (1 - .06 * v)
             p.append([x, -v * cut[i], .05 * np.sin(u * 9 + v * 2) * v + .03 * np.sin(u * 21) * v + .02])
             edge = min(u, 1 - u)
-            bellish = abs(u - .5) < .24 - .16 * np.clip((.60 - v * length / 2.3) / .30, 0, 1) and .30 < v < .60 or (abs(v - .62) < .018 and abs(u - .5) < .28)
+            q = (v - .26) / .30                                       # a bell with its clapper
+            bellish = 0 < q < 1 and abs(u - .5) < .10 + .06 * min(q * 4, 1) + .13 * max(q - .55, 0) / .45 or np.hypot((u - .5) * .95, (v - .60) * 2.0) < .055 or .20 < v < .26 and abs(u - .5) < .035
             col = np.array([.62, .44, .16]) if bellish or .045 < edge < .085 else np.array([.27, .035, .035])
             c.append([*(col * (.75 + .35 * np.sin(u * 9 + v * 2 + 1.2)) * (1 - .45 * v * v)), 0])
     p = np.array(p)

@@ -35,6 +35,7 @@ struct Content {
   ArenaDef arena;
   std::string rules;                    // the text of all files that decide how a fight goes, to compare with another player's
   std::vector<Instance> scenery;
+  bool covered = false;                 // the picture for the ground is there
   std::vector<Decal> scenery2d;         // walls drawn on the ground when no geometry could be loaded
 
   int find(const std::string& id) const { for (size_t i = 0; i < defs.size(); ++i) if (defs[i].id == id) return int(i); return -1; }

@@ -7,7 +7,7 @@
 #include "gpu.h"
 #include "renderer.h"
 namespace vor {
-constexpr uint32_t kMaxLights = 32, kMaxOccluders = 48, kMaxSounds = 24, kBloomLevels = 6;
+constexpr uint32_t kMaxLights = 32, kMaxOccluders = 64, kMaxSounds = 24, kBloomLevels = 6;
 constexpr VkFormat kHdr = VK_FORMAT_R16G16B16A16_SFLOAT, kLdr = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT, kAo = VK_FORMAT_R8_UNORM;
 
 // These mirror shaders/common.glsl and the storage blocks in the effect shaders.
@@ -20,6 +20,7 @@ struct FrameData {
   struct { glm::vec4 shape, more; } occluders[kMaxOccluders];
   glm::vec4 hearing;
   GpuLight sounds[kMaxSounds];
+  glm::vec4 cover, air;
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc; glm::vec4 extra; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
@@ -33,7 +34,7 @@ static_assert(sizeof(InstanceRec) == 128 && sizeof(Push) == 48 && sizeof(GpuDeca
 struct GpuModel {
   ModelData data;                     // vertices, indices and pixels are dropped after the upload
   Buffer vertices, skin, indices, materials;
-  std::vector<Image> images; std::vector<VkDescriptorSet> sets;
+  std::vector<Image> images; std::vector<VkDescriptorSet> sets;   // an image that other models use too is empty here
   bool dynamic = false;               // has a skin: treated as a character that stands on top of decals
 };
 struct DrawItem {
@@ -43,15 +44,15 @@ struct DrawItem {
 };
 struct Batch { const GpuModel* model; uint32_t prim, first, count; bool skinned, masked, core, twoSided, flipped, dynamic; };
 
-enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCount };
+enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BCount };
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
   VkDescriptorSet set = VK_NULL_HANDLE; Buffer uniform, instances, joints, particles, decals, trails, ui;
 };
 struct Targets {
-  VkExtent2D size{}; Image ms, depthMs, hdr, depth, aoRaw, ao, ldr; std::vector<Image> bloom;
-  VkDescriptorSet resolveSet{}, depthSet{}, aoSet{}, compositeSet{}, presentSet{}; std::vector<VkDescriptorSet> downSets, upSets;
+  VkExtent2D size{}; Image ms, depthMs, hdr, depth, aoRaw, ao, air, ldr; std::vector<Image> bloom;
+  VkDescriptorSet resolveSet{}, depthSet{}, aoSet{}, airSet{}, compositeSet{}, presentSet{}; std::vector<VkDescriptorSet> downSets, upSets;
 };
 struct Environment3d { Image cube; glm::vec4 sh[9]{}; };
 
@@ -62,22 +63,23 @@ struct Renderer::Impl {
   VkDescriptorSetLayout frameLayout{}, materialLayout{}, postSetLayout{}; VkPipelineLayout meshLayout{}, postLayout{};
   struct Pipes {
     // [skinned]
-    VkPipeline shadow[2]{}, shadowMasked[2]{}, depth[2]{}, depthMasked[2]{}, solid[2]{}, equal[2]{}, blend[2]{};
-    VkPipeline sky{}, decal{}, ao{}, aoBlur{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, ui{}, prefilter{}, brdf{};
+    VkPipeline shadow[2]{}, shadowMasked[2]{}, depth[2]{}, depthMasked[2]{}, solid[2]{}, equal[2]{}, blend[2]{}, glass[2]{};
+    VkPipeline sky{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, ui{}, prefilter{}, brdf{};
   } pipes;
   VkFormat presentFormat = VK_FORMAT_UNDEFINED;
   VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};
-  Frame frames[kFrames]; Targets rt; Image shadowMap, brdfLut, font, icons, white, flatNormal; Environment3d env;
+  Frame frames[kFrames]; Targets rt; Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple; Environment3d env;
+  std::unordered_map<std::string, Image> shared;                            // textures that several models use, by name
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
   struct Fetched { std::unique_ptr<GpuModel> model; std::string error; };   // model null: could not be read
   std::mutex fetchedLock; std::map<std::string, Fetched> fetched;           // filled by the job
   std::future<void> fetchJob;                                               // declared after what it writes to, so it ends first
 
   // Per-frame CPU data. Vectors keep their capacity between frames.
-  FrameData fd{}; PoseScratch pose; mutable PoseScratch query; std::vector<DrawItem> solidItems, blendItems, shadowItems;
-  std::vector<uint32_t> order; std::vector<Batch> solidBatches, blendBatches, shadowBatches;
+  FrameData fd{}; PoseScratch pose; mutable PoseScratch query; std::vector<DrawItem> solidItems, blendItems, shadowItems, glassItems;
+  std::vector<uint32_t> order; std::vector<Batch> solidBatches, blendBatches, shadowBatches, glassBatches;
   std::vector<InstanceRec> recs; std::vector<glm::vec4> joints; std::vector<GpuParticle> particles; std::vector<GpuDecal> decals;
-  std::vector<TrailVertex> trailVerts; std::vector<glm::vec4> trailPoints; std::vector<UiItem> ui; std::vector<PointLight> lightList;
+  std::vector<TrailVertex> trailVerts; std::vector<glm::vec4> trailPoints; std::vector<UiItem> ui; std::vector<PointLight> lightList; std::vector<Occluder> occluderList;
   std::vector<glm::mat4> palette; float shadowRadius = 0;
 
   // pipelines.cpp
@@ -85,7 +87,7 @@ struct Renderer::Impl {
   // environment.cpp
   bool createBrdf(); bool buildEnvironment(std::vector<glm::vec4> pixels, int w, int h); bool defaultEnvironment();
   // models.cpp
-  bool uploadModel(GpuModel&); void destroyModel(GpuModel&);
+  bool loadCover(const std::string&, std::string& error); bool uploadModel(GpuModel&); void destroyModel(GpuModel&);
   bool uploadImage(const void* px, uint32_t w, uint32_t h, VkFormat, uint32_t pixelBytes, bool mips, Image&);
   // scene.cpp
   void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye);
