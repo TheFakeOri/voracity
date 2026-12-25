@@ -2,11 +2,13 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "actor.h"
 #include "animator.h"
 #include "content.h"
 #include "effects.h"
 #include "hud.h"
 #include "net/rollback.h"
+#include "props.h"
 #include "view_camera.h"
 namespace vor {
 class InputLayer;
@@ -14,13 +16,16 @@ class Sounds;
 // Runs the simulation and turns its state and events into a scene.
 class Game {
 public:
-  Game(const Content& content, bool versusBot, uint32_t seed, bool log, Sounds* sounds = nullptr);
+  Game(Content& content, bool versusBot, uint32_t seed, bool log, Sounds* sounds = nullptr);
   void newMatch();
   void nextCharacter();
   void nextOpponent();                   // any character can face any other, itself included
+  void choose(int character, int opponent);                     // starts a new match once their models are loaded
+  void loadInBackground() { patient_ = false; }                 // keep playing until then
   void setVersusBot(bool);
   bool versusBot() const { return versusBot_; }
   int character() const { return character_; }
+  int opponent() const { return opponent_; }
 
   // Online the world belongs to the match, which both players' commands move on.
   void startOnline(net::Rollback&, const std::string& opponent);
@@ -34,6 +39,7 @@ public:
   bool step();                                                  // one fixed simulation step; false = the opponent's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
   void setAspect(float aspect) { camera_.setAspect(aspect); }
+  void setZoom(float zoom) { camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
   void build(FrameScene&, glm::vec2 screen, const TextMeasure&, bool showHud) const;
 private:
   struct FighterView {
@@ -56,7 +62,15 @@ private:
     FxStyle dashStyle;
     HealthView health;
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
+    Actor actor;                              // in charge of the body when the character has a kit
+    int def = -1, held = 0;                   // the character and the weapon that are shown
+    float up = 0;                             // stands on a slope
+    float airFor = 0;                         // length of the jump it is in
+    float breath = 0;                         // until it can be heard again while it stands still
   };
+  struct Noise { glm::vec2 pos; float loud, age, life, seed; bool lit; };
+  // What is left of a creature. Its seat in the world may be somebody else's by then.
+  struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
   void begin();                               // a new world: everything seen until now is gone
@@ -65,6 +79,16 @@ private:
   void handle(const Event&);
   bool inView(glm::vec2 pos) const;           // for the player
   void animate(size_t index, float dt);
+  void animateActor(size_t index, float dt);
+  void perform(size_t index, const Actor::Cue&);
+  void enter(size_t index);                   // puts on the kit of its character
+  const Kit* kit(size_t index) const { return content_.kits[size_t(world_->fighters()[index].def)].get(); }
+  const Move* shotOf(const Projectile&) const;          // if a model flies instead of a tracer
+  const Effect* effectOf(const Event&) const;           // by its fx id; null if none of the character's has it
+  bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
+  void leave(const Event&, int def, bool tribute);      // a creature goes
+  void noise(int fighter, glm::vec2 pos, float loud);   // something the player's hearing could pick up
+  void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   Instance fighterInstance(size_t index) const;
   const ClipSet& clipsOf(const Fighter&) const;
@@ -79,26 +103,33 @@ private:
   void logEvent(const Event&) const;
   glm::vec3 teamColor(int team) const;        // your own team is always the blue one
 
-  const Content& content_;
+  Content& content_;
   std::unique_ptr<World> offline_;
   net::Rollback* match_ = nullptr;
   const World* world_ = nullptr;              // whichever is being played
   std::vector<FighterView> views_;
   std::vector<ShotBefore> shotsBefore_;
   std::vector<Ghost> ghosts_;
+  std::vector<Noise> noises_;
+  std::vector<Remains> remains_;
+  std::vector<Actor::Cue> cues_;
   Effects effects_;
+  Props props_;
   ViewCamera camera_;
   Hud hud_;
   Sounds* sounds_ = nullptr;
   Input input_;
   float latched_[SlotCount]{};                // seconds a press still counts as held, so a tap during a swing is not lost
+  float wheel_ = 0; int turns_ = 0;           // steps of the wheel that were not used yet
   int character_ = 0, opponent_ = 1;
-  bool versusBot_, log_;
+  int nextCharacter_ = -1, nextOpponent_ = -1;                  // chosen, but still loading
+  bool versusBot_, log_, patient_ = true;
   HudMode mode_;
   uint32_t seed_;
   int matches_ = 0;
   uint64_t steps_ = 0;
   float fog_ = 1;                             // fog of war lifts between rounds
+  float hearing_ = 0, echo_ = 1e3f;           // how far seeing by ear has faded in, time since the last echo
   float alpha_ = 1, time_ = 0, hurt_ = 0;
   glm::vec2 aim_{0, 1};
   int me_ = 0;                                // the fighter of this player

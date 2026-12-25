@@ -1,0 +1,17 @@
+{
+  "id": "cathedral_stag", "name": "Cathedral Stag", "model": "models/orsin/cathedral_stag.glb", "health": 140, "speed": 5.0, "radius": 0.7,
+  "girth": 0.55, "color": [0.86, 0.76, 0.5],
+  "creature": { "life": 18, "enter": 1.0 },
+  "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "toll": "toll" },
+  "abilities": {
+    "attack": {
+      "id": "spire_gore", "name": "Gore", "clip": "attack", "cooldown": 1.3, "castTime": 0.65, "recover": 0.5, "moveScale": 0.7,
+      "effects": [ { "kind": "melee_cone", "at": 0.53, "damage": 16, "knockback": 9, "range": 2.6, "halfAngle": 45, "fx": "heavy_horns" } ]
+    },
+    "skill": {
+      "id": "cathedral_toll", "name": "Cathedral toll", "clip": "toll", "cooldown": 7, "castTime": 1.2, "recover": 0.7, "moveScale": 0.2,
+      "warmup": 2.5,
+      "effects": [ { "kind": "area_burst", "at": 0.95, "damage": 13, "stun": 0.6, "radius": 3.4, "fx": "dust_bell" } ]
+    }
+  }
+}

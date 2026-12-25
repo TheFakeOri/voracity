@@ -1,0 +1,121 @@
+{
+  "folder": "models/tack/", "strafe": true, "upper": "spine", "hand": "attach_weapon_R",
+  "stances": {
+    "pistol": { "idle": "Pistol_Idle", "run": ["Pistol_Run_F", "Pistol_Run_L", "Pistol_Run_B", "Pistol_Run_R"], "strides": [1.72, 1.07, 1.38, 1.07] },
+    "rifle": { "idle": "Rifle_Idle", "run": ["Rifle_Run_F", "Rifle_Run_L", "Rifle_Run_B", "Rifle_Run_R"], "strides": [1.72, 1.07, 1.38, 1.07] },
+    "launcher": { "idle": "Launcher_Idle", "run": ["Launcher_Run_F", "Launcher_Run_L", "Launcher_Run_B", "Launcher_Run_R"], "strides": [1.38, 0.85, 1.1, 0.85] },
+    "tool": { "idle": "Build_Idle", "run": ["Build_Run_F", "Build_Run_L", "Build_Run_B", "Build_Run_R"], "strides": [1.72, 1.07, 1.38, 1.07] }
+  },
+  "hit": "Hit", "death": "Eliminated", "stunned": "Downed_Idle",
+  "enter": { "clip": "Drop_In", "strike": 0.4, "drop": 7, "bare": true },
+  "win": { "clip": "Victory" },
+  "jump": { "clip": "Jump" },
+  "swap": { "clip": "Weapon_Swap", "strike": 0.32, "upper": true },
+  "weapons": [
+    {
+      "model": "wpn_pistol_brad", "stance": "pistol",
+      "fire": { "clip": "Pistol_Fire", "upper": true },
+      "ownFire": "Fire",
+      "reload": { "clip": "Pistol_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "wpn_rifle_longspan", "stance": "rifle",
+      "fire": { "clip": "Rifle_Fire", "upper": true },
+      "ownFire": "Fire",
+      "reload": { "clip": "Rifle_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "wpn_smg_stitcher", "stance": "rifle",
+      "fire": { "clip": "Rifle_Fire", "upper": true },
+      "ownFire": "Fire",
+      "reload": { "clip": "Rifle_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "wpn_shotgun_twinjoist", "stance": "rifle",
+      "fire": { "clip": "Shotgun_Fire", "upper": true },
+      "ownFire": "Fire",
+      "reload": { "clip": "Shotgun_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "wpn_sniper_plumbline", "stance": "rifle",
+      "fire": { "clip": "Sniper_Fire", "upper": true },
+      "ownFire": "Fire",
+      "reload": { "clip": "Rifle_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "wpn_launcher_wrecker", "stance": "launcher",
+      "fire": { "clip": "Launcher_Fire", "upper": true },
+      "ownFire": "Fire",
+      "reload": { "clip": "Launcher_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    { "model": "wpn_tool_splitter", "stance": "tool", "fire": {"clip": "Harvest_Swing", "strike": 0.375, "upper": true} }
+  ],
+  "abilities": {
+    "nail_bloom": { "clip": "Throw", "strike": 0.37, "upper": true, "bare": true, "held": [{"model": "item_throw_nailbloom", "offset": [0, -0.1, 0], "until": 0.37}] },
+    "dodge_roll": { "clip": "Dodge_Roll", "fit": true },
+    "build_wall": { "clip": "Build_Place", "strike": 0.2, "upper": true, "bare": true, "held": [{"model": "item_tool_sitehammer"}] },
+    "build_window": { "clip": "Build_Place", "strike": 0.2, "upper": true, "bare": true, "held": [{"model": "item_tool_sitehammer"}] },
+    "build_doorway": { "clip": "Build_Place", "strike": 0.2, "upper": true, "bare": true, "held": [{"model": "item_tool_sitehammer"}] },
+    "build_floor": { "clip": "Build_Place", "strike": 0.2, "upper": true, "bare": true, "held": [{"model": "item_tool_sitehammer"}] },
+    "build_ramp": { "clip": "Build_Place", "strike": 0.2, "upper": true, "bare": true, "held": [{"model": "item_tool_sitehammer"}] },
+    "build_roof": { "clip": "Build_Place", "strike": 0.2, "upper": true, "bare": true, "held": [{"model": "item_tool_sitehammer"}] },
+    "guard_bottle": {
+      "clip": "Drink_Shield", "strike": 1.18, "upper": true, "bare": true, "glowAt": 1.18, "glow": [0.45, 0.7, 1.0],
+      "held": [ { "model": "item_shield_bottle", "clip": "Open", "offset": [0, -0.1, 0] } ]
+    },
+    "bandages": {
+      "clip": "Use_Bandage", "strike": 1.5, "upper": true, "bare": true, "glowAt": 1.5, "glow": [0.6, 1.0, 0.6],
+      "held": [ { "model": "item_heal_bandage_roll" } ]
+    },
+    "smoke_can": {
+      "clip": "Throw", "strike": 0.37, "upper": true, "bare": true,
+      "held": [ { "model": "item_throw_smokecan", "clip": "Arm", "offset": [0, -0.1, 0], "until": 0.37 } ]
+    },
+    "floor_teeth": { "clip": "Place_Spike_Trap", "strike": 0.5, "bare": true, "held": [{"model": "item_trap_spikes", "until": 0.5}] },
+    "spring_pad": { "clip": "Place_Jump_Pad", "strike": 0.5, "bare": true, "held": [{"model": "item_utility_springpad", "until": 0.5}] },
+    "nail_tin": { "clip": "Chest_Open", "strike": 0.1, "bare": true },
+    "bloom_cache": { "clip": "Chest_Open", "strike": 0.1, "bare": true },
+    "grand_bloom": { "clip": "Chest_Open", "strike": 0.1, "bare": true }
+  },
+  "things": {
+    "timber_wall": { "model": "build_timber_wall", "arm": "Build" },
+    "timber_window": { "model": "build_timber_wall_window", "arm": "Build" },
+    "timber_doorway": { "model": "build_timber_wall_door", "arm": "Build" },
+    "timber_floor": { "model": "build_timber_floor", "lift": 0.05, "arm": "Build" },
+    "timber_ramp": { "model": "build_timber_ramp", "tall": 0.5, "rise": 1.15, "arm": "Build" },
+    "timber_roof": { "model": "build_timber_roof", "lift": 2.42, "arm": "Build" },
+    "stone_wall": { "model": "build_stone_wall", "arm": "Build" },
+    "stone_window": { "model": "build_stone_wall_window", "arm": "Build" },
+    "stone_doorway": { "model": "build_stone_wall_door", "arm": "Build" },
+    "stone_floor": { "model": "build_stone_floor", "lift": 0.05, "arm": "Build" },
+    "stone_ramp": { "model": "build_stone_ramp", "tall": 0.5, "rise": 1.15, "arm": "Build" },
+    "stone_roof": { "model": "build_stone_roof", "lift": 2.42, "arm": "Build" },
+    "steel_wall": { "model": "build_steel_wall", "arm": "Build" },
+    "steel_window": { "model": "build_steel_wall_window", "arm": "Build" },
+    "steel_doorway": { "model": "build_steel_wall_door", "arm": "Build" },
+    "steel_floor": { "model": "build_steel_floor", "lift": 0.05, "arm": "Build" },
+    "steel_ramp": { "model": "build_steel_ramp", "tall": 0.5, "rise": 1.15, "arm": "Build" },
+    "steel_roof": { "model": "build_steel_roof", "lift": 2.42, "arm": "Build" },
+    "spikes": { "model": "item_trap_spikes", "fade": true, "idle": "Armed", "trigger": ["Trigger"] },
+    "springpad": { "model": "item_utility_springpad", "fade": true, "trigger": ["Launch"] },
+    "nail_tin": { "model": "chest_nailtin", "yaw": 180, "arm": "Open" },
+    "bloom_cache": { "model": "chest_bloomcache", "yaw": 180, "arm": "Open", "idle": "Idle", "glow": [1.3, 0.8, 0.35] },
+    "grand_bloom": { "model": "chest_grandbloom", "yaw": 180, "arm": "Open", "idle": "Idle", "glow": [1.9, 1.1, 0.4] },
+    "loot_stitcher": { "model": "wpn_smg_stitcher", "under": "loot_ring_common", "scale": 1.1, "lift": 0.45, "spin": 1.4 },
+    "loot_longspan": { "model": "wpn_rifle_longspan", "under": "loot_ring_rare", "scale": 1.1, "lift": 0.45, "spin": 1.4 },
+    "loot_plumbline": { "model": "wpn_sniper_plumbline", "under": "loot_ring_epic", "scale": 1.1, "lift": 0.45, "spin": 1.4 },
+    "loot_wrecker": { "model": "wpn_launcher_wrecker", "under": "loot_ring_mythic", "scale": 1.1, "lift": 0.45, "spin": 1.4 },
+    "loot_stone": { "model": "mat_stone", "under": "loot_ring_common", "scale": 1.3, "lift": 0.25, "spin": 1.4 },
+    "loot_steel": { "model": "mat_steel", "under": "loot_ring_rare", "scale": 1.3, "lift": 0.25, "spin": 1.4 },
+    "loot_ammo": { "model": "ammo_heavy", "under": "loot_ring_common", "scale": 1.5, "lift": 0.25, "spin": 1.4 },
+    "loot_nailbloom": { "model": "item_throw_nailbloom", "under": "loot_ring_rare", "scale": 2, "lift": 0.25, "spin": 1.4 },
+    "loot_bandages": { "model": "item_heal_bandages", "under": "loot_ring_common", "scale": 1.6, "lift": 0.3, "spin": 1.4 },
+    "loot_bottle": { "model": "item_shield_bottle", "under": "loot_ring_rare", "scale": 1.8, "lift": 0.25, "spin": 1.4 }
+  }
+}

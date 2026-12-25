@@ -1,0 +1,51 @@
+{
+  "id": "hush", "name": "The Hush", "model": "models/hask/hush.glb", "hidden": true, "health": 150, "speed": 6.2, "radius": 0.55, "girth": 0.5,
+  "color": [0.5, 0.75, 1.0],
+  "beam": { "hunts": 0.35 },
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "claw_left", "cast": "launch_air", "dash": "launch_air", "hit": "hit", "death": "death",
+    "listen": "listen_ping", "howl": "howl", "turn": "recede"
+  },
+  "abilities": {
+    "attack": {
+      "id": "hush_claws", "name": "Claws", "clip": "attack", "cooldown": 0.46, "castTime": 0.3, "recover": 0.12, "moveScale": 0.75,
+      "icon": "ui/hask/hush_claws.png",
+      "effects": [ { "kind": "melee_cone", "at": 0.18, "damage": 10, "knockback": 2, "range": 2.3, "halfAngle": 58, "fx": "claw_wolf" } ]
+    },
+    "skill": {
+      "id": "launch", "name": "Launch", "clip": "cast", "cooldown": 6, "castTime": 0.82, "recover": 0.25, "moveScale": 0.1,
+      "icon": "ui/hask/launch.png",
+      "effects": [
+        {
+          "kind": "dash", "at": 0.33, "damage": 8, "knockback": 4, "stun": 0.3, "range": 6.5, "duration": 0.4, "radius": 0.8, "hitOnPass": true,
+          "fx": "wolf_leap"
+        },
+        { "kind": "area_burst", "at": 0.76, "damage": 10, "knockback": 6, "radius": 2.0, "fx": "crater_wolf" }
+      ]
+    },
+    "dash": {
+      "id": "slip", "name": "Slip away", "clip": "dash", "cooldown": 2.6, "castTime": 0.26, "recover": 0.08, "moveScale": 1,
+      "icon": "ui/hask/slip.png",
+      "effects": [ { "kind": "dash", "at": 0, "range": 4.4, "duration": 0.26, "radius": 0.5, "invulnerable": true, "fx": "wolf_slip" } ]
+    },
+    "skill2": {
+      "id": "listen", "name": "Listen", "clip": "listen", "cooldown": 12, "castTime": 0.4, "recover": 0.1, "moveScale": 0.5,
+      "icon": "ui/hask/listen.png",
+      "effects": [ { "kind": "aid", "at": 0.18, "hear": 6, "fx": "listen" } ]
+    },
+    "skill3": {
+      "id": "howl", "name": "Howl", "clip": "howl", "cooldown": 11, "castTime": 0.8, "recover": 0.2, "moveScale": 0.2, "icon": "ui/hask/howl.png",
+      "effects": [
+        {
+          "kind": "area_burst", "at": 0.55, "damage": 4, "slow": 0.45, "slowTime": 1.8, "radius": 4.5, "haste": 0.25, "hasteTime": 3.5,
+          "fx": "dust_howl"
+        }
+      ]
+    },
+    "ult": {
+      "id": "recede", "name": "Turn back", "clip": "turn", "cooldown": 1, "castTime": 0.9, "recover": 0, "moveScale": 0.3, "warmup": 1.5,
+      "icon": "ui/hask/recede.png",
+      "effects": [ { "kind": "become", "at": 0.85, "what": "hask", "fx": "turn_back" } ]
+    }
+  }
+}

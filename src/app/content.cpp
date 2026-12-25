@@ -1,6 +1,7 @@
 #include "content.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -77,7 +78,9 @@ ClipSet resolveClips(const CharacterDef& def, const std::vector<ClipInfo>& clips
     if (c < 0) c = r.idle;
     if (c < 0) continue;
     float d = clips[size_t(c)].duration;
-    float strike = tuning(def, std::string(roles[s]) + ".strike", strikes[s]);
+    // The clips of creatures are made for their moves and run as they are.
+    const float natural = def.summon.life > 0 && d > 0 ? std::max(.01f, def.abilities[s].effects.front().at / d) : strikes[s];
+    float strike = tuning(def, std::string(roles[s]) + ".strike", natural);
     if (!own.empty()) strike = tuning(def, own + ".strike", strike);
     r.ability[s] = {c, d, std::min(strike, 0.95f) * d};
   }
@@ -90,6 +93,11 @@ ClipSet resolveClips(const CharacterDef& def, const std::vector<ClipInfo>& clips
   extra(hop.land, r.land);
   if (def.abilities[Attack].shells > 0) extra("reload", r.reload);
   if (def.rage.exists()) extra("roar", r.roar);
+  if (def.summon.life > 0) {
+    extra("spawn", r.enter);
+    if (r.enter.clip < 0) extra("entrance", r.enter);
+    extra("tribute", r.tribute);
+  }
   return r;
 }
 
@@ -235,60 +243,137 @@ static std::string rulesIn(const fs::path& file) {
   return text + '\0';
 }
 
+std::vector<int> Content::family(int index) const {
+  std::vector<int> all{index};
+  const auto visit = [&](const std::vector<Effect>& list) {
+    for (const Effect& e : list)
+      if ((e.kind == EffectKind::Summon || e.kind == EffectKind::Become) && e.index >= 0 && std::find(all.begin(), all.end(), e.index) == all.end()) all.push_back(e.index);
+  };
+  for (size_t i = 0; i < all.size(); ++i) {
+    const CharacterDef& d = defs[size_t(all[i])];
+    for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < d.choices(s); ++n) visit(d.ability(s, n).effects);
+  }
+  return all;
+}
+bool Content::ready(int index) const {
+  for (int i : family(index)) if (looks[size_t(i)].model < 0) return false;
+  return true;
+}
+bool Content::prepare(int index, std::string& error) {
+  if (index < 0 || size_t(index) >= defs.size()) { error = "There is no such character."; return false; }
+  std::string problem;
+  for (int i : family(index)) if (!prepareOne(i, i == index ? error : problem) && i == index) return false;
+  return true;
+}
+bool Content::prepareOne(int index, std::string& error) {
+  CharacterLook& look = looks[size_t(index)];
+  if (look.model >= 0) return true;
+  const CharacterDef& def = defs[size_t(index)];
+  const fs::path assets(assetDir);
+  std::string problem;
+  std::error_code ec;
+  look.model = loadFrom(*renderer, assets, def.model, problem);
+  if (look.model >= 0) { look.scale = def.modelScale; look.yaw = def.modelYaw; }
+  else {
+    logLine("using the placeholder model for " + def.name + ": " + problem);
+    look.model = renderer->loadModel(kPlaceholder, problem);
+    if (look.model < 0) { error = "The model for " + def.name + " and its replacement could not be loaded. " + problem; return false; }
+    look.scale = 1.85f / std::max(.5f, renderer->info(look.model).boundsMax.y);
+  }
+  const ModelInfo& info = renderer->info(look.model);
+  look.info = info.clips;
+  look.clips = resolveClips(def, info.clips);
+  look.swapped = def.swap.clipPrefix.empty() ? look.clips : resolveClips(def, info.clips, def.swap.clipPrefix);
+  look.raged = def.rage.clipPrefix.empty() ? look.clips : resolveClips(def, info.clips, def.rage.clipPrefix);
+  look.height = std::clamp(info.boundsMax.y * look.scale, 1.f, def.summon.life > 0 ? 6.f : 3.5f);
+  const auto thrownBy = [&](const std::vector<Effect>& list) {
+    for (const Effect& e : list)
+      if (!e.model.empty() && !thrown.count(e.model))
+        if (const ModelId id = loadFrom(*renderer, assets, e.model, problem); id >= 0) thrown[e.model] = id;
+  };
+  for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < def.choices(s); ++n) thrownBy(def.ability(s, n).effects), thrownBy(def.ability(s, n).raged);
+  const fs::path file = assets / "kits" / (def.id + ".json");
+  if (!fs::exists(file, ec)) return true;
+  auto kit = std::make_unique<Kit>();
+  if (!loadKit(*renderer, narrow(file), look.model, def, *kit, problem)) { logLine("playing " + def.name + " without a kit: " + problem); return true; }
+  if (int(kit->weapons.size()) != def.choices(Attack) && !kit->weapons.empty()) logLine(def.name + " has a different number of weapons in its kit and in its choices for the attack");
+  kits[size_t(index)] = std::move(kit);
+  return true;
+}
+
+void Content::begin(int character) {
+  asked_.resize(defs.size());
+  if (character < 0 || size_t(character) >= defs.size() || (asked_[size_t(character)] && !ready(character))) return;
+  asked_[size_t(character)] = true;
+  for (int c : family(character)) if (looks[size_t(c)].model < 0) {
+    // A character with a folder of its own keeps everything it needs in there.
+    const fs::path file(defs[size_t(c)].model), folder = file.parent_path();
+    std::error_code ec;
+    if (folder.empty() || folder == fs::path("models")) { waiting_.push_back(defs[size_t(c)].model); continue; }
+    for (fs::directory_iterator it(fs::path(assetDir) / folder, ec), end; !ec && it != end; it.increment(ec))
+      if (it->path().extension() == ".glb") waiting_.push_back((folder / it->path().filename()).generic_string());
+  }
+  std::sort(waiting_.begin(), waiting_.end());
+  waiting_.erase(std::unique(waiting_.begin(), waiting_.end()), waiting_.end());
+}
+bool Content::proceed(float seconds) {
+  if (renderer->fetching()) return false;
+  const auto start = std::chrono::steady_clock::now();
+  while (!read_.empty()) {
+    std::string ignored;                        // prepare() reports it, if the file turns out to matter
+    renderer->loadModel(read_.back(), ignored);
+    read_.pop_back();
+    if (std::chrono::steady_clock::now() - start > std::chrono::duration<float>(seconds)) return false;
+  }
+  if (waiting_.empty()) return true;
+  read_.swap(waiting_);
+  renderer->fetch(read_);
+  return false;
+}
+
 bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, std::string& error) {
+  c.renderer = &renderer;
+  c.assetDir = assetDir;
   const fs::path assets(assetDir);
   std::error_code ec;
   // Characters
-  std::vector<fs::path> files;
-  for (fs::directory_iterator it(assets / "characters", ec), end; !ec && it != end; it.increment(ec))
-    if (it->path().extension() == ".json") files.push_back(it->path());
-  auto rank = [](const fs::path& p) { return p.stem() == "hero" ? 0 : p.stem() == "rival" ? 1 : 2; };
-  std::sort(files.begin(), files.end(), [&](const fs::path& x, const fs::path& y) { return std::pair(rank(x), x) < std::pair(rank(y), y); });
+  struct Found { fs::path file; CharacterDef def; std::string text; };
+  std::vector<Found> found;
   std::string problem;
-  for (const fs::path& f : files) {
-    CharacterDef def;
-    if (loadCharacter(narrow(f), def, problem)) c.defs.push_back(std::move(def)), c.rules += rulesIn(f);
-    else logLine("skipping " + narrow(f) + ": " + problem);
+  for (fs::directory_iterator it(assets / "characters", ec), end; !ec && it != end; it.increment(ec)) {
+    if (it->path().extension() != ".json") continue;
+    Found f{it->path(), {}, rulesIn(it->path())};
+    if (loadCharacter(narrow(f.file), f.def, problem)) found.push_back(std::move(f));
+    else logLine("skipping " + narrow(f.file) + ": " + problem);
   }
-  if (c.defs.empty()) {
+  const auto rank = [](const Found& f) { return f.def.hidden ? 3 : f.file.stem() == "hero" ? 0 : f.file.stem() == "rival" ? 1 : 2; };
+  std::sort(found.begin(), found.end(), [&](const Found& x, const Found& y) { return std::pair(rank(x), narrow(x.file)) < std::pair(rank(y), narrow(y.file)); });
+  for (Found& f : found) c.defs.push_back(std::move(f.def)), c.rules += f.text;
+  if (c.defs.empty() || c.defs.front().hidden) {
     error = "No playable character was found in " + narrow(assets / "characters") + ". " + (problem.empty() ? "" : problem + " ") + "Please extract the whole download again.";
     return false;
   }
-  for (CharacterDef& def : c.defs) {
-    CharacterLook look;
-    look.model = loadFrom(renderer, assets, def.model, problem);
-    if (look.model >= 0) { look.scale = def.modelScale; look.yaw = def.modelYaw; }
-    else {
-      logLine("using the placeholder model for " + def.name + ": " + problem);
-      look.model = renderer.loadModel(kPlaceholder, problem);
-      if (look.model < 0) { error = "The model for " + def.name + " and its replacement could not be loaded. " + problem; return false; }
-      look.scale = 1.85f / std::max(.5f, renderer.info(look.model).boundsMax.y);
-    }
-    const ModelInfo& info = renderer.info(look.model);
-    look.info = info.clips;
-    look.clips = resolveClips(def, info.clips);
-    look.swapped = def.swap.clipPrefix.empty() ? look.clips : resolveClips(def, info.clips, def.swap.clipPrefix);
-    look.raged = def.rage.clipPrefix.empty() ? look.clips : resolveClips(def, info.clips, def.rage.clipPrefix);
-    if (!def.rage.meter.empty()) {
-      const auto layer = [&](const char* name) {
-        const int id = renderer.loadPicture(def.rage.meter + name + ".png", problem, 8, 2);
-        if (id < 0) logLine("the rage meter of " + def.name + " is drawn plainly: " + problem);
-        return id;
-      };
-      look.meter = {layer("_back"), layer("_fill"), layer("_frame"), layer("_full_glow")};
-    }
+  if (!link(c.defs, problem)) logLine(problem);
+  c.looks.resize(c.defs.size());
+  c.kits.resize(c.defs.size());
+  for (size_t i = 0; i < c.defs.size(); ++i) {
+    const CharacterDef& def = c.defs[i];
+    CharacterLook& look = c.looks[i];
+    const auto iconOf = [&](const AbilityDef& a, int slot) {
+      if (!a.icon.empty()) if (const int id = renderer.loadPicture(a.icon, problem); id >= 0) return id;
+      return slot == Attack || slot == AltAttack ? 0 : slot == Dash ? 2 : 1;
+    };
     for (int s = 0; s < SlotCount; ++s) {
-      const AbilityDef& a = def.abilities[s];
-      look.icon[s] = s == Attack || s == AltAttack ? 0 : s == Dash ? 2 : 1;
-      if (!a.icon.empty())
-        if (const int id = renderer.loadPicture(a.icon, problem); id >= 0) look.icon[s] = id;
-      for (const auto* list : {&a.effects, &a.raged})
-        for (const Effect& e : *list)
-          if (!e.model.empty() && !c.thrown.count(e.model))
-            if (const ModelId id = loadFrom(renderer, assets, e.model, problem); id >= 0) c.thrown[e.model] = id;
+      look.icon[s] = iconOf(def.abilities[s], s);
+      if (s < kInputSlots) for (const AbilityDef& a : def.more[s]) look.choices[s].push_back(iconOf(a, s));
     }
-    look.height = std::clamp(info.boundsMax.y * look.scale, 1.f, 3.5f);
-    c.looks.push_back(std::move(look));
+    if (def.rage.meter.empty()) continue;
+    const auto layer = [&](const char* name) {
+      const int id = renderer.loadPicture(def.rage.meter + name + ".png", problem, 8, 2);
+      if (id < 0) logLine("the rage meter of " + def.name + " is drawn plainly: " + problem);
+      return id;
+    };
+    look.meter = {layer("_back"), layer("_fill"), layer("_frame"), layer("_full_glow")};
   }
   const auto picture = [&](const char* name, int cells) {
     const int id = renderer.loadPicture(std::string("ui/grudge/fx/") + name, problem, cells, cells);

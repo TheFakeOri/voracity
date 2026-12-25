@@ -9,6 +9,7 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
 - `src/audio`  library `vor_audio`: the sound device, the mixer, loading and playing cues. Knows nothing of the sim or the app.
 - `src/app`    executable `voracity`: window, input, camera, HUD, turning sim state into a render scene.
 - `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
+- `assets/kits/<character id>.json` how a character with a richer set of animations moves and what it shows. Optional.
 - `assets/arena/*.json` arena layout: walls, props, spawn points, lights.
 - `assets/sounds/sounds.json` which recordings there are, and what plays when. See README.md.
 - `third_party` vendored source (miniaudio, glfw, volk, vulkan-headers, vma, glm, cgltf, stb, json). No downloads at build time.
@@ -58,3 +59,42 @@ messages) over a `Transport` (Steam relay, or UDP in the local network). Only co
 - **Steam** is loaded at run time through its flat C interface (`steam.cpp`), so there is no SDK in this repository. Never add SDK files.
 
 Two scripted games on one PC: `voracity --real-time --host 27965 --script a.txt` and `voracity --real-time --join 127.0.0.1 --script b.txt`.
+
+## Characters with more to them
+
+Everything that decides a fight is in the simulation and in `assets/characters`. The parts beyond plain abilities:
+
+- **Choices.** An ability in the JSON may be a list. The wheel turns through the choices of the slot whose key is held, or through the weapons.
+  `dealt` slots choose by themselves, like cards. `onRelease` abilities start when the key is let go, so that the player can aim them (`World::spot`).
+  A cast keeps the choice it began with (`castPick`), whatever is in hand by then. `charges` saves up uses, `shells` is a magazine per weapon.
+- **Things** (`ThingDef`, `Thing`, `things.cpp`): walls, traps, cameras, chests, loot, smoke, spells that stay. A thing arms, waits for its trigger, fires its
+  effects, can be shot to pieces and wears off. Walls of things are in `World::built()`; ask `World::ground()` for the arena with them.
+- **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds two seats for everyone who can summon, one for a monster and one for
+  a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players.
+- **Forms** (`EffectKind::Become`) change `Fighter::def`; `self` is the character that was chosen. Cooldowns of the other form wait in `rest`.
+- **Light and hearing.** `beam` lights opponents up (`lit`), and `hunts` characters see lit ones anywhere and hurt them more. `hearing` shows sounds instead of the scene.
+
+How it looks is in `assets/kits` and in `src/app`, and decides nothing:
+
+- `Kit` (`kit.h`) reads the JSON. Unknown keys and names are errors, models or clips that don't exist are logged and left out.
+- `Actor` (`actor.h`) plays one fighter: legs, upper body, a full-body move on top, turning the torso towards the aim, things in the hands.
+- `Props` (`props.h`) draws the things of the simulation, and what moves leave in the world for show. It follows the state and only uses events for how something ended,
+  because online a thing can vanish or come back with a correction.
+
+| Part of a kit | What it says |
+|---|---|
+| `stances` | Idle and run clips per way of holding something. Four runs (forward, left, back, right) make a character strafe. `strides` are metres per loop, so feet don't slide at any speed. |
+| `upper`, `torso`, `hand` | Where the upper body starts, which joints turn to the aim, and the node that holds things. |
+| `weapons` | In the order of the choices of `attack`: model, stance, firing and reloading. |
+| `abilities` | The move for each ability id. `strike` is when it lands in the clip; the clip is shifted so that this meets the first effect. |
+| `things` | How each thing of the character looks: its model, clips for arming, waiting, triggering and ending, height, a glow. |
+| `props` | What moves can leave behind for show. |
+| `enter`, `arrive`, `swap`, `hit`, `stunned`, `death`, `win`, `jump` | Moves for these moments. |
+
+A move's times (`at`, `from`, `strike`) are seconds into its clips.
+
+Rendering for them: an instance can play any number of masked clip layers, ride on a node of another instance, hide nodes, and thin out where it hides the player (`Instance`).
+`FrameScene::hearing` switches to the wolf's hearing: a faint outline of the surroundings that an echo sweeps over, and a rough smudge for every sound, gold for enemies who have been lit.
+
+Models are read on another thread (`Renderer::fetch`) and handed to the GPU a few milliseconds' worth per frame (`Content::proceed`), so choosing a character doesn't stop the game.
+Only the chosen characters, with their creatures and forms, are loaded (`Content::prepare`). Together they would not fit on many graphics cards.

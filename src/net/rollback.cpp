@@ -9,7 +9,7 @@ constexpr int kSnapshots = Rollback::kAhead + 4;
 constexpr int kSameEvent = 20;                    // steps an event may move in time and still be the one that was shown
 constexpr int kForget = 90;
 int16_t fixed(float metres) { return int16_t(std::lround(std::clamp(metres, -63.f, 63.f) * kAimScale)); }
-bool same(const Event& a, const Event& b) { return a.kind == b.kind && a.fighter == b.fighter && a.other == b.other && a.slot == b.slot; }
+bool same(const Event& a, const Event& b) { return a.kind == b.kind && a.fighter == b.fighter && a.other == b.other && a.slot == b.slot && a.fx == b.fx; }
 }
 
 Command pack(const Input& in) {
@@ -18,6 +18,7 @@ Command pack(const Input& in) {
   c.moveX = part(in.move.x), c.moveY = part(in.move.y);
   c.aimX = fixed(in.aim.x), c.aimY = fixed(in.aim.y);
   for (int s = 0; s < kInputSlots; ++s) if (in.hold[s]) c.hold |= uint8_t(1 << s);
+  if (in.turn) c.hold |= in.turn > 0 ? 0x40 : 0x80;            // the two bits that are left
   return c;
 }
 Input unpack(const Command& c) {
@@ -25,6 +26,7 @@ Input unpack(const Command& c) {
   in.move = glm::vec2(c.moveX, c.moveY) / 127.f;
   in.aim = glm::vec2(c.aimX, c.aimY) / kAimScale;
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = c.hold >> s & 1;
+  in.turn = (c.hold >> 6 & 1) - (c.hold >> 7 & 1);
   return in;
 }
 

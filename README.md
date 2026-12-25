@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, four fighters, a training dummy, a bot, and online duels through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, seven fighters, a training dummy, a bot, and online duels through Steam.
 
 ## Play
 
@@ -15,13 +15,16 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | 2 or E, 3 or F | Second and third skill, for fighters who have them |
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap |
+| Mouse wheel or V | Next weapon (Tack). While you hold a skill with several choices, the wheel goes through them; let go to use it |
 | C / X | Next character / next opponent |
 | Tab | Switch between the training dummy and the bot |
 | Backspace | Restart |
 | Esc / F11 / F3 | Menu / fullscreen / frame time |
 | M | Sound on or off. The volume is in the menu |
 
-The game starts against the dummy.
+The game starts against the dummy. Another character's models load while the game goes on; the switch happens as soon as they are there.
+
+## The fighters
 
 | Fighter | Plays like |
 |---|---|
@@ -29,6 +32,9 @@ The game starts against the dummy.
 | Holgrun | Slow, tough axe fighter whose slam and charge stun. |
 | Strafe | Shooter with an AK-47, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
+| Tack | Builder with seven weapons. Puts up walls, traps and spring pads, patches himself up and opens crates for loot. |
+| Hask | Night warden with a pistol and a searchlight. Whoever stands in his light stays marked. Then he turns into the Hush, a wolf that finds marked opponents anywhere and hurts them more. |
+| Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a boss. |
 
 Grudge's abilities:
 
@@ -39,6 +45,39 @@ Grudge's abilities:
 | Grit (2) | A third of the damage he takes arrives late, shown dark on his health bar. Grit wipes most of it away and shoves enemies back. | Wipes all of it away |
 | Carve (Space) | A dash that cuts whoever he passes. | A shadow repeats the cut |
 | Settle the Score (R) | Only at full rage: leaps to the pointer and slams down. Anyone left with a fifth of their health or less dies. | |
+
+Tack's abilities:
+
+| Ability | What it does |
+|---|---|
+| Seven weapons (left click) | Brad pistol, Longspan rifle, Stitcher SMG, Twin Joist shotgun, Plumbline sniper, Wrecker launcher and Splitter maul. Each has its own magazine. |
+| Nail Bloom (1) | A nail grenade. |
+| Build (2) | Wall, window, doorway, floor, ramp or roof on a grid. Walls stop shots and sight until they are shot down, a window lets both through, a floor makes him faster and a ramp stronger while he stands on it, and a roof hides him below it. |
+| Pocket (3) | Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) or a Spring Pad that throws him ahead. |
+| Crate (R) | The next of three crates with loot to pick up: a weapon with more punch for a while, stone or steel for stronger walls, ammunition, healing. |
+| Dodge roll (Space) | A quick roll. |
+
+Hask's abilities, and what they are while he is the Hush:
+
+| Key | Hask | The Hush |
+|---|---|---|
+| Left click | Pistol | Claws |
+| 1 | A heavy claw | A long leap that crashes down |
+| 2 | Trail camera: lights up opponents who come near and shows them to you | Listen: the screen goes dark, but you see every sound, even behind walls |
+| 3 | Lights up all his cameras at once | Howl: slows opponents and makes him faster |
+| Space | Dodge | Slip away |
+| R | Hush form: turns into the wolf for 12 seconds | Turn back |
+
+Orsin's abilities:
+
+| Ability | What it does |
+|---|---|
+| Card throw (left click) | A spinning card. |
+| Giant card (1) | A card the size of a door that slams down. |
+| Monster card (2) | Calls the monster that was dealt: Ashmoth, Bellwarden, Briar Stag or Cairn Tortoise. While a Briar Stag stands, he can give it up for the much stronger Cathedral Stag. |
+| Trap or spell card (3) | Jaw of Debts, Hanging Verdict and Mirror Grave wait for opponents or throw shots back. Ember Writ burns the ground, Ninefold Blades circle him, Borrowed Hour makes his cooldowns shorter. |
+| Boss card (R) | The Ossuary Regent, Solenne or Vhal fights for him for a while. |
+| Leap (Space) | A leap with his coat spread out. |
 
 Look away from a flash and it blinds you for a much shorter time.
 
@@ -78,6 +117,12 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 
 Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. The game loads every JSON file in that folder, and C steps through them. `DESIGN.md` has the model requirements.
 
+A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons to choose from, walls, traps, chests with loot and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows cards that are dealt, monsters and bosses. `DESIGN.md` explains all of it.
+
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask and Orsin into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
+
+To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6.
+
 ## Change the arena
 
 `assets/arena/ruins.json` holds the walls, props and lights. A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base.
@@ -104,9 +149,9 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, no music yet. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models are free Sketchfab models, so other games may use them too. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush and Orsin Vale were made for this game. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits
 
-The fighter models are CC BY 4.0, so `assets/CREDITS.md` must ship with the game.
+The models of Orrek, Holgrun, Strafe and Grudge are CC BY 4.0, so `assets/CREDITS.md` must ship with the game.

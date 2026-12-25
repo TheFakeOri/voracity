@@ -11,6 +11,7 @@ struct FxStyle {
   float weight = 1;              // 0.7 light and quick .. 1.6 heavy
   int gun = 0;                   // 1 rifle, 2 sniper, 3 shotgun: tracers and muzzle flashes instead of magic
   enum Stuff { Light, Steel, Blood, Dust, Rubble } stuff = Light;   // what flies about; Rubble is dust that leaves a crater
+  bool glowing = true;           // the crater
   float lift = 0;                // upward acceleration of its sparks: positive burns, negative falls
 };
 // Known words in the fx id pick a look ("frost_nova", "fire_slash"); anything else uses the character colour.
@@ -38,10 +39,15 @@ public:
   void shells(glm::vec2 pos, glm::vec2 dir, float height, int count);       // empty ones thrown out of a shotgun
   void charge(glm::vec2 pos, const FxStyle&, float dt);                     // while winding up
   void footstep(glm::vec2 pos, glm::vec2 vel);
+  void smoke(glm::vec2 pos, float spread);                                  // one puff of a cloud this wide
+  void aura(glm::vec2 pos, glm::vec3 color);                                // something good happens to a fighter
+  void thud(glm::vec2 pos, float radius);                                   // something is put down: a little dust around it
+  void rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color); // a wall or a chest falls to pieces
+  void snapshot(glm::vec2 pos, float radius);                               // the flash of a camera
   void update(float dt);                                                    // once per frame, before the calls below
   // Every frame for things that exist; what is not mentioned fades out.
   void anchor(int fighter, glm::vec2 pos);
-  void projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, float height, const FxStyle&, float dt);
+  void projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, float height, const FxStyle&, float dt, bool model = false);   // model: a thing flies, so it needs no light of its own
   void thrown(int id, glm::vec3 pos, bool burning, bool inAir, float dt);
   void fire(glm::vec2 pos, float radius, float strength, float dt);         // burning ground
   void rage(glm::vec2 pos, float strength, float dt);                       // embers around somebody at full rage

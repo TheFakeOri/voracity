@@ -1,0 +1,125 @@
+{
+  "id": "orsin", "name": "Orsin Vale", "model": "models/orsin/orsin.glb", "health": 118, "speed": 5.1, "radius": 0.45, "color": [0.95, 0.72, 0.36],
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "throw_right", "cast": "giant_card_slam", "dash": "leap", "hit": "hit", "death": "death",
+    "summon": "summon", "trap": "set_trap", "spell": "cast_spell", "sacrifice": "sacrifice", "ultimate": "ultimate"
+  },
+  "abilities": {
+    "attack": {
+      "id": "card_throw", "name": "Card throw", "clip": "attack", "cooldown": 0.46, "castTime": 0.22, "recover": 0.16, "moveScale": 0.85,
+      "track": true, "icon": "ui/orsin/card_throw.png",
+      "effects": [ { "kind": "projectile", "at": 0.19, "damage": 5.5, "knockback": 1, "speed": 20, "range": 9.5, "radius": 0.16, "fx": "card_throw" } ]
+    },
+    "skill": {
+      "id": "giant_card", "name": "Giant card", "clip": "cast", "cooldown": 7, "castTime": 0.8, "recover": 0.3, "moveScale": 0.3,
+      "icon": "ui/orsin/giant_card.png",
+      "effects": [ { "kind": "area_burst", "at": 0.75, "damage": 18, "knockback": 6, "stun": 0.4, "range": 5, "radius": 1.8, "fx": "dust_card" } ]
+    },
+    "dash": {
+      "id": "coat_leap", "name": "Leap", "clip": "dash", "cooldown": 3, "castTime": 0.4, "recover": 0.1, "moveScale": 1,
+      "icon": "ui/orsin/coat_leap.png",
+      "effects": [ { "kind": "dash", "at": 0, "range": 4, "duration": 0.4, "radius": 0.45, "invulnerable": true, "fx": "leap" } ]
+    },
+    "skill2": [
+      {
+        "id": "call_ashmoth", "name": "Ashmoth", "clip": "summon", "cooldown": 11, "castTime": 0.6, "recover": 0.25, "moveScale": 0.35, "warmup": 1.5,
+        "icon": "ui/orsin/ashmoth.png",
+        "effects": [ { "kind": "summon", "at": 0.48, "range": 3, "what": "ashmoth", "fx": "card_play" } ]
+      },
+      {
+        "id": "call_bellwarden", "name": "Bellwarden", "clip": "summon", "cooldown": 11, "castTime": 0.6, "recover": 0.25, "moveScale": 0.35,
+        "warmup": 1.5, "icon": "ui/orsin/bellwarden.png",
+        "effects": [ { "kind": "summon", "at": 0.48, "range": 3, "what": "bellwarden", "fx": "card_play" } ]
+      },
+      {
+        "id": "call_briar_stag", "name": "Briar Stag", "clip": "summon", "cooldown": 11, "castTime": 0.6, "recover": 0.25, "moveScale": 0.35,
+        "warmup": 1.5, "icon": "ui/orsin/briar_stag.png",
+        "effects": [ { "kind": "summon", "at": 0.48, "range": 3, "what": "briar_stag", "fx": "card_play" } ]
+      },
+      {
+        "id": "call_cairn_tortoise", "name": "Cairn Tortoise", "clip": "summon", "cooldown": 11, "castTime": 0.6, "recover": 0.25, "moveScale": 0.35,
+        "warmup": 1.5, "icon": "ui/orsin/cairn_tortoise.png",
+        "effects": [ { "kind": "summon", "at": 0.48, "range": 3, "what": "cairn_tortoise", "fx": "card_play" } ]
+      },
+      {
+        "id": "tribute", "name": "Cathedral Stag", "clip": "sacrifice", "cooldown": 11, "castTime": 1.0, "recover": 0.25, "moveScale": 0.35,
+        "warmup": 1.5, "icon": "ui/orsin/cathedral_stag.png",
+        "effects": [ { "kind": "summon", "at": 0.95, "range": 3, "what": "cathedral_stag", "fx": "card_play", "tribute": true } ],
+        "needsNoble": true
+      }
+    ],
+    "skill3": [
+      {
+        "id": "jaw_of_debts", "name": "Jaw of Debts", "clip": "trap", "cooldown": 8, "castTime": 0.6, "recover": 0.2, "moveScale": 0.35, "warmup": 1,
+        "icon": "ui/orsin/jaw_of_debts.png",
+        "effects": [ { "kind": "place", "at": 0.51, "range": 5, "what": "jaw_of_debts", "fx": "card_set" } ]
+      },
+      {
+        "id": "hanging_verdict", "name": "Hanging Verdict", "clip": "trap", "cooldown": 8, "castTime": 0.6, "recover": 0.2, "moveScale": 0.35,
+        "warmup": 1, "icon": "ui/orsin/hanging_verdict.png",
+        "effects": [ { "kind": "place", "at": 0.51, "range": 5, "what": "hanging_verdict", "fx": "card_set" } ]
+      },
+      {
+        "id": "mirror_grave", "name": "Mirror Grave", "clip": "trap", "cooldown": 8, "castTime": 0.6, "recover": 0.2, "moveScale": 0.35, "warmup": 1,
+        "icon": "ui/orsin/mirror_grave.png",
+        "effects": [ { "kind": "place", "at": 0.51, "range": 5, "what": "mirror_grave", "fx": "card_set" } ]
+      },
+      {
+        "id": "ember_writ", "name": "Ember Writ", "clip": "spell", "cooldown": 8, "castTime": 0.5, "recover": 0.2, "moveScale": 0.5, "warmup": 1,
+        "icon": "ui/orsin/ember_writ.png",
+        "effects": [ { "kind": "place", "at": 0.45, "range": 7.5, "what": "ember_writ", "fx": "card_play" } ]
+      },
+      {
+        "id": "ninefold_blades", "name": "Ninefold Blades", "clip": "spell", "cooldown": 8, "castTime": 0.5, "recover": 0.2, "moveScale": 0.5,
+        "warmup": 1, "icon": "ui/orsin/ninefold_blades.png",
+        "effects": [ { "kind": "place", "at": 0.45, "range": 0, "what": "ninefold_blades", "fx": "card_play" } ]
+      },
+      {
+        "id": "borrowed_hour", "name": "Borrowed Hour", "clip": "spell", "cooldown": 8, "castTime": 0.5, "recover": 0.2, "moveScale": 0.5, "warmup": 1,
+        "icon": "ui/orsin/borrowed_hour.png",
+        "effects": [ { "kind": "place", "at": 0.45, "range": 1.6, "what": "borrowed_hour", "fx": "card_play" } ]
+      }
+    ],
+    "ult": [
+      {
+        "id": "call_ossuary_regent", "name": "Ossuary Regent", "clip": "ultimate", "cooldown": 45, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15,
+        "warmup": 12, "icon": "ui/orsin/ossuary_regent.png",
+        "effects": [ { "kind": "summon", "at": 1.14, "range": 4, "what": "ossuary_regent", "fx": "card_boss" } ]
+      },
+      {
+        "id": "call_solenne", "name": "Solenne", "clip": "ultimate", "cooldown": 45, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15, "warmup": 12,
+        "icon": "ui/orsin/solenne.png",
+        "effects": [ { "kind": "summon", "at": 1.14, "range": 4, "what": "solenne", "fx": "card_boss" } ]
+      },
+      {
+        "id": "call_vhal", "name": "Vhal", "clip": "ultimate", "cooldown": 45, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15, "warmup": 12,
+        "icon": "ui/orsin/vhal.png",
+        "effects": [ { "kind": "summon", "at": 1.14, "range": 4, "what": "vhal", "fx": "card_boss" } ]
+      }
+    ]
+  },
+  "dealt": ["skill2", "skill3", "ult"],
+  "things": {
+    "jaw_of_debts": {
+      "name": "Jaw of Debts", "group": "trap", "limit": 3, "arm": 1.2, "life": 22, "radius": 0.7, "trigger": 0.85,
+      "effects": [ { "kind": "area_burst", "at": 0.12, "damage": 16, "stun": 1.0, "radius": 0.95, "fx": "steel_jaw" } ]
+    },
+    "hanging_verdict": {
+      "name": "Hanging Verdict", "group": "trap", "limit": 3, "arm": 1.4, "life": 22, "radius": 0.6, "trigger": 2.2,
+      "effects": [ { "kind": "area_burst", "at": 0.5, "damage": 24, "knockback": 6, "slow": 0.3, "slowTime": 1, "radius": 1.9, "fx": "steel_verdict" } ]
+    },
+    "mirror_grave": {
+      "name": "Mirror Grave", "group": "trap", "limit": 3, "arm": 1.4, "life": 22, "radius": 0.7, "trigger": 2.0, "area": 2.6, "mirror": 2.5,
+      "effects": [ { "kind": "area_burst", "at": 0.45, "damage": 10, "knockback": 12, "radius": 2.2, "fx": "steel_mirror" } ]
+    },
+    "ember_writ": {
+      "name": "Ember Writ", "group": "spell", "limit": 3, "arm": 0.7, "life": 6, "radius": 1, "fuse": 0.35,
+      "effects": [ { "kind": "area_burst", "at": 0.25, "damage": 24, "knockback": 5, "radius": 1.9, "fx": "fire_writ" } ]
+    },
+    "ninefold_blades": {
+      "name": "Ninefold Blades", "group": "spell", "limit": 3, "arm": 0.7, "life": 8, "follows": true, "area": 1.5, "damage": 12, "fuse": 5,
+      "effects": [ { "kind": "area_burst", "at": 0.75, "damage": 10, "knockback": 4, "radius": 3.6, "fx": "steel_blades" } ]
+    },
+    "borrowed_hour": { "name": "Borrowed Hour", "group": "spell", "limit": 3, "arm": 0.6, "life": 5.5, "radius": 0.4, "area": 3, "quick": 2.5, "slow": 0.3 }
+  }
+}

@@ -213,7 +213,7 @@ void OnlineMenu::card(FrameScene& s, int side, glm::vec2 screen, const TextMeasu
     if (icon.icon >= 64) icon.color = glm::vec4(1);
     else icon.pos += 5 * k, icon.size -= 10 * k, icon.color = glm::vec4(glm::mix(def.color, glm::vec3(1), .5f), 1);
     s.rects.push_back(icon);
-    label(s, at + glm::vec2(42, 9) * k, 14 * k, slot == Ult ? kGold : kText, fitting(a.name, 14 * k, 116 * k, measure));
+    label(s, at + glm::vec2(42, 9) * k, 14 * k, slot == Ult ? kGold : kText, fitting(def.choices(slot) > 1 ? a.name + " +" + std::to_string(def.choices(slot) - 1) : a.name, 14 * k, 116 * k, measure));
     ++n;
   }
   if (side) label(s, {cx, c.pos.y + c.size.y - 48 * k}, 20 * k, seat.ready ? kGood : kFaint, seat.ready ? "Ready" : "Not ready yet", 1);

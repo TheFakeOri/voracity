@@ -72,6 +72,7 @@ private:
 
   ArenaDef arena_;
   std::vector<CharacterDef> defs_;
+  bool playable(int c) const { return c >= 0 && size_t(c) < defs_.size() && !defs_[size_t(c)].hidden; }
   std::string version_, status_;
   Stage stage_ = Stage::Off;
   bool hosting_ = false, local_ = false, called_ = false;

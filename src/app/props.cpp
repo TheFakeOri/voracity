@@ -1,0 +1,204 @@
+#include "props.h"
+#include <algorithm>
+#include <glm/gtc/matrix_transform.hpp>
+namespace vor {
+namespace {
+constexpr float kDissolve = .4f, kAppear = .2f, kFlight = .4f, kTaken = .18f, kBlend = .12f;
+constexpr size_t kMaxProps = 24;
+glm::vec3 arc(glm::vec3 a, glm::vec3 b, float t) { return glm::mix(a, b, t) + glm::vec3(0, 4 * t * (1 - t) * (.5f + .16f * glm::distance(a, b)), 0); }
+}
+
+void Props::spawn(const Kit& kit, int kind, int owner, glm::vec2 pos, float yaw) {
+  if (kind < 0 || kit.props[size_t(kind)].model < 0 || props_.size() >= kMaxProps) return;
+  props_.push_back({&kit, kind, owner, pos, yaw});
+}
+
+void Props::event(const Event& e, const World& world) {
+  for (ThingView& v : things_) {
+    if (v.thing.id != e.other || v.ending >= 0) continue;
+    if (e.kind == EventKind::Struck) v.flash = 1;
+    if (e.kind != EventKind::Gone) continue;
+    v.why = std::max(1, int(e.amount)), v.ending = 0;
+    if (e.slot >= 0 && size_t(e.slot) < world.fighters().size()) v.taker = world.fighters()[size_t(e.slot)].pos;
+  }
+}
+
+float Props::armTime(const ThingView& v) { return v.def->arm >= .25f || !v.look->arm ? v.def->arm : v.look->arm.duration; }
+float Props::length(const ThingView& v) {
+  if (v.why == 3) return kTaken;
+  if (v.why == 2 && v.look->destroyed) return v.look->destroyed.duration;
+  const float trigger = v.thing.uses > 0 ? std::max(0.f, v.look->triggerLength() - (v.since - v.ending)) : 0.f;    // it is gone at once for the simulation
+  return trigger + (v.why == 1 ? v.look->expire.duration : 0.f);
+}
+Props::Pose Props::pose(const ThingView& v) {
+  const ThingLook& k = *v.look;
+  const auto held = [](ClipRef c, float t) { return Pose{c.clip, std::clamp(t, 0.f, c.duration * .999f)}; };
+  if (v.ending >= 0 && v.why == 2 && k.destroyed) return held(k.destroyed, v.ending);
+  if (v.thing.uses > 0 && !k.trigger.empty()) {
+    float t = v.since;
+    for (const ClipRef& c : k.trigger) { if (t < c.duration) return held(c, t); t -= c.duration; }
+    if (v.ending >= 0) return k.expire ? held(k.expire, t) : held(k.trigger.back(), 1e9f);
+  } else if (v.ending >= 0 && k.expire) return held(k.expire, v.ending);
+  const float arm = armTime(v);
+  if (k.arm && (v.age < arm || !k.idle)) return held(k.arm, arm > 0 ? v.age / arm * k.arm.duration : 1e9f);
+  return k.idle ? Pose{k.idle.clip, std::fmod(std::max(0.f, v.age - arm), std::max(.01f, k.idle.duration))} : Pose{};
+}
+
+void Props::update(float dt, const World& world, const Content& content, const std::vector<glm::vec2>& fighters, Effects& effects) {
+  for (ThingView& v : things_) v.there = false;
+  for (const Thing& t : world.things()) {
+    const Kit* kit = content.kits[size_t(t.def)].get();
+    if (!kit || size_t(t.kind) >= kit->things.size()) continue;
+    auto it = std::find_if(things_.begin(), things_.end(), [&](const ThingView& v) { return v.thing.id == t.id && v.ending < 0; });
+    if (it == things_.end()) {
+      ThingView v{t, &kit->things[size_t(t.kind)], &world.kind(t)};
+      v.age = t.age;
+      if (t.from >= 0) for (const ThingView& o : things_) if (o.thing.id == t.from) v.from = o.pos, v.thrown = true;
+      things_.push_back(v);
+      it = things_.end() - 1;
+    }
+    ThingView& v = *it;
+    v.there = true;
+    v.thing = t;
+    v.pos = v.def->follows && size_t(t.owner) < fighters.size() ? fighters[size_t(t.owner)] : t.pos;
+    v.age += dt, v.since += dt;            // smooth between the steps of the simulation
+    if (std::abs(v.age - t.age) > .05f) v.age = t.age;
+    if (std::abs(v.since - t.since) > .05f) v.since = t.since;
+  }
+  for (ThingView& v : things_) {
+    if (!v.there && v.ending < 0) v.why = 4, v.ending = 0;       // online it may turn out that it never was
+    if (v.ending >= 0) v.ending += dt, v.age += dt * float(!v.there), v.since += dt * float(!v.there);
+    v.flash = std::max(0.f, v.flash - dt * 6);
+    const Pose p = pose(v);
+    if (p.clip != v.now.clip) v.before = v.now, v.blend = v.now.clip < 0 ? 1.f : 0.f;
+    v.now = p;
+    v.blend = std::min(1.f, v.blend + dt / kBlend);
+    if (v.def->smoke > 0 && v.age > v.def->arm) {
+      const float left = v.ending >= 0 ? 0.f : v.def->life - v.age;
+      for (v.debt += dt * 34 * saturate((left - .9f) * 2); v.debt >= 1; v.debt -= 1) effects.smoke(v.pos, v.def->smoke * saturate(v.age / .8f));
+    }
+  }
+  std::erase_if(things_, [](const ThingView& v) { return v.ending >= 0 && v.ending >= length(v) + (v.why == 3 ? 0.f : kDissolve); });
+  for (Prop& p : props_) {
+    const std::vector<PropStep>& steps = p.def().steps;
+    p.time += dt;
+    if (p.gone >= 0) { p.gone += dt; continue; }
+    if (steps.empty()) { p.gone = 0; continue; }
+    const PropStep& s = steps[p.step];
+    if (p.time < (s.seconds > 0 ? s.seconds : s.clip.duration)) continue;
+    if (p.step + 1 < steps.size()) ++p.step, p.time = 0;
+    else p.gone = 0;
+  }
+  std::erase_if(props_, [](const Prop& p) { return p.gone >= kDissolve; });
+}
+
+float Props::rise(glm::vec2 pos) const {
+  float up = 0;
+  for (const ThingView& v : things_) {
+    if (v.look->rise <= 0 || v.ending >= 0 || v.def->half.y <= 0) continue;
+    const glm::vec2 d = pos - v.pos, z = dirOf(v.thing.angle), l(glm::dot(d, {z.y, -z.x}), glm::dot(d, z));
+    if (std::abs(l.x) <= v.def->half.x && std::abs(l.y) <= v.def->half.y) up = std::max(up, v.look->rise * (l.y / v.def->half.y * .5f + .5f) * saturate(v.age / std::max(.01f, armTime(v))));
+  }
+  return up;
+}
+
+glm::mat4 Props::place(const ThingLook& k, glm::vec3 pos, float yaw, float size) {
+  return glm::scale(glm::rotate(glm::translate(glm::mat4(1), pos + glm::vec3(0, k.lift, 0)), yaw + k.yaw, glm::vec3(0, 1, 0)), glm::vec3(1, k.tall, 1) * (k.scale * size));
+}
+bool Props::shown(const World& world, const ThingView& v, int viewer) {
+  const Fighter& eye = world.fighters()[size_t(viewer)];
+  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos)) return true;
+  if (v.def->walls.empty()) return false;
+  // A wall hides its own middle, so look at the side of it that is turned here.
+  const glm::vec2 along = dirOf(v.thing.angle + kPi / 2), face = dirOf(v.thing.angle) * (glm::dot(dirOf(v.thing.angle), eye.pos - v.pos) < 0 ? -.35f : .35f);
+  for (float at : {-1.4f, 0.f, 1.4f}) if (world.clearSight(eye.pos, v.pos + along * at + face)) return true;
+  return false;
+}
+
+void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll, glm::vec3 own, glm::vec3 other) const {
+  const Fighter& eye = world.fighters()[size_t(viewer)];
+  for (const ThingView& v : things_) {
+    const ThingLook& k = *v.look;
+    const ThingDef& d = *v.def;
+    if (!seeAll && !shown(world, v, viewer)) continue;
+    const float over = v.ending < 0 ? 0.f : v.why == 3 ? 0.f : saturate((v.ending - length(v)) / kDissolve);
+    const float there = (1 - over) * saturate(v.age / kAppear);
+    const glm::vec3 team = v.thing.team == eye.team ? own : other;
+    if (v.ending < 0) {
+      // Whose it is, and how far it reaches.
+      const bool works = v.age >= d.arm, trap = d.trigger > 0 && !d.own && !d.anyone;
+      const float reach = d.area > 0 ? d.area : trap ? d.trigger + .3f : 0.f;
+      if (reach > 0) {
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {reach, .05f}, glm::vec4(team, (works ? .8f : .4f) * there), 1});
+        scene.decals.push_back({DecalShape::Disc, v.pos, 0, {reach, 0}, glm::vec4(team, .16f * there), saturate(v.age / std::max(.01f, d.arm))});
+      } else if (!d.pickup && d.walls.empty() && d.half.x <= 0 && d.radius < 1 && d.loot.empty() && k.model >= 0)
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.radius + .18f, .05f}, glm::vec4(team, .8f * there), 1});
+    }
+    if (k.model < 0) continue;
+    Instance i;
+    i.model = k.model;
+    glm::vec3 at = ground(v.pos);
+    if (v.thrown && v.age < kFlight) at = arc(ground(v.from, .3f), at, saturate(v.age / kFlight));
+    float size = 1;
+    if (v.ending >= 0 && v.why == 3) {                // into the hands of whoever takes it
+      const float t = saturate(v.ending / kTaken);
+      at = glm::mix(at, ground(v.taker, 1.f), t * t), size = 1 - .7f * t;
+    }
+    if (k.spin != 0) at.y += .05f * std::sin(v.age * 2.4f);
+    i.transform = place(k, at, v.thing.angle + k.spin * v.age, size);
+    i.clipA = v.now.clip, i.timeA = v.now.time;
+    if (v.blend < 1) i.clipB = i.clipA, i.timeB = i.timeA, i.blend = v.blend, i.clipA = v.before.clip, i.timeA = v.before.time;
+    i.dissolve = std::max(over, k.fade && !v.thrown ? 1 - saturate(v.age / kAppear) : 0.f);
+    i.flash = glm::vec3(1.f, .9f, .8f) * (v.flash * v.flash * .16f);
+    if (d.health > 0) i.tint = glm::vec4(glm::vec3(.62f + .38f * saturate(v.thing.health / d.health * 1.25f)), 1);     // damage shows
+    i.seeThrough = glm::distance(v.pos, eye.pos) < 7;  // a wall never hides the player
+    if (k.glow != glm::vec3(0)) scene.lights.push_back({at + glm::vec3(0, k.lift + .4f, 0), 2.6f, k.glow * (there * (.88f + .12f * std::sin(v.age * 3)))});
+    scene.instances.push_back(i);
+    if (k.under < 0 || (v.thrown && v.age < kFlight) || v.why == 3) continue;
+    i.model = k.under, i.clipA = i.clipB = -1, i.blend = 0, i.castShadow = false, i.flash = {}, i.tint = glm::vec4(1);
+    i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos, .02f)), -.35f * k.spin * v.age, glm::vec3(0, 1, 0));
+    scene.instances.push_back(i);
+  }
+  for (const Prop& p : props_) {
+    const PropKind& def = p.def();
+    if (!seeAll && p.owner != viewer && !world.clearSight(eye.pos, p.pos)) continue;
+    Instance i;
+    i.model = def.model;
+    i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), ground(p.pos, def.lift + .02f)), p.yaw + def.yaw, glm::vec3(0, 1, 0)), glm::vec3(def.scale));
+    size_t at = p.step;                                  // a step without a clip keeps the last pose of the step before it
+    while (at > 0 && !def.steps[at].clip) --at;
+    if (!def.steps.empty() && def.steps[at].clip) {
+      const ClipRef c = def.steps[at].clip;
+      const float t = at != p.step || p.gone >= 0 ? c.duration * .999f : def.steps[at].seconds > c.duration ? std::fmod(p.time, c.duration) : std::min(p.time, c.duration * .999f);
+      i.clipA = c.clip, i.timeA = t * def.steps[at].rate;          // the durations are already divided by it
+    }
+    if (p.gone >= 0) i.dissolve = saturate(p.gone / kDissolve);
+    i.seeThrough = true;
+    scene.instances.push_back(i);
+  }
+}
+
+void Props::ghost(FrameScene& scene, const Content& content, const World::Spot& spot, bool fits) const {
+  if (spot.def < 0 || spot.kind < 0) return;
+  const ThingDef& d = content.defs[size_t(spot.def)].things[size_t(spot.kind)];
+  const glm::vec3 color = fits ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f);
+  const float reach = d.area > 0 ? d.area : d.sight > 0 ? d.sight : d.trigger > 0 ? d.trigger + .3f : 0.f;
+  if (reach > 0) scene.decals.push_back({DecalShape::Ring, spot.pos, 0, {reach, .05f}, glm::vec4(color, .7f), 1});
+  if (d.grid <= 0) scene.decals.push_back({DecalShape::Ring, spot.pos, 0, {std::max(.35f, d.half.x > 0 ? d.half.x : d.radius), .05f}, glm::vec4(color, .8f), 1});
+  for (const Wall& w : d.walls) {
+    const glm::vec2 z = dirOf(spot.angle), x(z.y, -z.x), middle = spot.pos + x * w.center.x + z * w.center.y;
+    scene.decals.push_back({DecalShape::Line, middle - x * w.half.x, angleOf(x), {w.half.x * 2, w.half.y * 2 + .12f}, glm::vec4(color, .7f), 1});
+  }
+  const Kit* kit = content.kits[size_t(spot.def)].get();
+  if (!kit || size_t(spot.kind) >= kit->things.size() || kit->things[size_t(spot.kind)].model < 0) return;
+  const ThingLook& k = kit->things[size_t(spot.kind)];
+  Instance i;
+  i.model = k.model;
+  i.transform = place(k, ground(spot.pos), spot.angle);
+  const ClipRef c = k.idle ? k.idle : k.arm;
+  i.clipA = c.clip, i.timeA = k.idle ? 0.f : c.duration * .999f;
+  i.tint = glm::vec4(fits ? glm::vec3(.75f, .95f, 1.1f) : glm::vec3(1.2f, .5f, .4f), .42f);
+  i.castShadow = false;
+  scene.instances.push_back(i);
+}
+}

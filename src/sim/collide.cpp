@@ -101,15 +101,16 @@ float penetration(const Wall& w, glm::vec2 p, float r, glm::vec2& normal) {
   return r + gap.y;
 }
 
-bool overlaps(const ArenaDef& arena, glm::vec2 p, float r, bool includeLow) {
-  if (p != clampToBorder(arena, p, r)) return true;
+bool overlaps(const Ground& ground, glm::vec2 p, float r, bool includeLow) {
+  if (p != clampToBorder(ground.arena, p, r)) return true;
   glm::vec2 n;
-  for (const Wall& w : arena.walls)
-    if ((includeLow || !w.low) && penetration(w, p, r, n) > 0) return true;
+  for (size_t i = 0; i < ground.size(); ++i)
+    if ((includeLow || !ground[i].low) && penetration(ground[i], p, r, n) > 0) return true;
   return false;
 }
 
-Sweep sweepCircle(const ArenaDef& arena, glm::vec2 a, glm::vec2 b, float r, bool includeLow) {
+Sweep sweepCircle(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, bool includeLow) {
+  const ArenaDef& arena = ground.arena;
   Sweep out;
   const glm::vec2 d = b - a, lim = glm::max(arena.half - glm::vec2(r), glm::vec2(0));
   for (int i = 0; i < 2; ++i) {
@@ -122,12 +123,14 @@ Sweep sweepCircle(const ArenaDef& arena, glm::vec2 a, glm::vec2 b, float r, bool
   }
   float t = 0;
   glm::vec2 n;
-  for (const Wall& w : arena.walls)
-    if ((includeLow || !w.low) && sweepWall(w, a, b, r, t, n) && (!out.hit || t < out.t)) out = {true, t, n};
+  for (size_t i = 0; i < ground.size(); ++i)
+    if ((includeLow || !ground[i].low) && sweepWall(ground[i], a, b, r, t, n) && (!out.hit || t < out.t)) out = {true, t, n, int(i) - int(arena.walls.size())};
+  out.built = std::max(out.built, -1);
   return out;
 }
 
-void slide(const ArenaDef& arena, glm::vec2& p, glm::vec2 delta, float r, glm::vec2* velA, glm::vec2* velB) {
+void slide(const Ground& ground, glm::vec2& p, glm::vec2 delta, float r, glm::vec2* velA, glm::vec2* velB) {
+  const ArenaDef& arena = ground.arena;
   // Short steps, never longer than a fraction of the radius, so that nothing is skipped however thin.
   const float len = glm::length(delta);
   if (!(len > 0) || !std::isfinite(len)) return;
@@ -150,9 +153,9 @@ void slide(const ArenaDef& arena, glm::vec2& p, glm::vec2 delta, float r, glm::v
           stop(n);
         }
       p = inside;
-      for (const Wall& w : arena.walls) {
+      for (size_t w = 0; w < ground.size(); ++w) {
         glm::vec2 n;
-        const float depth = penetration(w, p, r, n);
+        const float depth = penetration(ground[w], p, r, n);
         if (depth <= 0) continue;
         p += n * (depth + 1e-5f);
         stop(n);
@@ -160,22 +163,30 @@ void slide(const ArenaDef& arena, glm::vec2& p, glm::vec2 delta, float r, glm::v
       }
       p = clampToBorder(arena, p, r);
     }
-    if (!clear && overlaps(arena, p, r - 2 * kSkin, true)) {  // wedged in a tight corner: stay put
+    if (!clear && overlaps(ground, p, r - 2 * kSkin, true)) {  // wedged in a tight corner: stay put
       p = before;
       return;
     }
   }
 }
 
-glm::vec2 freeSpot(const ArenaDef& arena, glm::vec2 p, float r) {
+glm::vec2 freeSpot(const Ground& ground, glm::vec2 p, float r) {
+  const ArenaDef& arena = ground.arena;
   p = clampToBorder(arena, p, r);
-  if (!overlaps(arena, p, r, true)) return p;
+  if (!overlaps(ground, p, r, true)) return p;
   for (float ring = .1f; ring < arena.half.x + arena.half.y; ring += .1f)
     for (int i = 0; i < 24; ++i) {
       const glm::vec2 q = p + dirOf(float(i) * 6.2831853f / 24.f) * ring;
-      if (!overlaps(arena, q, r, true)) return q;
+      if (!overlaps(ground, q, r, true)) return q;
     }
   return p;
+}
+
+Wall placed(const Wall& w, glm::vec2 pos, float angle) {
+  Wall out = w;
+  out.center = pos + axisX(angle) * w.center.x + dirOf(angle) * w.center.y;
+  out.angle = w.angle + angle;
+  return out;
 }
 
 bool sweepHits(glm::vec2 a, glm::vec2 b, float r, glm::vec2 target, float targetRadius, float& t) {

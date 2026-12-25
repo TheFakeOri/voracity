@@ -4,7 +4,7 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 1;                       // raise it when messages change
+constexpr int kProtocol = 2;                       // raise it when messages change
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr float kResults = 5;                      // seconds the result stays on screen
 constexpr int kMostCommands = 128;
@@ -17,10 +17,12 @@ std::string cut(std::string s) { std::erase_if(s, [](char c) { return c < 32 || 
 std::string versionOf(const std::string& files, const ArenaDef& arena, const std::vector<CharacterDef>& defs) {
   uint64_t h = hash(1469598103934665603ull, files.data(), files.size());
   // Short fights between bots touch most of the rules, and all of the arithmetic.
-  for (size_t i = 0; i < defs.size() && arena.spawns.size() > 1; ++i) {
+  std::vector<int> play;
+  for (size_t i = 0; i < defs.size(); ++i) if (!defs[i].hidden) play.push_back(int(i));
+  for (size_t i = 0; i < play.size() && arena.spawns.size() > 1; ++i) {
     World w(arena, defs, uint32_t(i + 1));
-    w.addFighter(int(i), 0, Brain::Bot, arena.spawns[0]);
-    w.addFighter(int((i + 1) % defs.size()), 1, Brain::Bot, arena.spawns[1]);
+    w.addFighter(play[i], 0, Brain::Bot, arena.spawns[0]);
+    w.addFighter(play[(i + 1) % play.size()], 1, Brain::Bot, arena.spawns[1]);
     for (int s = 0; s < 600; ++s) w.step({});
     const uint32_t sum = w.checksum();
     h = hash(h, &sum, sizeof sum);
@@ -107,7 +109,10 @@ void Session::emptySeat(const std::string& why) {
 void Session::choose(int character) {
   if (defs_.empty()) return;
   const int n = int(defs_.size());
-  me_.character = (character % n + n) % n;
+  const int step = character < me_.character ? n - 1 : 1;
+  character = (character % n + n) % n;
+  for (int i = 0; i < n && !playable(character); ++i) character = (character + step) % n;
+  me_.character = character;
   me_.ready = false;
   tellSeat();
 }
@@ -230,7 +235,7 @@ void Session::stranger(const Address& from, const Bytes& data) {
   channel_ = std::move(c);
   peer_ = from;
   metAt_ = now_;
-  them_ = {name, std::min(character, int(defs_.size()) - 1), true, false};
+  them_ = {name, playable(character) ? character : 0, true, false};
   result_ = {};
   status_.clear();
   me_.ready = false;
@@ -248,7 +253,7 @@ void Session::read(const Bytes& m) {
       const int character = r.u8();
       const bool ready = r.u8() != 0;
       const int rounds = r.u8();
-      if (!r.ok() || character >= int(defs_.size())) break;
+      if (!r.ok() || !playable(character)) break;
       them_ = {name, character, true, ready};
       if (hosting_) break;
       if (rounds != rounds_ && rounds > 0) rounds_ = rounds, me_.ready = false;
@@ -260,7 +265,7 @@ void Session::read(const Bytes& m) {
       const uint8_t id = r.u8();
       const uint32_t seed = r.u32();
       const int rounds = r.u8(), host = r.u8(), guest = r.u8();
-      if (!r.ok() || host >= int(defs_.size()) || guest >= int(defs_.size()) || rounds < 1) { leave("The host sent something this game doesn't understand."); break; }
+      if (!r.ok() || !playable(host) || !playable(guest) || rounds < 1) { leave("The host sent something this game doesn't understand."); break; }
       matchId_ = id;
       rounds_ = rounds;
       start(seed, host, guest);
@@ -291,6 +296,7 @@ void Session::start(uint32_t seed, int hostCharacter, int guestCharacter) {
   World w(arena_, defs_, seed);
   w.addFighter(hostCharacter, 0, Brain::Human, arena_.spawns[0]);
   w.addFighter(guestCharacter, 1, Brain::Human, arena_.spawns[1]);
+  w.seat();
   w.playTo(rounds_);
   match_ = std::make_unique<Rollback>(std::move(w), hosting_ ? 0 : 1);
   ++number_;

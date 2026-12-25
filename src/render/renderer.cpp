@@ -493,9 +493,21 @@ int Renderer::loadPicture(const std::string& rel, std::string& error, int cellsW
 ModelId Renderer::loadModel(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return -1; }
   if (const auto it = p->byPath.find(rel); it != p->byPath.end()) return it->second;
-  auto m = std::make_unique<GpuModel>();
+  std::unique_ptr<GpuModel> m;
   try {
-    if (!loadGltf(p->assetPath(rel), p->maxTexture, m->data, error)) return -1;
+    {
+      const std::lock_guard hold(p->fetchedLock);
+      if (auto it = p->fetched.find(rel); it != p->fetched.end()) {
+        m = std::move(it->second.model);
+        error = it->second.error;
+        p->fetched.erase(it);
+        if (!m) return -1;
+      }
+    }
+    if (!m) {
+      m = std::make_unique<GpuModel>();
+      if (!loadGltf(p->assetPath(rel), p->maxTexture, m->data, error)) return -1;
+    }
     if (!p->uploadModel(*m)) { p->destroyModel(*m); error = "The model " + rel + " doesn't fit in the graphics card's memory. Close other programs and try again."; return -1; }
     p->models.reserve(p->models.size() + 1);
     const ModelId id = ModelId(p->models.size());
@@ -504,6 +516,22 @@ ModelId Renderer::loadModel(const std::string& rel, std::string& error) {
     return id;
   } catch (const std::exception&) { if (m) p->destroyModel(*m); error = "The model " + rel + " could not be loaded because memory ran out."; return -1; }
 }
+void Renderer::fetch(std::vector<std::string> rels) {
+  if (!p->ready || rels.empty() || fetching()) return;           // whatever is not fetched simply loads when it is needed
+  std::erase_if(rels, [&](const std::string& r) { return p->byPath.count(r) > 0; });
+  try {
+    p->fetchJob = std::async(std::launch::async, [this, rels = std::move(rels), limit = p->maxTexture] {
+      for (const std::string& r : rels) try {
+        Impl::Fetched f;
+        f.model = std::make_unique<GpuModel>();
+        if (!loadGltf(p->assetPath(r), limit, f.model->data, f.error)) f.model.reset();
+        const std::lock_guard hold(p->fetchedLock);
+        p->fetched.insert_or_assign(r, std::move(f));
+      } catch (const std::exception&) {}
+    });
+  } catch (const std::exception&) {}
+}
+bool Renderer::fetching() const { return p->fetchJob.valid() && p->fetchJob.wait_for(std::chrono::seconds(0)) != std::future_status::ready; }
 bool Renderer::loadEnvironment(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
   try {
@@ -522,6 +550,15 @@ bool Renderer::loadEnvironment(const std::string& rel, std::string& error) {
 const ModelInfo& Renderer::info(ModelId id) const {
   static const ModelInfo none;
   return id >= 0 && size_t(id) < p->models.size() ? p->models[size_t(id)]->data.info : none;
+}
+int Renderer::node(ModelId id, const std::string& name) const {
+  if (id < 0 || size_t(id) >= p->models.size()) return -1;
+  const auto& nodes = p->models[size_t(id)]->data.nodes;
+  for (size_t i = 0; i < nodes.size(); ++i) if (nodes[i].name == name) return int(i);
+  return -1;
+}
+bool Renderer::nodeTransform(const Instance& in, int node, glm::mat4& world) const {
+  try { return p->nodeWorld(in, node, p->query, world); } catch (const std::exception&) { return false; }
 }
 void Renderer::resize(int w, int h) {
   p->width = uint32_t(std::max(w, 0));

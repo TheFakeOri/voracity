@@ -39,6 +39,9 @@ bool Script::load(const std::string& path, std::string& error) {
       ok = bool(s >> a >> b) && (a == "left" || a == "right" || a == "middle") && (b == "down" || b == "up");
       c.code = a == "left" ? GLFW_MOUSE_BUTTON_LEFT : a == "right" ? GLFW_MOUSE_BUTTON_RIGHT : GLFW_MOUSE_BUTTON_MIDDLE;
       c.down = b == "down";
+    } else if (ok && what == "wheel") {
+      c.kind = ScriptCommand::Wheel;
+      ok = bool(s >> c.pos.y);
     } else if (ok && (what == "mouse" || what == "resize")) {
       c.kind = what == "mouse" ? ScriptCommand::Mouse : ScriptCommand::Resize;
       ok = bool(s >> c.pos.x >> c.pos.y);
@@ -66,6 +69,7 @@ std::vector<ScriptCommand> Script::advance(double time, InputLayer& input) {
       case ScriptCommand::Key: input.key(c.code, c.down); break;
       case ScriptCommand::Button: input.button(c.code, c.down); break;
       case ScriptCommand::Mouse: input.mouse(c.pos); break;
+      case ScriptCommand::Wheel: input.wheel(c.pos.y); break;
       case ScriptCommand::Focus: input.focus(c.down); break;
       default: rest.push_back(c);
     }

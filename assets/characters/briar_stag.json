@@ -1,0 +1,16 @@
+{
+  "id": "briar_stag", "name": "Briar Stag", "model": "models/orsin/briar_stag.glb", "health": 70, "speed": 5.6, "radius": 0.6, "girth": 0.5,
+  "color": [0.52, 0.62, 0.36],
+  "creature": { "life": 16, "enter": 1.0, "noble": true },
+  "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "effect": "effect" },
+  "abilities": {
+    "attack": {
+      "id": "briar_gore", "name": "Gore", "clip": "attack", "cooldown": 1.4, "castTime": 0.65, "recover": 0.5, "moveScale": 0.7,
+      "effects": [ { "kind": "melee_cone", "at": 0.53, "damage": 11, "knockback": 7, "range": 2.4, "halfAngle": 40, "fx": "heavy_horns" } ]
+    },
+    "skill": {
+      "id": "briar_burst", "name": "Briar", "clip": "effect", "cooldown": 7, "castTime": 0.9, "recover": 0.5, "moveScale": 0.2, "warmup": 2.5,
+      "effects": [ { "kind": "area_burst", "at": 0.68, "damage": 6, "bleed": 2, "bleedTime": 3, "radius": 2.4, "fx": "dust_briar" } ]
+    }
+  }
+}

@@ -6,6 +6,9 @@ namespace vor {
 const char* usage() {
   return "voracity [options]\n"
          "  --opponent dummy|bot   who to fight (default dummy)\n"
+         "  --character ID         start as this character, for example tack\n"
+         "  --versus ID            fight against this character\n"
+         "  --zoom N               camera distance, 1 to 6 times closer\n"
          "  --host PORT            open a lobby in the local network, usually at port 27965\n"
          "  --join ADDRESS         enter the lobby of a PC in the local network\n"
          "  --size WxH             window size (default 1600x900)\n"
@@ -33,7 +36,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--validation") { o.validation = true; continue; }
     if (a == "--mute") { o.mute = true; continue; }
     if (a == "--help" || a == "-h") { o.help = true; continue; }
-    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "+connect_lobby") {
+    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "+connect_lobby") {
       error = "Unknown option " + a + ".\n\n" + usage();
       return false;
     }
@@ -43,6 +46,8 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--script") o.script = v;
     else if (a == "--assets") o.assets = v;
     else if (a == "--join") o.join = v;
+    else if (a == "--character") o.character = v;
+    else if (a == "--versus") o.versus = v;
     else if (a == "--sound-out") o.soundOut = v;
     else if (a == "+connect_lobby") o.lobby = std::strtoull(v, nullptr, 10);
     else if (a == "--host") {
@@ -58,6 +63,10 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
         error = "--size must look like 1280x720, at least 320x200."; return false;
       }
       o.width = w; o.height = h;
+    } else if (a == "--zoom") {
+      char* end = nullptr;
+      o.zoom = std::strtof(v, &end);
+      if (*end || !(o.zoom >= 1 && o.zoom <= 6)) { error = "--zoom must be between 1 and 6."; return false; }
     } else if (a == "--seed") {
       if (!toNumber(v, n)) { error = "--seed must be a whole number."; return false; }
       o.seed = uint32_t(n);

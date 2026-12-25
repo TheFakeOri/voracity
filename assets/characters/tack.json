@@ -1,0 +1,318 @@
+{
+  "id": "tack", "name": "Tack", "model": "models/tack/tack.glb", "health": 122, "speed": 5.3, "radius": 0.45, "color": [1.0, 0.62, 0.24],
+  "clips": {
+    "idle": "Pistol_Idle", "run": "Pistol_Run_F", "attack": "Pistol_Fire", "cast": "Throw", "dash": "Dodge_Roll", "hit": "Hit", "death": "Eliminated",
+    "swing": "Harvest_Swing", "build": "Build_Place", "drink": "Drink_Shield", "bandage": "Use_Bandage", "trap": "Place_Spike_Trap",
+    "cache": "Chest_Open", "muzzle.forward": "0.95", "muzzle.height": "1.35"
+  },
+  "abilities": {
+    "attack": [
+      {
+        "id": "brad", "name": "Brad pistol", "clip": "attack", "cooldown": 0.3, "castTime": 0.04, "recover": 0.08, "moveScale": 0.95, "track": true,
+        "shells": 12, "reload": 1.1, "icon": "ui/tack/brad.png",
+        "effects": [ { "kind": "projectile", "at": 0, "damage": 4.5, "speed": 30, "range": 10, "radius": 0.1, "spread": 1, "moveSpread": 3, "fx": "bullet_brad" } ]
+      },
+      {
+        "id": "longspan", "name": "Longspan rifle", "clip": "attack", "cooldown": 0.14, "castTime": 0.03, "recover": 0.05, "moveScale": 0.75,
+        "track": true, "shells": 24, "reload": 1.7, "icon": "ui/tack/longspan.png",
+        "effects": [
+          {
+            "kind": "projectile", "at": 0, "damage": 2.4, "speed": 34, "range": 11.5, "radius": 0.1, "spread": 1.5, "moveSpread": 5,
+            "fx": "bullet_longspan"
+          }
+        ]
+      },
+      {
+        "id": "stitcher", "name": "Stitcher SMG", "clip": "attack", "cooldown": 0.09, "castTime": 0.02, "recover": 0.03, "moveScale": 0.9,
+        "track": true, "shells": 30, "reload": 1.5, "icon": "ui/tack/stitcher.png",
+        "effects": [
+          {
+            "kind": "projectile", "at": 0, "damage": 1.6, "speed": 28, "range": 7.5, "radius": 0.09, "spread": 5, "moveSpread": 3,
+            "fx": "bullet_stitcher"
+          }
+        ]
+      },
+      {
+        "id": "twin_joist", "name": "Twin Joist shotgun", "clip": "attack", "cooldown": 0.8, "castTime": 0.08, "recover": 0.3, "moveScale": 0.65,
+        "track": true, "shells": 2, "reload": 1.6, "icon": "ui/tack/twin_joist.png",
+        "effects": [
+          {
+            "kind": "projectile", "at": 0, "damage": 2.8, "speed": 28, "range": 5.5, "radius": 0.09, "count": 6, "fan": 24, "knockback": 0.6,
+            "spread": 1.5, "fx": "buckshot_joist"
+          }
+        ]
+      },
+      {
+        "id": "plumbline", "name": "Plumbline sniper", "clip": "attack", "cooldown": 1.35, "castTime": 0.1, "recover": 0.35, "moveScale": 0.4,
+        "track": true, "shells": 4, "reload": 1.9, "icon": "ui/tack/plumbline.png",
+        "effects": [
+          {
+            "kind": "projectile", "at": 0, "damage": 18, "speed": 66, "range": 17, "radius": 0.12, "knockback": 6, "moveSpread": 6, "pierce": true,
+            "fx": "bullet_plumbline"
+          }
+        ]
+      },
+      {
+        "id": "wrecker", "name": "Wrecker launcher", "clip": "attack", "cooldown": 1.2, "castTime": 0.1, "recover": 0.35, "moveScale": 0.55,
+        "track": true, "shells": 2, "reload": 2.2, "icon": "ui/tack/wrecker.png",
+        "effects": [
+          {
+            "kind": "projectile", "at": 0, "damage": 16, "speed": 15, "range": 10, "radius": 0.2, "knockback": 8, "splash": 1.7,
+            "model": "models/tack/item_throw_nailbloom.glb", "fx": "fire_wrecker"
+          }
+        ]
+      },
+      {
+        "id": "splitter", "name": "Splitter maul", "clip": "swing", "cooldown": 0.85, "castTime": 0.38, "recover": 0.3, "moveScale": 0.75,
+        "icon": "ui/tack/splitter.png",
+        "effects": [ { "kind": "melee_cone", "at": 0.36, "damage": 15, "knockback": 5, "range": 2.1, "halfAngle": 50, "fx": "steel_splitter" } ]
+      }
+    ],
+    "skill": {
+      "id": "nail_bloom", "name": "Nail Bloom", "clip": "cast", "cooldown": 8, "castTime": 0.4, "recover": 0.3, "moveScale": 0.75,
+      "icon": "ui/tack/nail_bloom.png",
+      "effects": [
+        {
+          "kind": "lob", "at": 0.37, "damage": 20, "knockback": 8, "range": 8, "speed": 14, "fuse": 0.3, "radius": 2.2,
+          "model": "models/tack/item_throw_nailbloom.glb", "fx": "fire_nail_bloom"
+        }
+      ]
+    },
+    "dash": {
+      "id": "dodge_roll", "name": "Dodge roll", "clip": "dash", "cooldown": 3, "castTime": 0.46, "recover": 0.08, "moveScale": 1,
+      "icon": "ui/tack/dodge_roll.png",
+      "effects": [ { "kind": "dash", "at": 0, "range": 3.9, "duration": 0.46, "radius": 0.45, "invulnerable": true, "fx": "roll" } ]
+    },
+    "skill2": [
+      {
+        "id": "build_wall", "name": "Wall", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
+        "charges": 3, "icon": "ui/tack/build_wall.png",
+        "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_wall", "fx": "build" } ]
+      },
+      {
+        "id": "build_window", "name": "Window", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
+        "charges": 3, "icon": "ui/tack/build_window.png",
+        "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_window", "fx": "build" } ]
+      },
+      {
+        "id": "build_doorway", "name": "Doorway", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9,
+        "onRelease": true, "charges": 3, "icon": "ui/tack/build_doorway.png",
+        "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_doorway", "fx": "build" } ]
+      },
+      {
+        "id": "build_floor", "name": "Floor", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
+        "charges": 3, "icon": "ui/tack/build_floor.png",
+        "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_floor", "fx": "build" } ]
+      },
+      {
+        "id": "build_ramp", "name": "Ramp", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
+        "charges": 3, "icon": "ui/tack/build_ramp.png",
+        "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_ramp", "fx": "build" } ]
+      },
+      {
+        "id": "build_roof", "name": "Roof", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
+        "charges": 3, "icon": "ui/tack/build_roof.png",
+        "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_roof", "fx": "build" } ]
+      }
+    ],
+    "skill3": [
+      {
+        "id": "guard_bottle", "name": "Guard Bottle", "clip": "drink", "cooldown": 15, "castTime": 1.0, "recover": 0.15, "moveScale": 0.5,
+        "onRelease": true, "icon": "ui/tack/guard_bottle.png",
+        "effects": [ { "kind": "aid", "at": 0.95, "shield": 18, "shieldTime": 8, "fx": "drink" } ]
+      },
+      {
+        "id": "bandages", "name": "Bandages", "clip": "bandage", "cooldown": 18, "castTime": 1.2, "recover": 0.1, "moveScale": 0.5, "onRelease": true,
+        "icon": "ui/tack/bandages.png",
+        "effects": [ { "kind": "aid", "at": 1.15, "heal": 22, "fx": "bandage" } ]
+      },
+      {
+        "id": "smoke_can", "name": "Smoke Can", "clip": "cast", "cooldown": 10, "castTime": 0.4, "recover": 0.25, "moveScale": 0.75, "onRelease": true,
+        "icon": "ui/tack/smoke_can.png",
+        "effects": [
+          {
+            "kind": "lob", "at": 0.37, "range": 8, "speed": 13, "fuse": 0.15, "radius": 2.5, "what": "smoke",
+            "model": "models/tack/item_throw_smokecan.glb", "fx": "smoke_can"
+          }
+        ]
+      },
+      {
+        "id": "floor_teeth", "name": "Floor Teeth", "clip": "trap", "cooldown": 7, "castTime": 0.55, "recover": 0.2, "moveScale": 0.3,
+        "onRelease": true, "icon": "ui/tack/floor_teeth.png",
+        "effects": [ { "kind": "place", "at": 0.5, "range": 2.2, "what": "spikes", "fx": "set_trap" } ]
+      },
+      {
+        "id": "spring_pad", "name": "Spring Pad", "clip": "trap", "cooldown": 8, "castTime": 0.55, "recover": 0.2, "moveScale": 0.3, "onRelease": true,
+        "icon": "ui/tack/spring_pad.png",
+        "effects": [ { "kind": "place", "at": 0.5, "range": 1.6, "what": "springpad", "fx": "set_trap" } ]
+      }
+    ],
+    "ult": [
+      {
+        "id": "nail_tin", "name": "Nail Tin", "clip": "cache", "cooldown": 20, "castTime": 0.5, "recover": 0.1, "moveScale": 0.2, "warmup": 4,
+        "icon": "ui/tack/nail_tin.png",
+        "effects": [ { "kind": "place", "at": 0.1, "range": 1.2, "what": "nail_tin", "fx": "build" } ]
+      },
+      {
+        "id": "bloom_cache", "name": "Bloom Cache", "clip": "cache", "cooldown": 20, "castTime": 0.5, "recover": 0.1, "moveScale": 0.2, "warmup": 4,
+        "icon": "ui/tack/bloom_cache.png",
+        "effects": [ { "kind": "place", "at": 0.1, "range": 1.2, "what": "bloom_cache", "fx": "build" } ]
+      },
+      {
+        "id": "grand_bloom", "name": "Grand Bloom", "clip": "cache", "cooldown": 20, "castTime": 0.5, "recover": 0.1, "moveScale": 0.2, "warmup": 4,
+        "icon": "ui/tack/grand_bloom.png",
+        "effects": [ { "kind": "place", "at": 0.1, "range": 1.2, "what": "grand_bloom", "fx": "build" } ]
+      }
+    ]
+  },
+  "dealt": ["ult"],
+  "things": {
+    "timber_wall": {
+      "name": "Timber wall", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.3, "life": 18, "health": 40, "radius": 1.2,
+      "walls": [ { "center": [0, 0], "half": [1.5, 0.14], "height": 2.4 } ],
+      "better": ["stone_wall", "steel_wall"]
+    },
+    "timber_window": {
+      "name": "Timber window", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.3, "life": 18, "health": 40, "radius": 1.2,
+      "walls": [ { "center": [0, 0], "half": [1.5, 0.14], "low": true, "height": 1.0 } ],
+      "better": ["stone_window", "steel_window"]
+    },
+    "timber_doorway": {
+      "name": "Timber doorway", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.3, "life": 18, "health": 40, "radius": 1.2,
+      "walls": [ { "center": [-1.05, 0], "half": [0.45, 0.14], "height": 2.4 }, { "center": [1.05, 0], "half": [0.45, 0.14], "height": 2.4 } ],
+      "better": ["stone_doorway", "steel_doorway"]
+    },
+    "timber_floor": {
+      "name": "Timber floor", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.3, "life": 18, "health": 20, "radius": 1.2, "half": [1.5, 1.5],
+      "haste": 0.2, "better": ["stone_floor", "steel_floor"]
+    },
+    "timber_ramp": {
+      "name": "Timber ramp", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.3, "life": 18, "health": 20, "radius": 1.2, "half": [1.5, 1.5],
+      "boost": 0.1, "better": ["stone_ramp", "steel_ramp"]
+    },
+    "timber_roof": {
+      "name": "Timber roof", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.3, "life": 18, "health": 20, "radius": 1.2, "half": [1.5, 1.5],
+      "hides": true, "better": ["stone_roof", "steel_roof"]
+    },
+    "stone_wall": {
+      "name": "Stone wall", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.4, "life": 22, "health": 80, "radius": 1.2,
+      "walls": [ { "center": [0, 0], "half": [1.5, 0.14], "height": 2.4 } ]
+    },
+    "stone_window": {
+      "name": "Stone window", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.4, "life": 22, "health": 80, "radius": 1.2,
+      "walls": [ { "center": [0, 0], "half": [1.5, 0.14], "low": true, "height": 1.0 } ]
+    },
+    "stone_doorway": {
+      "name": "Stone doorway", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.4, "life": 22, "health": 80, "radius": 1.2,
+      "walls": [ { "center": [-1.05, 0], "half": [0.45, 0.14], "height": 2.4 }, { "center": [1.05, 0], "half": [0.45, 0.14], "height": 2.4 } ]
+    },
+    "stone_floor": {
+      "name": "Stone floor", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.4, "life": 22, "health": 40, "radius": 1.2, "half": [1.5, 1.5],
+      "haste": 0.25
+    },
+    "stone_ramp": {
+      "name": "Stone ramp", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.4, "life": 22, "health": 40, "radius": 1.2, "half": [1.5, 1.5],
+      "boost": 0.15
+    },
+    "stone_roof": {
+      "name": "Stone roof", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.4, "life": 22, "health": 40, "radius": 1.2, "half": [1.5, 1.5],
+      "hides": true
+    },
+    "steel_wall": {
+      "name": "Steel wall", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.5, "life": 26, "health": 130, "radius": 1.2,
+      "walls": [ { "center": [0, 0], "half": [1.5, 0.14], "height": 2.4 } ]
+    },
+    "steel_window": {
+      "name": "Steel window", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.5, "life": 26, "health": 130, "radius": 1.2,
+      "walls": [ { "center": [0, 0], "half": [1.5, 0.14], "low": true, "height": 1.0 } ]
+    },
+    "steel_doorway": {
+      "name": "Steel doorway", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.5, "life": 26, "health": 130, "radius": 1.2,
+      "walls": [ { "center": [-1.05, 0], "half": [0.45, 0.14], "height": 2.4 }, { "center": [1.05, 0], "half": [0.45, 0.14], "height": 2.4 } ]
+    },
+    "steel_floor": {
+      "name": "Steel floor", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.5, "life": 26, "health": 65, "radius": 1.2, "half": [1.5, 1.5],
+      "haste": 0.3
+    },
+    "steel_ramp": {
+      "name": "Steel ramp", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.5, "life": 26, "health": 65, "radius": 1.2, "half": [1.5, 1.5],
+      "boost": 0.2
+    },
+    "steel_roof": {
+      "name": "Steel roof", "group": "build", "limit": 8, "grid": 1.5, "arm": 0.5, "life": 26, "health": 65, "radius": 1.2, "half": [1.5, 1.5],
+      "hides": true
+    },
+    "spikes": {
+      "name": "Floor Teeth", "health": 20, "radius": 0.45, "arm": 0.4, "life": 25, "trigger": 0.7, "uses": 2, "rearm": 1.2, "limit": 3,
+      "effects": [ { "kind": "area_burst", "at": 0.08, "damage": 16, "slow": 0.5, "slowTime": 1.4, "radius": 0.9, "fx": "steel_teeth" } ]
+    },
+    "springpad": {
+      "name": "Spring Pad", "health": 25, "radius": 0.45, "arm": 0.4, "life": 25, "trigger": 0.7, "own": true, "uses": 10, "rearm": 0.7, "limit": 2,
+      "effects": [ { "kind": "dash", "at": 0, "range": 5.5, "duration": 0.5, "fx": "spring" } ]
+    },
+    "smoke": { "name": "Smoke", "arm": 0.15, "life": 6.5, "smoke": 2.5, "radius": 0.1, "limit": 2 },
+    "nail_tin": {
+      "name": "Nail Tin", "radius": 0.35, "life": 4.5, "arm": 0.05, "limit": 2, "group": "cache",
+      "loot": [ { "thing": "loot_stitcher", "at": 0.74 }, { "thing": "loot_stone", "at": 0.8 }, { "thing": "loot_bandages", "at": 0.86 } ]
+    },
+    "bloom_cache": {
+      "name": "Bloom Cache", "radius": 0.45, "life": 5, "arm": 0.05, "limit": 2, "group": "cache",
+      "loot": [
+        { "thing": "loot_longspan", "at": 1.24 },
+        { "thing": "loot_stone", "at": 1.31 },
+        { "thing": "loot_bottle", "at": 1.38 },
+        { "thing": "loot_nailbloom", "at": 1.44 }
+      ]
+    },
+    "grand_bloom": {
+      "name": "Grand Bloom", "radius": 0.5, "life": 5, "arm": 0.05, "limit": 2, "group": "cache",
+      "loot": [
+        { "thing": "loot_plumbline", "at": 1.24 },
+        { "thing": "loot_steel", "at": 1.31 },
+        { "thing": "loot_wrecker", "at": 1.37 },
+        { "thing": "loot_ammo", "at": 1.44 },
+        { "thing": "loot_bottle", "at": 1.54 }
+      ]
+    },
+    "loot_stitcher": {
+      "name": "Stitcher SMG", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "effects": [ { "kind": "aid", "at": 0, "draw": 3, "boost": 0.15, "boostTime": 8, "fx": "loot" } ]
+    },
+    "loot_longspan": {
+      "name": "Longspan rifle", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "effects": [ { "kind": "aid", "at": 0, "draw": 2, "boost": 0.15, "boostTime": 8, "fx": "loot" } ]
+    },
+    "loot_plumbline": {
+      "name": "Plumbline sniper", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "effects": [ { "kind": "aid", "at": 0, "draw": 5, "boost": 0.2, "boostTime": 9, "fx": "loot" } ]
+    },
+    "loot_wrecker": {
+      "name": "Wrecker launcher", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "effects": [ { "kind": "aid", "at": 0, "draw": 6, "boost": 0.2, "boostTime": 9, "fx": "loot" } ]
+    },
+    "loot_stone": {
+      "name": "Stone", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "effects": [ { "kind": "aid", "at": 0, "supply": 4, "material": 1, "fx": "loot" } ]
+    },
+    "loot_steel": {
+      "name": "Steel", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "effects": [ { "kind": "aid", "at": 0, "supply": 5, "material": 2, "fx": "loot" } ]
+    },
+    "loot_ammo": {
+      "name": "Ammunition", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "effects": [ { "kind": "aid", "at": 0, "refill": true, "fx": "loot" } ]
+    },
+    "loot_nailbloom": {
+      "name": "Nail Bloom", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "own": true,
+      "effects": [ { "kind": "aid", "at": 0, "refresh": true, "fx": "loot" } ]
+    },
+    "loot_bandages": {
+      "name": "Bandages", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "heal": 15, "fx": "loot" } ]
+    },
+    "loot_bottle": {
+      "name": "Guard Bottle", "group": "loot", "limit": 12, "radius": 0.3, "arm": 0.35, "life": 10, "trigger": 0.8, "pickup": true, "anyone": true,
+      "effects": [ { "kind": "aid", "at": 0, "shield": 16, "shieldTime": 10, "fx": "loot" } ]
+    }
+  }
+}

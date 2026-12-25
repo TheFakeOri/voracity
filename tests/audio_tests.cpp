@@ -137,6 +137,16 @@ TEST(mix, never_too_loud) {
   CHECK(h.peak > .7f && h.peak < .95f);
   CHECK(a.squeezed() < .9f && a.squeezed() > .05f);
 }
+TEST(mix, ambience_stays_in_the_background) {        // the first version was too loud for the players
+  Audio& a = shipped();
+  const auto loudness = [](const Heard& h, float seconds) { return 10 * std::log10((h.left + h.right) / (2 * seconds * 48000) + 1e-12f); };
+  listen(a, 1, [&] { a.hold(1, "ambience", "", flat()); a.hold(2, "brazier", "", at(1, 0)); });
+  const float air = loudness(listen(a, 4, [&] { a.hold(1, "ambience", "", flat()); a.hold(2, "brazier", "", at(1, 0)); }), 4);
+  listen(a, 1);
+  int i = 0;
+  const float shots = loudness(listen(a, 4, [&] { if (i++ % 30 == 0) a.cue("fire", "buckshot", at(1, 0)); }), 4);
+  CHECK(air > -50 && air < shots - 14);
+}
 TEST(mix, loops_end_when_nobody_holds_them) {
   Audio& a = shipped();
   const Heard on = listen(a, 1, [&] { a.hold(7, "zone", "fire_molotov", at(1, 0)); });

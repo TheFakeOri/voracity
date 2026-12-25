@@ -14,6 +14,33 @@ struct Use {
   bool needsSight = true, harms = false;
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
+// Moves that are more than a blow, and when they are good.
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen };
+struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; };
+Special specialOf(const CharacterDef& d, const AbilityDef& a) {
+  float range = 0;
+  for (const Effect& e : a.effects) {
+    range = std::max(range, e.range);
+    const int thing = e.kind == EffectKind::Place || e.kind == EffectKind::Trigger || e.kind == EffectKind::Lob ? e.index : -1;
+    if (e.kind == EffectKind::Summon) return {Purpose::Call, e.range, 0, -1};
+    if (e.kind == EffectKind::Become) return {Purpose::Change, 0, 0, -1};
+    if (e.kind == EffectKind::Trigger) return {Purpose::Flash, 0, 0, thing};
+    if (thing >= 0) {
+      const ThingDef& k = d.things[size_t(thing)];
+      if (k.smoke > 0) return {Purpose::Hide, e.range, 0, thing};
+      if (!k.walls.empty()) return {Purpose::Wall, e.range, 0, thing};
+      if (!k.loot.empty()) return {Purpose::Chest, e.range, 0, thing};
+      if (k.sight > 0) return {Purpose::Watch, e.range, 0, thing};
+      if (k.quick > 0) return {Purpose::Hurry, e.range, 0, thing};
+      if (k.follows) return {Purpose::Ring, k.area, 0, thing};
+      if (k.haste > 0 || k.boost > 0 || k.hides || k.own) return {Purpose::Perch, e.range, 0, thing};
+      return {Purpose::Trap, e.range, 0, thing};
+    }
+    if (e.kind == EffectKind::Aid && (e.heal > 0 || e.shield > 0)) return {Purpose::Mend, 0, e.heal > 0 ? e.heal : e.shield, -1};
+    if (e.kind == EffectKind::Aid && e.hear > 0) return {Purpose::Listen, 0, 0, -1};
+  }
+  return {Purpose::Blow, range, 0, -1};
+}
 Use useOf(const AbilityDef& a, bool enraged = false) {
   Use u;
   float leap = 0;                              // how far the fighter itself goes first
@@ -42,7 +69,7 @@ float dashRange(const AbilityDef& a) {
 
 void World::Ops::buildGrid(Fixed& f) {
   float radius = .3f;
-  for (const CharacterDef& d : f.defs) radius = std::max(radius, d.radius);
+  for (const CharacterDef& d : f.defs) if (!d.summon.flies) radius = std::max(radius, d.width());
   f.gridCell = std::max(.4f, std::max(f.arena.half.x, f.arena.half.y) / 64.f);
   f.gridW = std::max(1, int(std::ceil(2 * f.arena.half.x / f.gridCell)));
   f.gridH = std::max(1, int(std::ceil(2 * f.arena.half.y / f.gridCell)));
@@ -57,6 +84,16 @@ void World::Ops::buildGrid(Fixed& f) {
 // Where to walk next to get to `to` around the cover: the farthest point of the grid path that can be reached in a line.
 glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const {
   const int gw = w.fixed_->gridW, gh = w.fixed_->gridH;
+  // The grid knows the arena; what was built since is added here.
+  std::vector<uint8_t> with;
+  if (!w.built_.empty()) {
+    with = w.fixed_->grid;
+    glm::vec2 n;
+    for (size_t i = 0; i < with.size(); ++i)
+      for (const Wall& each : w.built_)
+        if (with[i] && penetration(each, (glm::vec2(float(int(i) % gw), float(int(i) / gw)) + .5f) * w.fixed_->gridCell - w.arena().half, radius + .06f, n) > 0) with[i] = 0;
+  }
+  const std::vector<uint8_t>& grid = w.built_.empty() ? w.fixed_->grid : with;
   const auto centre = [&](int i) { return (glm::vec2(float(i % gw), float(i / gw)) + .5f) * w.fixed_->gridCell - w.arena().half; };
   const auto cellAt = [&](glm::vec2 p) {
     const glm::vec2 g = (p + w.arena().half) / w.fixed_->gridCell;
@@ -66,9 +103,9 @@ glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const
     for (int y = std::max(0, cy - 3); y <= std::min(gh - 1, cy + 3); ++y)
       for (int x = std::max(0, cx - 3); x <= std::min(gw - 1, cx + 3); ++x) {
         const int i = y * gw + x;
-        if (!w.fixed_->grid[size_t(i)]) continue;
+        if (!grid[size_t(i)]) continue;
         float d = glm::distance(centre(i), p);
-        if (sweepCircle(w.arena(), p, centre(i), radius * .5f, true).hit) d += 10;  // not through a wall
+        if (sweepCircle(w.ground(), p, centre(i), radius * .5f, true).hit) d += 10;  // not through a wall
         if (d < bestD) best = i, bestD = d;
       }
     return best;
@@ -79,11 +116,11 @@ glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const
   constexpr int kDx[8] = {1, -1, 0, 0, 1, 1, -1, -1}, kDy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
   const auto next = [&](int i, int k) {
     const int x = i % gw + kDx[k], y = i / gw + kDy[k];
-    if (x < 0 || y < 0 || x >= gw || y >= gh || !w.fixed_->grid[size_t(y * gw + x)]) return -1;
-    if (k >= 4 && (!w.fixed_->grid[size_t(i / gw * gw + x)] || !w.fixed_->grid[size_t(y * gw + i % gw)])) return -1;  // no cut corners
+    if (x < 0 || y < 0 || x >= gw || y >= gh || !grid[size_t(y * gw + x)]) return -1;
+    if (k >= 4 && (!grid[size_t(i / gw * gw + x)] || !grid[size_t(y * gw + i % gw)])) return -1;  // no cut corners
     return y * gw + x;
   };
-  std::vector<int> cost(w.fixed_->grid.size(), 1 << 29);
+  std::vector<int> cost(grid.size(), 1 << 29);
   std::priority_queue<std::pair<int, int>, std::vector<std::pair<int, int>>, std::greater<>> open;
   cost[size_t(goal)] = 0;
   open.push({0, goal});
@@ -105,9 +142,87 @@ glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const
       if (const int n = next(i, k); n >= 0 && cost[size_t(n)] < cost[size_t(down)]) down = n;
     if (down == i) break;
     i = down;
-    if (guard == 0 || !sweepCircle(w.arena(), from, centre(i), radius, true).hit) best = centre(i);
+    if (guard == 0 || !sweepCircle(w.ground(), from, centre(i), radius, true).hit) best = centre(i);
   }
   return best;
+}
+
+// The weapon that does the most from this far away.
+int World::Ops::favourite(const Fighter& self, float dist) {
+  const CharacterDef& me = w.def(self.def);
+  int best = self.pick[Slot::Attack];
+  float most = 0;
+  for (int i = 0; i < me.choices(Slot::Attack); ++i) {
+    const AbilityDef& a = me.ability(Slot::Attack, i);
+    const Use u = useOf(a);
+    const int left = i == self.pick[Slot::Attack] ? self.shells : self.magazine[i & 7];
+    if (!u.harms || (a.shells > 0 && left <= 0)) continue;
+    float damage = 0;
+    for (const Effect& e : a.effects) damage += e.damage * float(e.count);
+    float worth = damage / std::max(a.cooldown, a.castTime + a.recover) / (1 + 1.5f * u.arrival(dist));
+    worth *= dist < u.reach * .9f ? 1.f : dist < u.reach * 1.4f ? .45f : .1f;
+    if (u.reach > 6 && dist < 2.5f) worth *= .7f;
+    worth *= i == self.pick[Slot::Attack] ? 1.15f : random(.75f, 1.1f);
+    if (worth > most) most = worth, best = i;
+  }
+  return best;
+}
+
+// Whether now is the time for one of the moves that aren't blows, and where.
+void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool sight) {
+  Memory& m = w.memory_[size_t(self.id)];
+  const CharacterDef& me = w.def(self.def);
+  const float health = self.health / me.health;
+  const glm::vec2 dir = norm(m.seenPos - self.pos, dirOf(self.facing));
+  int busy = 0;
+  for (const int s : {int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3), int(Slot::Ult)}) busy += self.cooldown[s] > 2.5f;
+  float most = .5f;
+  for (const int s : {int(Slot::Ult), int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3)}) {
+    if (!me.abilities[s].exists() || w.wait(self, s) > 0) continue;
+    const int now = w.choice(self, s);
+    for (int i = 0; i < me.choices(s); ++i) {
+      const AbilityDef& a = me.ability(s, i);
+      if ((me.dealt[s] || a.needsNoble || now >= me.choices(s)) && i != now) continue;
+      const Special p = specialOf(me, a);
+      const ThingDef* k = p.thing >= 0 ? &me.things[size_t(p.thing)] : nullptr;
+      float worth = 0;
+      glm::vec2 aim = self.pos + dir * std::min(p.range, dist);
+      switch (p.purpose) {
+        case Purpose::Blow: break;
+        case Purpose::Wall: if (m.visible && sight && dist > 4) { worth = (health < .5f ? .9f : .55f) + (self.reload > 0 ? .25f : 0.f) - (k->walls.front().low ? .1f : 0.f); aim = self.pos + dir * std::min(p.range, 2.2f); } break;
+        case Purpose::Perch:
+          if (k->own) { if (dist > 6) worth = .6f, aim = self.pos + dir * 1.2f; }
+          else if (k->hides) { if (health < .55f && dist > 4) worth = .65f, aim = self.pos; }
+          else if (k->boost > 0) { if (m.visible && dist > 4) worth = .7f, aim = self.pos + dir * .6f; }
+          else if (dist > 6) worth = .6f, aim = self.pos + dir * 1.5f;
+          break;
+        case Purpose::Hide: if (m.visible && health < .5f && dist > 2.5f) worth = .8f, aim = self.pos + dir * std::min(p.range, dist * .5f); break;
+        case Purpose::Trap:
+          if (m.visible && dist < p.range + 2.5f) worth = .85f;
+          if (k->fuse > 0) aim = m.seenPos + m.seenVel * .6f; else aim = self.pos + dir * std::min(p.range, std::max(1.2f, dist * .6f));
+          break;
+        case Purpose::Ring: if (m.visible && dist < 4) worth = .9f; break;
+        case Purpose::Watch: {
+          int mine = 0;
+          for (const Thing& t : w.things_) mine += t.owner == self.id && t.def == self.def && t.kind == p.thing;
+          if (mine < k->limit) worth = m.visible ? .55f : .8f;
+          break;
+        }
+        case Purpose::Hurry: if (busy >= 2) worth = .75f, aim = self.pos + dir; break;
+        case Purpose::Chest: if (dist > 4 || !m.visible) worth = .8f, aim = self.pos + dir * 1.2f; break;
+        case Purpose::Call: if (w.phaseTime_ > 1.f || m.visible) worth = w.creature(self.id, false) && !a.needsNoble && s != Slot::Ult ? .3f : 1.f; break;
+        case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 1 ? 1.f : .7f; break;
+        case Purpose::Flash:
+          for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0) worth = 1;
+          break;
+        case Purpose::Mend: if (dist > 3 || !m.visible) worth = a.effects.front().heal > 0 ? (me.health - self.health > p.amount * .8f ? .9f : 0.f) : self.shield <= 0 ? .75f : 0.f; break;
+        case Purpose::Listen: if (!m.visible) worth = .9f; break;
+      }
+      if (worth <= 0) continue;
+      worth *= random(.8f, 1.15f);
+      if (worth > most) most = worth, m.task = s, m.taskPick = i, m.taskAim = aim, m.taskTime = 0;
+    }
+  }
 }
 
 Input World::Ops::think(const Fighter& self) {
@@ -121,13 +236,13 @@ Input World::Ops::think(const Fighter& self) {
   const Fighter* foe = nullptr;
   float foeScore = 1e9f;
   for (const Fighter& o : w.fighters_) {
-    if (o.team == self.team || o.act == Act::Dead) continue;
-    const float score = glm::distance(o.pos, self.pos) - (o.id == m.target ? 2.f : 0.f);
+    if (o.team == self.team || o.act == Act::Dead || (o.brain == Brain::Creature && o.entering > 0)) continue;
+    const float score = glm::distance(o.pos, self.pos) - (o.id == m.target ? 2.f : 0.f) + (o.brain == Brain::Creature ? 3.f : 0.f);
     if (score < foeScore) foe = &o, foeScore = score;
   }
   if (!foe) return m.target = -1, in;
 
-  const Use attack = useOf(me.abilities[self.swapped ? Slot::AltAttack : Slot::Attack], self.enraged);
+  const Use attack = useOf(w.ability(self, self.swapped ? Slot::AltAttack : Slot::Attack), self.enraged);
   constexpr int kSkills[3] = {Slot::Skill, Slot::Skill2, Slot::Skill3};
   // A skill that only wipes away the bot's own wounds has its own moment.
   const auto heals = [&](int slot) { const std::vector<Effect>& l = me.abilities[slot].effects; return std::any_of(l.begin(), l.end(), [](const Effect& e) { return e.purge > 0; }); };
@@ -145,7 +260,7 @@ Input World::Ops::think(const Fighter& self) {
   m.seenAge -= kDt;
   if (foe->id != m.target) {
     m.target = foe->id;
-    m.seenPos = foe->home;               // everyone knows where the others start
+    m.seenPos = foe->brain == Brain::Creature ? foe->pos : foe->home;   // everyone knows where the others start
     m.seenVel = {0, 0};
     m.seenAge = 0;
     m.visible = false;
@@ -153,7 +268,7 @@ Input World::Ops::think(const Fighter& self) {
   }
   if (m.seenAge <= 0) {
     m.seenAge = random(.16f, .3f);
-    m.visible = w.canSee(self, *foe);
+    m.visible = w.canSee(self, *foe) || (self.hearing > 0 && (foe->castSlot >= 0 || glm::length(foe->vel) > 1));
     if (m.visible) {
       m.seenVel = foe->dashing ? glm::vec2(0) : foe->vel;
       m.seenPos = foe->pos;
@@ -173,7 +288,7 @@ Input World::Ops::think(const Fighter& self) {
     m.lost += kDt;
     if (glm::distance(self.pos, m.seenPos) < .9f || m.lost > 3.5f) {
       const glm::vec2 room = w.arena().half - 1.5f;
-      m.seenPos = freeSpot(w.arena(), {random(-room.x, room.x), random(-room.y, room.y)}, me.radius + .1f);
+      m.seenPos = freeSpot(w.ground(), {random(-room.x, room.x), random(-room.y, room.y)}, me.radius + .1f);
       m.lost = 0;
     }
   }
@@ -181,7 +296,7 @@ Input World::Ops::think(const Fighter& self) {
   const float dist = glm::length(to), foeRadius = w.def(foe->def).radius;
   const float body = me.radius - .03f;
   const bool sight = sees(self.pos, m.seenPos);
-  const bool open = !sweepCircle(w.arena(), self.pos, m.seenPos, body, true).hit;
+  const bool open = !sweepCircle(w.ground(), self.pos, m.seenPos, body, true).hit;
 
   // A change of mind now and then.
   m.think -= kDt;
@@ -191,6 +306,7 @@ Input World::Ops::think(const Fighter& self) {
     m.skill = random() < .5f;
     if (me.abilities[Slot::Skill2].exists()) m.pick = std::min(2, int(random() * 3));
     if (hop.window > 0) m.hopping = random() < .6f;
+    if (me.choices(Slot::Attack) > 1) m.arm = favourite(self, dist);
     m.dashIn = !ranged && random() < .3f;
     m.dashOut = random() < (ranged ? .4f : self.health < me.health * .3f ? .2f : 0.f);
     m.want = attack.reach * (ranged ? random(.5f, .75f) : random(.55f, .85f));
@@ -238,12 +354,21 @@ Input World::Ops::think(const Fighter& self) {
     m.evade = std::min(.7f, l.flight + l.effect.fuse - l.time + .05f);
     panic = random() < .4f;
   }
-  const auto burning = [&](glm::vec2 p, float margin) -> const Zone* {
-    for (const Zone& z : w.zones_) if (z.team != self.team && glm::distance(z.pos, p) < z.radius + margin) return &z;
+  struct Danger { glm::vec2 pos; float radius; };
+  std::vector<Danger> dangers;
+  for (const Zone& z : w.zones_) if (z.team != self.team) dangers.push_back({z.pos, z.radius});
+  for (const Thing& t : w.things_) {             // every third trap goes unnoticed
+    const ThingDef& k = w.kind(t);
+    if (t.team == self.team || k.pickup || k.own || (t.id % 3 == 0 && t.uses == 0) || (t.uses >= k.uses && t.since > .5f)) continue;
+    if (k.damage > 0 || k.slow > 0) dangers.push_back({t.pos, k.area});
+    else if ((k.trigger > 0 || k.fuse > 0) && !k.effects.empty()) dangers.push_back({t.pos, std::max(k.trigger, k.fuse > 0 ? k.effects.front().radius : 0.f)});
+  }
+  const auto burning = [&](glm::vec2 p, float margin) -> const Danger* {
+    for (const Danger& z : dangers) if (glm::distance(z.pos, p) < z.radius + margin) return &z;
     return nullptr;
   };
   bool fleeing = false;
-  if (const Zone* z = burning(self.pos, me.radius)) {
+  if (const Danger* z = burning(self.pos, me.radius)) {
     // The shortest way that really leads out: straight away from the middle may end in a corner.
     const glm::vec2 away = norm(self.pos - z->pos, -dir);
     float shortest = 1e9f;
@@ -251,7 +376,7 @@ Input World::Ops::think(const Fighter& self) {
       const glm::vec2 d = turned(away, float(i) * 6.2831853f / 16.f);
       glm::vec2 end = self.pos;
       float walked = 0;
-      while (walked < 3 * z->radius && burning(end, me.radius)) slide(w.arena(), end, d * .3f, me.radius), walked += .3f;
+      while (walked < 3 * z->radius && burning(end, me.radius)) slide(w.ground(), end, d * .3f, me.radius), walked += .3f;
       const float cost = walked + (burning(end, me.radius) ? 20.f : 0.f) - .25f * glm::dot(d, m.heading);
       if (cost < shortest - 1e-4f) shortest = cost, m.evadeDir = d;
     }
@@ -287,7 +412,7 @@ Input World::Ops::think(const Fighter& self) {
     for (int i = 0; i < 16; ++i) {
       const glm::vec2 d = turned(wish, float(i) * 6.2831853f / 16.f);
       glm::vec2 end = self.pos;
-      slide(w.arena(), end, d * probe, me.radius);
+      slide(w.ground(), end, d * probe, me.radius);
       const glm::vec2 moved = (end - self.pos) / probe;
       float score = glm::dot(moved, wish) + .15f * glm::dot(d, m.heading) - (1 - std::min(1.f, glm::length(moved))) * .9f;
       if (burning(end, me.radius) && !burning(self.pos, 0)) score -= 1.6f;
@@ -310,6 +435,15 @@ Input World::Ops::think(const Fighter& self) {
     m.pathTime = 0;
   }
 
+  // Loot lying about is worth a detour when nobody is close.
+  if (m.evade <= 0 && !fleeing && (!m.visible || dist > 4)) {
+    const Thing* want = nullptr;
+    for (const Thing& t : w.things_)
+      if (const ThingDef& k = w.kind(t); k.pickup && !t.gone && (k.anyone || t.team == self.team) && useful(k, self) && glm::distance(t.pos, self.pos) < (want ? glm::distance(want->pos, self.pos) : 5.f) &&
+          !sweepCircle(w.ground(), self.pos, t.pos, body, true).hit) want = &t;
+    if (want) in.move = m.heading = steer(want->pos - self.pos, .6f);
+  }
+
   // What to press. Aim ahead of the opponent, a little wrong.
   const auto aimWith = [&](const Use& u) {
     const glm::vec2 ahead = m.seenPos + m.seenVel * u.arrival(dist) * m.lead;
@@ -317,6 +451,24 @@ Input World::Ops::think(const Fighter& self) {
   };
   const auto inReach = [&](const Use& u) { return m.visible && u.harms && dist - foeRadius < u.reach * .93f && (sight || !u.needsSight); };
   aimWith(attack);
+  if (self.pick[Slot::Attack] != m.arm && me.choices(Slot::Attack) > m.arm && self.castSlot < 0 && m.task < 0) {
+    const int n = me.choices(Slot::Attack), up = (m.arm - self.pick[Slot::Attack] + n) % n;
+    in.turn = up * 2 <= n ? 1 : -1;
+  }
+  if (m.task < 0 && m.skill && self.castSlot < 0 && !blind) plan(self, *foe, dist, sight);
+  if (const int task = m.task; task >= 0 && task < kInputSlots) {   // hold the key, turn to the right choice, then let go
+    m.taskTime += kDt;
+    in.aim = m.taskAim;
+    if (self.castSlot == task || m.taskTime > .7f) { m.task = -1; return in; }
+    const int have = self.pick[task], n = me.choices(task);
+    if (!me.dealt[task] && n > 1 && have != m.taskPick) in.hold[task] = true, in.turn = (m.taskPick - have + n) % n * 2 <= n ? 1 : -1;
+    else in.hold[task] = !(w.ability(self, task).onRelease && m.held[task]);
+    return in;
+  }
+  // Something the other side built is in the line of fire: shoot it down.
+  if (!sight && m.attack && attack.harms)
+    if (const Sweep s = sweepCircle(w.ground(), self.pos, self.pos + dir * std::min(dist, attack.reach * .9f), .1f, false); s.built >= 0)
+      for (const Thing& t : w.things_) if (t.id == w.builtBy_[size_t(s.built)] && t.team != self.team) { in.aim = self.pos + dir * attack.reach; in.hold[Slot::Attack] = true; return in; }
   const bool travelling = walkPath || !m.visible || dist > m.want + 2.5f || m.evade > 0;
   if (hop.window > 0 && self.castSlot == Slot::Dash) {
     // Bots keep a rhythm too, and sometimes lose it.
@@ -335,7 +487,7 @@ Input World::Ops::think(const Fighter& self) {
     in.hold[Slot::Dash] = true;
     in.move = dir;
     m.dashIn = false;
-  } else if (m.skill && m.visible && last.exists() && !last.needsRage && !self.swapped && self.cooldown[Slot::Ult] <= 0 && self.castSlot < 0 && dist > 3.5f) {
+  } else if (m.skill && m.visible && last.exists() && !last.needsRage && specialOf(me, last).purpose == Purpose::Blow && !self.swapped && self.cooldown[Slot::Ult] <= 0 && self.castSlot < 0 && dist > 3.5f) {
     in.hold[Slot::Ult] = true;
   } else if (last.needsRage && self.enraged && self.cooldown[Slot::Ult] <= 0 && self.castSlot < 0 && inReach(finisher) &&
              (foe->health < w.def(foe->def).health * .32f || (m.skill && self.rage < .3f))) {   // saved for the kill, or used before the rage is gone

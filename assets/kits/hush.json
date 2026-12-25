@@ -1,0 +1,16 @@
+{
+  "folder": "models/hask/", "upper": "spine2", "torso": ["spine1", "spine2", "chest"],
+  "stances": { "wolf": {"idle": "idle", "run": "run", "strides": [3.78, 3.78, 3.78, 3.78]} },
+  "hit": "hit", "death": "death", "stunned": "stunned",
+  "enter": { "clip": "emerge" },
+  "arrive": { "clip": "emerge" },
+  "win": { "clip": "howl" },
+  "weapons": [ { "stance": "wolf", "fire": {"clip": "claw_left", "either": ["claw_right"], "strike": 0.18, "upper": true} } ],
+  "abilities": {
+    "launch": { "clips": ["launch_windup", "launch_air", "launch_land"], "hop": 1.1, "hopFrom": 0.33, "hopTo": 0.78, "strike": 0.33 },
+    "slip": { "clip": "launch_air", "hop": 0.35, "hopTo": 0.3, "fit": true },
+    "listen": { "clip": "listen_ping", "strike": 0.18 },
+    "howl": { "clip": "howl", "strike": 0.62 },
+    "recede": { "clip": "recede", "strike": 0.95 }
+  }
+}

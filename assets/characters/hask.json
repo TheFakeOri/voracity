@@ -1,0 +1,51 @@
+{
+  "id": "hask", "name": "Hask", "model": "models/hask/hask.glb", "health": 150, "speed": 4.9, "radius": 0.45, "color": [1.0, 0.82, 0.5],
+  "beam": { "length": 7.5, "halfAngle": 17 },
+  "clips": {
+    "idle": "idle_aim", "run": "run", "attack": "fire", "cast": "claw_swipe", "dash": "dodge", "hit": "hit", "death": "death",
+    "camera": "place_camera", "vivid": "vivid_mode", "turn": "transform_to_wolf", "muzzle.forward": "0.85", "muzzle.height": "1.4"
+  },
+  "abilities": {
+    "attack": {
+      "id": "night_pistol", "name": "Pistol", "clip": "attack", "cooldown": 0.36, "castTime": 0.05, "recover": 0.12, "moveScale": 0.8, "track": true,
+      "shells": 8, "reload": 1.5, "icon": "ui/hask/night_pistol.png",
+      "effects": [
+        {
+          "kind": "projectile", "at": 0, "damage": 7, "knockback": 1, "speed": 30, "range": 10, "radius": 0.1, "spread": 1, "moveSpread": 2,
+          "fx": "bullet_night"
+        }
+      ]
+    },
+    "skill": {
+      "id": "claw_swipe", "name": "Claw", "clip": "cast", "cooldown": 5, "castTime": 0.5, "recover": 0.3, "moveScale": 0.5,
+      "icon": "ui/hask/claw_swipe.png",
+      "effects": [ { "kind": "melee_cone", "at": 0.36, "damage": 18, "knockback": 7, "range": 2.5, "halfAngle": 60, "fx": "claw_heavy" } ]
+    },
+    "dash": {
+      "id": "night_dodge", "name": "Dodge", "clip": "dash", "cooldown": 3, "castTime": 0.42, "recover": 0.1, "moveScale": 1,
+      "icon": "ui/hask/night_dodge.png",
+      "effects": [ { "kind": "dash", "at": 0.05, "range": 3.4, "duration": 0.36, "radius": 0.45, "invulnerable": true, "fx": "roll" } ]
+    },
+    "skill2": {
+      "id": "trail_camera", "name": "Trail camera", "clip": "camera", "cooldown": 8, "castTime": 0.6, "recover": 0.15, "moveScale": 0.3,
+      "onRelease": true, "charges": 2, "icon": "ui/hask/trail_camera.png",
+      "effects": [ { "kind": "place", "at": 0.5, "range": 2.5, "what": "camera", "fx": "set_camera" } ]
+    },
+    "skill3": {
+      "id": "vivid_mode", "name": "Camera flash", "clip": "vivid", "cooldown": 9, "castTime": 0.5, "recover": 0.15, "moveScale": 0.8,
+      "icon": "ui/hask/vivid_mode.png",
+      "effects": [ { "kind": "trigger", "at": 0.47, "what": "camera", "fx": "remote" } ]
+    },
+    "ult": {
+      "id": "turn_hush", "name": "Hush form", "clip": "turn", "cooldown": 16, "castTime": 1.15, "recover": 0, "moveScale": 0.25, "warmup": 6,
+      "icon": "ui/hask/turn_hush.png",
+      "effects": [ { "kind": "become", "at": 1.1, "what": "hush", "lasts": 12, "fx": "turn_hush" } ]
+    }
+  },
+  "things": {
+    "camera": {
+      "name": "Trail camera", "radius": 0.22, "health": 16, "arm": 0.45, "life": 45, "limit": 3, "sight": 5.5, "uses": 999, "rearm": 0.8,
+      "effects": [ { "kind": "area_burst", "at": 0.25, "damage": 5, "slow": 0.35, "slowTime": 1.2, "blind": 0, "light": 5, "radius": 3.4, "fx": "camera_flash" } ]
+    }
+  }
+}

@@ -1,13 +1,15 @@
 // Shared by every shader. Must match the structs in src/render/impl.h.
 #define PI 3.14159265359
 #define MAX_LIGHTS 32
-#define MAX_OCCLUDERS 32
+#define MAX_OCCLUDERS 48
+#define MAX_SOUNDS 24
 #define SHAPE_DISC 0u
 #define SHAPE_RING 1u
 #define SHAPE_CONE 2u
 #define SHAPE_LINE 3u
 #define SHAPE_ARROW 4u
 #define SHAPE_PICTURE 5u
+#define SHAPE_BEAM 6u
 
 struct Occluder { vec4 shape; vec4 more; };   // xy centre, z half x or radius, w half z or -1 for a circle; more: sin, cos, height, blocks sight
 struct Light { vec4 posRadius; vec4 color; };
@@ -30,12 +32,14 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 stage;          // xy half size of the play area, z occluder count, w unused
   vec4 vision;         // xy eye on the ground, z fog of war strength, w unused
   Occluder occluders[MAX_OCCLUDERS];
+  vec4 hearing;        // x strength of the hearing view, y sound count, z seconds since the last echo, w unused
+  Light sounds[MAX_SOUNDS];   // posRadius: where and how big; color.w: seed of the shape
 } F;
 
 struct InstanceRec {
   vec4 row0, row1, row2;   // 3x4 model matrix
   vec4 tint;
-  vec4 flashDissolve;
+  vec4 flashDissolve;      // w above 0: how far it has dissolved, below 0: thins out where it hides the player
   vec4 rimScale;           // rgb rim, w local units -> metres
   uvec4 misc;              // first joint row, light mask, 1 small prop, 1 character / 2 swaying leaves
   vec4 extra;              // x scales the emissive light
@@ -78,6 +82,13 @@ float valueNoise(vec3 p) {
 float dissolveNoise(vec3 p) {
   float n = valueNoise(p * 5.0) * 0.62 + valueNoise(p * 11.0 + 3.7) * 0.27 + valueNoise(p * 23.0 + 9.1) * 0.11;
   return saturate((n - 0.18) / 0.64);
+}
+// How solid a thing that must not hide the player is here: it thins out around the line from the eye to the player's chest.
+float solidBefore(vec3 p) {
+  vec3 chest = vec3(F.vision.x, 1.0, F.vision.y), d = chest - F.eyeTime.xyz;
+  float len = length(d), along = dot(p - F.eyeTime.xyz, d) / len;
+  float r = length(p - F.eyeTime.xyz - d * (along / len));
+  return mix(1.0, 0.2 + 0.8 * smoothstep(0.8, 1.9, r), smoothstep(0.3, 0.8, len - along));
 }
 vec3 worldFromDepth(vec2 uv, float depth) {
   vec4 h = F.invViewProj * vec4(uv * 2.0 - 1.0, depth, 1.0);

@@ -7,6 +7,8 @@ struct Options {
   bool versusBot = false;
   uint32_t seed = 1;
   std::string script;       // empty = live input
+  std::string character, versus;   // ids; empty = the usual pair
+  float zoom = 1;           // camera, to look at characters up close
   std::string assets;       // empty = search next to the executable, then the source tree
   bool realTime = false;    // script mode only: keep to the clock, as two games that play each other have to
   std::string soundOut;     // script mode only: the sound of the game goes to this .wav file

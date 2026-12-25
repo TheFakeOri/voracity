@@ -12,6 +12,45 @@ vec3 aces(vec3 c) {
   return saturate(vec3(dot(c, vec3(1.60475, -0.53108, -0.07367)), dot(c, vec3(-0.10208, 1.10813, -0.00605)), dot(c, vec3(-0.00327, -0.07276, 1.07602))));
 }
 vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0)), vec3(1.0 / 2.4)) - 0.055, greaterThan(c, vec3(0.0031308))); }
+// How sharply the depth bends at this pixel, in metres; flat ground gives 0 however slanted.
+float bend(vec2 uv, float px) {
+  vec2 o = F.screen.zw * px;
+  float z = textureLod(uDepth, uv, 0.0).r;
+  float l = textureLod(uDepth, uv - vec2(o.x, 0), 0.0).r, r = textureLod(uDepth, uv + vec2(o.x, 0), 0.0).r;
+  float u = textureLod(uDepth, uv - vec2(0, o.y), 0.0).r, d = textureLod(uDepth, uv + vec2(0, o.y), 0.0).r;
+  float v = viewDepth(z);
+  return (abs(l + r - 2.0 * z) + abs(u + d - 2.0 * z)) * v * v / abs(F.proj[3][2]);
+}
+float smoke(vec3 p) { return valueNoise(p) * 0.55 + valueNoise(p * 2.1 + 5.3) * 0.3 + valueNoise(p * 4.3 + 11.9) * 0.15; }
+// What a blind hunter makes of the scene. Tone-mapped colour.
+vec3 heard(vec3 seen) {
+  float px = F.screen.y / 1080.0, t = F.eyeTime.w;
+  vec3 p = worldFromDepth(vUv, textureLod(uDepth, vUv, 0.0).r);
+  float away = distance(p.xz, F.vision.xy);
+  // Outlines: soft, with patches missing, fading with distance. An echo lifts them as it runs outwards.
+  float line = 0.0;
+  for (int i = 0; i < 3; ++i) line += smoothstep(0.25, 1.1, bend(vUv, (1.5 + 2.5 * float(i)) * px)) * (0.45 - 0.13 * float(i));
+  float self = 1.0 - smoothstep(0.9, 1.5, away);
+  float broken = smoothstep(0.42, 0.68, smoke(vec3(p.xz * 0.55, t * 0.08)));
+  float echo = exp(-pow((away - F.hearing.z * 11.0) * 0.8, 2.0)) * exp(-F.hearing.z * 1.1);
+  vec3 c = vec3(0.30, 0.42, 0.52) * line * mix(broken * (0.05 + 0.16 * exp(-away * 0.16)) + 0.5 * echo * broken, 0.42, self);
+  c += vec3(0.05, 0.075, 0.10) * echo * 0.35;
+  c += luma(seen) * vec3(0.05, 0.065, 0.08) * self;
+  // Sounds: smoke with a bright heart, at the place where they were made.
+  float aspect = F.screen.x * F.screen.w;
+  for (int i = 0; i < int(F.hearing.y); ++i) {
+    vec4 s = F.sounds[i].posRadius, tint = F.sounds[i].color, h = F.vp[0] * vec4(s.xyz, 1.0);
+    if (h.w <= 0.1) continue;
+    float radius = s.w * abs(F.proj[1][1]) * 0.5 / h.w;
+    vec2 q = (vUv - (h.xy / h.w * 0.5 + 0.5)) * vec2(aspect, 1.0) / radius;
+    if (dot(q, q) > 2.6) continue;
+    vec2 bent = q + (vec2(smoke(vec3(q * 1.3, tint.w + t * 0.5)), smoke(vec3(q * 1.3 + 7.7, tint.w + 3.0 + t * 0.5))) - 0.5) * 1.3;
+    float d = length(bent), n = smoke(vec3(bent * 2.2, tint.w * 1.7 - t * 0.35));
+    float body = smoothstep(1.0, 0.15, d + (n - 0.5) * 0.9) * (0.25 + 0.75 * smoothstep(0.3, 0.75, n));
+    c += tint.rgb * (body * 0.42 + exp(-dot(bent, bent) * 13.0) * 0.9);
+  }
+  return c;
+}
 void main() {
   vec3 c = textureLod(uHdr, vUv, 0.0).rgb * F.params.y + textureLod(uBloom, vUv, 0.0).rgb * 0.05;
   vec2 q = vUv * 2.0 - 1.0;
@@ -28,6 +67,7 @@ void main() {
     c = mix(c, vec3(0.34, 0.006, 0.005) + c * vec3(0.55, 0.06, 0.05), edge * hurt);
     c = mix(c, vec3(luma(c)) * vec3(1.15, 0.9, 0.9), 0.25 * hurt);
   }
+  if (F.hearing.x > 0.0) c = mix(c, saturate(heard(c)), F.hearing.x);
   c = toSrgb(c);
   // Triangular noise of one 8-bit step hides banding in dark gradients.
   vec2 p = gl_FragCoord.xy + fract(F.eyeTime.w) * 61.0;

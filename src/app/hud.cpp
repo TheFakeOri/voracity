@@ -24,10 +24,14 @@ void label(FrameScene& s, glm::vec2 pos, float size, glm::vec4 color, const std:
 void Hud::reset() { *this = {}; }
 void Hud::damage(glm::vec3 pos, float amount, bool toPlayer, float side) {
   for (Number& n : numbers_)      // hits in quick succession add up instead of printing over each other
-    if (!n.text && n.toPlayer == toPlayer && n.age < .3f && glm::length(n.pos - pos) < 1.2f) { n.amount += amount; n.pos = pos; n.age = 0; return; }
+    if (!n.text && !n.gain && n.toPlayer == toPlayer && n.age < .3f && glm::length(n.pos - pos) < 1.2f) { n.amount += amount; n.pos = pos; n.age = 0; return; }
   if (numbers_.size() >= kMaxNumbers) numbers_.erase(numbers_.begin());
   spread_ = (spread_ + 1) % 5;
   numbers_.push_back({pos, amount, (float(spread_) - 2) * .22f, 0, toPlayer, side});
+}
+void Hud::gain(glm::vec3 pos, float amount, bool shield) {
+  if (numbers_.size() >= kMaxNumbers) numbers_.erase(numbers_.begin());
+  numbers_.push_back({pos, amount, 0, 0, false, -1, nullptr, shield ? 2 : 1});
 }
 void Hud::word(glm::vec3 pos, const char* text) {
   if (numbers_.size() >= kMaxNumbers) numbers_.erase(numbers_.begin());
@@ -44,12 +48,16 @@ void Hud::update(float dt, const World& world, int player) {
   for (Number& n : numbers_) n.age += dt;
   std::erase_if(numbers_, [](const Number& n) { return n.age >= kNumberLife; });
   const Fighter& f = world.fighters()[size_t(player)];
+  left_ = f.home.x < 0;
   flare_ = f.enraged && !wasEnraged_ ? 1.f : std::max(0.f, flare_ - dt * 1.6f);
   wasEnraged_ = f.enraged;
+  turned_ = std::max(0.f, turned_ - dt);
+  if (weapon_ != f.pick[Attack]) weapon_ = f.pick[Attack], turned_ = 1.3f;
   for (int s = 0; s < SlotCount; ++s) {
     ready_[s] = std::max(0.f, ready_[s] - dt * 3);
-    if (wasCooling_[s] > 0 && f.cooldown[s] <= 0 && s != Attack) ready_[s] = 1;
-    wasCooling_[s] = f.cooldown[s];
+    const float left = world.wait(f, s);
+    if (wasCooling_[s] > 0 && left <= 0 && s != Attack) ready_[s] = 1;
+    wasCooling_[s] = left;
   }
 }
 
@@ -59,7 +67,8 @@ glm::vec2 Hud::barRoom(glm::vec2 screen) { return glm::vec2(122, 37) * uiScale(s
 void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, bool own, const CharacterDef& def, const Fighter& f, const HealthView& view, const char* state) const {
   const glm::vec3 color = sideColor(own);
   const float maxHealth = def.health;
-  const float k = uiScale(screen), w = std::round(112 * k), h = std::round(11 * k), b = std::max(1.f, std::round(2 * k));
+  const bool creature = f.brain == Brain::Creature;
+  const float k = uiScale(screen), w = std::round((creature && !def.summon.boss ? 78 : 112) * k), h = std::round((creature ? 7 : 11) * k), b = std::max(1.f, std::round(2 * k));
   at = glm::round(at - glm::vec2(w / 2, h));
   const float ratio = saturate(f.health / std::max(1.f, maxHealth)), lost = std::min(ratio, f.wound / std::max(1.f, maxHealth));
   const float strip = def.rage.exists() ? std::round(4 * k) : 0.f;            // the rage meter in small
@@ -72,9 +81,11 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, bool own, const Cha
     rect(s, at, {w * ratio, h * .42f}, {1, 1, 1, .10f}, 1.5f * k);
     if (lost > .004f) rect(s, at + glm::vec2(w * (ratio - lost), 0), {w * lost, h}, {.10f, .06f, .07f, .62f}, k);   // delayed damage that will still take this much
   }
-  for (float tick = 25; tick < maxHealth - 1; tick += 25)
+  if (f.shield > 0) rect(s, at - glm::vec2(0, b), {w * saturate(f.shield / maxHealth), std::round(4 * k)}, {.74f, .84f, .92f, 1}, k);
+  for (float tick = 25; !creature && tick < maxHealth - 1; tick += 25)
     rect(s, at + glm::vec2(std::round(w * tick / maxHealth), h * .45f), {std::max(1.f, k), h * .55f}, {0, 0, 0, .55f});
-  label(s, at + glm::vec2(w / 2, -19 * k), 15 * k, state ? kGold : kText, state ? state : def.name, 1);
+  const float size = (creature ? 12 : 15) * k;
+  label(s, at + glm::vec2(w / 2, -size - 4 * k), size, state ? kGold : creature ? kDim : kText, state ? state : def.name, 1);
 }
 
 // The painted meter: back, fill, frame, and a glow while it lasts. Without the pictures a plain bar does the job.
@@ -102,8 +113,49 @@ void Hud::rage(FrameScene& s, glm::vec2 bottom, float k, const Fighter& f, const
   if (f.enraged || flare_ > 0) layer(look.meter.glow, glm::vec4(1, .92f, .85f, (f.enraged ? .16f + .08f * beat : 0.f) + .4f * flare_), 1);
 }
 
-void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const Fighter& f, const CharacterLook& look) const {
-  const int* icons = look.icon;
+// The choices of a slot in a row, the one in hand in the middle of it all.
+void Hud::choices(FrameScene& s, glm::vec2 bottom, float k, const World& world, const Fighter& f, const CharacterLook& look, int slot, float alpha) const {
+  const CharacterDef& def = world.def(f.def);
+  const int n = def.choices(slot), now = world.choice(f, slot);
+  const float box = std::round(46 * k), gap = std::round(6 * k), pad = std::round(8 * k), total = box * float(n) + gap * float(n - 1);
+  const glm::vec2 pos(std::round(bottom.x - total / 2), std::round(bottom.y - box - pad - 24 * k));
+  rect(s, pos - pad, {total + 2 * pad, box + 2 * pad + 22 * k}, faded(kPanel, alpha), 8 * k);
+  for (int i = 0; i < n; ++i) {
+    const glm::vec2 at = pos + glm::vec2((box + gap) * float(i), 0);
+    if (i == now) rect(s, at - 2 * k, glm::vec2(box + 4 * k), faded(kGold, alpha), 7 * k);
+    rect(s, at, glm::vec2(box), {.06f, .072f, .1f, alpha}, 6 * k);
+    UiRect icon; icon.icon = look.iconOf(slot, i); icon.pos = at + 2 * k; icon.size = glm::vec2(box - 4 * k);
+    const float tone = i == now ? 1.f : .62f;
+    icon.color = icon.icon >= 64 ? glm::vec4(tone, tone, tone, alpha) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, alpha);
+    s.rects.push_back(icon);
+  }
+  label(s, {bottom.x, pos.y + box + 5 * k}, 15 * k, faded(kText, alpha), def.ability(slot, now).name, 1);
+}
+
+// What works for or against the player at the moment.
+void Hud::state(FrameScene& s, glm::vec2 left, float k, const TextMeasure& measure, const Fighter& f, const CharacterDef& def) const {
+  const glm::vec4 good(.66f, .82f, .60f, 1), bad(.93f, .56f, .44f, 1), plain(.80f, .85f, .92f, 1);
+  std::vector<std::pair<std::string, glm::vec4>> list;
+  const auto timed = [](const char* what, float t) { return std::string(what) + " " + whole(t); };
+  if (f.supply > 0) list.push_back({std::string(f.material == 2 ? "Steel" : "Stone") + " x" + std::to_string(f.supply), plain});
+  if (f.shield > 0) list.push_back({"Shield " + whole(f.shield), plain});
+  if (f.hasted > 0 || f.ground > 0) list.push_back({f.hasted > 0 ? timed("Faster", f.hasted) : "Faster", good});
+  if (f.boosted > 0 || f.power > 0) list.push_back({f.boosted > 0 ? timed("Stronger", f.boosted) : "Stronger", good});
+  if (f.quick > 0) list.push_back({"Quicker cooldowns", good});
+  if (f.hearing > 0) list.push_back({timed("Listening", f.hearing), good});
+  if (f.cover) list.push_back({"Hidden", good});
+  if (f.lit > .05f) list.push_back({timed("Lit", f.lit), bad});
+  if (f.slowed > 0 || f.mud > 0) list.push_back({"Slowed", bad});
+  (void)def;
+  for (const auto& [text, color] : list) {
+    const glm::vec2 size(measure(text, 14 * k).x + 16 * k, 22 * k);
+    rect(s, left, size, kPanel, 6 * k);
+    label(s, left + glm::vec2(8 * k, 3.5f * k), 14 * k, color, text);
+    left.x += size.x + 6 * k;
+  }
+}
+
+void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const Fighter& f, const CharacterLook& look, const HudMode& mode, const TextMeasure& measure) const {
   const float k = uiScale(screen), box = std::round(66 * k), gap = std::round(14 * k), b = std::round(2 * k);
   const CharacterDef& def = world.def(f.def);
   constexpr std::pair<int, const char*> kOrder[] = {{Attack, "Left click"}, {Skill, "1"}, {Skill2, "2"}, {Skill3, "3"}, {Dash, "Space"}, {Ult, "R"}};
@@ -111,38 +163,51 @@ void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const F
   for (const auto& o : kOrder) shown += def.abilities[o.first].exists();
   const float total = box * float(shown) + gap * float(shown - 1), top = screen.y - box - 34 * k;
   float x = std::round((screen.x - total) / 2);
+  bool named = false;                       // abilities that change need their name above them
+  for (int s = 0; s < kInputSlots; ++s) named |= s != Attack && def.choices(s) > 1;
   // Own health, large enough to read without looking for the bar over the head.
-  const float hw = total + 70 * k, hh = std::round(16 * k), hy = std::round(top - hh - 14 * k), hx = std::round((screen.x - hw) / 2);
+  const float hw = total + 70 * k, hh = std::round(16 * k), hy = std::round(top - hh - (named ? 21 : 14) * k), hx = std::round((screen.x - hw) / 2);
   const float ratio = saturate(f.health / std::max(1.f, def.health));
   const glm::vec4 fill = ratio < .28f ? glm::vec4(sideColor(false), 1) : glm::vec4(sideColor(true), 1);
   rect(s, {hx - b, hy - b}, {hw + 2 * b, hh + 2 * b}, kPanel, 5 * k);
   if (ratio > 0) { rect(s, {hx, hy}, {hw * ratio, hh}, fill, 3 * k); rect(s, {hx, hy}, {hw * ratio, hh * .4f}, {1, 1, 1, .15f}, 3 * k); }
   if (const float lost = std::min(ratio, f.wound / std::max(1.f, def.health)); lost > .003f)
     rect(s, {hx + hw * (ratio - lost), hy}, {hw * lost, hh}, {.10f, .06f, .07f, .62f}, 2 * k);      // delayed damage that will still take this much
+  if (f.shield > 0) rect(s, {hx, hy - 2 * k}, {hw * saturate(f.shield / std::max(1.f, def.health)), 5 * k}, {.74f, .84f, .92f, 1}, 2 * k);
   if (def.rage.exists()) rage(s, {screen.x / 2, hy - 4 * k}, k, f, look);
+  if (f.form > 0) {         // how long it stays in this form
+    const float most = std::max(f.form, world.def(f.self).abilities[Ult].effects.front().lasts);
+    rect(s, {hx - b, hy - 12 * k}, {hw + 2 * b, 6 * k}, kPanel, 3 * k);
+    rect(s, {hx, hy - 11 * k}, {hw * f.form / most, 4 * k}, kGold, 2 * k);
+  }
+  state(s, {hx, hy - 38 * k}, k, measure, f, def);
+  if (mode.held >= 0) choices(s, {screen.x / 2, hy - 44 * k}, k, world, f, look, mode.held, 1);
+  else if (turned_ > 0 && def.choices(Attack) > 1) choices(s, {screen.x / 2, hy - 44 * k}, k, world, f, look, Attack, saturate(turned_ * 4));
   label(s, {screen.x / 2, hy + hh / 2 - 8 * k}, 14 * k, kText, whole(f.health) + " / " + whole(def.health), 1);
   for (const auto& [slot, key] : kOrder) {
     if (!def.abilities[slot].exists()) continue;
     const bool other = slot == Attack && f.swapped, armed = slot == Ult && f.swapped;      // the attack box shows the weapon in hand
-    const int i = other ? int(AltAttack) : slot;
-    const bool locked = def.abilities[i].needsRage && !f.enraged && !armed;
-    const bool cooling = f.cooldown[i] > 0 && !armed, casting = f.castSlot == i || armed;
-    const glm::vec4 edge = casting || (def.abilities[i].needsRage && !locked && !cooling) ? kGold : cooling || locked ? glm::vec4(.24f, .27f, .33f, .9f) : glm::vec4(.55f, .62f, .72f, .95f);
+    const int i = other ? int(AltAttack) : slot, pick = world.choice(f, i);
+    const AbilityDef& a = def.ability(i, pick);
+    const float left = world.wait(f, i);
+    const bool locked = a.needsRage && !f.enraged && !armed;
+    const bool cooling = left > 0 && !armed, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i;
+    const glm::vec4 edge = casting || (a.needsRage && !locked && !cooling) || (a.needsNoble && !cooling) ? kGold : cooling || locked ? glm::vec4(.24f, .27f, .33f, .9f) : glm::vec4(.55f, .62f, .72f, .95f);
     rect(s, {x - b, top - b}, glm::vec2(box + 2 * b), edge, 10 * k);
     rect(s, {x, top}, glm::vec2(box), {.06f, .072f, .1f, 1}, 8 * k);
-    UiRect icon; icon.pos = {x + box * .14f, top + box * .14f}; icon.size = glm::vec2(box * .72f); icon.icon = icons[i];
+    UiRect icon; icon.pos = {x + box * .14f, top + box * .14f}; icon.size = glm::vec2(box * .72f); icon.icon = look.iconOf(i, pick);
     if (icon.icon >= 64) icon.pos = {x + box * .04f, top + box * .04f}, icon.size = glm::vec2(box * .92f);   // painted icons fill their box
     icon.color = f.act == Act::Dead ? glm::vec4(.35f, .37f, .42f, 1) : locked ? glm::vec4(.34f, .33f, .35f, 1) : cooling && slot != Attack ? glm::vec4(.5f, .53f, .6f, 1) : icon.icon >= 64 ? glm::vec4(1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f), 1);
     s.rects.push_back(icon);
     if (cooling) {
       UiRect wedge; wedge.pos = {x, top}; wedge.size = glm::vec2(box); wedge.color = {0, 0, 0, .62f}; wedge.radius = 8 * k;
-      wedge.radial = saturate(f.cooldown[i] / std::max(.01f, def.abilities[i].cooldown));
+      wedge.radial = saturate(left / std::max(.01f, a.cooldown));
       s.rects.push_back(wedge);
-      if (f.cooldown[i] > .05f && def.abilities[i].cooldown >= 1.5f) {
-        char left[16];
-        if (f.cooldown[i] >= 1) std::snprintf(left, sizeof left, "%d", int(std::ceil(f.cooldown[i])));
-        else std::snprintf(left, sizeof left, "%.1f", double(f.cooldown[i]));
-        label(s, {x + box / 2, top + box / 2 - 15 * k}, 27 * k, kText, left, 1);
+      if (left > .05f && (a.cooldown >= 1.5f || left > 1.5f)) {
+        char text[16];
+        if (left >= 1) std::snprintf(text, sizeof text, "%d", int(std::ceil(left)));
+        else std::snprintf(text, sizeof text, "%.1f", double(left));
+        label(s, {x + box / 2, top + box / 2 - 15 * k}, 27 * k, kText, text, 1);
       }
     }
     if (armed) label(s, {x + box / 2, top + box / 2 - 15 * k}, 27 * k, kText, std::to_string(f.shots), 1);
@@ -151,18 +216,35 @@ void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const F
       const float w = (box - 4 * k) / float(std::max(1, most));
       for (int n = 0; n < most; ++n) rect(s, {x + 2 * k + w * float(n) + k, top + box - 9 * k}, {w - 2 * k, 5 * k}, n < f.shots ? kGold : glm::vec4(.2f, .22f, .27f, .9f), 2 * k);
     }
-    if (const int most = def.abilities[i].shells; most > 0) {      // the shells in the gun, or how far the reload is
+    if (const int most = a.shells; most > 0) {      // the shells in the gun, or how far the reload is
       const float w = (box - 4 * k) / float(most), y = top + box - 9 * k;
       const float loaded = f.reload > 0 ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : 0.f;
-      for (int n = 0; n < most; ++n) {
+      if (most > 8) {                               // too many to count
+        rect(s, {x + 3 * k, y}, {box - 6 * k, 5 * k}, {.2f, .22f, .27f, .9f}, 2 * k);
+        rect(s, {x + 3 * k, y}, {(box - 6 * k) * (f.reload > 0 ? loaded : float(f.shells) / float(most)), 5 * k}, f.reload > 0 ? glm::vec4(.72f, .62f, .44f, 1) : kGold, 2 * k);
+        label(s, {x + box - 4 * k, y - 18 * k}, 15 * k, kText, std::to_string(f.shells), 2);
+      } else for (int n = 0; n < most; ++n) {
         const glm::vec2 at(x + 2 * k + w * float(n) + k, y), size(w - 2 * k, 5 * k);
         rect(s, at, size, n < f.shells ? kGold : glm::vec4(.2f, .22f, .27f, .9f), 2 * k);
         if (const float part = saturate(loaded * float(most) - float(n)); n >= f.shells && part > .02f) rect(s, at, {size.x * part, size.y}, {.72f, .62f, .44f, 1}, 2 * k);
       }
     }
+    if (a.charges > 1) {                             // how many are saved up, and how far the next one is
+      const float w = (box - 4 * k) / float(a.charges), y = top + box - 9 * k, next = 1 - saturate(f.cooldown[i] / std::max(.01f, a.cooldown));
+      for (int n = 0; n < a.charges; ++n) {
+        const bool there = float(n) < std::floor(f.stock[i] + .001f);
+        rect(s, {x + 2 * k + w * float(n) + k, y}, {w - 2 * k, 5 * k}, there ? kGold : glm::vec4(.2f, .22f, .27f, .9f), 2 * k);
+        if (!there && n == int(f.stock[i] + .001f) && next > .02f) rect(s, {x + 2 * k + w * float(n) + k, y}, {(w - 2 * k) * next, 5 * k}, {.72f, .62f, .44f, 1}, 2 * k);
+      }
+    }
     if (locked && !cooling) label(s, {x + box / 2, top + box / 2 - 9 * k}, 15 * k, {.95f, .66f, .44f, 1}, "Rage", 1);
     if (ready_[i] > 0 && !locked) rect(s, {x, top}, glm::vec2(box), {1, 1, 1, .5f * ready_[i]}, 8 * k);
     label(s, {x + box / 2, top + box + 6 * k}, 15 * k, cooling && slot != Attack ? kDim : kText, key, 1);
+    if (slot < kInputSlots && def.choices(slot) > 1 && slot != Attack) {        // which one it is, for cards at a glance and for choices as a reminder
+      const std::string& name = a.name;
+      const float size = 13 * k * std::min(1.f, (box + gap - 3 * k) / std::max(1.f, measure(name, 13 * k).x));
+      label(s, {x + box / 2, top - 10.5f * k - size * .62f}, size, a.needsNoble ? kGold : kText, name, 1);
+    }
     x += box + gap;
   }
   if (const HopDef& h = def.abilities[Dash].hop; f.castSlot == Dash && f.hops > 0) {
@@ -173,12 +255,20 @@ void Hud::abilities(FrameScene& s, glm::vec2 screen, const World& world, const F
 }
 
 void Hud::hint(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, const CharacterDef& def, const HudMode& mode) const {
-  if (hintTime_ > kHint) return;
-  const float k = uiScale(screen), a = saturate((kHint - hintTime_) / .6f) * saturate(hintTime_ / .25f), size = 16 * k, line = 25 * k, pad = 16 * k;
-  std::vector<std::pair<std::string, std::string>> rows{{"WASD", "Move"}, {"Mouse", "Aim"}, {"Left click", def.abilities[Attack].name}, {"1 or right click", def.abilities[Skill].name}};
-  if (def.abilities[Skill2].exists()) rows.push_back({"2", def.abilities[Skill2].name});
-  if (def.abilities[Skill3].exists()) rows.push_back({"3", def.abilities[Skill3].name});
-  if (def.abilities[Ult].exists()) rows.push_back({"R", def.abilities[Ult].name + (def.abilities[Ult].needsRage ? " (at full rage)" : "")});
+  const float shown = def.choices(Attack) > 1 || def.dealt[Skill2] ? kHint * 1.6f : kHint;      // more to read
+  if (hintTime_ > shown) return;
+  const float k = uiScale(screen), a = saturate((shown - hintTime_) / .6f) * saturate(hintTime_ / .25f), size = 16 * k, line = 25 * k, pad = 16 * k;
+  std::vector<std::pair<std::string, std::string>> rows{{"WASD", "Move"}, {"Mouse", "Aim"}};
+  const auto row = [&](int slot, const char* key) {
+    const AbilityDef& ability = def.abilities[slot];
+    if (!ability.exists()) return;
+    const int more = def.choices(slot) - 1;
+    if (more <= 0) rows.push_back({key, ability.name + (ability.needsRage ? " (at full rage)" : ability.onRelease ? ", let go to place it" : "")});
+    else if (def.dealt[slot]) rows.push_back({key, "What is shown there, then another one is dealt"});
+    else if (slot != Attack) rows.push_back({std::string("Hold ") + key, ability.name + " and " + std::to_string(more) + " more: wheel to choose, let go to use"});
+    else rows.push_back({key, ability.name}), rows.push_back({"Wheel or V", "Change weapon"});
+  };
+  row(Attack, "Left click"); row(Skill, "1 or right click"); row(Skill2, "2"); row(Skill3, "3"); row(Ult, "R");
   rows.push_back({"Space", def.abilities[Dash].hop.window > 0 ? def.abilities[Dash].name + ", again on landing to hop" : def.abilities[Dash].name});
   if (!mode.online)
     for (const auto& r : {std::pair{"C / X", "Change character / opponent"}, std::pair{"Tab", mode.versus ? "Train on the dummy" : "Fight the bot"}, std::pair{"Backspace", "Restart"}})
@@ -188,7 +278,9 @@ void Hud::hint(FrameScene& s, glm::vec2 screen, const TextMeasure& measure, cons
   for (const auto& r : rows) { left = std::max(left, measure(r.first, size).x); right = std::max(right, measure(r.second, size).x); }
   const glm::vec2 panel(left + right + 18 * k + 2 * pad, line * float(rows.size()) + 2 * pad - 6 * k);
   glm::vec2 pos(std::round(24 * k), std::round(screen.y - panel.y - 24 * k));
-  if (pos.x + panel.x > screen.x / 2 - (def.abilities[Ult].exists() ? 275 : 155) * k) pos.y -= std::round(120 * k);   // narrow window: sit above the ability bar
+  const float inset = pos.x;
+  if (left_) pos.x = std::round(screen.x - panel.x - inset);       // on the side where the player doesn't stand at the start
+  if (inset + panel.x > screen.x / 2 - (def.abilities[Ult].exists() ? 275 : 155) * k) pos.y -= std::round(120 * k);   // narrow window: sit above the ability bar
   rect(s, pos, panel, faded(kPanel, a), 10 * k);
   float y = pos.y + pad;
   for (const auto& r : rows) {
@@ -212,10 +304,10 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     const float pop = 1 + .55f * std::max(0.f, 1 - n.age / .12f), size = (24 + std::min(n.amount, 30.f) * .5f) * k * pop;
     const float halfWidth = size * .3f * float(whole(n.amount).size());
     at += glm::vec2(n.side * (halfWidth + (68 + std::abs(n.drift) * 40 * (1 + t)) * k), (-4 - rise * 46) * k);   // beside the health bar, never over it
-    const glm::vec4 c = n.toPlayer ? glm::vec4(1.f, .36f, .28f, 1) : glm::vec4(1.f, .92f, .62f, 1);
-    label(s, at - glm::vec2(0, size / 2), size, faded(c, saturate((1 - t) * 2.5f)), whole(n.amount), 1);
+    const glm::vec4 c = n.gain == 1 ? glm::vec4(.62f, .90f, .55f, 1) : n.gain == 2 ? glm::vec4(.74f, .86f, .96f, 1) : n.toPlayer ? glm::vec4(1.f, .36f, .28f, 1) : glm::vec4(1.f, .92f, .62f, 1);
+    label(s, at - glm::vec2(0, size / 2), size, faded(c, saturate((1 - t) * 2.5f)), (n.gain ? "+" : "") + whole(n.amount), 1);
   }
-  abilities(s, screen, world, me, look);
+  abilities(s, screen, world, me, look, mode, measure);
   hint(s, screen, measure, world.def(me.def), mode);
   const float cx = screen.x / 2;
   // Score, or what this mode is for
@@ -257,6 +349,12 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     rect(s, {0, y}, {screen.x, 2 * k}, faded(c, .7f * in)); rect(s, {0, y + h - 2 * k}, {screen.x, 2 * k}, faded(c, .7f * in));
     label(s, {cx, y + 48 * k - size / 2 + 12 * k}, size, faded(c, in), world.matchOver() ? (bannerKind_ == 1 ? "Victory" : "Defeat") : bannerKind_ == 1 ? "You win" : bannerKind_ == 2 ? "You lose" : "Draw", 1);
     label(s, {cx, y + h - 38 * k}, 18 * k, faded(kDim, in), world.matchOver() ? "The match is over. Back to the lobby in a moment." : "Next round starts soon", 1);
+  }
+  if (!mode.loading.empty()) {
+    const std::string line = "Loading " + mode.loading;
+    const glm::vec2 size(measure(line, 18 * k).x + 36 * k, 38 * k), pos(std::round(cx - size.x / 2), std::round(92 * k));
+    rect(s, pos, size, kPanel, 9 * k);
+    label(s, {cx, pos.y + 9 * k}, 18 * k, kGold, line, 1);
   }
   if (mode.waiting > .4f) {
     const std::string line = "Waiting for " + mode.opponent;

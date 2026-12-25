@@ -6,8 +6,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <functional>
+#include <set>
 #include <sstream>
 using namespace vor;
 using glm::vec2;
@@ -105,6 +107,29 @@ TEST(load, shipped_characters) {
     CHECK(c.health >= 100 && c.health <= 300);
     for (int s : {Attack, Skill, Dash}) CHECK(c.abilities[s].cooldown > 0 && c.abilities[s].exists());
   }
+}
+TEST(load, shipped_characters_with_kits) {
+  std::vector<CharacterDef> all;
+  int playable = 0, creatures = 0;
+  for (const auto& file : std::filesystem::directory_iterator(VOR_ASSETS "/characters")) {
+    CharacterDef c;
+    std::string err;
+    const bool ok = loadCharacter(file.path().string(), c, err);
+    if (!ok) std::printf("  %s\n", err.c_str());
+    CHECK(ok && !c.id.empty());
+    CHECK(std::ifstream(std::string(VOR_ASSETS) + "/" + c.model).good());
+    playable += !c.hidden, creatures += c.summon.life > 0;
+    all.push_back(c);
+  }
+  CHECK(playable >= 7 && creatures >= 8);
+  std::string err;
+  const bool linked = link(all, err);
+  if (!linked) std::printf("  %s\n", err.c_str());
+  CHECK(linked);
+  for (const char* id : {"tack", "hask", "hush", "orsin"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  all[0].abilities[Skill].effects.push_back({});
+  all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
+  CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
 }
 TEST(load, shipped_arenas_if_present) {
   std::ifstream f(VOR_ASSETS "/arena/ruins.json");
@@ -371,6 +396,20 @@ TEST(ability, projectile_pierce_and_teams) {
     CHECK(w.fighters()[2].health == c.health - 10);
   }
 }
+TEST(ability, projectile_spread) {
+  CharacterDef c = brawler();
+  c.abilities[Skill].effects = {effect(EffectKind::Projectile), effect(EffectKind::Projectile), effect(EffectKind::Projectile)};
+  c.abilities[Skill].effects[1].angle = .3f, c.abilities[Skill].effects[2].angle = -.3f;
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {5, 0});
+  r.tap(Skill);
+  r.step(9);
+  CHECK(r.w.projectiles().size() == 3);
+  if (r.w.projectiles().size() != 3) return;
+  const float straight = angleOf(r.w.projectiles()[0].vel);
+  NEAR(straight, kPi / 2, 1e-3);
+  NEAR(angleOf(r.w.projectiles()[1].vel) - straight, .3f, 1e-3);
+  NEAR(angleOf(r.w.projectiles()[2].vel) - straight, -.3f, 1e-3);
+}
 TEST(ability, area_burst) {
   CharacterDef c = brawler();
   c.abilities[Skill].effects = {effect(EffectKind::AreaBurst)};
@@ -537,6 +576,278 @@ TEST(cast, events) {
   CHECK(cast && fired && hit);
 }
 
+// ---- choices, things, creatures and forms
+AbilityDef once(const char* id, Effect e, float cooldown = 1) { AbilityDef a{id, id, "cast", "", cooldown, .1f, .1f, 1.f, {std::move(e)}}; a.effects[0].at = 0; return a; }
+Effect calls(EffectKind kind, const char* what, float range = 3) { Effect e; e.kind = kind, e.what = what, e.range = range, e.fx = "fx"; return e; }
+ThingDef thing(const char* id) { ThingDef t; t.id = t.name = t.group = id; return t; }
+int gone(const World& w, float how) { int n = 0; for (const Event& e : w.events()) n += e.kind == EventKind::Gone && e.amount == how; return n; }
+
+TEST(things, weapons_have_their_own_magazines) {
+  CharacterDef c = brawler();
+  AbilityDef gun = once("gun", effect(EffectKind::Projectile), .2f), rifle = gun;
+  gun.shells = 3, gun.reload = 1, rifle.id = "rifle", rifle.shells = 5, rifle.reload = 1, rifle.effects[0].damage = 25;
+  c.abilities[Attack] = gun, c.more[Attack] = {rifle};
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {5, 0});
+  CHECK(r.me().shells == 3 && r.w.ability(r.me(), Attack).id == "gun");
+  r.tap(Attack);
+  r.step(20);
+  CHECK(r.me().shells == 2);
+  r.in.turn = 1; r.step(); r.in.turn = 0;
+  CHECK(r.w.ability(r.me(), Attack).id == "rifle" && r.me().shells == 5 && count(r.w, EventKind::Picked) == 1);
+  r.tap(Attack);
+  CHECK(r.me().shells == 5);                           // still pulling it out
+  r.step(60);
+  r.tap(Attack);
+  r.step(3);
+  CHECK(r.me().shells == 4);
+  r.in.turn = 1; r.step(); r.in.turn = 0;               // and around to the first one
+  CHECK(r.w.ability(r.me(), Attack).id == "gun" && r.me().shells == 2);
+  r.step(200);
+  CHECK(r.me().shells == 3);                           // it loads itself again
+}
+TEST(things, walls_are_placed_on_release_and_stand_in_the_way) {
+  CharacterDef c = brawler();
+  ThingDef wall = thing("wall");
+  wall.walls = {Wall{{0, 0}, {1.5f, .15f}}}, wall.grid = 1.5f, wall.health = 15, wall.arm = .2f, wall.life = 6, wall.limit = 2;
+  c.things = {wall};
+  c.abilities[Skill] = once("build", calls(EffectKind::Place, "wall"), 2);
+  c.abilities[Skill].onRelease = true, c.abilities[Skill].charges = 2;
+  Rig r(flat(), {c, brawler()}, 1, {0, 0}, Brain::Dummy, {6, 0});
+  r.in.aim = {3, 0};
+  r.in.hold[Skill] = true;
+  r.step(10);
+  World::Spot spot;
+  CHECK(r.w.things().empty() && r.w.spot(r.me(), Skill, r.in.aim, spot));
+  NEAR(spot.pos.x, 3, 1e-4); NEAR(spot.pos.y, 0, 1e-4); NEAR(spot.angle, kPi / 2, 1e-4);
+  r.in.hold[Skill] = false;
+  r.step(3);
+  CHECK(r.w.things().size() == 1 && r.w.clearSight({0, 0}, {6, 0}));
+  r.step(15);
+  CHECK(!r.w.clearSight({0, 0}, {6, 0}) && r.w.blocked({0, 0}, {6, 0}, .1f) && !r.w.canSee(r.me(), r.foe()));
+  // There were two charges; a third one has to wait.
+  CHECK(r.w.wait(r.me(), Skill) == 0);
+  r.in.aim = {0, 3}; r.tap(Skill); r.step(30);
+  CHECK(r.w.things().size() == 2 && r.w.wait(r.me(), Skill) > 0);
+  r.in.aim = {0, -3}; r.tap(Skill); r.step(20);
+  CHECK(r.w.things().size() == 2);
+  // Shots stop at it. Its owner can't hurt it, an opponent can.
+  const int before = r.wallHits;
+  r.in.aim = {6, 0};
+  c.abilities[Attack].effects = {effect(EffectKind::Projectile)};
+  r.step(400);
+  CHECK(r.w.things().empty() && r.w.clearSight({0, 0}, {6, 0}) && r.wallHits == before);
+}
+TEST(things, a_cast_places_what_it_began_with) {
+  CharacterDef c = brawler();
+  c.things = {thing("one"), thing("two"), thing("three")};
+  const auto card = [&](const char* what) { AbilityDef a = once(what, calls(EffectKind::Place, what), .5f); a.castTime = .3f, a.effects[0].at = .2f; return a; };
+  c.abilities[Skill2] = card("one"), c.more[Skill2] = {card("two"), card("three")};
+  for (const bool dealt : {true, false}) {
+    c.dealt[Skill2] = dealt;
+    Rig r(flat(), c, {0, 0}, Brain::Dummy, {5, 0});
+    for (int i = 0; i < 12; ++i) {
+      const std::string id = r.w.ability(r.me(), Skill2).id;
+      r.tap(Skill2);
+      if (!dealt) { r.in.hold[Skill2] = true, r.in.turn = 1; r.step(); r.in.hold[Skill2] = false, r.in.turn = 0; }        // turning on during the cast
+      std::string placed;
+      for (int k = 0; k < 60; ++k) { r.step(); for (const Event& e : r.w.events()) if (e.kind == EventKind::Placed) placed = e.fx; }
+      CHECK(placed == id);
+      CHECK(r.w.ability(r.me(), Skill2).id != id);
+    }
+  }
+}
+TEST(things, walls_break) {
+  CharacterDef c = brawler(), shooter = brawler();
+  ThingDef wall = thing("wall");
+  wall.walls = {Wall{{0, 0}, {1.5f, .15f}}}, wall.health = 15, wall.arm = .1f, wall.life = 60;
+  c.things = {wall};
+  c.abilities[Skill] = once("build", calls(EffectKind::Place, "wall"));
+  shooter.abilities[Attack] = once("shot", effect(EffectKind::Projectile), .3f);
+  World w(flat(), {c, shooter}, 7);
+  w.addFighter(0, 0, Brain::Human, {-4, 0});
+  w.addFighter(1, 1, Brain::Human, {4, 0});
+  while (w.phase() == Phase::Countdown) w.step({});
+  Input in[2];
+  in[0].aim = {-1, 0}, in[0].hold[Skill] = true;
+  in[1].aim = {-4, 0};
+  w.step(in, 2);
+  in[0].hold[Skill] = false, in[1].hold[Attack] = true;
+  int struck = 0, broken = 0, hits = 0;
+  for (int i = 0; i < 90 && !broken; ++i) { w.step(in, 2); struck += count(w, EventKind::Struck), broken += gone(w, 2), hits += count(w, EventKind::Hit); }
+  CHECK(struck == 2 && broken == 1 && hits == 0 && w.built().empty());
+  for (int i = 0; i < 60; ++i) { w.step(in, 2); hits += count(w, EventKind::Hit); }
+  CHECK(hits > 0);
+}
+TEST(things, nobody_is_walled_in) {
+  CharacterDef c = brawler();
+  ThingDef wall = thing("wall");
+  wall.walls = {Wall{{0, 0}, {1.5f, .3f}}}, wall.arm = .1f;
+  c.things = {wall};
+  c.abilities[Skill] = once("build", calls(EffectKind::Place, "wall"));
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {2.1f, 0});
+  r.in.aim = {2, 0};
+  r.tap(Skill);
+  r.step(10);
+  CHECK(!r.w.built().empty() && !overlaps({r.w.arena(), &r.w.built()}, r.foe().pos, .43f, true));
+}
+TEST(things, traps_wait_for_opponents) {
+  CharacterDef c = brawler();
+  ThingDef trap = thing("trap");
+  trap.trigger = 1, trap.arm = .5f, trap.life = 30, trap.uses = 2, trap.rearm = .5f;
+  trap.effects = {effect(EffectKind::AreaBurst, .2f)};
+  trap.effects[0].range = 0, trap.effects[0].stun = .3f;
+  c.things = {trap};
+  c.abilities[Skill] = once("set", calls(EffectKind::Place, "trap"));
+  c.abilities[Skill].fx = "s_fx";
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {3, 0});
+  r.in.aim = {3, 0};
+  r.tap(Skill);
+  r.step(20);
+  CHECK(r.hits == 0 && r.w.things().size() == 1);
+  r.step(30);
+  CHECK(r.hits == 1);
+  NEAR(r.foe().health, 90, 1e-3);
+  r.step(120);
+  CHECK(r.hits == 2 && r.w.things().empty());
+}
+TEST(things, pads_loot_smoke_and_roofs) {
+  CharacterDef c = brawler();
+  ThingDef pad = thing("pad"), box = thing("box"), food = thing("food"), smoke = thing("smoke"), roof = thing("roof");
+  pad.trigger = .8f, pad.own = true, pad.effects = {effect(EffectKind::Dash)};
+  box.loot = {{"food", -1, .1f}}, box.life = 2;
+  Effect heal; heal.kind = EffectKind::Aid, heal.heal = 20, heal.shield = 15;
+  food.trigger = 9, food.anyone = food.pickup = true, food.effects = {heal};
+  smoke.smoke = 2, roof.half = {1.5f, 1.5f}, roof.hides = true;
+  c.things = {pad, box, food, smoke, roof};
+  Rig r(flat(), c, {0, 0}, Brain::Human, {8, 0});
+  const auto put = [&](const char* what, vec2 at) {
+    CharacterDef d = c;
+    d.abilities[Skill] = once("put", calls(EffectKind::Place, what));
+    World w(flat(), {d}, 7);
+    w.addFighter(0, 0, Brain::Human, {0, 0}), w.addFighter(0, 1, Brain::Human, {8, 0});
+    while (w.phase() == Phase::Countdown) w.step({});
+    Input in[2]; in[0].aim = at, in[0].hold[Skill] = true, in[1].aim = {0, 0};
+    w.step(in, 2);
+    r.w = std::move(w), r.in = {}, r.in.aim = {8, 0};
+  };
+  put("pad", {0, 0});
+  Input still[2]; still[0].aim = {8, 0}, still[1].aim = {0, 0};
+  bool flew = false;
+  for (int i = 0; i < 60; ++i) r.w.step(still, 2), flew |= r.w.fighters()[0].dashing;
+  CHECK(flew && glm::length(r.w.fighters()[0].pos) > 3);
+  put("box", {2, 0});
+  int taken = 0;
+  for (int i = 0; i < 60; ++i) r.w.step(still, 2), taken += gone(r.w, 3);
+  CHECK(taken == 1 && r.w.fighters()[0].shield == 15);
+  put("smoke", {3, 0});
+  r.w.step(still, 2);
+  CHECK(!r.w.canSee(r.w.fighters()[0], r.w.fighters()[1]) && r.w.clearSight({0, 0}, {8, 0}));
+  put("roof", {0, 0});
+  for (int i = 0; i < 30; ++i) r.w.step(still, 2);
+  CHECK(r.w.fighters()[0].cover && !r.w.canSee(r.w.fighters()[1], r.w.fighters()[0]) && r.w.canSee(r.w.fighters()[0], r.w.fighters()[1]));
+}
+TEST(things, mirrors_send_shots_back) {
+  CharacterDef c = brawler(), shooter = brawler();
+  ThingDef mirror = thing("mirror");
+  mirror.trigger = 1.5f, mirror.area = 1.5f, mirror.mirror = 1;
+  c.things = {mirror};
+  c.abilities[Skill] = once("set", calls(EffectKind::Place, "mirror"));
+  shooter.abilities[Attack] = once("shot", effect(EffectKind::Projectile), 5);
+  shooter.abilities[Attack].effects[0].range = 12;
+  World w(flat(), {c, shooter}, 7);
+  w.addFighter(0, 0, Brain::Human, {-4, 0});
+  w.addFighter(1, 1, Brain::Human, {4, 0});
+  while (w.phase() == Phase::Countdown) w.step({});
+  Input in[2];
+  in[0].aim = {-2, 0}, in[0].hold[Skill] = true, in[1].aim = {-4, 0}, in[1].hold[Attack] = true;
+  int back = 0;
+  for (int i = 0; i < 100; ++i) w.step(in, 2), back += count(w, EventKind::Reflected);
+  CHECK(back == 1);
+  NEAR(w.fighters()[0].health, 100, 1e-3); NEAR(w.fighters()[1].health, 90, 1e-3);
+}
+CharacterDef beast(float life, bool boss = false) {
+  CharacterDef b = brawler();
+  b.id = b.name = boss ? "boss" : "beast", b.health = 30, b.speed = 6, b.hidden = true;
+  b.summon.life = life, b.summon.enter = .3f, b.summon.boss = boss;
+  b.abilities[Skill] = b.abilities[Dash] = {};
+  return b;
+}
+TEST(things, creatures_fight_for_their_owner) {
+  CharacterDef c = brawler(), noble = beast(3), great = beast(5);
+  noble.summon.noble = true, great.id = "great", great.health = 80;
+  c.abilities[Skill] = once("call", calls(EffectKind::Summon, "beast"), .5f);
+  AbilityDef tribute = once("tribute", calls(EffectKind::Summon, "great"), .5f);
+  tribute.needsNoble = true, tribute.effects[0].tribute = true;
+  c.more[Skill] = {tribute};
+  Rig r(flat(), {c, noble, great}, 0, {-3, 0}, Brain::Dummy, {3, 0});
+  CHECK(r.w.fighters().size() == 4 && r.w.fighters()[2].brain == Brain::Creature && r.w.fighters()[2].act == Act::Dead && r.w.fighters()[3].owner == 1);
+  CHECK(!r.w.creature(0, false));
+  r.in.aim = {0, 0};
+  r.tap(Skill);
+  r.step(2);
+  const Fighter* b = r.w.creature(0, false);
+  CHECK(b && b->id == 2 && b->team == 0 && b->entering > 0 && r.w.def(b->def).id == "beast");
+  CHECK(r.w.choice(r.me(), Skill) == 0);
+  r.step(60);
+  CHECK(r.hits > 0 && r.foe().health < 100);
+  CHECK(r.w.choice(r.me(), Skill) == 1);               // now it can be given up for a greater one
+  const vec2 at = r.w.creature(0, false)->pos;
+  r.tap(Skill);
+  CHECK(count(r.w, EventKind::Tribute) == 1 && count(r.w, EventKind::Summoned) == 1);
+  b = r.w.creature(0, false);
+  CHECK(b && r.w.def(b->def).id == "great" && b->health == 80 && glm::distance(at, b->pos) < .5f);
+  r.step(60 * 6);
+  CHECK(!r.w.creature(0, false));                      // its time is over
+  CHECK(r.w.phase() == Phase::Fighting);
+  r.w.restart();
+  r.step(2);
+  CHECK(!r.w.creature(0, false) && r.w.fighters()[2].act == Act::Dead);
+}
+TEST(things, forms_wear_off) {
+  CharacterDef c = brawler(), wolf = brawler();
+  wolf.id = "wolf", wolf.hidden = true, wolf.health = c.health * 2, wolf.speed = 8;
+  c.abilities[Ult] = once("turn", calls(EffectKind::Become, "wolf"), 3);
+  c.abilities[Ult].effects[0].lasts = 2;
+  wolf.abilities[Ult] = once("back", calls(EffectKind::Become, "test"), 1);
+  wolf.abilities[Skill].id = "bite";
+  Rig r(flat(), {c, wolf}, 0, {0, 0}, Brain::Dummy, {1.8f, 0});
+  r.tap(Skill);
+  r.step(30);
+  const float left = r.me().cooldown[Skill];
+  CHECK(left > 0);
+  r.tap(Ult);
+  CHECK(r.me().def == 1 && r.me().self == 0 && r.w.ability(r.me(), Skill).id == "bite" && r.me().cooldown[Skill] == 0);
+  NEAR(r.me().health, 200, 1e-3);                      // the same share of health
+  NEAR(r.me().form, 2, .05);
+  r.step(60 * 2 + 10);
+  CHECK(r.me().def == 0 && r.me().form == 0);
+  NEAR(r.me().health, 100, 1e-3);
+  CHECK(r.me().cooldown[Skill] == 0 && r.me().cooldown[Ult] > 2.5f);   // cooldowns went on meanwhile, the change itself starts now
+  r.tap(Ult); r.step(60);
+  CHECK(r.me().def == 0);
+}
+TEST(things, light_marks_and_shields_hold) {
+  CharacterDef c = brawler(), prey = brawler();
+  c.beam = {6, .3f, .5f};
+  Effect aid; aid.kind = EffectKind::Aid, aid.shield = 12, aid.shieldTime = 5;
+  prey.abilities[Skill] = once("guard", aid);
+  World w(flat(), {c, prey}, 7);
+  w.addFighter(0, 0, Brain::Human, {0, 0});
+  w.addFighter(1, 1, Brain::Human, {1.8f, 0});
+  while (w.phase() == Phase::Countdown) w.step({});
+  Input in[2];
+  in[0].aim = {1.8f, 0}, in[1].aim = {0, 0}, in[1].hold[Skill] = true;
+  for (int i = 0; i < 30; ++i) w.step(in, 2);
+  CHECK(w.fighters()[1].lit > 1.5f && w.fighters()[1].shield == 12);
+  in[0].hold[Attack] = true;
+  int hits = 0, broke = 0;
+  float dealt = 0;
+  for (int i = 0; i < 25 && !hits; ++i) { w.step(in, 2); hits += count(w, EventKind::Hit), broke += count(w, EventKind::ShieldBroke); for (const Event& e : w.events()) if (e.kind == EventKind::Hit) dealt += e.amount; }
+  CHECK(hits == 1 && broke == 1);
+  NEAR(dealt, 15, 1e-3);                               // half as much again on somebody who is lit
+  NEAR(w.fighters()[1].health, 97, 1e-3);
+}
+
 // ---- rounds
 TEST(round, dummy_respawns_and_never_ends_it) {
   CharacterDef c = brawler();
@@ -597,12 +908,14 @@ TEST(round, flow_and_score) {
 
 // ---- whole fights
 std::vector<CharacterDef> shipped() {
-  std::vector<CharacterDef> c(4);
+  std::vector<CharacterDef> c;
   std::string err;
-  CHECK(loadCharacter(VOR_ASSETS "/characters/hero.json", c[0], err));
-  CHECK(loadCharacter(VOR_ASSETS "/characters/rival.json", c[1], err));
-  CHECK(loadCharacter(VOR_ASSETS "/characters/strafe.json", c[2], err));
-  CHECK(loadCharacter(VOR_ASSETS "/characters/grudge.json", c[3], err));
+  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
+                        "ossuary_regent", "solenne", "vhal"}) {
+    c.emplace_back();
+    CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
+  }
+  CHECK(link(c, err));
   return c;
 }
 ArenaDef pit() { ArenaDef a; std::string err; CHECK(loadArena(VOR_TEST_DATA "/pit.json", a, err)); return a; }
@@ -628,7 +941,7 @@ TEST(determinism, same_seed_same_fight) {
   CHECK(digest(3, 6000) == digest(3, 6000));
   CHECK(digest(3, 6000) != digest(4, 6000));
 }
-struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0; };
+struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0; std::set<std::string> used; };
 Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
   Tally t;
   const auto defs = shipped();
@@ -643,16 +956,24 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
     for (; steps < 60 * 90 && w.phase() != Phase::RoundOver; ++steps) {
       w.step({});
       for (const Event& e : w.events()) {
-        if (e.kind == EventKind::CastStart) ++t.casts[e.fighter][e.slot];
-        if (e.kind == EventKind::Hit) ++t.hits[e.fighter][e.slot];
+        if (e.kind == EventKind::Summoned) ++t.called;
+        if (e.kind == EventKind::Became) ++t.changed;
+        if (e.kind == EventKind::Struck) ++t.struck;
+        if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot], t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
+        if (e.kind == EventKind::Hit && e.fighter < 2 && e.slot >= 0) ++t.hits[e.fighter][e.slot];
         if (e.kind == EventKind::RageFull) t.rages += e.fighter == 0;
         if (e.kind == EventKind::Executed) t.executions += e.fighter == 0;
         if (e.kind == EventKind::DashStart) t.bestHop = std::max(t.bestHop, int(e.amount));
       }
+      const Ground ground{w.arena(), &w.built()};
       for (const Fighter& f : w.fighters()) {
-        const float r = w.def(f.def).radius - .01f;
+        const CharacterDef& d = w.def(f.def);
+        const float r = (d.width()) - .01f;
+        const bool stands = f.act != Act::Dead && !d.summon.flies;
         const bool sane = std::isfinite(f.pos.x + f.pos.y + f.vel.x + f.vel.y + f.facing + f.health + f.knock.x + f.knock.y);
-        if (!sane || overlaps(arena, f.pos, r, true)) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
+        if (!sane || (stands && overlaps(arena, f.pos, r, true))) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
+        if (stands && overlaps(ground, f.pos, r * .5f, true)) ++t.squeezed;
+        if (f.id > 1) continue;
         const size_t i = size_t(f.id);
         if (w.phase() == Phase::Fighting) still[i] = glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;
         if (still[i] == 0) rest[i] = f.pos;
@@ -1005,6 +1326,31 @@ TEST(bots, grudge_against_everyone) {
     for (int s : {Attack, Skill, Dash, Skill2, Ult}) CHECK(t.casts[0][s] > 0);
   }
 }
+// The three who came together: Tack builds, Hask turns into the Hush, Orsin calls creatures.
+void newcomer(int who, std::initializer_list<const char*> uses) {
+  ArenaDef ruins;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
+  const auto defs = shipped();
+  const int seeds = std::max(6, seedCount / 4);
+  std::set<std::string> used;
+  double wins = 0;
+  int called = 0, changed = 0;
+  for (int foe = 0; foe < 7; ++foe) {
+    const Tally t = tournament(ruins, who, foe, seeds);
+    report((defs[size_t(who)].id + ", " + defs[size_t(foe)].id).c_str(), t, seeds);
+    CHECK(t.unfinished <= (foe == who ? seeds / 10 : 0) && t.stuck <= seeds / 6);    // two builders can take their time, and they stand and shoot from behind their traps and walls now and then
+    CHECK(t.squeezed == 0);                              // nobody is left inside a wall that was built
+    if (foe != who) wins += double(t.wins[0]) / seeds / 6;
+    used.insert(t.used.begin(), t.used.end()), called += t.called, changed += t.changed;
+  }
+  std::printf("      wins %.0f%%, %d creatures called, form changed %d times\n", wins * 100, called, changed);
+  CHECK(wins > .35 && wins < .75);
+  for (const char* id : uses) { const bool uses_it = used.contains(id); if (!uses_it) std::printf("  never used: %s\n", id); CHECK(uses_it); }
+}
+TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "nail_tin", "bloom_cache", "grand_bloom"}); }
+TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swipe", "trail_camera", "vivid_mode", "turn_hush", "hush_claws", "launch", "slip", "listen", "howl"}); }
+TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "giant_card", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "tribute", "jaw_of_debts", "hanging_verdict", "mirror_grave", "ember_writ", "ninefold_blades", "borrowed_hour", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
 TEST(collide, tall_walls_block_sight) {
   ArenaDef a = flat();
   a.walls = {{{0, 0}, {1, 1}, 0, true, false}, {{6, 0}, {1, .3f}, .5f, false, true}, {{-6, 0}, {1, .3f}, 1.5707963f, false, false}};
@@ -1065,7 +1411,7 @@ TEST(bots, busy_world_with_many_fighters) {
   int rounds = 0;
   for (int i = 0; i < 60 * 240; ++i) w.step({}), rounds += count(w, EventKind::RoundWon);
   CHECK(rounds >= 2);
-  CHECK(w.addFighter(9, 0, Brain::Bot, {0, 0}) == -1);
+  CHECK(w.addFighter(99, 0, Brain::Bot, {0, 0}) == -1);
 }
 }  // namespace
 

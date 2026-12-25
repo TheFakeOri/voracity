@@ -52,6 +52,7 @@ struct Window {
       if (of(g).live && action != GLFW_REPEAT) of(g).input.key(key, action == GLFW_PRESS);
     });
     glfwSetMouseButtonCallback(handle, [](GLFWwindow* g, int b, int action, int) { if (of(g).live) of(g).input.button(b, action == GLFW_PRESS); });
+    glfwSetScrollCallback(handle, [](GLFWwindow* g, double, double y) { if (of(g).live) of(g).input.wheel(float(y)); });
     glfwSetCursorPosCallback(handle, [](GLFWwindow* g, double x, double y) { if (of(g).live) of(g).input.mouse({float(x), float(y)}); });
     glfwSetWindowFocusCallback(handle, [](GLFWwindow* g, int gained) { if (of(g).live) of(g).input.focus(gained == GLFW_TRUE); });
     if (live) { double x, y; glfwGetCursorPos(handle, &x, &y); input.mouse({float(x), float(y)}); }
@@ -136,15 +137,25 @@ int run(const Options& options) {
   bool away = false;                      // the player has gone to another window, so the game is quiet
   const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()); };
   setVolume();
+  int chosen[] = {0, content.playable(1) ? 1 : 0};
+  for (const auto& [id, index] : {std::pair{&options.character, &chosen[0]}, std::pair{&options.versus, &chosen[1]}}) {
+    if (id->empty()) continue;
+    if (*index = content.find(*id); !content.playable(*index)) { showError("There is no character called " + *id + "."); return 2; }
+  }
+  for (int i : chosen) if (!content.prepare(i, error)) { showError(error); return 1; }
   Game game(content, options.versusBot, options.seed, options.log, &sounds);
+  if (chosen[0] != game.character() || chosen[1] != game.opponent()) game.choose(chosen[0], chosen[1]);
+  if (!scripted) game.loadInBackground();
+  if (options.zoom != 1) game.setZoom(options.zoom);
   PauseMenu menu;
   net::Session session(content.arena, content.defs, net::versionOf(content.rules, content.arena, content.defs));
   OnlineMenu lobby(session, content);
   session.update(glfwGetTime());
+  session.choose(chosen[0]);
   if (options.host) session.hostLocal(options.host);
   else if (!options.join.empty()) session.joinLocal(options.join);
   else if (options.lobby) session.joinSteam(options.lobby);
-  if (options.host || !options.join.empty() || options.lobby) lobby.show(0);
+  if (options.host || !options.join.empty() || options.lobby) lobby.show(game.character());
   const TextMeasure measure = [&](const std::string& t, float size) { return renderer.textSize(t, size); };
   window.showCursor(true);
   bool stats = false, wasOpen = false, failed = false, hadCompany = false, wasPaused = false;
@@ -208,6 +219,8 @@ int run(const Options& options) {
     hadCompany = company;
     if (lobby.updateInvitation(input)) openLobby();
     const bool online = game.online();
+    if (company) for (int i : {session.me().character, session.them().character}) if (content.playable(i)) content.begin(i);     // the match should not have to wait for them
+    if (!scripted) content.proceed(.006f);
 
     if (lobby.open()) {
       const bool stay = lobby.update(input, pointer, screen, now);
@@ -273,7 +286,7 @@ int run(const Options& options) {
 
     if (minimised) { glfwWaitEventsTimeout(session.stage() == Stage::Off ? 0.05 : 0.008); continue; }
     if (scripted && !shot && frame % options.drawEvery != 0) continue;
-    scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.rects.clear(); scene.texts.clear(); scene.occluders.clear();
+    scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.rects.clear(); scene.texts.clear(); scene.occluders.clear(); scene.hearing.sounds.clear();
     game.build(scene, screen, measure, !paused);
     if (menu.open()) menu.draw(scene, screen);
     if (lobby.open()) lobby.draw(scene, screen, measure);

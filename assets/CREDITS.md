@@ -95,6 +95,13 @@ Source: https://sketchfab.com/3d-models/legendary-robot-free-model-with-animatio
 Licence for all seven: CC BY 4.0
 Modified: repainted, refitted, rigged again and reduced. The grenade, flash, molotov, cap, glasses, pouches, pack, animations, icons (`ui/strafe`) and effects were made for this project.
 
+## Fighters made for this game
+
+`models/tack`, `models/hask` and `models/orsin`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells.
+Modelled, textured and animated for Voracity. The bodies of Tack, Hask and Orsin start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0.
+The names on the cards are set in IM Fell English SC by Igino Marini, SIL Open Font License 1.1. The font itself is not part of the game.
+Their icons (`ui/tack`, `ui/hask`, `ui/orsin`) are pictures of these models.
+
 ## Sounds
 
 Every file in `sounds/` was cut, cleaned, layered and levelled for this project from the recordings below by `tools/make_sounds.py`.
@@ -104,49 +111,59 @@ Licence for every recording: CC0 1.0 (public domain): https://creativecommons.or
 
 | Title | Author | Source | Used for |
 |---|---|---|---|
-| Rifle Gun Shot AK47. close recording in a shooting range. | felix.blume | https://freesound.org/people/felix.blume/sounds/136399/ | the AK-47, and the crack in hits, slams and explosions |
-| Sniper Shots [DOD 56706 & DOD 146324] | qubodup | https://freesound.org/people/qubodup/sounds/182435/ | the AWP |
-| Pound of Flesh 3 | magnuswaker | https://freesound.org/people/magnuswaker/sounds/530117/ | the sawed-off shotgun |
+| Rifle Gun Shot AK47. close recording in a shooting range. | felix.blume | https://freesound.org/people/felix.blume/sounds/136399/ | the AK-47, and the crack in other guns, hits, slams and explosions |
+| Sniper Shots [DOD 56706 & DOD 146324] | qubodup | https://freesound.org/people/qubodup/sounds/182435/ | the AWP and Tack's Plumbline |
+| Pound of Flesh 3 | magnuswaker | https://freesound.org/people/magnuswaker/sounds/530117/ | the shotguns |
+| Cooper Creek 20160313_014852 solitary wolf howl very clear.wav | betchkal | https://freesound.org/people/betchkal/sounds/500646/ | the Hush's howl |
+| Wolves - Yellowstone National Park | Nivatius | https://freesound.org/people/Nivatius/sounds/519592/ | the Hush's howl |
 
 ### Red Library and SSE Library
 
-84 film sound effects from the USC Cinema and Sunset Editorial collections, digitized tapes provided by Craig Smith of USC and hosted by the Internet Archive (https://archive.org/details/sound-effect-libraries-red-gold-sunset-editorial).
+170 film sound effects from the USC Cinema and Sunset Editorial collections, digitized tapes provided by Craig Smith of USC and hosted by the Internet Archive (https://archive.org/details/sound-effect-libraries-red-gold-sunset-editorial).
 
 | Part of the library | Source | Recordings used |
 |---|---|---|
-| Red Library Animals Birds | https://archive.org/details/Red_Library_Animals_Birds | R01-32-Small Bird Echoes in Forest<br>R04-34-Bird Songs<br>R30-35-Small Bird Singing |
-| Red Library Bells Horns Whistles | https://archive.org/details/Red_Library_Bells_Horns_Whistles | R04-42-Deep Bell<br>R12-46-Blowing Note on Cow Horn |
+| Red Library Air Industry | https://archive.org/details/Red_Library_Air_Industry | R17-34-Close Steam |
+| Red Library Animals Birds | https://archive.org/details/Red_Library_Animals_Birds | R01-32-Small Bird Echoes in Forest<br>R04-34-Bird Songs<br>R21-40b-Bird Wings Flapping<br>R30-35-Small Bird Singing |
+| Red Library Bells Horns Whistles | https://archive.org/details/Red_Library_Bells_Horns_Whistles | R04-36-Small Bell<br>R04-41-Clock Tower Bells<br>R04-42-Deep Bell<br>R04-45-Long Bells<br>R05-01-Metal Bell with Creaking<br>R12-46-Blowing Note on Cow Horn<br>R28-05-Many Church Bells Ring |
 | Red Library Fights | https://archive.org/details/Red_Library_Fights | R09-79-Fall on Gravel<br>R15-12-Loud Slaps or Whacks<br>R15-14-Soft Punches<br>R15-18-Shot or Hit with Debris<br>R15-19-Muffled Body Fall<br>R15-20-Padded Hits<br>R15-23-Short, Quick Hits<br>R19-27-Big Fight Punches |
 | Red Library Fire | https://archive.org/details/Red_Library_Fire | R09-57-Steady Fire and Whoosh<br>R09-65-Kindling Fire<br>R09-66-Close Up Burning Fire |
-| Red Library Foley Props 3 | https://archive.org/details/Red_Library_Foley_Props_3 | R26-10-Shaking Heavy Cloth |
-| Red Library Foley Props 4 | https://archive.org/details/Red_Library_Foley_Props_4 | R26-20-Foley Saddle Leather and Chains<br>R26-22-Hitting Objects on Stone Wall with Breakage<br>R27-08-Snap and Break Large Stick or Limb<br>R27-09-Sticks or Bones Break |
-| Red Library Foley Props 5 | https://archive.org/details/Red_Library_Foley_Props_5 | R27-14-Break Sticks and Twigs<br>R27-41-Metal Gear Rattles on Army<br>R27-43-Metal Gear Rattles on Army |
-| Red Library Footsteps 1 | https://archive.org/details/Red_Library_Footsteps_1 | R10-10-Sliding Steps on Gravel |
-| Red Library Footsteps 2 | https://archive.org/details/Red_Library_Footsteps_2 | R10-49-Heavy Steady Steps<br>R10-50-Footsteps On Hard Stone<br>R10-53-Slow Deliberate Footsteps |
+| Red Library Foley Props 1 | https://archive.org/details/Red_Library_Foley_Props_1 | R10-52-Large Object Dragged on Ground<br>R12-47-Hit or Hammer Wood<br>R15-04-Newspaper Being Opened<br>R15-80-Wooden Sticks<br>R15-81-Metal Clanking Coins<br>R15-86-Clinking and Bottle Down<br>R16-13-Match Being Struck and Lit<br>R17-26-Canvas Bag |
+| Red Library Foley Props 2 | https://archive.org/details/Red_Library_Foley_Props_2 | R17-54-Turning Magazine Pages<br>R19-09-Putting Objects onto Wooden Table<br>R19-36-Chopping with Knife<br>R21-42-Heavy Fabric Rustling<br>R22-29-Wood Sticks - Foley<br>R22-30-Foley Chop Wood<br>R22-32-Chop and Smash Wood Objects |
+| Red Library Foley Props 3 | https://archive.org/details/Red_Library_Foley_Props_3 | R22-38-Crush Leaves and Twigs<br>R24-18-Tent or Tarp Whoosh<br>R26-10-Shaking Heavy Cloth |
+| Red Library Foley Props 4 | https://archive.org/details/Red_Library_Foley_Props_4 | R20-12-Paper Rips<br>R26-18-Foley Horse Hooves Walking<br>R26-19-Foley Chains<br>R26-20-Foley Saddle Leather and Chains<br>R26-22-Hitting Objects on Stone Wall with Breakage<br>R27-08-Snap and Break Large Stick or Limb<br>R27-09-Sticks or Bones Break |
+| Red Library Foley Props 5 | https://archive.org/details/Red_Library_Foley_Props_5 | R27-14-Break Sticks and Twigs<br>R27-32-Heavy Cloth Fluttering or Torch<br>R27-41-Metal Gear Rattles on Army<br>R27-43-Metal Gear Rattles on Army<br>R28-32-Bottles Moving on Wood Surface<br>R30-23-Pour Liquid from Bottle to Glass<br>R30-41-Pull Corks Out of Bottle |
+| Red Library Footsteps 1 | https://archive.org/details/Red_Library_Footsteps_1 | R10-10-Sliding Steps on Gravel<br>R10-23-Steady Leather Shoe |
+| Red Library Footsteps 2 | https://archive.org/details/Red_Library_Footsteps_2 | R10-48-Light but Quick Steps on Ground<br>R10-49-Heavy Steady Steps<br>R10-50-Footsteps On Hard Stone<br>R10-53-Slow Deliberate Footsteps |
 | Red Library Footsteps 3 | https://archive.org/details/Red_Library_Footsteps_3 | R11-13-Walking Quickly on Sidewalk<br>R11-14-Walking Up Close with Boots<br>R11-24-People Running Heavily |
-| Red Library Guns Misc | https://archive.org/details/Red_Library_Guns_Misc | R11-48-Shotgun Blast<br>R11-57-Shotgun Blast<br>R12-24-Rifle Cocking, Close<br>R12-25-Rifle Cocking<br>R23-27-Rifle Blast |
+| Red Library Footsteps 4 | https://archive.org/details/Red_Library_Footsteps_4 | R27-45-Footsteps on Hard Surface |
+| Red Library Guns Misc | https://archive.org/details/Red_Library_Guns_Misc | R11-48-Shotgun Blast<br>R11-57-Shotgun Blast<br>R12-23-Sharp Pistol File with Reverb<br>R12-24-Rifle Cocking, Close<br>R12-25-Rifle Cocking<br>R12-26-Guns Cocking<br>R23-27-Rifle Blast |
 | Red Library Impacts | https://archive.org/details/Red_Library_Impacts | R27-18-Axe Hits Wood Door |
 | Red Library Metal | https://archive.org/details/Red_Library_Metal | R16-31-Metal Clank and Ring |
-| Red Library Music | https://archive.org/details/Red_Library_Music | R05-02-Gong Hit |
+| Red Library Music | https://archive.org/details/Red_Library_Music | R05-02-Gong Hit<br>R05-03-Chinese Gong Crescendo<br>R21-46-Strumming Piano Strings |
 | Red Library Nature Wind | https://archive.org/details/Red_Library_Nature_Wind | R27-27-Blustery Whistling Wind |
-| Red Library Voices Men 1 | https://archive.org/details/Red_Library_Voices_Men_1 | R15-30-Man Breathing Heavily<br>R15-31-Man Growling and Grunting<br>R15-34-Man Straining<br>R21-08-Man Moans<br>R21-11-Man Screams |
+| Red Library Voices Men 1 | https://archive.org/details/Red_Library_Voices_Men_1 | R15-30-Man Breathing Heavily<br>R15-31-Man Growling and Grunting<br>R15-34-Man Straining<br>R21-08-Man Moans<br>R21-11-Man Screams<br>R21-12-Two Men Fight Grunts |
 | Red Library Voices Men 2 | https://archive.org/details/Red_Library_Voices_Men_2 | R19-16-Male Grunts<br>R26-08-Man Grunts and Strains<br>R27-23-Man Grunts and Strains |
 | Red Library Weapons Swords | https://archive.org/details/Red_Library_Weapons_Swords | R26-24-Drawing Sword from Sheath<br>R26-27-Sword Whooshes<br>R26-29-Sword Whooshes<br>R26-30-Sword Stabs or Scrapes<br>R26-31-Large Sword Whooshes<br>R26-32-Single Sword Hits<br>R26-33-Single Large Sword Hits<br>R27-07-Sword Plunges and Retracts |
+| SSE Library AIR | https://archive.org/details/SSE_Library_AIR | AIRBrst_Carbon dioxide fire extinguisher; long blast |
 | SSE Library BULLETS | https://archive.org/details/SSE_Library_BULLETS | BLLTRico_Rifle ricochets |
 | SSE Library CHAINS | https://archive.org/details/SSE_Library_CHAINS | CHAINMvmt_Rattling chains or spurs; high metal clinks |
-| SSE Library CREATURES | https://archive.org/details/SSE_Library_CREATURES | CREAMnstr_Monster Growls and roars; slowed animal growl |
+| SSE Library CREATURES | https://archive.org/details/SSE_Library_CREATURES | CREABeast_Mythical beast groans and screams; lower<br>CREABeast_Young Mythical beast groans and screams<br>CREADino_Large alligator hiss; twice<br>CREADino_Mastodon growls; dinosaur<br>CREADrgn_Dragon screams (slowed horses_)<br>CREADrgn_Dragon spits flame<br>CREADrgn_Two dragons scream<br>CREAHmn-WEREWOLF_Tired painful panting of a werewolf<br>CREAHmn-WEREWOLF_Werewolf growls; grunts<br>CREAHmn-WEREWOLF_Werewolf; heavy breathing and growling<br>CREAMisc-TREE_Giant tree groans<br>CREAMnstr_Deep throated growls of a big cat slowed<br>CREAMnstr_Elephant grunt and squeal slowed down to<br>CREAMnstr_Monster Growls and roars; slowed animal growl<br>CREAMnstr_Monster breathing and heartbeat; mystery<br>CREAMnstr_Panther growl slowed down to create a monster |
+| SSE Library DESIGNED | https://archive.org/details/SSE_Library_DESIGNED | DSGNRmbl_Low and ominous sound; gathering storm; Paramount |
 | SSE Library DIRT SAND | https://archive.org/details/SSE_Library_DIRT_SAND | DIRTMvmt_Falling rock & dirt debris |
-| SSE Library EXPLOSIONS | https://archive.org/details/SSE_Library_EXPLOSIONS | EXPLReal_Dynamite explosion<br>EXPLReal_Explosion; bomb or shell<br>EXPLReal_Grenade explodes<br>EXPLReal_Hand grenade; 3 explosions<br>EXPLReal_Heavy sharp explosion with reverb |
+| SSE Library EXPLOSIONS | https://archive.org/details/SSE_Library_EXPLOSIONS | EXPLReal_Dynamite explosion<br>EXPLReal_Explosion; bomb or shell_CHS_USC<br>EXPLReal_Grenade explodes_CHS_USC<br>EXPLReal_Hand grenade; 3 explosions_CHS_USC<br>EXPLReal_Heavy sharp explosion with reverb |
 | SSE Library FIGHT | https://archive.org/details/SSE_Library_FIGHT | FGHTBf_Body falls on dirt; grunts |
-| SSE Library FIRE | https://archive.org/details/SSE_Library_FIRE | FIREBrst_Flame thrower<br>FIREWhsh_Flare whoosh |
-| SSE Library GLASS | https://archive.org/details/SSE_Library_GLASS | GLASCrsh_Small glass breaks |
-| SSE Library GUNS | https://archive.org/details/SSE_Library_GUNS | GUNMech_Cocking a rifle; indoors<br>GUNMech_Cocking bolt action rifle; indoors<br>GUNMech_Loading a clip into a rifle<br>GUNMech_Loading shotgun; indoors<br>GUNMisc-FLARE_Flares gun fires; shells fall to floor<br>GUNRif_Rifle shots with good reverb<br>GUNShotg_Classic western shotgun blast with reverb |
+| SSE Library FIRE | https://archive.org/details/SSE_Library_FIRE | FIREBrst_Flame thrower<br>FIREBurn_Heavy fire crackle<br>FIREWhsh_Flare whoosh |
+| SSE Library GLASS | https://archive.org/details/SSE_Library_GLASS | GLASBrk_Small & medium glass breaking; many takes<br>GLASCrsh_Small glass breaks |
+| SSE Library GUNS | https://archive.org/details/SSE_Library_GUNS | GUNArtl_Bazooka shooting<br>GUNArtl_Mortar fire<br>GUNAuto_Tommy gun busts; machine gun<br>GUNMech_38 colt; pistol pulling back hammer; open<br>GUNMech_Cocking a rifle; indoors<br>GUNMech_Cocking bolt action rifle; indoors<br>GUNMech_Loading a clip into a rifle<br>GUNMech_Loading shotgun; indoors<br>GUNMech_Pistol revolvers spins and fires without<br>GUNMech_Slide breech pistol; indoors<br>GUNMisc-FLARE_Flares gun fires; shells fall to floor<br>GUNMisc-TEAR GAS_Tear gas gun<br>GUNRif_30 30 rifle shots<br>GUNRif_Browning automatic rifle<br>GUNRif_Rifle shots with good reverb<br>GUNRif_Very sharp small rifle fire<br>GUNShotg_Classic western shotgun blast with reverb |
 | SSE Library HUMAN | https://archive.org/details/SSE_Library_HUMAN | HMNHart_Human heartbeat; fast |
-| SSE Library MECHANICAL | https://archive.org/details/SSE_Library_MECHANICAL | MECHClik_Metal clicks; several takes |
-| SSE Library METAL | https://archive.org/details/SSE_Library_METAL | METLImpt_Metal hits against metal; foley |
-| SSE Library NATURAL DISASTER | https://archive.org/details/SSE_Library_NATURAL_DISASTER | NATDAval_Boulders fall down mountain and crash explosively<br>NATDAval_Landslide |
+| SSE Library MECHANICAL | https://archive.org/details/SSE_Library_MECHANICAL | MECHClik_Metal clicks; several takes<br>MECHLock_Lock opens; could be door; gun or other small<br>MECHSwtch_Footsteps; turning off several light switches |
+| SSE Library METAL | https://archive.org/details/SSE_Library_METAL | METLCrsh_Heavy metal objets crashing on stone floor;<br>METLFric_Sliding metal scrapes<br>METLImpt_Blacksmith hitting anvil with hammer; two<br>METLImpt_Metal barrel being hit with wooden hammer;<br>METLImpt_Metal hits against metal; foley<br>METLImpt_Metal objects hitting and fall<br>METLMvmt-GIRDERS_Steel girders wrench and tear; creaking metal |
+| SSE Library NATURAL DISASTER | https://archive.org/details/SSE_Library_NATURAL_DISASTER | NATDAval_Boulders fall down mountain and crash explosively<br>NATDAval_Landslide<br>NATDAval_Rocks falling |
 | SSE Library ROCKS | https://archive.org/details/SSE_Library_ROCKS | ROCKCrsh_Heavy stone falling onto stone |
-| SSE Library WEAPONS | https://archive.org/details/SSE_Library_WEAPONS | WEAPArro_Five arrows whoosh by<br>WEAPArro_Shooting person with arrow |
+| SSE Library WEAPONS | https://archive.org/details/SSE_Library_WEAPONS | WEAPArmr_metal armor helmet open & close; hinges and<br>WEAPArro_Five arrows whoosh by<br>WEAPArro_Shooting person with arrow<br>WEAPBow_Cross bow load and shot<br>WEAPSwrd_Machete hits door and vibrates<br>WEAPWhip_Whip swishes; several |
+| SSE Library WIND | https://archive.org/details/SSE_Library_WIND | WINDTonl_Spooky singing ghost wind |
+| SSE Library WOOD | https://archive.org/details/SSE_Library_WOOD | WOODImpt_Battering ram hits castle door; big wooden<br>WOODImpt_Gallows trap being sprung 1<br>WOODImpt_Gallows trap being sprung 2<br>WOODImpt_Wooden object falls but does not break |
 
 ### Sound code
 

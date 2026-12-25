@@ -2,7 +2,7 @@
 #include <cctype>
 namespace vor {
 namespace {
-constexpr size_t kMaxSparks = 2200, kMaxGlows = 10, kMaxMarks = 48, kMaxSlashes = 12, kMaxRibbons = 40, kMaxRibbonPoints = 22, kEmbers = 30, kMaxPuffs = 160, kMaxStains = 36;
+constexpr size_t kMaxSparks = 2200, kMaxGlows = 10, kMaxMarks = 48, kMaxSlashes = 12, kMaxRibbons = 40, kMaxRibbonPoints = 22, kEmbers = 30, kMaxPuffs = 320, kMaxStains = 36;
 constexpr float kSlashSweep = 0.085f, kChest = 1.0f;
 glm::vec3 unitColor(glm::vec3 c) { float m = std::max(c.x, std::max(c.y, c.z)); return m > 1e-4f ? c / m : glm::vec3(1); }
 glm::vec3 whiter(glm::vec3 c, float k) { return glm::mix(c, glm::vec3(1), k); }
@@ -27,7 +27,7 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
     case EffectKind::Projectile: s.lift = 0; s.weight = .9f; break;
     case EffectKind::Dash: s.weight = .8f; break;
     case EffectKind::AreaBurst: s.lift = -4; s.weight = 1.25f; break;
-    case EffectKind::Lob: case EffectKind::SwapWeapon: break;
+    default: break;
   }
   if (has({"marrow", "bone"})) { s.color = glm::mix(s.color, glm::vec3(1.f, .74f, .42f), .55f); s.weight = 1.15f; }
   else if (has({"hollow", "star"})) { s.color = glm::mix(s.color, glm::vec3(.72f, .24f, 1.f), .5f); s.lift = 1.5f; }
@@ -41,12 +41,15 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   else if (has({"sand", "stone", "earth", "quake"})) s.color = {1.f, .46f, .16f};
   if (has({"heavy", "hammer", "slam", "quake", "smash", "nova", "crush", "hollow"})) s.weight = 1.5f;
   else if (has({"quick", "stab", "dagger", "jab", "dart"})) s.weight = .75f;
-  if (has({"bullet"})) { s.gun = id.find("awp") != std::string::npos ? 2 : 1; s.color = {1.f, .62f, .24f}; s.weight = s.gun == 2 ? 1.3f : .7f; }
+  if (has({"bullet"})) { s.gun = id.find("awp") != std::string::npos || id.find("plumbline") != std::string::npos ? 2 : 1; s.color = {1.f, .62f, .24f}; s.weight = s.gun == 2 ? 1.3f : .7f; }
   if (has({"buckshot"})) { s.gun = 3; s.color = has({"buckshot_rage"}) ? glm::vec3(1.f, .44f, .16f) : glm::vec3(1.f, .62f, .24f); s.weight = .8f; }
   if (has({"steel"})) { s.stuff = FxStyle::Steel; s.color = {.80f, .85f, .92f}; s.weight = .9f; s.lift = -12; }
+  if (has({"claw", "card", "heavy_bell", "heavy_horns", "heavy_bite", "heavy_bones"})) {      // claws, teeth, horns and the edges of cards cut
+    s.stuff = FxStyle::Steel; s.color = {.84f, .77f, .66f}; s.weight = has({"heavy"}) ? 1.5f : 1.f; s.lift = -12;
+  } else if (s.stuff == FxStyle::Light && kind == EffectKind::Dash && has({"roll", "leap", "wolf", "spring"})) { s.stuff = FxStyle::Dust; s.color = {.62f, .55f, .46f}; s.weight = .7f; }      // nothing but legs
   if (has({"bleed"})) { s.stuff = FxStyle::Blood; s.color = {.55f, .05f, .04f}; s.weight = .6f; }
   if (has({"dust"})) { s.stuff = FxStyle::Dust; s.color = {.62f, .53f, .42f}; }
-  if (has({"crater"})) { s.stuff = FxStyle::Rubble; s.color = {1.f, .42f, .17f}; }
+  if (has({"crater"})) { s.stuff = FxStyle::Rubble; s.color = {1.f, .42f, .17f}; s.glowing = !has({"wolf", "regent"}); }
   s.color = muted(s.color, s.gun || has({"fire"}) ? .85f : .75f);
   s.core = whiter(s.color, .45f);
   return s;
@@ -181,12 +184,13 @@ void Effects::burst(glm::vec2 pos, float radius, const FxStyle& s) {
     }
     for (int i = 0; i < (rubble ? 34 : 12); ++i) {      // grit, and hot splinters where the ground breaks
       const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
-      const bool hot = rubble && i % 2 == 0;
+      const bool hot = rubble && s.glowing && i % 2 == 0;
       spark(ground(pos + d * radius * .25f, .15f), ground(d * radius * rng_.range(1.2f, 3.4f), rng_.range(1.5f, 5.f)), hot ? s.color * 2.2f : earth * .8f, hot ? .045f : .05f, .012f, rng_.range(.3f, .7f), -13, 1.5f, .03f);
     }
     if (rubble) {
-      stain(art_.crater, pos, radius * 1.25f, glm::vec3(1.5f, .62f, .34f), glm::vec3(.05f, .035f, .03f), .9f, 1.3f, 6);
-      glow(ground(pos, 1.1f), s.color * 9.f, radius * 2.4f, .3f);
+      const glm::vec3 cold = s.glowing ? glm::vec3(.05f, .035f, .03f) : glm::vec3(.026f, .042f, .046f);      // the picture itself is reddish
+      stain(art_.crater, pos, radius * 1.25f, s.glowing ? glm::vec3(1.5f, .62f, .34f) : cold, cold, .9f, 1.3f, 6);
+      if (s.glowing) glow(ground(pos, 1.1f), s.color * 9.f, radius * 2.4f, .3f);
     }
     return;
   }
@@ -277,6 +281,7 @@ void Effects::dashStart(glm::vec2 pos, glm::vec2 dir, const FxStyle& s) {
     glm::vec2 v = -dir * rng_.range(.5f, 3.5f) + dirOf(rng_.range(0, 2 * kPi)) * rng_.range(.3f, 1.8f);
     spark(ground(pos, .12f), ground(v, rng_.range(.2f, 1.1f)), glm::vec3(.036f, .032f, .027f), .22f, .6f, rng_.range(.3f, .55f), 0, 4);
   }
+  if (s.stuff == FxStyle::Dust) return;
   mark(DecalShape::Ring, pos, 0, {.3f, .1f}, {1.15f, .02f}, glm::vec4(s.color, .5f), .28f);
   glow(ground(pos, .8f), s.color * 4.f, 3, .15f);
 }
@@ -346,6 +351,41 @@ void Effects::footstep(glm::vec2 pos, glm::vec2 vel) {
   for (int i = 0; i < 2; ++i)
     spark(ground(pos, .06f), ground(-vel * .12f + dirOf(rng_.range(0, 2 * kPi)) * .35f, rng_.range(.15f, .5f)), glm::vec3(.05f, .044f, .038f), .12f, .34f, .38f, 0, 3);
 }
+void Effects::smoke(glm::vec2 pos, float spread) {
+  const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+  const float shade = rng_.range(.46f, .66f);
+  puff(ground(pos + d * spread * .82f * std::sqrt(rng_.unit()), rng_.range(.25f, 1.5f)), ground(d * rng_.range(.1f, .5f), rng_.range(.05f, .3f)), glm::vec3(shade, shade * 1.01f, shade * 1.03f), .85f, .6f, rng_.range(1.1f, 1.5f), rng_.range(1.3f, 2.1f), .04f, 1);
+}
+void Effects::aura(glm::vec2 pos, glm::vec3 color) {
+  const glm::vec3 c = muted(unitColor(color), .75f);
+  for (int i = 0; i < 26; ++i) {
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    spark(ground(pos + d * rng_.range(.35f, .7f), rng_.range(.1f, 1.f)), ground(glm::vec2(-d.y, d.x) * .5f, rng_.range(.8f, 2.2f)), c * 1.3f, .045f, .01f, rng_.range(.4f, .9f), 0, 1.5f, .04f);
+  }
+  mark(DecalShape::Ring, pos, 0, {.4f, .08f}, {1.2f, .03f}, glm::vec4(c * .7f, .7f), .45f);
+  glow(ground(pos, 1.3f), c * 4.f, 3.4f, .4f);
+}
+void Effects::thud(glm::vec2 pos, float radius) {
+  for (int i = 0, n = 6 + int(radius * 6); i < n; ++i) {
+    const glm::vec2 d = dirOf(float(i) / float(n) * 2 * kPi + rng_.range(-.2f, .2f));
+    puff(ground(pos + d * radius * .8f, .1f), ground(d * rng_.range(.5f, 1.6f), rng_.range(.05f, .4f)), glm::vec3(.52f, .46f, .38f) * rng_.range(.9f, 1.2f), .55f, .16f, rng_.range(.36f, .6f), rng_.range(.35f, .65f), 0, 3);
+  }
+}
+void Effects::rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color) {
+  const glm::vec2 across(-along.y, along.x);
+  for (int i = 0; i < int(12 + half * 14); ++i) {
+    const glm::vec2 at = pos + along * rng_.range(-half, half) + across * rng_.range(-.1f, .1f), v = across * rng_.range(-3.2f, 3.2f) + along * rng_.range(-1.f, 1.f);
+    if (i % 3 == 0) puff(ground(at, rng_.range(.1f, 1.4f)), ground(v * .4f, rng_.range(.1f, .7f)), glm::vec3(.54f, .48f, .41f) * rng_.range(.9f, 1.2f), .75f, .3f, rng_.range(.6f, 1.f), rng_.range(.5f, .9f), 0, 3);
+    else spark(ground(at, rng_.range(.2f, 1.9f)), ground(v, rng_.range(.5f, 3.6f)), color * rng_.range(.5f, 1.f), rng_.range(.05f, .11f), .03f, rng_.range(.45f, .9f), -13, 1, .02f);
+  }
+}
+void Effects::snapshot(glm::vec2 pos, float radius) {
+  const glm::vec3 c(1.f, .93f, .80f);
+  spark(ground(pos, .45f), {}, c * 3.f, .7f, .2f, .08f);
+  mark(DecalShape::Disc, pos, 0, {radius, 0}, {radius, 0}, glm::vec4(c * .7f, .6f), .3f);
+  mark(DecalShape::Ring, pos, 0, {radius * .6f, .1f}, {radius, .05f}, glm::vec4(c * .9f, .7f), .4f);
+  glow(ground(pos, 1.1f), c * 34.f, radius * 2.2f, .2f);
+}
 void Effects::anchor(int fighter, glm::vec2 pos) { for (Slash& s : slashes_) if (s.fighter == fighter) s.pos = pos; }
 
 Effects::Ribbon* Effects::ribbon(int key, glm::vec3 color, float width, float keep) {
@@ -363,8 +403,12 @@ void Effects::addPoint(Ribbon& r, glm::vec3 p) {
   if (r.points.size() >= kMaxRibbonPoints) { r.points.erase(r.points.begin()); r.ages.erase(r.ages.begin()); }
   r.points.push_back(p); r.ages.push_back(0);
 }
-void Effects::projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, float height, const FxStyle& s, float dt) {
+void Effects::projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, float height, const FxStyle& s, float dt, bool model) {
   glm::vec3 p = ground(pos, kChest);
+  if (model) {
+    if (Ribbon* r = ribbon(id * 8 + 1, s.color * .18f, radius * .5f, .13f)) addPoint(*r, p);
+    return;
+  }
   if (s.gun) {
     p.y = height;
     if (shots_.size() < 32) shots_.push_back({p, ground(vel), radius, s});
@@ -400,6 +444,10 @@ void Effects::fire(glm::vec2 pos, float radius, float strength, float dt) {
   fires_.push_back({ground(pos, .9f), radius * 3.f, glm::vec3(9.f, 3.6f, 1.f) * strength * (1 + .15f * wobble(time_ * 8, pos.x))});
 }
 void Effects::dashStreak(int fighter, glm::vec2 pos, glm::vec2 dir, const FxStyle& s, float dt) {
+  if (s.stuff == FxStyle::Dust) {            // a roll or a jump kicks up a little dust and leaves no light behind
+    if (rng_.unit() < dt * 26.f) puff(ground(pos + dirOf(rng_.range(0, 2 * kPi)) * .2f, .1f), ground(-dir * .6f, rng_.range(.1f, .5f)), glm::vec3(.55f, .49f, .41f), .4f, .16f, rng_.range(.35f, .55f), rng_.range(.3f, .5f), 0, 3);
+    return;
+  }
   glm::vec2 side(-dir.y, dir.x);
   const float light = s.stuff == FxStyle::Steel ? .5f : 1.f;
   const glm::vec3 offsets[3] = {{0, 1.05f, 0}, {.28f, .55f, 0}, {-.28f, .7f, 0}};

@@ -1,7 +1,9 @@
 #pragma once
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
+#include "kit.h"
 #include "render/renderer.h"
 #include "sim/sim.h"
 namespace vor {
@@ -14,21 +16,41 @@ struct ClipSet {
   Action ability[SlotCount];
   Action chain, land;                                                 // a leap chained to another, and touching down after the last
   Action reload, roar;                                                // loading a gun, and the moment the rage meter is full
+  Action enter, tribute;                                              // a creature that is called, and one that is given up for another
   bool leaps = false;                                                 // the leap clip lifts the body by itself
 };
 struct MeterArt { int back = -1, fill = -1, frame = -1, glow = -1; };  // layers of the rage meter, for UiRect::icon
 struct CharacterLook { ModelId model = -1; float scale = 1, yaw = 0, height = 1.8f; ClipSet clips, swapped, raged; std::vector<ClipInfo> info;   // swapped: with the other weapon in hand; raged: at full rage
-  int icon[SlotCount]{}; MeterArt meter; };                           // icon: for UiRect::icon
+  int icon[SlotCount]{}; std::vector<int> choices[kInputSlots]; MeterArt meter;                        // for UiRect::icon; choices: those of CharacterDef::more
+  int iconOf(int slot, int pick) const { return pick > 0 && slot < kInputSlots && size_t(pick) <= choices[slot].size() ? choices[slot][size_t(pick - 1)] : icon[slot]; } };
 struct FxArt { int smoke = -1, blood = -1, crater = -1; };             // pictures for effects, -1 = not there
 struct Content {
-  std::vector<CharacterDef> defs;       // hero first, rival second, then the rest by file name
-  std::vector<CharacterLook> looks;     // parallel to defs
+  Renderer* renderer = nullptr;
+  std::string assetDir;
+  std::vector<CharacterDef> defs;       // hero first, rival second, then the rest by file name, and those nobody can choose last
+  std::vector<CharacterLook> looks;     // parallel to defs; the icons are there from the start, the models once prepare() was called
+  std::vector<std::unique_ptr<Kit>> kits; // parallel to defs; null for characters that only play whole-body clips
   std::map<std::string, ModelId> thrown; // models of thrown things that could be loaded
   FxArt art;
   ArenaDef arena;
   std::string rules;                    // the text of all files that decide how a fight goes, to compare with another player's
   std::vector<Instance> scenery;
   std::vector<Decal> scenery2d;         // walls drawn on the ground when no geometry could be loaded
+
+  int find(const std::string& id) const { for (size_t i = 0; i < defs.size(); ++i) if (defs[i].id == id) return int(i); return -1; }
+  bool playable(int index) const { return index >= 0 && size_t(index) < defs.size() && !defs[size_t(index)].hidden; }
+  std::vector<int> family(int index) const;     // the character, its other forms and the creatures it calls
+  bool ready(int index) const;                  // with its family
+  bool prepare(int index, std::string& error);  // loads the models of a character and its family, once
+  // The same without stopping the game: begin() asks for a character, proceed() goes on in the background and works for about that long per
+  // frame until it returns true. Then prepare() is quick.
+  void begin(int character);
+  bool proceed(float seconds);
+  bool idle() const { return waiting_.empty() && read_.empty() && !renderer->fetching(); }
+private:
+  bool prepareOne(int index, std::string& error);
+  std::vector<std::string> waiting_, read_;     // model files: still to be read, and those the renderer was asked for
+  std::vector<bool> asked_;
 };
 // False only when the game cannot run at all; everything else falls back and is logged.
 bool loadContent(Renderer&, const std::string& assetDir, Content&, std::string& error);

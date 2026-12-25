@@ -1,0 +1,15 @@
+{
+  "id": "ashmoth", "name": "Ashmoth", "model": "models/orsin/ashmoth.glb", "health": 45, "speed": 4.6, "radius": 0.6, "color": [0.78, 0.72, 0.62],
+  "creature": { "life": 16, "enter": 1.0, "flies": true },
+  "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "effect": "effect" },
+  "abilities": {
+    "attack": {
+      "id": "ash_dive", "name": "Dive", "clip": "attack", "cooldown": 1.5, "castTime": 0.75, "recover": 0.55, "moveScale": 0.6,
+      "effects": [ { "kind": "melee_cone", "at": 0.6, "damage": 8, "knockback": 2, "range": 2.0, "halfAngle": 55, "fx": "claw_moth" } ]
+    },
+    "skill": {
+      "id": "ash_dust", "name": "Ash dust", "clip": "effect", "cooldown": 7, "castTime": 1.1, "recover": 0.6, "moveScale": 0.3, "warmup": 2.5,
+      "effects": [ { "kind": "area_burst", "at": 0.9, "damage": 4, "slow": 0.4, "slowTime": 1.6, "radius": 2.6, "fx": "dust_ash" } ]
+    }
+  }
+}

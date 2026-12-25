@@ -5,10 +5,13 @@
 #include <vector>
 #include <glm/glm.hpp>
 namespace vor {
+struct Ground;
 // Units: metres, seconds, radians. slow is a fraction (0.3 = 30% slower). knockback is the initial push speed in m/s,
 // which dies out quickly (distance is about knockback / 9). JSON files give angles in degrees.
 // Abilities are data: a list of effects run on a timeline. New characters need only a new JSON file.
-enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon };
+// Aid only does what heal, shield, haste and hear say, which every kind may carry as well. Place puts a thing into the world, Trigger sets
+// the caster's own things off, Summon calls a creature, Become turns the caster into another character.
+enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become };
 struct Effect {
   EffectKind kind{}; float at = 0;             // seconds after the cast starts
   float damage = 0, knockback = 0, stun = 0, slow = 0, slowTime = 0;
@@ -28,6 +31,20 @@ struct Effect {
   bool toAim = false;                          // Dash: ends at the aimed point if that is closer than range
   float echo = 0;                              // Dash with hitOnPass: this long after it ends a shadow repeats it along the same path
   float purge = 0;                             // share of the caster's own delayed damage (see GritDef) that is wiped away
+  float angle = 0;                             // Projectile: turned off the aim. Place and Summon: turned off the caster's direction
+  float splash = 0;                            // Projectile: bursts where it ends and hurts everybody this close
+  // For whoever does it. Things give it to whoever sets them off, creatures to their owner as well.
+  float heal = 0, shield = 0, shieldTime = 6, haste = 0, hasteTime = 0;   // haste is a fraction (0.3 = 30% faster)
+  float hear = 0;                              // seconds of hearing opponents through walls
+  float light = 0;                             // seconds the victim stays lit, see BeamDef
+  float boost = 0, boostTime = 0;              // a fraction more damage dealt
+  int supply = 0, material = 0;                // this many of the next buildings are made of a better material, see ThingDef::better
+  int draw = 0;                                // takes this one of the choices for the attack in hand, counted from 1, with full magazine
+  bool refill = false, refresh = false;        // fills every magazine; makes the other abilities (not the ultimate) ready at once
+  // Place, Lob (where it goes off) and Trigger: a thing of this character. Summon and Become: a character id. The index is filled in by link().
+  std::string what; int index = -1;
+  float lasts = 0;                             // Become: seconds until it wears off, 0 = for good
+  bool tribute = false;                        // Summon: takes the place of a noble creature, which is given up for it
 };
 // Leaping again just as the feet touch the ground chains hops, each faster than the last.
 struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land; };  // window: seconds before and after landing; gain: speed added per hop
@@ -38,6 +55,9 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   std::vector<Effect> raged{};                  // replaces `effects` for casts that start at full rage; empty = no difference
   bool needsRage = false;                       // only works at full rage
   int shells = 0; float reload = 0;             // Attack: shots before a reload of that many seconds, 0 = never reloads
+  bool onRelease = false;                       // starts when the key is let go; until then the player sees where it will go and can choose
+  int charges = 1;                              // can be saved up; the cooldown is what one of them takes to come back
+  bool needsNoble = false;                      // only with a noble creature in the world, and then instead of the choices without this
   bool exists() const { return !effects.empty(); }
   const std::vector<Effect>& list(bool enraged) const { return enraged && !raged.empty() ? raged : effects; } };
 // The first six are pressed by the player; every kit has Attack, Skill and Dash, the others are optional.
@@ -53,22 +73,55 @@ struct RageDef { float full = 0;               // damage that fills it, 0 = this
   std::string clipPrefix, meter;               // clips with this prefix replace the normal ones; meter: pictures for the HUD
   bool exists() const { return full > 0; } };
 struct GritDef { float share = 0, time = 0; };  // this share of the damage taken arrives late, spread over `time` seconds
-struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
-  glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
-  std::vector<std::pair<std::string,std::string>> clips; };  // role (idle, run, hit, death...) -> clip name in the model
+// Light thrown ahead. Opponents in it get lit: they stay so for a while, and whoever hunts by it sees them anywhere and hits them harder.
+struct BeamDef { float length = 0, halfAngle = 0, hunts = 0; };          // hunts: a fraction more damage to lit opponents; not only for those with a beam
+struct SummonDef { float life = 0, enter = 0; bool boss = false, noble = false, flies = false; };   // life above zero = a creature that others call
 struct Wall { glm::vec2 center{0}, half{1}; float angle = 0; bool circle = false; bool low = false;  // circle: radius = half.x; low: blocks movement, not projectiles
   float height = 2.5f, core = 1;               // metres; core: share of `half` that is as tall as `height` (a pillar is thinner than its plinth)
   static constexpr float kTall = 1.8f;         // from here on it hides a standing fighter
   bool tall() const { return height >= kTall; } };
+// Something a character puts into the world: a wall, a trap, a camera, a chest.
+struct ThingDef { std::string id, name;
+  float radius = .4f, health = 0;              // for being hit; without health nothing can hurt it
+  float arm = 0, life = 20;                    // seconds until it works, and until it is gone, both from the start
+  float trigger = 0; bool own = false;         // goes off when an opponent (own: somebody of its own side) comes this close; 0 = not by touch
+  bool anyone = false;                         // goes off for both sides
+  float fuse = 0; int uses = 1; float rearm = 0; // fuse: goes off by itself, this long after arming. After the last use it is gone
+  std::vector<Effect> effects;                 // when it goes off; area bursts around itself, the rest for whoever set it off
+  std::string group; int limit = 1;            // its owner can have this many of the group, the oldest one goes
+  std::vector<Wall> walls;                     // stands in the way, relative to itself
+  float grid = 0;                              // stands on a grid this wide, square to it
+  glm::vec2 half{0}; float area = 0;           // who counts as inside: a box, or a circle of `area`
+  float haste = 0, boost = 0, quick = 0;       // for its own side inside: faster, more damage, cooldowns run this much faster
+  float slow = 0, damage = 0;                  // for opponents inside; damage per second
+  bool hides = false;                          // nobody outside sees its own side inside
+  float smoke = 0, sight = 0, mirror = 0;      // smoke: nobody sees through it. sight: shows opponents this close. mirror: seconds it sends shots back after going off
+  bool follows = false, pickup = false;        // follows: stays with its owner. pickup: only for somebody who has a use for it
+  struct Loot { std::string thing; int index = -1; float at = 0; }; std::vector<Loot> loot;   // thrown out after it is armed
+  std::string better[2]; int upgrade[2]{-1, -1};  // the same out of a better material
+};
+struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
+  glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
+  std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
+  std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them, unless they are
+  bool dealt[kInputSlots]{};                   // dealt like cards, a new one after each use
+  std::vector<ThingDef> things; BeamDef beam; SummonDef summon;
+  bool hidden = false;                         // can't be chosen: a creature, or another form of somebody
+  float girth = 0;                             // for walls, where it isn't the radius
+  float width() const { return girth > 0 ? girth : radius; }
+  int choices(int slot) const { return slot < kInputSlots ? 1 + int(more[slot].size()) : 1; }
+  const AbilityDef& ability(int slot, int pick) const { return pick <= 0 || slot >= kInputSlots || size_t(pick) > more[slot].size() ? abilities[slot] : more[slot][size_t(pick - 1)]; } };
 struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; };
 struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = false; };
 struct ArenaDef { std::string name, environment; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
   std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // spawn 0 = player, 1 = opponent
 bool loadCharacter(const std::string& path, CharacterDef&, std::string& error);
 bool loadArena(const std::string& path, ArenaDef&, std::string& error);
+// Fills in Effect::index and its like once all characters are known. False if somebody asks for a thing or a character that isn't there.
+bool link(std::vector<CharacterDef>&, std::string& error);
 
-struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; };  // aim = world point under the mouse
-enum class Brain : uint8_t { Human, Dummy, Bot };       // Dummy stands and respawns; Bot moves, dodges and fights
+struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; };  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack
+enum class Brain : uint8_t { Human, Dummy, Bot, Creature }; // Dummy stands and respawns; Bot moves, dodges and fights; a Creature serves its owner and isn't there (Act::Dead) until it is called
 enum class Act : uint8_t { Idle, Run, Cast, Hit, Dead };
 struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2 pos{0}, vel{0}, knock{0}; float facing = 0;
   float health = 0, stunned = 0, slowed = 0, slowAmount = 0, invulnerable = 0; Act act = Act::Idle; float actTime = 0;
@@ -81,7 +134,18 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float rage = 0; bool enraged = false, castRaged = false; // rage 0..1; enraged from the moment it is full until it is empty; castRaged: the current cast started enraged
   int shells = 0; float reload = 0, reloadFor = 0;         // shots left in the gun; seconds until it is loaded again, 0 = not reloading, and how long that takes in all
   float wound = 0;                                         // delayed damage still to come
-  int bleeds = 0; float bleed = 0; };                      // bleeding wounds and seconds until they close
+  int bleeds = 0; float bleed = 0;                         // bleeding wounds and seconds until they close
+  int owner = -1; float life = 0, entering = 0;            // creatures: whose they are, seconds left, seconds until they can act
+  int self = 0; float form = 0; float rest[SlotCount]{};   // the character chosen for the match; seconds left in another form, 0 = no limit; cooldowns of the form it isn't in
+  uint8_t pick[kInputSlots]{}; uint8_t castPick = 0;       // the choice for each slot, and the one the current cast began with
+  uint8_t magazine[8]{};                                   // what is left in the weapons that aren't in hand
+  float stock[kInputSlots]{};                              // charges, for abilities that have more than one
+  float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
+  float haste = 0, hasted = 0, boost = 0, boosted = 0;     // fractions, and seconds they last
+  float hearing = 0, lit = 0, shown = 0;                   // seconds: hears opponents, is lit, is visible to the other side wherever it is
+  int material = 0, supply = 0;                            // what the next `supply` buildings are made of, 0 = the usual
+  float ground = 0, power = 0, quick = 0, mud = 0; bool cover = false; };  // from the things it stands on: faster, stronger, quicker cooldowns, slower, out of sight
+constexpr float kMostLit = 7;
 struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; float radius = .2f, travelled = 0; Effect effect;
   uint64_t hitMask = 0; int slot = -1; };  // fighters already hit, one bit per id
 struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect;  // goes off at flight + effect.fuse
@@ -89,6 +153,9 @@ struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0
   glm::vec2 pos() const { return landed() || flight <= 0 ? to : from + (to - from) * (time / flight); } };
 struct Echo { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, duration = .2f, radius = .5f; Effect effect; uint64_t hitMask = 0;  // the shadow of a dash; time < 0 = still to come
   float along() const { return duration <= 0 ? 1.f : glm::clamp(time / duration, 0.f, 1.f); } glm::vec2 pos() const { return from + (to - from) * along(); } };
+struct Thing { int id = 0, owner = 0, team = 0, slot = -1; int16_t def = 0, kind = 0;     // kind: index in CharacterDef::things of character `def`
+  glm::vec2 pos{0}; float angle = 0, health = 0, age = 0; int uses = 0; float since = 100;     // times it went off, seconds since the last time
+  int by = -1; int next = 0, loot = 0; float tick = 0; int from = -1; uint8_t gone = 0; int taker = -1; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of
 struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; float radius = 1, age = 0, life = 1, next = 0; Effect effect; };  // burning ground
 // Fighter::id is its index in World::fighters(). castTime counts up from the start of the cast; cooldown[] counts down.
 // Event fields: `fighter` acts and `other` is acted upon.
@@ -111,17 +178,32 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Respawn     fighter, pos: placed at home (dummy respawn, or everybody on a new round); do not interpolate across it
 //  RoundWon    fighter = a surviving winner, other = -1, amount = winning team (-1 and fighter -1 on a draw)
 //  RoundStart  the countdown is over, fight
+//  Picked      fighter, slot, amount = the choice it turned to
+//  Placed      fighter = owner, other = thing, slot, pos, dir, fx = id of its kind; the same for the next four
+//  Sprung      it went off; slot = -1
+//  Struck      somebody hit it, amount = damage
+//  Gone        amount: 1 its time is over, 2 destroyed, 3 taken; slot = by whom
+//  Reflected   it sent a shot back, pos, dir = the new direction
+//  Summoned    fighter = the creature, other = owner, pos, dir. Expired: its time is over (without a Death)
+//  Tribute     fighter = the creature that is given up, amount = its character. The new one follows with Summoned under the same id
+//  Became      fighter, amount = the character it is from now on
+//  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "refill", "haste" or "hear"
+//  ShieldBroke fighter
+// def and pick belong to CastStart, EffectFired and Reload: the character and the choice at that moment.
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
-  HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed };
-struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; };
+  HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
+  Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke };
+struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver };
 class World {
 public:
   static constexpr float kStep = 1.f / 60.f;
   static constexpr int kMostBleeds = 3;
+  static constexpr float kPullOut = .35f;                // seconds until a weapon just turned to can fire
   static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kDummyRespawn = 2.f, kBuffer = .15f;
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1);
   int addFighter(int def, int team, Brain, glm::vec2 pos);
+  void seat();                                           // makes room for the creatures of the fighters; to be called after the last addFighter, or the first step does it
   void step(const Input& human);                         // advance exactly kStep; clears and refills events
   void step(const Input* byFighter, size_t count);       // the same with an input for each fighter; only Brain::Human ones are used
   void playTo(int rounds) { toWin_ = rounds; }           // whoever wins this many wins the match, 0 = it never ends
@@ -132,7 +214,17 @@ public:
   const std::vector<Lob>& lobs() const { return lobs_; }
   const std::vector<Zone>& zones() const { return zones_; }
   const std::vector<Echo>& echoes() const { return echoes_; }
-  const std::vector<Effect>& castEffects(const Fighter& f) const { return def(f.def).abilities[f.castSlot].list(f.castRaged); }  // of the cast in progress
+  const std::vector<Thing>& things() const { return things_; }
+  const ThingDef& kind(const Thing& t) const { return def(t.def).things[size_t(t.kind)]; }
+  const AbilityDef& casting(const Fighter& f) const { return def(f.def).ability(f.castSlot, f.castPick); }   // the cast in progress
+  const std::vector<Effect>& castEffects(const Fighter& f) const { return casting(f).list(f.castRaged); }
+  int choice(const Fighter& f, int slot) const;              // what pressing the key would do now, for ability()
+  const AbilityDef& ability(const Fighter& f, int slot) const { return def(f.def).ability(slot, choice(f, slot)); }
+  float wait(const Fighter& f, int slot) const;              // seconds until it can be used again
+  const Fighter* creature(int owner, bool boss) const;       // the one in the world, or null
+  struct Spot { glm::vec2 pos{0}; float angle = 0; int def = -1, kind = -1; };
+  bool spot(const Fighter& f, int slot, glm::vec2 aim, Spot& out) const;   // where the thing of this ability would go
+  void spot(const Fighter& f, const Effect& placing, glm::vec2 aim, Spot& out) const;
   const std::vector<Event>& events() const { return events_; }
   const CharacterDef& def(int i) const { return fixed_->defs[size_t(i)]; }
   const ArenaDef& arena() const { return fixed_->arena; }
@@ -143,6 +235,7 @@ public:
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
   bool canSee(const Fighter& viewer, const Fighter& target) const; // any part of the target is in view and the viewer isn't blinded; fighters only know about opponents they can see
   bool blocked(glm::vec2 a, glm::vec2 b, float radius) const; // swept circle against non-low walls and the border
+  const std::vector<Wall>& built() const { return built_; }   // the walls of the things
   // Copying a world is cheap: copies share what never changes. Two worlds made and fed alike stay equal to the last bit,
   // which online play relies on. Everything that changes goes through state.cpp, so add new members there too.
   uint32_t checksum() const;
@@ -153,7 +246,11 @@ private:
     std::vector<uint8_t> grid; int gridW = 0, gridH = 0; float gridCell = .5f; };  // walkable cells for bot paths
   std::shared_ptr<const Fixed> fixed_;
   std::vector<Fighter> fighters_; std::vector<Projectile> projectiles_;
-  std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_;
+  std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_; std::vector<Thing> things_;
+  std::vector<Wall> built_; std::vector<int> builtBy_;       // follows from things_: their walls, and the id each belongs to
+  bool seated_ = false;
+  void rebuild();
+  Ground ground() const;
   std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[2]{}; int toWin_ = 0; uint32_t rng_ = 1;
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app
@@ -165,6 +262,7 @@ private:
     // bot
     int target = -1, dodged = 0; float think = 0, seenAge = 0, aimError = 0, lead = 1, strafe = 1, strafeTime = 0, pathTime = 0;
     float evade = 0, stuckTime = 0, want = 1; glm::vec2 seenPos{0}, seenVel{0}, evadeDir{0}, waypoint{0}, stuckPos{0}, heading{0};
+    int task = -1, taskPick = 0, arm = 0; float taskTime = 0; glm::vec2 taskAim{0};   // a move that has to be chosen or placed first; the weapon it wants
     bool visible = false; float lost = 0; int avoided = 0, pick = 0; bool attack = false, skill = false, hopping = false, dashIn = false, dashOut = false, detour = false;
   };
   std::vector<Memory> memory_; std::vector<Event> pending_;

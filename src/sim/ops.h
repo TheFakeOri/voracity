@@ -7,6 +7,7 @@ struct World::Ops {
   struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; };
   World& w;
   std::vector<PendingHit> hits{};
+  bool solid = false;                            // a wall has been finished in this step
 
   float random();                       // 0..1
   float random(float lo, float hi) { return lo + (hi - lo) * random(); }
@@ -29,6 +30,28 @@ struct World::Ops {
   void enrage(Fighter&, float damage);              // and with every hit dealt
   void load(Fighter&);                              // reloading
   void move(Fighter&, const Input&, bool canAct);
+  void equip(Fighter&);
+  void deal(Fighter&, int slot);                    // the next card
+  void turn(Fighter&, const Input&);                // through the choices
+  void draw(Fighter&, int now, int old);             // another weapon
+  void aid(Fighter&, const Effect&);
+  void become(Fighter&, int def, float lasts);
+  void summon(Fighter&, const Effect&);
+  void dismiss(Fighter&);                           // a creature leaves
+  // Things
+  void place(Fighter&, const Effect&);
+  Thing* put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from = -1);
+  void prompt(Fighter&, const Effect&);             // sets the fighter's own things off
+  void things();
+  void live(Thing&, std::vector<Thing>& fresh);
+  void spring(Thing&, int by);
+  void goOff(Thing&, const Effect&);
+  bool useful(const ThingDef&, const Fighter&) const;
+  void strike(Thing&, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir);
+  glm::vec2 nearest(const Thing&, glm::vec2 p) const;   // the point of it that is closest
+  void mirror(Projectile&);
+  void burst(const Projectile&, int struck);
+  void beams();
   void separate();
   bool advance(Projectile&, float distance);  // false when it is spent
   bool fly(Lob&);
@@ -42,6 +65,9 @@ struct World::Ops {
 
   static void buildGrid(Fixed&);
   glm::vec2 waypoint(glm::vec2 from, glm::vec2 to, float radius) const;
+  int favourite(const Fighter&, float dist);
+  void plan(const Fighter& self, const Fighter& foe, float dist, bool sight);
   Input think(const Fighter&);
+  Input serve(const Fighter&);                      // what a creature does
 };
 }

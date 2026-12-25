@@ -23,9 +23,12 @@ int failures = 0;
 std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
-  for (const char* n : {"hero", "rival", "strafe", "grudge"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
+  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
+                        "ossuary_regent", "solenne", "vhal"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
+  if (!link(c, err)) ++failures;
   return c;
 }
+constexpr int kFighters = 7;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef ruins() { ArenaDef a; std::string err; CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", a, err)); return a; }
 World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0) {
   static const ArenaDef arena = ruins();
@@ -33,6 +36,7 @@ World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0) {
   World w(arena, defs, seed);
   w.addFighter(a, 0, brain, arena.spawns[0]);
   w.addFighter(b, 1, brain, arena.spawns[1]);
+  w.seat();
   w.playTo(rounds);
   return w;
 }
@@ -45,6 +49,7 @@ Input wild(const World& w, int me, std::mt19937& rng) {
   in.move = dirOf(angleOf(to) + (w.blocked(f.pos, o.pos, .5f) ? turn * 2.4f : turn));
   in.aim = o.pos;
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = int(rng() % 100) < (s == Attack ? 70 : d < 6 ? 6 : 2);
+  if (w.def(f.def).choices(Attack) > 1 || w.def(f.def).choices(Skill2) > 1) in.turn = rng() % 100 < 2 ? 1 : rng() % 100 < 2 ? -1 : 0;
   return in;
 }
 std::string words(const Event& e) {
@@ -69,8 +74,9 @@ TEST(trig, close_to_the_library) {
 
 // A saved world goes on exactly like the one it was taken from.
 TEST(state, saved_worlds_go_on_the_same) {
-  for (int a = 0; a < 4; ++a)
-    for (int b = 0; b < 4; ++b) {
+  for (int a = 0; a < kFighters; ++a)
+    for (int b = 0; b < kFighters; ++b) {
+      if (a < 4 && b < 4 && (a + b) % 2) continue;
       World w = fight(a, b, uint32_t(a * 4 + b + 1), Brain::Bot, 3);
       for (int i = 0; i < 3000; ++i) {
         w.step({});
@@ -89,8 +95,8 @@ TEST(state, saved_worlds_go_on_the_same) {
       }
     }
 }
-TEST(state, broken_worlds_are_refused) {
-  World w = fight(2, 3, 5, Brain::Human);
+void broken(int one, int two) {
+  World w = fight(one, two, 5, Brain::Human);
   std::mt19937 play(1);
   for (int i = 0; i < 900; ++i) { const Input in[2] = {wild(w, 0, play), wild(w, 1, play)}; w.step(in, 2); }
   const std::vector<uint8_t> good = w.save();
@@ -104,9 +110,11 @@ TEST(state, broken_worlds_are_refused) {
     if (other.load(bad)) { ++taken; for (int k = 0; k < 30; ++k) other.step({}); }      // whatever is accepted must not crash
   }
   CHECK(taken > 0 && taken < 6000);
-  World three = fight(2, 1, 5, Brain::Human);
+  World three = fight(two, 1, 5, Brain::Human);
   CHECK(!three.load(good));
 }
+TEST(state, broken_worlds_are_refused) { broken(2, 3); }
+TEST(state, broken_things_and_creatures_are_refused) { broken(6, 4); broken(5, 6); }
 
 TEST(channel, reliable_messages_survive_a_bad_line) {
   Channel a, b;
@@ -210,8 +218,11 @@ TEST(rollback, both_sides_see_the_same_fight) {
   for (const Net& n : nets) {
     int replays = 0, stalls = 0, deaths = 0;
     float jump = 0;
-    for (int a = 0; a < 4; ++a)
-      for (int b = 0; b < 4; ++b) {
+    int fights = 0;
+    for (int a = 0; a < kFighters; ++a)
+      for (int b = 0; b < kFighters; ++b) {
+        if ((a + b + int(&n - nets)) % 2) continue;     // every pair on two of the four lines
+        ++fights;
         const Outcome o = duel(a, b, uint32_t(a * 7 + b + 1), n, 2400, a * 6);
         CHECK(o.steps == 2400);
         CHECK(o.sums[0] == o.sums[1]);
@@ -220,13 +231,13 @@ TEST(rollback, both_sides_see_the_same_fight) {
         jump = std::max(jump, o.worstJump);
       }
     std::printf("  delay %d-%d steps, %d%% lost: %.0f%% of steps corrected, %.2f%% waited, %d deaths and wins, largest correction %.2f m\n", n.delay, n.delay + n.jitter, n.loss,
-                replays / (16 * 2400 * .02), stalls / (16 * 2400 * .02), deaths, double(jump));
+                replays / (fights * 2400 * .02), stalls / (fights * 2400 * .02), deaths, double(jump));
     CHECK(deaths > 5);
   }
 }
 // What is shown may be a little more than what really happens, because of wrong guesses, but nothing is missing and nothing comes twice.
-TEST(rollback, nothing_is_missing_or_shown_twice) {
-  const World start = fight(0, 2, 4, Brain::Human);
+void replayed(int one, int two) {
+  const World start = fight(one, two, 4, Brain::Human);
   std::mt19937 mind(5), other(6);
   std::vector<Command> theirs;
   Rollback r(start, 0);
@@ -265,6 +276,8 @@ TEST(rollback, nothing_is_missing_or_shown_twice) {
   }
   CHECK(real[int(EventKind::Hit)] > 20 && shown[int(EventKind::Death)] == real[int(EventKind::Death)]);
 }
+TEST(rollback, nothing_is_missing_or_shown_twice) { replayed(0, 2); }
+TEST(rollback, things_and_creatures_are_shown_once) { replayed(4, 6); }
 
 namespace {
 struct Pair {
