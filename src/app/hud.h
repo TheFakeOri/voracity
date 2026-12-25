@@ -28,7 +28,7 @@ class Hud {
 public:
   static constexpr float kEnding = 1.5f;               // seconds after the last blow until the camera goes to the winner
   void reset();
-  void damage(glm::vec3 pos, float amount, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
+  void damage(glm::vec3 pos, float amount, DamageType, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
   void word(glm::vec3 pos, const char* text);          // rises like a number
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
@@ -40,7 +40,7 @@ public:
   void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, bool own, const World&, const Content&, const Fighter&, const HealthView&, const char* state) const;   // over a head; state replaces the name, or null
   void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, int player, const HudMode&) const;
 private:
-  struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; };       // gain: 1 health, 2 shield
+  struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield
   void numbers(Ui&, const ViewCamera&, glm::vec2 screen, const HudMode&) const;
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&) const;
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;

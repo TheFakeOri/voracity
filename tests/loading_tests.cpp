@@ -44,8 +44,10 @@ int main() {
   }
   std::printf("longest pause %.0f ms\n%s\n", longest * 1000, r.report().c_str());
   check(order.size() == all.size(), "somebody is missing");
-  // The first two may have been under way already.
-  check(std::find(order.begin(), order.end(), all.back()) - order.begin() < 3, "the wanted fighter had to wait");
+  // Some were under way already, more of them the more threads there are. But the wanted one overtakes whoever still waits, like the one with the most files.
+  const auto size = [&](int i) { return content.family(i).size(); };
+  const int biggest = *std::max_element(all.begin(), all.end(), [&](int a, int b) { return size(a) < size(b); });
+  check(std::find(order.begin(), order.end(), all.back()) < std::find(order.begin(), order.end(), biggest), "the wanted fighter had to wait");
   check(content.idle(), "not idle at the end");
   for (int i : all) for (int f : content.family(i)) {
     const ModelId model = content.looks[size_t(f)].model;

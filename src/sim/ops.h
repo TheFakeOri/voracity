@@ -77,8 +77,8 @@ struct World::Ops {
   bool rebound(Projectile&, glm::vec2 normal);      // off a wall
   void settle(const Projectile&);                   // leaves its thing where it comes to rest
   // Lasting effects
-  void inflict(Fighter&, int kind, int stacks, float time, float power, int by, int slot);   // time 0 = as long as the kind says
-  void inflict(Fighter&, const Apply&, int by, int slot);
+  void inflict(Fighter&, int kind, int stacks, float time, float power, int by, int slot, DamageType = DamageType::Magical);   // time 0 = as long as the kind says
+  void inflict(Fighter&, const Apply&, int by, int slot, DamageType = DamageType::Magical);
   void wear(Fighter&);
   void cure(Fighter&);                              // of all of them
   void cleanse(Fighter&);                           // of the harmful ones

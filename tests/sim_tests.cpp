@@ -1449,8 +1449,8 @@ TEST(things, light_marks_and_shields_hold) {
   float dealt = 0;
   for (int i = 0; i < 25 && !hits; ++i) { w.step(in, 2); hits += count(w, EventKind::Hit), broke += count(w, EventKind::ShieldBroke); for (const Event& e : w.events()) if (e.kind == EventKind::Hit) dealt += e.amount; }
   CHECK(hits == 1 && broke == 1);
-  NEAR(dealt, 20, 1e-3);                               // a tenth more for every stack
-  NEAR(w.fighters()[1].health, 92, 1e-3);
+  NEAR(dealt, 21, 1e-3);                               // a tenth more for every stack, and 0.5% more because it is magic
+  NEAR(w.fighters()[1].health, 91, 1e-3);
 }
 
 // ---- lasting effects
@@ -1554,22 +1554,35 @@ TEST(lasting, some_only_come_now_and_then) {
   const int got = r.foe().lasting.empty() ? 0 : r.foe().lasting[0].stacks;
   CHECK(got > 8 && got < 30);
 }
-TEST(lasting, twenty_in_the_light_are_a_stun) {
-  Curse r({{"lit", -1, 7}});
+TEST(lasting, sixty_in_the_light_are_a_stun) {
+  Curse r({{"lit", -1, 21}});
   r.blow(), r.blow();
-  CHECK(r.foe().lit == 14 && r.foe().stunned == 0);
+  CHECK(r.foe().lit == 42 && r.foe().stunned == 0);
   r.blow();
-  CHECK(r.foe().lit == 20 && r.foe().lasting.size() == 2);
+  CHECK(r.foe().lit == 60 && r.foe().lasting.size() == 2);
   NEAR(r.foe().stunned, 3.5, .02);
   r.blow();                                                                      // nothing is added or renewed meanwhile
-  CHECK(r.foe().lit == 20 && r.foe().stunned < 3.5f - .4f);
+  CHECK(r.foe().lit == 60 && r.foe().stunned < 3.5f - .4f);
   const float left = r.foe().stunned;
   r.step(int(left * 60) - 2);
-  CHECK(r.foe().lit == 20 && r.foe().stunned > 0);
+  CHECK(r.foe().lit == 60 && r.foe().stunned > 0);
   r.step(4);
   CHECK(r.foe().lit == 0 && r.foe().stunned == 0 && r.foe().lasting.empty());   // both end together
   r.blow();
-  CHECK(r.foe().lit == 7);                                                       // and it starts from the beginning
+  CHECK(r.foe().lit == 21);                                                      // and it starts from the beginning
+}
+TEST(lasting, light_lets_in_more_magic) {
+  for (const DamageType type : {DamageType::Physical, DamageType::Magical})
+    for (const int stacks : {0, 1, 40}) {
+      CharacterDef c = Curse::with({}, {});
+      c.abilities[Attack].effects[0].damage = 100, c.abilities[Attack].effects[0].type = type;
+      Rig r(flat(), c, {0, 0}, Brain::Dummy, {1.8f, 0});
+      if (stacks) const_cast<Fighter&>(r.foe()).lasting = {Status{Lit, stacks, 3, 3, 1, 0, -1, .5f}};
+      const float before = r.foe().health;
+      r.tap(Attack);
+      for (int i = 0; i < 30 && r.foe().health >= before; ++i) r.step();
+      NEAR(before - r.foe().health, 100 * (1 + (type == DamageType::Magical ? .005f * float(stacks) : 0.f)), .01);
+    }
 }
 TEST(lasting, unknown_ones_are_reported) {
   std::vector<CharacterDef> defs{Curse::with({{"sneezing"}}, {})};
@@ -1585,6 +1598,86 @@ TEST(lasting, unknown_ones_are_reported) {
 
 // ---- hearing
 CharacterDef mole() { CharacterDef c = brawler(); c.id = "mole", c.blind = true; return c; }
+TEST(damage, weapons_are_physical_and_abilities_magical) {
+  int weapons = 0, others = 0;
+  for (const CharacterDef& c : shipped()) {
+    const auto all = [&](const std::vector<Effect>& list, DamageType type) {
+      for (const Effect& e : list) {
+        if (e.damage <= 0 && e.burn <= 0 && e.bleed <= 0) continue;
+        CHECK(e.type == type);
+        ++(type == DamageType::Physical ? weapons : others);
+      }
+    };
+    for (int s = 0; s < SlotCount; ++s)
+      for (int i = 0; i < c.choices(s); ++i) {
+        const DamageType type = (s == Attack || s == AltAttack) && c.summon.life <= 0 ? DamageType::Physical : DamageType::Magical;
+        all(c.ability(s, i).effects, type), all(c.ability(s, i).raged, type);
+      }
+    for (const ThingDef& t : c.things) all(t.effects, DamageType::Magical);
+    all(c.summon.falls, DamageType::Magical);
+  }
+  CHECK(weapons >= 10 && others >= 20);
+}
+TEST(damage, bonus_and_resist_count_for_their_own_type) {
+  CharacterDef me = brawler(), foe = brawler();
+  me.abilities[Attack].effects[0].type = DamageType::Physical;
+  me.bonus[size_t(DamageType::Physical)] = .5f, foe.resist[size_t(DamageType::Magical)] = .4f;
+  Rig r(flat(), {me, foe}, 1, {0, 0}, Brain::Dummy, {1.5f, 0});
+  const auto next = [&](int slot) {
+    r.tap(slot);
+    for (int i = 0; i < 60; ++i) {
+      for (const Event& e : r.w.events()) if (e.kind == EventKind::Hit) return e;
+      r.step();
+    }
+    return Event{};
+  };
+  const Event blow = next(Attack);
+  CHECK(blow.type == DamageType::Physical);
+  NEAR(blow.amount, 15, 1e-3);
+  r.step(60);
+  const Event shot = next(Skill);
+  CHECK(shot.type == DamageType::Magical);
+  NEAR(shot.amount, 6, 1e-3);
+}
+TEST(damage, wounds_and_fire_keep_the_type) {
+  CharacterDef c = brawler();
+  Effect& cut = c.abilities[Attack].effects[0];
+  cut.type = DamageType::Physical, cut.damage = 0, cut.bleed = 2, cut.bleedTime = 2;
+  c.abilities[Skill].effects[0] = effect(EffectKind::Lob);
+  Effect& fire = c.abilities[Skill].effects[0];
+  fire.damage = 0, fire.speed = 20, fire.range = 6, fire.radius = 1.5f, fire.burn = 2, fire.burnDamage = 4;
+  for (const int slot : {int(Attack), int(Skill)}) {
+    Rig r(flat(), c, {0, 0}, Brain::Dummy, {1.5f, 0});
+    r.tap(slot);
+    int hits = 0;
+    for (int i = 0; i < 150; ++i) {
+      for (const Event& e : r.w.events()) if (e.kind == EventKind::Hit && e.amount > 0) { ++hits; CHECK(e.type == (slot == Attack ? DamageType::Physical : DamageType::Magical)); }
+      r.step();
+    }
+    CHECK(hits >= 3);
+  }
+}
+TEST(damage, files_can_say_otherwise) {
+  const std::string path = std::string(VOR_TEST_TMP) + "/typed.json";
+  const auto with = [&](const std::string& effect, const std::string& top) {
+    std::ofstream(path) << R"({"id":"t","name":"T","model":"m",)" << top << R"("abilities":{
+      "attack":{"id":"a","name":"A","clip":"attack","cooldown":1,"castTime":0.2,"effects":[{"kind":"melee_cone","range":2,"halfAngle":40,"damage":5)" << effect << R"(}]},
+      "skill":{"id":"s","name":"S","clip":"cast","cooldown":1,"castTime":0.2,"effects":[{"kind":"area_burst","radius":2,"damage":5,"type":"physical"}]},
+      "dash":{"id":"d","name":"D","clip":"dash","cooldown":1,"castTime":0.2,"effects":[{"kind":"dash","range":3,"duration":0.2}]}}})";
+  };
+  CharacterDef c;
+  std::string error;
+  with(R"(,"type":"magical")", R"("bonus":{"physical":0.1},"resist":{"physical":0.2,"magical":-0.3},)");
+  CHECK(loadCharacter(path, c, error));
+  if (!error.empty()) std::printf("  %s\n", error.c_str());
+  CHECK(c.abilities[Attack].effects[0].type == DamageType::Magical && c.abilities[Skill].effects[0].type == DamageType::Physical);
+  NEAR(c.bonus[0], .1, 1e-6); NEAR(c.bonus[1], 0, 1e-6); NEAR(c.resist[0], .2, 1e-6); NEAR(c.resist[1], -.3, 1e-6);
+  for (const auto& [effect, top] : {std::pair<std::string, std::string>{R"(,"type":"holy")", ""}, {"", R"("resist":{"fire":0.2},)"}, {"", R"("resist":{"magical":2},)"}}) {
+    with(effect, top), error.clear();
+    CharacterDef bad;
+    CHECK(!loadCharacter(path, bad, error) && !error.empty());
+  }
+}
 TEST(noise, the_blind_see_nothing_but_noise) {
   World w(flat(), {mole(), brawler()}, 7);
   w.addFighter(0, 0, Brain::Human, {0, 0});
@@ -1843,7 +1936,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
       for (const Event& e : w.events()) {
         if (e.kind == EventKind::Summoned) ++t.called;
         if (e.kind == EventKind::Became) ++t.changed;
-        if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += e.amount >= 20, brightest = std::max(brightest, int(e.amount));
+        if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += e.amount >= 60, brightest = std::max(brightest, int(e.amount));
         if (e.kind == EventKind::Struck) ++t.struck;
         if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot], t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
         if (e.kind == EventKind::Hit && e.fighter < 2 && e.slot >= 0) ++t.hits[e.fighter][e.slot];
