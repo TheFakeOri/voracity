@@ -24,7 +24,7 @@
     "marshal": { "clip": "raise", "strike": 0.25, "upper": true },
     "marshal_leap": {
       "clip": "ride",
-      "hop": 0.5,
+      "hop": 0.2,
       "hopFrom": 0.1,
       "hopTo": 0.57,
       "held": [
