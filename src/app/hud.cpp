@@ -82,7 +82,7 @@ void Hud::update(float dt, const World& world, int player) {
 
 // Shown as they are, unlike the marks on the ground, which go through the camera's exposure.
 glm::vec3 Hud::sideColor(bool own) { return own ? glm::vec3(.36f, .53f, .68f) : glm::vec3(.70f, .33f, .27f); }
-glm::vec2 Hud::barRoom(glm::vec2 screen, const Fighter& f) { return glm::vec2(122, f.lasting.empty() ? 37 : 66) * uiScale(screen); }
+glm::vec2 Hud::barRoom(glm::vec2 screen, const Fighter& f) { return glm::vec2(122, f.lasting.empty() ? 37 : 70) * uiScale(screen); }
 void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, bool own, const World& world, const Content& content, const Fighter& f, const HealthView& view, const char* state) const {
   const CharacterDef& def = world.def(f.def);
   const glm::vec3 color = sideColor(own);
@@ -106,15 +106,19 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, bool own, const Wor
   const float size = (creature ? 12 : 15) * k;
   label(s, at + glm::vec2(w / 2, -size - 4 * k), size, state ? kGold : creature ? kDim : kText, state ? state : def.name, 1);
   // What is on them: an icon each, with the number of stacks and, below it, the time that is left.
-  const float tile = std::round((creature ? 18 : 23) * k), step = tile + std::round(4 * k), n = float(f.lasting.size());
-  glm::vec2 pos = glm::round(at + glm::vec2((w - n * step + step - tile) / 2, -size - 8 * k - tile - 4 * k));
+  const float tile = std::round((creature ? 18 : 24) * k), gap = std::round(5 * k), digits = std::round(tile * .55f);
+  const auto wide = [&](const Status& each) { return tile + (world.lasting(each.kind).most > 1 ? digits * (each.stacks > 9 ? 2.f : 1.f) + 2 * k : 0.f); };
+  float total = -gap;
+  for (const Status& each : f.lasting) total += wide(each) + gap;
+  glm::vec2 pos = glm::round(at + glm::vec2((w - total) / 2, -size - 8 * k - tile - 4 * k));
   for (const Status& each : f.lasting) {
     const LastingDef& kind = world.lasting(each.kind);
+    const float room = wide(each);
+    rect(s, pos - b, {room + 2 * b, tile + 4 * k + 2 * b}, {.02f, .025f, .035f, .80f}, 5 * k);
     mark(s, pos, tile, content.lasting[size_t(each.kind)], kind.good);
-    rect(s, pos + glm::vec2(0, tile + k), {tile, 3 * k}, {.02f, .025f, .035f, .88f}, k);
-    rect(s, pos + glm::vec2(0, tile + k), {tile * saturate(each.left / std::max(.01f, each.lasts)), 3 * k}, kind.good ? glm::vec4(.60f, .76f, .54f, 1) : glm::vec4(.86f, .62f, .46f, 1), k);
-    if (kind.most > 1) label(s, pos + glm::vec2(tile + 2 * k, tile - 14 * k), 16 * k, kText, std::to_string(each.stacks), 2);
-    pos.x += step;
+    rect(s, pos + glm::vec2(0, tile + k), {room * saturate(each.left / std::max(.01f, each.lasts)), 3 * k}, kind.good ? glm::vec4(.60f, .76f, .54f, 1) : glm::vec4(.86f, .62f, .46f, 1), k);
+    if (kind.most > 1) label(s, pos + glm::vec2(tile + (room - tile) / 2, tile * .5f - 9.5f * k), 18 * k, kText, std::to_string(each.stacks), 1);
+    pos.x += room + gap;
   }
 }
 
