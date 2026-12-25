@@ -27,7 +27,7 @@ struct HealthView { float chip = 1, hold = 0; };       // the pale part of the b
 class Hud {
 public:
   void reset();
-  void damage(glm::vec3 pos, float amount, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
+  void damage(glm::vec3 pos, float amount, DamageType, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
   void word(glm::vec3 pos, const char* text);          // rises like a number
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
@@ -40,7 +40,7 @@ public:
   void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, bool own, const World&, const Content&, const Fighter&, const HealthView&, const char* state) const;   // state replaces the name, or null
   void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const TextMeasure&, const World&, int player, const HudMode&, const Content&) const;
 private:
-  struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; };       // gain: 1 health, 2 shield
+  struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield
   void abilities(FrameScene&, glm::vec2 screen, const World&, const Fighter&, const Content&, const HudMode&, const TextMeasure&) const;
   void choices(FrameScene&, glm::vec2 bottom, float k, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   struct Panel {                                       // a place that other marks keep clear of

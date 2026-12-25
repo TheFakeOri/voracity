@@ -803,7 +803,7 @@ void World::Ops::applyHits() {
     const Effect& e = h.effect;
     const Fighter& by = w.fighters_[size_t(h.attacker)];
     const GritDef& grit = w.def(t.def).grit;
-    const float damage = e.damage * (1 + by.boost + by.power + t.frail + w.def(by.def).beam.hunts * float(t.lit) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f)), taken = damage - std::min(damage, t.shield);
+    const float damage = e.damage * (1 + by.boost + by.power + t.frail + w.def(by.def).beam.hunts * float(t.lit) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
     if (t.shield > 0 && damage > 0) {
       t.shield = std::max(0.f, t.shield - damage);
       if (t.shield <= 0) t.shielded = 0, emit(EventKind::ShieldBroke, t, h.dir, h.slot);
@@ -817,13 +817,13 @@ void World::Ops::applyHits() {
     if (const float k = glm::length(t.knock); k > kMaxKnock) t.knock *= kMaxKnock / k;
     if (e.slowTime > 0 && e.slow > 0) inflict(t, Slow, 1, e.slowTime, e.slow, h.attacker, h.slot);
     if (e.stun > 0) inflict(t, Stun, 1, e.stun, 1, h.attacker, h.slot);
-    if (e.bleed > 0) inflict(t, Bleed, 1, e.bleedTime, e.bleed, h.attacker, h.slot);
+    if (e.bleed > 0) inflict(t, Bleed, 1, e.bleedTime, e.bleed, h.attacker, h.slot, e.type);
     if (e.light > 0) inflict(t, Lit, e.light, 0, 1, h.attacker, h.slot);
-    for (const Apply& a : e.apply) if (!a.self) inflict(t, a, h.attacker, h.slot);
+    for (const Apply& a : e.apply) if (!a.self) inflict(t, a, h.attacker, h.slot, e.type);
     if (!h.bite && (e.damage >= 5 || e.stun > 0)) m.flinch = kFlinch;   // bullets and burning don't stagger
     m.lastHitBy = h.attacker;
     Event& ev = emit(EventKind::Hit, t, h.dir, h.slot);
-    ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : damage, ev.fx = e.fx;
+    ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : damage, ev.fx = e.fx, ev.type = e.type;
     if (finished) {
       Event& end = emit(EventKind::Executed, t, h.dir, h.slot);
       end.fighter = h.attacker, end.other = h.victim;

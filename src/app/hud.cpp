@@ -36,12 +36,12 @@ void label(FrameScene& s, glm::vec2 pos, float size, glm::vec4 color, const std:
 }
 
 void Hud::reset() { *this = {}; }
-void Hud::damage(glm::vec3 pos, float amount, bool toPlayer, float side) {
+void Hud::damage(glm::vec3 pos, float amount, DamageType type, bool toPlayer, float side) {
   for (Number& n : numbers_)      // hits in quick succession add up instead of printing over each other
-    if (!n.text && !n.gain && n.toPlayer == toPlayer && n.age < .3f && glm::length(n.pos - pos) < 1.2f) { n.amount += amount; n.pos = pos; n.age = 0; return; }
+    if (!n.text && !n.gain && n.toPlayer == toPlayer && n.type == type && n.age < .3f && glm::length(n.pos - pos) < 1.2f) { n.amount += amount; n.pos = pos; n.age = 0; return; }
   if (numbers_.size() >= kMaxNumbers) numbers_.erase(numbers_.begin());
   spread_ = (spread_ + 1) % 5;
-  numbers_.push_back({pos, amount, (float(spread_) - 2) * .22f, 0, toPlayer, side});
+  numbers_.push_back({pos, amount, (float(spread_) - 2) * .22f, 0, toPlayer, side, nullptr, 0, type});
 }
 void Hud::gain(glm::vec3 pos, float amount, bool shield) {
   if (numbers_.size() >= kMaxNumbers) numbers_.erase(numbers_.begin());
@@ -587,7 +587,9 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     const float pop = 1 + .55f * std::max(0.f, 1 - n.age / .12f), size = (24 + std::min(n.amount, 30.f) * .5f) * k * pop;
     const float halfWidth = size * .3f * float(whole(n.amount).size());
     at += glm::vec2(n.side * (halfWidth + (68 + std::abs(n.drift) * 40 * (1 + t)) * k), (-4 - rise * 46) * k);   // beside the health bar, never over it
-    const glm::vec4 c = n.gain == 1 ? glm::vec4(.62f, .90f, .55f, 1) : n.gain == 2 ? glm::vec4(.74f, .86f, .96f, 1) : n.toPlayer ? glm::vec4(1.f, .36f, .28f, 1) : glm::vec4(1.f, .92f, .62f, 1);
+    const bool magical = n.type == DamageType::Magical;
+    const glm::vec4 c = n.gain == 1 ? glm::vec4(.62f, .90f, .55f, 1) : n.gain == 2 ? glm::vec4(.74f, .86f, .96f, 1) : n.toPlayer ? (magical ? glm::vec4(.80f, .36f, .72f, 1) : glm::vec4(1.f, .36f, .28f, 1))
+                      : magical ? glm::vec4(.76f, .68f, .98f, 1) : glm::vec4(1.f, .92f, .62f, 1);
     label(s, at - glm::vec2(0, size / 2), size, faded(c, saturate((1 - t) * 2.5f)), (n.gain ? "+" : "") + whole(n.amount), 1);
   }
   const Panel help = hint(s, screen, measure, world.def(me.def), mode);

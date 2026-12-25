@@ -134,6 +134,15 @@ Nobody takes damage from falling, Orsin included.
 
 Bleeding, slows, stuns and the like show as small icons above the health bar of whoever has them, with the number of stacks and a line for the time that is left. Your own are also listed with names above your health.
 
+There are two types of damage, and the numbers in a fight show which one it was:
+
+| Type | What does it | Colour of the numbers you deal | And that you take |
+|---|---|---|---|
+| Physical | Weapons: everything on the left mouse button, and Strafe's AWP | Yellow | Red |
+| Magical | Abilities, and all that they leave behind: traps, fire, called creatures | Violet | Purple |
+
+Bleeding and fire have the type of the attack they came from. For now both types hurt everybody the same. They are there for items to build on.
+
 Look away from a flash and it blinds you for a much shorter time.
 
 Tall walls, pillars and boulders block sight. You can't see an opponent, their attacks or their health bar behind one, and the bot can't see you either. Low walls and braziers don't hide anything.
@@ -181,6 +190,8 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
     "lasting": { "rot": { "name": "Rot", "icon": "ui/lasting/rot.png", "stacks": 4, "time": 5, "wear": "one_by_one", "damage": 1, "slow": 0.05, "frail": 0.05 } }
 
 `stacks` is how many fit on one fighter; with 1, a new one only renews the old. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `stun` and `blind` are `true` or `false`, and `good` marks what helps. `"full": { "what": "stun", "time": 3.5 }` sets off another effect when all stacks are there; when that is over, the stacks are gone. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
+
+Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less.
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `DESIGN.md` explains all of it.
 

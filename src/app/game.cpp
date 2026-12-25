@@ -318,7 +318,7 @@ void Game::handle(const Event& e) {
         if (!style.gun && e.slot != Skill3) v.stop = .03f + .04f * heavy;
         stagger(e.other);
       }
-      if (shown || e.other == me_) hud_.damage(ground(e.pos, content_.looks[size_t(fighters[size_t(e.other)].def)].height + .6f), e.amount, e.other == me_,
+      if (shown || e.other == me_) hud_.damage(ground(e.pos, content_.looks[size_t(fighters[size_t(e.other)].def)].height + .6f), e.amount, e.type, e.other == me_,
                   fighters[size_t(e.other)].pos.x < fighters[size_t(e.fighter)].pos.x ? -1.f : 1.f);   // on the side away from the attacker
       if (e.amount >= 13) camera_.shake(.22f + .4f * heavy);
       if (e.other == me_) { hurt_ = std::min(1.f, hurt_ + (light ? .12f : .35f) + .5f * heavy); if (!bleeding) camera_.shake(light ? .05f : .18f); }
@@ -1057,7 +1057,7 @@ void Game::logEvent(const Event& e) const {
   auto name = [&](int id) { return id >= 0 ? world_->def(world_->fighters()[size_t(id)].def).name.c_str() : "nobody"; };
   switch (e.kind) {
     case EventKind::CastStart: std::printf("%.2f cast %s %s\n", t, name(e.fighter), world_->def(e.def >= 0 ? e.def : world_->fighters()[size_t(e.fighter)].def).ability(e.slot, e.pick).name.c_str()); break;
-    case EventKind::Hit: std::printf("%.2f hit %s -> %s %.0f (%.0f left)\n", t, name(e.fighter), name(e.other), double(e.amount), double(world_->fighters()[size_t(e.other)].health)); break;
+    case EventKind::Hit: std::printf("%.2f hit %s -> %s %.0f %s (%.0f left)\n", t, name(e.fighter), name(e.other), double(e.amount), e.type == DamageType::Physical ? "physical" : "magical", double(world_->fighters()[size_t(e.other)].health)); break;
     case EventKind::DashStart: std::printf("%.2f dash %s, %.0f chained\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::HopMissed: std::printf("%.2f pressed too early %s\n", t, name(e.fighter)); break;
     case EventKind::Detonated: std::printf("%.2f went off %s %s\n", t, name(e.fighter), e.fx.c_str()); break;

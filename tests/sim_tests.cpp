@@ -1403,6 +1403,86 @@ TEST(lasting, unknown_ones_are_reported) {
 
 // ---- hearing
 CharacterDef mole() { CharacterDef c = brawler(); c.id = "mole", c.blind = true; return c; }
+TEST(damage, weapons_are_physical_and_abilities_magical) {
+  int weapons = 0, others = 0;
+  for (const CharacterDef& c : shipped()) {
+    const auto all = [&](const std::vector<Effect>& list, DamageType type) {
+      for (const Effect& e : list) {
+        if (e.damage <= 0 && e.burn <= 0 && e.bleed <= 0) continue;
+        CHECK(e.type == type);
+        ++(type == DamageType::Physical ? weapons : others);
+      }
+    };
+    for (int s = 0; s < SlotCount; ++s)
+      for (int i = 0; i < c.choices(s); ++i) {
+        const DamageType type = (s == Attack || s == AltAttack) && c.summon.life <= 0 ? DamageType::Physical : DamageType::Magical;
+        all(c.ability(s, i).effects, type), all(c.ability(s, i).raged, type);
+      }
+    for (const ThingDef& t : c.things) all(t.effects, DamageType::Magical);
+    all(c.summon.falls, DamageType::Magical);
+  }
+  CHECK(weapons >= 10 && others >= 20);
+}
+TEST(damage, bonus_and_resist_count_for_their_own_type) {
+  CharacterDef me = brawler(), foe = brawler();
+  me.abilities[Attack].effects[0].type = DamageType::Physical;
+  me.bonus[size_t(DamageType::Physical)] = .5f, foe.resist[size_t(DamageType::Magical)] = .4f;
+  Rig r(flat(), {me, foe}, 1, {0, 0}, Brain::Dummy, {1.5f, 0});
+  const auto next = [&](int slot) {
+    r.tap(slot);
+    for (int i = 0; i < 60; ++i) {
+      for (const Event& e : r.w.events()) if (e.kind == EventKind::Hit) return e;
+      r.step();
+    }
+    return Event{};
+  };
+  const Event blow = next(Attack);
+  CHECK(blow.type == DamageType::Physical);
+  NEAR(blow.amount, 15, 1e-3);
+  r.step(60);
+  const Event shot = next(Skill);
+  CHECK(shot.type == DamageType::Magical);
+  NEAR(shot.amount, 6, 1e-3);
+}
+TEST(damage, wounds_and_fire_keep_the_type) {
+  CharacterDef c = brawler();
+  Effect& cut = c.abilities[Attack].effects[0];
+  cut.type = DamageType::Physical, cut.damage = 0, cut.bleed = 2, cut.bleedTime = 2;
+  c.abilities[Skill].effects[0] = effect(EffectKind::Lob);
+  Effect& fire = c.abilities[Skill].effects[0];
+  fire.damage = 0, fire.speed = 20, fire.range = 6, fire.radius = 1.5f, fire.burn = 2, fire.burnDamage = 4;
+  for (const int slot : {int(Attack), int(Skill)}) {
+    Rig r(flat(), c, {0, 0}, Brain::Dummy, {1.5f, 0});
+    r.tap(slot);
+    int hits = 0;
+    for (int i = 0; i < 150; ++i) {
+      for (const Event& e : r.w.events()) if (e.kind == EventKind::Hit && e.amount > 0) { ++hits; CHECK(e.type == (slot == Attack ? DamageType::Physical : DamageType::Magical)); }
+      r.step();
+    }
+    CHECK(hits >= 3);
+  }
+}
+TEST(damage, files_can_say_otherwise) {
+  const std::string path = std::string(VOR_TEST_TMP) + "/typed.json";
+  const auto with = [&](const std::string& effect, const std::string& top) {
+    std::ofstream(path) << R"({"id":"t","name":"T","model":"m",)" << top << R"("abilities":{
+      "attack":{"id":"a","name":"A","clip":"attack","cooldown":1,"castTime":0.2,"effects":[{"kind":"melee_cone","range":2,"halfAngle":40,"damage":5)" << effect << R"(}]},
+      "skill":{"id":"s","name":"S","clip":"cast","cooldown":1,"castTime":0.2,"effects":[{"kind":"area_burst","radius":2,"damage":5,"type":"physical"}]},
+      "dash":{"id":"d","name":"D","clip":"dash","cooldown":1,"castTime":0.2,"effects":[{"kind":"dash","range":3,"duration":0.2}]}}})";
+  };
+  CharacterDef c;
+  std::string error;
+  with(R"(,"type":"magical")", R"("bonus":{"physical":0.1},"resist":{"physical":0.2,"magical":-0.3},)");
+  CHECK(loadCharacter(path, c, error));
+  if (!error.empty()) std::printf("  %s\n", error.c_str());
+  CHECK(c.abilities[Attack].effects[0].type == DamageType::Magical && c.abilities[Skill].effects[0].type == DamageType::Physical);
+  NEAR(c.bonus[0], .1, 1e-6); NEAR(c.bonus[1], 0, 1e-6); NEAR(c.resist[0], .2, 1e-6); NEAR(c.resist[1], -.3, 1e-6);
+  for (const auto& [effect, top] : {std::pair<std::string, std::string>{R"(,"type":"holy")", ""}, {"", R"("resist":{"fire":0.2},)"}, {"", R"("resist":{"magical":2},)"}}) {
+    with(effect, top), error.clear();
+    CharacterDef bad;
+    CHECK(!loadCharacter(path, bad, error) && !error.empty());
+  }
+}
 TEST(noise, the_blind_see_nothing_but_noise) {
   World w(flat(), {mole(), brawler()}, 7);
   w.addFighter(0, 0, Brain::Human, {0, 0});

@@ -11,6 +11,10 @@ struct Ground;
 // Abilities are data: a list of effects run on a timeline. New characters need only a new JSON file.
 // Aid only does what heal, shield, haste and hear say, which every kind may carry as well. Place puts a thing into the world, Trigger sets
 // the caster's own things off, Summon calls a creature, Become turns the caster into another character.
+// Damage of weapons is physical, damage of abilities and of whatever they put into the world is magical, unless an effect says something else.
+// Anything that makes a fighter stronger or tougher against only one of them goes through World::bonus and World::resist.
+enum class DamageType : uint8_t { Physical, Magical };
+constexpr int kDamageTypes = 2;
 enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become };
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
@@ -30,10 +34,11 @@ enum Shared { Stun = 0, Slow, Blind, Bleed, Lit, Haste, Boost, SharedCount };
 struct Apply { std::string what; int index = -1; int stacks = 1; float time = 0, power = 1, chance = 1; bool self = false; };   // time 0 = as long as its definition says; self: for the caster instead of whoever is hit
 struct CharacterDef;
 std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>&);    // all of them: the common ones, then those of each character. Status::kind and Apply::index are places in this list
-struct Status { int kind = 0, stacks = 1; float left = 0, lasts = 0, power = 1; int by = 0, slot = -1; float next = 0; };   // lasts: what `left` started from; next: seconds until it hurts again
+struct Status { int kind = 0, stacks = 1; float left = 0, lasts = 0, power = 1; int by = 0, slot = -1; float next = 0; DamageType type = DamageType::Magical; };   // type: of whatever put the last stack there; lasts: what `left` started from; next: seconds until it hurts again
 struct Effect {
   EffectKind kind{}; float at = 0;             // seconds after the cast starts
   float damage = 0, knockback = 0, stun = 0, slow = 0, slowTime = 0;
+  DamageType type = DamageType::Magical;       // of all its damage, also what burns or bleeds afterwards
   float range = 0, radius = 0, halfAngle = 0;  // MeleeCone: range+halfAngle. AreaBurst: radius at range towards aim (0 = on self)
   float speed = 0, duration = 0;               // Projectile: speed, range, radius. Dash: range over duration
   bool pierce = false, invulnerable = false, hitOnPass = false; // Dash flags; hitOnPass uses damage/radius
@@ -173,6 +178,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   int pack = 1;                                // this many creatures at once, not counting a boss
   std::vector<LastingDef> lasting;             // its own lasting effects
   bool blind = false;                          // sees no opponents and nothing of theirs, only the noise they make (see Noise)
+  float bonus[kDamageTypes]{}, resist[kDamageTypes]{};   // by DamageType: a fraction more damage dealt, and less taken
   bool hidden = false;                         // can't be chosen: a creature, or another form of somebody
   float girth = 0;                             // for walls, where it isn't the radius
   float width() const { return girth > 0 ? girth : radius; }
@@ -242,7 +248,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 // Event fields: `fighter` acts and `other` is acted upon.
 //  CastStart   fighter, slot, pos, dir, amount = seconds until the first effect, fx = ability fx (area marker: Fighter::castPoint)
 //  EffectFired fighter, slot, pos (cone: caster, projectile: muzzle, burst: centre, lob: hand), dir, amount = cone range or radius. Not sent for dashes
-//  Hit         fighter = attacker, other = victim, slot, pos on the victim, dir = push direction, amount = damage
+//  Hit         fighter = attacker, other = victim, slot, pos on the victim, dir = push direction, amount = damage, type
 //  WallHit     fighter = owner of a projectile that struck a wall or the border, pos, dir = travel direction
 //  DashStart, DashEnd  fighter, slot, pos, dir, amount = chained hops so far
 //  HopMissed   fighter pressed too early: this landing ends the chain
@@ -281,7 +287,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched };
-struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; };
+struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver };
 class World {
 public:
@@ -307,6 +313,9 @@ public:
   bool hears(const Fighter& f, const Noise& n) const { return n.ears >> unsigned(f.id) & 1; }
   bool byEar(const Fighter& f) const { return f.act != Act::Dead && (f.hearing > 0 || def(f.def).blind); }   // sees noises as lights
   const LastingDef& lasting(int kind) const { return fixed_->lasting[size_t(kind)]; }
+  // A fraction more damage of this type dealt, and less taken. So far only the character file counts; items belong in here.
+  float bonus(const Fighter& f, DamageType type) const { return def(f.def).bonus[size_t(type)]; }
+  float resist(const Fighter& f, DamageType type) const { return def(f.def).resist[size_t(type)]; }
   int stacks(const Fighter& f, int kind) const { for (const Status& s : f.lasting) if (s.kind == kind) return s.stacks; return 0; }
   const ThingDef& kind(const Thing& t) const { return def(t.def).things[size_t(t.kind)]; }
   const AbilityDef& casting(const Fighter& f) const { return def(f.def).ability(f.castSlot, f.castPick); }   // the cast in progress
