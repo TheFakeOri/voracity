@@ -382,11 +382,14 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   };
   c.art = {picture("smoke_puff.png", 2), picture("bleed_splat.png", 2), picture("crater_decal_rage.png", 4)};
   // Arena
-  const fs::path arenaFile = assets / "arena" / "knellwater.json";
-  if (!loadArena(narrow(arenaFile), c.arena, problem)) {
-    logLine("using the plain arena: " + problem);
-    c.arena = fallbackArena();
-  } else c.rules += rulesIn(arenaFile);
+  bool placeFound = false;
+  for (const char* name : {"knellwater.json", "ruins.json"}) {
+    const fs::path file = assets / "arena" / name;
+    placeFound = loadArena(narrow(file), c.arena, problem);
+    if (placeFound) { c.rules += rulesIn(file); break; }
+    logLine("going on without an arena: " + problem);
+  }
+  if (!placeFound) c.arena = fallbackArena();
   ArenaDef& a = c.arena;
   if (a.spawns.empty()) a.spawns.push_back({-a.half.x * .6f, 0});
   if (a.spawns.size() < 2) a.spawns.push_back(-a.spawns[0]);

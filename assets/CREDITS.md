@@ -1,5 +1,9 @@
 # Credits
 
+## Knellwater
+
+The map Knellwater, with its textures, models and sky, was made for this project by the scripts in `tools/knellwater`. It borrows the braziers, the chest and the smaller plants of the older arena below.
+
 ## Arena (Poly Haven)
 
 Reduced, regraded and re-textured for the game. Licence for every entry: CC0 1.0 (public domain).
