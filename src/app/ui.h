@@ -72,6 +72,7 @@ private:
 };
 Box pixels(const Ui&, Box units);
 void button(Ui&, Box, const std::string&, bool on, bool enabled = true, float lit = 1, const std::string& note = {});   // the text in the middle, or on the left with a note on the right
+void primary(Ui&, Box, const std::string& what, const std::string& note, bool on, float lit, float time);     // the one thing to press on a screen
 void item(Ui&, Box, const std::string&, bool on, float lit);                                             // a line of a list of commands
 void panel(Ui&, Box);                           // a dark sheet for text
 void heading(Ui&, glm::vec2 pos, const std::string&, const std::string& over = {});                       // a title with a small line over it

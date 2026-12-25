@@ -3,7 +3,7 @@
 #include <vector>
 #include "pages.h"
 namespace vor {
-enum class MenuAction { None, Resume, Restart, Change, Online, ToggleOpponent, Settings, LeaveMatch, MainMenu };      // Settings stays in here
+enum class MenuAction { None, Resume, Restart, Change, Match, Online, ToggleOpponent, Settings, LeaveMatch, MainMenu };      // Settings stays in here
 // The menu over a fight.
 class PauseMenu {
 public:

@@ -225,11 +225,28 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
   }
 }
 
+// How well a bot plays. Every level fights by the same rules, with the same health and damage: only eyes, hands and judgement differ.
+struct Habits {
+  float look[2], aim, lead[2];                   // seconds between two looks at the opponent, how far off the aim is, how much of a movement is foreseen: opponents change direction, so all of it is too much
+  float think[2], attack, skill;                 // seconds between two decisions, how often it means to strike and to use the other abilities
+  float notice, shot, burst, lob, panic;         // seconds until a danger is seen, how often each kind is dodged, and how often with a dash
+  float swing;                                   // how often it steps out of a slow swing it can still escape
+  int blindTo;                                   // every so many-th trap goes unnoticed, 0 = none
+  float hop, rhythm, dashIn, dashOut, dashLow;   // leaping, keeping its rhythm, dashing in, out of reach with a gun, and away when badly hurt
+};
+constexpr Habits kHabits[] = {
+  {{.30f, .50f}, .36f, {.2f, .7f}, {.4f, .8f}, .70f, .22f, .27f, .12f, .20f, .30f, .1f, 0.f, 1, .25f, .5f, .12f, .1f, 0.f},
+  {{.16f, .30f}, .20f, {.45f, 1.f}, {.25f, .55f}, .90f, .50f, .15f, .45f, .60f, .70f, .3f, 0.f, 3, .60f, .75f, .30f, .4f, .2f},
+  {{.09f, .16f}, .10f, {.40f, .9f}, {.15f, .35f}, .97f, .78f, .10f, .72f, .85f, .90f, .45f, .5f, 0, .80f, .88f, .40f, .5f, .4f},
+  {{.03f, .06f}, .03f, {.25f, .65f}, {.08f, .18f}, 1.f, .95f, .06f, .93f, .97f, 1.f, .6f, .9f, 0, .95f, .97f, .50f, .6f, .6f},
+};
+
 Input World::Ops::think(const Fighter& self) {
   Input in;
   in.aim = self.pos + dirOf(self.facing);
   Memory& m = w.memory_[size_t(self.id)];
   if (self.act == Act::Dead || w.phase_ != Phase::Fighting) return in;
+  const Habits& h = kHabits[size_t(m.level)];
   const CharacterDef& me = w.def(self.def);
 
   // Keep the current opponent unless another one is clearly closer.
@@ -267,13 +284,13 @@ Input World::Ops::think(const Fighter& self) {
     m.lost = 0;
   }
   if (m.seenAge <= 0) {
-    m.seenAge = random(.16f, .3f);
+    m.seenAge = random(h.look[0], h.look[1]);
     m.visible = w.canSee(self, *foe) || (self.hearing > 0 && (foe->castSlot >= 0 || glm::length(foe->vel) > 1));
     if (m.visible) {
       m.seenVel = foe->dashing ? glm::vec2(0) : foe->vel;
       m.seenPos = foe->pos;
-      m.aimError = (random() + random() + random() - 1.5f) * .2f;
-      m.lead = random(.45f, 1.f);
+      m.aimError = (random() + random() + random() - 1.5f) * h.aim;
+      m.lead = random(h.lead[0], h.lead[1]);
       m.lost = 0;
     } else {
       m.seenVel = {0, 0};
@@ -301,14 +318,14 @@ Input World::Ops::think(const Fighter& self) {
   // A change of mind now and then.
   m.think -= kDt;
   if (m.think <= 0) {
-    m.think = random(.25f, .55f);
-    m.attack = random() < .9f;
-    m.skill = random() < .5f;
+    m.think = random(h.think[0], h.think[1]);
+    m.attack = random() < h.attack;
+    m.skill = random() < h.skill;
     if (me.abilities[Slot::Skill2].exists()) m.pick = std::min(2, int(random() * 3));
-    if (hop.window > 0) m.hopping = random() < .6f;
+    if (hop.window > 0) m.hopping = random() < h.hop;
     if (me.choices(Slot::Attack) > 1) m.arm = favourite(self, dist);
-    m.dashIn = !ranged && random() < .3f;
-    m.dashOut = random() < (ranged ? .4f : self.health < me.health * .3f ? .2f : 0.f);
+    m.dashIn = !ranged && random() < h.dashIn;
+    m.dashOut = random() < (ranged ? h.dashOut : self.health < me.health * .3f ? h.dashLow : 0.f);
     m.want = attack.reach * (ranged ? random(.5f, .75f) : random(.55f, .85f));
     if (!ranged && random() < .12f) m.want = attack.reach + 1.6f;  // step out of the brawl for a breath
   }
@@ -318,48 +335,53 @@ Input World::Ops::think(const Fighter& self) {
   // Dangers, noticed late and not always.
   m.evade -= kDt;
   bool panic = false;
-  constexpr float kNotice = .15f;
   for (const Projectile& p : w.projectiles_) {
-    if (p.team == self.team || p.id <= m.dodged || p.travelled < p.effect.speed * kNotice || !w.clearSight(self.pos, p.pos)) continue;
+    if (p.team == self.team || p.id <= m.dodged || p.travelled < p.effect.speed * h.notice || !w.clearSight(self.pos, p.pos)) continue;
     const glm::vec2 v = norm(p.vel, {0, 1}), rel = self.pos - p.pos, side{v.y, -v.x};
     const float along = glm::dot(rel, v), off = glm::dot(rel, side);
     if (along < 0 || along > p.effect.speed * .55f || std::abs(off) > p.radius + me.radius + .25f) continue;
     m.dodged = p.id;
-    if (random() > .45f) continue;
+    if (random() > h.shot) continue;
     m.evadeDir = side * (off >= 0 ? 1.f : -1.f);
     m.evade = .28f;
-    panic = random() < .3f;
+    panic = random() < h.panic;
   }
   for (const Fighter& o : w.fighters_) {
-    if (o.team == self.team || o.castSlot < 0 || !w.canSee(self, o) || o.castTime < kNotice || o.castTime >= kNotice + kDt - 1e-5f) continue;
+    if (o.team == self.team || o.castSlot < 0 || !w.canSee(self, o) || o.castTime < h.notice || o.castTime >= h.notice + kDt - 1e-5f) continue;
     const std::vector<Effect>& coming = w.castEffects(o);
     const bool leaps = std::any_of(coming.begin(), coming.end(), [](const Effect& e) { return e.toAim; });
     for (const Effect& e : coming) {
+      if (h.swing > 0 && e.kind == EffectKind::MeleeCone && !leaps && self.castSlot < 0) {
+        const float left = e.at - o.castTime, out = e.range + me.radius - glm::distance(o.pos, self.pos);
+        if (left <= 0 || out < 0 || out > left * me.speed || random() > h.swing) continue;
+        m.evadeDir = norm(self.pos - o.pos, -dir), m.evade = left + kDt;
+        break;
+      }
       const glm::vec2 centre = e.range > 0 || leaps ? o.castPoint : o.pos;
       if (e.kind != EffectKind::AreaBurst || e.at < o.castTime || glm::distance(centre, self.pos) > e.radius + me.radius) continue;
-      if (random() > .6f) break;
+      if (random() > h.burst) break;
       m.evadeDir = norm(self.pos - centre, -dir);
       m.evade = e.at - o.castTime + .05f;
-      panic = random() < .3f;
+      panic = random() < h.panic;
       break;
     }
   }
 
   for (const Lob& l : w.lobs_) {
-    if (l.team == self.team || l.id <= m.avoided || l.time < kNotice || !w.clearSight(self.pos, l.pos())) continue;
+    if (l.team == self.team || l.id <= m.avoided || l.time < h.notice || !w.clearSight(self.pos, l.pos())) continue;
     if ((l.effect.damage <= 0 && l.effect.burn <= 0) || glm::distance(l.to, self.pos) > l.effect.radius + me.radius) continue;
     m.avoided = l.id;
-    if (random() > .7f) continue;
+    if (random() > h.lob) continue;
     m.evadeDir = norm(self.pos - l.to, -dir);
     m.evade = std::min(.7f, l.flight + l.effect.fuse - l.time + .05f);
-    panic = random() < .4f;
+    panic = random() < h.panic + .1f;
   }
   struct Danger { glm::vec2 pos; float radius; };
   std::vector<Danger> dangers;
   for (const Zone& z : w.zones_) if (z.team != self.team) dangers.push_back({z.pos, z.radius});
-  for (const Thing& t : w.things_) {             // every third trap goes unnoticed
+  for (const Thing& t : w.things_) {
     const ThingDef& k = w.kind(t);
-    if (t.team == self.team || k.pickup || k.own || (t.id % 3 == 0 && t.uses == 0) || (t.uses >= k.uses && t.since > .5f)) continue;
+    if (t.team == self.team || k.pickup || k.own || (h.blindTo && t.id % h.blindTo == 0 && t.uses == 0) || (t.uses >= k.uses && t.since > .5f)) continue;
     if (k.damage > 0 || k.slow > 0) dangers.push_back({t.pos, k.area});
     else if ((k.trigger > 0 || k.fuse > 0) && !k.effects.empty()) dangers.push_back({t.pos, std::max(k.trigger, k.fuse > 0 ? k.effects.front().radius : 0.f)});
   }
@@ -473,7 +495,7 @@ Input World::Ops::think(const Fighter& self) {
   if (hop.window > 0 && self.castSlot == Slot::Dash) {
     // Bots keep a rhythm too, and sometimes lose it.
     if (self.air > 0 && self.air <= hop.window * .6f && m.hopping && travelling) in.hold[Slot::Dash] = !m.held[Slot::Dash];
-    if (self.air > 0 && self.air <= kDt * 1.5f) m.hopping = random() < .75f;
+    if (self.air > 0 && self.air <= kDt * 1.5f) m.hopping = random() < h.rhythm;
   } else if (hop.window > 0 && m.hopping && travelling && !blind && dist > 5 && glm::length(in.move) > .1f && self.cooldown[Slot::Dash] <= 0) {
     in.hold[Slot::Dash] = true;
   } else if (m.visible && m.dashOut && dist < (ranged ? attack.reach * .35f : attack.reach + 1.f) && self.cooldown[Slot::Dash] <= 0) {

@@ -7,6 +7,7 @@ const char* usage() {
   return "voracity [options]\n"
          "  --menu                 begin with the title screen, whatever else is given\n"
          "  --rounds N             against the bot: whoever wins N rounds wins the match\n"
+         "  --level NAME           how well the bot plays: easy, normal, hard or brutal\n"
          "  --opponent dummy|bot   who to fight (default dummy)\n"
          "  --character ID         start as this character, for example tack\n"
          "  --versus ID            fight against this character\n"
@@ -40,14 +41,14 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--menu") { o.menu = true; continue; }
     if (a == "--mute") { o.mute = true; continue; }
     if (a == "--help" || a == "-h") { o.help = true; continue; }
-    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "--rounds" && a != "--portraits" && a != "+connect_lobby") {
+    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "--rounds" && a != "--level" && a != "--portraits" && a != "+connect_lobby") {
       error = "Unknown option " + a + ".\n\n" + usage();
       return false;
     }
     if (i + 1 >= argc) { error = "Option " + a + " needs a value."; return false; }
     const char* v = argv[++i];
     unsigned long n = 0;
-    o.direct |= a == "--script" || a == "--character" || a == "--versus" || a == "--opponent" || a == "--zoom" || a == "--rounds";
+    o.direct |= a == "--script" || a == "--character" || a == "--versus" || a == "--opponent" || a == "--zoom" || a == "--rounds" || a == "--level";
     if (a == "--script") o.script = v;
     else if (a == "--assets") o.assets = v;
     else if (a == "--portraits") o.portraits = v, o.width = o.height = 512;
@@ -76,6 +77,11 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     } else if (a == "--rounds") {
       if (!toNumber(v, n) || n < 1 || n > 10) { error = "--rounds must be between 1 and 10."; return false; }
       o.rounds = int(n), o.versusBot = true;
+    } else if (a == "--level") {
+      constexpr const char* kNames[] = {"easy", "normal", "hard", "brutal"};
+      for (int i = 0; i < 4; ++i) if (!std::strcmp(v, kNames[i])) o.level = i;
+      if (o.level < 0) { error = "--level must be easy, normal, hard or brutal."; return false; }
+      o.versusBot = true;
     } else if (a == "--seed") {
       if (!toNumber(v, n)) { error = "--seed must be a whole number."; return false; }
       o.seed = uint32_t(n);
