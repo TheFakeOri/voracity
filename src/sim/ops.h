@@ -4,9 +4,10 @@
 // The rules of a step. Internal to vor_sim.
 namespace vor {
 struct World::Ops {
-  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false; };   // bite: of a lasting effect, which nobody staggers from
+  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false, exact = false; };   // bite: of a lasting effect, which nobody staggers from; exact: as much as it says, whoever deals and takes it
   World& w;
   std::vector<PendingHit> hits{};
+  int item = -1;                                 // whose effects are being done just now
   bool solid = false;                            // a wall has been finished in this step
 
   float random();                       // 0..1
@@ -51,6 +52,24 @@ struct World::Ops {
   void become(Fighter&, int def, float lasts);
   void summon(Fighter&, const Effect&);
   void dismiss(Fighter&, bool given = false);        // a creature leaves; given: up for something else
+  // Items
+  void trade(Fighter&, uint8_t order);
+  void openShop();
+  void closeShop();
+  void furnish(Fighter&);                           // a bot goes shopping
+  void items(Fighter&, const Input&, bool canAct);  // waits, health that comes back, keys
+  void trigger(Fighter&, When, int other = -1);
+  void release(Fighter&, int place, glm::vec2 aim, int other);     // the power of one of them
+  void perform(Fighter&, const Effect&, glm::vec2 aim);
+  int trick(const Fighter&, Trick) const;           // the place of an item with this trick, or -1
+  Fighter* mark(const Fighter&, glm::vec2 aim, float range);   // the opponent it can see that is closest to the aim
+  void tricks(Fighter&, const Input&);              // what goes on in every step
+  bool pull(Fighter&, int place, glm::vec2 aim);    // the key of a trick. False if there is nothing to do, and then it costs nothing
+  void again(const Fighter&, const Effect&);        // remembers an attack for later
+  void late();
+  void won(int team);
+  int saved(const Fighter&) const;                  // the place of an item that would keep it alive now, or -1
+  void press(const Fighter&, Input&);               // the keys of a bot
   // Things
   void place(Fighter&, const Effect&);
   Thing* put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from = -1);

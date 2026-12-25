@@ -4,23 +4,24 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 3;                       // raise it when messages change
+constexpr int kProtocol = 4;                       // raise it when messages change
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr float kResults = 5;                      // seconds the result stays on screen
-constexpr int kMostCommands = 128;
+constexpr int kMostCommands = 112;
 enum Say : uint8_t { Hello = 'H', No = 'N', SeatIs = 'S', Go = 'G', Commands = 'C', Ask = 'A', WorldIs = 'W', End = 'E', Bye = 'B' };
 
 uint64_t hash(uint64_t h, const void* p, size_t n) { for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const uint8_t*>(p)[i]) * 1099511628211ull; return h; }
 std::string cut(std::string s) { std::erase_if(s, [](char c) { return c < 32 || c > 126; }); if (s.size() > 24) s.resize(24); return s.empty() ? "Player" : s; }
 }
 
-std::string versionOf(const std::string& files, const ArenaDef& arena, const std::vector<CharacterDef>& defs) {
+std::string versionOf(const std::string& files, const ArenaDef& arena, const std::vector<CharacterDef>& defs, const ShopDef& shop) {
   uint64_t h = hash(1469598103934665603ull, files.data(), files.size());
   // Short fights between bots touch most of the rules, and all of the arithmetic.
   std::vector<int> play;
   for (size_t i = 0; i < defs.size(); ++i) if (!defs[i].hidden) play.push_back(int(i));
   for (size_t i = 0; i < play.size() && arena.spawns.size() > 1; ++i) {
-    World w(arena, defs, uint32_t(i + 1));
+    World w(arena, defs, uint32_t(i + 1), shop);
+    w.market(Market::Rounds);                    // both go shopping first
     w.addFighter(play[i], 0, Brain::Bot, arena.spawns[0]);
     w.addFighter(play[(i + 1) % play.size()], 1, Brain::Bot, arena.spawns[1]);
     for (int s = 0; s < 600; ++s) w.step({});
@@ -32,7 +33,7 @@ std::string versionOf(const std::string& files, const ArenaDef& arena, const std
   return text;
 }
 
-Session::Session(ArenaDef arena, std::vector<CharacterDef> defs, std::string version) : arena_(std::move(arena)), defs_(std::move(defs)), version_(std::move(version)) {}
+Session::Session(ArenaDef arena, std::vector<CharacterDef> defs, std::string version, ShopDef shop) : arena_(std::move(arena)), defs_(std::move(defs)), shop_(std::move(shop)), version_(std::move(version)) {}
 Session::~Session() { leave(); }
 
 void Session::reset(Stage stage, bool hosting, bool local) {
@@ -293,7 +294,8 @@ void Session::read(const Bytes& m) {
 }
 
 void Session::start(uint32_t seed, int hostCharacter, int guestCharacter) {
-  World w(arena_, defs_, seed);
+  World w(arena_, defs_, seed, shop_);
+  w.market(Market::Rounds);
   w.addFighter(hostCharacter, 0, Brain::Human, arena_.spawns[0]);
   w.addFighter(guestCharacter, 1, Brain::Human, arena_.spawns[1]);
   w.seat();
@@ -331,7 +333,7 @@ void Session::send() {
   w.u32(uint32_t(check.step)).u32(check.sum).u32(uint32_t(first)).u8(uint8_t(n));
   for (int i = first; i < first + n; ++i) {
     const Command c = match_->mine(i);
-    w.u8(uint8_t(c.moveX)).u8(uint8_t(c.moveY)).u16(uint16_t(c.aimX)).u16(uint16_t(c.aimY)).u8(c.hold).u8(c.more);
+    w.u8(uint8_t(c.moveX)).u8(uint8_t(c.moveY)).u16(uint16_t(c.aimX)).u16(uint16_t(c.aimY)).u8(c.hold).u8(c.more).u8(c.order);
   }
   channel_->quick(w.out);
   sentAt_ = now_;
@@ -348,7 +350,7 @@ void Session::readCommands(Reader& r) {
   for (Command& c : list) {
     c.moveX = int8_t(r.u8()), c.moveY = int8_t(r.u8());
     c.aimX = int16_t(r.u16()), c.aimY = int16_t(r.u16());
-    c.hold = r.u8(), c.more = r.u8();
+    c.hold = r.u8(), c.more = r.u8(), c.order = r.u8();
   }
   if (!r.done() || have > match_->sent()) return;
   theyHave_ = std::max(theyHave_, have);

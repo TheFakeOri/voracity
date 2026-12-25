@@ -367,7 +367,7 @@ Input World::Ops::think(const Fighter& self) {
     if (hop.window > 0) m.hopping = random() < h.hop;
     if (me.choices(Slot::Attack) > 1) m.arm = favourite(self, dist);
     m.dashIn = !ranged && random() < h.dashIn;
-    m.dashOut = random() < (ranged ? h.dashOut : self.health < me.health * .3f ? h.dashLow : 0.f);
+    m.dashOut = random() < (ranged ? h.dashOut : self.health < w.most(self) * .3f ? h.dashLow : 0.f);
     m.want = attack.reach * (ranged ? random(.5f, .75f) : random(.55f, .85f));
     if (!ranged && random() < .12f) m.want = attack.reach + 1.6f;  // step out of the brawl for a breath
   }
@@ -569,7 +569,7 @@ Input World::Ops::think(const Fighter& self) {
   } else if (m.skill && m.visible && last.exists() && !last.needsRage && specialOf(me, last).purpose == Purpose::Blow && !self.swapped && self.cooldown[Slot::Ult] <= 0 && self.castSlot < 0 && dist > 3.5f) {
     in.hold[Slot::Ult] = true;
   } else if (last.needsRage && self.enraged && self.cooldown[Slot::Ult] <= 0 && self.castSlot < 0 && inReach(finisher) &&
-             (foe->health < w.def(foe->def).health * .32f || (m.skill && self.rage < .3f))) {   // saved for the kill, or used before the rage is gone
+             (foe->health < w.most(*foe) * .32f || (m.skill && self.rage < .3f))) {   // saved for the kill, or used before the rage is gone
     in.hold[Slot::Ult] = true;
     aimWith(finisher);
   } else if (healSlot >= 0 && m.skill && self.cooldown[healSlot] <= 0 && self.castSlot < 0 && self.wound > me.health * .07f) {

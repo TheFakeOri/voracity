@@ -34,7 +34,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "pierce", "invulnerable", "hitOnPass", "fx", "spread", "moveSpread", "fuse", "blind", "burn", "burnDamage", "shots", "model",
                     "count", "fan", "bleed", "bleedTime", "apply", "execute", "toAim", "echo", "purge",
                     "angle", "splash", "heal", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
-                    "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded"});
+                    "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded", "cleanse"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
@@ -108,6 +108,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   if (n.has("cards")) e.cards = int(n.at("cards").number(0, 9));
   n.get("pack", e.pack);
   n.get("wounded", e.wounded, 0, 10);
+  n.get("cleanse", e.cleanse);
   if ((e.toAim || e.echo > 0) && e.kind != EffectKind::Dash) n.at(e.toAim ? "toAim" : "echo").fail("only works for a dash");
   if (e.echo > 0 && !e.hitOnPass) n.at("echo").fail("needs hitOnPass");
   const auto need = [&](const char* key, float v) { if (!(v > 0)) n.at(key).fail("must be above zero for this kind of effect"); };
@@ -502,8 +503,121 @@ void readArena(const Node& n, ArenaDef& a) {
     a.spawns.push_back(p);
   });
 }
+Stats readStats(const Node& n) {
+  n.object().known({"health", "regen", "speed", "damage", "resist", "leech", "rate", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend"});
+  Stats s;
+  n.get("health", s.health, -1000, 1000), n.get("regen", s.regen, 0, 1000);
+  byType(n, "damage", s.damage, -.9f, 10), byType(n, "resist", s.resist, -1, .8f), byType(n, "leech", s.leech, 0, 1);
+  for (const auto& [key, to] : {std::pair{"speed", &s.speed}, {"rate", &s.rate}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}})
+    n.get(key, *to, -.5f, 2);
+  return s;
+}
+
+TrickDef readTrick(const Node& n) {
+  n.object().known({"kind", "amount", "time", "most", "range", "stats", "other"});
+  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread"};
+  TrickDef t;
+  const std::string kind = n.at("kind").string();
+  for (size_t i = 1; i < std::size(names); ++i) if (kind == names[i]) t.kind = Trick(i);
+  if (t.kind == Trick::None) n.at("kind").fail("is \"" + kind + "\", which is no trick; see enum Trick in src/sim/sim.h");
+  n.get("amount", t.amount, 0, 10), n.get("time", t.time, .05f, 60), n.get("most", t.most, 0, 1000), n.get("range", t.range, 0, 100);
+  if (n.has("stats")) t.stats = readStats(n.at("stats"));
+  if (n.has("other")) t.other = readStats(n.at("other"));
+  const auto need = [&](std::initializer_list<const char*> keys) { for (const char* k : keys) n.at(k); };
+  switch (t.kind) {
+    case Trick::Count: need({"most", "amount"}); break;
+    case Trick::Ledger: need({"most", "stats"}); break;
+    case Trick::Late: need({"time", "amount"}); break;
+    case Trick::Ruin: need({"stats"}); break;
+    case Trick::Root: need({"time", "stats"}); break;
+    case Trick::Kettle: need({"amount", "most"}); break;
+    case Trick::Lantern: need({"time", "amount"}); break;
+    case Trick::Coat: need({"stats", "other"}); break;
+    case Trick::Coin: need({"amount"}); break;
+    case Trick::Moths: need({"most", "time", "range"}); break;
+    case Trick::Mirror: need({"range"}); break;
+    case Trick::Thread: need({"time", "amount", "most", "range"}); break;
+    case Trick::None: break;
+  }
+  return t;
+}
+
+PowerDef readPower(const Node& n, Trick trick) {
+  n.object().known({"when", "cooldown", "share", "effects", "strike", "stunned", "bot"});
+  PowerDef p;
+  const std::pair<const char*, When> kinds[] = {{"key", When::Key}, {"hit", When::Hit}, {"weapon_hit", When::Blow}, {"ability_hit", When::Spell}, {"hurt", When::Hurt}, {"low", When::Low},
+                                                {"fatal", When::Fatal}, {"cast", When::Cast}, {"dash", When::Dash}, {"round_start", When::Start}, {"own", When::Own}};
+  const std::string when = n.at("when").string();
+  for (const auto& [name, kind] : kinds) if (when == name) p.when = kind;
+  if (!p.exists()) n.at("when").fail("must be key, hit, weapon_hit, ability_hit, hurt, low, fatal, cast, dash or round_start");
+  if (p.when == When::Own && trick != Trick::Moths) n.at("when").fail("can only be \"own\" for the trick \"moths\"");
+  p.cooldown = n.at("cooldown").number(.5f, 600);
+  if (p.when == When::Low || p.when == When::Fatal) p.share = n.at("share").number(.01f, 1);
+  n.get("stunned", p.stunned);
+  each(n, "effects", [&](const Node& one) {
+    p.effects.push_back(readEffect(one, 60, DamageType::Magical));
+    const Effect& e = p.effects.back();
+    if (e.kind != EffectKind::Aid && e.kind != EffectKind::AreaBurst && e.kind != EffectKind::MeleeCone && e.kind != EffectKind::Projectile && e.kind != EffectKind::Lob && e.kind != EffectKind::Dash)
+      one.at("kind").fail("can't be used by an item; use aid, area_burst, melee_cone, projectile, lob or dash");
+    if (e.at > 0 || !e.what.empty()) one.at(e.at > 0 ? "at" : "what").fail("can't be used by an item");
+  });
+  if (n.has("strike")) {                         // what a blow carries, so it needs no kind
+    if (p.when != When::Hit && p.when != When::Blow && p.when != When::Spell && p.when != When::Hurt && trick != Trick::Mirror && trick != Trick::Thread) n.at("strike").fail("needs somebody to strike: \"when\" must be hit, weapon_hit, ability_hit or hurt");
+    Json blow = *n.at("strike").object().j;
+    blow["kind"] = "aid";
+    p.strike = readEffect({&blow, n.at("strike").path}, 60, DamageType::Magical), p.strikes = true;
+  }
+  if (p.effects.empty() && !p.strikes && p.when != When::Fatal && trick == Trick::None) n.fail("does nothing; it needs \"effects\" or a \"strike\"");
+  if (n.has("bot")) {
+    const Node b = n.at("bot").object();
+    b.known({"when", "range"});
+    const std::string hint = b.at("when").string();
+    if (hint != "near" && hint != "far" && hint != "hurt" && hint != "held") b.at("when").fail("must be near, far, hurt or held");
+    p.bot = hint == "near" ? PowerDef::Bot::Near : hint == "far" ? PowerDef::Bot::Far : hint == "hurt" ? PowerDef::Bot::Hurt : PowerDef::Bot::Held;
+    b.get("range", p.range, 0, 100);
+  } else if (p.when == When::Key) n.at("bot");   // nobody would ever see a bot use it
+  return p;
+}
+
+void readShop(const Node& n, ShopDef& s) {
+  n.known({"gold", "prices", "seconds", "lasting", "items"});
+  if (n.has("gold")) {
+    const Node g = n.at("gold").object();
+    g.known({"start", "round", "more", "most", "lost", "back"});
+    for (const auto& [key, to] : {std::pair{"start", &s.start}, {"round", &s.round}, {"more", &s.more}, {"most", &s.most}, {"lost", &s.lost}}) if (g.has(key)) *to = int(g.at(key).number(0, 20000));
+    g.get("back", s.back, 0, 1);
+  }
+  if (n.has("prices")) {
+    if (n.at("prices").array() != size_t(kTiers)) n.at("prices").fail("must hold a price for each of the four tiers");
+    for (size_t i = 0; i < size_t(kTiers); ++i) s.price[i] = int(n.at("prices").at(i).number(0, 20000));
+  }
+  n.get("seconds", s.seconds, 1, 600);
+  if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) s.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
+  each(n, "items", [&](const Node& one) {
+    one.object().known({"id", "name", "icon", "about", "tier", "group", "from", "stats", "power", "trick"});
+    ItemDef d;
+    d.id = one.at("id").string(), d.name = one.at("name").string();
+    if (s.find(d.id) >= 0) one.at("id").fail("is used twice");
+    d.icon = "ui/items/" + d.id + ".png";
+    one.get("icon", d.icon), one.get("about", d.about), one.get("from", d.from);
+    d.tier = int(one.at("tier").number(1, float(kTiers)));
+    const std::string group = one.at("group").string();
+    if (group != "weapon" && group != "body" && group != "abilities") one.at("group").fail("must be weapon, body or abilities");
+    d.group = group == "weapon" ? 0 : group == "body" ? 1 : 2;
+    if (one.has("stats")) d.stats = readStats(one.at("stats"));
+    if (one.has("trick")) d.trick = readTrick(one.at("trick"));
+    if (one.has("power")) d.power = readPower(one.at("power"), d.trick.kind);
+    const Trick t = d.trick.kind;
+    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
+    if (t == Trick::Moths && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
+    if (!one.has("stats") && !one.has("power") && !one.has("trick")) one.fail("needs \"stats\" or a \"power\"");
+    s.items.push_back(std::move(d));
+  });
+  if (s.items.size() > size_t(kMostItems)) n.at("items").fail("must not hold more than " + std::to_string(kMostItems) + " items");
+}
 }  // namespace
 
 bool loadCharacter(const std::string& path, CharacterDef& out, std::string& error) { return load(path, out, error, readCharacter); }
+bool loadShop(const std::string& path, ShopDef& out, std::string& error) { return load(path, out, error, readShop); }
 bool loadArena(const std::string& path, ArenaDef& out, std::string& error) { return load(path, out, error, readArena); }
 }  // namespace vor

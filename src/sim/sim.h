@@ -80,6 +80,7 @@ struct Effect {
   int cards = 0;                               // draws this many cards
   bool pack = false;                           // what it gives goes to all creatures of whoever does it as well
   float wounded = 0;                           // a fraction more damage to somebody who is bleeding from anything
+  bool cleanse = false;                        // takes everything bad off whoever does it
 };
 // Leaping again just as the feet touch the ground chains hops, each faster than the last.
 struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land; };  // window: seconds before and after landing; gain: speed added per hop
@@ -188,6 +189,61 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   float width() const { return girth > 0 ? girth : radius; }
   int choices(int slot) const { return slot < kInputSlots ? 1 + int(more[slot].size()) : 1; }
   const AbilityDef& ability(int slot, int pick) const { return pick <= 0 || slot >= kInputSlots || size_t(pick) > more[slot].size() ? abilities[slot] : more[slot][size_t(pick - 1)]; } };
+// ---- Items. Bought in the shop before a round, kept for the match. An item changes numbers (Stats) and may have one power: either the player
+// sets it off with a key (When::Key), or something that happens does. Every power has a cooldown.
+constexpr int kItems = 6, kItemKeys = 3, kTiers = 4, kItemGroups = 3;     // an owner can carry this many, and this many of them with a key
+struct Stats { float health = 0, regen = 0;    // health points, and points per second
+  // All others are fractions: .1 = a tenth more, or less of what is bad.
+  float speed = 0, damage[kDamageTypes]{}, resist[kDamageTypes]{}, leech[kDamageTypes]{};   // leech: of the damage dealt comes back as health
+  float rate = 0;                              // attacks and reloads faster
+  float cooldown = 0, dash = 0, items = 0;     // shorter waits: for skills and the ultimate, for the dash, for items
+  float effects = 0;                           // lasting effects it puts on anybody last longer
+  float abilities = 0;                         // what its abilities leave behind lasts longer: things, fire, creatures, forms, shields
+  float tough = 0;                             // lasting effects of opponents end sooner
+  float mend = 0;                              // heals for more
+};
+// Some items have a rule of their own, written in items.cpp. What TrickDef's numbers mean depends on it; Fighter::itemTally and the others next to it are what it remembers.
+enum class Trick : uint8_t { None,
+  Count,       // every `most`th attack deals `amount` more damage
+  Ledger,      // each round won adds its `stats` once more, up to `most` times; stays for the match
+  Late,        // attacks happen again `time` seconds later where they were made, with `amount` of the damage
+  Ruin,        // its `stats` count for the share of health that is missing
+  Root,        // its `stats` count after `time` seconds without moving
+  Kettle,      // keeps `amount` of the damage taken, up to `most`. The key lets it out, as the damage of its effects
+  Lantern,     // the key leaves a light; within `time` seconds it leads back there, and gives back `amount` of the health lost since
+  Coat,        // the key turns it: `stats` on one side, `other` on the other
+  Coin,        // an ability is ready again at once, with a chance of `amount`. Not the ultimate
+  Moths,       // up to `most` moths, one more every `time` seconds. They fly at opponents closer than `range`, each with its effects
+  Mirror,      // the key changes places with the opponent closest to the aim, within `range`
+  Thread };    // the key ties that opponent to its owner for `time` seconds: gets `amount` of the damage the owner takes, and is pulled back beyond `most` metres
+struct TrickDef { Trick kind = Trick::None; float amount = 0, time = 0, most = 0, range = 0; Stats stats, other; };
+// What sets a power off. Hit: any blow lands, Blow: one of the weapon, Spell: one of an ability or a creature. Hurt: takes a blow. Low: falls
+// below `share` of its health. Fatal: would have died, and stands with `share` of its health instead. Cast: uses a skill or the ultimate. Start: of a round.
+enum class When : uint8_t { Never, Key, Hit, Blow, Spell, Hurt, Low, Fatal, Cast, Dash, Start, Own };   // Own: the trick of the item does
+struct PowerDef { When when = When::Never; float cooldown = 10, share = 0;
+  std::vector<Effect> effects;                 // done by the owner, all at once
+  bool strikes = false; Effect strike;         // for whoever was hit, or who hit the owner; with a radius also for everybody around them
+  bool stunned = false;                        // the key works while its owner is stunned
+  // When a bot presses the key: an opponent is closer than `range`, farther away, the bot is badly hurt, or something holds it.
+  enum class Bot : uint8_t { Near, Far, Hurt, Held } bot = Bot::Near; float range = 5;
+  bool exists() const { return when != When::Never; } };
+struct ItemDef { std::string id, name, icon, about; int tier = 1, group = 0;    // group: 0 weapon, 1 body, 2 abilities
+  std::string from; int part = -1;             // made out of this item of a lower tier, which then counts towards the price
+  Stats stats; PowerDef power; TrickDef trick; };
+struct ShopDef { int price[kTiers]{500, 1250, 2500, 4500};
+  int start = 1000, round = 1500, more = 500, most = 3000, lost = 300;   // gold for the first round; for the second, so much more for each after it, and never more than that; for whoever lost the last one
+  float back = .6f, seconds = 40;              // what an old item sells for; how long the shop stays open
+  std::vector<ItemDef> items; std::vector<LastingDef> lasting;
+  int find(const std::string& id) const { for (size_t i = 0; i < items.size(); ++i) if (items[i].id == id) return int(i); return -1; } };
+bool loadShop(const std::string& path, ShopDef&, std::string& error);
+bool link(ShopDef&, const std::vector<CharacterDef>&, std::string& error);
+std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>&, const ShopDef&);   // those of the characters, then those of the items
+// Input::order: an item to buy, one to sell, or done with shopping. Counts when it changes, so it may be sent for several steps.
+constexpr uint8_t kSell = 240, kDone = 250, kNotDone = 251; constexpr int kMostItems = 200;
+inline uint8_t buying(int item) { return uint8_t(item + 1); }
+inline uint8_t selling(int place) { return uint8_t(kSell + place); }
+enum class Deal : uint8_t { Fine, Closed, Owned, Poor, Full, Keys };       // why something can't be bought: no gold, no room, no key left
+
 struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; bool shadow = true, thin = false; };  // thin: lets you see a fighter behind it
 // How a place is lit and what lies on its ground. Only for the eye.
 struct LookDef { glm::vec3 sunDir{.62f, -.80f, .30f}, sunColor{7.6f, 5.8f, 3.7f}, skyTint{.93f, .97f, 1.03f}, fogColor{.045f, .06f, .095f};
@@ -203,7 +259,7 @@ bool loadArena(const std::string& path, ArenaDef&, std::string& error);
 // Fills in Effect::index and its like once all characters are known. False if somebody asks for a thing or a character that isn't there.
 bool link(std::vector<CharacterDef>&, std::string& error);
 
-struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; bool grow = false, draft = false; };  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack; draft: held to choose among the new cards, taken when it is let go
+struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; bool grow = false, draft = false; bool use[kItemKeys]{}; uint8_t order = 0; };  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack; draft: held to choose among the new cards, taken when it is let go; use: keys of the items; order: see buying()
 enum class BotLevel : uint8_t { Easy, Normal, Hard, Brutal };  // how well a bot plays, see kHabits in bot.cpp
 enum class Brain : uint8_t { Human, Dummy, Bot, Creature }; // Dummy stands and respawns; Bot moves, dodges and fights; a Creature serves its owner and isn't there (Act::Dead) until it is called
 enum class Act : uint8_t { Idle, Run, Cast, Hit, Dead };
@@ -239,6 +295,9 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float growing = 0; int perch = 0, foothold = 0; uint8_t lift = 0;   // seconds until a shot can grow again; the thing it stands on, and the one a jump would lead to (ids, 0 = none); storeys above the ground
   bool offered() const { return offer[0] != kNoCard; }
   bool up() const { return lift > 0; }                     // blows, blasts and traps on the ground don't reach it
+  uint8_t items[kItems]{}; float itemWait[kItems]{}, itemFor[kItems]{};    // place in ShopDef::items + 1, 0 = nothing; seconds until its power is ready, and how long that takes in all
+  float itemTally[kItems]{}, itemTime[kItems]{}; glm::vec2 itemSpot[kItems]{}; int itemMate[kItems]{};   // for tricks: something counted, seconds left, a place, a fighter + 1
+  int worth[kItems]{}, gold = 0; bool done = false;        // what each sells for; done: has finished shopping
   float ground = 0, power = 0, quick = 0, mud = 0; bool cover = false; };  // from the things it stands on: faster, stronger, quicker cooldowns, slower, out of sight
 struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; float radius = .2f, travelled = 0; Effect effect;
   uint64_t hitMask = 0; int slot = -1; };  // fighters already hit, one bit per id
@@ -249,7 +308,7 @@ struct Echo { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{
   float along() const { return duration <= 0 ? 1.f : glm::clamp(time / duration, 0.f, 1.f); } glm::vec2 pos() const { return from + (to - from) * along(); } };
 struct Thing { int id = 0, owner = 0, team = 0, slot = -1; int16_t def = 0, kind = 0;     // kind: index in CharacterDef::things of character `def`
   glm::vec2 pos{0}; float angle = 0, health = 0, age = 0; int uses = 0; float since = 100;     // times it went off, seconds since the last time
-  int by = -1; int next = 0, loot = 0; float tick = 0; int from = -1; uint8_t gone = 0; int taker = -1; uint8_t rarity = 0; uint8_t level = 1; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of; rarity: of the weapon that lies there; level: storeys of a card that has grown
+  int by = -1; int next = 0, loot = 0; float tick = 0; int from = -1; uint8_t gone = 0; int taker = -1; uint8_t rarity = 0; uint8_t level = 1; float longer = 1; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of; rarity: of the weapon that lies there; level: storeys of a card that has grown; longer: factor on its life
 // A noise that somebody can hear who is blind or listens: a light in the dark at the place where it was made. Noises that no ear can catch
 // aren't kept, so the list is empty in most fights.
 struct Noise { int owner = 0; glm::vec2 pos{0}; float loud = 1, age = 0, life = 1; uint64_t ears = 0;   // ears: who hears it, one bit per fighter
@@ -294,13 +353,18 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Offered     fighter: new cards to choose from. Drafted: slot, pick = the one that was taken
 //  Grown       fighter, other = the thing that hangs there now, pos, amount = its storeys
 //  Perched     fighter, other = the thing it landed on, amount = storeys
+//  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
+//  ItemUsed    fighter, item, pos, dir, fx = its id, amount = seconds until it is ready again. ItemSprung: the same for one that went off by itself, other = who was struck
+// item: also with whatever an item's effects cause at once.
 // def and pick belong to CastStart, EffectFired and Reload: the character and the choice at that moment.
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched };
-struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; };
-enum class Phase : uint8_t { Countdown, Fighting, RoundOver };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung };
+struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; };
+enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
+enum class Market : uint8_t { Closed, Rounds, Open };               // Rounds: between the rounds, for gold. Open: at any time and for nothing
+struct Again { int owner = 0, item = 0; float left = 0; glm::vec2 pos{0}, aim{0}; Effect effect; };   // an attack that will happen once more, from where it was made
 class World {
 public:
   static constexpr float kStep = 1.f / 60.f;
@@ -308,7 +372,7 @@ public:
   static constexpr float kPullOut = .35f;                // seconds until a weapon just turned to can fire
   static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kBetween = 1.4f, kDummyRespawn = 2.f, kBuffer = .15f;
   static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
-  World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1);
+  World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1, ShopDef shop = {});
   int addFighter(int def, int team, Brain, glm::vec2 pos);
   void setLevel(int fighter, BotLevel level) { if (fighter >= 0 && size_t(fighter) < memory_.size()) memory_[size_t(fighter)].level = level; }   // of a bot, Normal unless told
   void seat();                                           // makes room for the creatures of the fighters; to be called after the last addFighter, or the first step does it
@@ -319,6 +383,7 @@ public:
   void playTo(int rounds, float limit = 0) { toWin_ = rounds, limit_ = limit; }
   void opening(float seconds) { phaseTime_ = -seconds; } // before the first countdown everybody stands still for that long
   void skipOpening() { if (phase_ == Phase::Countdown) phaseTime_ = std::max(phaseTime_, 0.f); }
+  void market(Market m) { market_ = fixed_->shop.items.empty() ? Market::Closed : m; }
   void restart();                                        // new round, keeps the score
   Input botInput(const Fighter&);                        // works for any brain, so a human seat can be put on autopilot
   const std::vector<Fighter>& fighters() const { return fighters_; }
@@ -331,10 +396,23 @@ public:
   bool hears(const Fighter& f, const Noise& n) const { return n.ears >> unsigned(f.id) & 1; }
   bool byEar(const Fighter& f) const { return f.act != Act::Dead && (f.hearing > 0 || def(f.def).blind); }   // sees noises as lights
   const LastingDef& lasting(int kind) const { return fixed_->lasting[size_t(kind)]; }
-  // A fraction more damage of this type dealt, and less taken: the character file and lasting effects. Items belong in here.
-  float bonus(const Fighter& f, DamageType type) const { return def(f.def).bonus[size_t(type)]; }
+  // Items
+  const ShopDef& shop() const { return fixed_->shop; }
+  Market market() const { return market_; }
+  bool trading() const { return market_ == Market::Open || phase_ == Phase::Shop; }
+  const ItemDef* item(const Fighter& f, int place) const { return place >= 0 && place < kItems && f.items[place] ? &shop().items[size_t(f.items[place] - 1)] : nullptr; }
+  int placeOf(const Fighter& f, int item) const { for (int i = 0; i < kItems; ++i) if (int(f.items[i]) == item + 1) return i; return -1; }
+  int keyed(const Fighter& f, int key) const { for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->power.when == When::Key && key-- == 0) return i; return -1; }   // the place that this key uses, or -1
+  int price(const Fighter& f, int item) const;               // less what its part is worth, if that is there
+  Deal deal(const Fighter& f, int item) const;
+  Stats stats(const Fighter& f) const;                       // of all items together. Creatures get the damage, resistance and effect durations of their owner's
+  float most(const Fighter& f) const { return std::max(1.f, def(f.def).health + (f.owner < 0 ? stats(f).health : 0.f)); }   // full health
+  float cooldown(const Fighter& f, int slot, int pick) const; // of an ability, with its items
+  float pace(const Fighter& f, int slot) const { return slot == Attack || slot == AltAttack ? 1 + stats(f).rate : 1.f; }    // of the clock of a cast
+  // A fraction more damage of this type dealt, and less taken: the character file, items and lasting effects.
+  float bonus(const Fighter& f, DamageType type) const { return def(f.def).bonus[size_t(type)] + stats(f).damage[size_t(type)]; }
   float resist(const Fighter& f, DamageType type) const {
-    float all = def(f.def).resist[size_t(type)];
+    float all = std::min(.8f, def(f.def).resist[size_t(type)] + stats(f).resist[size_t(type)]);
     for (const Status& s : f.lasting) all -= lasting(s.kind).weak[size_t(type)] * s.power * float(s.stacks);
     return all;
   }
@@ -381,23 +459,26 @@ public:
   std::vector<uint8_t> save() const;
   bool load(const std::vector<uint8_t>&);                     // from a world with the same fighters; false and unchanged if it makes no sense
 private:
-  struct Fixed { ArenaDef arena; std::vector<CharacterDef> defs; std::vector<LastingDef> lasting;
+  struct Fixed { ArenaDef arena; std::vector<CharacterDef> defs; ShopDef shop; std::vector<LastingDef> lasting;
     std::vector<uint8_t> grid; int gridW = 0, gridH = 0; float gridCell = .5f;     // walkable cells for bot paths
     std::vector<glm::vec2> open; };                                               // the middle of each cell that can be reached from the first spawn
   std::shared_ptr<const Fixed> fixed_;
   std::vector<Fighter> fighters_; std::vector<Projectile> projectiles_;
   std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_; std::vector<Thing> things_; std::vector<Noise> noises_;
+  std::vector<Again> late_;
   std::vector<Wall> built_; std::vector<int> builtBy_;       // follows from things_: their walls, and the id each belongs to
   bool seated_ = false;
   void rebuild();
   Ground ground() const;
   std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[2]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
+  Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app
     float buffer[SlotCount]{}; bool held[SlotCount]{}, spent[SlotCount]{};
     size_t nextEffect = 0; float dashLeft = 0; glm::vec2 dashVel{0}; Effect dash; uint64_t dashHits = 0; float castReach = 0; float flinch = 0;
     bool hopQueued = false; float grounded = 0;           // a well timed press waits for the landing; seconds since the last one
     int lastHitBy = -1;
+    uint8_t order = 0; bool used[kItemKeys]{};            // the last order; keys of items that did something and are still down
     float grow = 0; bool grew = false, drafted = false; int goal = 0; uint8_t leapt = 0; bool early = false;   // seconds a press is remembered, keys that are down; the card it jumps to; storeys it leapt from; the cast didn't wait
     bool stocked = false; float chest = 0;                // the chests of the round are out; seconds until the next one
     glm::vec2 dashFrom{0}; float sinceShot = 0, calm = 0, woundRate = 0;

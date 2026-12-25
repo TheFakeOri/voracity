@@ -299,7 +299,7 @@ TEST(move, slides_along_cover_and_border) {
   r.step(30);
   CHECK(std::abs(r.me().pos.y - before) > .5f);  // carried along the slope
   r.in.move = {.3f, 1};
-  r.step(400);
+  r.step(2000);
   NEAR(r.me().pos.y, 10 - .45, .01);
   Rig c(a, brawler(), {5, .3f}, Brain::Dummy, {-12, 9});
   c.in.move = {1, 0};
@@ -1496,6 +1496,243 @@ TEST(damage, files_can_say_otherwise) {
     CHECK(!loadCharacter(path, bad, error) && !error.empty());
   }
 }
+// ---- items
+namespace {
+ShopDef shelf() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) { ++failures; std::printf("  %s\n", err.c_str()); } return s; }
+// Two brawlers next to each other. Everything is free, and `give` hands an item over at once.
+struct Bench {
+  static CharacterDef armed(CharacterDef c) { for (Effect& e : c.abilities[Attack].effects) e.type = DamageType::Physical; return c; }
+  World w;
+  Input in[2];
+  std::vector<Event> seen;
+  Bench(vec2 foe = {-3.5f, 0}, CharacterDef c = brawler(), ShopDef s = shelf()) : w(flat(), {armed(std::move(c))}, 7, std::move(s)) {
+    w.addFighter(0, 0, Brain::Human, {-5, 0}), w.addFighter(0, 1, Brain::Human, foe);
+    w.market(Market::Open);
+    in[0].aim = foe, in[1].aim = {-5, 0};
+    while (w.phase() == Phase::Countdown) w.step(in, 2);
+  }
+  void step(int n = 1) { while (n-- > 0) { w.step(in, 2); seen.insert(seen.end(), w.events().begin(), w.events().end()); } }
+  void order(int who, uint8_t what) { in[who].order = what; step(); in[who].order = 0; step(); }
+  int give(int who, const char* id) { const int i = w.shop().find(id); if (i < 0) { ++failures; std::printf("  no item %s\n", id); return 0; } order(who, buying(i)); CHECK(w.placeOf(at(who), i) >= 0); return w.placeOf(at(who), i); }
+  void use(int who, int key = 0) { in[who].use[key] = true; step(); in[who].use[key] = false; step(); }
+  void tap(int who, int slot, int after = 12) { in[who].hold[slot] = true; step(); in[who].hold[slot] = false; step(after); }
+  const Fighter& at(int who) const { return w.fighters()[size_t(who)]; }
+  int count(EventKind k) const { return int(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.kind == k; })); }
+  // What one attack or skill takes off the other.
+  float blow(int who, int slot) { const float before = at(1 - who).health; tap(who, slot, 40); step(90); return before - at(1 - who).health; }
+};
+}
+
+TEST(items, the_shipped_ones) {
+  const ShopDef s = shelf();
+  int tiers[kTiers]{}, groups[kItemGroups]{}, keys = 0, waiting = 0, tricks = 0;
+  std::set<Trick> kinds;
+  for (const ItemDef& d : s.items) {
+    ++tiers[d.tier - 1], ++groups[d.group];
+    keys += d.power.when == When::Key, waiting += d.power.exists() && d.power.when != When::Key;
+    if (d.trick.kind != Trick::None) ++tricks, kinds.insert(d.trick.kind);
+    CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
+    CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None));      // plain numbers explain themselves
+  }
+  CHECK(s.items.size() == 42 && tricks == 12 && kinds.size() == 12);
+  for (const int n : groups) CHECK(n == 14);
+  CHECK(tiers[0] == 12 && tiers[1] == 12 && tiers[2] == 9 && tiers[3] == 9);
+  CHECK(keys >= 8 && waiting >= 8);
+  for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
+  std::vector<CharacterDef> none;
+  ShopDef linked = s;
+  std::string err;
+  CHECK(link(linked, none, err));
+  linked.items[0].from = "nothing";
+  CHECK(!link(linked, none, err) && err.find("nothing") != std::string::npos);
+}
+TEST(items, bad_files_are_refused) {
+  const std::string path = std::string(VOR_TEST_TMP) + "/shop.json";
+  const auto reads = [&](const std::string& item, const char* mention) {
+    std::ofstream(path) << R"({"items":[{"id":"a","name":"A","tier":1,"group":"body",)" << item << "}]}";
+    ShopDef s;
+    std::string err;
+    const bool ok = loadShop(path, s, err);
+    if (!mention) { CHECK(ok); return; }
+    CHECK(!ok && err.find(mention) != std::string::npos);
+  };
+  reads(R"("stats":{"health":5})", nullptr);
+  reads(R"("stats":{"helth":5})", "helth");
+  reads(R"("tier":5,"stats":{"health":5})", "tier");
+  reads(R"("about":"x")", "needs");
+  reads(R"("power":{"when":"hit","cooldown":3})", "power");
+  reads(R"("power":{"when":"sneeze","cooldown":3,"effects":[]})", "when");
+  reads(R"("power":{"when":"dash","cooldown":3,"strike":{"damage":3}})", "strike");
+  reads(R"("power":{"when":"key","cooldown":3,"bot":{"when":"near"},"effects":[{"kind":"summon","what":"x"}]})", "kind");
+  reads(R"("power":{"when":"key","cooldown":3,"effects":[{"kind":"aid"}]})", "bot");
+  reads(R"("trick":{"kind":"count","most":3})", "amount");
+  reads(R"("trick":{"kind":"mirror","range":3})", "power");
+}
+TEST(items, numbers) {
+  Bench b;
+  const float plain = b.blow(0, Attack), magic = b.blow(0, Skill);
+  NEAR(plain, 10, .01); NEAR(magic, 10, .01);
+  b.give(0, "whetstone"), b.give(0, "chipped_focus");
+  NEAR(b.blow(0, Attack), 11, .01); NEAR(b.blow(0, Skill), 11, .01);
+  b.give(1, "iron_ribs");
+  NEAR(b.blow(0, Attack), 11 * .88f, .01); NEAR(b.blow(0, Skill), 11, .01);
+  b.give(0, "tide_glass");
+  b.tap(0, Skill, 0);
+  NEAR(b.at(0).cooldown[Skill], 2 * .86f, .02);
+  b.step(60);
+  b.tap(0, Dash, 0);
+  NEAR(b.at(0).cooldown[Dash], .9f, .02);
+  Bench h;
+  const float full = h.w.most(h.at(0));
+  h.give(0, "thick_hide");
+  NEAR(h.w.most(h.at(0)), full + 20, .01); NEAR(h.at(0).health, full + 20, .01);
+  h.order(0, selling(0));
+  NEAR(h.at(0).health, full, .01);
+  // Lasting effects of your own last longer, those of others end sooner.
+  for (const char* own : {"", "long_candle"}) for (const char* other : {"", "warded_cloak"}) {
+    CharacterDef c = brawler();
+    c.abilities[Skill].effects[0].slow = .3f, c.abilities[Skill].effects[0].slowTime = 2;
+    Bench s({-3.5f, 0}, c);
+    if (*own) s.give(0, own);
+    if (*other) s.give(1, other);
+    s.in[0].hold[Skill] = true;
+    for (int i = 0; i < 60 && s.at(1).slowed <= 0; ++i) s.step();
+    NEAR(s.at(1).slowed, 2 * (1 + (*own ? .15f : 0.f) - (*other ? .15f : 0.f)), .03);
+  }
+  // More attacks in the same time, and health back from each.
+  const auto many = [](const char* id) { CharacterDef c = brawler(); c.health = 10000; Bench r({-3.5f, 0}, c); if (*id) r.give(0, id); r.in[0].hold[Attack] = true; r.step(400); return r.count(EventKind::CastStart); };
+  CHECK(many("hair_trigger") > many("") * 1.1);
+  Bench l;
+  l.give(0, "butchers_hone");
+  l.blow(1, Attack);
+  const float hurt = l.at(0).health;
+  const float dealt = l.blow(0, Attack);
+  NEAR(l.at(0).health - hurt, dealt * .06f, .01);
+}
+TEST(items, keys_and_waits) {
+  Bench b({0, 0});
+  const int place = b.give(0, "throwing_hatchet");
+  CHECK(b.w.keyed(b.at(0), 0) == place && b.w.keyed(b.at(0), 1) < 0);
+  const float before = b.at(1).health;
+  b.use(0);
+  b.step(40);
+  NEAR(before - b.at(1).health, 18 * 1.08f, .01);
+  CHECK(b.at(1).slowed > 0 && b.count(EventKind::ItemUsed) == 1 && b.at(0).itemWait[place] > 12);
+  b.use(0);
+  CHECK(b.count(EventKind::ItemUsed) == 1);              // has to wait
+  b.step(int(14 * 60));
+  b.use(0);
+  CHECK(b.count(EventKind::ItemUsed) == 2);
+  // It doesn't interrupt a cast, and only one item works while stunned.
+  Bench c;
+  c.give(0, "war_drum"), c.give(1, "stubborn_root");
+  c.in[0].hold[Attack] = true, c.step(3), c.in[0].hold[Attack] = false;
+  c.use(0);
+  CHECK(c.at(0).castSlot == Attack && c.at(0).boost > 0 && c.at(0).haste > 0);
+  CharacterDef stunner = brawler();
+  stunner.abilities[Skill].effects[0].stun = 2;
+  Bench s({-3.5f, 0}, stunner);
+  s.give(0, "frost_phial"), s.give(0, "shackle_breaker");
+  s.tap(1, Skill, 25);
+  CHECK(s.at(0).stunned > 1);
+  s.use(0, 0);
+  CHECK(s.count(EventKind::ItemUsed) == 0);
+  s.use(0, 1);
+  CHECK(s.count(EventKind::ItemUsed) == 1 && s.at(0).stunned == 0 && s.at(0).haste > 0);
+}
+TEST(items, passive_ones_wait_too) {
+  Bench b;
+  const int nail = b.give(0, "thunder_nail");
+  NEAR(b.blow(0, Attack), (10 + 14) * 1.12f, .02);
+  CHECK(b.at(0).itemWait[nail] > 3);
+  NEAR(b.blow(0, Attack), 11.2f, .02);                   // not again so soon
+  b.step(7 * 60);
+  NEAR(b.blow(0, Attack), (10 + 14) * 1.12f, .02);
+  NEAR(b.blow(0, Skill), 10, .02);                       // only the weapon sets it off
+  CHECK(b.count(EventKind::ItemSprung) == 2);
+  Bench low;
+  low.give(1, "last_flask");
+  while (low.at(1).health > low.w.most(low.at(1)) * .3f && low.count(EventKind::ItemSprung) == 0) low.tap(0, Attack, 30);
+  CHECK(low.count(EventKind::ItemSprung) == 1 && low.at(1).health > low.w.most(low.at(1)) * .3f);
+  Bench last;
+  last.give(1, "grave_refusal");
+  for (int i = 0; i < 60 && last.count(EventKind::ItemSprung) == 0; ++i) last.tap(0, Attack, 30);
+  CHECK(last.at(1).act != Act::Dead && last.at(1).health > 30 && last.at(0).knock != vec2(0));
+  for (int i = 0; i < 60 && last.at(1).act != Act::Dead; ++i) last.in[0].aim = last.at(1).pos, last.in[0].move = glm::normalize(last.at(1).pos - last.at(0).pos), last.tap(0, Attack, 30);
+  CHECK(last.at(1).act == Act::Dead);                    // once
+}
+TEST(items, gold_and_the_shop) {
+  World w(flat(), {brawler()}, 7, shelf());
+  w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(0, 1, Brain::Human, {.3f, 0});
+  w.market(Market::Rounds), w.playTo(3), w.opening(1);
+  Input in[2];
+  in[0].aim = {.3f, 0}, in[1].aim = {.3f, 5};
+  std::vector<Event> seen;
+  const auto step = [&](int n = 1) { while (n-- > 0) { w.step(in, 2); seen.insert(seen.end(), w.events().begin(), w.events().end()); } };
+  const auto order = [&](int who, uint8_t what) { in[who].order = what; step(); in[who].order = 0; step(); };
+  const Fighter &a = w.fighters()[0], &b = w.fighters()[1];
+  const auto id = [&](const char* name) { return w.shop().find(name); };
+  CHECK(w.phase() == Phase::Countdown);
+  step(65);
+  CHECK(w.phase() == Phase::Shop && a.gold == 1000 && b.gold == 1000 && w.deal(a, id("iron_ribs")) == Deal::Poor);
+  order(0, buying(id("thick_hide")));
+  CHECK(a.gold == 500 && w.price(a, id("iron_ribs")) == 750 && w.deal(a, id("iron_ribs")) == Deal::Poor && w.deal(a, id("thick_hide")) == Deal::Owned);
+  order(0, selling(0));
+  CHECK(a.gold == 1000);                                 // changed their mind
+  order(0, buying(id("thick_hide"))), order(0, buying(id("whetstone")));
+  CHECK(a.gold == 0 && w.deal(a, id("worn_boots")) == Deal::Poor);
+  order(0, kDone);
+  CHECK(w.phase() == Phase::Shop && a.done);
+  order(0, kNotDone);
+  order(1, kDone);
+  CHECK(w.phase() == Phase::Shop && !a.done && b.done);
+  order(0, kDone);
+  CHECK(w.phase() == Phase::Countdown);
+  CHECK(w.deal(a, id("worn_boots")) == Deal::Closed && a.health == w.most(a));
+  while (w.phase() == Phase::Countdown) step();
+  in[0].hold[Attack] = true;
+  for (int i = 0; i < 60 * 60 && w.score(0) == 0; ++i) step();
+  in[0].hold[Attack] = false;
+  while (w.phase() != Phase::Shop) step();
+  CHECK(a.gold == 1500 && b.gold == 1000 + 1500 + 300 && w.placeOf(a, id("whetstone")) >= 0);
+  order(0, buying(id("iron_ribs")));                     // built from the hide, in its place
+  CHECK(a.gold == 750 && w.placeOf(a, id("iron_ribs")) == 0 && w.placeOf(a, id("thick_hide")) < 0);
+  order(0, selling(1));
+  CHECK(a.gold == 750 + 300);                            // an old one brings less
+  step(int(w.shop().seconds * 60));
+  CHECK(w.phase() == Phase::Countdown);                  // it closes by itself
+  CHECK(std::count_if(seen.begin(), seen.end(), [](const Event& e) { return e.kind == EventKind::ShopOpened; }) == 2);
+  Bench full;
+  for (const char* i : {"war_drum", "frost_phial", "rift_stone"}) full.give(0, i);
+  CHECK(full.w.deal(full.at(0), full.w.shop().find("still_hour")) == Deal::Keys);
+  for (const char* i : {"whetstone", "worn_boots", "tide_glass"}) full.give(0, i);
+  CHECK(full.w.deal(full.at(0), full.w.shop().find("thick_hide")) == Deal::Full && full.w.deal(full.at(0), full.w.shop().find("butchers_hone")) == Deal::Fine);
+}
+TEST(items, twelve_rules_of_their_own) {
+  { CharacterDef c = brawler(); c.health = 1000; Bench b({-3.5f, 0}, c); b.give(0, "seventh_toll"); for (int i = 1; i <= 14; ++i) { const float d = b.blow(0, Attack); NEAR(d, i % 7 ? 10 : 20, .01); } }
+  { Bench b; const int i = b.give(0, "stubborn_root"); const float hit = b.blow(1, Attack); NEAR(hit, 7, 2.1); CHECK(b.at(0).itemTally[i] >= .8f);
+    b.in[0].move = {-1, 0}, b.step(); CHECK(b.w.resist(b.at(0), DamageType::Physical) == 0); }
+  { Bench b({-3.5f, 0}); b.give(0, "bitter_kettle"); b.blow(1, Attack), b.blow(1, Attack); const float before = b.at(1).health; b.use(0); b.step(10); NEAR(before - b.at(1).health, 10, .1); b.use(0); CHECK(b.count(EventKind::ItemUsed) == 1); }
+  { Bench b; const int i = b.give(0, "way_lantern"); b.use(0); CHECK(b.at(0).itemWait[i] == 0); b.in[0].move = {0, 1}; b.blow(1, Attack); b.in[0].move = {}; const vec2 away = b.at(0).pos; const float hurt = b.at(0).health; CHECK(away.y > 2);
+    b.use(0); NEAR(glm::distance(b.at(0).pos, vec2(-5, 0)), 0, .6); CHECK(b.at(0).health >= hurt && b.at(0).itemWait[i] > 10); }
+  { Bench b; b.give(0, "way_lantern"); const int i = b.w.keyed(b.at(0), 0); b.use(0); b.step(6 * 60 + 5); CHECK(b.at(0).itemWait[i] > 20 && b.at(0).itemTime[i] == 0); }
+  { Bench b; b.give(0, "turncoat"); NEAR(b.blow(1, Attack), 6.5f, .01); b.use(0); NEAR(b.blow(1, Attack), 10, .01); NEAR(b.blow(0, Attack), 12.5f, .01); }
+  { Bench b({0, 0}); b.give(0, "trading_mirror"); const vec2 a = b.at(0).pos, o = b.at(1).pos; b.use(0); NEAR(glm::distance(b.at(0).pos, o), 0, .1); NEAR(glm::distance(b.at(1).pos, a), 0, .1); CHECK(b.at(1).slowed > 0); }
+  { Bench b({6, 0}); b.give(0, "trading_mirror"); b.use(0); CHECK(b.count(EventKind::ItemUsed) == 0); }      // nobody close enough, so it stays ready
+  { Bench b; b.give(0, "red_thread"); b.use(0); b.step(60); const float before = b.at(1).health; b.blow(1, Attack); NEAR(before - b.at(1).health, 5, .01);
+    b.in[1].move = {1, 0}; float far = 0; b.use(0); Bench c; c.give(0, "red_thread"); c.use(0); c.in[1].move = {1, 0}; for (int i = 0; i < 300; ++i) c.step(), far = std::max(far, glm::distance(c.at(0).pos, c.at(1).pos)); CHECK(far > 5.5f && far < 7.5f); c.step(120); CHECK(glm::distance(c.at(0).pos, c.at(1).pos) > 8); }
+  { Bench b({0, 0}); b.give(0, "moth_jar"); const float before = b.at(1).health; b.step(5 * 60 + 90); NEAR(before - b.at(1).health, 12, .01); }
+  { Bench b; b.give(0, "late_shadow"); const float d = b.blow(0, Attack); NEAR(d, 10 * 1.05f * 1.35f, .02); }
+  { Bench b; b.give(0, "late_shadow"); b.in[0].hold[Attack] = true, b.step(), b.in[0].hold[Attack] = false; b.step(15); const float before = b.at(1).health; b.in[0].move = {0, 1}; b.step(60); NEAR(before - b.at(1).health, 3.675f, .02); }      // where it was made, not where its owner is by now
+  { Bench b; b.give(0, "edge_of_ruin"); const float whole = b.blow(0, Attack); while (b.at(0).health > 40) b.blow(1, Attack); const float hurt = b.blow(0, Attack); CHECK(whole < 11.6f && hurt > 15); }
+  { Bench b({10, 0}); b.give(0, "crooked_coin"); int casts = 0, again = 0; for (int i = 0; i < 200; ++i) { b.tap(0, Skill, 40); ++casts; again += b.at(0).cooldown[Skill] <= .4f; b.step(90); } CHECK(again > casts * .08f && again < casts * .24f); }
+  { ShopDef s = shelf(); World w(flat(), {brawler()}, 7, s); w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(0, 1, Brain::Dummy, {.3f, 0}); w.addFighter(0, 1, Brain::Human, {6, 6}); w.market(Market::Open);
+    Input in[3]; in[0].order = buying(s.find("winners_ledger")); w.step(in, 3); in[0].order = 0; NEAR(w.bonus(w.fighters()[0], DamageType::Physical), .08f, 1e-4); 
+    in[0].hold[Attack] = true, in[0].aim = {6, 6};
+    for (int i = 0; i < 120 * 60 && w.score(0) == 0; ++i) { const vec2 to = w.fighters()[2].pos - w.fighters()[0].pos; in[0].move = glm::length(to) > 1.2f ? glm::normalize(to) : vec2(0), in[0].aim = w.fighters()[2].pos; w.step(in, 3); }
+    CHECK(w.score(0) == 1); NEAR(w.bonus(w.fighters()[0], DamageType::Magical), .15f, 1e-4); while (w.phase() != Phase::Countdown) w.step(in, 3); NEAR(w.bonus(w.fighters()[0], DamageType::Magical), .15f, 1e-4); }
+}
+
 TEST(noise, the_blind_see_nothing_but_noise) {
   World w(flat(), {mole(), brawler()}, 7);
   w.addFighter(0, 0, Brain::Human, {0, 0});

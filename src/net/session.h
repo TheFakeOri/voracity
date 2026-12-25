@@ -10,7 +10,7 @@
 // and the host's world counts should the two ever differ. The other joins through Steam or, on the local network, by address.
 namespace vor::net {
 // Equal for two games whose fights run the same: same files, same rules, same arithmetic.
-std::string versionOf(const std::string& files, const ArenaDef&, const std::vector<CharacterDef>&);
+std::string versionOf(const std::string& files, const ArenaDef&, const std::vector<CharacterDef>&, const ShopDef& = {});
 
 class Session {
 public:
@@ -19,7 +19,7 @@ public:
   struct Seat { std::string name; int character = 0; bool here = false, ready = false; };
   struct Invitation { uint64_t lobby = 0; std::string from; double until = 0; };
 
-  Session(ArenaDef, std::vector<CharacterDef>, std::string version);
+  Session(ArenaDef, std::vector<CharacterDef>, std::string version, ShopDef = {});
   ~Session();
 
   void hostSteam(steam::Reach);
@@ -72,6 +72,7 @@ private:
 
   ArenaDef arena_;
   std::vector<CharacterDef> defs_;
+  ShopDef shop_;
   bool playable(int c) const { return c >= 0 && size_t(c) < defs_.size() && !defs_[size_t(c)].hidden; }
   std::string version_, status_;
   Stage stage_ = Stage::Off;

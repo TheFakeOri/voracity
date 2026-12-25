@@ -28,13 +28,16 @@ std::vector<CharacterDef> shipped() {
   if (!link(c, err)) ++failures;
   return c;
 }
+ShopDef goods() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
 constexpr int kFighters = 7;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
 ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
 World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0) {
   static const ArenaDef arena = load(VOR_ASSETS "/arena/ruins.json");
   static const std::vector<CharacterDef> defs = shipped();
-  World w(arena, defs, seed);
+  static const ShopDef shop = goods();
+  World w(arena, defs, seed, shop);
+  w.market(rounds > 0 ? Market::Rounds : Market::Open);
   w.addFighter(a, 0, brain, arena.spawns[0]);
   w.addFighter(b, 1, brain, arena.spawns[1]);
   w.seat();
@@ -51,6 +54,8 @@ Input wild(const World& w, int me, std::mt19937& rng) {
   in.aim = o.pos;
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = int(rng() % 100) < (s == Attack ? 70 : d < 6 ? 6 : 2);
   if (w.def(f.def).choices(Attack) > 1 || w.def(f.def).choices(Skill2) > 1) in.turn = rng() % 100 < 2 ? 1 : rng() % 100 < 2 ? -1 : 0;
+  for (bool& key : in.use) key = rng() % 100 < 8;
+  if (w.trading() && rng() % 100 < 12) in.order = rng() % 6 ? buying(int(rng() % w.shop().items.size())) : rng() % 3 ? selling(int(rng() % kItems)) : kDone;
   return in;
 }
 std::string words(const Event& e) {
@@ -285,7 +290,7 @@ struct Pair {
   Session host, guest;
   double now = 0;
   std::mt19937 minds[2]{std::mt19937(1), std::mt19937(2)};
-  Pair() : host(place(), shipped(), "same"), guest(place(), shipped(), "same") {}
+  Pair() : host(place(), shipped(), "same", goods()), guest(place(), shipped(), "same", goods()) {}
   void run(double seconds, bool play = false) {
     for (const double end = now + seconds; now < end;) {
       now += 1 / 60.;
@@ -340,7 +345,7 @@ TEST(session, lobby_match_and_back) {
   p.guest.joinLocal("127.0.0.1:28111");
   p.run(.5);
   CHECK(p.guest.stage() == Stage::Lobby && p.host.them().here);
-  Session third(place(), shipped(), "same");
+  Session third(place(), shipped(), "same", goods());
   third.update(p.now);
   third.joinLocal("127.0.0.1:28111");
   for (int i = 0; i < 30; ++i) third.update(p.now), p.run(.02);

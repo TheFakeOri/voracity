@@ -188,9 +188,9 @@ void World::Ops::aid(Fighter& f, const Effect& e, int def, int rarity) {
   if (f.act == Act::Dead || f.health <= 0) return;
   const bool own = def < 0 || def == f.def;
   if (e.kind == EffectKind::Aid && e.index >= 0 && own) return find(f, e, rarity);
-  const CharacterDef& d = w.def(f.def);
   const auto tell = [&](const char* what, float amount) { Event& ev = emit(EventKind::Aided, f, dirOf(f.facing)); ev.fx = what, ev.amount = amount; };
-  if (e.heal > 0) if (const float given = std::min(e.heal, d.health - f.health); given > .5f) f.health += given, tell("heal", given);
+  if (e.cleanse) std::erase_if(f.lasting, [&](const Status& s) { return !w.lasting(s.kind).good; }), sum(f);
+  if (e.heal > 0) if (const float given = std::min(e.heal * (1 + w.stats(f).mend), w.most(f) - f.health); given > .5f) f.health += given, tell("heal", given);
   if (e.shield > 0) f.shield = std::max(f.shield, e.shield), f.shielded = e.shieldTime, tell("shield", e.shield);
   if (e.haste > 0) inflict(f, Haste, 1, e.hasteTime, e.haste, f.id, f.castSlot), tell("haste", e.haste);
   if (e.boost > 0) inflict(f, Boost, 1, e.boostTime, e.boost, f.id, f.castSlot), tell("boost", e.boost);
@@ -246,17 +246,17 @@ void World::Ops::become(Fighter& f, int index, float lasts) {
   if (index < 0 || size_t(index) >= w.fixed_->defs.size() || f.act == Act::Dead) return;
   Memory& m = w.memory_[size_t(f.id)];
   endDash(f);
-  const float share = f.health / w.def(f.def).health;
+  const float share = f.health / w.most(f);
   std::swap(f.cooldown, f.rest);
   f.def = index;
   const CharacterDef& d = w.def(index);
-  f.health = share * d.health;
+  f.health = share * w.most(f);
   f.form = lasts;
   f.hearing = 0;
   f.castSlot = -1, f.castTime = 0, f.hops = 0;
   std::fill(std::begin(f.pick), std::end(f.pick), uint8_t(0));
   equip(f);
-  if (index == f.self) f.cooldown[Slot::Ult] = d.abilities[Slot::Ult].cooldown;   // the way there only recharges from the way back
+  if (index == f.self) f.cooldown[Slot::Ult] = w.cooldown(f, Slot::Ult, 0);   // the way there only recharges from the way back
   for (int s = 0; s < kInputSlots; ++s) m.spent[s] = m.held[s], m.buffer[s] = 0;   // a key that is still down means the move of the old form
   if (overlaps(w.ground(), f.pos, d.width() - .02f, true)) f.pos = freeSpot(w.ground(), f.pos, d.width());
   emit(EventKind::Became, f, dirOf(f.facing)).amount = float(index);
@@ -275,7 +275,7 @@ void World::Ops::summon(Fighter& f, const Effect& e) {
   c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = e.index, c.home = f.home;
   c.pos = c.castPoint = d.summon.flies ? glm::clamp(at, -w.arena().half + d.radius, w.arena().half - d.radius) : freeSpot(w.ground(), at, d.width());
   c.castDir = f.castDir, c.facing = angleOf(f.castDir);
-  c.health = d.health, c.life = d.summon.life, c.entering = c.invulnerable = d.summon.enter;
+  c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter;
   *seat = c;
   Memory& m = w.memory_[size_t(c.id)];
   m = Memory{};
@@ -343,6 +343,7 @@ Thing* World::Ops::put(const Fighter& owner, int kind, glm::vec2 pos, float angl
   Thing t;
   t.id = w.newId(owner.id), t.owner = owner.id, t.team = owner.team, t.slot = slot, t.def = int16_t(owner.def), t.kind = int16_t(kind);
   t.pos = pos, t.angle = angle, t.health = k.health, t.from = from;
+  if (slot >= 0 && k.loot.empty()) t.longer = 1 + w.stats(owner).abilities;
   w.things_.push_back(t);
   Event& ev = emit(EventKind::Placed, owner, dirOf(angle), slot);
   ev.other = t.id, ev.pos = pos, ev.fx = k.id;
@@ -401,7 +402,7 @@ bool World::Ops::useful(const Thing& t, const Fighter& f) const {
       if (slot == Slot::Attack ? have < std::max(int(Common), int(t.rarity)) : have < w.def(f.def).ability(slot, pick).found) return true;
       continue;
     }
-    if (e.heal > 0 && f.health < w.def(f.def).health - 1) return true;
+    if (e.heal > 0 && f.health < w.most(f) - 1) return true;
     if (e.shield > 0) return true;
     if (e.supply > 0 && f.def == t.def && (e.material > f.material || (e.material == f.material && f.supply < e.supply))) return true;
   }
@@ -572,7 +573,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
     }
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;
-  if (done || (t.age >= k.life && t.since > rest)) t.gone = 1;
+  if (done || (t.age >= k.life * t.longer && t.since > rest)) t.gone = 1;
 }
 
 void World::Ops::things() {
