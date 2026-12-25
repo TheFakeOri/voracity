@@ -247,7 +247,7 @@ void OnlineMenu::draw(FrameScene& s, glm::vec2 screen) const {
     const bool on = b.enabled && focus_.on == idOf(b), ready = b.what == Do::Ready && session_.me().ready;
     if (b.text == "<" || b.text == ">") {
       if (on) ui.soft(b.box, with(kBrass, .25f), 10, 4);
-      ui.sign(b.text == "<" ? Sign::Left : Sign::Right, b.box.mid(), 11, on ? kFlame : kDim);
+      ui.sign(b.text == "<" ? Sign::Left : Sign::Right, b.box.mid(), 11, on ? kGlow : kDim);
       continue;
     }
     button(ui, b.box, b.text, on, b.enabled, focus_.lit, b.note);

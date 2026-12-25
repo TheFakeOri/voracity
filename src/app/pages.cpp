@@ -57,21 +57,21 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
     const bool on = focus_.on == i;
     const float glow = on ? ease(focus_.lit) : 0, y = b.mid().y;
     if (on) ui.shade(b, with(kBrass, .20f * glow), with(kBrass, .02f), {1, 0});
-    if (on) ui.rect({b.pos, {2, b.size.y}}, with(kFlame, glow));
+    if (on) ui.rect({b.pos, {2, b.size.y}}, with(kGlow, glow));
     ui.rect({{b.pos.x, b.bottom() + 3}, {b.size.x, 1}}, with(kBone, .08f));
-    ui.text({b.pos.x + 18, y - 9}, kRows[i].first, {23, on ? kFlame : kBone, kNarrow, .04f, 0, 0});
+    ui.text({b.pos.x + 18, y - 9}, kRows[i].first, {23, on ? kGlow : kBone, kNarrow, .04f, 0, 0});
     ui.text({b.pos.x + 18, y + 13}, kRows[i].second, {13, kFaint, kPlain, 0, 0, 0});
     if (i == RowVolume) {
       const float w = c.size.x - 62;
       ui.rect({{c.pos.x, y - 2}, {w, 4}}, with(kBone, .14f), 2);
-      ui.shade({{c.pos.x, y - 2}, {w * float(volume) / 100, 4}}, kBrass, kFlame, {1, 0}, 2);
-      ui.sign(Sign::Fang, {c.pos.x + w * float(volume) / 100, y - 5}, 9, on ? kFlame : kBone);
+      ui.shade({{c.pos.x, y - 2}, {w * float(volume) / 100, 4}}, kBrass, kGlow, {1, 0}, 2);
+      ui.sign(Sign::Fang, {c.pos.x + w * float(volume) / 100, y - 5}, 9, on ? kGlow : kBone);
       ui.text({c.right(), y}, volume ? std::to_string(volume) : "Off", {22, kBone, kNarrow, .02f, 2, 0});
       continue;
     }
     const std::string word = i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : set.frames) ? "On" : "Off";
-    ui.sign(Sign::Left, {c.right() - 116, y}, 7, on ? kFlame : kFaint);
-    ui.sign(Sign::Right, {c.right() - 4, y}, 7, on ? kFlame : kFaint);
+    ui.sign(Sign::Left, {c.right() - 116, y}, 7, on ? kGlow : kFaint);
+    ui.sign(Sign::Right, {c.right() - 4, y}, 7, on ? kGlow : kFaint);
     ui.text({c.right() - 60, y}, word, {22, word == "Off" ? kDim : kBone, kNarrow, .04f, 1, 0});
   }
   button(ui, rowBox(at, RowBack), "Back", focus_.on == RowBack, true, focus_.lit);
@@ -95,12 +95,12 @@ void MoveList::draw(Ui& ui, const RosterEntry& r, const std::vector<Box>& boxes,
     const bool lits = int(i) == on, ult = m.slot == Ult;
     const float glow = lits ? ease(lit) : 0;
     if (dark) ui.rect(b, {.022f, .023f, .029f, .66f}, 2);
-    if (lits) ui.shade(b, with(kBrass, .24f * glow), with(kBrass, .03f * glow), {1, 0}, 2), ui.rect({b.pos, {2, b.size.y}}, with(kFlame, glow));
+    if (lits) ui.shade(b, with(kBrass, .24f * glow), with(kBrass, .03f * glow), {1, 0}, 2), ui.rect({b.pos, {2, b.size.y}}, with(kGlow, glow));
     const Box icon{b.pos + glm::vec2(9, 8), {50, 50}};
     ui.rect(icon, {.03f, .031f, .038f, 1}, 3);
     ui.picture(m.icon, icon, m.icon >= 64 ? glm::vec4(1) : glm::vec4(m.color, 1), 3);
     ui.frame(icon, ult ? with(kBrass, .9f) : with(kBone, .22f), 1, 3);
-    ui.text({b.pos.x + 72, b.pos.y + 18}, m.name, {21, lits ? kFlame : ult ? kBrass : kBone, kNarrow, .03f, 0, dark ? .3f : .8f});
+    ui.text({b.pos.x + 72, b.pos.y + 18}, m.name, {21, lits ? kGlow : ult ? kBrass : kBone, kNarrow, .03f, 0, dark ? .3f : .8f});
     ui.key({b.right() - 10 - Ui::keyWidth(m.key, 23), b.pos.y + 18}, m.key, 23, .9f);
     ui.paragraph({b.pos.x + 72, b.pos.y + 39}, b.size.x - 84, m.text, {14.5f, with(kDim, 1), kPlain, 0, 0, dark ? .3f : .8f}, 1.31f);
   }

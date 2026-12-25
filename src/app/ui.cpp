@@ -140,11 +140,11 @@ void button(Ui& ui, Box b, const std::string& what, bool on, bool enabled, float
   ui.rect(b, with(enabled ? glm::vec4(.055f, .057f, .068f, 1) : glm::vec4(.036f, .037f, .044f, 1), .90f), 2);
   if (on) {
     ui.shade(b, with(kBrass, .06f * glow), with(kBrass, .34f * glow), {0, 1}, 2);
-    ui.rect({{b.pos.x, b.bottom() - 2}, {b.size.x, 2}}, with(kFlame, glow));
+    ui.rect({{b.pos.x, b.bottom() - 2}, {b.size.x, 2}}, with(kGlow, glow));
   }
   ui.frame(b, on ? with(kBrass, .5f + .5f * glow) : with(kBone, enabled ? .16f : .07f), 1, 2);
   const float size = std::min(23.f, b.size.y * .46f), y = b.mid().y;
-  const glm::vec4 color = !enabled ? kFaint : on ? glm::mix(kBone, kFlame, glow) : kBone;
+  const glm::vec4 color = !enabled ? kFaint : on ? glm::mix(kBone, kGlow, glow) : kBone;
   if (note.empty()) { ui.text({b.mid().x, y}, what, {size, color, kNarrow, .06f, 1, 0}); return; }
   const Letters small{size * .76f, enabled ? kDim : kFaint, kNarrow, .04f, 2, 0}, large{size, color, kNarrow, .03f, 0, 0};
   const float right = ui.text({b.right() - 14, y}, note, small);
@@ -154,9 +154,9 @@ void item(Ui& ui, Box b, const std::string& what, bool on, float lit) {
   const float glow = on ? ease(lit) : 0, y = b.mid().y;
   if (on) {
     ui.shade({b.pos - glm::vec2(60, 0), {b.size.x + 60, b.size.y}}, with(kBrass, .20f * glow), with(kBrass, 0), {1, 0});
-    ui.sign(Sign::FangRight, {b.pos.x + 7 * glow, y}, 9, with(kFlame, glow));
+    ui.sign(Sign::FangRight, {b.pos.x + 7 * glow, y}, 9, with(kGlow, glow));
   }
-  ui.text({b.pos.x + 26 * glow, y}, upper(what), {b.size.y * .60f, on ? glm::mix(kBone, kFlame, glow) : with(kBone, .78f), kTitle, .06f, 0, .8f, on ? .25f : .1f});
+  ui.text({b.pos.x + 26 * glow, y}, upper(what), {b.size.y * .60f, on ? glm::mix(kBone, kGlow, glow) : with(kBone, .78f), kTitle, .06f, 0, .8f, on ? .25f : .1f});
 }
 void panel(Ui& ui, Box b) {
   ui.soft(b, {0, 0, 0, .55f}, 26, 4);

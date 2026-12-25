@@ -331,21 +331,21 @@ void Front::drawChoice(Ui& ui) const {
     if (i < n) drawPortrait(ui, content_, roster_.list[size_t(i)], b, lit ? 1.f : on ? .9f : .62f);
     else {
       ui.shade(b, {.10f, .095f, .085f, 1}, {.03f, .03f, .034f, 1}, {0, 1}, 2);
-      ui.sign(Sign::Die, b.mid() - glm::vec2(0, 6), 26, lit ? kFlame : kDim);
+      ui.sign(Sign::Die, b.mid() - glm::vec2(0, 6), 26, lit ? kGlow : kDim);
     }
     ui.shade({{b.pos.x, b.bottom() - 40}, {b.size.x, 40}}, {0, 0, 0, 0}, {0, 0, 0, .85f}, {0, 1}, 2);
     ui.frame(b, lit ? kBrass : with(kBone, .20f), lit ? 2.f : 1.f, 2);
     const std::string name = i < n ? content_.defs[size_t(roster_.list[size_t(i)].def)].name : "Random";
-    const Letters l{16, lit ? kFlame : kBone, kNarrow, .05f, 1, .8f};
+    const Letters l{16, lit ? kGlow : kBone, kNarrow, .05f, 1, .8f};
     ui.text({b.mid().x, b.bottom() - 13}, Ui::fit(name, b.size.x - 6, l), l);
     if (i < n && rival && roster_.list[size_t(i)].def == plan.me) ui.sign(Sign::Fang, {b.right() - 13, b.pos.y + 14}, 7, kOwn);
-    if (lit) ui.sign(Sign::Fang, {b.mid().x, b.pos.y - 13}, 8, kFlame);
+    if (lit) ui.sign(Sign::Fang, {b.mid().x, b.pos.y - 13}, 8, kGlow);
     ui.alpha = 1;
   }
   for (const Button& b : buttons(ui)) {
     button(ui, b.box, b.text, focus_.on == b.id, b.enabled, focus_.lit);
-    ui.sign(Sign::Left, {b.box.pos.x + 20, b.box.mid().y}, 7, focus_.on == b.id ? kFlame : kDim);
-    ui.sign(Sign::Right, {b.box.right() - 20, b.box.mid().y}, 7, focus_.on == b.id ? kFlame : kDim);
+    ui.sign(Sign::Left, {b.box.pos.x + 20, b.box.mid().y}, 7, focus_.on == b.id ? kGlow : kDim);
+    ui.sign(Sign::Right, {b.box.right() - 20, b.box.mid().y}, 7, focus_.on == b.id ? kGlow : kDim);
   }
   hints(ui, {ui.room.x - kEdge, ui.room.y - 32}, {{"Enter", rival ? "Fight" : "Choose"}, {"Esc", "Back"}});
   ui.text({kEdge, ui.room.y - 32}, "Drag the fighter to turn them", {16, kFaint, kNarrow, .04f});
@@ -389,7 +389,7 @@ void Front::drawResults(Ui& ui) const {
   const float t = in(.15f, .7f);
   ui.alpha = t;
   ui.text({kEdge, 96}, upper(won ? "The match is yours" : "The match is over"), {20, color, kNarrow, .28f});
-  ui.text({kEdge - 6 - 30 * (1 - t), 168}, won ? "VICTORY" : "DEVOURED", {124, won ? kFlame : glm::vec4(.90f, .52f, .44f, 1), kTitle, .03f, 0, .8f, .38f});
+  ui.text({kEdge - 6 - 30 * (1 - t), 168}, won ? "VICTORY" : "DEVOURED", {124, won ? kGlow : glm::vec4(.90f, .52f, .44f, 1), kTitle, .03f, 0, .8f, .38f});
   ui.line({kEdge, 238}, 620 * in(.3f, .8f), color, 2);
   // The two and their score
   const auto& s = report_.side;
@@ -403,8 +403,8 @@ void Front::drawResults(Ui& ui) const {
   ui.text({pa.right() + 16, 330}, content_.defs[size_t(a.def)].name, {27, kBone, kTitle, .03f});
   ui.text({pb.pos.x - 16, 298}, s[1].name, {17, kFoe, kNarrow, .10f, 2});
   ui.text({pb.pos.x - 16, 330}, content_.defs[size_t(b.def)].name, {27, kBone, kTitle, .03f, 2});
-  ui.text({mid - 22, 316}, std::to_string(s[0].score), {64, won ? kFlame : kBone, kNarrow, 0, 2});
-  ui.text({mid + 22, 316}, std::to_string(s[1].score), {64, won ? kBone : kFlame, kNarrow, 0, 0});
+  ui.text({mid - 22, 316}, std::to_string(s[0].score), {64, won ? kGlow : kBone, kNarrow, 0, 2});
+  ui.text({mid + 22, 316}, std::to_string(s[1].score), {64, won ? kBone : kGlow, kNarrow, 0, 0});
   ui.rect({{mid - 6, 315}, {12, 3}}, kDim);
   // One tooth per round, in the colour of whoever won it
   const size_t n = report_.rounds.size();

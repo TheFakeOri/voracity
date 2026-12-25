@@ -86,7 +86,7 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, bool own, const Cha
   }
   if (f.shield > 0) ui.rect({p - glm::vec2(0, 2), {w * saturate(f.shield / most), 4}}, kShield, 1);
   for (float tick = 25; !creature && tick < def.health - 1; tick += 25) ui.rect({p + glm::vec2(w * tick / def.health, h * .5f), {1, h * .5f}}, {0, 0, 0, .55f});
-  ui.text(p + glm::vec2(w / 2, creature ? -11 : -13), state ? state : def.name, {creature ? 14.f : 18.f, state ? kFlame : creature ? kDim : kBone, kNarrow, .04f, 1});
+  ui.text(p + glm::vec2(w / 2, creature ? -11 : -13), state ? state : def.name, {creature ? 14.f : 18.f, state ? kGlow : creature ? kDim : kBone, kNarrow, .04f, 1});
 }
 
 // The painted meter: back, fill, frame, and a glow while it lasts. Without the pictures a plain bar does the job.
@@ -129,8 +129,8 @@ void Hud::choices(Ui& ui, glm::vec2 bottom, const World& world, const Fighter& f
     const float tone = i == now ? 1.f : .55f;
     ui.rect(b, kInk, 3);
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
-    ui.frame(b, i == now ? kFlame : with(kBone, .16f), i == now ? 2.f : 1.f, 3);
-    if (i == now) ui.sign(Sign::Fang, {b.mid().x, b.pos.y - 9}, 6, kFlame);
+    ui.frame(b, i == now ? kGlow : with(kBone, .16f), i == now ? 2.f : 1.f, 3);
+    if (i == now) ui.sign(Sign::Fang, {b.mid().x, b.pos.y - 9}, 6, kGlow);
   }
   ui.text({bottom.x, pos.y + box + 17}, def.ability(slot, now).name, {18, kBone, kNarrow, .04f, 1, 0});
   ui.alpha = before;
@@ -189,7 +189,7 @@ void Hud::abilities(Ui& ui, const World& world, const Fighter& f, const Characte
   if (f.form > 0) {         // how long it stays in this form
     const float longest = std::max(f.form, world.def(f.self).abilities[Ult].effects.front().lasts);
     ui.rect({{hb.pos.x - 3, over - 5}, {hb.size.x + 6, 5}}, with(kInk, .8f));
-    ui.shade({{hb.pos.x, over - 4}, {hb.size.x * f.form / longest, 3}}, kBrass, kFlame, {1, 0});
+    ui.shade({{hb.pos.x, over - 4}, {hb.size.x * f.form / longest, 3}}, kBrass, kGlow, {1, 0});
     over -= 10;
   }
   if (def.rage.exists()) rage(ui, {cx, over + 2}, f, look), over -= 72;
@@ -213,8 +213,8 @@ void Hud::abilities(Ui& ui, const World& world, const Fighter& f, const Characte
     const float tone = f.act == Act::Dead ? .30f : locked ? .32f : cooling && slot != Attack ? .42f : 1.f;
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
     if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max(.01f, a.cooldown), 3);
-    ui.frame(b, casting ? kFlame : slot == Ult && !locked && !cooling ? kBrass : special ? kBrass : cooling || locked ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
-    if (ready_[i] > 0 && !locked) ui.rect(b, with(kFlame, .45f * ready_[i]), 3), ui.soft(b, with(kFlame, .30f * ready_[i]), 14, 3);
+    ui.frame(b, casting ? kGlow : slot == Ult && !locked && !cooling ? kBrass : special ? kBrass : cooling || locked ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
+    if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
     if (cooling && left > .05f && (a.cooldown >= 1.5f || left > 1.5f)) {
       char text[16];
       if (left >= 1) std::snprintf(text, sizeof text, "%d", int(std::ceil(left)));
@@ -228,7 +228,7 @@ void Hud::abilities(Ui& ui, const World& world, const Fighter& f, const Characte
       const float w = inside / float(std::max(1, n));
       for (int m = 0; m < n; ++m) {
         const Box one{{b.pos.x + 4 + w * float(m) + 1, my}, {w - 2, 4}};
-        ui.rect(one, full(m) ? kFlame : glm::vec4(.17f, .17f, .19f, .95f));
+        ui.rect(one, full(m) ? kGlow : glm::vec4(.17f, .17f, .19f, .95f));
         if (const float p = part(m); !full(m) && p > .02f) ui.rect({one.pos, {one.size.x * std::min(1.f, p), 4}}, with(kBrass, .8f));
       }
     };
@@ -237,7 +237,7 @@ void Hud::abilities(Ui& ui, const World& world, const Fighter& f, const Characte
       const float loaded = f.reload > 0 ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : 0.f;
       if (shells > 8) {                             // too many to count
         ui.rect({{b.pos.x + 5, my}, {inside - 2, 4}}, {.17f, .17f, .19f, .95f});
-        ui.rect({{b.pos.x + 5, my}, {(inside - 2) * (f.reload > 0 ? loaded : float(f.shells) / float(shells)), 4}}, f.reload > 0 ? with(kBrass, .8f) : kFlame);
+        ui.rect({{b.pos.x + 5, my}, {(inside - 2) * (f.reload > 0 ? loaded : float(f.shells) / float(shells)), 4}}, f.reload > 0 ? with(kBrass, .8f) : kGlow);
         ui.text({b.right() - 5, my - 11}, std::to_string(f.shells), {18, kBone, kNarrow, 0, 2});
       } else marks(shells, [&](int m) { return m < f.shells; }, [&](int m) { return loaded * float(shells) - float(m); });
     }
@@ -249,7 +249,7 @@ void Hud::abilities(Ui& ui, const World& world, const Fighter& f, const Characte
     if (locked && !cooling) ui.text(b.mid(), "RAGE", {19, {.95f, .60f, .40f, 1}, kNarrow, .10f, 1});
     ui.key({b.mid().x - Ui::keyWidth(key, 22) / 2, base + 19}, key, 22, cooling && slot != Attack ? .55f : 1.f);
     if (slot < kInputSlots && def.choices(slot) > 1 && slot != Attack) {        // which one it is, for cards at a glance and for choices as a reminder
-      Letters l{15, a.needsNoble ? kFlame : kBone, kNarrow, .02f, 1};
+      Letters l{15, a.needsNoble ? kGlow : kBone, kNarrow, .02f, 1};
       l.size *= std::min(1.f, (size + kGap - 14) / std::max(1.f, Ui::width(a.name, l)));
       ui.text({b.mid().x, b.pos.y - 11}, a.name, l);
     }
@@ -346,7 +346,7 @@ void Hud::opening(Ui& ui, const Content& content, const Roster& roster, const Wo
 void Hud::ending(Ui& ui, const Content& content, const World& world, int player, const HudMode& mode) const {
   const Fighter& f = world.fighters()[size_t(mode.victor)];
   const bool own = mode.victor == player;
-  const glm::vec4 c = own ? kFlame : glm::vec4(.92f, .42f, .32f, 1);
+  const glm::vec4 c = own ? kGlow : glm::vec4(.92f, .42f, .32f, 1);
   const float t = world.phaseTime() - kEnding, cx = ui.room.x / 2, y = ui.room.y - 236, in = ease((t - .15f) / .45f), then = smooth((t - .55f) / .35f);
   ui.rect({{0, 0}, {ui.room.x, 92}}, {0, 0, 0, 1}), ui.rect({{0, ui.room.y - 92}, {ui.room.x, 92}}, {0, 0, 0, 1});
   ui.shade({{0, ui.room.y - 432}, {ui.room.x, 340}}, {0, 0, 0, 0}, {0, 0, 0, .80f}, {0, 1});
@@ -388,15 +388,15 @@ void Hud::banners(Ui& ui, const World& world, int player) const {
   } else if (fight_ > 0) {
     const float age = kStartWord - fight_, in = ease(age / .16f), out = saturate(fight_ * 3.4f);
     ui.alpha = out;
-    ui.rule({cx, y - 62}, 900 * in, with(kFlame, .9f), 1.5f), ui.rule({cx, y + 62}, 900 * in, with(kFlame, .9f), 1.5f);
+    ui.rule({cx, y - 62}, 900 * in, with(kGlow, .9f), 1.5f), ui.rule({cx, y + 62}, 900 * in, with(kGlow, .9f), 1.5f);
     ui.soft({{cx - 260, y - 30}, {520, 60}}, {0, 0, 0, .40f}, 50, 20);
-    ui.text({cx, y}, "DEVOUR", {104 + 80 * (1 - in), kFlame, kTitle, .10f + .05f * age, 1, 1, .35f});
+    ui.text({cx, y}, "DEVOUR", {104 + 80 * (1 - in), kGlow, kTitle, .10f + .05f * age, 1, 1, .35f});
     ui.alpha = 1;
   }
   if (!bannerKind_ || world.matchOver()) return;            // the last one has an ending of its own
   const float after = banner_ - .25f, in = ease(after / .35f), out = smooth((World::kRoundOver - world.phaseTime()) / .3f);
   if (after <= 0) return;
-  const glm::vec4 c = bannerKind_ == 1 ? kFlame : bannerKind_ == 2 ? glm::vec4(.92f, .42f, .32f, 1) : kBone;
+  const glm::vec4 c = bannerKind_ == 1 ? kGlow : bannerKind_ == 2 ? glm::vec4(.92f, .42f, .32f, 1) : kBone;
   const float h = 168;
   ui.alpha = in * out;
   ui.shade({{0, y - h / 2}, {cx, h}}, with(kInk, 0), with(kInk, .86f), {1, 0}), ui.shade({{cx, y - h / 2}, {cx, h}}, with(kInk, .86f), with(kInk, 0), {1, 0});
@@ -440,7 +440,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   }
   banners(ui, world, player);
   const auto note = [&](const std::string& line, float y) {
-    const Letters l{21, kFlame, kNarrow, .05f, 1, 0};
+    const Letters l{21, kGlow, kNarrow, .05f, 1, 0};
     const float w = Ui::width(line, l) + 56;
     ui.rect({{cx - w / 2, y - 21}, {w, 42}}, with(kInk, .88f), 2);
     ui.rule({cx, y - 21}, w * .8f, kBrass);
