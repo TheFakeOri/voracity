@@ -23,7 +23,7 @@ public:
   float facing() const { return facing_; }
   float looking() const { return facing_ + turn_; }           // where its upper body faces
   bool lit() const { return kit_ && kit_->beamLength > 0 && !(top_.move && top_.move->away); }
-  float height() const;                                       // metres above the ground while dropping in
+  float height() const;                                       // metres above the ground
   void pose(Instance&) const;
   void holding(std::vector<Instance>& scene, int body) const; // adds what it holds, on the hand of the instance `body`
 private:

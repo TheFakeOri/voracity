@@ -11,8 +11,8 @@
     { "name": "Claws", "stance": "wolf", "fire": { "clip": "claw_left", "either": ["claw_right"], "strike": 0.18, "upper": true } }
   ],
   "abilities": {
-    "launch": { "clips": ["launch_windup", "launch_air", "launch_land"] },
-    "slip": { "clip": "launch_air" }
+    "launch": { "clips": ["launch_windup", "launch_air", "launch_land"], "hop": 1.1, "hopFrom": 0.33, "hopTo": 0.78 },
+    "slip": { "clip": "launch_air", "hop": 0.35, "hopTo": 0.3 }
   },
   "actions": [
     { "name": "Turn back into Hask", "clip": "recede", "becomes": "hask", "becomesAt": 0.95 },

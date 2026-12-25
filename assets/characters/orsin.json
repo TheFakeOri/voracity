@@ -1,0 +1,29 @@
+{
+  "id": "orsin",
+  "name": "Orsin Vale",
+  "model": "models/orsin/orsin.glb",
+  "health": 150,
+  "speed": 5.2,
+  "radius": 0.45,
+  "color": [0.95, 0.72, 0.36],
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "throw_right", "cast": "giant_card_slam", "dash": "leap", "hit": "hit", "death": "death"
+  },
+  "abilities": {
+    "attack": {
+      "id": "card_throw", "name": "Card throw", "clip": "attack",
+      "cooldown": 0.44, "castTime": 0.2, "recover": 0.16, "moveScale": 0.8,
+      "effects": [ { "kind": "projectile", "at": 0.19, "damage": 10, "knockback": 1, "speed": 19, "range": 9.5, "radius": 0.16, "fx": "card" } ]
+    },
+    "skill": {
+      "id": "giant_card", "name": "Giant card", "clip": "cast",
+      "cooldown": 6, "castTime": 0.8, "recover": 0.3, "moveScale": 0.25,
+      "effects": [ { "kind": "area_burst", "at": 0.78, "damage": 24, "knockback": 8, "stun": 0.4, "range": 4, "radius": 1.8, "fx": "quake_card" } ]
+    },
+    "dash": {
+      "id": "leap", "name": "Leap", "clip": "dash",
+      "cooldown": 2.8, "castTime": 0.4, "recover": 0.1, "moveScale": 1,
+      "effects": [ { "kind": "dash", "at": 0, "range": 4, "duration": 0.4, "radius": 0.45, "invulnerable": true, "fx": "leap" } ]
+    }
+  }
+}

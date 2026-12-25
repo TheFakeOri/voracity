@@ -15,6 +15,7 @@ public:
   glm::vec2 groundPoint(glm::vec2 pointerNdc) const;             // without shake, for aiming
   bool project(glm::vec3 world, glm::vec2 screen, glm::vec2& out) const; // pixels, top-left origin
 private:
+  float reach() const { return distance_ / 19.5f; }               // 1 at the normal distance
   Camera steady() const;
   glm::vec2 clamped(glm::vec2 focus) const;
   glm::vec2 keepInView(glm::vec2 focus, glm::vec2 player) const;

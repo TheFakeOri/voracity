@@ -1,4 +1,5 @@
 #include "props.h"
+#include <algorithm>
 #include <glm/gtc/matrix_transform.hpp>
 namespace vor {
 namespace {
@@ -9,7 +10,8 @@ glm::vec3 arc(glm::vec3 a, glm::vec3 b, float t) { return glm::mix(a, b, t) + gl
 
 void Props::next(Prop& p) {
   p.time = 0;
-  if (++p.step >= p.def().steps.size()) { p.step = p.def().steps.empty() ? 0 : p.def().steps.size() - 1; p.gone = 0; }
+  if (p.step < p.def().steps.size() && p.def().steps[p.step].last) p.gone = 0;
+  else if (++p.step >= p.def().steps.size()) { p.step = p.def().steps.empty() ? 0 : p.def().steps.size() - 1; p.gone = 0; }
 }
 
 void Props::spawn(const Kit& kit, int kind, int owner, glm::vec2 pos, float yaw) {
@@ -28,9 +30,9 @@ void Props::spawn(const Kit& kit, int kind, int owner, glm::vec2 pos, float yaw)
 }
 void Props::lob(const Kit& kit, const Lob& l, int owner, glm::vec3 from, glm::vec3 to) { lobs_.push_back({&kit, l, owner, from, to}); }
 
-void Props::prompt(const Kit& kit, int kind, int owner, size_t step) {
+void Props::prompt(const Kit& kit, const Prompt& ask, int owner) {
   for (Prop& p : props_)
-    if (p.kit == &kit && p.kind == kind && p.owner == owner && p.gone < 0 && step < p.def().steps.size() && p.step != step) { p.step = step; p.time = 0; }
+    if (p.kit == &kit && p.kind == ask.prop && p.owner == owner && p.gone < 0 && ask.step < p.def().steps.size() && p.step != ask.step) { p.step = ask.step; p.time = 0; }
 }
 
 void Props::update(float dt, const World& world, Effects& effects) {
@@ -48,16 +50,19 @@ void Props::update(float dt, const World& world, Effects& effects) {
     }
     if (def.steps.empty()) { p.gone = 0; continue; }
     const PropStep& s = def.steps[p.step];
+    if (def.follow) p.pos = ground(world.fighters()[size_t(p.owner)].pos);
+    const Fighter* prey = nullptr;
+    const glm::vec2 at(p.pos.x, p.pos.z);
+    for (const Fighter& f : world.fighters())
+      if (f.team != world.fighters()[size_t(p.owner)].team && f.act != Act::Dead && (!prey || glm::distance(f.pos, at) < glm::distance(prey->pos, at))) prey = &f;
+    const glm::vec2 to = prey ? prey->pos - at : glm::vec2(0);
+    const float gap = prey ? glm::length(to) - world.def(prey->def).radius : 1e9f;
+    if (gap < s.until) { next(p); continue; }
+    const bool hunts = std::any_of(def.steps.begin(), def.steps.end(), [](const PropStep& o) { return o.speed > 0; });
+    if (prey && hunts && p.step > 0 && p.step + 1 < def.steps.size()) p.yaw = lerpAngle(p.yaw, angleOf(safeDir(to, dirOf(p.yaw))), damp(s.speed > 0 ? 6.f : 3.f, dt));
     if (s.speed > 0) {
-      const Fighter* prey = nullptr;
-      const glm::vec2 at(p.pos.x, p.pos.z);
-      for (const Fighter& f : world.fighters())
-        if (f.team != world.fighters()[size_t(p.owner)].team && f.act != Act::Dead && (!prey || glm::distance(f.pos, at) < glm::distance(prey->pos, at))) prey = &f;
-      const glm::vec2 to = prey ? prey->pos - at : glm::vec2(0);
-      const float far = prey ? glm::length(to) - def.radius - world.def(prey->def).radius : 0;
-      const glm::vec2 dir = safeDir(to, dirOf(p.yaw)), stepTo = at + dir * s.speed * dt;
-      if (prey) p.yaw = lerpAngle(p.yaw, angleOf(dir), damp(6, dt));
-      if (far < .35f || world.blocked(at, stepTo, std::min(def.radius, .6f))) { next(p); continue; }
+      const glm::vec2 stepTo = at + safeDir(to, dirOf(p.yaw)) * s.speed * dt;
+      if (gap - def.radius < .35f || world.blocked(at, stepTo, std::min(def.radius, .6f))) { next(p); continue; }
       p.pos = ground(stepTo);
     }
     if (p.time >= (s.seconds > 0 ? s.seconds : s.clip.duration)) next(p);
@@ -96,13 +101,14 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll)
     if (!def.steps.empty() && def.steps[at].clip) {
       const ClipRef c = def.steps[at].clip;
       const bool rests = at != p.step || p.gone >= 0;
+      const float rate = def.steps[at].rate;                 // the durations are already divided by it
       i.clipA = c.clip;
-      i.timeA = rests ? c.duration * .999f : p.time > c.duration && def.steps[at].seconds > c.duration ? std::fmod(p.time, c.duration) : std::min(p.time, c.duration * .999f);
+      i.timeA = rate * (rests ? c.duration * .999f : p.time > c.duration && def.steps[at].seconds > c.duration ? std::fmod(p.time, c.duration) : std::min(p.time, c.duration * .999f));
       if (at > 0 && !rests && p.time < .14f && def.steps[at - 1].clip) {      // ease into the step
         const ClipRef before = def.steps[at - 1].clip;
         const float length = def.steps[at - 1].seconds;
         i.clipB = i.clipA; i.timeB = i.timeA; i.blend = p.time / .14f;
-        i.clipA = before.clip; i.timeA = length > before.duration ? std::fmod(length, before.duration) : before.duration * .999f;
+        i.clipA = before.clip; i.timeA = def.steps[at - 1].rate * (length > 0 ? std::fmod(length, before.duration) : before.duration * .999f);
       }
     } else i.dissolve = 1 - saturate(p.age / kGrow);
     if (p.gone >= 0) i.dissolve = saturate(p.gone / kGone);

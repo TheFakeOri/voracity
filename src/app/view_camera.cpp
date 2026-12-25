@@ -9,7 +9,7 @@ constexpr float kPitch = 60.f * kPi / 180.f, kFov = 0.6f, kMargin = 1.4f, kFarMa
 Camera ViewCamera::steady() const {
   Camera c;
   c.fovY = kFov;
-  c.target = ground(focus_, 0.4f);
+  c.target = ground(focus_, 0.4f + .5f * (1 - reach()));
   c.eye = c.target + glm::vec3(0, std::sin(kPitch), std::cos(kPitch)) * distance_;
   c.nearZ = 1.f;
   return c;
@@ -33,13 +33,13 @@ glm::vec2 ViewCamera::keepInView(glm::vec2 f, glm::vec2 player) const {
   f.y = std::clamp(f.y, player.y - 2.6f, player.y + 4.f);
   return f;
 }
-void ViewCamera::snap(glm::vec2 player) { focus_ = keepInView(clamped(player + glm::vec2(0, kHudShift)), player); trauma_ = 0; }
+void ViewCamera::snap(glm::vec2 player) { focus_ = keepInView(clamped(player + glm::vec2(0, kHudShift * reach())), player); trauma_ = 0; }
 void ViewCamera::update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointer) {
   time_ += dt;
   trauma_ = std::max(0.f, trauma_ - dt * 2.2f);
   // The offset uses the pointer's screen position, not the aimed world point, which would feed back into itself.
   pointer = glm::clamp(pointer, glm::vec2(-1), glm::vec2(1));
-  glm::vec2 want = keepInView(clamped(player + lean + glm::vec2(pointer.x, -pointer.y) * kLookAhead + glm::vec2(0, kHudShift)), player);
+  glm::vec2 want = keepInView(clamped(player + (lean + glm::vec2(pointer.x, -pointer.y) * kLookAhead + glm::vec2(0, kHudShift)) * reach()), player);
   focus_ += (want - focus_) * damp(6.f, dt);
 }
 void ViewCamera::shake(float amount) { trauma_ = std::min(1.f, trauma_ + amount); }

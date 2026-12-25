@@ -294,7 +294,10 @@ void Game::perform(size_t index, const Actor::Cue& c) {
       const float room = k.props[size_t(s.prop)].radius;
       glm::vec2 at = v.pos + dir * clearDistance(v.pos, dir, s.ahead, std::min(room, .5f)) + glm::vec2(dir.y, -dir.x) * s.side;
       float yaw = v.actor.facing() + s.yaw;
-      if (s.atAim) at = v.target;
+      if (s.atAim) {
+        const glm::vec2 to = aim_ - v.pos, along = safeDir(to, dir);
+        at = f.castSlot >= 0 ? v.target : v.pos + along * clearDistance(v.pos, along, std::clamp(glm::length(to), 1.f, 8.f), .2f);
+      }
       if (s.inHand) { const glm::vec3 hand = handAt(k.handNode); at = {hand.x, hand.z}; }
       if (s.grid > 0) { at = glm::round(at / (s.grid * .5f)) * (s.grid * .5f); yaw = std::round(yaw / (kPi / 2)) * (kPi / 2); }
       props_.spawn(k, s.prop, f.id, glm::clamp(at, -content_.arena.half, content_.arena.half), yaw);
@@ -308,7 +311,7 @@ void Game::perform(size_t index, const Actor::Cue& c) {
       break;
     }
     case Actor::Cue::Glow: if (v.seen > .5f) effects_.aura(v.pos, c.move->glow); break;
-    case Actor::Cue::Prompt: props_.prompt(k, c.move->prompt, f.id, size_t(c.move->promptStep)); break;
+    case Actor::Cue::Prompt: props_.prompt(k, c.move->prompts[size_t(c.index)], f.id); break;
     case Actor::Cue::SwapWeapon: world_->setWeapon(f.id, c.index); break;
     case Actor::Cue::Become: {
       const float facing = v.actor.facing();

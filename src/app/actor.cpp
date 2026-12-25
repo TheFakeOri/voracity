@@ -38,9 +38,12 @@ void Actor::hold(const Move& m, bool repeat) {
   top_.stay = true;
 }
 float Actor::height() const {
-  if (!top_.move || top_.move->drop <= 0 || top_.move->strike <= 0) return 0;
-  const float k = saturate(top_.time / top_.move->strike);
-  return top_.move->drop * (1 - k * k);
+  if (!top_.move) return 0;
+  const Move& m = *top_.move;
+  if (m.hop > 0 && m.hopTo > m.hopFrom) { const float k = saturate((top_.time - m.hopFrom) / (m.hopTo - m.hopFrom)); return m.hop * 4 * k * (1 - k); }
+  if (m.drop <= 0 || m.strike <= 0) return 0;
+  const float k = saturate(top_.time / m.strike);
+  return m.drop * (1 - k * k);
 }
 void Actor::fade(Track& t, float dt) const {
   if (!t.move) return;
@@ -108,7 +111,7 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
     for (size_t i = 0; i < m.spawns.size(); ++i) cue(m.spawns[i].at, Cue::SpawnProp, int(i));
     for (size_t i = 0; i < m.lobs.size(); ++i) cue(m.lobs[i].at, Cue::ThrowLob, int(i));
     if (m.glowAt >= 0) cue(m.glowAt, Cue::Glow, 0);
-    if (m.prompt >= 0) cue(m.promptAt, Cue::Prompt, 0);
+    for (size_t i = 0; i < m.prompts.size(); ++i) cue(m.prompts[i].at, Cue::Prompt, int(i));
     if (!m.becomes.empty()) cue(m.becomesAt, Cue::Become, 0);
     if (nextWeapon_ >= 0) cue(m.strike, Cue::SwapWeapon, nextWeapon_);
   }
@@ -150,13 +153,13 @@ void Actor::pose(Instance& in) const {
 
 void Actor::holding(std::vector<Instance>& scene, int body) const {
   if (!kit_) return;
-  const auto add = [&](ModelId model, int node, glm::vec3 offset, ClipRef clip, float time) {
+  const auto add = [&](ModelId model, int node, const glm::mat4& offset, ClipRef clip, float time) {
     if (model < 0 || node < 0) return;
     const Instance& owner = scene[size_t(body)];
     Instance i;
     i.model = model;
     i.parent = body; i.parentNode = node;
-    i.transform = glm::translate(glm::mat4(1), offset);
+    i.transform = offset;
     i.tint = owner.tint; i.flash = owner.flash; i.rim = owner.rim * .4f; i.dissolve = owner.dissolve; i.castShadow = owner.castShadow;
     if (clip) { i.clipA = clip.clip; i.timeA = std::clamp(time, 0.f, clip.duration * .999f); }
     scene.push_back(i);
@@ -166,6 +169,6 @@ void Actor::holding(std::vector<Instance>& scene, int body) const {
   if (!m || !m->away || top_.leaving) for (const HeldThing& h : kit_->carried) add(h.model, h.node, h.offset, h.clip, idle_);
   if ((m && (m->bare || m->away) && !top_.leaving) || weapon_ < 0 || size_t(weapon_) >= kit_->weapons.size()) return;
   const Weapon& w = kit_->weapons[size_t(weapon_)];
-  add(w.model, kit_->handNode, w.offset, m ? own_ : ClipRef{}, top_.time);
+  add(w.model, kit_->handNode, glm::translate(glm::mat4(1), w.offset), m ? own_ : ClipRef{}, top_.time);
 }
 }

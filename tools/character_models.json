@@ -48,5 +48,41 @@
       "searchlight": {"texture": 512},
       "trail_camera": {"texture": 1024}
     }
+  },
+  "orsin": {
+    "from": "duelist/models",
+    "defaults": {"texture": 1024, "quality": 88},
+    "files": {
+      "orsin": {"source": "orsin_game", "texture": 2048},
+      "ashmoth": {},
+      "bellwarden": {},
+      "briar_stag": {},
+      "cairn_tortoise": {},
+      "cathedral_stag": {},
+      "ossuary_regent": {"texture": 2048},
+      "solenne": {"texture": 2048},
+      "vhal": {"texture": 2048},
+      "hanging_verdict": {},
+      "jaw_of_debts": {},
+      "mirror_grave": {},
+      "borrowed_hour": {},
+      "ember_writ": {},
+      "ninefold_blades": {},
+      "giant_card": {"texture": 1474},
+      "cards/ashmoth_card": {"texture": 737},
+      "cards/bellwarden_card": {"texture": 737},
+      "cards/borrowed_hour_card": {"texture": 737},
+      "cards/briar_stag_card": {"texture": 737},
+      "cards/cairn_tortoise_card": {"texture": 737},
+      "cards/cathedral_stag_card": {"texture": 737},
+      "cards/ember_writ_card": {"texture": 737},
+      "cards/hanging_verdict_card": {"texture": 737},
+      "cards/jaw_of_debts_card": {"texture": 737},
+      "cards/mirror_grave_card": {"texture": 737},
+      "cards/ninefold_blades_card": {"texture": 737},
+      "cards/ossuary_regent_card": {"texture": 737},
+      "cards/solenne_card": {"texture": 737},
+      "cards/vhal_card": {"texture": 737}
+    }
   }
 }

@@ -10,7 +10,7 @@ public:
   void clear() { props_.clear(); lobs_.clear(); clouds_.clear(); }
   void spawn(const Kit&, int kind, int owner, glm::vec2 pos, float yaw);
   void lob(const Kit&, const Lob&, int owner, glm::vec3 from, glm::vec3 to);
-  void prompt(const Kit&, int kind, int owner, size_t step);   // sends all of a kind to one of their steps
+  void prompt(const Kit&, const Prompt&, int owner);
   void update(float dt, const World&, Effects&);
   void emit(FrameScene&, const World&, int viewer, bool seeAll) const;
 private:

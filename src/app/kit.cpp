@@ -1,5 +1,6 @@
 #include "kit.h"
 #include <map>
+#include <glm/gtc/matrix_transform.hpp>
 #include "platform.h"
 #include "sim/json_reader.h"
 namespace vor {
@@ -87,16 +88,19 @@ private:
     kit_.stances.push_back(s);
   }
   void readProp(const Node& n, PropKind& p) {
-    n.object().known({"model", "scale", "yaw", "lift", "spin", "radius", "steps", "loot", "glow", "limit"});
+    n.object().known({"model", "scale", "yaw", "lift", "spin", "radius", "steps", "loot", "glow", "limit", "follow"});
     p.model = model(n, "model");
     n.get("scale", p.scale, .001f, 100); n.get("yaw", p.yaw, -360, 360, kDeg); n.get("lift", p.lift, -5, 20); n.get("spin", p.spin, -20, 20); n.get("radius", p.radius, 0, 10);
+    n.get("follow", p.follow);
     if (n.has("glow")) p.glow = n.at("glow").vec3(0, 100);
     float limit = float(p.limit); n.get("limit", limit, 1, 64); p.limit = int(limit);
     jsonio::each(n, "steps", [&](const Node& s) {
-      s.object().known({"clip", "seconds", "speed", "light", "area"});
+      s.object().known({"clip", "seconds", "speed", "rate", "near", "light", "area", "last"});
       PropStep step;
       step.clip = clip(s, "clip", p.model);
       s.get("seconds", step.seconds, 0, 3600); s.get("speed", step.speed, 0, 30); s.get("area", step.area, 0, 20);
+      s.get("rate", step.rate, .05f, 20); s.get("near", step.until, 0, 20); s.get("last", step.last);
+      step.clip.duration /= step.rate;
       if (s.has("light")) step.light = s.at("light").vec3(0, 100);
       p.steps.push_back(step);
     });
@@ -118,17 +122,24 @@ private:
     kit_.weapons.push_back(std::move(w));
   }
   void readHeld(const Node& h, std::vector<HeldThing>& to) {
-    h.object().known({"model", "node", "clip", "offset", "from", "until"});
+    h.object().known({"model", "node", "clip", "offset", "turn", "scale", "from", "until"});
     HeldThing t;
     t.model = model(h, "model");
     t.node = h.has("node") ? node(h, "node") : kit_.handNode;
     t.clip = clip(h, "clip", t.model);
-    if (h.has("offset")) t.offset = h.at("offset").vec3(-5, 5);
+    if (h.has("offset")) t.offset = glm::translate(t.offset, h.at("offset").vec3(-5, 5));
+    if (h.has("turn")) {                 // degrees around x, y and z
+      const glm::vec3 a = h.at("turn").vec3(-360, 360) * kDeg;
+      for (int axis : {1, 0, 2}) t.offset = glm::rotate(t.offset, a[axis], glm::vec3(axis == 0, axis == 1, axis == 2));
+    }
+    float scale = 1;
+    h.get("scale", scale, .01f, 100);
+    t.offset = glm::scale(t.offset, glm::vec3(scale));
     h.get("from", t.from, 0, 60); h.get("until", t.until, 0, 60);
     if (t.model >= 0 && t.node >= 0) to.push_back(t);
   }
   Move move(const Node& n) {
-    n.object().known({"name", "clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "lob", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "becomes", "becomesAt", "drop", "prompt"});
+    n.object().known({"name", "clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "lob", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "becomes", "becomesAt", "drop", "hop", "hopFrom", "hopTo", "prompt"});
     Move m;
     n.get("name", m.name);
     if (ClipRef c = clip(n, "clip")) m.clips.push_back(c);
@@ -159,14 +170,14 @@ private:
     if (n.has("glow")) m.glow = n.at("glow").vec3(0, 100);
     n.get("glowAt", m.glowAt, 0, 60);
     n.get("becomes", m.becomes); n.get("becomesAt", m.becomesAt, 0, 60);
-    n.get("drop", m.drop, 0, 50);
-    if (n.has("prompt")) {
-      const Node p = n.at("prompt").object();
-      p.known({"prop", "step", "at"});
-      m.prompt = prop(p, "prop");
-      float step = 0; p.get("step", step, 0, 64); m.promptStep = int(step);
-      p.get("at", m.promptAt, 0, 60);
-    }
+    n.get("drop", m.drop, 0, 50); n.get("hop", m.hop, 0, 10); n.get("hopFrom", m.hopFrom, 0, 60); m.hopTo = m.length; n.get("hopTo", m.hopTo, 0, 60);
+    jsonio::each(n, "prompt", [&](const Node& p) {
+      p.object().known({"prop", "step", "at"});
+      float step = 0; p.get("step", step, 0, 64);
+      Prompt o{prop(p, "prop"), size_t(step), 0};
+      p.get("at", o.at, 0, 60);
+      m.prompts.push_back(o);
+    });
     return m;
   }
 

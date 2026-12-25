@@ -17,15 +17,19 @@ struct Stance {                        // one way to stand and run, usually one 
 struct PropStep {                      // what a thing in the world does, one step after the other
   ClipRef clip;                        // none = keep the last pose
   float seconds = 0;                   // 0 = once through the clip; longer than the clip loops it
+  float rate = 1;                      // how fast the clip plays
   float speed = 0;                     // walks towards the nearest opponent, and the step ends once it is there
+  float until = 0;                     // the step ends early when an opponent comes this close
   glm::vec3 light{0}; float area = 0;  // lights up the ground around it
+  bool last = false;                   // it goes after this one; the steps behind it need a prompt
 };
 struct Loot { int prop = -1; float at = 0; };
-struct PropKind { std::string name; ModelId model = -1; float scale = 1, yaw = 0, lift = 0, spin = 0, radius = .5f; std::vector<PropStep> steps; std::vector<Loot> loot;
-  glm::vec3 glow{0}; int limit = 12; }; // limit: how many of this kind one fighter keeps in the world
+struct PropKind { std::string name; ModelId model = -1; float scale = 1, yaw = 0, lift = 0, spin = 0, radius = .5f; bool follow = false; std::vector<PropStep> steps; std::vector<Loot> loot;
+  glm::vec3 glow{0}; int limit = 12; }; // follow: stays with its owner; limit: how many of this kind one fighter keeps in the world
 
-struct HeldThing { ModelId model = -1; int node = -1; ClipRef clip; glm::vec3 offset{0}; float from = 0, until = 1e9f; };
+struct HeldThing { ModelId model = -1; int node = -1; ClipRef clip; glm::mat4 offset{1}; float from = 0, until = 1e9f; };
 struct Spawn { int prop = -1; float at = 0, ahead = 1.5f, side = 0, grid = 0, yaw = 0; bool inHand = false, atAim = false; };
+struct Prompt { int prop = -1; size_t step = 0; float at = 0; };   // sends the fighter's props of one kind to one of their steps
 struct Lob { ModelId model = -1; int node = -1; float at = 0, flight = .45f; int prop = -1; bool smoke = false; };   // thrown in an arc; prop appears where it lands
 // Something a fighter does with its body. Times are seconds into its clips, which play one after the other.
 struct Move {
@@ -36,13 +40,13 @@ struct Move {
   float strike = 0;                    // when the first effect of the ability lands; 0 = as the simulation says
   bool fit = false;                    // squeeze or stretch the clips to the length of the ability
   bool bare = false, away = false;     // puts the weapon away meanwhile; away: what it always carries, too
-  std::vector<HeldThing> held; std::vector<Spawn> spawns; std::vector<Lob> lobs;
+  std::vector<HeldThing> held; std::vector<Spawn> spawns; std::vector<Lob> lobs; std::vector<Prompt> prompts;
   std::vector<int> shown; float shownFrom = 0;                  // meshes that are hidden otherwise
   ModelId shot = -1; float shotScale = 1, shotSpin = 0;         // replaces the glowing ball of a projectile
   glm::vec3 glow{0}; float glowAt = -1;
-  int prompt = -1, promptStep = 0; float promptAt = 0;          // sends its props of this kind to one of their steps
   std::string becomes; float becomesAt = 0;                     // turns into this character
   float drop = 0;                                               // starts this many metres up
+  float hop = 0, hopFrom = 0, hopTo = 0;                        // is this high in the middle of a jump
 };
 struct Weapon { std::string name; ModelId model = -1; glm::vec3 offset{0}; int stance = 0; Move fire, reload; ClipRef ownFire, ownReload; };
 
