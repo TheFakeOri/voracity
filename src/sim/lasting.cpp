@@ -4,7 +4,7 @@
 // to it, like Fighter::slowAmount, are added up from it here.
 namespace vor {
 namespace {
-constexpr float kEps = 1e-4f, kMostSlow = .95f, kPerStack = .4f;   // kPerStack: seconds in the light for a stack of Lit
+constexpr float kEps = 1e-4f, kMostSlow = .95f, kPerStack = .25f;   // kPerStack: seconds in the light for a stack of Lit
 
 const std::vector<LastingDef>& common() {        // in the order of enum Shared
   static const std::vector<LastingDef> all = [] {
@@ -14,7 +14,7 @@ const std::vector<LastingDef>& common() {        // in the order of enum Shared
     one(Slow, "slow", "Slowed").slow = 1;
     one(Blind, "blind", "Blinded").blind = true, c[Blind].time = 2;
     one(Bleed, "bleed", "Bleeding").damage = 1, c[Bleed].most = 6, c[Bleed].time = 8;
-    one(Lit, "lit", "Lit").most = 5, c[Lit].time = 3, c[Lit].wear = Wear::OneByOne;
+    one(Lit, "lit", "Lit").most = 20, c[Lit].time = 3, c[Lit].wear = Wear::OneByOne, c[Lit].full = "stun", c[Lit].fullIndex = Stun, c[Lit].fullTime = 3.5f;
     one(Haste, "haste", "Faster").haste = 1, c[Haste].good = true;
     one(Boost, "boost", "Stronger").boost = 1, c[Boost].good = true;
     return c;
@@ -40,10 +40,13 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
     if (stacks <= 0) return;
     s = f.lasting.insert(s, Status{kind, 0, 0, time, power, by, slot, kLastingTick});
   }
+  const bool sets = k.fullIndex >= 0;
+  if (sets && s->stacks >= k.most) return;                // it has gone off already
   const int before = s->stacks, now = std::min(k.most, before + std::max(0, stacks));
   s->stacks = now;
   s->power = std::max(s->power, power);
   if (time >= s->left) s->left = s->lasts = time;
+  if (sets && now >= k.most) s->left = s->lasts = k.fullTime;
   if (stacks > 0) s->by = by, s->slot = slot;
   sum(f);
   if (k.stun && stacks > 0) {
@@ -53,6 +56,7 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   if (now <= before) return;
   Event& e = emit(EventKind::Afflicted, f, dirOf(f.facing), slot);
   e.fighter = by, e.other = f.id, e.amount = float(now), e.fx = k.id;
+  if (sets && now >= k.most) inflict(f, k.fullIndex, 1, k.fullTime, 1, by, slot);
 }
 
 void World::Ops::inflict(Fighter& f, const Apply& a, int by, int slot) {
@@ -74,7 +78,7 @@ void World::Ops::wear(Fighter& f) {
     s.left -= kStep;
     if (s.left >= kEps) continue;
     s.left = 0;
-    if (k.wear == Wear::OneByOne && s.stacks > 1) --s.stacks, s.left = s.lasts;
+    if (k.wear == Wear::OneByOne && s.stacks > 1 && (k.fullIndex < 0 || s.stacks < k.most)) --s.stacks, s.left = s.lasts;
     else s.stacks = 0;
   }
   std::erase_if(f.lasting, [](const Status& s) { return s.stacks <= 0; });

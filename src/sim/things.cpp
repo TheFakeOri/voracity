@@ -62,6 +62,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
       for (int i = 0; i < 2; ++i) if (!t.better[i].empty() && (t.upgrade[i] = thing(t.better[i])) < 0) miss(t.better[i], "thing");
     }
     for (FindsDef::Chest& f : c.finds.chests) if ((f.index = thing(f.thing)) < 0) miss(f.thing, "thing");
+    for (LastingDef& k : c.lasting) if (!k.full.empty() && ((k.fullIndex = lasts(k.full)) < 0 || k.full == k.id)) k.fullIndex = -1, miss(k.full, "lasting effect");
     own += int(c.lasting.size());
   }
   return error.empty();

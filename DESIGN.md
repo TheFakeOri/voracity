@@ -80,7 +80,7 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Lasting effects** (`lasting.cpp`). `Fighter::lasting` is the list of what somebody has, `LastingDef` says what a kind does, and `Effect::apply` puts it on people.
   Only `inflict`, `wear` and `cure` change the list. `stunned`, `slowAmount`, `boost`, `lit` and the like are added up from it by `sum`, so never set those yourself.
   The common kinds are in `lasting.cpp`, the rest in the character files. `EventKind::Afflicted` tells when a stack was added.
-- **Light.** `beam` lights opponents up, a stack of Lit after the other, and `hunts` characters hurt them more for every stack.
+- **Light.** `beam` lights opponents up, a stack of Lit after the other. All 20 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
   (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
 

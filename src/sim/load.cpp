@@ -237,7 +237,7 @@ ThingDef readThing(const Node& n, const std::string& id) {
 }
 
 LastingDef readLasting(const Node& n, const std::string& id) {
-  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "stun", "blind"});
+  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "stun", "blind", "full"});
   LastingDef k;
   k.id = k.name = id;
   n.get("name", k.name);
@@ -257,6 +257,11 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   n.get("frail", k.frail, 0, 10);
   n.get("stun", k.stun);
   n.get("blind", k.blind);
+  if (n.has("full")) {
+    const Node f = n.at("full").object();
+    f.known({"what", "time"});
+    k.full = f.at("what").string(), k.fullTime = f.at("time").number(.05f, 600);
+  }
   return k;
 }
 

@@ -4,9 +4,9 @@
 // carries. Whoever listens (Fighter::hearing) hears everything, even breathing.
 namespace vor {
 namespace {
-constexpr float kLouderLit = .2f;              // a noise carries this much farther with every stack of Lit on whoever makes it
+constexpr float kLouderLit = .05f;             // a noise carries this much farther with every stack of Lit on whoever makes it
 constexpr float kStepLength = 1.7f, kStepReach = 8.5f, kStepSpeed = 5.f;    // steps at this speed carry that far; slower ones are quieter
-constexpr float kBreath = 1.1f, kBreathReach = 2.2f;                        // breathing is only heard from those who are lit, this far for every stack
+constexpr float kBreath = 1.1f, kBreathReach = .55f;                       // breathing is only heard from those who are lit, this far for every stack
 constexpr float kCrackle = .5f;                // burning ground
 constexpr size_t kMostNoises = 32;
 constexpr float kFar = 1000;
@@ -19,7 +19,7 @@ void World::Ops::noise(const Fighter& who, glm::vec2 pos, float reach, float lou
     if (o.team != who.team && w.byEar(o) && (o.hearing > 0 || (reach > 0 && glm::distance(o.pos, pos) <= reach))) ears |= uint64_t(1) << unsigned(o.id);
   if (!ears) return;
   if (w.noises_.size() >= kMostNoises) w.noises_.erase(w.noises_.begin());
-  w.noises_.push_back({who.id, pos, loud, 0, .9f + .5f * loud + .1f * float(who.lit), ears, who.lit, body});
+  w.noises_.push_back({who.id, pos, loud, 0, .9f + .5f * loud + .025f * float(who.lit), ears, who.lit, body});
 }
 
 void World::Ops::listen() {

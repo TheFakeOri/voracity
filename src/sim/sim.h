@@ -22,7 +22,9 @@ struct LastingDef { std::string id, name, icon;
   float damage = 0;                            // per second, dealt every kLastingTick
   float slow = 0, haste = 0;                   // fractions of the run speed
   float boost = 0, frail = 0;                  // a fraction more damage dealt, and taken
-  bool stun = false, blind = false; };
+  bool stun = false, blind = false;
+  // With all its stacks it sets off another effect for so long. Until that is over it neither grows nor wears off, then all its stacks are gone.
+  std::string full; int fullIndex = -1; float fullTime = 0; };
 // Those that every character file can use. Their numbers are 1, so `power` is the slow, the damage per second and so on.
 enum Shared { Stun = 0, Slow, Blind, Bleed, Lit, Haste, Boost, SharedCount };
 struct Apply { std::string what; int index = -1; int stacks = 1; float time = 0, power = 1, chance = 1; bool self = false; };   // time 0 = as long as its definition says; self: for the caster instead of whoever is hit

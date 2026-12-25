@@ -964,17 +964,17 @@ TEST(things, light_marks_and_shields_hold) {
   while (w.phase() == Phase::Countdown) w.step({});
   Input in[2];
   in[0].aim = {1.8f, 0}, in[1].aim = {0, 0}, in[1].hold[Skill] = true;
-  for (int i = 0; i < 30; ++i) w.step(in, 2);
-  CHECK(w.fighters()[1].lit == 1 && w.fighters()[1].shield == 12);
+  for (int i = 0; i < 34; ++i) w.step(in, 2);
+  CHECK(w.fighters()[1].lit == 2 && w.fighters()[1].shield == 12);
   for (int i = 0; i < 120; ++i) w.step(in, 2);
-  CHECK(w.fighters()[1].lit == 5);                     // a stack every 0.4 s, up to five
+  CHECK(w.fighters()[1].lit == 10);                    // a stack every 0.25 s
   in[0].hold[Attack] = true;
   int hits = 0, broke = 0;
   float dealt = 0;
   for (int i = 0; i < 25 && !hits; ++i) { w.step(in, 2); hits += count(w, EventKind::Hit), broke += count(w, EventKind::ShieldBroke); for (const Event& e : w.events()) if (e.kind == EventKind::Hit) dealt += e.amount; }
   CHECK(hits == 1 && broke == 1);
-  NEAR(dealt, 15, 1e-3);                               // a tenth more for every stack
-  NEAR(w.fighters()[1].health, 97, 1e-3);
+  NEAR(dealt, 20, 1e-3);                               // a tenth more for every stack
+  NEAR(w.fighters()[1].health, 92, 1e-3);
 }
 
 // ---- lasting effects
@@ -1019,10 +1019,10 @@ TEST(lasting, others_only_get_renewed_or_wear_off_one_by_one) {
   NEAR(r.foe().slowAmount, .3, 1e-6);
   r.blow();
   NEAR(r.foe().slowAmount, .3, 1e-6);                                            // slows of the same kind don't add up
-  CHECK(r.foe().lit == 5 && r.w.stacks(r.foe(), Slow) == 1);
+  CHECK(r.foe().lit == 6 && r.w.stacks(r.foe(), Slow) == 1);
   r.step(92);
   CHECK(r.foe().slowed == 0 && r.foe().slowAmount == 0);
-  for (int left = 4; left >= 0; --left) {                                        // one stack every three seconds
+  for (int left = 5; left >= 0; --left) {                                        // one stack every three seconds
     int steps = 0;
     while (r.foe().lit > left && steps < 200) r.step(), ++steps;
     CHECK(steps <= 181);
@@ -1063,6 +1063,23 @@ TEST(lasting, some_only_come_now_and_then) {
   for (int i = 0; i < 60; ++i) r.blow(), r.step(4);
   const int got = r.foe().lasting.empty() ? 0 : r.foe().lasting[0].stacks;
   CHECK(got > 8 && got < 30);
+}
+TEST(lasting, twenty_in_the_light_are_a_stun) {
+  Curse r({{"lit", -1, 7}});
+  r.blow(), r.blow();
+  CHECK(r.foe().lit == 14 && r.foe().stunned == 0);
+  r.blow();
+  CHECK(r.foe().lit == 20 && r.foe().lasting.size() == 2);
+  NEAR(r.foe().stunned, 3.5, .02);
+  r.blow();                                                                      // nothing is added or renewed meanwhile
+  CHECK(r.foe().lit == 20 && r.foe().stunned < 3.5f - .4f);
+  const float left = r.foe().stunned;
+  r.step(int(left * 60) - 2);
+  CHECK(r.foe().lit == 20 && r.foe().stunned > 0);
+  r.step(4);
+  CHECK(r.foe().lit == 0 && r.foe().stunned == 0 && r.foe().lasting.empty());   // both end together
+  r.blow();
+  CHECK(r.foe().lit == 7);                                                       // and it starts from the beginning
 }
 TEST(lasting, unknown_ones_are_reported) {
   std::vector<CharacterDef> defs{Curse::with({{"sneezing"}}, {})};
@@ -1112,7 +1129,7 @@ TEST(noise, steps_carry_only_so_far_and_farther_when_lit) {
     for (int i = 0; i < 120; ++i) {
       if (lit) {
         Fighter& f = const_cast<Fighter&>(w.fighters()[1]);
-        f.lasting = {Status{Lit, lit, 3, 3, 1, 0, -1, .5f}};
+        f.lasting = {Status{Lit, lit * 4, 3, 3, 1, 0, -1, .5f}};
       }
       in[1].move = {0, i / 30 % 2 ? 1.f : -1.f};
       w.step(in, 2);
@@ -1253,7 +1270,7 @@ TEST(determinism, same_seed_same_fight) {
   CHECK(digest(3, 6000) == digest(3, 6000));
   CHECK(digest(3, 6000) != digest(4, 6000));
 }
-struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0; std::set<std::string> used; };
+struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0, dazzled = 0; double bright = 0; std::set<std::string> used; };
 Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
   Tally t;
   const auto defs = shipped();
@@ -1264,12 +1281,13 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
     w.addFighter(defB, 1, Brain::Bot, arena.spawns[swap ? 0 : 1]);
     int steps = 0;
     vec2 rest[2]{};
-    int still[2]{};
+    int still[2]{}, brightest = 0;
     for (; steps < 60 * 120 && w.phase() != Phase::RoundOver; ++steps) {
       w.step({});
       for (const Event& e : w.events()) {
         if (e.kind == EventKind::Summoned) ++t.called;
         if (e.kind == EventKind::Became) ++t.changed;
+        if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += e.amount >= 20, brightest = std::max(brightest, int(e.amount));
         if (e.kind == EventKind::Struck) ++t.struck;
         if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot], t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
         if (e.kind == EventKind::Hit && e.fighter < 2 && e.slot >= 0) ++t.hits[e.fighter][e.slot];
@@ -1297,6 +1315,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds) {
     if (w.phase() != Phase::RoundOver) { ++t.unfinished; continue; }
     const double secs = steps / 60. - World::kCountdown;
     t.time += secs, t.shortest = std::min(t.shortest, secs), t.longest = std::max(t.longest, secs);
+    t.bright += double(brightest) / seeds;
     if (w.score(0)) ++t.wins[0]; else if (w.score(1)) ++t.wins[1]; else ++t.draws;
   }
   return t;
@@ -1676,16 +1695,17 @@ void newcomer(int who, std::initializer_list<const char*> uses) {
   const int seeds = std::max(6, seedCount / 4);
   std::set<std::string> used;
   double wins = 0;
-  int called = 0, changed = 0;
+  int called = 0, changed = 0, dazzled = 0;
+  double bright = 0;
   for (int foe = 0; foe < 7; ++foe) {
     const Tally t = tournament(ruins, who, foe, seeds);
     report((defs[size_t(who)].id + ", " + defs[size_t(foe)].id).c_str(), t, seeds);
     CHECK(t.unfinished <= (foe == who ? seeds / 10 : 0) && t.stuck <= seeds / 6);    // two builders can take their time, and they stand and shoot from behind their traps and walls now and then
     CHECK(t.squeezed == 0);                              // nobody is left inside a wall that was built
     if (foe != who) wins += double(t.wins[0]) / seeds / 6;
-    used.insert(t.used.begin(), t.used.end()), called += t.called, changed += t.changed;
+    used.insert(t.used.begin(), t.used.end()), called += t.called, changed += t.changed, dazzled += t.dazzled, bright += t.bright / 7;
   }
-  std::printf("      wins %.0f%%, %d creatures called, form changed %d times\n", wins * 100, called, changed);
+  std::printf("      wins %.0f%%, %d creatures called, form changed %d times, %d stuns by light, %.1f stacks of it at most\n", wins * 100, called, changed, dazzled, bright);
   CHECK(wins > .35 && wins < .75);
   for (const char* id : uses) { const bool uses_it = used.contains(id); if (!uses_it) std::printf("  never used: %s\n", id); CHECK(uses_it); }
 }
