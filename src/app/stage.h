@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <vector>
 #include "actor.h"
 #include "animator.h"
@@ -44,16 +45,19 @@ public:
   void update(const Content&, float dt, glm::vec2 pointerNdc);
   void build(FrameScene&, const Content&, glm::vec2 screen) const;
   Performer one, two;                            // two: only in shots of a pair
+  struct Place { Performer who; float x = 0, aim = 0; int seat = 0; glm::vec3 rim{0}; };      // metres to the right of the middle, now and soon; whose place it is, 0 = nobody's
+  std::array<Place, 6> crew;                     // everybody in a lobby, side by side
+  static constexpr float kPerMetre = 900 / 5.436f, kFeet = 92;      // Shot::Lobby in units of a menu: what a metre is, and how far below the middle they stand
   glm::vec3 face{0, 1.6f, .62f};                 // for portraits: to the side, height and size of what they show, metres
   float turn = 0;                                // the player turns the fighter around
 private:
   struct View { glm::vec3 eye, target; float fov, side; };     // side: how far to the right of the middle the target stands, as a share of the height of the picture
   View viewOf(Shot) const;
-  bool pair() const { return shot_ == Shot::Versus || shot_ == Shot::Lobby; }
+  bool pair() const { return shot_ == Shot::Versus; }
   struct Ember { glm::vec3 pos, vel; float age, life, size; };
   Shot shot_ = Shot::Title;
   View from_{}, now_{};
-  float moved_ = 1, time_ = 0, pairShown_ = 0;
+  float moved_ = 1, time_ = 0, pairShown_ = 0, crewShown_ = 0;
   glm::vec2 sway_{0};
   bool mine_ = true;
   std::vector<Ember> embers_;

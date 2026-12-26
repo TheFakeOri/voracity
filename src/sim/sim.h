@@ -209,7 +209,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   const AbilityDef& ability(int slot, int pick) const { return pick <= 0 || slot >= kInputSlots || size_t(pick) > more[slot].size() ? abilities[slot] : more[slot][size_t(pick - 1)]; } };
 // ---- Items. Bought in the shop before a round, kept for the match. An item changes numbers (Stats) and may have one power: either the player
 // sets it off with a key (When::Key), or something that happens does. Every power has a cooldown.
-constexpr int kItems = 6, kItemKeys = 3, kTiers = 4, kItemGroups = 3;     // an owner can carry this many, and this many of them with a key
+constexpr int kItems = 6, kItemKeys = 3, kTiers = 4, kItemGroups = 3, kChoices = 4;     // an owner can carry this many, and this many of them with a key; a draft offers kChoices
 struct Stats { float health = 0, regen = 0;    // health points, and points per second
   // All others are fractions: .1 = a tenth more, or less of what is bad.
   float speed = 0, damage[kDamageTypes]{}, resist[kDamageTypes]{}, leech[kDamageTypes]{};   // leech: of the damage dealt comes back as health
@@ -251,16 +251,18 @@ struct ItemDef { std::string id, name, icon, about; int tier = 1, group = 0;    
 struct ShopDef { int price[kTiers]{500, 1250, 2500, 4500};
   int start = 1000, round = 1500, more = 500, most = 3000, lost = 300;   // gold for the first round; for the second, so much more for each after it, and never more than that; for whoever lost the last one
   float back = .6f, seconds = 40;              // what an old item sells for; how long the shop stays open between two players, before the first round half as long again
+  // The draft, for matches without gold: before each round everybody gets kChoices items of the same tier to choose one from.
+  std::vector<int> draftTiers{1, 2, 3, 3, 4}; float draftSeconds = 25;   // of each round, the last one for all after it; how long there is to choose between two players, before the first round half as long again
   std::vector<ItemDef> items; std::vector<LastingDef> lasting;
   int find(const std::string& id) const { for (size_t i = 0; i < items.size(); ++i) if (items[i].id == id) return int(i); return -1; } };
 bool loadShop(const std::string& path, ShopDef&, std::string& error);
 bool link(ShopDef&, const std::vector<CharacterDef>&, std::string& error);
 std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>&, const ShopDef&);   // those of the characters, then those of the items
-// Input::order: an item to buy, one to sell, or done with shopping. Counts when it changes, so it may be sent for several steps.
+// Input::order: an item to buy, one to sell, or done with shopping. In a draft: the item to take, or done, which takes whatever suits the fighter, or not done, which takes nothing (only once all places are full). Counts when it changes, so it may be sent for several steps.
 constexpr uint8_t kSell = 240, kDone = 250, kNotDone = 251; constexpr int kMostItems = 200;
 inline uint8_t buying(int item) { return uint8_t(item + 1); }
 inline uint8_t selling(int place) { return uint8_t(kSell + place); }
-enum class Deal : uint8_t { Fine, Closed, Owned, Poor, Full, Keys };       // why something can't be bought: no gold, no room, no key left
+enum class Deal : uint8_t { Fine, Closed, Owned, Poor, Full, Keys };       // why something can't be bought: not on sale, no gold, no room, no key left
 
 struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; bool shadow = true, thin = false; };  // thin: lets you see a fighter behind it
 // How a place is lit and what lies on its ground. Only for the eye.
@@ -271,7 +273,7 @@ struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = f
 inline bool isFire(const LightDef& l) { return l.flicker && l.radius >= 6; }   // a brazier; smaller lights that flicker are candles
 struct ArenaDef { std::string title;         // the name people read
   std::string name, environment; LookDef look; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
-  std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // spawn 0 = player, 1 = opponent
+  std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // where the two of a duel start, or two teams; see World::places() for more
 bool loadCharacter(const std::string& path, CharacterDef&, std::string& error);
 bool loadArena(const std::string& path, ArenaDef&, std::string& error);
 // Fills in Effect::index and its like once all characters are known. False if somebody asks for a thing or a character that isn't there.
@@ -319,6 +321,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t items[kItems]{}; float itemWait[kItems]{}, itemFor[kItems]{};    // place in ShopDef::items + 1, 0 = nothing; seconds until its power is ready, and how long that takes in all
   float itemTally[kItems]{}, itemTime[kItems]{}; glm::vec2 itemSpot[kItems]{}; int itemMate[kItems]{};   // for tricks: something counted, seconds left, a place, a fighter + 1
   int worth[kItems]{}, gold = 0; bool done = false;        // what each sells for; done: has finished shopping
+  uint8_t choices[kChoices]{};                             // in a draft: what there is to choose from in this round, as in `items`
   float ground = 0, power = 0, quick = 0, mud = 0; bool cover = false; };  // from the things it stands on: faster, stronger, quicker cooldowns, slower, out of sight
 struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; float radius = .2f, travelled = 0; Effect effect;
   uint64_t hitMask = 0; int slot = -1; int side = 0, bounced = 0; };  // hitMask: fighters already hit, one bit per id; side: -1 or 1 for the outer ones of a volley side by side, the way they turn off when they are told to
@@ -401,8 +404,9 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
-enum class Market : uint8_t { Closed, Rounds, Open };               // Rounds: between the rounds, for gold. Open: at any time and for nothing
+enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
 struct Again { int owner = 0, item = 0; float left = 0; glm::vec2 pos{0}, aim{0}; Effect effect; };   // an attack that will happen once more, from where it was made
+constexpr int kTeams = 8;                                          // so many can keep a score; Fighter::team below that
 class World {
 public:
   static constexpr float kStep = 1.f / 60.f;
@@ -412,6 +416,8 @@ public:
   static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1, ShopDef shop = {});
   int addFighter(int def, int team, Brain, glm::vec2 pos);
+  std::vector<glm::vec2> places(const std::vector<int>& teams) const;   // a good place to start for a fighter of each of these teams: two teams face each other, more stand in a circle
+  void leaveTo(int fighter, BotLevel);                   // its player has gone, a bot plays on. Online at the same step for everybody
   void setLevel(int fighter, BotLevel level) { if (fighter >= 0 && size_t(fighter) < memory_.size()) memory_[size_t(fighter)].level = level; }   // of a bot, Normal unless told
   void seat();                                           // makes room for the creatures of the fighters; to be called after the last addFighter, or the first step does it
   void step(const Input& human);                         // advance exactly kStep; clears and refills events
@@ -446,6 +452,10 @@ public:
   const ItemDef* item(const Fighter& f, int place) const { return place >= 0 && place < kItems && f.items[place] ? &shop().items[size_t(f.items[place] - 1)] : nullptr; }
   int placeOf(const Fighter& f, int item) const { for (int i = 0; i < kItems; ++i) if (int(f.items[i]) == item + 1) return i; return -1; }
   int keyed(const Fighter& f, int key) const { for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->power.when == When::Key && key-- == 0) return i; return -1; }   // the place that this key uses, or -1
+  bool betweenRounds() const { return market_ == Market::Rounds || market_ == Market::Draft; }
+  int draftTier() const { const std::vector<int>& t = shop().draftTiers; return t.empty() ? 1 : t[std::min(size_t(round_ - 1), t.size() - 1)]; }   // of what is offered before this round
+  int placeFor(const Fighter& f, int item) const;            // where it would go, or -1 if there is no room. In a draft the weakest one makes room
+  Deal takes(const Fighter& f, int item) const;              // whether it could carry it, whatever it costs
   int price(const Fighter& f, int item) const;               // less what its part is worth, if that is there
   Deal deal(const Fighter& f, int item) const;
   Stats stats(const Fighter& f) const;                       // of all items together. Creatures get the damage, resistance and effect durations of their owner's
@@ -486,12 +496,14 @@ public:
   const CharacterDef& def(int i) const { return fixed_->defs[size_t(i)]; }
   const ArenaDef& arena() const { return fixed_->arena; }
   Phase phase() const { return phase_; } float phaseTime() const { return phaseTime_; }  // seconds since the phase began; below zero while the countdown still waits
-  int score(int team) const { return score_[team & 1]; }
+  int score(int team) const { return team >= 0 && team < kTeams ? score_[team] : 0; }     // rounds won
+  int bestOf(int but) const { int best = 0; for (int t = 0; t < kTeams; ++t) if (t != but) best = std::max(best, score_[t]); return best; }     // the highest score of all other teams
+  int sides() const;                                         // how many teams have somebody who really fights
   int roundsToWin() const { return toWin_; }
   int round() const { return round_; }                        // the first one is 1
   float roundLimit() const { return limit_; }
   bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }
-  bool matchOver() const { return toWin_ > 0 && (score_[0] >= toWin_ || score_[1] >= toWin_); }   // stays in RoundOver from then on
+  bool matchOver() const { return toWin_ > 0 && bestOf(-1) >= toWin_; }   // stays in RoundOver from then on
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
   bool canSee(const Fighter& viewer, const Fighter& target) const; // any part of the target is in view and the viewer isn't blind; fighters only know about opponents they can see or hear
   bool blocked(glm::vec2 a, glm::vec2 b, float radius) const; // swept circle against non-low walls and the border
@@ -513,7 +525,7 @@ private:
   bool seated_ = false;
   void rebuild();
   Ground ground() const;
-  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[2]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
+  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
   Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app

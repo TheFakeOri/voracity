@@ -27,7 +27,7 @@ public:
   bool opening() const { return world_->phase() == Phase::Countdown && world_->phaseTime() < 0 && world_->round() == 1; }
   void skipOpening() { if (offline_ && !match_) offline_->skipOpening(); }
   bool finished() const { return !match_ && world_->matchOver() && (ended_ || world_->phaseTime() > 5.4f); }    // offline: there is a winner, and everybody has seen it
-  int victor() const;                    // the fighter who has won the match, once the camera shows it; or -1
+  int victor() const;                    // the fighter who has won the match, once the camera shows it; or -1. The player rather than a teammate
   void skipEnding() { if (victor() >= 0) ended_ = true; }
   float pace() const;                    // offline: the last blow of a match in slow motion
   const MatchReport& report() const { return stats_.report(); }
@@ -40,19 +40,21 @@ public:
   int character() const { return character_; }
   int opponent() const { return opponent_; }
 
-  // Online the world belongs to the match, which both players' commands move on.
-  void startOnline(net::Rollback&, const std::string& opponent);
+  // Online the world belongs to the match, which the commands of all players move on.
+  void startOnline(net::Rollback&, const std::vector<std::string>& names);      // of the fighters
   void endOnline();                      // back to an offline match
   bool online() const { return match_ != nullptr; }
-  void catchUp();                        // once per frame, when the opponent's commands have been read
-  void setLine(int ping, float waiting) { mode_.ping = ping; mode_.waiting = waiting; }     // for the display: milliseconds, seconds without a word
+  int fighting() const { return fighting_; }                    // how many fighters there are, creatures aside
+  void catchUp();                        // once per frame, when the others' commands have been read
+  void setLine(int ping, float waiting, const std::string& whom) { mode_.ping = ping, mode_.waiting = waiting, mode_.whom = whom; }     // for the display: milliseconds, seconds without a word, from whom
+  void tell(const std::string& what) { hud_.note(what, {.80f, .78f, .72f}); }
 
   void collectInput(const InputLayer&, glm::vec2 pointerNdc);   // once per frame, before the steps
   void idle();                                                  // instead of it while a menu is open: hands off the controls
   bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
   void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
-  bool step();                                                  // one fixed simulation step; false = the opponent's commands are missing, try again later
+  bool step();                                                  // one fixed simulation step; false = somebody's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
   void setTaste(float shake, bool numbers) { camera_.setShake(shake); mode_.numbers = numbers; }
   void toggleMoves() { moves_ = !moves_; }
@@ -91,6 +93,13 @@ private:
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
   Camera openingCamera() const;
+  bool crowd() const { return fighting_ > 2; }                  // more than the two of a duel
+  void watch(float dt);                       // chooses whom the camera follows
+  void watchNext();
+  int nearestFoe(int fighter, bool seen) const;                 // -1 = none; seen: only those in view
+  float nearness(glm::vec2 pos) const;        // 1 close to what the camera follows, 0 far away: how much of a blow shakes it
+  std::string nameOf(int fighter) const;      // as the player knows them when there are more than two
+  glm::vec4 toneOf(int fighter) const;        // for the display
   bool posing() const { return opening() || victor() >= 0; }    // the camera is close to a fighter and there is nothing to play
   Camera closeUp(const FighterView&, float side, float along) const;
   void begin();                               // a new world: everything seen until now is gone
@@ -128,6 +137,7 @@ private:
   FxStyle eventStyle(const Event&) const;
   void logEvent(const Event&) const;
   glm::vec3 teamColor(int team) const;        // your own team is always the blue one
+  glm::vec3 colorOf(const Fighter&) const;    // as above, but teammates differ a little from the player
 
   Content& content_;
   const Roster& roster_;
@@ -157,6 +167,7 @@ private:
   bool versusBot_, log_, patient_ = true;
   HudMode mode_;
   int rounds_ = 0, level_ = 1;
+  bool draftMode_ = false;                   // see MatchPlan::draft
   bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
   float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner
   uint32_t seed_;
@@ -167,5 +178,7 @@ private:
   float alpha_ = 1, time_ = 0, hurt_ = 0;
   glm::vec2 aim_{0, 1};
   int me_ = 0;                                // the fighter of this player
+  int eye_ = 0, killer_ = -1, fighting_ = 2;  // eye_: whom the camera follows, somebody else once the player has fallen; fighting_: how many there are without creatures
+  float down_ = 0;                            // seconds since the player fell while the others go on
 };
 }

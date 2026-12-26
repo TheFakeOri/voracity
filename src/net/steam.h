@@ -15,13 +15,14 @@ std::string myName();                               // names are cut down to wha
 uint64_t myId();
 
 enum class Reach { Everyone, Friends };             // Everyone: in the public list. Friends: they see it in Steam, others need an invitation
-struct Lobby { uint64_t id = 0; std::string host, state, version; int members = 0, seats = 0; };
+struct Lobby { uint64_t id = 0; std::string host, state, version, mode, items; int members = 0, seats = 0, rounds = 0; };    // mode, items: see Session::tellSteam()
 void createLobby(Reach, int seats);
 void joinLobby(uint64_t);
 void leaveLobby();
 uint64_t lobby();                                   // the one we are in, 0 = none
 uint64_t lobbyOwner();
 void setLobbyData(const char* key, const std::string& value);
+void setSeats(int);                                 // of our lobby, if we own it
 std::string lobbyData(const char* key);
 void search();                                      // fills publicLobbies() a moment later
 bool searching();

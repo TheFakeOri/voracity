@@ -75,7 +75,7 @@ template <class A> void fields(A& a, Fighter& f) {
   each(a, f.owner, f.life, f.entering, f.self, f.form, f.rest, f.pick, f.castPick, f.magazine, f.bag, f.stock, f.shield, f.shielded, f.haste, f.hasted, f.boost, f.boosted, f.frail,
        f.hearing, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
   each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted,
-       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.worth, f.gold, f.done);
+       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.worth, f.gold, f.done, f.choices);
 }
 template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect); }
@@ -121,9 +121,10 @@ bool World::load(const std::vector<uint8_t>& data) {
   World next = *this;
   Loader l{data};
   if (!all(l, next) || !l.ok || l.at != data.size() || next.fighters_.size() != fighters_.size() || next.made_.size() != made_.size()) return false;
+  const auto played = [](const Fighter& f) { return f.brain == Brain::Human || f.brain == Brain::Bot; };      // a bot may have taken over
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter &f = next.fighters_[i], &now = fighters_[i];
-    if (f.id != now.id || f.team != now.team || f.brain != now.brain || f.owner != now.owner || (f.owner < 0 && f.self != now.self)) return false;
+    if (f.id != now.id || f.team != now.team || (f.brain != now.brain && !(played(f) && played(now))) || f.owner != now.owner || (f.owner < 0 && f.self != now.self)) return false;
   }
   if (!next.sane()) return false;
   next.events_.clear();
@@ -139,7 +140,7 @@ bool World::sane() const {
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
   const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Squares && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
   const int characters = int(fixed_->defs.size());
-  if (phase_ > Phase::Shop || market_ > Market::Open || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ > 1 || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
+  if (phase_ > Phase::Shop || market_ > Market::Draft || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ >= kTeams || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
   for (const int n : made_) if (n < 0) return false;
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter& f = fighters_[i];
@@ -150,6 +151,7 @@ bool World::sane() const {
     for (const uint8_t r : f.bag[Slot::Attack]) if (r > kRarities) return false;
     if (f.act > Act::Dead || !slot(f.castSlot) || (f.castSlot >= 0 && castEffects(f).empty()) || !effect(m.dash)) return false;
     for (const uint8_t i : f.items) if (size_t(i) > shop().items.size()) return false;
+    for (const uint8_t i : f.choices) if (size_t(i) > shop().items.size()) return false;
     for (const int i : f.itemMate) if (i < 0 || size_t(i) > fighters_.size()) return false;
     for (const int v : f.worth) if (v < 0 || v > 1000000) return false;
     if (f.gold < 0 || f.gold > 1000000) return false;

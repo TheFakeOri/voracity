@@ -1895,6 +1895,72 @@ TEST(items, gold_and_the_shop) {
   for (const char* i : {"whetstone", "worn_boots", "tide_glass"}) full.give(0, i);
   CHECK(full.w.deal(full.at(0), full.w.shop().find("thick_hide")) == Deal::Full && full.w.deal(full.at(0), full.w.shop().find("butchers_hone")) == Deal::Fine);
 }
+TEST(items, one_out_of_four) {
+  World w(flat(), {brawler()}, 7, shelf());
+  for (int i = 0; i < 3; ++i) w.addFighter(0, i, Brain::Human, {float(i) * 3 - 3, 0});       // everybody against everybody
+  w.addFighter(0, 3, Brain::Bot, {0, 5});
+  w.market(Market::Draft), w.playTo(100, .1f);                 // hunger decides the rounds
+  Input in[4];
+  for (Input& i : in) i.aim = {0, -5};
+  const auto step = [&](int n = 1) { while (n-- > 0) w.step(in, 4); };
+  const auto order = [&](int who, uint8_t what) { in[who].order = what; step(); in[who].order = 0; step(); };
+  const auto owned = [&](int who) { const Fighter& f = w.fighters()[size_t(who)]; return int(std::count_if(std::begin(f.items), std::end(f.items), [](uint8_t i) { return i > 0; })); };
+  const auto& all = w.shop().items;
+  const std::vector<int>& tiers = w.shop().draftTiers;
+  for (int round = 1; round <= 9; ++round) {
+    for (int i = 0; i < 60 * 60 && w.phase() != Phase::Shop; ++i) step();
+    CHECK(w.phase() == Phase::Shop && w.round() == round && w.draftTier() == tiers[std::min(size_t(round), tiers.size()) - 1]);
+    for (const Fighter& f : w.fighters()) {
+      int groups = 0;
+      for (int i = 0; i < kChoices; ++i) {
+        CHECK(f.choices[i] > 0);
+        const ItemDef& d = all[size_t(f.choices[i] - 1)];
+        CHECK(d.tier == w.draftTier() || round > int(tiers.size()));         // later on there may not be enough of the highest
+        groups |= 1 << d.group;
+        CHECK(std::count(std::begin(f.choices), std::end(f.choices), f.choices[i]) == 1);
+        CHECK(f.brain == Brain::Bot || w.deal(f, f.choices[i] - 1) == Deal::Fine);
+      }
+      CHECK(groups == 7 || round > 3);
+      CHECK(f.gold == 0);
+    }
+    World copy(flat(), {brawler()}, 7, shelf());
+    copy = w;
+    CHECK(copy.load(w.save()) && copy.checksum() == w.checksum());
+    CHECK(w.fighters()[3].done && owned(3) == std::min(round, kItems));
+    if (round <= kItems) {
+      const Fighter& a = w.fighters()[0];
+      const int before = owned(0), first = a.choices[0] - 1, second = a.choices[1] - 1;
+      int other = 0;
+      while (std::find(std::begin(a.choices), std::end(a.choices), uint8_t(other + 1)) != std::end(a.choices) || w.placeOf(a, other) >= 0) ++other;
+      order(0, buying(other)), order(0, selling(0)), order(0, kNotDone);
+      CHECK(owned(0) == before && !a.done);                                  // only what is offered, and nothing is sold or refused
+      order(0, buying(second));
+      CHECK(owned(0) == before + 1 && w.placeOf(a, second) >= 0 && a.done && a.health == w.most(a));
+      order(0, buying(first));
+      CHECK(owned(0) == before + 1 && w.placeOf(a, first) < 0);              // one is enough
+      order(1, kDone);
+      CHECK(owned(1) == before + 1 && w.phase() == Phase::Shop);
+      step(int(w.shopTime() * 60));                                          // the third one never answers
+      CHECK(owned(2) == before + 1);
+    } else {
+      const std::vector<uint8_t> had(std::begin(w.fighters()[0].items), std::end(w.fighters()[0].items));
+      const Fighter &a = w.fighters()[0], &b = w.fighters()[1];
+      order(0, kNotDone);
+      CHECK(a.done && std::equal(had.begin(), had.end(), std::begin(a.items)));   // all places full: may keep them
+      const int take = b.choices[0] - 1, place = w.placeFor(b, take);
+      for (int i = 0; i < kItems; ++i) CHECK(w.item(b, i)->tier >= w.item(b, place)->tier);
+      order(1, buying(take));
+      CHECK(w.placeOf(b, take) == place && owned(1) == kItems);
+      order(2, kDone);
+    }
+    CHECK(w.phase() == Phase::Countdown);
+    for (const Fighter& f : w.fighters()) {
+      int keys = 0;
+      for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) keys += d->power.when == When::Key;
+      CHECK(keys <= kItemKeys && f.choices[0] == 0);
+    }
+  }
+}
 TEST(items, twelve_rules_of_their_own) {
   { CharacterDef c = brawler(); c.health = 1000; Bench b({-3.5f, 0}, c); b.give(0, "seventh_toll"); for (int i = 1; i <= 14; ++i) { const float d = b.blow(0, Attack); NEAR(d, i % 7 ? 10 : 20, .01); } }
   { Bench b; const int i = b.give(0, "stubborn_root"); const float hit = b.blow(1, Attack); NEAR(hit, 7, 2.1); CHECK(b.at(0).itemTally[i] >= .8f);
@@ -2083,6 +2149,58 @@ TEST(round, the_hunger_ends_what_takes_too_long) {
   CHECK(even > 14 && even < 26);
   CHECK(play(.4f, .8f, winner) < even);
   CHECK(winner == 1);
+}
+// More than two: the round goes on until one team is left, the last one standing gets the point.
+TEST(round, everyone_alone_and_teams) {
+  CharacterDef sturdy = brawler();
+  sturdy.abilities[Attack].effects[0].damage = 1000;
+  const auto down = [&](World& w, int by, int whom) {        // puts one next to the other and lets it strike
+    const int before = w.score(0) + w.score(1) + w.score(2) + w.score(3);
+    std::vector<Input> in(w.fighters().size());
+    for (int i = 0; i < 2000 && w.fighters()[size_t(whom)].act != Act::Dead; ++i) {
+      const Fighter &a = w.fighters()[size_t(by)], &b = w.fighters()[size_t(whom)];
+      in[size_t(by)].move = glm::distance(a.pos, b.pos) > 1.2f ? glm::normalize(b.pos - a.pos) : vec2(0);
+      in[size_t(by)].aim = b.pos, in[size_t(by)].hold[Attack] = glm::distance(a.pos, b.pos) < 1.6f;
+      w.step(in.data(), in.size());
+    }
+    CHECK(w.fighters()[size_t(whom)].act == Act::Dead);
+    return w.score(0) + w.score(1) + w.score(2) + w.score(3) > before;
+  };
+  const auto next = [](World& w) { for (int i = 0; i < 600 && w.phase() != Phase::Fighting; ++i) w.step({}); CHECK(w.phase() == Phase::Fighting); };
+  {
+    World w(flat(), {sturdy}, 3);
+    const std::vector<vec2> at = w.places({0, 1, 2, 3});
+    CHECK(at.size() == 4);
+    for (size_t a = 0; a < 4; ++a) for (size_t b = 0; b < a; ++b) CHECK(glm::distance(at[a], at[b]) > 8);
+    for (int i = 0; i < 4; ++i) CHECK(w.addFighter(0, i, Brain::Human, at[size_t(i)]) == i);
+    w.playTo(2);
+    CHECK(w.sides() == 4);
+    next(w);
+    const vec2 first = w.fighters()[0].home;
+    CHECK(!down(w, 2, 0) && w.phase() == Phase::Fighting);
+    CHECK(!down(w, 2, 1) && w.phase() == Phase::Fighting);
+    CHECK(down(w, 2, 3) && w.phase() == Phase::RoundOver && w.score(2) == 1 && w.bestOf(-1) == 1 && w.bestOf(2) == 0 && !w.matchOver());
+    next(w);
+    CHECK(w.fighters()[3].home == first && w.fighters()[0].home != first);      // everybody starts at another place
+    CHECK(!down(w, 2, 0) && !down(w, 2, 1) && down(w, 2, 3) && w.score(2) == 2 && w.matchOver());
+  }
+  {
+    World w(flat(), {sturdy}, 3);
+    const std::vector<int> teams{0, 1, 0, 1};
+    const std::vector<vec2> at = w.places(teams);
+    for (int i = 0; i < 4; ++i) w.addFighter(0, teams[size_t(i)], Brain::Human, at[size_t(i)]);
+    w.playTo(1);
+    next(w);
+    const vec2 first = w.fighters()[0].home;
+    CHECK(first.x < 0 && w.fighters()[2].home.x < 0 && w.fighters()[1].home.x > 0 && w.fighters()[3].home.x > 0);
+    CHECK(!down(w, 1, 0) && !down(w, 2, 1) && w.phase() == Phase::Fighting);
+    w.leaveTo(3, BotLevel::Easy);                             // its player has gone
+    CHECK(w.fighters()[3].brain == Brain::Bot && w.sides() == 2);
+    World copy(flat(), {sturdy}, 9);
+    for (int i = 0; i < 4; ++i) copy.addFighter(0, teams[size_t(i)], Brain::Human, at[size_t(i)]);
+    CHECK(copy.load(w.save()) && copy.checksum() == w.checksum() && copy.fighters()[3].brain == Brain::Bot);
+    if (w.fighters()[2].act != Act::Dead && w.phase() == Phase::Fighting) CHECK(down(w, 2, 3) && w.score(0) == 1 && w.score(1) == 0 && w.matchOver());
+  }
 }
 TEST(round, flow_and_score) {
   CharacterDef c = brawler();

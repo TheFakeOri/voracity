@@ -1,5 +1,6 @@
 #include "ops.h"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 namespace vor {
 namespace {
@@ -67,6 +68,44 @@ int World::addFighter(int def, int team, Brain brain, glm::vec2 pos) {
   return f.id;
 }
 
+int World::sides() const {
+  uint64_t there = 0;
+  for (const Fighter& f : fighters_) if (f.brain != Brain::Dummy && f.brain != Brain::Creature) there |= bit(f.team & 63);
+  return std::popcount(there);
+}
+std::vector<glm::vec2> World::places(const std::vector<int>& teams) const {
+  const ArenaDef& a = arena();
+  std::vector<int> all;
+  for (const int t : teams) if (std::find(all.begin(), all.end(), t) == all.end()) all.push_back(t);
+  std::vector<glm::vec2> out;
+  std::vector<int> there(all.size(), 0);
+  for (const int t : teams) {
+    const size_t side = size_t(std::find(all.begin(), all.end(), t) - all.begin());
+    const int mate = there[side]++;
+    const float beside = float((mate + 1) / 2) * (mate % 2 ? 1.f : -1.f);      // 0, 1, -1, 2, -2: in a row next to each other
+    if (all.size() <= 2 && a.spawns.size() > 1) { out.push_back(a.spawns[side] + glm::vec2(0, 2.6f * beside)); continue; }
+    // As far from each other as the arena allows, the first one on the left.
+    const float angle = kPi + 2 * kPi * float(side) / float(all.size());
+    glm::vec2 at = a.half * glm::vec2(.66f, .66f) * glm::vec2(cosOf(angle), sinOf(angle)) + glm::vec2(2.6f * beside, 0);
+    const glm::vec2* best = nullptr;                                            // only where one can walk to the others
+    for (const glm::vec2& o : fixed_->open) if (!best || glm::distance(o, at) < glm::distance(*best, at)) best = &o;
+    out.push_back(best ? *best : at);
+  }
+  return out;
+}
+void World::leaveTo(int fighter, BotLevel level) {
+  if (fighter < 0 || size_t(fighter) >= fighters_.size() || fighters_[size_t(fighter)].brain != Brain::Human) return;
+  fighters_[size_t(fighter)].brain = Brain::Bot;
+  Memory& m = memory_[size_t(fighter)];
+  m.level = level, m.target = -1;
+  if (phase_ != Phase::Shop || fighters_[size_t(fighter)].done) return;
+  Ops ops{*this};                                // nobody has to wait for its shopping
+  Fighter& f = fighters_[size_t(fighter)];
+  if (market_ == Market::Draft) ops.trade(f, kDone);
+  else ops.furnish(f);
+  f.done = true;
+}
+
 Ground World::ground() const { return {arena(), &built_}; }
 bool World::clearSight(glm::vec2 a, glm::vec2 b) const {
   const Ground all = ground();
@@ -113,7 +152,7 @@ void World::step(const Input* byFighter, size_t count) {
   events_.swap(pending_);
   Ops ops{*this};
   phaseTime_ += kStep;
-  if (phase_ == Phase::Countdown && market_ == Market::Rounds && !shopped_ && phaseTime_ > -kEps) {
+  if (phase_ == Phase::Countdown && betweenRounds() && !shopped_ && phaseTime_ > -kEps) {
     ops.openShop();
   } else if (phase_ == Phase::Shop) {
     for (Fighter& f : fighters_) if (f.brain == Brain::Bot && !f.done) ops.trade(f, kDone);      // took over from a player in the middle of it
@@ -126,7 +165,7 @@ void World::step(const Input* byFighter, size_t count) {
   } else if (phase_ == Phase::RoundOver && phaseTime_ >= kRoundOver - kEps && !matchOver()) {
     ++round_;
     ops.resetRound(events_);
-    if (toWin_ > 0 && market_ != Market::Rounds) phaseTime_ = -kBetween;
+    if (toWin_ > 0 && !betweenRounds()) phaseTime_ = -kBetween;
   }
 
   // Everyone decides on the same picture of the world, then everyone acts.
@@ -255,6 +294,16 @@ void World::Ops::resetRound(std::vector<Event>& out) {
   w.phase_ = Phase::Countdown;
   w.phaseTime_ = 0;
   w.shopped_ = false;
+  if (w.sides() > 2) {                           // everybody starts where another one did, so that nobody has the best place for the whole match
+    Fighter* last = nullptr;
+    glm::vec2 first{0};
+    for (Fighter& f : w.fighters_) {
+      if (f.brain == Brain::Dummy || f.brain == Brain::Creature) continue;
+      if (last) last->home = f.home; else first = f.home;
+      last = &f;
+    }
+    last->home = first;
+  }
   for (Fighter& f : w.fighters_) toHome(f);
   for (Fighter& f : w.fighters_) {
     if (f.brain == Brain::Creature) continue;
@@ -958,22 +1007,20 @@ void World::Ops::rounds() {
   if (w.phase_ != Phase::Fighting) return;
   // Dummies are furniture here: only teams with a real fighter can win or lose.
   const Fighter* winner = nullptr;
-  bool lost = false;
+  bool more = false;                             // two teams or more still stand
   for (const Fighter& f : w.fighters_) {
-    if (f.brain == Brain::Dummy || f.brain == Brain::Creature) continue;
-    bool standing = false;
-    for (const Fighter& o : w.fighters_) standing |= o.team == f.team && o.brain != Brain::Dummy && o.brain != Brain::Creature && o.act != Act::Dead;
-    if (!standing) lost = true;
-    else if (!winner && f.act != Act::Dead) winner = &f;
+    if (f.brain == Brain::Dummy || f.brain == Brain::Creature || f.act == Act::Dead) continue;
+    if (!winner) winner = &f;
+    else more |= f.team != winner->team;
   }
-  if (!lost) return;
+  if (more || (winner && w.sides() < 2)) return;
   w.phase_ = Phase::RoundOver;
   w.phaseTime_ = 0;
-  w.lastWinner_ = winner ? int8_t(winner->team & 1) : int8_t(-1);
+  w.lastWinner_ = winner ? int8_t(winner->team) : int8_t(-1);
   Event e;
   e.kind = EventKind::RoundWon, e.amount = -1;
   if (winner) {
-    ++w.score_[winner->team & 1];
+    if (winner->team >= 0 && winner->team < kTeams) ++w.score_[winner->team];
     won(winner->team);
     e.fighter = winner->id, e.pos = winner->pos, e.dir = dirOf(winner->facing), e.amount = float(winner->team);
   }
