@@ -166,7 +166,7 @@
       }
     ],
     "ult": {
-      "id": "grand_bloom", "name": "Grand Bloom", "clip": "cache", "cooldown": 24, "castTime": 0.5, "recover": 0.1, "moveScale": 0.4, "warmup": 8,
+      "id": "grand_bloom", "name": "Grand Bloom", "clip": "cache", "cooldown": 24, "castTime": 0.5, "recover": 0.1, "moveScale": 0.4, "warmup": 20,
       "icon": "ui/tack/grand_bloom.png",
       "about": "Calls down a great chest somewhere on the map. It always holds an epic or mythic weapon, and steel for the strongest walls.",
       "effects": [ { "kind": "place", "at": 0.3, "what": "grand_bloom", "anywhere": true, "fx": "build" } ]

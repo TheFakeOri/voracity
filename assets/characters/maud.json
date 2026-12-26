@@ -105,7 +105,7 @@
       "about": "A quick step in any direction, twice. Each one readies your pieces for their next order a second sooner."
     },
     "ult": {
-      "id": "regnant", "name": "The Regnant", "clip": "crown", "cooldown": 40, "castTime": 0.62, "recover": 0.3, "moveScale": 0.2, "warmup": 18,
+      "id": "regnant", "name": "The Regnant", "clip": "crown", "cooldown": 40, "castTime": 0.62, "recover": 0.3, "moveScale": 0.2, "warmup": 20,
       "icon": "ui/maud/regnant.png", "onRelease": true,
       "effects": [ { "kind": "place", "at": 0.5, "range": 8, "what": "regnant", "fx": "regnant_call" } ],
       "about": "The queen drops from above and every line around her breaks open. Send her on twice more. She finishes enemies who are low, sooner the more they are in check."
