@@ -123,6 +123,19 @@ vec2 ripples(vec2 p, float strength) {
 }
 float viewDepth(float depth) { return F.proj[3][2] / (depth + F.proj[2][2]); } // positive metres in front of the eye
 
+// The sunlit dust of air.frag without its march, for the level that goes without: rgb is light added, a how much of what lies behind is lost.
+vec4 haze(vec3 p) {
+  if (F.air.y <= 0.0) return vec4(0);
+  vec3 d = p - F.eyeTime.xyz;
+  float len = length(d);
+  d /= len;
+  len = min(len, 70.0);
+  float from = F.eyeTime.y > 8.0 && d.y < -1e-3 ? min((8.0 - F.eyeTime.y) / d.y, len) : 0.0;
+  float k = 1.1225 - 0.7 * dot(d, F.sunDir.xyz), phase = (0.4 + 0.5265 / (k * sqrt(k))) / (4.0 * PI);
+  float gone = 1.0 - exp(-F.air.y * 0.022 * (len - from));
+  return vec4((F.sunColor.rgb * phase * 0.62 * F.sunColor.w + F.sh[0].rgb * F.sky.rgb * F.params.x * 0.105) * gone, gone);
+}
+
 // How much of the line a -> b on the ground is cut by an occluder, 0..1 with a soft edge that widens with distance. `at` is where, 0..1.
 // An occluder that contains a or b is ignored, so nothing hides or shades itself.
 float cutBy(Occluder o, vec2 a, vec2 b, float soft, float spread, out float at) {

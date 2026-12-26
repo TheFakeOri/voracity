@@ -209,3 +209,7 @@ The pictures of the items (`ui/items`) were made for the game by `tools/make_ite
 - Delapouite (https://delapouite.com): hatchet, notebook, drum, animal-hide, tree-roots, greaves, pirate-coat, machine-gun-magazine, heavy-bullets, car-battery, silver-bullet, nest-eggs
 - Lucas (lucasms): cloak
 - Skoll: breaking-chain
+
+## Libraries
+
+meshoptimizer (`third_party/meshoptimizer`, https://github.com/zeux/meshoptimizer), Copyright (c) 2016-2026 Arseny Kapoulkine, MIT licence, makes the simpler versions of the models.

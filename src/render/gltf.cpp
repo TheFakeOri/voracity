@@ -1,4 +1,5 @@
 #include "gltf.h"
+#include "lod.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -542,6 +543,7 @@ bool loadGltf(const fs::path& path, const TextureRules& rules, const Each& each,
     all.add(b);
   }
   if (!all.valid()) { error = "The model " + shown + " has nothing to draw."; return false; }
+  simplify(m, each);
   m.info.boundsMin = all.lo;
   m.info.boundsMax = all.hi;
   return true;

@@ -1804,7 +1804,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const int winner = victor();
   const bool posed = winner >= 0 || opening();
   scene.camera = opening() ? openingCamera() : winner >= 0 ? closeUp(views_[size_t(winner)], winner == me_ ? -1.f : 1.f, saturate((world_->phaseTime() - Hud::kEnding) / 4)) : camera_.camera();
-  scene.instances = content_.scenery;
+  scene.scenery = true, scene.sceneryThins = !lens;
   scene.decals = content_.scenery2d;
   const auto& fighters = world_->fighters();
   const float playerHealth = fighters[me_].health / std::max(1.f, world_->most(fighters[me_]));
