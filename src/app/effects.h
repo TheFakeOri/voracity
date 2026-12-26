@@ -90,6 +90,12 @@ public:
   void ricochet(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
   void unwind(glm::vec2 pos, const FxStyle&, bool out);                                 // a creature of thread comes out of it, or falls back into it
   void dart(glm::vec2 from, glm::vec2 dir, float far, const FxStyle&);                  // the way a pinwasp strikes
+  // For somebody with a long body, in serpent.cpp
+  void swallow(glm::vec3 mouth, glm::vec3 color, float worth);
+  void sprint(glm::vec2 pos, float thick, float dt);                                    // every frame, for a few places along the body
+  void windfall(glm::vec2 pos);                                                         // the big orb is there
+  void scrape(glm::vec2 pos, glm::vec2 dir, float strength);                            // scales tear past somebody
+  void deflect(glm::vec2 pos, glm::vec2 dir, glm::vec3 color);                          // a shot meets them
   void emit(FrameScene&) const;
 private:
   struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true, plain = false; };   // life 0 = only for this frame

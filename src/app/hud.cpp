@@ -320,6 +320,16 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     over -= 10;
   }
   if (def.rage.exists()) rage(ui, {cx, over + 2}, f, look), over -= 72;
+  if (def.coil.exists()) {                         // how large it has grown
+    const Box strip{{hb.pos.x, over - 11}, {hb.size.x, 7}};
+    const float grown = saturate(f.bulk / def.coil.most), burn = f.sprinting ? .5f + .5f * std::sin(time_ * 16) : 0.f;
+    if (f.sprinting) ui.soft(strip, with(kGlow, .30f + .20f * burn), 12, 3);
+    ui.rect(strip.grown(3), with(kInk, .86f), 3);
+    if (grown > 0) ui.shade({strip.pos, {strip.size.x * grown, strip.size.y}}, glm::mix(kBrass, kGlow, burn), glm::mix(kGlow, kBone, .5f * burn), {1, 0}, 1);
+    for (int n = 1; n < 8; ++n) ui.rect({strip.pos + glm::vec2(strip.size.x * float(n) / 8, 0), {1, strip.size.y}}, {0, 0, 0, .5f});
+    ui.text({strip.right() + 12, strip.mid().y}, whole(f.bulk), {17, grown >= 1 ? kGlow : kBone, kNarrow, .02f});
+    over -= 20;
+  }
   state(ui, {cx, over - 14}, content, world, f);
   float up = over - 50;                            // the newest find is the lowest
   if ((mode.held >= 0 && !def.deck.exists()) || turned_ > 0) up -= 92;

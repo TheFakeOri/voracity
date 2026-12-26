@@ -3,7 +3,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SprintKey = 12ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
@@ -76,6 +76,9 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Squares: p.owner = -1; p.seconds = 0; audio_.cue("squares", e.fx, p); break;
     case EventKind::Stepped: p.owner = -1; p.seconds = 0; audio_.cue("stepped", e.fx, p); break;
     case EventKind::Bounced: p.owner = -1; p.seconds = 0; audio_.cue("bounced", e.fx, p); break;
+    case EventKind::Ate: if (e.fighter == me) p.seconds = 0, p.pitch = 1 + .16f * std::min(1.f, f.bulk / std::max(1.f, def.coil.most)), audio_.cue("ate", e.amount > 3 ? "big" : "small", p); break;      // nobody else knows what is there
+    case EventKind::Turned: p.owner = -1; p.seconds = 0; if (known(e.other)) audio_.cue("turned", w.def(fighters[size_t(e.other)].def).id, p); break;
+    case EventKind::Sprinted: if (e.amount > 0) p.seconds = 0, audio_.cue("sprinted", def.id, p); break;
     case EventKind::Struck: p.owner = -1; p.seconds = 0; audio_.cue("struck", e.fx, p); break;
     case EventKind::Reflected: p.owner = -1; p.seconds = 0; audio_.cue("reflected", e.other < 0 ? def.id : e.fx, p); break;
     case EventKind::Charged: p.seconds = 0; audio_.cue(e.amount >= 1 ? "charged" : "charging", ability ? ability->id : std::string(), p); break;
@@ -149,6 +152,7 @@ void Sounds::fighter(const World& w, const Fighter& f) {
   if (f.act == Act::Dead) return;
   Play p; p.pos = f.pos;
   if (f.gliding()) audio_.hold(GlideKey | uint32_t(f.id), "gliding", w.def(f.def).id, p);
+  if (f.sprinting) audio_.hold(SprintKey | uint32_t(f.id), "sprinting", w.def(f.def).id, p);
   if (f.charging > 0 && f.chargeSlot >= 0) audio_.hold(ChargeKey | uint32_t(f.id), "holding", w.ability(f, f.chargeSlot).id, p);
   if (const std::optional<Effect> e = w.beam(f)) audio_.hold(BeamKey | uint32_t(f.id), "beam", e->fx, p);
   if (!f.enraged) return;

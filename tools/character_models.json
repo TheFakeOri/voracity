@@ -145,5 +145,16 @@
       "needle_dead": {"texture": 512},
       "core": {"texture": 512}
     }
+  },
+  "vorago": {
+    "from": "vorago/models",
+    "defaults": {"texture": 2048, "quality": 88, "tone": {"vorago_body": 0.62, "vorago_head": 0.8}},
+    "files": {
+      "vorago": {},
+      "vorago_body_a": {},
+      "vorago_body_b": {},
+      "vorago_body_c": {},
+      "vorago_tail": {"texture": 1024}
+    }
   }
 }

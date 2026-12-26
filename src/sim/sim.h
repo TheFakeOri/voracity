@@ -16,11 +16,13 @@ struct Ground;
 // Rift takes the caster high above the arena, from where they glide down, see GlideDef.
 // Beam is held on for `duration` and follows the aim slowly, Rays strike in straight lines from a thing, Recall calls the thrown weapon home.
 // Reap takes all stacks of the lasting effect `what` that the caster has put on anybody, and does its damage and heal once for each of them.
+// Touch, Feed, Drag and Sprint are for somebody with a long body, see CoilDef. Touch is what the body does to whoever it touches; Feed lays an orb worth `amount`
+// down `range` metres ahead; Drag pulls opponents within `range` to the head for `duration`; Sprint makes it `speed` times as fast for `amount` of its size a second.
 // Damage of weapons is physical, damage of abilities and of whatever they put into the world is magical, unless an effect says something else.
 // Anything that makes a fighter stronger or tougher against only one of them goes through World::bonus and World::resist.
 enum class DamageType : uint8_t { Physical, Magical };
 constexpr int kDamageTypes = 2;
-enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift };
+enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint };
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
 enum class Wear : uint8_t { Together, OneByOne };   // Together: one clock for all stacks. A new stack renews it, and at the end they all go. OneByOne: each time the clock runs out, one stack goes
@@ -181,6 +183,21 @@ struct BeamDef { float length = 0, halfAngle = 0, hunts = 0;             // hunt
   float charge = 0, idle = 0, most = 0; };     // the ultimate charges by light instead of time: its cooldown runs `idle` as fast as the clock, and `charge` faster for each stack of Lit on all opponents together, up to `most`. charge 0 = by time
 // A lasting effect for as long as somebody who is lit is behind its back.
 struct ChasedDef { std::string what; int index = -1; float halfAngle = 0; };   // halfAngle: of what counts as behind
+// A long body that follows the head on the way it took (coil.cpp). The fighter itself, with its radius, is only the head: blows, shots and blasts have to meet
+// that. The body is hurt by nothing, stops the shots of opponents, and does its attack, a Touch, to every opponent it touches. It grows by eating orbs, which
+// lie all over the arena and which only somebody with such a body can see. It never stands still: it goes on the way it looks and turns towards the aim, or to
+// where the move keys point. Pairs of numbers are for no size at all and for the full one.
+struct CoilDef { float most = 0, start = 0;    // its full size, and that at the start of a round, in orbs
+  float length[2]{4, 16}, thick[2]{.3f, .5f};  // metres; thick: from the middle of the body to its side
+  float turn[2]{4, 3};                         // radians per second
+  float stronger = 0;                          // the touch of a full-grown one does this fraction more damage
+  float again = .5f;                           // seconds until the same opponent is hurt by it again
+  float farther = 0;                           // a full-grown one drags from this fraction farther away
+  float reach = 1.2f;                          // orbs this close to the middle of the head come to it
+  float apart = 3;                             // metres between two orbs, more or less
+  float left = .5f;                            // the share of what a sprint costs that stays behind as orbs
+  bool exists() const { return most > 0; }
+  float at(const float (&pair)[2], float size) const { return pair[0] + (pair[1] - pair[0]) * std::clamp(size / std::max(1.f, most), 0.f, 1.f); } };
 struct SummonDef { float life = 0, enter = 0; bool boss = false, flies = false;   // life above zero = a creature that others call
   std::string kind; int tribe = -1;            // what sort of creature it is, for those that ask for one; link() numbers them
   int gold = 0;                                // for whoever kills it; what lives in the camps of an arena carries some
@@ -259,7 +276,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
   std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
   std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
-  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide;
+  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil;
   EyesDef eyes; float tall = 1.8f;             // tall: metres, for shots that can miss above it
   int pack = 1;                                // this many creatures at once, not counting a boss
   std::vector<LastingDef> lasting;             // its own lasting effects
@@ -423,6 +440,10 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t pick[kInputSlots]{}; uint8_t castPick = 0;       // the choice for each slot, and the one the current cast began with
   uint8_t magazine[8]{};                                   // what is left in the weapons that aren't in hand
   uint8_t bag[kInputSlots][kCarried]{};                    // what was found in this round: of the attack the Rarity of each weapon, of the others how many are left
+  // A long body: how many orbs it is worth, the way the head took with the newest point first, kLink apart, whether it sprints, how much of an orb the sprint
+  // has cost since the last one it left, seconds until it breaks things again, and until each fighter can be hurt by it again.
+  float bulk = 0; std::vector<glm::vec2> trail; bool sprinting = false; float spilt = 0, grind = 0; std::vector<float> stung;
+  static constexpr float kLink = .25f;
   float height = 0, rift = 0;                              // metres above the ground on the way down from a rift; seconds until it lets go of the fighter
   static constexpr float kHigh = 2.6f;                     // above this nothing reaches the glider
   bool gliding() const { return height > 0; }
@@ -468,6 +489,8 @@ struct Thing { int id = 0, owner = 0, team = 0, slot = -1; int16_t def = 0, kind
   glm::vec2 pos{0}; float angle = 0, health = 0, age = 0; int uses = 0; float since = 100;     // times it went off, seconds since the last time
   int by = -1; int next = 0, loot = 0; float tick = 0; int from = -1; uint8_t gone = 0; int taker = -1; uint8_t rarity = 0; uint8_t level = 1;
   glm::vec2 goal{0}; float ride = 0, rest = 0; int orders = 0; uint64_t hitMask = 0; float longer = 1; Extent extent{}; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`, 4 it rolls  // goal, ride: where an order takes it and seconds until it is there; rest: until the next one; orders: how many it had  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of; rarity: of the weapon that lies there; level: storeys of a card that has grown; longer: factor on its life
+// Food for somebody with a long body, see CoilDef. look: any number, for the eye.
+struct Orb { glm::vec2 pos{0}; float worth = 1, age = 0; uint8_t look = 0; };
 // Squares that open or are open, see EffectKind::Squares. One bit of `cells` for each that is still there: cell n is on line n / kReach, n % kReach + 1 squares out.
 struct Board { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; float age = 0; Effect effect; uint64_t cells = 0, hitMask = 0;
   static constexpr int kReach = 8, kCells = 64;
@@ -539,6 +562,10 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Slammed     fighter, slot, other = who was run into a wall, pos, dir, fx
 //  Knell       the bell of a large arena shows everybody where the others are, see World::kKnell
 //  Rifted      fighter, pos: gone into the rift, or out of it above if amount > 0, which is how high. Alighted: back on the ground
+//  Ate         fighter, pos = where the orb was, amount = its worth
+//  Sprinted    fighter, pos, dir, amount = 1 it begins, 0 it is over
+//  Turned      fighter = owner of a shot that a long body stopped, other = whose body, pos, dir = away from the body, fx
+//  Dragged     fighter, slot, pos, amount = how far it reaches, fx. An EffectFired as well
 //  Broken      fighter, slot, def, pick: its cast ended before anything came of it, so what it cost is given back
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
 //  Earned      fighter, pos = where it came from, amount = gold
@@ -549,7 +576,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
@@ -597,6 +624,15 @@ public:
   const std::vector<Thing>& things() const { return things_; }
   const std::vector<Noise>& noises() const { return noises_; }
   const std::vector<Board>& boards() const { return boards_; }
+  // Long bodies, see CoilDef
+  const std::vector<Orb>& orbs() const { return orbs_; }     // only for those who eat them: nobody else may be shown any
+  bool coils(const Fighter& f) const { return def(f.def).coil.exists() && !f.trail.empty(); }
+  float length(const Fighter& f) const;                      // metres, of as much of it as there is
+  float thickness(const Fighter& f) const { const CoilDef& c = def(f.def).coil; return c.at(c.thick, f.bulk); }
+  float touch(const Fighter& f) const { const CoilDef& c = def(f.def).coil; return 1 + c.stronger * std::clamp(f.bulk / std::max(1.f, c.most), 0.f, 1.f); }     // factor on what its body does
+  static glm::vec2 along(const Fighter& f, float far);       // the point of the body that is so many metres behind the head
+  // The first body of another team in the way of something `radius` wide, or null. at: which part of the way it gets; normal: away from that body
+  const Fighter* scales(int team, glm::vec2 from, glm::vec2 to, float radius, float& at, glm::vec2& normal) const;
   const Thing* piece(const Fighter&, glm::vec2 aim) const;   // the one that would take an order now, or null
   glm::vec2 bound(const Thing&, glm::vec2 aim) const;        // where that order would take it
   bool commands(int def) const;                              // whether this character has any
@@ -711,7 +747,7 @@ private:
     std::vector<glm::vec2> open; };                                               // the middle of each cell that can be reached from the first spawn
   std::shared_ptr<const Fixed> fixed_;
   std::vector<Fighter> fighters_; std::vector<Projectile> projectiles_;
-  std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_; std::vector<Thing> things_; std::vector<Noise> noises_; std::vector<Board> boards_;
+  std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_; std::vector<Thing> things_; std::vector<Noise> noises_; std::vector<Board> boards_; std::vector<Orb> orbs_;
   std::vector<Again> late_;
   std::vector<Wall> built_; std::vector<int> builtBy_;       // follows from things_: their walls, and the id each belongs to
   bool seated_ = false;

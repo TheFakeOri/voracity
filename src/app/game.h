@@ -13,6 +13,7 @@
 #include "pad_aim.h"
 #include "props.h"
 #include "rift.h"
+#include "serpent.h"
 #include "shop.h"
 #include "view_camera.h"
 namespace vor {
@@ -100,6 +101,7 @@ private:
     float up = 0;                             // stands on a slope, or on something that hangs in the air
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
+    Coils coils;                              // of somebody with a long body
   };
   // What is left of a creature. Its seat in the world may be somebody else's by then.
   struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
@@ -168,6 +170,9 @@ private:
   int hatched_[kBoons]{}; float hatchedStrength_ = 1;    // what came out of the player's egg in the events shown just now
   void carried(float dt);                     // what the items of the fighters do around them: every frame
   void carried(FrameScene&) const;
+  void coil(size_t index, float dt);          // long bodies, in serpent.cpp: every frame
+  void coil(FrameScene&, size_t index, const Instance& head) const;
+  void orbs(FrameScene&) const;               // for whoever eats them
   Instance fighterInstance(size_t index) const;
   const ClipSet& clipsOf(const Fighter&) const;
   glm::vec2 shotPos(const Projectile&) const;

@@ -161,6 +161,12 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Shots through walls.** `bore` of an `aid` effect lasts that many seconds. A shot fired meanwhile goes through walls and has `boreLeft` of its damage left behind the first (`Projectile::bore`).
 - **Eyes elsewhere.** `sight` of a thing shows its owner everybody within that distance. With `piercing`, walls don't matter, and `World::canSee` counts them as seen; the app draws them through the stone.
 - **Loading at once.** `loads` of an `aid` effect fills the weapon in hand (1) or all of them (2).
+- **Long bodies** (`coil.cpp`, `CoilDef`, app `serpent.cpp`). With `coil` in its JSON the fighter itself, with its `radius`, is only the head. `Fighter::trail` is the way it took, a point every `kLink` metres, and `World::along` walks back on it.
+  `Fighter::bulk` is the size in orbs; everything given as a pair (`length`, `thick`, `turn`) lies between no size and `most`. `Ops::crawl` replaces `control`: always onwards, the aim or the move keys only steer.
+  The attack has a `touch` effect, which is what the body does to whoever it meets (again after `again` seconds); it is never cast, and its key sprints. `World::scales` finds the first body in the way of a shot. Anything that moves the head more than `kLeap` at once lays the body out anew (`Ops::uncoil`).
+  `feed` lays an orb ahead, `drag` pulls opponents in and reaches farther with size (`World::extent`), `sprint` belongs on the dash and is held.
+  Orbs (`World::orbs`) exist only while somebody with a coil is in the match. They are part of the saved world, but the app may show them only to whoever plays such a fighter.
+  The picture is rings of three body pieces along the way (`Coils`, `emitBody`), bent through `Instance::bones`; the kit's `coil` says which models, how long and how far apart. The head is the character's own model.
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
   what its owner inflicts by chance more likely.

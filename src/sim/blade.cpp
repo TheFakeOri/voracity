@@ -188,6 +188,8 @@ float World::ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int t
   float t = sweepCircle(ground(), from, to, std::min(radius, .08f), false).t;
   for (const Thing& each : things_)
     if (float at = 0; !each.gone && each.team != team && kind(each).health > 0 && kind(each).walls.empty() && sweepHits(from, to, radius, each.pos, kind(each).radius, at)) t = std::min(t, at);
+  glm::vec2 away{0};
+  if (float at = 1; scales(team, from, to, radius, at, away)) t = std::min(t, at);
   for (const Fighter& f : fighters_)
     if (float at = 0; f.team != team && f.act != Act::Dead && f.health > 0 && f.invulnerable <= 0 && !f.up() && sweepHits(from, to, radius, f.pos, def(f.def).radius * .8f, at) && at < t) {
       t = at;

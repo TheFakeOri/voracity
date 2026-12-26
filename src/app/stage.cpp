@@ -1,6 +1,7 @@
 #include "stage.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include "platform.h"
+#include "serpent.h"
 #include "ui.h"
 namespace vor {
 namespace {
@@ -53,7 +54,7 @@ void Performer::perform(const Content& c) {
   }
 }
 void Performer::update(const Content& c, float dt, float facing) {
-  facing_ = facing;
+  facing_ = facing, idle_ += dt;
   if (wanted_ >= 0) {                            // the last one goes, then the next one comes
     shown_ = def_ < 0 ? 0 : std::max(0.f, shown_ - dt / .16f);
     if (shown_ <= 0 && c.ready(wanted_)) {
@@ -87,6 +88,22 @@ void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at,
   if (actor_.ready()) actor_.pose(i);
   else anim_.apply(i);
   if (c.defs[size_t(def_)].rage.exists()) i.glow = .25f;
+  if (const Kit* kit = c.kits[size_t(def_)].get(); kit && !kit->coil.pieces.empty()) {      // reared up over its own coils
+    const CoilLook& look = kit->coil;
+    constexpr float kTall = .86f, kInner = .56f, kPitch = .098f;
+    i.transform = glm::scale(glm::translate(glm::mat4(1), glm::vec3(std::sin(facing), 0, std::cos(facing)) * .30f + glm::vec3(0, kTall, 0)) * i.transform, glm::vec3(1));
+    i.glow = .5f;
+    Lie lie;
+    lie.length = 8.4f, lie.thick = .28f, lie.head = 1.f, lie.neck = 2.3f;
+    lie.line = [&](float s) {                    // straight back from the head, then round and round outwards
+      const float a = std::max(0.f, s - .75f), wound = (std::sqrt(kInner * kInner + 2 * kPitch * a) - kInner) / kPitch, r = kInner + kPitch * wound, far = std::min(1.f, a / 1.2f);
+      const glm::vec2 round = dirOf(facing + kPi + wound) * r, back = dirOf(facing) * (.30f - s);
+      return at + ground(glm::mix(back, round, smooth(far)), 0);
+    };
+    lie.gone = [&](float) { return 1 - shown_; };
+    lie.glow = [&](float s) { return .5f + .22f * std::sin(idle_ * 1.7f - s * .9f); };
+    emitBody(*c.renderer, look, i, lie, out);
+  }
   out.push_back(i);
   std::vector<uint8_t> hand;                    // some of everything in the deck
   if (const DeckDef& deck = c.defs[size_t(def_)].deck; deck.exists()) for (size_t n = 0; n < size_t(deck.hand); ++n) hand.push_back(uint8_t(deck.cards[n * deck.cards.size() / size_t(deck.hand)].code));

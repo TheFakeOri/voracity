@@ -61,6 +61,15 @@ struct Move {
 struct Weapon { ModelId model = -1; glm::vec3 offset{0}; int stance = 0; Move fire, reload; ClipRef ownFire, ownReload;
   float kick = 0, kickSide = 0, kickBack = 0; glm::vec3 muzzle{0, 0, .8f}; };       // hands only: how far a shot throws the view up and to a side (radians), and the weapon back (metres); muzzle: in the space of its model
 
+// The body of somebody with a CoilDef: pieces of skin with five joints each that follow one another, and what hangs at the end. The model of the character is its head.
+struct CoilLook {
+  std::vector<ModelId> pieces;         // take turns; nothing = it has no such body
+  ModelId tail = -1;
+  int neck = -1;                       // the node of the head where the body begins
+  float radius = .4f, length = 1.36f;  // of a piece as it was made, metres
+  glm::vec2 head{.9f, 1.2f};           // how large the head is on the smallest and on the largest one
+  float lift = 0, low = 0;             // metres it carries the head higher than the model does, and that when it sprints
+};
 struct Kit {
   bool strafe = false;                 // has runs for all directions, so its hips need not turn
   int upperNode = -1, handNode = -1;
@@ -80,6 +89,7 @@ struct Kit {
   Move order;                          // sends one of its pieces somewhere
   Move draw, draft;                    // a card is drawn from the deck, a new one goes into it
   std::vector<ModelId> cards;          // by the number of a card, see DeckDef. With them the carried things are places for the cards in the hand
+  CoilLook coil;
   Move hit, stunned, death;            // stunned repeats, death stays on its last frame
   std::vector<std::pair<std::string, Move>> abilities;         // by ability id
   std::vector<PropKind> props;

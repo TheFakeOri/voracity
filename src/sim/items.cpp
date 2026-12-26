@@ -44,7 +44,7 @@ bool doubles(const CharacterDef& c, const Effect& e) {
     case EffectKind::MeleeCone: case EffectKind::AreaBurst: case EffectKind::Projectile: case EffectKind::Lob: case EffectKind::Squares: return e.damage > 0 || e.burn > 0 || e.purge > 0;
     case EffectKind::Dash: return true;
     case EffectKind::Aid: return e.heal > 0 || e.cards > 0 || e.purge > 0;
-    case EffectKind::Summon: return true;
+    case EffectKind::Summon: case EffectKind::Feed: return true;
     case EffectKind::Place: return harms(c, e) && c.things[size_t(e.index)].limit > 1 && !c.things[size_t(e.index)].follows;
     default: return false;
   }
@@ -63,7 +63,7 @@ bool grows(const CharacterDef& c, const Effect& e, bool size) {
     case EffectKind::AreaBurst: return size || aimed;
     case EffectKind::Dash: return size ? e.hitOnPass : aimed;
     case EffectKind::Squares: return size;
-    case EffectKind::Summon: return !size && aimed;
+    case EffectKind::Summon: case EffectKind::Drag: return !size && aimed;
     default: return false;
   }
 }
@@ -165,6 +165,8 @@ Stats World::gift(const Fighter& f, int slot) const {
 Extent World::extent(const Fighter& f, int slot) const {
   if (slot <= Slot::Attack || slot >= kInputSlots || f.owner >= 0) return {};
   const Stats all = slot == Slot::Dash ? Stats{} : stats(f), own = gift(f, slot);
+  if (const CoilDef& c = def(f.def).coil; c.exists() && ability(f, slot).exists() && ability(f, slot).effects.front().kind == EffectKind::Drag)       // the larger the body, the stronger the pull
+    return {std::clamp(1 + all.size + own.size, .5f, kMostExtent), std::clamp((1 + all.range + own.range) * (1 + c.farther * f.bulk / c.most), .5f, kMostExtent)};
   return {std::clamp(1 + all.size + own.size, .5f, kMostExtent), std::clamp(1 + all.range + own.range, .5f, kMostExtent)};
 }
 int World::twice(const Fighter& f, int slot) const {
@@ -174,6 +176,7 @@ int World::twice(const Fighter& f, int slot) const {
 bool World::suits(const Fighter& f, int item) const {
   const ItemDef& d = shop().items[size_t(item)];
   if (d.trick.kind == Trick::Egg && market_ == Market::Draft) return false;
+  if (const Trick t = d.trick.kind; def(f.self).coil.exists() && (t == Trick::Count || t == Trick::Late || t == Trick::Root || t == Trick::Arsenal)) return false;      // a body that touches makes no single attacks, and never stands still
   if (d.stats.size > 0 || d.stats.range > 0) {             // not for somebody whose abilities stay the same
     const CharacterDef& c = def(f.self);
     bool any = false;
@@ -196,7 +199,7 @@ int World::laid(const Fighter& f, int place) const {
 }
 bool World::imbues(const Fighter& f, int item, int slot) const {
   const CharacterDef& c = def(f.self);
-  if (item < 0 || size_t(item) >= shop().items.size() || slot <= Slot::Attack || slot >= kInputSlots || !c.abilities[slot].exists()) return false;
+  if (item < 0 || size_t(item) >= shop().items.size() || slot <= Slot::Attack || slot >= kInputSlots || !c.abilities[slot].exists() || (slot == Slot::Dash && c.coil.exists())) return false;      // a sprint has no wait and no blow of its own
   const ItemDef& d = shop().items[size_t(item)];
   if (!d.imbue) return false;
   if (d.twice) {                                           // whatever the player turns to with this key has to gain from it
