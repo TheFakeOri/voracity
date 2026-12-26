@@ -42,6 +42,7 @@ Props::Pose Props::pose(const ThingView& v) {
     if (v.ending >= 0 || v.thing.uses >= v.def->uses) return held(k.trigger.back(), 1e9f, k.rate);      // an open chest stays open
   } else if (v.ending >= 0 && k.expire) return held(k.expire, v.ending);
   if (!k.trigger.empty() && !k.arm && !k.idle) return held(k.trigger.front(), 0);
+  if (k.strike && v.stood < k.strike.duration && v.thing.ride <= 0 && v.ending < 0) return held(k.strike, v.stood);
   const float arm = armTime(v);
   if (k.arm && (v.age < arm || !k.idle)) return held(k.arm, arm > 0 ? v.age / arm * k.arm.duration : 1e9f);
   return k.idle ? Pose{k.idle.clip, std::fmod(std::max(0.f, v.age - arm), std::max(.01f, k.idle.duration))} : Pose{};
@@ -63,8 +64,12 @@ void Props::update(float dt, const World& world, const Content& content, const s
     ThingView& v = *it;
     v.there = true;
     if (t.level != v.thing.level) v.grown = 0;
+    if (t.ride > 0 && v.thing.ride <= 0) v.riding = t.ride, effects.thud(t.pos, v.def->radius);
+    if (t.ride <= 0 && v.thing.ride > 0) v.stood = 0, effects.thud(t.pos, v.def->radius * 1.6f);
     v.thing = t;
-    v.pos = v.def->follows && size_t(t.owner) < fighters.size() ? fighters[size_t(t.owner)] : t.pos;
+    // A piece on its way is somewhere between two steps of the simulation.
+    if (v.def->orders.exists() && glm::distance(v.pos, t.pos) < 3) v.pos += (t.pos - v.pos) * damp(45, dt);
+    else v.pos = v.def->follows && size_t(t.owner) < fighters.size() ? fighters[size_t(t.owner)] : t.pos;
     v.age += dt, v.since += dt;            // smooth between the steps of the simulation
     if (std::abs(v.age - t.age) > .05f) v.age = t.age;
     if (std::abs(v.since - t.since) > .05f) v.since = t.since;
@@ -73,14 +78,14 @@ void Props::update(float dt, const World& world, const Content& content, const s
     if (!v.there && v.ending < 0) v.why = 4, v.ending = 0;       // online it may turn out that it never was
     if (v.ending >= 0) v.ending += dt, v.age += dt * float(!v.there), v.since += dt * float(!v.there);
     v.flash = std::max(0.f, v.flash - dt * 6);
-    v.grown += dt;
+    v.grown += dt, v.stood += dt;
     if (v.look->storey > 0) {
       const bool stood = std::any_of(world.fighters().begin(), world.fighters().end(), [&](const Fighter& f) { return f.perch == v.thing.id; });
       v.sag += ((stood ? .16f : 0.f) - v.sag) * damp(9, dt);
       const float up = v.look->lift + v.look->storey * float(v.thing.level - 1) - v.sag + .05f * std::sin(v.age * 1.7f);
       v.top = v.top <= 0 ? up : v.top + (up - v.top) * damp(14, dt);
     }
-    if (v.look->drop > 0 && !v.landed && v.age >= v.def->arm) v.landed = true, effects.thud(v.pos, v.def->radius * (v.look->drop > 3 ? 2.2f : 1.2f));
+    if (v.look->drop > 0 && !v.landed && v.age >= v.def->arm) v.landed = true, v.stood = 0, effects.thud(v.pos, v.def->radius * (v.look->drop > 3 ? 2.2f : 1.2f));
     const Pose p = pose(v);
     if (p.clip != v.now.clip) v.before = v.now, v.blend = v.now.clip < 0 ? 1.f : 0.f;
     v.now = p;
@@ -114,6 +119,19 @@ float Props::rise(glm::vec2 pos) const {
   return up;
 }
 
+float Props::height(const ThingView& v) {
+  if (!v.def->orders.leaps || v.thing.ride <= 0 || v.riding <= 0) return 0;
+  const float t = 1 - saturate(v.thing.ride / v.riding);
+  return 4 * t * (1 - t) * (1.2f + 1.6f * v.riding);
+}
+Instance Props::rolling(const ThingLook& k, glm::vec2 pos, float yaw, float time) {
+  Instance i;
+  i.model = k.model;
+  i.transform = place(k, ground(pos), yaw + time * 5);          // upright, and turning like a barrel that is walked along
+  if (k.idle) i.clipA = k.idle.clip;
+  i.transform = glm::rotate(i.transform, .09f, glm::vec3(1, 0, 0));
+  return i;
+}
 float Props::height(int thing) const {
   for (const ThingView& v : things_) if (v.thing.id == thing && v.ending < 0) return v.top;
   return 0;
@@ -167,6 +185,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
       at = glm::mix(at, ground(v.taker, 1.f), t * t), size = 1 - .7f * t;
     }
     if (const float t = saturate(v.age / std::max(.01f, d.arm)); k.drop > 0 && t < 1) at.y += k.drop * (1 - t * t);
+    at.y += height(v);
     if (k.spin != 0) at.y += .05f * std::sin(v.age * 2.4f);
     i.transform = place(k, at, v.thing.angle + k.spin * v.age, size);
     i.clipA = v.now.clip, i.timeA = v.now.time;

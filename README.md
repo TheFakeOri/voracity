@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, seven fighters, a training dummy, a bot, and online duels through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, eight fighters, a training dummy, a bot, and online duels through Steam.
 
 ## Play
 
@@ -33,7 +33,7 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when somebody falls. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when somebody falls. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 ## The fighters
 
@@ -46,6 +46,7 @@ A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each roun
 | Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
 | Hask | Night warden with a pistol and a searchlight. Whoever stands in his light gets lit, more and more. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
+| Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 
 Grudge's abilities:
 
@@ -159,6 +160,20 @@ Look away from a flash and it blinds you for a much shorter time.
 Tall walls, pillars and boulders block sight. You can't see an opponent, their attacks or their health bar behind one, and the bot can't see you either. Low walls and braziers don't hide anything.
 You can't hear an opponent you can't see either. Everything else comes from the left or right and gets quieter with distance.
 
+Maud plays the ground. Her pieces stay where they are set and light up squares around them, and she sends them on with the right button.
+
+| Ability | What it does |
+|---|---|
+| Pawns (left click) | Carved pawns that burst where they land. The eighth and last is promoted: a bigger burst that puts enemies in check. |
+| Order (right click) | Sends the ready piece closest to the pointer there, the queen before any other. It hurts and slows whoever is in its way and lights new squares where it stops. |
+| Confessor (1) | Sets a piece down, two at most. The diagonal squares around it hurt whoever steps on them, then go out. |
+| Marshal (2) | A shield and a little speed. Press again within 4.5 seconds to ride the knight over walls and land on somebody. The ride shakes off every slow, stun and wound. |
+| Ramparts (3) | Two towers roll out side by side, pin whoever they catch and bounce off walls. Press again to split them to the left and the right. Where they stop they stand for a while and block shots. |
+| Tempo (Space) | A quick step, two charges. Each one readies the pieces for their next order a second sooner. |
+| The Regnant (R) | The queen drops from above and breaks the ground open in eight directions. She takes two more orders and jumps over walls. She finishes whoever is low on health, sooner the more they are in check. |
+
+Being in check lasts 5 seconds and adds up to three times. Each one makes every hit count for 5% more.
+
 ## Items
 
 Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
@@ -169,6 +184,13 @@ Before each round the shop opens. Both players get gold and spend it: 1,000 befo
 - Click your own items to sell them: for the full price while the shop you bought them in is open, later for 60% of it.
 - Against the bot the shop stays open until you press Ready. Online it closes after 40 seconds (60 before the first round), or as soon as both are ready. You see what the other one buys.
 - In training everything is free. B opens the shop at any time, and the fight waits.
+
+In a draft nobody has gold. Before each round you get four items to choose one from, by a click or with the keys 1 to 4: one for the weapon, one for the body, one for the abilities and one of any kind.
+
+- Everybody's four are of the same tier: I before the first round, II before the second, III before the third and fourth, IV after that. Which items they are is different for everybody, and you never get offered what you have or a fourth active item.
+- Nothing is built from anything else here, you keep both.
+- Once all six places are full, the new item takes the place of your weakest one. The card says which, and you may also keep what you have.
+- Against the bot you have as long as you like. Between players there are 25 seconds (37 before the first round). Whoever hasn't chosen by then gets the one that suits their fighter best.
 
 Thirty regular items:
 
@@ -269,7 +291,7 @@ Damage has a type. The effects of `attack` and `alt_attack` are `physical`, ever
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask and Orsin into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin and Maud into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
@@ -277,7 +299,7 @@ To look at one character, start the game with `--character tack --versus orsin -
 
 ## Add an item
 
-Everything the shop sells is in `assets/items.json`, and so are the prices, the income (`gold`: `start`, `round`, `more`, `most`, `lost`, `back`) and the time (`seconds`). Up to 200 items fit. Add an entry to `items`, and the game, the shop, the bots and online matches know it:
+Everything the shop sells is in `assets/items.json`, and so are the prices, the income (`gold`: `start`, `round`, `more`, `most`, `lost`, `back`) and the time (`seconds`). `draft` holds the tier of each round of a draft (`tiers`, the last one counts for all later rounds) and its `seconds`. Up to 200 items fit. Add an entry to `items`, and the game, the shop, the bots and online matches know it:
 
     {"id": "iron_nail", "name": "Iron Nail", "tier": 2, "group": "weapon", "from": "whetstone", "about": "Your next weapon hit slows by 30% for 1 second.",
      "stats": {"damage": {"physical": 0.15}}, "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"slow": 0.3, "slowTime": 1, "fx": "steel_nail"}}}
@@ -312,7 +334,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, which needs numpy, scipy and ffmpeg.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and her pieces by `tools/make_maud_sounds.py`. Both need numpy, scipy and ffmpeg.
 
 ## Guesses to confirm
 
@@ -323,7 +345,7 @@ Nobody has decided these yet. Each one is a guess.
 | Online | One against one first. Bigger modes can come later. |
 | Platform | Windows PC first, with mouse and keyboard. No gamepad. |
 | Match format | One against one, first to 3 rounds, a round ends on a kill, no lanes, minions or shrinking zone. |
-| Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round was a decision, the rest is a guess. |
+| Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
 | Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |
@@ -332,7 +354,7 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. No music in the fight yet. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush and Orsin Vale were made for this game. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale and Maud Tessary were made for this game. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

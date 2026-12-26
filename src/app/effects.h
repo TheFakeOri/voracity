@@ -25,6 +25,8 @@ public:
   void muzzle(glm::vec2 pos, glm::vec2 dir, glm::vec2 gun, const FxStyle&);
   void wallHit(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
   void burst(glm::vec2 pos, float radius, const FxStyle&);
+  void spread(glm::vec2 pos, float reach, const FxStyle&);                  // the squares of a board open around it
+  void shatter(glm::vec2 pos, const FxStyle&);                              // one of them goes out under somebody
   void explosion(glm::vec2 pos, float radius);
   void flash(glm::vec2 pos);                                                // a flashbang going off
   void ignite(glm::vec2 pos, float radius);                                 // a bottle of burning petrol breaking
