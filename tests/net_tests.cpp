@@ -23,13 +23,13 @@ int failures = 0;
 std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
-  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
+  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
                         "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
   if (!link(c, err)) ++failures;
   return c;
 }
 ShopDef goods() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
-constexpr int kFighters = 9;                      // the first ones can be chosen, the rest are called or turned into
+constexpr int kFighters = 10;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
 ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
 World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0, Market market = Market::Rounds) {
@@ -59,6 +59,7 @@ Input wild(const World& w, int me, std::mt19937& rng) {
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = int(rng() % 100) < (s == Attack ? 70 : d < 6 ? 6 : 2);
   if (w.def(f.def).choices(Attack) > 1 || w.def(f.def).choices(Skill2) > 1) in.turn = rng() % 100 < 2 ? 1 : rng() % 100 < 2 ? -1 : 0;
   for (bool& key : in.use) key = rng() % 100 < 8;
+  if (w.def(f.def).eyes.exists()) in.rise = float(rng() % 100) / 250 - .2f, in.sights = rng() % 100 < 40, in.grow = in.grow || rng() % 200 == 0;
   int bound = -1;                                // an item that is for one ability
   for (int i = 0; i < kItems; ++i) if (f.imbued[i] && (bound < 0 || rng() % 2)) bound = i;
   if (w.trading() && bound >= 0 && (w.drafted(f) || rng() % 20 == 0)) in.order = rng() % 2 ? imbuing(bound, 1 + int(rng() % (kInputSlots - 1))) : 0;

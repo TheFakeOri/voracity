@@ -5,7 +5,7 @@
 #include "sim/collide.h"
 namespace vor::net {
 namespace {
-constexpr float kAimScale = 512;
+constexpr float kAimScale = 512, kRiseScale = 8192;
 constexpr int kSnapshots = Rollback::kAhead + 4;
 constexpr int kSameEvent = 20;                    // steps an event may move in time and still be the one that was shown
 constexpr int kForget = 90;
@@ -24,6 +24,8 @@ Command pack(const Input& in) {
   c.more = uint8_t((in.grow ? 1 : 0) | (in.draft ? 2 : 0));
   for (int k = 0; k < kItemKeys; ++k) if (in.use[k]) c.more |= uint8_t(4 << k);
   c.order = in.order;
+  if (in.sights) c.more |= 0x20;
+  c.rise = int16_t(std::lround(std::clamp(in.rise, -3.9f, 3.9f) * kRiseScale));
   return c;
 }
 Input unpack(const Command& c) {
@@ -35,6 +37,8 @@ Input unpack(const Command& c) {
   in.grow = c.more & 1, in.draft = c.more & 2;
   for (int k = 0; k < kItemKeys; ++k) in.use[k] = c.more >> (k + 2) & 1;
   in.order = c.order;
+  in.sights = c.more & 0x20;
+  in.rise = float(c.rise) / kRiseScale;
   return in;
 }
 

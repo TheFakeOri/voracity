@@ -98,6 +98,9 @@ struct Effect {
   bool wielded = false;                        // Projectile: this is the weapon itself. Whoever threw it is without until it is back
   bool heavy = false;                          // Projectile, Lob: runs along the ground or weighs too much to be sent back
   float turn = 0;                              // Beam: radians per second it can follow the aim
+  float head = 0;                              // Projectile: this many times the damage in the head. Only shots that are aimed up and down can hit one, see EyesDef
+  int loads = 0;                               // 1: the weapon in hand is loaded at once, 2: all of them
+  float bore = 0, boreLeft = .6f;              // for this many seconds the fighter's shots go through walls, and have this share of their damage left behind them
   int8_t blade = 0;                            // 1 puts the weapon into its sheath, 2 takes it out, see CharacterDef::Sheath
   float answer = 0;                            // for this long the first blow or shot does nothing, and is answered by the choice that is `from` "answer"
   bool bats = false;                           // MeleeCone: sends the caster's own things rolling that can roll, see ThingDef::roll
@@ -138,6 +141,9 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
     float guardReach = 0, guardAngle = 0;       // sends shots back while it is held
     std::vector<Effect> peak{};                 // replaces `effects` for a full one; empty = no difference
     bool exists() const { return full > 0; } } charge{};
+  // Attack, for a fighter with eyes: what looking down the sights does. zoom: how much larger everything gets; time: seconds until the weapon is up;
+  // steady: what is left of the spread; move: factor on the run speed; scope: there is a glass to look through.
+  struct Sights { float zoom = 1, time = .2f, steady = .3f, move = .6f; bool scope = false; bool exists() const { return zoom > 1; } } sights{};
   int found = 0;                                // not there until it is found: a weapon once, anything else up to this many, and each use takes one. 0 = always there
   bool exists() const { return !effects.empty(); }
   const std::vector<Effect>& list(bool enraged, bool lastShell = false, bool full = false) const { return full && !charge.peak.empty() ? charge.peak : lastShell && !last.empty() ? last : enraged && !raged.empty() ? raged : effects; } };
@@ -185,6 +191,7 @@ struct ThingDef { std::string id, name;
   float slow = 0, damage = 0;                  // for opponents inside; damage per second
   bool hides = false;                          // nobody outside sees its own side inside
   float smoke = 0, sight = 0, mirror = 0;      // smoke: nobody sees through it. sight: shows opponents this close. mirror: seconds it sends shots back after going off
+  bool piercing = false;                       // its sight goes through walls
   bool follows = false, pickup = false;        // follows: stays with its owner. pickup: only for somebody who has a use for it
   struct Loot { std::vector<std::string> things; std::vector<int> index; float at = 0; };
   std::vector<Loot> loot;                      // each time one of `things` is thrown out: after arming, or with a trigger once somebody who looks for such things has opened it
@@ -216,6 +223,9 @@ struct DeckDef { int start[kInputSlots]{};      // so many random cards for each
   std::string art;                             // for the HUD: the folder with a picture of each card, named after its ability, and of the back
   bool exists() const { return !cards.empty(); }
   const Card* card(int code) const { for (const Card& c : cards) if (c.code == code) return &c; return nullptr; } };
+// Somebody whose player looks out of its eyes. Its weapons are aimed up and down as well: a shot starts at eye level and rises or falls, goes over
+// what is lower and into the ground, and may hit a head. Everybody else's shots stay at one height and hit whatever they pass.
+struct EyesDef { float height = 0; bool exists() const { return height > 0; } };     // metres above the ground
 constexpr int kOffered = 3;
 constexpr uint8_t kNoCard = 255;
 // The attack's shots can be stopped in mid-air, where they grow into a thing to stand on. Another one that grows close to it makes it a storey higher.
@@ -229,6 +239,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
   std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
   std::vector<ThingDef> things; BeamDef beam; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow;
+  EyesDef eyes; float tall = 1.8f;             // tall: metres, for shots that can miss above it
   int pack = 1;                                // this many creatures at once, not counting a boss
   std::vector<LastingDef> lasting;             // its own lasting effects
   bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return false; }    // has a weapon that needs ammo
@@ -327,7 +338,8 @@ bool loadArena(const std::string& path, ArenaDef&, std::string& error);
 // Fills in Effect::index and its like once all characters are known. False if somebody asks for a thing or a character that isn't there.
 bool link(std::vector<CharacterDef>&, std::string& error);
 
-struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; bool grow = false, draft = false; bool use[kItemKeys]{}; uint8_t order = 0; };  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack; draft: held to choose among the new cards, taken when it is let go; use: keys of the items; order: see buying()
+struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; bool grow = false, draft = false; bool use[kItemKeys]{}; uint8_t order = 0;
+  float rise = 0; bool sights = false; };  // for a fighter with eyes: how steeply it looks up (metres for each metre forward), and whether it looks down the sights. `grow` loads its weapon  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack; draft: held to choose among the new cards, taken when it is let go; use: keys of the items; order: see buying()
 enum class BotLevel : uint8_t { Easy, Normal, Hard, Brutal };  // how well a bot plays, see kHabits in bot.cpp
 enum class Brain : uint8_t { Human, Dummy, Bot, Creature }; // Dummy stands and respawns; Bot moves, dodges and fights; a Creature serves its owner and isn't there (Act::Dead) until it is called
 enum class Act : uint8_t { Idle, Run, Cast, Hit, Dead };
@@ -349,6 +361,9 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float again[kInputSlots]{};                  // seconds left for the second press, see AbilityDef::again
   bool castLast = false;                       // the current cast began with the last shell
   float rooted = 0;                            // follows from `lasting` as well
+  float rise = 0, castRise = 0;                // how steeply it looks up, and did when the current cast began, see EyesDef
+  float sights = 0;                            // 0..1, how far the weapon is up at the eye
+  float bore = 0, boreLeft = 1;                // seconds its shots go through walls, see Effect::bore
   bool sheathed = false; float answer = 0;     // the weapon is in its sheath; seconds in which a blow is answered
   int hops = 0; float air = 0; bool hopMissed = false;    // chained hops so far, seconds until the feet touch the ground, pressed too early
   float rage = 0; bool enraged = false, castRaged = false; // rage 0..1; enraged from the moment it is full until it is empty; castRaged: the current cast started enraged
@@ -381,7 +396,10 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
 struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; float radius = .2f, travelled = 0; Effect effect;
   uint64_t hitMask = 0; int slot = -1; int side = 0, bounced = 0;
   int shot = 0;                                  // counts for Trick::Streak: the id of the first of those that were fired together. 0 = no longer, or never did
-  int16_t def = -1; bool home = false; uint8_t sent = 0; };  // def: the character the effect belongs to, which isn't the owner's once the shot was sent back; home: the thrown weapon on its way back, through walls; sent: times it was sent back
+  int16_t def = -1; bool home = false; uint8_t sent = 0;
+  bool level = true; float height = 0, climb = 0;   // level: at no height in particular. Otherwise metres above the ground, and how much that changes for each metre on the way, see EyesDef
+  uint8_t bore = 0; };                              // 1: will go through a wall, 2: has done so, and nothing stops it any more
+  // def: the character the effect belongs to, which isn't the owner's once the shot was sent back; home: the thrown weapon on its way back, through walls; sent: times it was sent back
   // hitMask: fighters already hit, one bit per id; side: -1 or 1 for the outer ones of a volley side by side, the way they turn off when they are told to
 struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect; int16_t def = -1; uint8_t sent = 0;  // def, sent: as for a Projectile; goes off at flight + effect.fuse
   bool landed() const { return time >= flight; }
@@ -413,8 +431,8 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 // Event fields: `fighter` acts and `other` is acted upon.
 //  CastStart   fighter, slot, pos, dir, amount = seconds until the first effect, fx = ability fx (area marker: Fighter::castPoint)
 //  EffectFired fighter, slot, pos (cone: caster, projectile: muzzle, burst: centre, lob: hand), dir, amount = cone range or radius. Not sent for dashes
-//  Hit         fighter = attacker, other = victim, slot, pos on the victim, dir = push direction, amount = damage, type
-//  WallHit     fighter = owner of a projectile that struck a wall or the border, pos, dir = travel direction
+//  Hit         fighter = attacker, other = victim, slot, pos on the victim, dir = push direction, amount = damage, type, pick = 1 for the head
+//  WallHit     fighter = owner of a projectile that struck a wall, the border or the ground, pos, dir = travel direction, amount = metres above the ground, 0 = at no height in particular
 //  DashStart, DashEnd  fighter, slot, pos, dir, amount = chained hops so far
 //  HopMissed   fighter pressed too early: this landing ends the chain
 //  Landed      fighter = who threw it, slot, pos, amount = radius
@@ -444,7 +462,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Summoned    fighter = the creature, other = owner, pos, dir. Expired: its time is over (without a Death)
 //  Tribute     fighter = the creature that is given up, amount = its character. The new one follows with Summoned under the same id
 //  Became      fighter, amount = the character it is from now on
-//  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "haste" or "hear".
+//  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "haste", "hear", "loaded" or "bore".
 //              fx = "found": slot and pick tell what it was, amount = its rarity (attack) or how many there are now
 //  ShieldBroke fighter
 //  Hunger      it begins

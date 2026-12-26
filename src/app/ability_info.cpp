@@ -73,6 +73,9 @@ struct Teller {
     if (e.haste > 0) lasting(Haste, 1, e.hasteTime, e.haste, 1, true, e.type);
     if (e.boost > 0) lasting(Boost, 1, e.boostTime, e.boost, 1, true, e.type);
     if (e.hear > 0) note("You hear everybody through walls for " + seconds(e.hear * (1 + has.abilities)));
+    if (e.head > 1) note(percent(e.head - 1) + " more damage in the head");
+    if (e.loads > 0) note(e.loads > 1 ? "Loads all your guns" : "Loads the gun in your hands");
+    if (e.bore > 0) note("For " + seconds(e.bore * (1 + has.abilities)) + " your bullets go through walls, and keep " + percent(e.boreLeft) + " of their damage behind them");
     if (e.cleanse) note("Takes everything bad off you");
     if (e.guard >= 1) note("Sends shots back from every side for " + seconds(e.guard));
     if (e.answer > 0) {
@@ -173,6 +176,8 @@ struct Teller {
     if (k.slow > 0) note("Slows whoever is on it by " + percent(k.slow));
     if (k.haste > 0) note("You run " + percent(k.haste) + " faster on it");
     if (k.boost > 0) note("You deal " + percent(k.boost) + " more damage on it");
+    if (k.sight > 0 && k.piercing) note("You see everybody within " + metres(k.sight) + " of it, walls or not");
+    if (k.own && k.trigger > 0 && k.arm > 1) note("Has to burn for " + seconds(k.arm) + " before you can use it");
     if (k.health <= 0 && (k.fuse > 0 || (k.trigger <= 0 && k.damage <= 0 && k.effects.empty() && k.area <= 0 && k.smoke <= 0))) return;      // over at once, or only there to be looked at
     const float stays = k.life * (1 + has.abilities);
     if (k.health > 0) note(k.life < 600 ? "Stays for " + seconds(stays) + " and breaks after " + amountText(k.health) + " damage" : "Stays until it has taken " + amountText(k.health) + " damage");
@@ -256,6 +261,7 @@ struct Teller {
       const float most = sooner.out.lines.empty() ? 0.f : sooner.out.lines.front().amount;
       if (most > 0) note("Let go sooner: " + amountText(most * a.charge.weak) + " to " + amountText(most) + " damage");
     }
+    if (a.sights.exists()) note((a.sights.scope ? "Through the scope: " : "Down the sights: ") + plain(a.sights.zoom) + " times closer, " + percent(1 - a.sights.steady) + " steadier, and you walk " + percent(1 - a.sights.move) + " slower");
     if (!a.last.empty()) before = "The last one: ", effects(a.last, strength, weapon), before.clear();
     if (a.free() && a.from == AbilityDef::From::OffCard && d.grow.stronger > 0) note(percent(d.grow.stronger) + " harder for every card above the first");
     if (!a.free() && slot < kInputSlots)         // what the same key does right afterwards, or from somewhere else

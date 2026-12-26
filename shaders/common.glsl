@@ -51,6 +51,8 @@ struct InstanceRec {
 };
 #define KIND(r) ((r).misc.z & 3u)              // 1 character, 2 swaying leaves
 #define SMALL(r) (((r).misc.z & 4u) != 0u)     // a small prop
+#define IN_HAND(r) (((r).misc.z & 8u) != 0u)   // held up to the camera
+#define THROUGH(r) (((r).misc.z & 16u) != 0u)  // an outline that walls don't cover
 layout(set = 0, binding = 1, std430) readonly buffer Instances { InstanceRec inst[]; };
 layout(set = 0, binding = 2, std430) readonly buffer Joints { vec4 jointRows[]; };
 layout(set = 0, binding = 3) uniform sampler2DShadow uShadow;

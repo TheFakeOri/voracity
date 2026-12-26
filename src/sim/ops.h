@@ -4,7 +4,7 @@
 // The rules of a step. Internal to vor_sim.
 namespace vor {
 struct World::Ops {
-  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false, exact = false, ground = false; };   // bite: of a lasting effect, which nobody staggers from; exact: as much as it says, whoever deals and takes it; ground: of whatever burns or lies there, which nobody can answer
+  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false, exact = false, ground = false, head = false; };   // bite: of a lasting effect, which nobody staggers from; exact: as much as it says, whoever deals and takes it; ground: of whatever burns or lies there, which nobody can answer
   World& w;
   std::vector<PendingHit> hits{};
   int item = -1;                                 // whose effects are being done just now
@@ -82,6 +82,7 @@ struct World::Ops {
   void won(int team);
   int saved(const Fighter&) const;                  // the place of an item that would keep it alive now, or -1
   void press(const Fighter&, Input&);               // the keys of a bot
+  void level(const Fighter&, Input&);               // a bot with eyes: how steeply it aims, and whether down the sights
   // Things
   void place(Fighter&, const Effect&);
   Thing* put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from = -1, int def = -1);   // def: whose kind of thing it is, if it isn't the owner's
@@ -140,6 +141,7 @@ struct World::Ops {
   const Noise* heard(const Fighter& self, int owner, const Noise* before = nullptr) const;   // before: the one that came before that
   void separate();
   bool advance(Projectile&, float distance);  // false when it is spent
+  float struck(const Projectile&, const Fighter&, glm::vec2 from, glm::vec2 dir) const;   // of a shot with a height: 0 = it misses, 1, or 2 for the head
   bool fly(Lob&);
   bool burn(Zone&);
   bool retrace(Echo&);

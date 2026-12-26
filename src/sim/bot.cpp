@@ -16,7 +16,7 @@ struct Use {
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
 // Moves that are more than a blow, and when they are good.
-enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Own };   // Own: has a moment of its own, see Ops::scheme
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own };   // Own: has a moment of its own, see Ops::scheme
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
@@ -44,6 +44,8 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     }
     if (e.kind == EffectKind::Aid && e.cards > 0) return {Purpose::Draw, 0, 0, -1};
     if (e.kind == EffectKind::Aid && (e.heal > 0 || e.shield > 0)) return {Purpose::Mend, 0, e.heal > 0 ? e.heal : e.shield, -1, e.heal > 0};
+    if (e.kind == EffectKind::Aid && e.bore > 0) return {Purpose::Bore, 0, 0, -1};
+    if (e.kind == EffectKind::Aid && e.damage <= 0 && !e.apply.empty()) return {Purpose::Rouse, 0, 0, -1};
     if (e.kind == EffectKind::Aid && e.hear > 0) return {Purpose::Listen, 0, 0, -1};
   }
   return {a.rest > 0 ? Purpose::Shot : Purpose::Blow, range, 0, -1};
@@ -244,6 +246,10 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
         }
         case Purpose::Hurry: if (busy >= 2) worth = .75f, aim = self.pos + dir; break;
         case Purpose::Chest: if (dist > 4 || !m.visible) worth = .9f, aim = self.pos + dir * 1.2f; break;
+        case Purpose::Rouse: if (m.visible && self.boost <= 0 && self.haste <= 0 && dist < 13) worth = i % 2 ? .75f : .65f; break;
+        case Purpose::Bore: if (foe.shown > 0 && !sees(self.pos, foe.pos)) worth = 1.1f;
+          else if (m.visible && sight && dist < 10 && self.reload <= 0) worth = .55f;
+          break;
         case Purpose::Draw: if (int(self.hand.size()) <= me.deck.hand - 1) worth = .8f; break;
         case Purpose::Call:
           if (s == Slot::Ult && w.creature(self.id, true)) break;
@@ -371,7 +377,7 @@ Input World::Ops::think(const Fighter& self) {
   const glm::vec2 to = m.seenPos - self.pos, dir = norm(to, dirOf(self.facing));
   const float dist = glm::length(to), foeRadius = w.def(foe->def).radius;
   const float body = me.radius - .03f;
-  const bool sight = sees(self.pos, m.seenPos);
+  const bool sight = self.bore > 0 || sees(self.pos, m.seenPos);      // nothing is in the way of a shot
   const bool open = !sweepCircle(w.ground(), self.pos, m.seenPos, body, true).hit;
 
   // A change of mind now and then.
@@ -511,6 +517,11 @@ Input World::Ops::think(const Fighter& self) {
       if (far < least && (forages || !sweepCircle(w.ground(), self.pos, t.pos, body, true).hit)) want = &t, least = far;
     }
   }
+
+  // Its own way out: there when it opens, or as soon as things go badly.
+  if (!want && me.eyes.exists())
+    for (const Thing& t : w.things_)
+      if (const ThingDef& k = w.kind(t); t.owner == self.id && k.own && k.trigger > 0 && t.uses < k.uses && (k.arm - t.age) * me.speed < glm::distance(t.pos, self.pos) + 2) want = &t;
 
   // Where to go.
   glm::vec2 desire{0};
@@ -688,5 +699,17 @@ void World::Ops::fence(const Fighter& self, Input& in) {
     in.hold[Slot::Attack] = true, in.aim = p.pos;
     return;
   }
+}
+
+// At the chest. Better bots try for the head now and then, and all of them are off by as much as they are to the side.
+void World::Ops::level(const Fighter& self, Input& in) {
+  const CharacterDef& me = w.def(self.def);
+  const Memory& m = w.memory_[size_t(self.id)];
+  if (!me.eyes.exists() || m.target < 0) return;
+  const Fighter& foe = w.fighters_[size_t(m.target)];
+  const float dist = std::max(1.f, glm::distance(m.seenPos, self.pos)), tall = w.def(foe.def).tall;
+  const bool head = m.level >= BotLevel::Hard && m.skill && std::abs(m.aimError) < .03f;
+  in.rise = (tall * (head ? .92f : .62f) - me.eyes.height) / dist + m.aimError * .4f;
+  in.sights = m.visible && dist > 6.5f && self.castSlot != Slot::Dash && m.evade <= 0;
 }
 }  // namespace vor

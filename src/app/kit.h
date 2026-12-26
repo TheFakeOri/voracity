@@ -12,6 +12,7 @@ struct Stance {                        // one way to stand and run, usually one 
   std::string name;
   ClipRef idle, run[4];                // forward, left, back, right; only forward when the character turns its torso instead
   float stride[4]{2, 2, 2, 2};         // metres covered by one cycle
+  ClipRef aim;                         // hands only: looking down the sights
 };
 
 struct PropStep { ClipRef clip; float seconds = 0, rate = 1; };    // no clip = keep the last pose; 0 seconds = once through the clip; longer than the clip loops it
@@ -26,6 +27,7 @@ struct ThingLook {
   float storey = 0;                    // hangs in the air at `lift`, and every storey more (Thing::level) this much higher
   std::vector<int> hidden;             // nodes that aren't drawn
   glm::vec3 glow{0};                   // light it gives off
+  glm::vec3 flare{0};                  // burns with sparks and smoke of this colour, and everybody sees it from anywhere
   bool fade = false;                   // appears softly, for want of a clip that shows it
   ClipRef arm, idle, expire, destroyed;
   ClipRef strike;                      // a piece that lands or sets off its squares; for that long instead of idle
@@ -55,7 +57,8 @@ struct Move {
   float drop = 0;                                               // starts this many metres up
   float hop = 0, hopFrom = 0, hopTo = 0;                        // is this high in the middle of a jump
 };
-struct Weapon { ModelId model = -1; glm::vec3 offset{0}; int stance = 0; Move fire, reload; ClipRef ownFire, ownReload; };
+struct Weapon { ModelId model = -1; glm::vec3 offset{0}; int stance = 0; Move fire, reload; ClipRef ownFire, ownReload;
+  float kick = 0, kickSide = 0, kickBack = 0; glm::vec3 muzzle{0, 0, .8f}; };       // hands only: how far a shot throws the view up and to a side (radians), and the weapon back (metres); muzzle: in the space of its model
 
 struct Kit {
   bool strafe = false;                 // has runs for all directions, so its hips need not turn

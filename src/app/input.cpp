@@ -1,5 +1,6 @@
 #include "input.h"
 #include <algorithm>
+#include <utility>
 #include <GLFW/glfw3.h>
 namespace vor {
 static_assert(GLFW_KEY_LAST + 1 == 349);
@@ -29,6 +30,7 @@ void InputLayer::button(int b, bool down) {
   buttonDown_[size_t(b)] = down;
 }
 void InputLayer::mouse(glm::vec2 at) {
+  if (!std::exchange(jumps_, false)) travel_ += at - mouse_;
   mouse_ = at;
   if (padded_ && (sincePad_ < kSettle || glm::distance(at, rested_) < kNudge)) {     // a table that shakes is nobody using the mouse
     if (sincePad_ < kSettle) rested_ = at;
@@ -91,6 +93,7 @@ void InputLayer::endFrame() {
   keyPressed_.fill(false); buttonPressed_.fill(false); padPressed_.fill(false);
   mouseMoved_ = focusLost_ = padLost_ = false;
   steps_ = glm::ivec2(0);
+  travel_ = {0, 0};
   wheel_ = 0;
 }
 }

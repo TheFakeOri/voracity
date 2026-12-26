@@ -22,6 +22,7 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | Esc / F11 / F3 | Menu / fullscreen / frame time |
 | Page Up / Page Down | In training: next character / next opponent |
 | B | In training: open or close the shop |
+| Halden Roe | He plays in first person, with keys of his own: see [Halden](#halden-roe-in-first-person) |
 | Any ability during another move | Waits for its turn and starts as soon as the move is over. Its box glows meanwhile. Abilities start right after the blow of an attack |
 | Tab | In training: switch between the dummy and the bot |
 | Backspace | In training: restart |
@@ -92,6 +93,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 | Ismene Quarl | Blade weaver, half woman, half loom. A burning blade she can charge, throw and pull back, five odd tools, and a line that pulls her wherever she aims. Her blade sends shots back. |
+| Halden Roe | Salvager with four guns. Whoever plays him sees the fight through his eyes, in first person, while everybody else sees it from above. A sensor in the ground shows him opponents through walls, and for a few seconds his bullets go through them too. |
 
 Orrek's abilities:
 
@@ -267,6 +269,40 @@ Ismene fights with a blade of burning thread, and most of what she does turns on
 
 What rolls along the ground, such as Maud's towers and Holgrun's fault line, is too heavy to be sent back.
 
+### Halden Roe in first person
+
+Whoever plays Halden stands in the arena instead of looking down on it. Nobody else notices anything: they see him from above like any other fighter. He can look over low walls and shoot over them, but he has no eyes in the back of his head. An opponent behind him he has to hear.
+
+| Control | Action |
+|---|---|
+| WASD | Walk forwards, backwards and sideways, seen from where he looks |
+| Mouse | Look around |
+| Left click | Fire |
+| Right click | Look down the sights. Shots spread less, he walks slower |
+| 1, 2, 3, 4, the mouse wheel or V | Levy rifle, Cutpurse SMG, Doorman shotgun, Last Word sniper |
+| R | Reload |
+| Q | Sounding Stake |
+| E | Three Needles. Hold it and press 1, 2 or 3, or turn the wheel; let go to use |
+| F | Core Rounds |
+| Space or Shift | Slide |
+| T | Way Out |
+
+With a controller: right stick to look, RT to fire, LT for the sights, RB, LB and X for the three skills, Y for Way Out, B to reload, A to slide and the D-pad left and right for the guns.
+
+| Ability | What it does |
+|---|---|
+| Levy rifle | Automatic, 28 rounds, good at every distance. |
+| Cutpurse SMG | 32 rounds, very fast, hardly slows him down. Doesn't carry far. |
+| Doorman shotgun | Eight pellets a shot, five shots. Strong up close, harmless far away. |
+| Last Word sniper | Four rounds. One goes through everybody in its way. Only true through the scope. |
+| Sounding Stake (Q) | A sensor in the ground. He sees everybody within 9.5 metres of it, through walls. Two at a time, and they can be shot to pieces. |
+| Three Needles (E) | Red Draw heals and then slows him, Quickwire makes him faster but easier to hurt, Deadhand makes his guns hit harder and him slower. |
+| Core Rounds (F) | For six seconds his bullets go through walls and keep about two thirds of their damage. |
+| Slide (Space) | Quick and low. The gun in his hands is loaded when he gets up. |
+| Way Out (T) | A green flare marks his exit, and everybody sees it. If he reaches it in time, it heals him, shields him, loads every gun and makes him hit harder for a while. |
+
+Every gun keeps its own bullets, and hits in the head hurt more.
+
 ## Items
 
 Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
@@ -415,9 +451,9 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
 
 Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less.
 
-A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `DESIGN.md` explains all of it.
+A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud and Ismene into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene and Halden into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
@@ -463,7 +499,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and Ismene by `tools/make_maud_sounds.py` and `tools/make_ismene_sounds.py`. All three need numpy, scipy and ffmpeg.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and Ismene by `tools/make_maud_sounds.py` and `tools/make_ismene_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. All of them need numpy, scipy and ffmpeg.
 
 ## Guesses to confirm
 
@@ -483,7 +519,7 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. No music in the fight yet. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary and Ismene Quarl were made for this game. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl and Halden Roe were made for this game. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

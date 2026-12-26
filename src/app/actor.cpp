@@ -165,6 +165,7 @@ void Actor::pose(Instance& in) const {
   };
   if (fadeStance_ < 1) ground(kit_->stances[size_t(oldStance_)], 1 - fadeStance_);
   ground(kit_->stances[size_t(stance_)], fadeStance_);
+  if (const ClipRef c = kit_->stances[size_t(stance_)].aim; c && sights_ > .001f) in.layers.push_back({c.clip, std::fmod(idle_, std::max(.01f, c.duration)), sights_, -1});
   for (const Track& t : below_) addTrack(t, in.layers);
   addTrack(top_, in.layers);
   if (std::abs(turn_) > .01f) for (int n : kit_->torso) if (n >= 0) in.turns.push_back({n, turn_ / float(kit_->torso.size())});

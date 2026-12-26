@@ -20,5 +20,5 @@ struct Roster {
   const RosterEntry& of(int def) const { return list[size_t(at(def))]; }
 };
 Roster loadRoster(Content&);
-const char* keyOf(int slot);                    // what the player presses for it, for Ui::key
+const char* keyOf(const CharacterDef&, int slot);   // what the player presses for it, for Ui::key
 }

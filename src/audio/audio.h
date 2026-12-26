@@ -29,7 +29,7 @@ public:
   bool has(std::string_view kind, std::string_view what) const;
   void hold(uint64_t key, std::string_view kind, std::string_view what, const Play&);   // loops: call every frame while it should be heard
   void hush(int owner, float fade = .06f);                     // ends what `owner` started, and what was still to come
-  void ear(glm::vec2 pos);                                     // where the listener stands
+  void ear(glm::vec2 pos, glm::vec2 right = {1, 0});           // where the listener stands, and which way its right ear points
   void update(float dt);                                       // once per frame, after the calls above
   void volume(float);                                          // 0..1
   void pause(bool);                                            // stops the fight; ambience and menu go on

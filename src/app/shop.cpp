@@ -204,7 +204,7 @@ void ShopPage::drawOwn(Ui& ui, const Content& content, const World& w, const Fig
     if (!d) { ui.rect(b, {.05f, .052f, .062f, .8f}, 4), ui.frame(b, with(kBone, .14f), 1, 4); continue; }
     drawItem(ui, content, f.items[i] - 1, b, 1, focus_.on == kPlaces + i);
     if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x + 4, b.bottom() - 14}, kItemKeyNames[key++], 21);
-    if (d->imbue && f.imbued[i]) ui.key({b.pos.x + 4, b.bottom() - 14}, keyOf(f.imbued[i]), 21);
+    if (d->imbue && f.imbued[i]) ui.key({b.pos.x + 4, b.bottom() - 14}, keyOf(w.def(f.self), f.imbued[i]), 21);
   }
 }
 

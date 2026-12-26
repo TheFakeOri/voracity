@@ -30,6 +30,8 @@ public:
   bool buttonPressed(int b) const { return b >= 0 && b < kButtons && buttonPressed_[size_t(b)]; }
   glm::vec2 mousePos() const { return mouse_; }        // window coordinates
   bool mouseMoved() const { return mouseMoved_; }
+  glm::vec2 travel() const { return travel_; }         // how far the mouse went since the last endFrame, also with a captured pointer
+  void jump() { jumps_ = true; travel_ = {0, 0}; }     // the pointer is about to be somewhere else without anybody having moved it there
   float wheelSteps() const { return wheel_; }          // since the last endFrame
   bool focusLost() const { return focusLost_; }
 
@@ -59,6 +61,7 @@ private:
   glm::ivec2 pushed_{0}, steps_{0};                    // the way the D-pad or the stick points, and the step it makes in this frame
   float wheel_ = 0, held_ = 0, sincePad_ = 10;         // held_: seconds until the next step
   PadKind kind_ = PadKind::Letters;
-  bool mouseMoved_ = false, focusLost_ = false, padded_ = false, padLost_ = false;
+  glm::vec2 travel_{0};
+  bool jumps_ = false, mouseMoved_ = false, focusLost_ = false, padded_ = false, padLost_ = false;
 };
 }
