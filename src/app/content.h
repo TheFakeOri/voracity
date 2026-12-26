@@ -42,6 +42,7 @@ struct Content {
   int moth = -1;
   int listening = -1;                   // icon of Fighter::hearing
   ArenaDef arena;
+  int chart = -1;                       // picture of the whole arena for the corner of the screen, -1 = none
   std::string rules;                    // the text of all files that decide how a fight goes, to compare with another player's
   std::vector<Instance> scenery;
   bool covered = false;                 // the picture for the ground is there

@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <GLFW/glfw3.h>
+#include "app/gamepad.h"
 #include "app/input.h"
 #include "app/mathx.h"
 #include "app/pad_aim.h"
@@ -87,6 +88,55 @@ void devices() {
   in.endFrame();
   CHECK(!in.padLost());
 }
+// Steam may type and click along with the controller, a moment before or after. A real key press later on still counts.
+void echoes() {
+  InputLayer in;
+  in.pad(with(Pad::B), kFrame);
+  in.key(GLFW_KEY_ESCAPE, true), in.button(0, true);
+  CHECK(!in.keyPressed(GLFW_KEY_ESCAPE) && !in.buttonPressed(0) && in.padded());
+  in.key(GLFW_KEY_ESCAPE, false), in.button(0, false), in.endFrame();
+  in.pad({}, .3f), in.endFrame();
+  in.button(0, true), in.key(GLFW_KEY_ENTER, true);
+  in.pad(with(Pad::RT), kFrame);
+  CHECK(!in.buttonDown(0) && !in.keyDown(GLFW_KEY_ENTER) && in.padPressed(Pad::RT));
+  in.key(GLFW_KEY_F3, true);
+  CHECK(in.keyPressed(GLFW_KEY_F3));
+  in.button(0, false), in.key(GLFW_KEY_ENTER, false), in.endFrame();
+  for (int i = 0; i < 30; ++i) in.pad(sticks({0, 0}, {1, 0}), kFrame), in.endFrame();      // a stick that is held blocks nobody
+  in.key(GLFW_KEY_ESCAPE, true);
+  CHECK(in.keyPressed(GLFW_KEY_ESCAPE) && !in.padded());
+}
+// The game and the helper beside Steam may see the same controller, or only one of them does.
+void choosing() {
+  const auto one = [](const char* name, PadState s) { PadReport r; r.there = r.usable = true, r.state = s; std::snprintf(r.name, sizeof r.name, "%s", name); return r; };
+  Pads none{}, quiet{}, busy{}, emulated{};
+  quiet[0] = one("Pad", {}), busy[0] = one("Pad", with(Pad::A)), emulated[2] = one("Steam", with(Pad::A));
+  PadChoice c;
+  CHECK(!c.choose(none, none, kFrame) && !c.changed());
+  const PadReport* p = c.choose(none, busy, kFrame);                       // what happens when Steam keeps the controller from the game
+  CHECK(p && p->state.active() && c.changed());
+  p = c.choose(quiet, busy, kFrame);
+  CHECK(p && p->state.active() && !c.changed());
+  p = c.choose(busy, quiet, kFrame);                                       // a moment apart is nothing to change for
+  CHECK(p && !p->state.active() && !c.changed());
+  for (int i = 0; i < 40; ++i) p = c.choose(emulated, quiet, kFrame);      // only what Steam makes of it does anything
+  CHECK(p && !std::strcmp(p->name, "Steam"));
+  CHECK(!c.choose(none, none, kFrame) && c.changed());
+  Pads two = quiet;
+  two[3] = one("Second", with(Pad::X));
+  p = c.choose(two, none, kFrame);
+  CHECK(p && !std::strcmp(p->name, "Second"));                             // whoever presses something plays
+}
+void shared() {
+  SharedPads s;
+  Pads in{}, out{};
+  CHECK(!s.read(out));
+  in[5].there = in[5].usable = true, in[5].state = with(Pad::RT);
+  s.write(in);
+  CHECK(s.read(out) && out[5].usable && out[5].state.rt == 1 && !out[4].there);
+  s.version = 3;                                                           // whoever writes was stopped halfway
+  CHECK(!s.read(out));
+}
 glm::vec2 settle(PadAim& a, PadAim::Want w, const std::vector<PadAim::Foe>& foes, int frames = 40) { glm::vec2 p(0); for (int i = 0; i < frames; ++i) p = a.update({0, 0}, w, foes, kFrame); return p; }
 void aim() {
   PadAim a;
@@ -140,7 +190,7 @@ void help() {
 }
 }
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } all[] = {{"presses", presses}, {"dead_zones", deadZones}, {"menus", menus}, {"devices", devices}, {"aim", aim}, {"help", help}};
+  const struct { const char* name; void (*run)(); } all[] = {{"presses", presses}, {"dead_zones", deadZones}, {"menus", menus}, {"devices", devices}, {"echoes", echoes}, {"choosing", choosing}, {"shared", shared}, {"aim", aim}, {"help", help}};
   for (const auto& t : all) if (argc < 2 || !std::strcmp(argv[1], t.name)) { std::printf("%s\n", t.name); t.run(); }
   if (failures) std::printf("%d failed\n", failures); else std::printf("all passed\n");
   return failures ? 1 : 0;

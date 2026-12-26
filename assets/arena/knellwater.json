@@ -3,7 +3,7 @@
   "title": "Knellwater",
   "environment": "env/knellwater.hdr",
   "half": [66.0, 46.0],
-  "look": {"cover": "models/knellwater/cover.png", "coverHalf": [70.0, 50.0], "sunDir": [0.55, -0.62, 0.46], "sunColor": [13.2, 9.9, 6.7], "ambient": 0.78, "skyTint": [0.8, 0.97, 1.24], "canopy": 0.4, "fogColor": [0.075, 0.095, 0.135], "fogDensity": 0.007, "mist": 0.3, "shafts": 0.32, "lake": -0.35},
+  "look": {"chart": "models/knellwater/chart.png", "cover": "models/knellwater/cover.png", "coverHalf": [70.0, 50.0], "sunDir": [0.55, -0.62, 0.46], "sunColor": [13.2, 9.9, 6.7], "ambient": 0.78, "skyTint": [0.8, 0.97, 1.24], "canopy": 0.4, "fogColor": [0.075, 0.095, 0.135], "fogDensity": 0.007, "mist": 0.3, "shafts": 0.32, "lake": -0.35},
   "walls": [
     {"center": [0, 0], "half": [1.9, 1.9], "angle": 0, "circle": true, "low": false, "height": 2.6, "core": 0.85},
     {"center": [4.667, -4.667], "half": [0.44, 0.44], "angle": 0, "circle": true, "low": false, "height": 1.1},

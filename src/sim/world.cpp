@@ -398,6 +398,10 @@ void World::Ops::control(Fighter& f, const Input& in) {
       }
     }
   for (float* t : {&f.invulnerable, &m.flinch, &f.shielded, &f.hearing, &f.shown, &f.guard, &f.ward, &f.answer, &f.bore}) countDown(*t);
+  if (m.vain > 0) {                              // as long as the blade is out, a shot can still run into it
+    countDown(m.vain);
+    if (m.vain <= 0 && w.phase_ == Phase::Fighting) f.rack[Slot::Attack][m.vainPick] = w.def(f.def).ability(Slot::Attack, m.vainPick).missed;
+  }
   if (!waiting) for (auto& row : f.rack) for (float& t : row) countDown(t, 1 + f.quick);
   for (float& t : f.again) countDown(t);
   if (f.shielded <= 0) f.shield = 0;
@@ -653,6 +657,7 @@ void World::Ops::fireEffects(Fighter& f) {
   while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) {
     if (m.nextEffect == 0 && !spend(f)) return;            // whoever is stunned before that keeps it
     const Effect& e = effects[m.nextEffect++];
+    if (f.castSlot == Slot::Attack && e.kind == EffectKind::MeleeCone && w.casting(f).missed > 0) m.vain = std::max(kStep, e.guard), m.vainPick = f.castPick;
     if (f.castSlot == Slot::Attack && w.casting(f).perShot && e.kind == EffectKind::Projectile) {
       if (f.shells <= 0) continue;                         // the burst ends where the magazine does
       --f.shells, m.sinceShot = 0;
@@ -747,10 +752,11 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
   ev.amount = e.radius;
   if (e.kind == EffectKind::MeleeCone) {
     ev.amount = e.range;
+    bool any = false;
     for (Thing& t : w.things_) {
       const glm::vec2 near = nearest(t, f.pos), to = near - f.pos;
       if (glm::length(to) > e.range || (glm::length(to) > .3f && std::abs(std::remainder(angleOf(to) - angleOf(f.castDir), 2 * kPi)) > e.halfAngle)) continue;
-      strike(t, f, e.damage, near, f.castDir);
+      any |= strike(t, f, e.damage, near, f.castDir);
     }
     for (const Fighter& t : w.fighters_) {
       if (!canHit(f.team, t) || t.up()) continue;
@@ -761,8 +767,9 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       // Touching the edge of the cone is enough: widen the angle by the size of the target.
       const float widen = d > tr ? asinOf(tr / d) : kPi;
       if (std::abs(std::remainder(angleOf(to) - angleOf(f.castDir), 2 * kPi)) > e.halfAngle + widen) continue;
-      if (sees(f.pos, t.pos)) hits.push_back({f.id, t.id, f.castSlot, norm(to, f.castDir), e});
+      if (sees(f.pos, t.pos)) any = true, hits.push_back({f.id, t.id, f.castSlot, norm(to, f.castDir), e});
     }
+    if (any && f.castSlot == Slot::Attack) met(f);
     if (e.bats) bat(f, e);
   } else if (e.kind == EffectKind::AreaBurst) {
     glm::vec2 c = f.pos;
@@ -839,6 +846,8 @@ float World::Ops::struck(const Projectile& p, const Fighter& t, glm::vec2 from, 
   return p.effect.head > 0 && height > d.tall * .84f && off < std::max(.24f, d.radius * .45f) + p.radius ? 2.f : 1.f;
 }
 
+void World::Ops::spend(Projectile& p) { p.effect.damage *= p.effect.drop.at(p.travelled), p.effect.drop = {}; }
+
 bool World::Ops::advance(Projectile& p, float distance) {
   if (p.home) {                                  // through everything, faster and faster, into the hand
     Fighter& owner = w.fighters_[size_t(p.owner)];
@@ -879,10 +888,12 @@ bool World::Ops::advance(Projectile& p, float distance) {
     wall = {true, at, {0, 0}, -1}, thing = &t;
   }
   const auto ends = [&](Shot::Ends end) { if (p.shot) shots.push_back({p.owner, p.shot, end}); };
-  const auto hit = [&](const Fighter& t) {
+  const auto left = [&](float t) { return p.effect.drop.at(p.travelled + distance * t); };      // of its damage, that part of this step on
+  const auto hit = [&](const Fighter& t, float at) {
     p.hitMask |= bit(t.id);
     ends(Shot::Hit);
     hits.push_back({p.owner, t.id, p.slot, dir, p.effect});
+    hits.back().effect.damage *= left(at);
     if (struck(p, t, from, dir) > 1) hits.back().head = true, hits.back().effect.damage *= p.effect.head;
   };
   const Fighter* first = nullptr;
@@ -892,15 +903,16 @@ bool World::Ops::advance(Projectile& p, float distance) {
     if ((p.hitMask & bit(t.id)) || !canHit(p.team, t)) continue;
     if (!sweepHits(from, to, p.radius, t.pos, w.def(t.def).radius, at) || (wall.hit && at > wall.t && (p.bore != 1 || wall.border)) || struck(p, t, from, dir) <= 0) continue;
     if (p.bore == 1 && wall.hit && at > wall.t) p.bore = 2, p.effect.damage *= p.effect.boreLeft;
-    if (p.effect.pierce) hit(t);
+    if (p.effect.pierce) hit(t, at);
     else if (at < firstT) first = &t, firstT = at;
   }
   if (first) {
     p.pos = from + (to - from) * firstT;
-    hit(*first);
+    hit(*first, firstT);
     burst(p, first->id);
     return false;
   }
+  const float blow = p.effect.damage * left(wall.t);      // what a thing in the way gets
   p.pos = from + (to - from) * wall.t;
   p.travelled += distance;
   p.height = high + (low - high) * wall.t;
@@ -910,7 +922,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
     w.events_.push_back(std::move(e));
   };
   if (wall.hit && p.bore && !wall.border) {      // through it, and everything behind it
-    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], p.effect.damage, p.pos, dir), ends(Shot::Struck);
+    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], blow, p.pos, dir), ends(Shot::Struck);
     if (p.bore == 1) p.bore = 2, p.effect.damage *= p.effect.boreLeft;
     mark();
     p.pos = to, p.height = low;
@@ -920,7 +932,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
   }
   if (wall.hit) {
     if (thing && thing->owner == p.owner && p.effect.heavy && !w.kind(*thing).roll.empty()) { ends(Shot::Struck); return nudge(p, *thing, dir); }
-    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], p.effect.damage, p.pos, dir), ends(Shot::Struck);
+    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], blow, p.pos, dir), ends(Shot::Struck);
     if (p.travelled < p.effect.range - kEps && rebound(p, wall.normal)) return true;
     burst(p, -1);
     mark();

@@ -61,6 +61,7 @@ template <class A, class... T> void each(A& a, T&... v) { (one(a, v), ...); }
 template <class A> void fields(A& a, Apply& p) { each(a, p.what, p.index, p.stacks, p.time, p.power, p.chance, p.self); }
 template <class A> void fields(A& a, Status& s) { each(a, s.kind, s.stacks, s.left, s.lasts, s.power, s.by, s.slot, s.next, s.type); }
 template <class A> void fields(A& a, Noise& n) { each(a, n.owner, n.pos, n.loud, n.age, n.life, n.ears, n.lit, n.body); }
+template <class A> void fields(A& a, Drop& d) { each(a, d.from, d.to, d.least); }
 template <class A> void fields(A& a, Effect& e) {
   each(a, e.kind, e.at, e.damage, e.type, e.knockback, e.stun, e.slow, e.slowTime, e.range, e.radius, e.halfAngle, e.speed, e.duration, e.pierce, e.invulnerable, e.hitOnPass,
        e.fx, e.spread, e.moveSpread, e.fuse, e.blind, e.burn, e.burnDamage, e.shots, e.model, e.count, e.fan, e.bleed, e.bleedTime, e.apply, e.execute, e.toAim, e.echo, e.purge,
@@ -68,7 +69,7 @@ template <class A> void fields(A& a, Effect& e) {
        e.what, e.index, e.amount, e.anywhere, e.lasts, e.tribute, e.over, e.cards, e.pack, e.wounded,
        e.lines, e.reach, e.size, e.step, e.open, e.once, e.apart, e.bounces, e.cleanse, e.mate, e.tempo,
        e.guard, e.guardReach, e.guardAngle, e.web, e.wielded, e.heavy, e.turn, e.blade, e.answer, e.bats, e.brittle, e.ring, e.carry, e.slam, e.slamStun,
-       e.head, e.loads, e.bore, e.boreLeft);
+       e.head, e.loads, e.bore, e.boreLeft, e.drop);
 }
 template <class A> void fields(A& a, Fighter& f) {
   each(a, f.id, f.def, f.team, f.brain, f.pos, f.vel, f.knock, f.facing, f.health, f.lasting, f.stunned, f.slowed, f.slowAmount, f.invulnerable, f.act, f.actTime, f.castSlot, f.castTime, f.castDir,
@@ -100,7 +101,7 @@ template <class A> bool World::all(A& a, World& w) {
   if (n != w.memory_.size()) return false;
   for (Memory& m : w.memory_) {
     uint64_t next = m.nextEffect;
-    each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy,
+    each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy, m.vain, m.vainPick,
          m.dashFrom, m.sinceShot, m.calm, m.peace, m.woundRate, m.inLight, m.stride, m.breath, m.stocked, m.chest,
          m.grow, m.grew, m.drafted, m.goal, m.leapt, m.early, m.perched, m.order, m.used);
     each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,
@@ -172,6 +173,7 @@ bool World::sane() const {
     for (const uint8_t c : f.offer) { if (c != kNoCard && !card(c)) return false; offered += c != kNoCard; }
     if (offered && (f.marked >= offered || f.offer[0] == kNoCard)) return false;
     if (m.dashSlot < -1 || m.dashSlot >= SlotCount) return false;
+    if (int(m.vainPick) >= kCarried) return false;
     if (m.lastHitBy != -1 && !someone(m.lastHitBy)) return false;
     if (m.target < -1 || m.target >= int(fighters_.size()) || m.task < -1 || m.task >= kInputSlots || m.taskPick < 0 || m.arm < 0 || m.level > BotLevel::Brutal) return false;
   }

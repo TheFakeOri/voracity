@@ -51,6 +51,8 @@ In training, the menu has the shop, the opponent and the choice of fighters.
 
 In the menus, the left stick or the D-pad moves, A selects and B goes back. The right stick turns the fighter you are choosing. Aim help, in the settings, bends the aim a little towards an opponent you can see close to its line. It never does so for walls, traps and other things you put down. If the controller goes away during a fight against the bot, the game pauses.
 
+The game says so when it finds a controller, and the settings name the one that is connected. If yours does nothing, press F3: the last lines on the left list every controller the game sees. The same is in `%APPDATA%\voracity\voracity.log`. On Windows a second `voracity.exe` runs beside the game and reads the controllers, because Steam keeps them from a game that has no Steam page of its own. It ends with the game.
+
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
 - **Play** against the bot: choose your fighter and press Next, then choose the opponent, the bot's level and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
@@ -276,7 +278,7 @@ Ismene fights with a blade of burning thread, and most of what she does turns on
 
 | Ability | What it does |
 |---|---|
-| The Selvage (left click) | A wide cut. Shots that meet the swing fly back at whoever fired them, with half their damage. |
+| The Selvage (left click) | A wide cut. Shots that meet the swing fly back at whoever fired them, with half their damage. A swing that meets nothing, neither an opponent nor something that can be broken nor a shot, can't be repeated for 3.5 seconds. |
 | Draw Taut (1) | Hold to charge, let go to lunge and cut. A full charge cuts wider, harder and slows. Shots from the front bounce off while she holds it. |
 | Cast Off (2) | Throws the blade through everybody on its way to the pointer, where it sticks in the ground. Press again to pull it back through walls and people. It comes back by itself after a while. |
 | Work basket (3) | Five tools, each with its own cooldown. Hold the key and turn the wheel to choose, let go to use. |
@@ -315,17 +317,17 @@ With a controller: right stick to look, RT to fire, LT for the sights, RB, LB an
 
 | Ability | What it does |
 |---|---|
-| Levy rifle | Automatic, 28 rounds, good at every distance. |
-| Cutpurse SMG | 32 rounds, very fast, hardly slows him down. Doesn't carry far. |
-| Doorman shotgun | Eight pellets a shot, five shots. Strong up close, harmless far away. |
-| Last Word sniper | Four rounds. One goes through everybody in its way. Only true through the scope. |
+| Levy rifle | Automatic, 28 rounds. Full damage up to 8 metres, 40% from 18 metres on. |
+| Cutpurse SMG | 32 rounds, very fast, hardly slows him down. Full damage up to 4.5 metres, a quarter from 11.5 metres on. |
+| Doorman shotgun | Eight pellets a shot, five shots. Strong up close: full damage up to 3.5 metres, a tenth from 9.5 metres on. |
+| Last Word sniper | Four rounds. One goes through everybody in its way. Only true through the scope. Full damage up to 14 metres, half from 32 metres on. |
 | Sounding Stake (Q) | A sensor in the ground. He sees everybody within 9.5 metres of it, through walls. Two at a time, and they can be shot to pieces. |
 | Three Needles (E) | Red Draw heals and then slows him, Quickwire makes him faster but easier to hurt, Deadhand makes his guns hit harder and him slower. |
 | Core Rounds (F) | For six seconds his bullets go through walls and keep about two thirds of their damage. |
 | Slide (Space) | Quick and low. The gun in his hands is loaded when he gets up. |
 | Way Out (T) | A green flare marks his exit, and everybody sees it. If he reaches it in time, it heals him, shields him, loads every gun and makes him hit harder for a while. |
 
-Every gun keeps its own bullets, and hits in the head hurt more.
+His bullets have no maximum range: they fly until something stops them and only lose damage on the way. Every gun keeps its own bullets, and hits in the head hurt more.
 
 ## Items
 

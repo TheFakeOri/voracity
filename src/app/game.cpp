@@ -400,8 +400,9 @@ bool Game::inset(FrameScene& scene) {
 // Says why nothing happens. A press that comes a little early is not refused, because it counts once the ability is ready.
 void Game::refuse(int slot) {
   const Fighter& f = world_->fighters()[size_t(me_)];
-  if (f.act == Act::Dead || world_->phase() != Phase::Fighting || slot == Attack) return;
+  if (f.act == Act::Dead || world_->phase() != Phase::Fighting) return;
   const AbilityDef& a = world_->ability(f, slot);
+  if (slot == Attack && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
   if (!a.exists() || (f.again[slot] > 0) || (slot == Ult && f.swapped)) return;
   if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing
   const float left = world_->wait(f, slot);
@@ -566,6 +567,7 @@ void Game::handle(const Event& e) {
   }
   if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
   if (e.kind == EventKind::Hunger) { camera_.shake(.5f); return; }
+  if (e.kind == EventKind::Knell) { hud_.knell(); return; }
   if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.reset(); idle(); return; }
   if (!valid(e.fighter)) return;
   FighterView& v = views_[size_t(e.fighter)];
@@ -1186,6 +1188,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   glm::vec2 lean(0);
   const glm::vec2 eye = views_[size_t(eye_)].pos;
   if (const int foe = nearestFoe(me_, true); foe >= 0 && fighters[size_t(me_)].act != Act::Dead) lean = (views_[size_t(foe)].pos - eye) * .2f;
+  lean *= 1 - smooth((glm::length(lean) - 3.6f) / 1.2f);       // whoever is too far off to be brought into view, as when the bell shows them, does not pull at it
   if (crowd() && glm::length(lean) > 3.2f) lean = {0, 0};      // with several around, only one that is close matters
   if (world_->matchOver()) {                  // the camera goes to whoever is left
     int last = -1;

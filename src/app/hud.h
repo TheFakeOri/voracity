@@ -46,6 +46,7 @@ public:
   void fell(const std::string& by, glm::vec4 byColor, const std::string& who, glm::vec4 whoColor);      // a line at the side for a while; by: "" = nobody
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
+  void knell();                                        // the bell shows where everybody is, see ArenaDef::knell
   void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
   void update(float dt, const World&, int player);
 
@@ -65,6 +66,9 @@ private:
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
+  void chart(Ui&, const Content&, const World&, const Fighter&) const;                       // the whole map in the lower left corner
+  void trails(Ui&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, const Fighter&) const;  // the way to opponents who are in view or shown, but beyond the edge of the screen
+  bool aside(const Ui&, const ViewCamera&, glm::vec2 screen, glm::vec2 pos, glm::vec2 from, glm::vec2& at) const;     // whether that place is off the screen. at: where it is on it, or where a mark for it goes at the edge
   void cards(Ui&, const World&, const Fighter&, const CharacterLook&, const HudMode&, std::vector<Spot>&) const;
   void card(Ui&, glm::vec2 pos, float width, int picture, float tone, glm::vec4 edge, float border) const;
   std::string price(const World&, const std::vector<std::string>& asked) const;
@@ -83,7 +87,7 @@ private:
   std::vector<Note> notes_;
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
-  float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{};      // refused_: 1 when the key was pressed in vain, then falls
+  float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{}, missed_ = 0;      // missed_: what is left of the wait after a blow that met nothing; refused_: 1 when the key was pressed in vain, then falls
   std::string why_[SlotCount];
   int wasPick_[SlotCount]{};
   float itemReady_[kItems]{}, itemSprung_[kItems]{}, itemWaited_[kItems]{};    // flashes: it can be used again, it has just gone off
@@ -92,8 +96,8 @@ private:
   float loaded_ = 0; bool wasLoading_ = false;         // flash: the weapon has just been loaded
   float purse_ = 0;                                    // since gold was earned, 1 -> 0
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
-  float fight_ = 0, banner_ = 0, hunger_ = -1;         // hunger_: seconds since it began
-  struct Known { float health = 1, chip = 1, seen = 1; };                // health: when last seen; seen: how clearly it is in view
+  float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since it began; knell_: since the bell, and its strokes so far
+  struct Known { float health = 1, chip = 1, seen = 1; glm::vec2 pos{0}; float since = 99; };      // health: when last seen; seen: how clearly it is in view; pos: where it was seen or shown last, `since` that many seconds
   std::vector<Known> known_;                           // by fighter
   struct Fallen { std::string by, who; glm::vec4 byColor, whoColor; float age = 0; };
   std::vector<Fallen> fallen_;
@@ -103,5 +107,6 @@ private:
   mutable struct { int what = -1; float since = 0; } over_;      // the ability under the pointer, and since when: what crosses it on the way to an opponent shows nothing
 };
 void drawSoundOff(FrameScene&, glm::vec2 screen);
+void drawNote(FrameScene&, glm::vec2 screen, const std::string& line);      // about the computer rather than the game, near the upper edge; may be empty
 void drawStats(FrameScene&, glm::vec2 screen, float frameMs, const std::string& device);
 }

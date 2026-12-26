@@ -485,6 +485,7 @@
     "round.draw": [{"play": "bell_low", "at": 0.7}],
     "round.count": ["count"],
     "round.clock": [{"play": "count", "volume": -6, "pitch": 1.3}],
+    "round.knell": [{"play": "bell_toll", "volume": -7, "pitch": 0.8}, {"play": "bell_low", "volume": -10}],
     "round.hunger": ["hunger", {"play": "bell_low", "at": 0.5, "pitch": 0.8}],
     "match.opening": [{"play": "drum_far", "at": 0.1}, {"play": "drum_far", "at": 2.5}, {"play": "drum_far", "at": 2.95, "volume": -5}, {"play": "rise", "at": 3.3}],
     "match.won": ["drum_big", {"play": "horn", "at": 2.1}],

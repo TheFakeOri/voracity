@@ -429,6 +429,40 @@ def cover(W):
     return Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8))
 
 
+def chart():
+    """The map in the corner of the screen, as an engraving: water, ground, roads, crowns, and the walls lighter the taller they are."""
+    n, over = (1024, 768), 2
+    w, h = n[0] * over, n[1] * over
+    x, z = np.meshgrid((np.arange(w) + .5) / w * 2 * HALF[0] - HALF[0], (np.arange(h) + .5) / h * 2 * HALF[1] - HALF[1])
+    kx, kz = w / (2 * HALF[0]), h / (2 * HALF[1])
+    colour = lambda c: np.asarray(c, float)
+    out = np.empty((h, w, 3)); out[:] = colour((.185, .180, .178))
+    grain = field(57, 2.2)(x.ravel(), z.ravel()).reshape(x.shape); out *= (1 + .10 * grain)[..., None]
+    def lay_on(mask, c, a=1.0): m = (np.clip(mask, 0, 1) * a)[..., None]; out[:] = out * (1 - m) + colour(c) * m
+    inside = zone(x, z, -ABBEY[0], -ABBEY[1], ABBEY[0], ABBEY[1], .3)
+    lay_on(inside, (.262, .250, .236), .9)
+    lay_on(contains_xy(unary_union([PATHS, outskirts.ROADS, outskirts.FOOTPATHS]), x, z).astype(float), (.385, .352, .295), .8)
+    for tx, tz in outskirts.TRUNKS: lay_on(smooth(3.4, 1.2, np.hypot(x - tx, z - tz) + .5 * grain), (.140, .215, .135), .9)
+    tall = np.zeros(x.shape)
+    for q in walls:
+        r = max(q["half"]) * 1.5; i0, i1 = [int(np.clip((q["center"][0] + s * r + HALF[0]) * kx, 0, w)) for s in (-1, 1)]; j0, j1 = [int(np.clip((q["center"][1] + s * r + HALF[1]) * kz, 0, h)) for s in (-1, 1)]
+        at = np.s_[j0:j1, i0:i1]
+        t = np.radians(q["angle"]); dx, dz = x[at] - q["center"][0], z[at] - q["center"][1]; u, v = dx * np.cos(t) - dz * np.sin(t), dx * np.sin(t) + dz * np.cos(t)
+        here = np.hypot(dx, dz) < max(.4, q["half"][0]) if q["circle"] else (np.abs(u) < max(.32, q["half"][0])) & (np.abs(v) < max(.32, q["half"][1]))
+        tall[at] = np.where(here, np.maximum(tall[at], .40 if q["low"] else .85), tall[at])
+    water = contains_xy(WATER, x, z)
+    lay_on(water & (tall == 0), (.420, .385, .325))                    # what nothing keeps anybody out of is a bridge
+    water &= tall > 0
+    lay_on(water, (.060, .125, .170))
+    shore = ndimage.distance_transform_edt(water) / kx
+    lay_on(water * (np.abs((shore % .9) - .45) < .10) * np.exp(-shore / 1.6), (.30, .42, .47), .4)
+    tall[water & (tall < .5)] = 0
+    lay_on(ndimage.gaussian_filter((tall > .5).astype(float), .7 * kx), (.02, .02, .025), .55)
+    lay_on((tall > 0) * tall, (.80, .745, .640))
+    out[:] *= (1 - .45 * np.clip(np.maximum(np.abs(x) / HALF[0], np.abs(z) / HALF[1]) - .86, 0, 1) / .14)[..., None]
+    return Image.fromarray((np.clip(out * 1.25, 0, 1) * 255 + .5).astype(np.uint8)).resize(n, Image.LANCZOS)
+
+
 def make(job):
     name, f, a = job
     m = f(*a)
@@ -452,6 +486,7 @@ def main():
     w = Mesh(); G.sheet(w, Point(0, 0).buffer(5.22, 24), -.004, 1); write_glb(out / "pond.glb", w)
     for n in ("lake", "pond"): props.append(dict(model=f"{MODELS}/{n}.glb", pos=[0, 0, 0], shadow=False))
     cover(W).save(ROOT / "assets" / MODELS / "cover.png", optimize=True)
+    chart().save(ROOT / "assets" / MODELS / "chart.png", optimize=True)
     with multiprocessing.Pool(4) as pool: made = dict(pool.map(make, [(n, f, a) for n, (f, a) in pieces.items()], chunksize=4))
     print(len(made), "pieces", sum(made.values()), "triangles;", "placed", sum(made.get(p["model"].split("/")[-1][:-4], 0) for p in props), "in", len(props), "props")
     # Where the tollcrabs live, each group with its twin on the other side of the bell.
@@ -459,7 +494,7 @@ def main():
         (0, -8.9, ["tollcrab", "tollcrab", "great_tollcrab"]), (-14.2, -13.9, ["tollcrab"] * 4), (8.8, -15.2, ["tollcrab"] * 3),
         (-51, -17.4, ["tollcrab"] * 3), (-8.6, -34.6, ["tollcrab", "tollcrab", "great_tollcrab"]), (60.6, -26.8, ["tollcrab"] * 3)) for s in (1, -1)]
     arena = dict(name="Knellwater", title="Knellwater", environment="env/knellwater.hdr", half=list(HALF),
-                 look=dict(cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.55, -.62, .46], sunColor=[13.2, 9.9, 6.7], ambient=.78, skyTint=[.80, .97, 1.24], canopy=.40,
+                 look=dict(chart=f"{MODELS}/chart.png", cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.55, -.62, .46], sunColor=[13.2, 9.9, 6.7], ambient=.78, skyTint=[.80, .97, 1.24], canopy=.40,
                            fogColor=[.075, .095, .135], fogDensity=.007, mist=.30, shafts=.32, lake=LAKE),
                  walls=walls, props=props, lights=lights, camps=camps, knell=25, stride=.35, limit=120, spawns=[[-41, 0], [41, 0]])
     def rows(v): return "[\n" + ",\n".join("    " + json.dumps(x) for x in v) + "\n  ]"

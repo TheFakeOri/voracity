@@ -9,7 +9,7 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
 - `src/audio`  library `vor_audio`: the sound device, the mixer, loading and playing cues. Knows nothing of the sim or the app.
 - `src/app`    executable `voracity`: window, input, camera, HUD, turning sim state into a render scene.
   - `front` title, main menu, choosing fighters, versus, results. `online_menu` the lobby. `menu` the pause menu. `pages` what they share: settings, controls, lists of abilities.
-  - `stage` the 3D scene behind the menus and the camera shots on it. `hud` everything over the fight. `match_stats` counts for the results.
+  - `stage` the 3D scene behind the menus and the camera shots on it. `hud` everything over the fight. `match_stats` counts for the results. `pad_reader` reads the controllers, on Windows in a process of its own that must start before Steam; `gamepad` chooses among what both processes see.
   - `ui` draws and handles all of them: the palette (`tone`), `Ui` for shapes and text in units of its own, `Focus` for choosing with pointer or keys. Menus are laid out on 1600 x 900 and scaled.
 - `assets/ui/roster.json` texts for the menus. `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
 - `assets/kits/<character id>.json` how a character with a richer set of animations moves and what it shows. Optional.
@@ -139,6 +139,7 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   `Projectile::def` keeps the character it came from, so its look, sound and name stay the same; use that instead of the owner's. `heavy` ones can't be sent back.
 - **Lines.** `beam` lasts for `duration` and follows the aim by `turn`; `World::beam` is the one that is on and `World::ray` how far it gets. `rays` leave a thing in `lines` directions. `pull` of a thing drags opponents in and swallows shots. `web` on a dash pulls to the aimed point.
 - **Choices with a wait of their own.** `rest` counts for one choice, `cooldown` for the whole key. Ask `World::wait` with a pick.
+- **A blow that meets nothing.** `missed` of an attack is how long it then has to rest. `Memory::vain` runs from the blow until its `guard` is over, and whatever it meets ends it (`Ops::met`): an opponent, a thing with health, a shot, beam or ray it stops. The wait goes on the same clock as `rest`, so other choices of the key don't wait. `World::missed` tells what is left of it.
 - **A sheath** (`sheath.cpp`, `CharacterDef::sheath`). `Fighter::sheathed` says whether the weapon is put away; rounds begin that way. `blade` of an effect ("in" or "out") changes it, and the choice that is `from` "sheathed" takes the place of the attack
   while it is. The kit has a stance for each of the two.
 - **Calling in stacks.** A `reap` effect takes all stacks of the lasting effect in `what` off every opponent, whatever the distance: `damage` and `heal` for each stack, and `stun` if they had all of them. `World::due` is what it would do now; the health bars show that.
@@ -149,6 +150,8 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **First person** (`eyes.h`, `EyesDef`). A character with `eyes` (metres above the ground) is played from there; everybody else keeps the view from above, and the simulation is the same for all. `Eyes` in the app turns
   the mouse into `Input::aim` and `Input::rise`, how steeply they look up, and shows the hands: a second kit, named after the character with `_arms`. Recoil moves the view, so it is felt and counts, but it is the app's; only what arrives in the `Input` decides.
   `sights` of an attack says what looking down them does (`Input::sights`), and `Input::grow` reloads. `head` of a projectile multiplies the damage of a hit in the head.
+- **Damage lost on the way.** `drop` of a projectile: all of its damage up to `from` metres, `least` of it from `to` metres on, evenly less in between. Without a `range` it then flies until something stops it (`kEndless`).
+  Whoever sends it back sends what it had left (`Ops::spend`). Bots stand as if it reached halfway between `from` and `to`.
 - **Height of shots.** Only shots of a fighter with eyes have one (`Projectile::level` is false, `height`, `climb`). They fly over what is lower, hit the ground, and can miss above a head. A wall with a slim `core` stops them with its foot up to 0.9 m and with the core above.
   All other shots stay at no height in particular and hit whatever they pass.
 - **Shots through walls.** `bore` of an `aid` effect lasts that many seconds. A shot fired meanwhile goes through walls and has `boreLeft` of its damage left behind the first (`Projectile::bore`).
