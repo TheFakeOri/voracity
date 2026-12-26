@@ -384,7 +384,7 @@ int run(const Options& options) {
     const bool staged = front.open() || lobby.open(), anyMenu = menu.open() || staged, paused = anyMenu && !game.online();      // an online match goes on behind the menu
     if (staged) stage.update(content, dt, input.padded() ? glm::vec2(0) : ndc), sounds.menuFrame(dt);
     setVolume();
-    game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp), game.setLook(float(settings.look) / 100);
+    game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp), game.setLook(float(settings.look) / 100), game.setBeat(settings.beat);
     const bool pointing = anyMenu || game.shopping();
     const bool capture = !pointing && window.live && game.looking();
     if (aiming == pointing || cursorless != input.padded() || captured != capture) {

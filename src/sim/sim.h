@@ -123,6 +123,21 @@ struct Effect {
 };
 // Leaping again just as the feet touch the ground chains hops, each faster than the last.
 struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land; };  // window: seconds before and after landing; gain: speed added per hop
+// ---- Music. A character with a beat keeps time in steps, so that a press can be judged to the step on every PC. See song.cpp.
+enum Verdict : uint8_t { Unheard = 0, Off = 1, Near = 2, Sharp = 3 };   // of a press: nobody asks, off the beat, close to it, right on it
+// A song is played with the keys of the three skills: each of its notes has a moment and a key, and whoever hits it gets the effects of that key.
+struct SongDef {
+  struct Note { int at = 0; uint8_t key = 0; int held = 0; std::string tone; };   // steps after the first beat; 0..2; steps it has to be held, 0 = a tap; what it sounds like, for the app
+  struct Verse { int length = 0; std::vector<Note> notes; };                      // steps; in the order they are played
+  int lead = 0;                                // steps of warning before the first note, at least
+  std::vector<Verse> verses;                   // one each time, the next one the time after
+  std::vector<Effect> keys[3];                 // for a note right on the beat. One that is only close to it does `World::kNearly` as much
+  std::vector<Effect> sustain;                 // each half beat that a note is held
+  std::vector<Effect> finale;                  // with the last note, for as much of the verse as was played well
+  float spread = 0;                            // metres that the notes of the outer keys land to the left and to the right of the pointer
+  float encore = 0;                            // a verse without a mistake takes this share off what is left of the wait
+  bool exists() const { return !verses.empty(); }
+};
 struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime = 0, recover = 0, moveScale = 1; std::vector<Effect> effects;
   bool track = false;                          // the aim follows the mouse during the cast
   float warmup = 0;                            // cooldown at the start of a round
@@ -156,9 +171,18 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   // Attack, for a fighter with eyes: what looking down the sights does. zoom: how much larger everything gets; time: seconds until the weapon is up;
   // steady: what is left of the spread; move: factor on the run speed; scope: there is a glass to look through.
   struct Sights { float zoom = 1, time = .2f, steady = .3f, move = .6f; bool scope = false; bool exists() const { return zoom > 1; } } sights{};
+  std::vector<Effect> near{}, sharp{};          // replace `effects` for a press close to the beat, and right on it; empty = the beat makes no difference
+  bool keepsTime() const { return !sharp.empty(); }
+  SongDef song{};                               // begins once the first effect has happened
+  // Calls f with every list of effects there is.
+  template <class Self, class F> static void lists(Self& a, F&& f) {
+    f(a.effects), f(a.raged), f(a.last), f(a.charge.peak), f(a.near), f(a.sharp);
+    for (auto& key : a.song.keys) f(key);
+    f(a.song.sustain), f(a.song.finale);
+  }
   int found = 0;                                // not there until it is found: a weapon once, anything else up to this many, and each use takes one. 0 = always there
   bool exists() const { return !effects.empty(); }
-  const std::vector<Effect>& list(bool enraged, bool lastShell = false, bool full = false) const { return full && !charge.peak.empty() ? charge.peak : lastShell && !last.empty() ? last : enraged && !raged.empty() ? raged : effects; } };
+  const std::vector<Effect>& list(bool enraged, bool lastShell = false, bool full = false, uint8_t beat = Unheard) const { return beat == Sharp && !sharp.empty() ? sharp : beat == Near && !near.empty() ? near : full && !charge.peak.empty() ? charge.peak : lastShell && !last.empty() ? last : enraged && !raged.empty() ? raged : effects; } };
 // The first six are pressed by the player; every kit has Attack, Skill and Dash, the others are optional.
 // AltAttack replaces Attack while the other weapon is out, SwapBack puts that weapon away after its last shot.
 enum Slot { Attack = 0, Skill = 1, Dash = 2, Skill2 = 3, Skill3 = 4, Ult = 5, AltAttack = 6, SwapBack = 7, SlotCount = 8 };
@@ -176,6 +200,15 @@ struct RageDef { float full = 0;               // damage that fills it, 0 = this
   float speed = 1, reload = 1;                 // at full rage: factor on the run speed, and how many times faster reloading is
   std::string clipPrefix, meter;               // clips with this prefix replace the normal ones; meter: pictures for the HUD
   bool exists() const { return full > 0; } };
+// The beat a character lives by. Playing in time makes a run of notes, and a long run makes everything it does stronger.
+struct MusicDef { int beat = 0;                // steps from one beat to the next, 0 = no music
+  int sharp = 3, near = 6, late = 1;           // steps that a press may be off, to either side; `late` more are forgiven afterwards, as pictures and sounds arrive late
+  int jam = 14;                                // steps for which a key is stuck after a wrong note
+  float calm = 4;                              // seconds without a note until the run begins to fade
+  struct Stage { int run = 0; float boost = 0; }; std::vector<Stage> stages;   // from so many notes in a row on: a fraction more damage. A mistake costs one stage
+  bool exists() const { return beat > 0; }
+  int stage(int run) const { int n = 0; while (n < int(stages.size()) && run >= stages[size_t(n)].run) ++n; return n; }
+  float boost(int run) const { const int n = stage(run); return n > 0 ? stages[size_t(n - 1)].boost : 0.f; } };
 struct GritDef { float share = 0, time = 0; };  // this share of the damage taken arrives late, spread over `time` seconds
 // Light thrown ahead. Opponents in it get lit, one stack after the other. Lit opponents are louder, and whoever hunts by it hits them harder.
 struct BeamDef { float length = 0, halfAngle = 0, hunts = 0;             // hunts: a fraction more damage per stack of Lit, up to kLitTold; not only for those with a beam
@@ -278,6 +311,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
   std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil;
   EyesDef eyes; float tall = 1.8f;             // tall: metres, for shots that can miss above it
+  MusicDef music;
   int pack = 1;                                // this many creatures at once, not counting a boss
   std::vector<LastingDef> lasting;             // its own lasting effects
   bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return false; }    // has a weapon that needs ammo
@@ -427,6 +461,17 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float rise = 0, castRise = 0;                // how steeply it looks up, and did when the current cast began, see EyesDef
   float sights = 0;                            // 0..1, how far the weapon is up at the eye
   float bore = 0, boreLeft = 1;                // seconds its shots go through walls, see Effect::bore
+  int pulse = 0;                               // steps since the round began, for a character with music: a beat falls on every `beat`th
+  int run = 0; float calm = 0;                 // notes in a row, and seconds since the last one
+  uint8_t castBeat = Unheard;                  // how well the current cast was in time
+  // The song it plays: the Slot, or -1; the choice of that key and the verse; steps since its first beat, below zero while it leads in.
+  int8_t songSlot = -1; uint8_t songPick = 0, songVerse = 0; int songAt = 0;
+  uint64_t songDone = 0;                       // a bit for each note that is over, hit or not
+  int songSharp = 0, songNear = 0, songWrong = 0;   // notes right on the beat, close to it, and mistakes
+  uint8_t sustained[3]{}, jammed[3]{};         // for each key: the note it holds + 1; steps for which it is stuck
+  uint8_t hush = 0;                            // steps after a song in which its keys do nothing, so that a late press doesn't begin another one
+  uint8_t verses[kInputSlots]{};               // the verse that comes next, for each key
+  bool playing() const { return songSlot >= 0; }
   bool sheathed = false; float answer = 0;     // the weapon is in its sheath; seconds in which a blow is answered
   int hops = 0; float air = 0; bool hopMissed = false;    // chained hops so far, seconds until the feet touch the ground, pressed too early
   float rage = 0; bool enraged = false, castRaged = false; // rage 0..1; enraged from the moment it is full until it is empty; castRaged: the current cast started enraged
@@ -576,8 +621,9 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged };
-struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged,
+  Noted, Missed, Sung };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
 struct Again { int owner = 0, item = 0; float left = 0; glm::vec2 pos{0}, aim{0}; Effect effect;    // an attack that will happen once more, from where it was made
@@ -594,6 +640,7 @@ public:
   static constexpr float kAfterBreak = .35f;             // seconds until a cast that was broken off can be tried again
   static constexpr float kAgainAnew = 1.5f;              // and to press the second part of an ability anew, if that was broken off
   static constexpr float kOpening = 5.f;   // of a real match, see opening()
+  static constexpr float kNearly = .6f;                  // of a note that was only close to the beat
   static constexpr float kKnell = 3;                     // seconds for which everybody is shown after a stroke of the bell, see ArenaDef::knell
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1, ShopDef shop = {});
   int addFighter(int def, int team, Brain, glm::vec2 pos);
@@ -683,8 +730,13 @@ public:
   float due(const Fighter& f, const Fighter& by) const;      // the damage that `by` could call in from this one with the first Reap that is no ultimate
   int stacks(const Fighter& f, int kind) const { for (const Status& s : f.lasting) if (s.kind == kind) return s.stacks; return 0; }
   const ThingDef& kind(const Thing& t) const { return def(t.def).things[size_t(t.kind)]; }
+  // Music
+  const SongDef::Verse& verse(const Fighter& f) const { return def(f.def).ability(f.songSlot, f.songPick).song.verses[f.songVerse]; }   // the one being played
+  int toBeat(const Fighter& f) const;                        // steps to the closest beat, below zero if it is over
+  Verdict judged(const Fighter& f, int off) const;           // a press that many steps before its moment
+  float melody(const Fighter& f) const;                      // how well the song went so far, 0..1
   const AbilityDef& casting(const Fighter& f) const { return def(f.def).ability(f.castSlot, f.castPick); }   // the cast in progress
-  const std::vector<Effect>& castEffects(const Fighter& f) const { return casting(f).list(f.castRaged, f.castLast, f.charged >= 1); }
+  const std::vector<Effect>& castEffects(const Fighter& f) const { return casting(f).list(f.castRaged, f.castLast, f.charged >= 1, f.castBeat); }
   const Thing* atHand(const Fighter& f, int kind) const;     // the closest of its own things of this kind within kAtHand, or null
   int choice(const Fighter& f, int slot) const;              // what pressing the key would do now, for ability()
   const AbilityDef& ability(const Fighter& f, int slot) const { return def(f.def).ability(slot, choice(f, slot)); }
@@ -764,6 +816,8 @@ private:
     bool hopQueued = false; float grounded = 0;           // a well timed press waits for the landing; seconds since the last one
     int lastHitBy = -1;
     float vain = 0; uint8_t vainPick = 0;                 // seconds that the last blow still has to meet something, see AbilityDef::missed; 0 = it has, or nobody asks
+    uint8_t beat[kInputSlots]{};                          // Verdict of the last press of each key
+    int swing = 0;                                        // a bot's: how far off it plays the next beat
     uint8_t order = 0; bool used[kItemKeys]{};            // the last order; keys of items that did something and are still down
     float grow = 0; bool grew = false, drafted = false; int goal = 0; uint8_t leapt = 0; bool early = false;   // seconds a press is remembered, keys that are down; the card it jumps to; storeys it leapt from; the cast didn't wait
     bool stocked = false; float chest = 0;                // the chests of the round are out; seconds until the next one

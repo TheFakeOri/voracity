@@ -152,6 +152,7 @@ void Game::endOnline() {
 }
 void Game::begin() {
   views_.assign(world_->fighters().size(), {});
+  song_.reset();
   fighting_ = int(std::count_if(world_->fighters().begin(), world_->fighters().end(), [](const Fighter& f) { return f.brain != Brain::Creature; }));
   eye_ = me_, killer_ = -1, down_ = 0;
   for (size_t i = 0; i < views_.size(); ++i) {
@@ -488,6 +489,7 @@ void Game::refuse(int slot) {
   const Fighter& f = world_->fighters()[size_t(me_)];
   if (f.act == Act::Dead || world_->phase() != Phase::Fighting) return;
   const AbilityDef& a = world_->ability(f, slot);
+  if (slot != Dash && (f.playing() || (f.hush > 0 && slot != Ult))) return;      // the keys belong to the song
   if (slot == Attack && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
   if (!a.exists() || (f.again[slot] > 0) || (slot == Ult && f.swapped)) return;
   if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing
@@ -607,8 +609,11 @@ const Effect* Game::effectOf(const Event& e, int* from) const {
     if (d < 0) continue;
     if (from) *from = d;
     const CharacterDef& def = world_->def(d);
-    for (int s = 0; s < SlotCount; ++s) for (int i = 0; i < def.choices(s); ++i)
-      for (const auto* list : {&def.ability(s, i).effects, &def.ability(s, i).raged, &def.ability(s, i).last, &def.ability(s, i).charge.peak}) if (const Effect* x = in(*list)) return x;
+    for (int s = 0; s < SlotCount; ++s) for (int i = 0; i < def.choices(s); ++i) {
+      const Effect* found = nullptr;
+      AbilityDef::lists(def.ability(s, i), [&](const std::vector<Effect>& list) { if (!found) found = in(list); });
+      if (found) return found;
+    }
     for (const ThingDef& t : def.things) for (const auto* list : {&t.effects, &t.orders.pass, &t.roll}) if (const Effect* x = in(*list)) return x;
   }
   if (from) *from = f.def;
@@ -646,6 +651,7 @@ void Game::handle(const Event& e) {
     if (const Kit* k = kit(size_t(id)); k && !t.actor.busy()) t.actor.begin(k->hit, t.actor.facing());
   };
   if (sounds_) sounds_->event(*world_, e, me_, e.fighter == me_ || e.other == me_ || audible(e.pos));   // what the fog hides is not heard either
+  if (e.fighter == me_) song_.event(*world_, e);
   if (e.kind == EventKind::RoundWon) {
     hud_.roundWon(int(e.amount), fighters[me_].team, e.fighter);
     for (size_t i = 0; i < fighters.size(); ++i)
@@ -671,7 +677,7 @@ void Game::handle(const Event& e) {
       v.castSlot = e.slot; v.castShown = 0; v.fired = 0; ++v.castKey;
       const float quick = std::max(.05f, world_->pace(f, e.slot));       // items speed attacks up
       v.castFor = a.castTime + a.recover;
-      for (const Effect& x : a.list(f.castRaged, f.castLast, f.charged >= 1)) v.castFor = std::max(v.castFor, x.at + (x.kind == EffectKind::Dash ? x.duration : 0));
+      for (const Effect& x : a.list(f.castRaged, f.castLast, f.charged >= 1, f.castBeat)) v.castFor = std::max(v.castFor, x.at + (x.kind == EffectKind::Dash ? x.duration : 0));
       v.jump.on = false;
       if (e.fighter == me_ && !a.effects.empty() && a.effects.front().kind == EffectKind::Reap &&
           std::none_of(fighters.begin(), fighters.end(), [&](const Fighter& t) { return std::any_of(t.lasting.begin(), t.lasting.end(), [&](const Status& s) { return s.by == f.id && s.kind == a.effects.front().index; }); }))
@@ -685,7 +691,7 @@ void Game::handle(const Event& e) {
       v.castFor /= quick;
       const Weapon* weapon = e.slot == Attack && size_t(e.pick) < k->weapons.size() ? &k->weapons[size_t(e.pick)] : nullptr;
       if (e.slot == Attack) v.held = e.pick;
-      if (const Move* m = weapon ? &weapon->fire : k->ability(a.id)) {
+      if (const Move* m = weapon && f.castBeat == Sharp && k->sharp.length > 0 ? &k->sharp : weapon ? &weapon->fire : k->ability(a.id)) {
         const float at = a.effects.empty() ? 0 : a.effects[std::min(size_t(m->lands), a.effects.size() - 1)].at / quick;
         const float pace = m->fit ? m->length / std::max(.05f, v.castFor) : m->strike <= 0 ? quick : at < .02f ? 0.f : m->strike / at;
         const float late = f.castSlot == e.slot && f.castTime > 2.5f * World::kStep ? f.castTime : 0.f;           // online it may have begun a while ago
@@ -701,10 +707,11 @@ void Game::handle(const Event& e) {
     }
     case EventKind::EffectFired: {
       // Which effect of the ability this is: the next one in order that carries the same fx id.
-      const std::vector<Effect>& list = def.ability(std::max(0, e.slot), e.pick).list(f.castRaged, f.castLast, f.charged >= 1);
+      const std::vector<Effect>& list = def.ability(std::max(0, e.slot), e.pick).list(f.castRaged, f.castLast, f.charged >= 1, f.castBeat);
       const Effect* effect = e.item >= 0 ? effectOf(e) : nullptr;
       if (e.item < 0) for (size_t i = size_t(v.fired); i < list.size() && !effect; ++i)
         if (list[i].kind != EffectKind::Dash && list[i].fx == e.fx) { effect = &list[i]; v.fired = int(i) + 1; }
+      if (!effect && e.item < 0) effect = effectOf(e);      // a note
       if (!effect || !shown) break;
       if (effect->kind == EffectKind::MeleeCone) {
         effects_.slash(e.fighter, e.pos, e.dir, e.amount, e.item >= 0 ? effect->halfAngle : scaled(*effect, world_->extent(f, e.slot)).halfAngle, style, v.actor.ready() ? v.actor.sweep() : -1.f), v.sway += e.dir * 1.7f;
@@ -718,12 +725,23 @@ void Game::handle(const Event& e) {
           if (eyes_.muzzle(*content_.renderer, at)) effects_.near(eyes_.zoom() > 2 ? .16f : .34f), effects_.muzzle({at.x, at.z}, e.dir, {.03f, at.y}, style), effects_.near(1);
           break;
         }
+        if (style.stuff == FxStyle::Tone) {
+          effects_.blast(ground(f.pos + e.dir * .55f, 1.75f), e.dir, style), v.sway -= e.dir * (.7f * style.weight);
+          if (style.weight > 1) camera_.shake((e.fx.ends_with("finale") ? .30f : .09f) * nearness(e.pos));
+          break;
+        }
         if (style.gun) v.sway -= e.dir * (style.gun == 2 ? 3.4f : style.gun == 3 ? .5f : .55f);        // every pellet pushes
         effects_.muzzle(style.gun ? f.pos : e.pos, e.dir, muzzleOf(e.fighter), style);   // a gun is measured from the body
         if (style.gun && e.fighter == me_) camera_.shake(style.gun == 2 ? .28f : style.gun == 3 ? .16f : .05f);
         if (effect->splash > 0) camera_.shake(.12f * nearness(e.pos));
       } else if (effect->kind == EffectKind::Feed) { if (world_->coils(me())) effects_.windfall(e.pos); }
+      else if (effect->kind == EffectKind::Place && e.fx == "organ_rises") effects_.pipes(e.pos, 2.2f, style), camera_.shake(.5f * nearness(e.pos));
+      else if (e.fx.starts_with("water_")) {
+        effects_.tide(e.pos, e.amount, style, e.fx == "water_finale" ? 1.f : e.fx == "water_ring" ? .45f : 0.f);
+        if (e.fx == "water_finale") camera_.shake(.28f * nearness(e.pos));
+      } else if (e.fx == "great_finale") effects_.chord(e.pos, e.amount, style), camera_.shake(1.f * nearness(e.pos));
       else if (effect->kind == EffectKind::AreaBurst) {
+        if (style.stuff == FxStyle::Tone) { effects_.toll(e.pos, e.amount, style); camera_.shake(.08f * nearness(e.pos)); break; }
         effects_.burst(e.pos, e.amount, style);
         camera_.shake(.22f * style.weight * nearness(e.pos));
       }
@@ -852,6 +870,8 @@ void Game::handle(const Event& e) {
         camera_.shake((queen ? .8f : e.fx == "pawn" ? .06f : .26f) * near);
         break;
       }
+      if (e.fx.starts_with("bone_")) { effects_.clatter(e.pos, e.amount, style); camera_.shake((e.fx == "bone_finale" ? .5f : .06f) * near); break; }
+      if (style.stuff == FxStyle::Tone) { effects_.toll(e.pos, e.amount, style); camera_.shake(.16f * near); break; }
       if (e.fx.starts_with("hole_close")) { effects_.implode(e.pos, e.amount, style); camera_.shake(.75f * near); break; }
       if (e.fx == "thimble_shell") { effects_.shellBurst(e.pos, e.amount, style); camera_.shake(.85f * near); break; }
       if (e.fx == "snag_burst") { effects_.snare(e.pos, e.amount, styleFor("", EffectKind::MeleeCone, def.color)); camera_.shake(.4f * near); break; }
@@ -992,6 +1012,14 @@ void Game::handle(const Event& e) {
         hud_.fell(by < 0 ? "" : who(by), by < 0 ? tone::kDim : toneOf(by), who(e.fighter), toneOf(e.fighter));
       }
       break;
+    case EventKind::Noted: case EventKind::Sung: {
+      const Kit* k = kit(size_t(e.fighter));
+      if (!k || v.def != f.def || f.act == Act::Dead || f.stunned > 0 || f.dashing || (e.kind == EventKind::Noted && e.def < 0)) break;
+      const Move& m = e.kind == EventKind::Sung ? k->finish : int(e.amount) < Near ? k->falter : k->keys[std::clamp(e.pick, 0, 2)];
+      if (e.kind == EventKind::Sung && e.amount <= 0) break;                 // it was cut short
+      v.actor.begin(m, v.actor.facing(), 0);
+      break;
+    }
     case EventKind::Respawn: {
       HealthView fresh;
       int castKey = v.castKey, hitKey = v.hitKey;
@@ -1011,6 +1039,8 @@ void Game::handle(const Event& e) {
   }
 }
 
+bool Game::showsMusic(const Fighter& f) const { return world_->def(f.def).music.exists() && f.act != Act::Dead && world_->phase() == Phase::Fighting; }
+float Game::ahead() const { return alpha_ - 1 + float(beat_) * .001f / World::kStep + (match_ ? float(net::Rollback::kDelay) : 0.f); }
 // A blow that lands holds the pose for a moment. What that costs is caught up with right after, so the next blow still lands on time.
 float Game::passes(FighterView& v, float dt) {
   constexpr float kHold = .05f, kHurry = .6f;
@@ -1134,7 +1164,12 @@ void Game::animateActor(size_t index, float dt) {
     }
   }
   cues_.clear();
-  v.actor.update({f.act == Act::Dead ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0}, v.held, adt, cues_);
+  Actor::Drive drive{f.act == Act::Dead ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0};
+  if (world_->def(f.def).music.exists() && f.act != Act::Dead) {        // stands, nods and plays with the beat
+    drive.clock = std::max(0.f, (float(f.pulse) + ahead()) * World::kStep);
+    if (f.playing() && f.stunned <= 0) drive.under = f.songSlot == Ult ? &k.grand : &k.play;
+  }
+  v.actor.update(drive, v.held, adt, cues_);
   for (const Actor::Cue& c : cues_) perform(index, c);
 }
 void Game::perform(size_t index, const Actor::Cue& c) {
@@ -1256,6 +1291,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
         effects_.charge(v.pos, styleFor(a.effects.front().fx, a.effects.front().kind, world_->def(f.def).color), dt * (f.castSlot == Skill ? 1.f : .4f));
     }
   }
+  if (const Fighter& own = fighters[size_t(me_)]; world_->def(own.def).music.exists()) song_.update(dt, *world_, own);
   carried(dt);
   std::vector<glm::vec2> places;
   for (const FighterView& v : views_) places.push_back(v.pos);
@@ -1347,7 +1383,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   camera_.update(dt, eye, lean, (padded_ ? padLook() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   see(dt);
   hud_.update(dt, *world_, me_);
-  if (sounds_) sounds_->frame(*world_, me_, eye, out_ < .5f ? eyes_.right() : glm::vec2(1, 0), dt, [&](glm::vec2 p) { return inView(p); });
+  if (sounds_) sounds_->frame(*world_, me_, eye, out_ < .5f ? eyes_.right() : glm::vec2(1, 0), dt, ahead(), [&](glm::vec2 p) { return inView(p); });
 }
 
 // Out of the eyes while the player's fighter stands, up into the air once it has fallen.
@@ -2016,6 +2052,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
     if (f.act == Act::Dead) continue;
     if (posed) continue;
+    if (showsMusic(f)) int(i) == me_ && !lens ? song_.ground(scene, *world_, f, v.pos, ahead()) : SongView::beat(scene, *world_, f, v.pos, ahead(), team, v.seen);
     const float r = world_->def(f.def).radius;
     scene.occluders.push_back({v.pos, glm::vec2(r * .75f), 0, 1.7f, true, false});   // soft shadows from fires and spells
     const bool creature = f.brain == Brain::Creature;
@@ -2140,6 +2177,8 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     placed.emplace_back(at, room.y);
     hud_.bar(scene, at, screen, toneOf(int(i)), *world_, content_, f, views_[i].health, f.stunned > 0 ? "Stunned" : f.blinded > .3f ? "Blinded" : crowd() ? nameOf(int(i)) : world_->def(f.def).name, f.stunned > 0 || f.blinded > .3f, f.team == fighters[size_t(me_)].team ? 0.f : world_->due(f, fighters[size_t(me_)]));
   }
+  if (const Fighter& own = me(); showsMusic(own) && !eyes && !lens)
+    if (Ui ui(scene, screen, uiScale(screen)); true) song_.over(ui, *world_, own, views_[size_t(me_)].pos, ahead(), [&](glm::vec2 at, glm::vec2& out) { return projected(scene.camera, ground(at), screen, out); });
   HudMode mode = mode_;
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
   for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->chosen(fighters[size_t(me_)].def, s) > 1) mode.held = s;
@@ -2163,6 +2202,9 @@ void Game::logEvent(const Event& e) const {
     case EventKind::DashStart: std::printf("%.2f dash %s, %.0f chained\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::HopMissed: std::printf("%.2f pressed too early %s\n", t, name(e.fighter)); break;
     case EventKind::Detonated: std::printf("%.2f went off %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
+    case EventKind::Noted: { const Fighter& f = world_->fighters()[size_t(e.fighter)]; std::printf("%.2f %s %s, note %d, %d steps from the beat, %d in a row\n", t, e.amount >= 3 ? "right on time" : e.amount >= 2 ? "close" : "wrong", name(e.fighter), e.note, -world_->toBeat(f), f.run); break; }
+    case EventKind::Missed: std::printf("%.2f missed %s, note %d\n", t, name(e.fighter), e.note); break;
+    case EventKind::Sung: std::printf("%.2f song over %s, %.0f%%, %d mistakes\n", t, name(e.fighter), double(e.amount) * 100, e.note); break;
     case EventKind::Blinded: std::printf("%.2f blinded %s for %.2f s\n", t, name(e.other), double(e.amount)); break;
     case EventKind::Afflicted: std::printf("%.2f %s has %s x%.0f from %s\n", t, name(e.other), e.fx.c_str(), double(e.amount), name(e.fighter)); break;
     case EventKind::WeaponSwap: std::printf("%.2f swap %s, %.0f shots\n", t, name(e.fighter), double(e.amount)); break;

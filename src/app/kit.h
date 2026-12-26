@@ -28,6 +28,7 @@ struct ThingLook {
   std::vector<int> hidden;             // nodes that aren't drawn
   glm::vec3 glow{0};                   // light it gives off
   glm::vec3 flare{0};                  // burns with sparks and smoke of this colour, and everybody sees it from anywhere
+  bool front = false;                  // always turned to the camera, whichever way it was put down
   bool fade = false;                   // appears softly, for want of a clip that shows it
   ClipRef arm, idle, expire, destroyed;
   ClipRef strike;                      // a piece that lands or sets off its squares; for that long instead of idle
@@ -87,6 +88,8 @@ struct Kit {
   Move glide, land; ModelId tear = -1, glider = -1;      // the way through a rift: hanging from the glider and touching down, see GlideDef. tear: lies flat, and is open along its x
   Move charge;                         // the pose while an ability is held to gather strength, see AbilityDef::Charge
   Move order;                          // sends one of its pieces somewhere
+  // A musician: what the body does while it plays (`grand`: the ultimate), for each of the three keys, for a wrong note, at the end of a song, and for a blow right on the beat.
+  Move play, grand, keys[3], falter, finish, sharp;
   Move draw, draft;                    // a card is drawn from the deck, a new one goes into it
   std::vector<ModelId> cards;          // by the number of a card, see DeckDef. With them the carried things are places for the cards in the hand
   CoilLook coil;

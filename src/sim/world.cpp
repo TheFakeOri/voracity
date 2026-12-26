@@ -39,9 +39,8 @@ World::World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed, Shop
   }
   const auto inOrder = [](std::vector<Effect>& list) { std::stable_sort(list.begin(), list.end(), [](const Effect& l, const Effect& r) { return l.at < r.at; }); };
   for (CharacterDef& d : fixed->defs) {
-    for (AbilityDef& a : d.abilities) inOrder(a.effects), inOrder(a.raged);
-    for (std::vector<AbilityDef>& list : d.more) for (AbilityDef& a : list) inOrder(a.effects), inOrder(a.raged), inOrder(a.last);
-    for (AbilityDef& a : d.abilities) inOrder(a.last);
+    for (AbilityDef& a : d.abilities) AbilityDef::lists(a, inOrder);
+    for (std::vector<AbilityDef>& list : d.more) for (AbilityDef& a : list) AbilityDef::lists(a, inOrder);
     for (ThingDef& t : d.things) inOrder(t.effects);
   }
   fixed->walls.build(fixed->arena);
@@ -222,7 +221,7 @@ void World::step(const Input* byFighter, size_t count) {
     const Fighter& f = fighters_[i];
     inputs[i].aim = f.pos + dirOf(f.facing);
     if (f.brain == Brain::Human && i < count) inputs[i] = byFighter[i];
-    if (f.brain == Brain::Bot) inputs[i] = ops.think(f), ops.play(f, inputs[i]), ops.press(f, inputs[i]), ops.level(f, inputs[i]), ops.spare(f, inputs[i]);
+    if (f.brain == Brain::Bot) inputs[i] = ops.think(f), ops.play(f, inputs[i]), ops.press(f, inputs[i]), ops.accompany(f, inputs[i]), ops.level(f, inputs[i]), ops.spare(f, inputs[i]);
     if (f.brain == Brain::Creature) inputs[i] = ops.serve(f);
     if (f.brain == Brain::Dummy && f.knock == glm::vec2(0)) {   // walks back after being knocked away, so it stays easy to train on
       const glm::vec2 back = f.home - f.pos;
@@ -302,6 +301,7 @@ void World::Ops::toHome(Fighter& f) {
   if (f.wild()) fresh.respawn = .8f + .15f * float(f.id % 7);      // one after the other, once the fight is on
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth), std::copy(std::begin(f.imbued), std::end(f.imbued), fresh.imbued);
   fresh.gold = f.gold, fresh.vivid = f.vivid;
+  std::copy(std::begin(f.verses), std::end(f.verses), fresh.verses);                  // songs go on where they were
   std::copy(std::begin(f.boons), std::end(f.boons), fresh.boons);
   for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) fresh.itemTally[i] = d->trick.kind == Trick::Ledger || d->trick.kind == Trick::Egg ? f.itemTally[i] : d->trick.kind == Trick::Moths ? d->trick.most : 0.f;
   if (f.brain != Brain::Creature) fresh.health = w.most(fresh);
@@ -394,6 +394,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
     if (!f.wild() && (f.life <= 0 || w.fighters_[size_t(f.owner)].act == Act::Dead)) return dismiss(f);
   }
   const CharacterDef& d = w.def(f.def);
+  keepTime(f);
   if (!waiting)
     for (int s = 0; s < SlotCount; ++s) {
       if (s != Slot::Ult || !f.swapped) countDown(f.cooldown[s], (1 + f.quick) * (s == Slot::Ult ? w.charging(f) : 1.f));   // the ultimate recharges once its weapon is put away
@@ -435,6 +436,19 @@ void World::Ops::control(Fighter& f, const Input& in) {
   const bool leapPressed = in.hold[Slot::Dash] && !m.held[Slot::Dash];
   for (int s = 0; s < kInputSlots; ++s) {
     if (!in.hold[s]) m.spent[s] = false;
+    const bool pressed = in.hold[s] && !m.held[s];
+    if (d.music.exists()) {
+      const int key = s == Slot::Skill ? 0 : s == Slot::Skill2 ? 1 : s == Slot::Skill3 ? 2 : -1;
+      if (pressed && !f.playing()) {             // of several presses for one blow the worst counts, or hammering would find the beat by itself
+        const uint8_t now = uint8_t(w.judged(f, w.toBeat(f)));
+        m.beat[s] = m.beat[s] != Unheard && m.buffer[s] > 0 ? std::min(m.beat[s], now) : now;
+      }
+      if ((f.playing() && (key >= 0 || s == Slot::Attack)) || (f.hush > 0 && key >= 0)) {       // both hands are on the keys
+        if (f.playing() && key >= 0 && !waiting) playKey(f, key, pressed, in);
+        m.buffer[s] = m.queue[s] = 0, m.held[s] = in.hold[s], m.spent[s] = key >= 0 && in.hold[s];
+        continue;
+      }
+    }
     const bool lets = w.ability(f, s).onRelease, wanted = lets ? m.held[s] && !in.hold[s] : in.hold[s] && !m.spent[s];
     countDown(m.queue[s]);
     if (wanted) {
@@ -595,11 +609,17 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   if (slot == Slot::AltAttack) --f.shots;
   if (a.shells > 0) f.shells -= !a.perShot, f.reload = 0, m.sinceShot = 0;
   f.castRaged = f.enraged;
+  f.castBeat = Unheard;
+  if (a.keepsTime() && slot < kInputSlots) {
+    f.castBeat = std::max(uint8_t(Off), m.beat[slot]);     // a key that is only held down never hits the beat
+    if (m.beat[slot] >= Near || (m.beat[slot] == Off && slot == Slot::Attack)) inTime(f, m.beat[slot], slot);      // getting away is never a mistake
+    m.beat[slot] = Unheard;
+  }
   f.castLast = a.shells > 0 && !a.perShot && f.shells == 0;
   if (slot < kInputSlots) f.again[slot] = a.from == AbilityDef::From::Again ? 0 : a.again;
   f.charged = a.charge.exists() ? std::min(1.f, f.charging / a.charge.full + kEps) : 0;
   f.charging = 0, f.chargeSlot = -1;
-  const std::vector<Effect>& effects = a.list(f.castRaged, f.castLast, f.charged >= 1);
+  const std::vector<Effect>& effects = a.list(f.castRaged, f.castLast, f.charged >= 1, f.castBeat);
   const bool web = std::any_of(effects.begin(), effects.end(), [](const Effect& e) { return e.web; });
   m.early = !a.free() && w.wait(f, slot) > 0 && !a.sooner.empty();   // paid for in another way
   m.goal = a.from == AbilityDef::From::ToCard ? f.foothold : 0, m.leapt = f.lift;
@@ -664,11 +684,16 @@ void World::Ops::fireEffects(Fighter& f) {
   if (f.castSlot >= 0) if (const AbilityDef::Charge& c = w.casting(f).charge; c.exists()) way = c.weak + (1 - c.weak) * f.charged;   // struck before it was full
   if (f.castSlot >= 0 && w.casting(f).from == AbilityDef::From::OffCard) strength *= 1 + w.def(f.def).grow.stronger * float(std::max(0, m.leapt - 1));
   const bool weapon = f.castSlot == Slot::Attack || f.castSlot == Slot::AltAttack;
+  if (const MusicDef& music = w.def(f.def).music; music.exists()) {
+    strength *= 1 + music.boost(f.run);
+    if (weapon && f.castBeat >= Near) strength *= 1 + std::max(0.f, w.stats(f).rate);      // the beat can't come sooner, so quicker hands hit harder
+  }
   const Extent extent = w.extent(f, f.castSlot);
   if (const int i = weapon ? trick(f, Trick::Count) : -1; i >= 0 && f.itemTally[i] >= w.item(f, i)->trick.most) strength *= 1 + w.item(f, i)->trick.amount;
   while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) {
     if (m.nextEffect == 0 && !spend(f)) return;            // whoever is stunned before that keeps it
     const Effect& e = effects[m.nextEffect++];
+    if (m.nextEffect == 1 && w.casting(f).song.exists()) openSong(f, f.castSlot, f.castPick);
     if (f.castSlot == Slot::Attack && e.kind == EffectKind::MeleeCone && w.casting(f).missed > 0) m.vain = std::max(kStep, e.guard), m.vainPick = f.castPick;
     if (f.castSlot == Slot::Attack && w.casting(f).perShot && e.kind == EffectKind::Projectile) {
       if (f.shells <= 0) continue;                         // the burst ends where the magazine does

@@ -1,9 +1,10 @@
 #include "sounds.h"
 #include <algorithm>
+#include <utility>
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SprintKey = 12ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
@@ -11,6 +12,7 @@ constexpr float kCry = 14;                  // a fighter cries out after this mu
 void Sounds::newMatch(const World& w) {
   pain_.assign(w.fighters().size(), 0.f); audio_.reset();
   count_ = -1;
+  stage_.assign(w.fighters().size(), 0);
   opening_ = w.phase() == Phase::Countdown && w.phaseTime() < 0 && w.round() == 1;
   if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
 }
@@ -110,6 +112,15 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Perched: p.seconds = 0; audio_.cue("perched", def.id, p); break;
     case EventKind::Executed: p.owner = -1; audio_.cue("executed", e.fx, p); break;
     case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); if (e.other == me && e.fighter != me && !f.wild()) audio_.cue("felled", {}, flat); break;
+    case EventKind::Noted:
+      if (e.def < 0) break;                               // a blow in time sounds like what it does
+      p.seconds = 0;
+      if (int(e.amount) < Near) { audio_.cue("sour", def.id, p); break; }
+      if (int(e.amount) < Sharp) p.volume *= .8f;
+      if (ability) audio_.cue(int(e.amount) >= Sharp ? "sharp" : "note", w.ability(f, e.slot).id + "_" + e.fx, p);
+      break;
+    case EventKind::Missed: p.seconds = 0; audio_.cue("missed", def.id, p); break;
+    case EventKind::Sung: p.seconds = 0; if (e.amount > 0 && e.note == 0) audio_.cue("flawless", def.id, p); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
     default: break;
   }
@@ -155,8 +166,27 @@ void Sounds::fighter(const World& w, const Fighter& f) {
   if (f.sprinting) audio_.hold(SprintKey | uint32_t(f.id), "sprinting", w.def(f.def).id, p);
   if (f.charging > 0 && f.chargeSlot >= 0) audio_.hold(ChargeKey | uint32_t(f.id), "holding", w.ability(f, f.chargeSlot).id, p);
   if (const std::optional<Effect> e = w.beam(f)) audio_.hold(BeamKey | uint32_t(f.id), "beam", e->fx, p);
+  if (w.def(f.def).music.exists()) music(w, f);
   if (!f.enraged) return;
   audio_.hold(RageKey | uint32_t(f.id), "raging", w.def(f.def).id, p);
+}
+// The beat goes on for as long as the round does, and a song plays over it. Both are heard where the picture shows them.
+void Sounds::music(const World& w, const Fighter& f) {
+  const CharacterDef& d = w.def(f.def);
+  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0);
+  const int stage = d.music.stage(f.run), before = std::exchange(stage_[size_t(f.id)], stage);
+  if (w.phase() != Phase::Fighting) return;
+  Play p; p.pos = f.pos; p.owner = f.id;
+  if (stage > before) audio_.cue("stage", d.id + "_" + std::to_string(stage), p);
+  if (f.id != me_) p.volume = f.playing() ? .6f : .35f;      // somebody else's beat is only a warning
+  const uint32_t who = uint32_t(f.id) << 8;
+  const float at = float(f.songAt) + ahead_;
+  if (f.playing()) {
+    const std::string& song = d.ability(f.songSlot, f.songPick).id;
+    for (uint32_t k = 0; k < 3; ++k) if (f.sustained[k] > 0) audio_.hold(NoteKey | who | k << 6 | f.sustained[k], "sustain", song + "_" + w.verse(f).notes[size_t(f.sustained[k] - 1)].tone, p);
+    if (at >= 0) { audio_.follow(SongKey | who | uint32_t(f.songSlot) << 4 | f.songVerse, "song", song + "_" + std::to_string(f.songVerse + 1), p, double(at) * World::kStep); return; }
+  }
+  for (int n = 0; n <= (f.playing() ? 0 : stage); ++n) audio_.follow(PulseKey | who | uint32_t(n), "pulse", d.id + "_" + std::to_string(n), p, double(float(f.pulse) + ahead_) * World::kStep);
 }
 void Sounds::end(const World& w, float dt) {
   Play flat; flat.placed = false;

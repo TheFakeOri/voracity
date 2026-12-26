@@ -191,6 +191,15 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   business of the simulation; `Game::watched` and `Game::through_` have it.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
   (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
+- **Music** (`song.cpp`, `MusicDef`, `SongDef`). A character with `music` has a beat of `beat` steps that runs through the round (`Fighter::pulse`). Time is counted in steps, never in seconds of sound, so a press is judged the same on
+  every PC and in a rollback. `World::judged` turns steps beside the beat into a `Verdict`: `Sharp`, `Near` or `Off`. An ability with `near` and `sharp` does something else for each (`AbilityDef::list`). The verdict belongs to the press and not to the
+  blow that follows; of several presses for one blow the worst counts, and a key that is only held counts as off.
+  A `song` opens on the next beat after its cast, at least `lead` beats later. `verses` take turns; a note is `[beat, key 1 to 3, tone]`, or with a fourth number for how many beats it is held. While `Fighter::playing()`, the three skill keys go to
+  `Ops::playKey` and the attack rests. `keys` are the effects for a note of each key, `sustain` those of every half beat it is held, `finale` those of the last note, times `World::melody` (0 to 1, how well it went). Notes don't hold the fighter up: they
+  go through `Ops::sing` and not through a cast. A stun silences the keys, but the song goes on. `stages` make a run of notes worth more.
+  The app gets `Noted`, `Missed` and `Sung` events. `SongView` draws the notes on the ground and their heads and keys on the display, `Sounds::music` keeps the loops `pulse.ID_N` and `song.ABILITY_N` at the place where the beat is (`Audio::follow`),
+  and `note.ABILITY_TONE` is the note itself. The setting "Beat timing" moves only picture and music (`Game::ahead`), never the rules.
+  Bots play from the notes, a little beside them: `kLoose` and `kForgets` in `accompany` for each level. `DecalShape::Arc` is a piece of a ring that gets thinner towards its ends.
 
 ## How moves follow each other
 

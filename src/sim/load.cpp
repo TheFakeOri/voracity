@@ -202,9 +202,49 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   return e;
 }
 
+// Notes are written as [beat, key 1 to 3, tone] or [beat, key, tone, beats it is held].
+void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type) {
+  n.object().known({"lead", "verses", "keys", "sustain", "finale", "encore", "spread"});
+  const auto steps = [&](const Node& beats, float lo, float hi) { return int(std::lround(beats.number(lo, hi) * float(music.beat))); };
+  const auto read = [&](const Node& list, std::vector<Effect>& to) {
+    for (size_t i = 0; i < list.array(); ++i) to.push_back(readEffect(list.at(i), 0, type));
+  };
+  s.lead = steps(n.at("lead"), .5f, 16);
+  n.get("encore", s.encore, 0, 1);
+  n.get("spread", s.spread, 0, 10);
+  const Node keys = n.at("keys"), verses = n.at("verses");
+  if (keys.array() != 3) keys.fail("must hold a list of effects for each of the three keys");
+  for (size_t i = 0; i < 3; ++i) read(keys.at(i), s.keys[i]);
+  if (n.has("sustain")) read(n.at("sustain"), s.sustain);
+  if (n.has("finale")) read(n.at("finale"), s.finale);
+  if (verses.array() == 0 || verses.array() > 32) verses.fail("must hold between one and 32 verses");
+  for (size_t i = 0; i < verses.array(); ++i) {
+    const Node one = verses.at(i).object();
+    one.known({"beats", "notes"});
+    SongDef::Verse v;
+    v.length = steps(one.at("beats"), 1, 64);
+    const Node notes = one.at("notes");
+    if (notes.array() == 0 || notes.array() > 64) notes.fail("must hold between one and 64 notes");
+    int free[3] = {-1000, -1000, -1000};
+    for (size_t k = 0; k < notes.array(); ++k) {
+      const Node note = notes.at(k);
+      if (note.array() != 3 && note.array() != 4) note.fail("must be [beat, key, tone] or [beat, key, tone, beats held]");
+      SongDef::Note to;
+      to.at = steps(note.at(size_t(0)), 0, 64), to.key = uint8_t(int(note.at(1).number(1, 3)) - 1), to.tone = note.at(2).string();
+      if (note.array() == 4) to.held = steps(note.at(3), .25f, 16);
+      if (!v.notes.empty() && to.at < v.notes.back().at) note.fail("comes before the one it is listed after");
+      if (to.at < free[to.key]) note.fail("comes too soon after the last one on this key");
+      free[to.key] = to.at + std::max(to.held, 2 * (music.near + 1) - 1) + (to.held > 0 ? music.near + 1 : 0);
+      if (to.at + to.held + music.near + music.late >= v.length) note.fail("doesn't end before the verse does");
+      v.notes.push_back(std::move(to));
+    }
+    s.verses.push_back(std::move(v));
+  }
+}
+
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -276,6 +316,11 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
     if (h.has("peak")) read(h.at("peak"), a.charge.peak);
     if (a.onRelease || a.charges > 1) n.at("charge").fail("can't be combined with onRelease or charges");
   }
+  if ((n.has("sharp") || n.has("near") || n.has("song")) && !c.music.exists()) n.at(n.has("song") ? "song" : n.has("sharp") ? "sharp" : "near").fail("needs a character with \"music\"");
+  if (n.has("sharp")) read(n.at("sharp"), a.sharp);
+  if (n.has("near")) read(n.at("near"), a.near);
+  if (a.sharp.empty() != a.near.empty()) n.at(a.near.empty() ? "sharp" : "near").fail("needs both sharp and near");
+  if (n.has("song")) readSong(n.at("song"), a.song, c.music, type);
   if (n.has("sights")) {
     const Node h = n.at("sights").object();
     h.known({"zoom", "time", "steady", "move", "scope"});
@@ -432,7 +477,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased", "coil"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased", "coil", "music"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -461,6 +506,22 @@ void readCharacter(const Node& n, CharacterDef& c) {
     r.get("reload", c.rage.reload, .1f, 10);
     r.get("clipPrefix", c.rage.clipPrefix);
     r.get("meter", c.rage.meter);
+  }
+  if (n.has("music")) {
+    const Node m = n.at("music").object();
+    m.known({"beat", "sharp", "near", "late", "jam", "calm", "stages"});
+    c.music.beat = int(m.at("beat").number(12, 120));
+    if (m.has("sharp")) c.music.sharp = int(m.at("sharp").number(1, 20));
+    if (m.has("near")) c.music.near = int(m.at("near").number(c.music.sharp, c.music.beat / 2 - 1));
+    if (m.has("late")) c.music.late = int(m.at("late").number(0, 6));
+    if (m.has("jam")) c.music.jam = int(m.at("jam").number(0, 120));
+    m.get("calm", c.music.calm, 1.5f, 60);
+    each(m, "stages", [&](const Node& one) {
+      one.object().known({"run", "boost"});
+      const MusicDef::Stage s{int(one.at("run").number(1, 999)), one.at("boost").number(0, 5)};
+      if (!c.music.stages.empty() && s.run <= c.music.stages.back().run) one.fail("must need a longer run than the stage before");
+      c.music.stages.push_back(s);
+    });
   }
   n.get("hidden", c.hidden);
   if (n.has("sheath")) {

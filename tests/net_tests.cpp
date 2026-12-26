@@ -23,13 +23,13 @@ int failures = 0;
 std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
-  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
+  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "pell", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
                         "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
   if (!link(c, err)) ++failures;
   return c;
 }
 ShopDef goods() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
-constexpr int kFighters = 10;                      // the first ones can be chosen, the rest are called or turned into
+constexpr int kFighters = 11;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
 ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
 World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0, Market market = Market::Rounds) {
@@ -130,6 +130,7 @@ void broken(int one, int two) {
 }
 TEST(state, broken_worlds_are_refused) { broken(2, 3); }
 TEST(state, broken_things_and_creatures_are_refused) { broken(6, 4); broken(5, 6); }
+TEST(state, broken_songs_are_refused) { broken(10, 0); }
 
 TEST(channel, reliable_messages_survive_a_bad_line) {
   Channel a, b;
@@ -306,6 +307,7 @@ void replayed(int one, int two) {
 }
 TEST(rollback, nothing_is_missing_or_shown_twice) { replayed(0, 2); }
 TEST(rollback, things_and_creatures_are_shown_once) { replayed(4, 6); }
+TEST(rollback, notes_are_heard_once) { replayed(10, 2); }
 
 // Up to six in one match. The first one hosts and passes on what the others do. Now and then somebody leaves and a bot plays on.
 namespace {

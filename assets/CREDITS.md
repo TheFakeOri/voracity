@@ -101,11 +101,11 @@ Modified: repainted, refitted, rigged again and reduced. The grenade, flash, mol
 
 ## Fighters made for this game
 
-`models/tack`, `models/hask`, `models/orsin`, `models/maud`, `models/ismene`, `models/halden` and `models/vorago`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells, Maud Tessary with her pieces, Ismene Quarl with her blade and tools, Halden Roe with his hands, guns and devices, and Vorago.
-Modelled, textured and animated for Voracity. The bodies of Tack, Hask, Orsin, Maud, Ismene (down to the waist) and Halden start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0. Vorago is sculpted and painted by scripts from nothing.
+`models/tack`, `models/hask`, `models/orsin`, `models/maud`, `models/ismene`, `models/halden`, `models/vorago` and `models/pell`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells, Maud Tessary with her pieces, Ismene Quarl with her blade and tools, Halden Roe with his hands, guns and devices, Vorago, and Ambrose Pell with his organ and his bones.
+Modelled, textured and animated for Voracity. The bodies of Tack, Hask, Orsin, Maud, Ismene (down to the waist), Halden and Pell start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0. Vorago is sculpted and painted by scripts from nothing.
 The names on the cards are set in IM Fell English SC by Igino Marini, the texts in Crimson Text by Sebastian Kosch, both SIL Open Font License 1.1. The fonts themselves are not part of the game.
 All cards, monsters, traps and spells are designs of this game.
-Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halden`, `ui/vorago`) are pictures of these models.
+Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halden`, `ui/vorago`, `ui/pell`) are pictures of these models.
 
 ## Creatures of the arena
 
@@ -119,6 +119,7 @@ The sounds of Maud and her pieces (`pawn_*`, `piece_*`, `square*`, `tower*`, `te
 The sounds of Ismene and her tools (`thread_*`, `taut_*`, `blade_*`, `hole_*`, `beam_*`, `snag_*`, `star_*`, `line_*`, `wasp_*` and the others in `tools/make_ismene_sounds.py`) are calculated by that script, and her voice (`ismene_*`) is made from Orsin's there.
 The sounds of Halden, his guns and devices are made by `tools/make_halden_sounds.py` out of the finished sounds in this folder, so they come from the same recordings.
 The sounds of Vorago (`orb_*`, `scale_*`, `glowrun_*`, `vorago_*`, `slither_*`, `windfall_out`, `undertow_pull`) are calculated by `tools/make_vorago_sounds.py`, no recording is involved.
+The songs and sounds of Ambrose Pell (`pell_*`) are composed for this game and calculated by `tools/make_pell_sounds.py`, his voice is made from one of the others there.
 The sounds of Tack's rift and glider (`rift_*`, `glider_*`) are calculated by `tools/make_rift_sounds.py`.
 Licence for every recording: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
 

@@ -156,5 +156,14 @@
       "vorago_body_c": {},
       "vorago_tail": {"texture": 1024}
     }
+  },
+  "pell": {
+    "from": "pell/models",
+    "defaults": {"texture": 1024, "quality": 88},
+    "files": {
+      "pell": {"texture": 2048},
+      "great_organ": {},
+      "loose_bone": {"texture": 256}
+    }
   }
 }

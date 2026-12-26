@@ -2,7 +2,7 @@
 // face: what the portrait shows, metres to the side, height and size (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.635, 0.56],
@@ -178,6 +178,21 @@
         "glowrun": "Hold to sprint. The body glows, and shrinks for as long as it lasts."
       },
       "note": "Eat the small lights on the ground to grow. Nobody else can see them."
+    },
+    "pell": {
+      "face": [0.0, 1.79, 0.42],
+      "title": "The Unresolved", "role": "Rhythm fighter",
+      "about": "He was one chord from the end of the piece when the water came into Knellwater's church. He tore out what he could carry and played on. He has been looking for that last chord ever since.",
+      "weight": 3, "reach": 4, "speed": 3, "trick": 5,
+      "moves": {
+        "downbeat": "A blast from the pipes. Right on the beat it goes through everybody and hits three times as hard.",
+        "drowned_march": "A song that attacks. Play each note with the keys of your three skills as it reaches the circle.",
+        "low_water": "A slow song that heals you and drags at everybody close by. Hold the long notes.",
+        "loose_bones": "A quick dance. Bones drop left of the pointer, on it, or right of it. The last ones stun.",
+        "upbeat": "A quick step, also in the middle of a song. On the beat nothing can hit you on the way.",
+        "unresolved": "The great organ rises for the piece he never finished. Sixteen beats, and one last chord."
+      },
+      "note": "Listen to the beat and press with it, never hold. Notes in a row make everything hit harder, up to a fifth more. One wrong key costs a stage of that."
     }
   }
 }

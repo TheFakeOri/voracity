@@ -8,6 +8,7 @@
 #include <map>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 #include <json.hpp>
 #include "device.h"
@@ -30,7 +31,8 @@ struct Sound {
   size_t last = size_t(-1); double started = -100; std::vector<Playing> playing;  // oldest first
 };
 struct Part { Sound* sound = nullptr; float at = 0, of = 0, volume = 1, pitch = 1, chance = 1; };
-struct Held { uint32_t voice = 0; const Sound* sound = nullptr; float volume = 1; bool wanted = false; };
+struct Held { uint32_t voice = 0; const Sound* sound = nullptr; float volume = 1; bool wanted = false; const Clip* clip = nullptr; double began = 0; float pitch = 1; };    // began: for music, the moment at which the loop was at its beginning
+constexpr double kAhead = .035, kApart = .03, kPatience = .5;     // seconds: what the way to the ears takes; how far music may be off; how long it is left alone after it was put right
 }
 
 struct Audio::Impl {
@@ -41,7 +43,7 @@ struct Audio::Impl {
   std::map<std::string, std::vector<Part>, std::less<>> cues;
   std::vector<std::thread> loaders; std::atomic<size_t> nextClip{0}; std::atomic<bool> quit{false}; std::atomic<int> broken{0};
   std::unordered_map<uint64_t, std::vector<Held>> held;
-  glm::vec2 ear{0}, right{1, 0}; double now = 0; uint32_t nextVoice = 1, rng = 2463534242u;
+  glm::vec2 ear{0}, right{1, 0}; double now = 0, moved = -1; bool shifted = false; uint32_t nextVoice = 1, rng = 2463534242u;
 
   float random() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return float(rng >> 8) * (1 / 16777216.f); }
 
@@ -137,6 +139,17 @@ struct Audio::Impl {
     return s.clips[i]->ready.load(std::memory_order_acquire) ? s.clips[i] : nullptr;
   }
 
+  // Starts music `at` seconds into its loop, or moves it there.
+  void begin(Held& h, const Play& p, double at, float fade) {
+    Order o;
+    place(o, *h.sound, p, h.volume);
+    const double length = double(h.clip->frames()) / kSoundRate, from = at + (open ? kAhead : 0);
+    o.clip = h.clip; o.loop = true; o.bus = h.sound->bus; o.voice = h.voice = nextVoice++; o.rate = h.pitch; o.fade = fade;
+    o.from = int((from - std::floor(from / length) * length) * kSoundRate) % std::max(1, int(h.clip->frames()));
+    h.began = now - at;
+    mixer.send(o);
+  }
+
   void start(const Part& part, const Play& p) {
     Sound& s = *part.sound;
     const double at = now + std::max(0.f, part.at + part.of * p.seconds);
@@ -221,10 +234,41 @@ void Audio::hold(uint64_t key, std::string_view kind, std::string_view what, con
     a.mixer.send(o);
   }
 }
+void Audio::follow(uint64_t key, std::string_view kind, std::string_view what, const Play& p, double at) {
+  Impl& a = *impl_;
+  if (a.silent) return;
+  std::vector<Held>& layers = a.held[key];
+  if (layers.empty()) {
+    if (const std::vector<Part>* parts = a.find(kind, what)) for (const Part& part : *parts) {
+      const Clip* c = a.pick(*part.sound);
+      if (!c || !c->frames()) continue;
+      Held h{0, part.sound, part.volume, true, c, 0, part.pitch};
+      a.begin(h, p, at, .03f);
+      layers.push_back(h);
+    }
+    if (layers.empty()) a.held.erase(key);
+    return;
+  }
+  for (Held& h : layers) {
+    h.wanted = true;
+    const double length = double(h.clip->frames()) / kSoundRate, off = std::remainder(a.now - at - h.began, length);
+    if (std::abs(off) > kApart && a.now - a.moved > kPatience) {
+      Order o; o.kind = Order::Stop; o.voice = h.voice; o.fade = .05f;
+      a.mixer.send(o);
+      a.begin(h, p, at, .05f);
+      a.shifted = true;
+    } else {
+      Order o; o.kind = Order::Aim; o.voice = h.voice;
+      a.place(o, *h.sound, p, h.volume);
+      a.mixer.send(o);
+    }
+  }
+}
 void Audio::hush(int owner, float fade) { Order o; o.kind = Order::StopOwner; o.owner = owner; o.fade = fade; if (!impl_->silent) impl_->mixer.send(o); }
 void Audio::ear(glm::vec2 pos, glm::vec2 right) { impl_->ear = pos, impl_->right = right; }
 void Audio::update(float dt) {
   Impl& a = *impl_;
+  if (std::exchange(a.shifted, false)) a.moved = a.now;      // all music moves in the same frame
   a.now += double(dt);
   for (auto i = a.held.begin(); i != a.held.end();) {
     bool wanted = false;

@@ -216,7 +216,9 @@ bool World::imbues(const Fighter& f, int item, int slot) const {
   if (!hits) return true;
   for (int i = 0; i < c.choices(slot); ++i) {              // something in it has to do harm
     const AbilityDef& a = c.ability(slot, i);
-    for (const std::vector<Effect>* list : {&a.effects, &a.raged, &a.last, &a.charge.peak}) for (const Effect& e : *list) if (harms(c, e)) return true;
+    bool any = false;
+    AbilityDef::lists(a, [&](const std::vector<Effect>& list) { for (const Effect& e : list) any |= harms(c, e); });
+    if (any) return true;
   }
   return false;
 }

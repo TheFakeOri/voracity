@@ -10,7 +10,8 @@ class Audio;
 //  step.<character id>, hurt.<character id>, death.<character id>, rage.<character id>, calm.<character id>,
 //  charging.<ability id>, charged.<ability id>, rays.<fx>, returned.<character id>, swallowed.<thing id>, reflected.<character id>,
 //  rift.<character id>, rifted.<character id> (out of it, up there), alighted.<character id>,
-//  and loops: gliding.<character id>, holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
+//  note.<song>_<tone> and sharp.<song>_<tone> for the notes of a song, sour.<character id> for a wrong one, missed.<character id>, flawless.<character id>, stage.<character id>_<n> for a run of notes,
+//  and loops: sustain.<song>_<tone> while a note is held, song.<song>_<verse> and pulse.<character id>_<n>, which keep exactly to the beat, gliding.<character id>, holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
 class Sounds {
 public:
   explicit Sounds(Audio& audio) : audio_(audio) {}
@@ -22,8 +23,10 @@ public:
   void menuFrame(float dt);                                            // instead of frame() while no fight is on
   void step(const World&, int fighter, glm::vec2 pos, bool heard);      // a foot touches the ground
   // Once per frame: loops and the listener. right: which way its right ear points; inView: whether the player can see a place.
-  template <class InView> void frame(const World& w, int me, glm::vec2 ear, glm::vec2 right, float dt, InView&& inView) {
+  // ahead: steps that the picture is ahead of the last step, for music.
+  template <class InView> void frame(const World& w, int me, glm::vec2 ear, glm::vec2 right, float dt, float ahead, InView&& inView) {
     begin(ear, right);
+    ahead_ = ahead, me_ = me;
     for (const Zone& z : w.zones()) if (z.owner == me || inView(z.pos)) zone(z);
     for (const Projectile& p : w.projectiles()) if (p.owner == me || inView(p.pos)) flying(p.id, p.pos, p.effect.fx);
     for (const Lob& l : w.lobs()) if (!l.landed() && (l.owner == me || inView(l.pos()))) flying(l.id, l.pos(), l.effect.fx);
@@ -39,10 +42,13 @@ private:
   void pulling(const World&, const Thing&);
   void lying(const World&, const Thing&);
   void fighter(const World&, const Fighter&);
+  void music(const World&, const Fighter&);
   void end(const World&, float dt);
   Audio& audio_;
   int rays_ = -1;                           // the thing whose rays were heard last in this frame
   bool opening_ = false; int count_ = -1;   // what the clock last showed
+  float ahead_ = 0; int me_ = 0;
+  std::vector<int> stage_;                  // per fighter: of its run of notes, see MusicDef
   std::vector<float> pain_;                 // per fighter: damage since the last cry
 };
 }

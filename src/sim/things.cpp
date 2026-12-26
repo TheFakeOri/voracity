@@ -67,7 +67,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
         if (n != "any" && to.back() == -1) miss(n, "character");
       }
     };
-    const auto ability = [&](AbilityDef& a) { effects(a.effects), effects(a.raged), effects(a.last), effects(a.charge.peak), prices(a.needs, a.needed), prices(a.early, a.sooner); };
+    const auto ability = [&](AbilityDef& a) { AbilityDef::lists(a, effects), prices(a.needs, a.needed), prices(a.early, a.sooner); };
     for (AbilityDef& a : c.abilities) ability(a);
     effects(c.summon.falls);
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) ability(a);

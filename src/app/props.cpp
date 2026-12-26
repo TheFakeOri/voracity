@@ -227,7 +227,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     if (const float t = saturate(v.age / std::max(.01f, d.arm)); k.drop > 0 && t < 1) at.y += k.drop * (1 - t * t);
     at.y += height(v);
     if (k.spin != 0) at.y += .05f * std::sin(v.age * 2.4f);
-    i.transform = place(k, at, v.thing.angle + k.spin * v.age, size);
+    i.transform = place(k, at, (k.front ? 0.f : v.thing.angle) + k.spin * v.age, size);
     i.clipA = v.now.clip, i.timeA = v.now.time;
     if (v.blend < 1) i.clipB = i.clipA, i.timeB = i.timeA, i.blend = v.blend, i.clipA = v.before.clip, i.timeA = v.before.time;
     i.dissolve = std::max(over, k.fade && !v.thrown ? 1 - saturate(v.age / kAppear) : 0.f);
