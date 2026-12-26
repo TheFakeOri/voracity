@@ -1,22 +1,35 @@
 #include "lod.h"
 #include <algorithm>
+#include <unordered_map>
 #include <meshoptimizer.h>
 namespace vor {
 namespace {
 constexpr uint32_t kFew = 96;                 // indices: not worth another version
-struct Version { std::vector<uint32_t> indices; float error = 0, shape = 0; };
+struct Version { std::vector<uint32_t> indices; std::vector<Vertex> fresh; float error = 0, shape = 0; };      // indices past the vertices of the part mean fresh ones
 
-// How badly the corners' directions fit the sides they belong to, 0..1. Where a flat stone loses its rim, light bends over it like over a pillow.
-float bent(const Vertex* v, const std::vector<uint32_t>& idx, size_t n) {
-  double sum = 0, area = 0;
-  for (size_t i = 0; i + 2 < n; i += 3) {
-    const Vertex &a = v[idx[i]], &b = v[idx[i + 1]], &c = v[idx[i + 2]];
-    const glm::vec3 face = glm::cross(b.pos - a.pos, c.pos - a.pos);
-    const float l = glm::length(face);
-    if (!(l > 0)) continue;
-    for (const Vertex* k : {&a, &b, &c}) sum += l - std::min(l, glm::dot(face, glm::vec3(k->normal[0], k->normal[1], k->normal[2]) / 32767.f));
-    area += 3 * l;
+// Where a rim is gone, the corners of a flat stone still face the way the rim did, and light bends over it like over a pillow.
+// Such corners get a direction of their own. Returns how badly the directions still fit the sides, 0..1.
+float straighten(const Vertex* v, size_t count, std::vector<uint32_t>& idx, std::vector<Vertex>* fresh) {
+  const auto facing = [&](uint32_t i) { const Vertex& k = i < count ? v[i] : (*fresh)[i - count]; return glm::vec3(k.normal[0], k.normal[1], k.normal[2]) / 32767.f; };
+  const auto side = [&](size_t i) { const glm::vec3 a = v[idx[i]].pos; return glm::cross(v[idx[i + 1]].pos - a, v[idx[i + 2]].pos - a); };
+  std::vector<glm::vec3> faces(idx.size() / 3);
+  for (size_t i = 0; i < faces.size(); ++i) faces[i] = side(i * 3);
+  if (fresh) {
+    std::unordered_map<uint32_t, glm::vec3> around;
+    for (size_t i = 0; i < idx.size(); ++i) around.try_emplace(idx[i], 0.f).first->second += faces[i / 3];
+    std::unordered_map<uint32_t, uint32_t> instead;
+    for (const auto& [i, sum] : around) {
+      const float l = glm::length(sum);
+      if (!(l > 0) || glm::dot(facing(i), sum) > .96f * l) continue;
+      Vertex k = v[i];
+      for (int c = 0; c < 3; ++c) k.normal[c] = int16_t(sum[c] / l * 32767.f);
+      instead[i] = uint32_t(count + fresh->size());
+      fresh->push_back(k);
+    }
+    for (uint32_t& i : idx) if (const auto it = instead.find(i); it != instead.end()) i = it->second;
   }
+  double sum = 0, area = 0;
+  for (size_t i = 0; i < idx.size(); ++i) { const float l = glm::length(faces[i / 3]); sum += l - std::min(l, glm::dot(faces[i / 3], facing(idx[i]))), area += l; }
   return area > 0 ? float(sum / area) : 0;
 }
 std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t vertexCount) {
@@ -35,7 +48,7 @@ std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t ver
   std::vector<uint32_t> room(p.indexCount), source(from, from + p.indexCount);      // each version is made from the one before
   size_t last = p.indexCount;
   float strayed = 0;
-  const float asMade = p.skinned ? 0 : bent(v, source, source.size());
+  const float asMade = p.skinned ? 0 : straighten(v, vertexCount, source, nullptr);
   for (const float share : {.5f, .22f, .09f, .035f}) {
     const size_t want = std::max<size_t>(size_t(float(p.indexCount) * share) / 3 * 3, kFew / 2);
     float error = 0;
@@ -54,7 +67,7 @@ std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t ver
     o.indices.resize(n);
     meshopt_optimizeVertexCache(o.indices.data(), room.data(), n, vertexCount);
     o.error = o.shape = strayed * size;
-    if (!p.skinned) o.error += std::max(0.f, bent(v, room, n) - asMade) * .6f * size / metres;
+    if (!p.skinned) o.error += std::max(0.f, straighten(v, vertexCount, o.indices, &o.fresh) - asMade) * .6f * size / metres;
     source.assign(room.begin(), room.begin() + std::ptrdiff_t(n)), room.resize(n);
     out.push_back(std::move(o));
     if (n <= kFew) break;
@@ -74,9 +87,15 @@ void simplify(ModelData& m, const Each& each) {
     meshopt_optimizeVertexCache(sorted.data(), &m.indices[p.firstIndex], p.indexCount, count);
     std::copy(sorted.begin(), sorted.end(), m.indices.begin() + std::ptrdiff_t(p.firstIndex));
   });
+  std::vector<uint32_t> counts(m.prims.size());
+  for (size_t i = 0; i < found.size(); ++i) counts[i] = uint32_t((i + 1 < found.size() ? size_t(m.prims[i + 1].vertexOffset) : m.vertices.size()) - size_t(m.prims[i].vertexOffset));
   for (size_t i = 0; i < found.size(); ++i) for (Version& o : found[i]) {
+    const uint32_t after = uint32_t(m.vertices.size()) - uint32_t(m.prims[i].vertexOffset);
+    for (uint32_t& k : o.indices) if (k >= counts[i]) k += after - counts[i];
+    m.vertices.insert(m.vertices.end(), o.fresh.begin(), o.fresh.end());
     m.prims[i].simpler.push_back({uint32_t(m.indices.size()), uint32_t(o.indices.size()), o.error, o.shape});
     m.indices.insert(m.indices.end(), o.indices.begin(), o.indices.end());
   }
+  if (!m.skinVertices.empty()) m.skinVertices.resize(m.vertices.size());
 }
 }
