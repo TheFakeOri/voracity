@@ -1594,7 +1594,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   for (size_t i = 0; i < fighters.size() && !posed; ++i) {
     const Fighter& f = fighters[i];
     glm::vec2 at;
-    if (f.act == Act::Dead || f.entering > 0 || views_[i].seen < .5f || !camera_.project(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f + 2.6f * saturate(f.height)), screen, at)) continue;
+    if (f.act == Act::Dead || f.entering > 0 || Rifts::gone(f) || views_[i].seen < .5f || !camera_.project(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f + 2.6f * saturate(f.height)), screen, at)) continue;
     const glm::vec2 room = Hud::barRoom(screen, f);       // bars of fighters standing together stack instead of covering each other
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
