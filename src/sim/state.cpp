@@ -81,6 +81,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
        f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons,
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift);
+  each(a, f.pulse, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songVerse, f.songAt, f.songDone, f.songSharp, f.songNear, f.songWrong, f.sustained, f.jammed, f.hush, f.verses);
 }
 template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent); }
@@ -103,7 +104,7 @@ template <class A> bool World::all(A& a, World& w) {
     uint64_t next = m.nextEffect;
     each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy, m.vain, m.vainPick,
          m.dashFrom, m.sinceShot, m.calm, m.peace, m.woundRate, m.inLight, m.stride, m.breath, m.stocked, m.chest,
-         m.grow, m.grew, m.drafted, m.goal, m.leapt, m.early, m.perched, m.order, m.used);
+         m.grow, m.grew, m.drafted, m.goal, m.leapt, m.early, m.perched, m.order, m.used, m.beat, m.swing);
     each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,
          m.waypoint, m.stuckPos, m.heading, m.visible, m.lost, m.avoided, m.pick, m.attack, m.skill, m.hopping, m.dashIn, m.dashOut,
          m.task, m.taskPick, m.taskTime, m.taskAim, m.arm, m.level);
@@ -154,6 +155,14 @@ bool World::sane() const {
     for (int s = 0; s < kInputSlots; ++s) if (int(f.pick[s]) >= def(f.def).choices(s)) return false;
     if (f.castSlot >= 0 && f.castSlot < kInputSlots && int(f.castPick) >= def(f.def).choices(f.castSlot)) return false;
     for (const uint8_t r : f.bag[Slot::Attack]) if (r > kRarities) return false;
+    if (f.pulse < 0 || f.run < 0 || f.castBeat > Sharp || f.songSlot < -1 || f.songSlot >= kInputSlots || f.songSharp < 0 || f.songNear < 0 || f.songWrong < 0) return false;
+    if (f.playing()) {
+      if (int(f.songPick) >= def(f.def).choices(f.songSlot)) return false;
+      const SongDef& song = def(f.def).ability(f.songSlot, f.songPick).song;
+      if (size_t(f.songVerse) >= song.verses.size() || f.songAt < -100000 || f.songAt > 100000) return false;
+      for (const uint8_t n : f.sustained) if (size_t(n) > song.verses[f.songVerse].notes.size()) return false;
+    }
+    for (int s = 0; s < kInputSlots; ++s) if (f.verses[s] > 0 && int(f.verses[s]) >= 64) return false;
     if (!(f.height >= 0 && f.height <= 100) || !(f.rift >= 0 && f.rift <= 10)) return false;
     if (f.act > Act::Dead || !slot(f.castSlot) || (f.castSlot >= 0 && castEffects(f).empty()) || !effect(m.dash)) return false;
     for (const uint8_t i : f.items) if (size_t(i) > shop().items.size()) return false;

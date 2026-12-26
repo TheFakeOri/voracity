@@ -18,9 +18,21 @@ struct Use {
 enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own, Flight };   // Own: has a moment of its own, see Ops::scheme
 // How far a bot thinks an effect gets. A shot that only gets weaker is good until it has lost half of what it can lose.
 float goodFor(const Effect& e) { return e.drop.exists() ? std::min(e.range, (e.drop.from + e.drop.to) * .5f) : e.range; }
+// What counts of an ability: of a song that is what its keys do, not how it begins.
+std::vector<Effect> gist(const AbilityDef& a) {
+  std::vector<Effect> all;
+  for (const std::vector<Effect>& key : a.song.keys) all.insert(all.end(), key.begin(), key.end());
+  return all;
+}
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
+  if (a.song.exists()) {
+    float heals = 0;
+    const std::vector<Effect> all = gist(a);
+    for (const Effect& e : all) range = std::max(range, goodFor(e) + (e.kind == EffectKind::AreaBurst ? e.radius : 0.f)), heals += e.heal;
+    return heals > 0 ? Special{Purpose::Mend, 0, heals / 3 * float(a.song.verses.front().notes.size()), -1, true} : Special{Purpose::Blow, range, 0, -1};
+  }
   for (const Effect& e : a.effects) if (e.kind == EffectKind::Reap || e.answer > 0) return {Purpose::Own, e.range, 0, -1};
   if (!a.needed.empty() && a.needed.front() <= OfThing) return {Purpose::Own, 0, 0, -1};
   for (const Effect& e : a.effects) {
@@ -55,7 +67,8 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
 Use useOf(const AbilityDef& a, bool enraged = false, const Extent& by = {}) {
   Use u;
   float leap = 0;                              // how far the fighter itself goes first
-  for (const Effect& e : a.list(enraged)) {
+  const std::vector<Effect> song = gist(a);
+  for (const Effect& e : a.song.exists() ? song : a.keepsTime() ? a.sharp : a.list(enraged)) {
     if (e.toAim && e.kind == EffectKind::Dash) leap = e.range * by.range;
     if (e.damage <= 0 && e.stun <= 0 && e.slow <= 0 && e.blind <= 0 && e.burn <= 0) continue;
     float reach = goodFor(e) * by.range;
