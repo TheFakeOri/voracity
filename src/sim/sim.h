@@ -174,6 +174,7 @@ struct ChasedDef { std::string what; int index = -1; float halfAngle = 0; };   /
 struct SummonDef { float life = 0, enter = 0; bool boss = false, flies = false;   // life above zero = a creature that others call
   std::string kind; int tribe = -1;            // what sort of creature it is, for those that ask for one; link() numbers them
   int gold = 0;                                // for whoever kills it; what lives in the camps of an arena carries some
+  float hover = 0;                             // circles its target this many metres away between two blows. Such creatures share the opponents out and leave wild ones alone
   float cuts = 0;                              // while it lives, whatever its owner inflicts by chance happens that much more often
   std::vector<Effect> falls{}; };              // area bursts around it when it is killed, not when its time is over or it is given up
 struct Wall { glm::vec2 center{0}, half{1}; float angle = 0; bool circle = false; bool low = false;  // circle: radius = half.x; low: blocks movement, not projectiles

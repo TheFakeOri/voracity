@@ -60,6 +60,8 @@ struct World::Ops {
   void perch(Fighter&);                             // stands on one, for as long as it is there
   void become(Fighter&, int def, float lasts);
   void summon(Fighter&, const Effect&);
+  void summon(Fighter&, const Effect&, int nth);
+  const Fighter* quarry(const Fighter& self, const Fighter& owner);
   void dismiss(Fighter&, bool given = false);        // a creature leaves; given: up for something else
   // Items
   void trade(Fighter&, uint8_t order);

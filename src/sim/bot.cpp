@@ -254,6 +254,7 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
         case Purpose::Draw: if (int(self.hand.size()) <= me.deck.hand - 1) worth = .8f; break;
         case Purpose::Call:
           if (s == Slot::Ult && w.creature(self.id, true)) break;
+          if (s == Slot::Ult && a.effects.front().count > 1) { if (m.visible && dist < 9) worth = 1; break; }     // a swarm is short-lived
           if (w.phaseTime_ > 1.f || m.visible) worth = w.creatures(self.id, false) >= me.pack && a.needed.empty() && s != Slot::Ult ? .3f : 1.f; break;
         case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 40 ? .3f : foe.lit > 5 ? 1.f : .7f; break;    // close to the stun, the light is worth more
         case Purpose::Flash:

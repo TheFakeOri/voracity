@@ -478,7 +478,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("creature")) {
     const Node s = n.at("creature").object();
-    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls", "gold"});
+    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls", "gold", "hover"});
     if (s.has("gold")) c.summon.gold = int(s.at("gold").number(0, 100000));
     c.summon.life = s.at("life").number(.1f, 3600);
     s.get("enter", c.summon.enter, 0, 30);
@@ -486,6 +486,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     s.get("flies", c.summon.flies);
     s.get("kind", c.summon.kind);
     s.get("cuts", c.summon.cuts, 0, 1);
+    s.get("hover", c.summon.hover, 0, 8);
     if (s.has("falls")) for (size_t i = 0, count = s.at("falls").array(); i < count; ++i) {
       c.summon.falls.push_back(readEffect(s.at("falls").at(i), 60, DamageType::Magical));
       if (c.summon.falls.back().kind != EffectKind::AreaBurst) s.at("falls").at(i).fail("must be an area_burst");

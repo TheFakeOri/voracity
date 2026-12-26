@@ -138,14 +138,14 @@
       "about": "She wove the deaths of a whole city into one tapestry, and found her own in the last row. She cut that thread. The loom she was sitting at kept the half of her it already had.",
       "weight": 3, "reach": 4, "speed": 4, "trick": 5,
       "moves": {
-        "selvage": "A bow of bone strung with burning thread. A swing in time sends shots back.",
-        "draw_taut": "Hold to charge, let go to lunge and cut. Shots from the front bounce off while you hold.",
+        "selvage": "A bow of bone strung with burning thread. Slow and heavy. Meet a shot with the blow and it flies back.",
+        "draw_taut": "Hold to charge the blade, let go to lunge and cut. A full charge cuts wider and slows.",
         "long_stitch": "Fire a line where you aim and pull yourself there, over water and low walls. Twice.",
-        "full_loom": "Threads circle you: all shots go back, whoever is close is cut, and your tools ready twice as fast."
+        "loose_ends": "Five wasps of thread and bone hunt your enemies with short blades."
       },
       "keys": {
-        "skill2": ["Cast Off", "Throw the blade. Press again to pull it back to your hand, through whoever is in between."],
-        "skill3": ["Work Basket", "Hold to choose: a hole that swallows, a steady beam, a shell that bursts, a trap, a star that fires rays."]
+        "skill2": ["Cast Off", "Throw the blade like a boomerang. It keeps flying until you press again and pull it back to your hand."],
+        "skill3": ["Work Basket", "Hold to choose: a hole that swallows, a beam across the field, a shell that bursts, a trap, a star that fires rays."]
       },
       "note": "Throw the blade past them, then stand so that it has to come back through them. Without it in hand you send nothing back."
     },

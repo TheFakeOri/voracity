@@ -2919,13 +2919,20 @@ std::vector<CharacterDef> shipped();
 std::vector<CharacterDef> weaver(const char* other = nullptr) {
   std::vector<CharacterDef> c;
   std::string err;
-  for (const char* id : {"ismene", other, other ? "hush" : nullptr}) if (id) { c.emplace_back(); CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + id + ".json", c.back(), err)); }
+  for (const char* id : {"ismene", other, other ? "hush" : nullptr, "pinwasp"}) if (id) { c.emplace_back(); CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + id + ".json", c.back(), err)); }
   CHECK(link(c, err));
   for (CharacterDef& d : c) {
+    if (d.summon.life > 0) continue;
     d.health = 300;
     for (AbilityDef& a : d.abilities) a.warmup = 0;
   }
   return c;
+}
+// Nobody carries a ward that sends shots back from every side, but the rules know them.
+void ward(CharacterDef& d) {
+  Effect e;
+  e.kind = EffectKind::Aid, e.at = .1f, e.guard = 5, e.guardReach = 1.9f, e.guardAngle = 3.1415927f;
+  d.abilities[Ult].effects = {e}, d.abilities[Ult].warmup = 0;
 }
 bool until(Rig& r, EventKind k, int steps) { while (steps-- > 0) { r.step(); if (count(r.w, k)) return true; } return false; }
 void choose(Rig& r, int slot, int pick) {        // hold the key, turn to it, let go
@@ -3063,7 +3070,7 @@ TEST(blade, every_shot_can_be_sent_back_fairly) {
           one.more[Attack].clear(), one.hidden = false, one.health = 400, one.grit = {}, one.deck = {}, one.grow = {}, one.blind = false, one.finds = {};
           std::vector<CharacterDef> cast = defs;
           cast[d] = one;
-          for (CharacterDef& c : cast) if (c.id == "ismene") c.health = 400, c.abilities[Ult].warmup = 0;
+          for (CharacterDef& c : cast) if (c.id == "ismene") c.health = 400, ward(c);
           World w(flat(), cast, 3);
           w.addFighter(20, 0, Brain::Human, {-2.6f, 0}), w.addFighter(int(d), 1, Brain::Human, {2.6f, 0});
           std::vector<Input> in(w.fighters().size() + 16);
@@ -3086,7 +3093,9 @@ TEST(blade, every_shot_can_be_sent_back_fairly) {
   CHECK(shots > 15);
 }
 TEST(blade, nobody_keeps_the_blade_of_somebody_else) {
-  Rig r(flat(), weaver(), 0, {-3, 0}, Brain::Human, {3, 0});
+  auto defs = weaver();
+  ward(defs[0]);
+  Rig r(flat(), defs, 0, {-3, 0}, Brain::Human, {3, 0});
   std::vector<Input> both(2);
   both[0].aim = {4, 0}, both[1].aim = {-3, 0};
   bool back = false, sent = false;
@@ -3199,6 +3208,66 @@ TEST(blade, five_tools_with_a_clock_each) {
     CHECK(rays == 18 && r.w.things().empty());
   }
 }
+TEST(blade, five_wasps_hunt) {
+  const auto alive = [](const World& w) { return w.creatures(0, false); };
+  {                                              // they come out all around, follow over a wall and strike
+    ArenaDef a = flat();
+    a.walls = {{{0, 0}, {.4f, 3}, 0, false, false}};
+    Rig r(a, weaver(), 0, {-2, 4}, Brain::Dummy, {3, 0});
+    CHECK(alive(r.w) == 0);
+    r.tap(Ult);
+    r.step(60);
+    CHECK(alive(r.w) == 5);
+    vec2 middle{0};
+    for (const Fighter& f : r.w.fighters()) if (f.owner == 0) middle += f.pos / 5.f;
+    CHECK(glm::distance(middle, vec2(-2, 4)) < 3);
+    std::set<int> who;
+    float apart = 9, health = r.foe().health;
+    for (int i = 0; i < 480; ++i) {
+      r.step();
+      for (const Event& e : r.w.events()) if (e.kind == EventKind::Hit && e.other == 1) who.insert(e.fighter);
+      if (i > 120) for (const Fighter& f : r.w.fighters()) for (const Fighter& g : r.w.fighters()) if (f.owner == 0 && g.owner == 0 && f.id < g.id) apart = std::min(apart, glm::distance(f.pos, g.pos));
+    }
+    std::printf("  %.0f damage from %d wasps to somebody who stands still\n", health - r.foe().health, int(who.size()));
+    CHECK(who.size() == 5 && health - r.foe().health > 60 && health - r.foe().health < 200);
+    r.step(240);
+    CHECK(alive(r.w) == 0);                      // their time is over
+  }
+  {                                              // one blow each brings them down
+    auto defs = weaver("hask");
+    Rig r(flat(), defs, 1, {-6, 0}, Brain::Dummy, {6, 0});
+    r.tap(Ult);
+    r.step(75);
+    const CharacterDef& wasp = defs.back();
+    CHECK(wasp.health <= defs[0].abilities[Attack].effects[0].damage);
+    CHECK(wasp.speed < defs[1].speed * 1.12f);   // a dash is enough to get away from them for a while
+  }
+  {                                              // two opponents share them, and a wild creature is left alone
+    World w(flat(), weaver("hask"), 7);
+    w.addFighter(0, 0, Brain::Human, {0, 0});
+    w.addFighter(1, 1, Brain::Dummy, {5, 1});
+    w.addFighter(1, 2, Brain::Dummy, {-5, 1});
+    std::vector<Input> in(3);
+    while (w.phase() == Phase::Countdown) w.step(in.data(), 3);
+    std::set<int> hit;
+    for (int i = 0; i < 360; ++i) {
+      in[0].hold[Ult] = i < 2;
+      w.step(in.data(), 3);
+      for (const Event& e : w.events()) if (e.kind == EventKind::Hit) hit.insert(e.other);
+    }
+    CHECK(hit.count(1) && hit.count(2));
+  }
+  {                                              // while nobody is to be seen they go with whoever called them
+    ArenaDef a = flat();
+    a.walls = {{{3, 0}, {.4f, 12}, 0, false, false}};
+    Rig r(a, weaver(), 0, {-3, 0}, Brain::Dummy, {15, 0});
+    r.tap(Ult);
+    r.step(60);
+    r.in.move = {0, 1};
+    r.step(120);
+    for (const Fighter& f : r.w.fighters()) if (f.owner == 0) CHECK(glm::distance(f.pos, r.me().pos) < 6);
+  }
+}
 TEST(blade, bad_files) {
   const std::string good = slurp(VOR_ASSETS "/characters/ismene.json");
   const auto swap = [&](const std::string& from, const std::string& to, const char* mention) {
@@ -3220,7 +3289,7 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -3729,7 +3798,7 @@ TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swip
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap", "card_hop", "high_leap", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "call_cathedral_stag", "call_inkhound", "call_candle_shepherd", "call_tollgate_ox",
   "jaw_of_debts", "hanging_verdict", "mirror_grave", "bramble_cellar", "widow_lantern", "ember_writ", "ninefold_blades", "borrowed_hour", "magpies_due", "wax_seal", "long_winter", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
 TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
-TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "full_loom"}); }
+TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
 TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "doorman", "last_word", "sounding_stake", "red_draw", "quickwire", "deadhand", "core_rounds", "slide", "way_out"}); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {

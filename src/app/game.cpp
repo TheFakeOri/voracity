@@ -709,6 +709,7 @@ void Game::handle(const Event& e) {
       v.dashDir = e.dir; v.dashStyle = style; v.streak = 0;
       if (const Kit* k = kit(size_t(e.fighter)); k && f.castSlot < 0) v.actor.begin(k->jump, angleOf(e.dir));    // a spring pad threw it
       if (!shown) break;
+      if (def.summon.hover > 0) { if (const Effect* x = effectOf(e)) effects_.dart(e.pos, e.dir, x->range, style); break; }
       if (def.abilities[Dash].hop.window > 0) effects_.leap(e.pos, e.dir, int(e.amount));
       else effects_.dashStart(e.pos, e.dir, style);
       if (const Effect* x = effectOf(e); style.stuff == FxStyle::Steel && x && x->hitOnPass)
@@ -740,7 +741,7 @@ void Game::handle(const Event& e) {
       break;
     case EventKind::DashEnd:
       if (def.abilities[Dash].hop.window > 0) v.landed = .25f;
-      if (shown) effects_.dashEnd(e.pos, e.dir);
+      if (shown && def.summon.hover <= 0) effects_.dashEnd(e.pos, e.dir);
       break;
     case EventKind::Detonated: {
       if (!inView(e.pos) && e.fighter != me_) break;
@@ -867,6 +868,7 @@ void Game::handle(const Event& e) {
       v.appear = content_.looks[size_t(f.def)].clips.enter.clip >= 0 ? 1.f : 0.f;
       enter(size_t(e.fighter));
       if (!shown) break;
+      if (def.summon.hover > 0) { effects_.unwind(e.pos, styleFor("", EffectKind::Dash, def.color), true); break; }
       effects_.thud(e.pos, world_->def(f.def).radius + .4f);
       if (world_->def(f.def).summon.boss) camera_.shake(.4f);
       break;
@@ -1062,7 +1064,9 @@ void Game::leave(const Event& e, int def, bool tribute) {
   r.instance.model = look.model, r.instance.clipA = clip;
   r.instance.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), ground(e.pos)), angleOf(e.dir) + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
   remains_.push_back(r);
-  if (inView(e.pos)) effects_.thud(e.pos, world_->def(def).radius + .3f);
+  if (!inView(e.pos)) return;
+  if (world_->def(def).summon.hover > 0) effects_.unwind(e.pos, styleFor("", EffectKind::Dash, world_->def(def).color), false);
+  else effects_.thud(e.pos, world_->def(def).radius + .3f);
 }
 void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   if (nextCharacter_ >= 0 && !match_ && content_.state(nextCharacter_) != Content::Ready::No && content_.state(nextOpponent_) != Content::Ready::No) {
@@ -1123,7 +1127,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (f.dashing && v.seen > .5f && (f.hops > 0 || f.air <= 0)) {
       effects_.dashStreak(f.id, v.pos, v.dashDir, v.dashStyle, dt);
       v.streak += dt;
-      if (v.streak > .045f && v.dashStyle.stuff != FxStyle::Dust) { v.streak = 0; addGhost(i); }
+      if (v.streak > .045f && v.dashStyle.stuff != FxStyle::Dust && world_->def(f.def).summon.hover <= 0) { v.streak = 0; addGhost(i); }
     }
     threads(i, dt);
     if (f.castSlot >= 0 && f.castSlot != Dash && v.seen > .5f) {

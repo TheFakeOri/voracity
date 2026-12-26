@@ -85,6 +85,8 @@ public:
   void starFlare(glm::vec3 at, const FxStyle&);
   void wheel(int id, glm::vec3 at, float radius, const FxStyle&, bool home, float dt);  // the thrown blade
   void ricochet(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
+  void unwind(glm::vec2 pos, const FxStyle&, bool out);                                 // a creature of thread comes out of it, or falls back into it
+  void dart(glm::vec2 from, glm::vec2 dir, float far, const FxStyle&);                  // the way a pinwasp strikes
   void emit(FrameScene&) const;
 private:
   struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true; };   // life 0 = only for this frame

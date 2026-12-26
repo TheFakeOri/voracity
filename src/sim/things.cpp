@@ -291,19 +291,24 @@ void World::Ops::become(Fighter& f, int index, float lasts) {
 }
 
 void World::Ops::summon(Fighter& f, const Effect& e) {
-  if (e.index < 0) return;
+  // Several at once come out all around the caster, one after the other.
+  for (int i = 0; e.index >= 0 && i < e.count; ++i) summon(f, e, i);
+}
+void World::Ops::summon(Fighter& f, const Effect& e, int nth) {
+  constexpr float kTurns = .11f;                 // seconds between two of a group
   const CharacterDef& d = w.def(e.index);
   Fighter* seat = nullptr;                       // a free one, or the one whose time is over first
   const auto left = [](const Fighter& o) { return o.act == Act::Dead ? -1.f : o.life; };
   for (Fighter& o : w.fighters_) if (o.owner == f.id && w.def(o.def).summon.boss == d.summon.boss && (!seat || left(o) < left(*seat))) seat = &o;
   if (!seat) return;
-  const glm::vec2 at = f.castPoint - f.castDir * std::max(0.f, w.memory_[size_t(f.id)].castReach - e.range);
+  const glm::vec2 out = e.count > 1 ? dirOf(angleOf(f.castDir) + 2 * kPi * float(nth) / float(e.count)) : f.castDir;
+  const glm::vec2 at = e.count > 1 ? f.pos + out * e.range : f.castPoint - f.castDir * std::max(0.f, w.memory_[size_t(f.id)].castReach - e.range);
   if (seat->act != Act::Dead) emit(EventKind::Expired, *seat, dirOf(seat->facing)).amount = float(seat->def);
   Fighter c;
   c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = e.index, c.home = f.home, c.called = int8_t(f.castSlot);
   c.pos = c.castPoint = d.summon.flies ? glm::clamp(at, -w.arena().half + d.radius, w.arena().half - d.radius) : freeSpot(w.ground(), at, d.width());
-  c.castDir = f.castDir, c.facing = angleOf(f.castDir);
-  c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter;
+  c.castDir = out, c.facing = angleOf(out);
+  c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter + kTurns * float(nth);
   *seat = c;
   Memory& m = w.memory_[size_t(c.id)];
   m = Memory{};

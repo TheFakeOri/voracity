@@ -112,10 +112,26 @@ def star_rays(): return [halls(put([(string(784 * r, .5, 1, .991, -.25), -2, 0),
 def line_shot(): return [put([(swish(.20, 900, 7600, .25), -3, 0), (string(523 + 40 * i, .5, .9, .99, .5), -3, .07), (tear(.10, 4200, 120), -11, .06)]) for i in range(3)]
 @recipe
 def line_pull(): return [put([(swish(.46, 180, 3600, .45), -2, 0), (string(131 + 9 * i, .5, .6, .99, .8), -7, 0)]) for i in range(2)]
+def buzz(seconds, hz, bend=0.0, rough=.35):
+    """Wings of cloth and bone, far too fast to see: a buzz that is never quite steady."""
+    t = times(seconds); slow = low(noise(seconds), 14); slow = slow / (np.abs(slow).max() + 1e-9); phase = np.cumsum(hz * (1 + .05 * slow + bend * t / seconds)) / RATE
+    x = sum(np.sin(2 * np.pi * k * phase + rng.uniform(0, 6.28)) / k ** .8 for k in range(1, 18)); flap = .55 + .45 * np.sin(2 * np.pi * phase * .5)
+    return level(level(high(x, 220)) * flap + rough * level(high(low(noise(seconds), 6000), 1500)) * flap)
+def swell(x, rise, fall): t = np.linspace(0, 1, len(x)); return x * np.minimum(1, t / rise) * np.minimum(1, (1 - t) / fall)
 @recipe
-def loom_wakes():                           # every string she has, from the lowest up. Stereo
-    parts = [(string(73.4 * r, 2.2, .7, .997, .06), -3 - .5 * i, .05 + .06 * i) for i, r in enumerate((1, 1.5, 2, 2.378, 3, 4, 4.757, 6))]
-    return [halls(put(parts + [(drum(120, 36, 3.4, .5, 1.6), 0, .36), (metal(147, 2.2, 2.2, .6), -14, .36), (swish(.8, 120, 3200, .6), -7, 0)]), 2.2, .30)]
+def wasps_loose():                          # the threads tear and five pairs of wings wake up, one after the other. Stereo
+    parts = [(swell(buzz(1.1, 118 * r, .5), .35, .5), -7, .06 + .11 * i) for i, r in enumerate((1, 1.12, .94, 1.2, 1.06))] + [(tear(.30, 3400, 150), -5 - i, .11 * i) for i in range(5)]
+    return [halls(put(parts + [(string(98, 1.2, .8, .996, .5), -3, 0), (string(147, 1.0, .8, .996, .5), -5, .1), (drum(130, 40, 5, .5, .9), -1, .02)]), 1.2, .18)]
+@recipe
+def wasp_wings(): return [swell(buzz(.42, 128 + 11 * i, .06 * (i - 1)), .3, .45) for i in range(4)]
+@recipe
+def wasp_dart(): return [put([(swell(buzz(.30, 150 + 14 * i, .9), .5, .3), -3, 0), (swish(.20, 1400, 8800, .4), -4, .20), (metal(2600 + 180 * i, .22, 24, .5), -15, .22)]) for i in range(3)]
+@recipe
+def wasp_sting(): return [put([(string(620 + 60 * i, .25, 1, .98, -.3), -3, 0), (level(high(low(noise(.12), 8500), 1800) * np.exp(-times(.12) * 45)), -2, 0), (wood(330 + 30 * i, .08, 70, 1.6), -4, 0)]) for i in range(3)]
+@recipe
+def wasp_falls(): return [put([(swell(buzz(.55, 140 + 10 * i, -.6, .5), .05, .7), -2, 0), (tear(.24, 2800, 110), -5, .05), (metal(2100 + 170 * i, .4, 14, .6), -12, .42), (wood(700 + 60 * i, .07, 90, 1.6), -5, .42), (wood(520, .06, 100, 1.6), -9, .52)]) for i in range(2)]
+@recipe
+def blade_glances(): return [put([(metal(1240 + 150 * i, .7, 9, .75), -3, 0), (string(392 + 40 * i, .5, 1, .991, .4), -4, .005), (level(high(noise(.05), 3000) * np.exp(-times(.05) * 90)), -5, 0)]) for i in range(2)]
 @recipe
 def needle_step(): return [put([(wood(1250 + 130 * i, .05, 130, 1.7), -2, 0), (wood(1000 + 110 * i, .05, 130, 1.5), -5, .028 + .004 * i), (metal(3300 + 200 * i, .08, 70, .5), -20, 0)]) for i in range(5)]
 @recipe

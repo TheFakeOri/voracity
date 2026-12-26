@@ -170,6 +170,8 @@ bool World::canSee(const Fighter& viewer, const Fighter& target) const {
       const float root = std::sqrt(disc), in = std::clamp((-b - root) / dd, 0.f, 1.f), out = std::clamp((-b + root) / dd, 0.f, 1.f);
       if ((out - in) * std::sqrt(dd) > 1.2f) return false;
     }
+  constexpr float kAbove = 12;                          // what flies in a swarm looks over the walls, but not very far
+  if (def(viewer.def).summon.hover > 0 && glm::distance(viewer.pos, target.pos) < kAbove) return true;
   return reaches(viewer, target);
 }
 bool World::blocked(glm::vec2 a, glm::vec2 b, float radius) const { return sweepCircle(ground(), a, b, radius, false).hit; }
@@ -1125,7 +1127,14 @@ void World::Ops::separate() {
       Fighter &a = w.fighters_[i], &b = w.fighters_[j];
       if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing || a.up() || b.up()) continue;
       const CharacterDef &da = w.def(a.def), &db = w.def(b.def);
-      if (da.summon.flies || db.summon.flies) continue;
+      if (da.summon.flies || db.summon.flies) {  // in the air only a swarm keeps apart, and no wall is in its way
+        if (da.summon.hover <= 0 || db.summon.hover <= 0) continue;
+        const float close = da.radius + db.radius - glm::distance(a.pos, b.pos);
+        if (close <= 0) continue;
+        const glm::vec2 aside = norm(b.pos - a.pos, dirOf(float(i + 3 * j))) * std::min(close * .3f, .06f);
+        a.pos -= aside, b.pos += aside;
+        continue;
+      }
       const float ra = w.def(a.def).radius, rb = w.def(b.def).radius, overlap = ra + rb - glm::distance(a.pos, b.pos);
       if (overlap <= 0) continue;
       const glm::vec2 push = norm(b.pos - a.pos, dirOf(float(i + 3 * j))) * std::min(overlap * .4f, .11f);

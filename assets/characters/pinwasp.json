@@ -1,0 +1,13 @@
+{
+  "id": "pinwasp", "name": "Pinwasp", "model": "models/ismene/pinwasp.glb", "health": 14, "speed": 5.3, "radius": 0.42, "color": [0.72, 0.46, 0.98],
+  "creature": { "life": 10, "enter": 0.55, "flies": true, "hover": 2.4, "kind": "winged" },
+  "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death" },
+  "abilities": {
+    "attack": {
+      "id": "pin_dart", "name": "Dart", "clip": "attack", "cooldown": 1.5, "castTime": 0.52, "recover": 0.18, "moveScale": 0.25, "warmup": 0.2,
+      "effects": [
+        { "kind": "dash", "at": 0.3, "range": 3.4, "duration": 0.2, "radius": 0.45, "damage": 5, "knockback": 1.5, "hitOnPass": true, "fx": "pin_dart" }
+      ]
+    }
+  }
+}

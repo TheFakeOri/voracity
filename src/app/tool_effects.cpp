@@ -207,4 +207,21 @@ void Effects::ricochet(glm::vec2 pos, glm::vec2 dir, const FxStyle& s) {
   spark(ground(pos, 1.1f), {}, s.core * 3.f, .55f, .1f, .08f);
   glow(ground(pos, 1.2f), s.color * 10.f, 3.2f, .16f);
 }
+
+void Effects::unwind(glm::vec2 pos, const FxStyle& s, bool out) {
+  const glm::vec3 at = ground(pos, 1.05f);
+  for (int i = 0; i < 7 && strands_.size() < kMostStrands; ++i) {
+    const glm::vec2 d = dirOf(float(i) * .898f + rng_.range(-.3f, .3f));
+    strands_.push_back({at, ground(pos + d * rng_.range(.7f, 1.2f), out ? rng_.range(.9f, 1.9f) : .05f), s.color, .035f, rng_.range(-.3f, .3f), .95f, rng_.range(.2f, .4f), 0, false});
+  }
+  for (int i = 0; i < 12; ++i) spark(at, ground(dirOf(rng_.range(0, 2 * kPi)) * rng_.range(1.f, 4.5f), rng_.range(0.f, 4.f)), whiter(s.color, i % 3 ? .1f : .7f) * 3.f, .07f, .012f, rng_.range(.2f, .45f), -9, 2.4f, .06f);
+  spark(at, {}, s.core * 3.f, out ? .8f : .5f, .1f, .12f);
+  mark(DecalShape::Ring, pos, 0, {.15f, .25f}, {out ? 1.f : .7f, .04f}, glm::vec4(s.color * 1.8f, .8f), .3f);
+}
+void Effects::dart(glm::vec2 from, glm::vec2 dir, float far, const FxStyle& s) {
+  const glm::vec3 a = ground(from, 1.02f), b = ground(from + dir * far, .92f);
+  if (strands_.size() < kMostStrands) strands_.push_back({a, b, whiter(s.color, .35f), .075f, 0, 1.1f, .22f});
+  mark(DecalShape::Line, from, angleOf(dir), {far, .16f}, {far, .02f}, glm::vec4(s.color * 1.2f, .6f), .24f);
+  spark(a, {}, s.core * 2.6f, .4f, .05f, .09f);
+}
 }  // namespace vor

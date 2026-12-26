@@ -1,5 +1,5 @@
 {
-  "id": "ismene", "name": "Ismene Quarl", "model": "models/ismene/ismene.glb", "health": 122, "speed": 5.0, "radius": 0.5, "color": [0.76, 0.46, 1.0],
+  "id": "ismene", "name": "Ismene Quarl", "model": "models/ismene/ismene.glb", "health": 122, "speed": 5.0, "radius": 0.5, "color": [0.76, 0.46, 1.0], "pack": 5,
   "clips": {
     "idle": "idle", "run": "run", "attack": "slash", "cast": "reach", "dash": "pull", "hit": "hit", "death": "death",
     "spur": "spur", "strike": "strike", "cast_off": "cast_off", "take_up": "take_up", "tear": "tear", "distaff": "distaff", "cannon": "cannon", "plant": "plant", "weave": "weave", "loom": "loom"
@@ -23,9 +23,6 @@
         { "kind": "rays", "at": 0.7, "damage": 14, "lines": 6, "range": 11, "radius": 0.22, "angle": 20, "knockback": 2, "fx": "lace_ray" },
         { "kind": "rays", "at": 1.4, "damage": 14, "lines": 6, "range": 11, "radius": 0.22, "angle": 40, "knockback": 2, "fx": "lace_ray" }
       ]
-    },
-    "loom": {
-      "name": "Full Loom", "radius": 0.5, "arm": 0.05, "life": 5, "limit": 1, "follows": true, "area": 1.9, "quick": 1, "damage": 7
     }
   },
   "abilities": {
@@ -110,13 +107,10 @@
       "about": "Fire a line to the spot you aim at and pull yourself there, over water and low walls. A tall wall stops it. Two charges."
     },
     "ult": {
-      "id": "full_loom", "name": "Full Loom", "clip": "loom", "cooldown": 84, "castTime": 0.5, "recover": 0.2, "moveScale": 0.3, "warmup": 20,
-      "icon": "ui/ismene/full_loom.png",
-      "effects": [
-        { "kind": "aid", "at": 0.36, "guard": 5, "guardReach": 1.9, "guardAngle": 180, "haste": 0.25, "hasteTime": 5, "fx": "full_loom" },
-        { "kind": "place", "at": 0.36, "what": "loom", "fx": "loom_rise" }
-      ],
-      "about": "Threads circle you for five seconds. They send shots back from every side, cut whoever is close, and all your tools are ready twice as fast."
+      "id": "loose_ends", "name": "Loose Ends", "clip": "loom", "cooldown": 84, "castTime": 0.6, "recover": 0.2, "moveScale": 0.3, "warmup": 20,
+      "icon": "ui/ismene/loose_ends.png",
+      "effects": [ { "kind": "summon", "at": 0.36, "range": 1.3, "what": "pinwasp", "count": 5, "fx": "loose_ends" } ],
+      "about": "Five Pinwasps tear loose from your threads. They follow your enemies over walls, circle them and dart in with short blades. Any solid hit brings one down."
     }
   }
 }

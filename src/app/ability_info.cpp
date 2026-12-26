@@ -135,7 +135,7 @@ struct Teller {
         case EffectKind::Projectile: if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends"); break;
         case EffectKind::Lob: if (!e.what.empty()) thing(e.index, false); break;
         case EffectKind::Trigger: thing(e.index, true); break;
-        case EffectKind::Summon: summoned(e.index); break;
+        case EffectKind::Summon: summoned(e.index, e.count); break;
         case EffectKind::Become: if (e.lasts > 0) note("Lasts " + seconds(e.lasts * (1 + has.abilities))); break;
         case EffectKind::SwapWeapon: if (e.shots > 0) other(e.shots); break;
         case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;
@@ -189,10 +189,11 @@ struct Teller {
     if (k.health > 0) note(k.life < 600 ? "Stays for " + seconds(stays) + " and breaks after " + amountText(k.health) + " damage" : "Stays until it has taken " + amountText(k.health) + " damage");
     else if (k.life < 600) note("Stays for up to " + seconds(stays));
   }
-  void summoned(int index) {
+  void summoned(int index, int count) {
     if (index < 0 || size_t(index) >= defs.size()) return;
     const CharacterDef& c = defs[size_t(index)];
-    note("Fights for " + seconds(c.summon.life * (1 + has.abilities)) + " and has " + amountText(c.health) + " health");
+    if (count > 1) note("Calls " + std::to_string(count) + " of them at once");
+    note(std::string(count > 1 ? "Each fights" : "Fights") + " for " + seconds(c.summon.life * (1 + has.abilities)) + " and has " + amountText(c.health) + " health");
     const std::string was = before;
     const CharacterDef* me = by;
     by = &c, creature = true;
