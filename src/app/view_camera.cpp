@@ -63,13 +63,18 @@ glm::vec2 ViewCamera::keepInView(glm::vec2 f, glm::vec2 player) const {
   f.y = std::clamp(f.y, player.y - 2.6f, player.y + 4.f);
   return f;
 }
-void ViewCamera::snap(glm::vec2 player) { high_ = climb_, wide_ = open_, at_ = player; focus_ = keepInView(clamped(player + glm::vec2(0, kHudShift * reach())), player); trauma_ = 0; }
+void ViewCamera::snap(glm::vec2 player) { high_ = climb_, wide_ = open_, at_ = player; focus_ = keepInView(clamped(player + glm::vec2(0, kHudShift * reach())), player); trauma_ = 0, given_ = push_ = {0, 0}; }
 void ViewCamera::update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointer) {
   time_ += dt;
   at_ = player;
   wide_ += (open_ - wide_) * damp(open_ > wide_ ? 7.f : 4.f, dt);
   if (std::abs(open_ - wide_) < 1e-3f) wide_ = open_;
   high_ += (climb_ - high_) * damp(climb_ > high_ ? 6.5f : 2.6f, dt);
+  for (int i = 0; i < 4; ++i) {                      // a stiff spring that barely swings past its rest
+    const float step = std::min(dt, .1f) / 4;
+    push_ += (given_ * -430.f - push_ * 30.f) * step, given_ += push_ * step;
+  }
+  if (glm::length(given_) > .5f) given_ *= .5f / glm::length(given_);
   trauma_ = std::max(0.f, trauma_ - dt * 2.2f);
   // The offset uses the pointer's screen position, not the aimed world point, which would feed back into itself.
   pointer = glm::clamp(pointer, glm::vec2(-1), glm::vec2(1));
@@ -80,7 +85,7 @@ void ViewCamera::shake(float amount) { trauma_ = std::min(1.f, trauma_ + amount)
 Camera ViewCamera::camera() const {
   Camera c = used_ ? eyes_ : steady();
   float s = trauma_ * trauma_ * 0.32f * strength_, t = time_ * 38.f;
-  glm::vec3 off(wobble(t, 1.f) * s, 0, wobble(t, 5.f) * s);
+  glm::vec3 off(wobble(t, 1.f) * s + given_.x * strength_, 0, wobble(t, 5.f) * s + given_.y * strength_);
   if (used_) { c.target += glm::vec3(off.x, .6f * wobble(t, 9.f) * s, off.z) * 2.2f * std::tan(c.fovY / 2); return c; }      // turns instead of moving
   c.eye += off; c.target += off;
   return c;

@@ -87,6 +87,7 @@ private:
     int hitKey = 0, fired = 0;
     float landed = 0;                         // touching down after a leap
     float roar = 0, glow = 0, cycle = 0;      // seconds of the roar left, how much the rage shows, length of the run clip in use
+    float answer = 0;                         // how long it still answered a blow when last looked at
     float pelted = 0;                         // damage of the last moment by pellets, which only stagger together
     glm::vec2 lean{0}, jolt{0}, dashDir{0, 1};
     FxStyle dashStyle;

@@ -28,7 +28,7 @@ struct FrameData {
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
 struct GpuDecal { glm::vec4 posDir, size, color, bounds, uv; glm::uvec4 shape; };
-struct TrailVertex { glm::vec4 posAcross, color; };
+struct TrailVertex { glm::vec4 posAcross, color, cut; };
 struct UiItem { glm::vec4 rect, color, uv, p, color2{0}, q{0}; };
 struct GpuMaterial { glm::vec4 base, emissive, mr; glm::uvec4 flags; struct { glm::vec4 m, o; } tex[5]; };
 struct Push { glm::vec4 a{0}, b{0}; glm::uvec4 u{0}; };

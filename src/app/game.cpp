@@ -584,6 +584,9 @@ void Game::handle(const Event& e) {
       v.castFor = a.castTime + a.recover;
       for (const Effect& x : a.list(f.castRaged, f.castLast, f.charged >= 1)) v.castFor = std::max(v.castFor, x.at + (x.kind == EffectKind::Dash ? x.duration : 0));
       v.jump.on = false;
+      if (e.fighter == me_ && !a.effects.empty() && a.effects.front().kind == EffectKind::Reap &&
+          std::none_of(fighters.begin(), fighters.end(), [&](const Fighter& t) { return std::any_of(t.lasting.begin(), t.lasting.end(), [&](const Status& s) { return s.by == f.id && s.kind == a.effects.front().index; }); }))
+        hud_.word(ground(e.pos, content_.looks[size_t(f.def)].height + 1.1f), "No open cuts");
       if (a.from == AbilityDef::From::ToCard || a.from == AbilityDef::From::OffCard) {      // up onto a card, or down from it
         const float length = std::max(.1f, a.effects.front().duration);
         v.jump = a.from == AbilityDef::From::ToCard ? FighterView::Jump{true, v.up, props_.height(f.castPoint), .75f, length} : FighterView::Jump{true, v.up, 0, .9f + .35f * v.up, length};
@@ -667,6 +670,7 @@ void Game::handle(const Event& e) {
       if (shown || e.other == me_) hud_.damage(ground(e.pos, content_.looks[size_t(fighters[size_t(e.other)].def)].height + .6f), e.amount, e.type, e.other == me_,
                   fighters[size_t(e.other)].pos.x < fighters[size_t(e.fighter)].pos.x ? -1.f : 1.f);   // on the side away from the attacker
       if (const Effect* x = effectOf(e); x && x->brittle) crumble(e, x->index);
+      if ((e.fighter == me_ || e.other == me_) && !bleeding && !inEyes()) camera_.kick(e.dir, light ? .06f : .18f + .6f * heavy);
       if (e.amount >= 13) camera_.shake((.22f + .4f * heavy) * nearness(e.pos));
       if (e.other == me_) { lookThrough(false); hurt_ = std::min(1.f, hurt_ + (light ? .12f : .35f) + .5f * heavy); if (!bleeding) camera_.shake(light ? .05f : .18f); }
       break;
@@ -866,6 +870,8 @@ void Game::handle(const Event& e) {
       v.dead = std::max(v.dead, 0.f); v.castSlot = -1; v.hitAnim = 0;     // online the body may have fallen already
       effects_.death(e.pos, styleFor("", EffectKind::AreaBurst, def.color));
       camera_.shake(.6f * nearness(e.pos));
+      v.stop = std::max(v.stop, .11f);                 // the last blow is held a little longer than any other
+      if (valid(e.other) && e.other != e.fighter) views_[size_t(e.other)].stop = std::max(views_[size_t(e.other)].stop, .09f);
       if (int by = e.other; crowd()) {
         if (valid(by) && fighters[size_t(by)].brain == Brain::Creature) by = fighters[size_t(by)].owner;
         if (!valid(by) || by == e.fighter) by = -1;
@@ -1066,6 +1072,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   time_ += dt;
   alpha_ = alpha;
   hurt_ = std::max(0.f, hurt_ - dt * 2.4f);
+  effects_.detail(content_.renderer->quality() == Quality::Low ? .6f : 1.f);
   effects_.update(dt);
   const auto& fighters = world_->fighters();
   const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
@@ -1107,9 +1114,13 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const float ratio = f.health / std::max(1.f, world_->most(f));
     if (v.health.chip < ratio) v.health.chip = ratio;
     else if (v.health.hold <= 0) v.health.chip = std::max(ratio, v.health.chip - dt * .9f);
+    const float lying = v.dead;
     if (v.actor.ready()) animateActor(i, dt);
     else animate(i, dt);
+    if (constexpr float kFalls = .72f; lying < kFalls && v.dead >= kFalls && v.seen > .5f && f.brain != Brain::Creature) effects_.thud(v.pos, .55f);
     effects_.anchor(f.id, v.pos);
+    if (f.answer > v.answer && v.seen > .5f) effects_.glint(ground(v.pos + dirOf(v.facing) * .35f, 1.05f));      // the sword goes home
+    v.answer = f.answer;
     if (f.dashing && v.seen > .5f && (f.hops > 0 || f.air <= 0)) {
       effects_.dashStreak(f.id, v.pos, v.dashDir, v.dashStyle, dt);
       v.streak += dt;
@@ -1867,7 +1878,14 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
         scene.decals.push_back({DecalShape::Line, v.pos + dirOf(a) * (r * 1.5f + .10f), a + .35f, {.38f, full ? .13f : .10f}, glm::vec4(full ? glm::vec3(.72f, .20f, .12f) : glm::vec3(.40f, .09f, .06f), beat * v.seen), 1});
       }
     }
-    if (f.answer > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .24f, .11f}, glm::vec4(.78f, .82f, .86f, .95f * v.seen), saturate(f.answer / .7f)});
+    if (f.answer > 0) {                                // still water: the ring runs out, and circles draw together in it
+      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .26f, .05f}, glm::vec4(.86f, .90f, .94f, .95f * v.seen), saturate(f.answer / .7f)});
+      scene.decals.push_back({DecalShape::Disc, v.pos, 0, {r * 1.5f + .26f, 0}, glm::vec4(.42f, .56f, .62f, .30f * v.seen), 1});
+      for (int n = 0; n < 2; ++n) {
+        const float k = glm::fract(time_ * 2.2f + float(n) * .5f);
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {glm::mix(r * 1.5f + 1.1f, r * 1.1f, k), .02f + .02f * k}, glm::vec4(.80f, .88f, .92f, .8f * std::sin(k * kPi) * v.seen), 1});
+      }
+    }
     if (f.shield > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .09f, .05f}, glm::vec4(.55f, .66f, .74f, .85f * v.seen), 1});
     if (const BeamDef& b = world_->def(f.def).beam; b.length > 0 && kit(i) && kit(i)->beam != glm::vec3(0) && (b.dark || !v.actor.emptyHanded()) && f.stunned <= 0) {
       // A hand light: a soft beam on the ground and a few soft lights along it.
