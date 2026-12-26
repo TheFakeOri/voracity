@@ -311,6 +311,11 @@ bool Content::prepareOne(int index, std::string& error) {
   if (!loadKit(*renderer, narrow(file), look.model, def, *kit, problem)) { logLine("playing " + def.name + " without a kit: " + problem); return true; }
   if (int(kit->weapons.size()) != def.choices(Attack) && !kit->weapons.empty()) logLine(def.name + " has a different number of weapons in its kit and in its choices for the attack");
   kits[size_t(index)] = std::move(kit);
+  if (!def.eyes.exists()) return true;
+  auto own = std::make_unique<Hands>();         // <model>_arms.glb and <id>_arms.json
+  own->model = loadFrom(*renderer, assets, def.model.substr(0, def.model.rfind('.')) + "_arms.glb", problem);
+  if (own->model < 0 || !loadKit(*renderer, narrow(assets / "kits" / (def.id + "_arms.json")), own->model, def, own->kit, problem)) { logLine("nobody will see the hands of " + def.name + ": " + problem); return true; }
+  hands[size_t(index)] = std::move(own);
   return true;
 }
 
@@ -391,7 +396,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   }
   if (!link(c.defs, problem)) logLine(problem);
   c.looks.resize(c.defs.size());
-  c.kits.resize(c.defs.size());
+  c.kits.resize(c.defs.size()), c.hands.resize(c.defs.size());
   for (size_t i = 0; i < c.defs.size(); ++i) {
     const CharacterDef& def = c.defs[i];
     CharacterLook& look = c.looks[i];

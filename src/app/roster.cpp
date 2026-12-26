@@ -3,7 +3,14 @@
 #include "platform.h"
 #include "sim/json_reader.h"
 namespace vor {
-const char* keyOf(int slot) {
+const char* keyOf(const CharacterDef& d, int slot) {
+  if (d.eyes.exists()) switch (slot) {           // the numbers are for its weapons
+    case Skill: return "Q";
+    case Skill2: return "E";
+    case Skill3: return "F";
+    case Ult: return "T";
+    default: break;
+  }
   switch (slot) {
     case Attack: case AltAttack: return "LMB";
     case Skill: return "1";
@@ -38,7 +45,7 @@ Roster loadRoster(Content& c) {
     for (const auto& [slot, name] : kOrder) {
       const AbilityDef& a = d.abilities[slot];
       if (!a.exists()) continue;
-      RosterMove m{slot, keyOf(slot), a.name, text(moves, a.id), c.looks[size_t(i)].icon[slot], glm::mix(d.color, glm::vec3(1), .5f)};
+      RosterMove m{slot, keyOf(d, slot), a.name, text(moves, a.id), c.looks[size_t(i)].icon[slot], glm::mix(d.color, glm::vec3(1), .5f)};
       if (const auto it = keys.find(name); it != keys.end() && it->is_array() && it->size() == 2 && (*it)[0].is_string() && (*it)[1].is_string()) m.name = (*it)[0].get<std::string>(), m.text = (*it)[1].get<std::string>();
       r.moves.push_back(std::move(m));
       const bool orders = std::any_of(d.things.begin(), d.things.end(), [](const ThingDef& t) { return t.orders.exists(); });

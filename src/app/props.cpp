@@ -96,6 +96,7 @@ void Props::update(float dt, const World& world, const Content& content, const s
       for (const glm::vec3& p : v.kit->edge) along.push_back(glm::vec3(m * glm::vec4(p, 1)));
       effects.edge(v.thing.owner, along, styleFor("", EffectKind::MeleeCone, content.defs[size_t(v.thing.def)].color), .25f, dt);
     }
+    if (v.look->flare != glm::vec3(0) && v.ending < 0) effects.flare(ground(v.pos, .16f), v.look->flare, saturate(v.age / .3f) * saturate((v.def->life - v.age) / 1.5f), dt);
     if (v.def->smoke > 0 && v.age > v.def->arm) {
       const float left = v.ending >= 0 ? 0.f : v.def->life - v.age;
       for (v.debt += dt * 34 * saturate((left - .9f) * 2); v.debt >= 1; v.debt -= 1) effects.smoke(v.pos, v.def->smoke * saturate(v.age / .8f));
@@ -154,6 +155,7 @@ bool Props::shown(const World& world, const ThingView& v, int viewer) {
   const Fighter& eye = world.fighters()[size_t(viewer)];
   if (world.def(eye.def).blind && v.thing.team != eye.team) return !v.def->walls.empty();     // feels its way along walls and nothing else
   if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.opens(eye, v.thing)) return true;
+  if (v.look->flare != glm::vec3(0)) return true;
   if (v.def->walls.empty()) return false;
   // A wall hides its own middle, so look at the side of it that is turned here.
   const glm::vec2 along = dirOf(v.thing.angle + kPi / 2), face = dirOf(v.thing.angle) * (glm::dot(dirOf(v.thing.angle), eye.pos - v.pos) < 0 ? -.35f : .35f);
@@ -173,7 +175,12 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     if (v.ending < 0) {
       // Whose it is, and how far it reaches.
       const bool works = v.age >= d.arm, trap = d.trigger > 0 && !d.own && !d.anyone;
-      const float reach = d.area > 0 ? d.area : trap ? d.trigger + .3f : 0.f;
+      const float reach = d.area > 0 ? d.area : trap ? d.trigger + .3f : d.own && d.trigger > 0 && k.flare != glm::vec3(0) ? d.trigger : 0.f;
+      if (d.piercing && works && v.thing.team == eye.team) {      // listens: a wave runs outwards, again and again
+        const float t = std::fmod((v.age - d.arm) / 1.6f, 1.f);
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.sight, .05f}, glm::vec4(team, .45f * there), 1});
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.sight * t, .10f + .10f * t}, glm::vec4(glm::mix(team, glm::vec3(.55f, .95f, .42f), .5f), .75f * there * (1 - t)), 1});
+      }
       if (reach > 0) {
         scene.decals.push_back({DecalShape::Ring, v.pos, 0, {reach, .05f}, glm::vec4(team, (works ? .8f : .4f) * there), 1});
         scene.decals.push_back({DecalShape::Disc, v.pos, 0, {reach, 0}, glm::vec4(team, .16f * there), saturate(v.age / std::max(.01f, d.arm))});

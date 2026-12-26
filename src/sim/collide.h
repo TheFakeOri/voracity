@@ -4,7 +4,7 @@
 #include <cmath>
 // Geometry for circles moving among rotated boxes, circles and the arena border. Internal to vor_sim.
 namespace vor {
-struct Sweep { bool hit = false; float t = 1; glm::vec2 normal{0}; int built = -1; };  // t is the fraction of the way from a to b; built: index of the built wall that was hit
+struct Sweep { bool hit = false; float t = 1; glm::vec2 normal{0}; int built = -1; bool border = false; };  // t is the fraction of the way from a to b; built: index of the built wall that was hit
 // What stands in the way: the arena, and walls that were built during the fight.
 struct Ground {
   const ArenaDef& arena;
@@ -23,6 +23,9 @@ inline glm::vec2 norm(glm::vec2 v, glm::vec2 fallback) {
 
 // First contact of a circle travelling a -> b. A circle already touching something only counts if it moves further in.
 Sweep sweepCircle(const Ground&, glm::vec2 a, glm::vec2 b, float radius, bool includeLow);
+// The same for something that is `from` metres above the ground at a and `to` metres at b: goes over what is lower. The border has no top.
+Sweep sweepOver(const Ground&, glm::vec2 a, glm::vec2 b, float radius, float from, float to);
+Sweep sweepBorder(const ArenaDef&, glm::vec2 a, glm::vec2 b, float radius);
 // How deep the circle is inside the wall (<= 0 when clear) and the way out.
 float penetration(const Wall&, glm::vec2 p, float radius, glm::vec2& normal);
 // Does the tall part of the wall cut the line a -> b? A wall that holds one of the ends doesn't.

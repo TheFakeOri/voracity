@@ -58,4 +58,6 @@ void main() {
   vLocal = aPos * r.rimScale.w;
   vInst = gl_InstanceIndex;
   gl_Position = F.vp[PC.pcU.x] * vec4(world, 1.0);
+  if (PC.pcU.x == 0u && IN_HAND(r)) gl_Position.z *= 0.04;       // the first bit of the depth is kept for these
+  if (PC.pcU.x == 0u && THROUGH(r)) gl_Position.z = gl_Position.z * 0.04 + gl_Position.w * 0.045;
 }

@@ -11,6 +11,7 @@ struct Command {
   int16_t aimX = 0, aimY = 0;                     // 1/512 m
   uint8_t hold = 0, more = 0;                     // one bit for each key
   uint8_t order = 0;                              // to the shop
+  int16_t rise = 0;                               // 1/8192, see Input::rise
   bool operator==(const Command&) const = default;
 };
 Command pack(const Input&);

@@ -28,6 +28,9 @@ struct Instance {
   float glow = 1;                              // multiplies the light the materials give off by themselves
   bool castShadow = true;
   bool still = false;                          // never moves or changes: its shadow is drawn once and kept
+  bool shadowOnly = false;                     // only its shadow is there
+  bool inHand = false;                         // held up to the camera: in front of everything, so that it never sinks into a wall
+  bool throughWalls = false;                   // only an outline in the colour of `rim`, which nothing covers but what is `inHand`
   bool seeThrough = false;                     // thins out where it stands between the camera and the vision's eye
   std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
   std::vector<NodeTurn> turns;                 // only together with layers

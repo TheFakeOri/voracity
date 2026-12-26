@@ -169,6 +169,13 @@ vec4 water(vec3 V, uint lightMask, uvec2 near) {
 }
 void main() {
   InstanceRec r = inst[vInst];
+  if (THROUGH(r)) {
+    float edge = 1.0 - abs(dot(normalize(vNormal), normalize(F.eyeTime.xyz - vWorld)));
+    float scan = 0.72 + 0.28 * sin(vWorld.y * 46.0 - F.eyeTime.w * 7.0);
+    float a = (0.10 + 0.75 * edge * edge) * scan * r.tint.a;
+    oColor = vec4(r.rimScale.rgb * a, a * 0.55);
+    return;
+  }
   vec4 base = texture(uBase, uvFor(0, vUv)) * M.baseColor * vColor * r.tint;
   float alpha = (M.flags.x == 2u || r.tint.a < 0.999) ? saturate(base.a) : 1.0;
   if (alpha < 0.002) discard;
@@ -235,7 +242,7 @@ void main() {
       lit += diffuse / PI * sun * (0.55 + 0.45 * saturate(abs(dot(Ng, L)))) * mix(vec3(1), vec3(1.25, 1.0, 0.55), saturate(-dot(Ng, L)));
     } else if (ndl > 0.0 && luma(F.sunColor.rgb) > 0.0) {
       float g = saturate(dot(Ng, L));
-      lit += brdf(N, V, L, diffuse, f0, a2, ndv, energy) * F.sunColor.rgb * sunShadow(vWorld, Ng, g) * canopyLight(vWorld) * smoothstep(0.0, 0.1, g);
+      lit += brdf(N, V, L, diffuse, f0, a2, ndv, energy) * F.sunColor.rgb * sunShadow(IN_HAND(r) ? vWorld + L * 0.9 : vWorld, Ng, g) * canopyLight(vWorld) * smoothstep(0.0, 0.1, g);   // past the body it belongs to
     }
     for (uint mask = r.misc.y; mask != 0u; mask &= mask - 1u) {
       Light P = F.lights[findLSB(mask)];
@@ -245,7 +252,7 @@ void main() {
       float w = 1.0 - (d2 * d2) / (rr * rr);
       lit += brdf(N, V, d * inversesqrt(max(d2, 1e-6)), diffuse, f0, a2, ndv, energy) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld, r.near.zw);
     }
-    float ssao = M.flags.x == 2u && alpha < 0.98 ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
+    float ssao = M.flags.x == 2u && alpha < 0.98 || IN_HAND(r) ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
     float ao = min(occ, ssao);
     float so = saturate(pow(ndv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao);
     // Bounced light keeps bright surfaces from going grey in the creases (Jimenez et al.).

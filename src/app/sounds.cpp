@@ -102,6 +102,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
 }
 
 void Sounds::menu(const char* what) { Play flat; flat.placed = false; if (what) audio_.cue("menu", what, flat); }
+void Sounds::struck(bool head) { Play flat; flat.placed = false; audio_.cue("marker", head ? "head" : "body", flat); }
 void Sounds::refused() { Play flat; flat.placed = false; audio_.cue("refused", {}, flat); }
 void Sounds::menuFrame(float dt) {
   Play flat; flat.placed = false;
@@ -114,7 +115,7 @@ void Sounds::step(const World& w, int fighter, glm::vec2 pos, bool heard) {
   audio_.cue("step", w.def(w.fighters()[size_t(fighter)].def).id, p);
 }
 
-void Sounds::begin(glm::vec2 ear) { audio_.ear(ear); rays_ = -1; }
+void Sounds::begin(glm::vec2 ear, glm::vec2 right) { audio_.ear(ear, right); rays_ = -1; }
 void Sounds::pulling(const World& w, const Thing& t) {
   Play p; p.pos = t.pos;
   audio_.hold(PullKey | uint32_t(t.id), "pull", w.kind(t).id, p);

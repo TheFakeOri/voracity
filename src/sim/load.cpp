@@ -40,7 +40,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "angle", "splash", "heal", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
                     "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
-                    "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn"});
+                    "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "loads", "bore", "boreLeft"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
@@ -138,6 +138,11 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   if (e.wielded) n.at("what").string();
   n.get("heavy", e.heavy);
   n.get("turn", e.turn, 0, 3600, kDeg);
+  n.get("head", e.head, 1, 10);
+  if (e.head > 0 && e.kind != EffectKind::Projectile) n.at("head").fail("only works for a projectile");
+  if (n.has("loads")) e.loads = int(n.at("loads").number(0, 2));
+  n.get("bore", e.bore, 0, 60);
+  n.get("boreLeft", e.boreLeft, 0, 1);
   if (e.echo > 0 && !e.hitOnPass) n.at("echo").fail("needs hitOnPass");
   const auto need = [&](const char* key, float v) { if (!(v > 0)) n.at(key).fail("must be above zero for this kind of effect"); };
   switch (e.kind) {
@@ -159,7 +164,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -227,6 +232,16 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
     if (h.has("peak")) read(h.at("peak"), a.charge.peak);
     if (a.onRelease || a.charges > 1) n.at("charge").fail("can't be combined with onRelease or charges");
   }
+  if (n.has("sights")) {
+    const Node h = n.at("sights").object();
+    h.known({"zoom", "time", "steady", "move", "scope"});
+    if (!c.eyes.exists()) n.at("sights").fail("needs a character with \"eyes\"");
+    a.sights.zoom = h.at("zoom").number(1.05f, 12);
+    h.get("time", a.sights.time, .02f, 2);
+    h.get("steady", a.sights.steady, 0, 1);
+    h.get("move", a.sights.move, .1f, 1);
+    h.get("scope", a.sights.scope);
+  }
   if (!c.rage.exists() && (a.needsRage || !a.raged.empty())) n.at(a.needsRage ? "needsRage" : "raged").fail("needs a character with \"rage\"");
   return a;
 }
@@ -255,7 +270,7 @@ Wall readWall(const Node& w) {
 
 ThingDef readThing(const Node& n, const std::string& id) {
   n.object().known({"name", "radius", "health", "arm", "life", "trigger", "own", "anyone", "fuse", "uses", "rearm", "effects", "group", "limit", "walls", "grid", "half", "area",
-                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "wielded"});
+                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "wielded"});
   ThingDef t;
   t.id = t.name = t.group = id;
   n.get("name", t.name);
@@ -282,6 +297,7 @@ ThingDef readThing(const Node& n, const std::string& id) {
   n.get("hides", t.hides);
   n.get("smoke", t.smoke, 0, 50);
   n.get("sight", t.sight, 0, 200);
+  n.get("piercing", t.piercing);
   n.get("mirror", t.mirror, 0, 60);
   n.get("follows", t.follows);
   n.get("pull", t.pull, 0, 30);
@@ -362,7 +378,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -394,6 +410,9 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   n.get("hidden", c.hidden);
   n.get("blind", c.blind);
+  n.get("eyes", c.eyes.height, .3f, 3);
+  c.tall = std::max(1.8f, c.radius * 3.f);         // the big ones among the creatures
+  n.get("tall", c.tall, .2f, 20);
   byType(n, "bonus", c.bonus, -.9f, 10);
   byType(n, "resist", c.resist, -10, .9f);
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) c.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
