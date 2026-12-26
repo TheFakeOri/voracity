@@ -911,6 +911,14 @@ TEST(finds, chests_hold_weapons_that_hit_harder_the_rarer_they_are) {
     CHECK(r.me().bag[Attack][1] == 0 && r.me().pick[Attack] == 0 && r.w.things().size() == 4);
   }
 }
+TEST(finds, a_large_arena_has_chests_close_by_and_far_off) {
+  ArenaDef a = flat();
+  a.half = {66, 46};
+  Rig r(a, {scavenger(Epic), brawler()}, 1, {-41, 0}, Brain::Dummy, {41, 0});
+  const auto within = [&](float far) { int n = 0; for (const Thing& t : r.w.things()) n += r.w.opens(r.me(), t) && glm::distance(t.pos, r.me().pos) < far; return n; };
+  CHECK(within(36) >= 4);
+  CHECK(within(999) > within(42) && within(999) <= 12);
+}
 TEST(finds, items_are_used_up) {
   Rig r(flat(), {scavenger(Common, true), brawler()}, 1, {-6, 0}, Brain::Dummy, {6, 0});
   const vec2 at = r.w.things()[0].pos;
@@ -2757,6 +2765,42 @@ TEST(round, a_match_opens_and_pauses_between_rounds) {
   quick.opening(30);
   quick.skipOpening();
   CHECK(quick.phaseTime() == 0);
+}
+TEST(round, the_bell_of_a_large_arena_shows_everybody) {
+  const CharacterDef c = brawler();
+  ArenaDef a = flat();
+  a.half = {60, 40}, a.knell = 4, a.limit = 11;
+  World w(a, {c});
+  w.addFighter(0, 0, Brain::Human, {-50, 0});
+  w.addFighter(0, 1, Brain::Human, {50, 0});
+  w.seat();
+  w.playTo(3, a.limit);
+  const Input none[2];
+  while (w.phase() != Phase::Fighting) w.step(none, 2);
+  int strokes = 0;
+  float first = 0;
+  while (w.phase() == Phase::Fighting && w.phaseTime() < 10) {
+    w.step(none, 2);
+    if (count(w, EventKind::Knell) && ++strokes == 1) { first = w.phaseTime(); CHECK(w.fighters()[0].shown > 2.9f && w.fighters()[1].shown > 2.9f); }
+    if (!strokes) CHECK(w.fighters()[1].shown <= 0);
+    if (strokes == 1 && w.phaseTime() > first + World::kKnell + .1f) CHECK(w.fighters()[1].shown <= 0);
+  }
+  CHECK(strokes == 2);
+  NEAR(first, 4, .05f);
+}
+TEST(move, who_is_left_alone_on_a_large_arena_runs_faster) {
+  const CharacterDef c = brawler();
+  const auto far = [&](float stride, float foe) {          // how far somebody gets in five seconds
+    ArenaDef a = flat();
+    a.half = {90, 40}, a.stride = stride;
+    Rig r(a, c, {-80, 0}, Brain::Dummy, {foe, 0});
+    r.in.move = {1, 0};
+    r.step(300);
+    return r.me().pos.x + 80;
+  };
+  const float plain = far(0, 80);
+  CHECK(far(.35f, 80) > plain * 1.08f && far(.35f, 80) < plain * 1.35f);
+  NEAR(far(.35f, -80 + plain + 3), plain, plain * .06f);   // with an opponent in view close by there is no time for that
 }
 TEST(round, the_hunger_ends_what_takes_too_long) {
   const CharacterDef c = brawler();

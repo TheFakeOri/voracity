@@ -65,7 +65,13 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+
+### Finding each other
+
+The map is large. The small map in the lower left corner shows you, your team, the places where creatures live and, for Tack, the chests. An opponent is on it while you see them, and for a few seconds after. A portrait at the edge of the screen points to an opponent in view who is further away than the screen reaches.
+
+Every 25 seconds of a round the bell in the middle tolls, and for three seconds everybody sees where all the others are. Whoever has not fought for a moment and has no opponent close by runs up to a third faster.
 
 ### Tollcrabs
 
@@ -519,18 +525,21 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
 
 The fights take place in Knellwater, an abbey that sank into its lake. Its bell lies cracked where the tower dropped it, in the middle of the map.
 Around it are a chapel without a roof (north-west), a cloister with a pool (north-east), a boat quay (south-west) and a graveyard (south-east).
+A moat with bridges closes the abbey in. Outside it are a village (west), a foundry (east), a wood with standing stones (north), a market (south), the tombs of the abbots (north-west), a light tower (south-east), a fallen stone giant (north-east) and a boatyard (south-west). All of it measures 132 by 92 metres.
 Every wall has a twin on the other side of the bell, so both players start with the same map. Canals stop fighters but not shots.
 
-Scripts make the whole map from nothing: textures, models, ground, sky and layout. The plan is in `tools/knellwater/build.py`. To change it:
+Scripts make the whole map from nothing: textures, models, ground, sky and layout. The plan of the abbey is in `tools/knellwater/build.py`, that of everything outside the moat in `outskirts.py`. `kit.py` and `town.py` make the single pieces, `ground.py` the ground. To change it:
 
     pip install numpy scipy pillow shapely trimesh embreex
     python tools/knellwater/textures.py assets/models/tex      # about a minute, only after a change to the textures
     python tools/knellwater/sky.py assets/env/knellwater.hdr   # only after a change to the sky
-    python tools/knellwater/build.py .                         # half a minute
+    python tools/knellwater/build.py .                         # a minute
 
 `map_view`, built next to the game, takes pictures of chosen places without playing.
 
-`assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`. The game falls back to it if Knellwater is missing.
+`assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`.
+
+Large arenas may also have `knell` (every so many seconds a bell shows everybody where the others are), `stride` (how much faster somebody runs who is alone, 0.35 = 35%), `limit` (seconds until the hunger comes) and `look.chart` (the picture for the map in the corner). A prop with `reach` is left out of the picture further than that many metres from the camera; small things on the ground have it. `ruins.json` has none of these. The game falls back to it if Knellwater is missing.
 
 `camps` in the arena's file says where groups of creatures live: `{"at": [0, -8.9], "who": ["tollcrab", "great_tollcrab"]}`. Up to eight fit in a group, and a match has room for 64 fighters and creatures in all. For Knellwater the list is in `tools/knellwater/build.py`. A creature for a camp is a file in `assets/characters` like any other, with `"creature": {"life": 3600, "enter": 1.1, "kind": "wild", "gold": 50}`. `tools/make_tollcrabs.py` makes the models of the tollcrabs with Blender's Python module (`pip install bpy`).
 
@@ -553,7 +562,7 @@ Nobody has decided these yet. Each one is a guess.
 | Match format | First to 3 rounds, a round ends when one side is left, no lanes or shrinking zone. Against the bot it is one against one. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
-| Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
+| Round clock | After `limit` seconds (in the file of the arena, 120 for Knellwater, 90 if it says nothing) both fighters lose health until one falls. The numbers are in `Ops::hunger`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
 | Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |

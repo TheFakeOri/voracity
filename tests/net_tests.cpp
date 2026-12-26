@@ -408,7 +408,7 @@ TEST(rollback, up_to_six_see_the_same_fight) {
   for (int people = 2; people <= 6; ++people) {
     const Net n = nets[people % 3];
     const bool leaving = people > 2, teams = people % 2 == 0;
-    const Crowd o = crowd(people, 6 - people > 1 ? 1 : 0, teams, uint32_t(people * 5), n, 1500, leaving, people % 2 ? Market::Closed : Market::Draft);
+    const Crowd o = crowd(people, 6 - people > 1 ? 1 : 0, teams, uint32_t(people * 5), n, 2400, leaving, people % 2 ? Market::Closed : Market::Draft);
     std::printf("  %d players%s, delay %d-%d steps, %d%% lost: %.0f%% of steps corrected, %.2f%% waited, %d deaths and wins, %d bots at the end\n", people, teams ? " in teams" : "", n.delay, n.delay + n.jitter, n.loss,
                 100. * o.replays / o.steps, 100. * o.stalls / o.steps, o.deaths, o.bots);
     CHECK(o.bots == (6 - people > 1 ? 1 : 0) + leaving);

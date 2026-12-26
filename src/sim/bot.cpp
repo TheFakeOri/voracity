@@ -158,6 +158,14 @@ glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const
     if (k >= 4 && (!free(i / gw * gw + x) || !free(y * gw + i % gw))) return -1;  // no cut corners
     return y * gw + x;
   };
+  // Whoever is shut in, by things that were built around them for example, would have the whole arena searched in vain: a look around from there first.
+  constexpr size_t kPocket = 96;
+  int pocket[kPocket + 8] = {start};
+  size_t known = 1;
+  for (size_t at = 0; at < known && known < kPocket; ++at)
+    for (int k = 0; k < 4; ++k)
+      if (const int n = next(pocket[at], k); n >= 0 && std::find(pocket, pocket + known, n) == pocket + known) pocket[known++] = n;
+  if (known < kPocket && std::find(pocket, pocket + known, goal) == pocket + known) return to;
   // From the goal, so that every cell on the way knows the next one. The ones towards the start come first.
   const int sx = start % gw, sy = start / gw;
   const auto ahead = [&](int i) { const int x = std::abs(i % gw - sx), y = std::abs(i / gw - sy); return 10 * std::max(x, y) + 4 * std::min(x, y); };

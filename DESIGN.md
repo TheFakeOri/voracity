@@ -93,6 +93,8 @@ An arena's optional `look` block sets sun, sky, fog and water (`LookDef` in `sim
 - **Shared textures.** Models may point to pictures outside their file (`../tex/stone_base.jpg`). Each is loaded once.
 - **Water.** A material named `water` is drawn with waves, depth and reflection. One named `glass` colours the sunlight that falls through it.
 - **Air.** `air.frag` walks through the air at half resolution and gathers sunlight between shadows, mist and the glow of lamps.
+- **Reach.** A prop with `"reach": 42` is not drawn further than that many metres from the camera. Knellwater gives it to grass, leaves and small stones.
+- **Chart.** `look.chart` is the picture for the small map (`Hud::chart`); `chart()` in `tools/knellwater/build.py` draws it from the same plan as the walls.
 - **Props** may have `"shadow": false`, and `"thin": true` turns them see-through when a fighter is behind them.
 - **Fires.** A light with `flicker` and a radius of 6 m or more is a brazier with flames and sound. Smaller ones are candles.
 
@@ -236,6 +238,16 @@ While he listens, an echo sweeps over the outlines. `Game::inView` is false ever
 - **Bots** buy what suits a fighter with a taste of its own each match (`furnish`), and press keys in `press`.
 
 Bot fights with one item against none, over all pairs of fighters, gave the balance: about 53% for no item, then on average about 59, 66, 70 and 91% for the four tiers.
+
+## Large arenas
+
+Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that cheap and playable:
+
+- **Walls.** `WallMap` (`sim.h`, `collide.cpp`) sorts the walls of an arena into squares of 4 m once. Every question about walls goes through `nearby()`, which looks only at the squares it crosses and gives the same answers in the same order as looking at all of them. The test `the_map_of_walls_changes_nothing` compares the two. Things that were built are few and still looked at one by one.
+- **Bots.** The grid for `A*` has 128 squares along the longer side at most. A bot that loses sight of its opponent searches around the place where it saw them last.
+- **Finding each other.** `ArenaDef::knell`: `Ops::knell` sets everybody's `Fighter::shown` and tells bots where their target is; the event `Knell` rings the bell. `ArenaDef::stride`: `Ops::strides` makes whoever is alone run faster, after 2.5 s without a blow and with no opponent in view within 15 m. `Hud::trails` points to opponents beyond the edge of the screen; what the fog hides is on neither map nor marks.
+- **Chests.** `Ops::stock` keeps the usual number within reach of whoever looks for them, and adds some far off at the start of a round, more on a larger arena.
+- **Time.** `ArenaDef::limit` replaces the usual 90 s.
 
 ## Wild creatures
 
