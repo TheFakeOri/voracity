@@ -191,7 +191,8 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   business of the simulation; `Game::watched` and `Game::through_` have it.
 - **Going somewhere without the way** (`warp.cpp`). Everything goes through `Ops::bring`, which finds a free spot and tells the camera and the effects with `Moved`. `gather` on a projectile brings everybody around the place
   where it ends there, `trade` changes the places of the shooter and whoever is hit, and a thing with `portal` leads to its newest twin (`World::mate`). `Fighter::through` and `Projectile::through` name the portal somebody
-  has just come out of: it lets them go before it works again. A shot keeps its speed and its hits, and `warped` makes it stronger once. `through` in an effect makes a shot fly over everything to the end of its range.
+  has just come out of: they have to be out of both before one works again. What counts is the oval as it is seen from above (`middle` and `depth` in `warp.cpp`, `half` in the JSON, which also draws it), so change
+  both together. `Ops::exit` puts people down clear of the other end. A shot keeps its speed and its hits, and `warped` makes it stronger once. `through` in an effect makes a shot fly over everything to the end of its range.
 - **Looking through a portal** (`Game::views`, `FrameScene`, `shaders/energy.*`). Each open portal on the screen gets a picture of its own, drawn from where the camera would be at the other end, before the main picture.
   It is an ordinary scene with the same fog of war, so a portal never shows more than its owner may see. Clouds, the orb and the rims are drawn by the energy shader.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens

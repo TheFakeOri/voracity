@@ -10,7 +10,7 @@ constexpr size_t kMaxProps = 24;
 glm::vec3 doorColor(int tone) { return tone ? glm::vec3(.02f, .78f, .95f) : glm::vec3(.60f, .13f, 1.f); }
 glm::vec3 doorCore(int tone) { return tone ? glm::vec3(.62f, 1.f, 1.f) : glm::vec3(1.f, .62f, 1.f); }
 FxStyle doorStyle(int tone) { FxStyle s; s.color = doorColor(tone), s.core = doorCore(tone); return s; }
-glm::vec2 doorHalf(const ThingDef& d, float size) { return glm::vec2(d.half.x, 1.32f) * size; }
+glm::vec2 doorHalf(const ThingDef& d, float size) { return d.half * size; }
 glm::vec3 arc(glm::vec3 a, glm::vec3 b, float t) { return glm::mix(a, b, t) + glm::vec3(0, 4 * t * (1 - t) * (.5f + .16f * glm::distance(a, b)), 0); }
 }
 

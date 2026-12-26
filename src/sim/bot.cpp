@@ -324,7 +324,7 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
           int standing = 0;
           for (const Thing& t : w.things_) if (!t.gone && t.owner == self.id && t.def == self.def && t.kind == p.thing && t.age < 4) first = &t, ++standing;
           if (standing >= 2 || (standing == 0 && self.stock[s] < 2)) break;
-          worth = 1.3f, aim = self.pos + dir * (first ? dist - 2.4f : 1.9f);
+          worth = 1.3f, aim = self.pos + dir * (first ? dist - 2.4f : 1.9f) + glm::vec2(0, me.things[size_t(p.thing)].half.y - .5f);      // what counts lies behind its foot
           break;
         }
         case Purpose::Switch: if (m.visible && sight && !self.swapped && dist > 4 && dist < 11) worth = health < .45f || dist > 8 ? .75f : .5f; break;

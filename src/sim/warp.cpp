@@ -6,12 +6,16 @@ namespace vor {
 namespace {
 constexpr float kEps = 1e-4f, kPi = 3.14159265f;
 uint64_t bit(int id) { return uint64_t(1) << unsigned(id); }
-// How deep a place is in a portal, as a share of its size: below 1 is inside. It is an upright oval, so its foot is a line with round ends.
+// Where a portal is. It stands upright and leans back, so from above it covers the ground behind its foot, as deep as it is high. Somebody is in it when
+// their chest is, and that is seen a little farther up than their feet.
+constexpr float kChest = .5f;
+glm::vec2 middle(const Thing& t, const ThingDef& k) { return t.pos - dirOf(t.angle) * (k.half.y * t.extent.size - kChest); }
+// How far a place is from there, as a share of its size: below 1 is inside.
 float depth(const Thing& t, const ThingDef& k, glm::vec2 p, float more = 0) {
-  const glm::vec2 d = p - t.pos, z = dirOf(t.angle), x{z.y, -z.x};
-  const float side = std::max(0.f, std::abs(glm::dot(d, x)) - std::max(0.f, k.half.x - k.half.y)), front = glm::dot(d, z);
-  return std::sqrt(side * side + front * front) / (k.half.y + more);
+  const glm::vec2 d = p - middle(t, k), z = dirOf(t.angle), size = k.half * t.extent.size + more;
+  return glm::length(glm::vec2(glm::dot(d, {z.y, -z.x}), glm::dot(d, z)) / size);
 }
+constexpr float kBody = .32f, kClear = .12f;     // a shoulder in the rim is enough, and it has to be this far out of one before any works again
 }  // namespace
 
 const Thing* World::mate(const Thing& t) const {
@@ -33,57 +37,82 @@ void World::Ops::bring(Fighter& f, glm::vec2 to, int by, int slot, const std::st
   e.other = by, e.pos = from, e.amount = glm::distance(from, f.pos), e.fx = fx;
 }
 
-// Whoever steps into a portal comes out of the other one with the same speed and on the same side of it, and has to leave that one before it works again.
+// Whether somebody who came out of the portal `through` is still in it, or in the one they went into. As long as they are, no portal takes them.
+bool World::Ops::leaving(int through, glm::vec2 pos, float more) const {
+  if (!through) return false;
+  for (const Thing& t : w.things_) {
+    if (t.id != through || t.gone) continue;
+    const Thing* other = w.mate(t);
+    return depth(t, w.kind(t), pos, more) < 1 || (other && depth(*other, w.kind(*other), pos, more) < 1);
+  }
+  return false;
+}
+
+// Whoever touches a portal comes out of the other one on the far side, the way they were going, and clear of it.
+// With a wall in that way they turn to another side of it.
+glm::vec2 World::Ops::exit(const Fighter& f, const Thing& in, const Thing& out) const {
+  const ThingDef &a = w.kind(in), &b = w.kind(out);
+  const Memory& m = w.memory_[size_t(f.id)];
+  const glm::vec2 at = f.pos - middle(in, a), way = norm(f.dashing ? m.dashVel : f.vel + f.knock, norm(-at, {0, 1})), side{way.y, -way.x};
+  const float width = w.def(f.def).width();
+  for (const glm::vec2 dir : {way, side, -side, -way}) {
+    glm::vec2 to = middle(out, b) + at * out.extent.size / in.extent.size;
+    for (int i = 0; i < 80 && depth(out, b, to, kBody + kClear) < 1.02f; ++i) to += dir * .1f;
+    if (glm::clamp(to, -w.arena().half, w.arena().half) == to && !overlaps(w.ground(), to, width, true) && !w.blocked(out.pos, to, .05f)) return to;
+  }
+  return out.pos;
+}
+
 void World::Ops::portals() {
   for (Fighter& f : w.fighters_) {
     if (f.act == Act::Dead || f.aloft() || f.up() || f.perch != 0 || f.entering > 0 || w.def(f.def).summon.flies) continue;
-    bool still = false;
-    for (size_t i = 0; i < w.things_.size(); ++i) {
-      const Thing& t = w.things_[i];
+    if (leaving(f.through, f.pos, kBody + kClear)) continue;
+    f.through = 0;
+    for (const Thing& t : w.things_) {
       if (!w.kind(t).portal || t.gone) continue;
-      if (t.id == f.through) { still = depth(t, w.kind(t), f.pos, .12f) < 1; continue; }
       const Thing* other = w.mate(t);
-      if (!other || depth(t, w.kind(t), f.pos) >= 1) continue;
+      if (!other || depth(t, w.kind(t), f.pos, kBody) >= 1 || w.blocked(f.pos, t.pos, .05f)) continue;      // not through the wall it stands at
       const int id = other->id;
-      bring(f, f.pos + other->pos - t.pos, t.owner, t.slot, w.kind(t).id, true);
-      f.through = id, still = true;
+      bring(f, exit(f, t, *other), t.owner, t.slot, w.kind(t).id, true);
+      f.through = id;
       break;
     }
-    if (!still) f.through = 0;
   }
 }
 
 // How far a shot may go in this step until it is in a portal.
 float World::Ops::portalAhead(const Projectile& p, float distance) const {
-  if (p.home || p.effect.wielded) return distance;
+  if (p.home || p.effect.wielded || leaving(p.through, p.pos, p.radius * .5f + kClear)) return distance;
   const glm::vec2 dir = norm(p.vel, {0, 1});
   constexpr float kFine = .15f;
   for (const Thing& t : w.things_) {
-    if (!w.kind(t).portal || t.gone || t.id == p.through || glm::distance(t.pos, p.pos) > distance + 3 || !w.mate(t)) continue;
+    if (!w.kind(t).portal || t.gone || glm::distance(t.pos, p.pos) > distance + 3 * std::max(1.f, t.extent.size) || !w.mate(t)) continue;
     for (float at = 0; at < distance + kFine; at += kFine)
       if (depth(t, w.kind(t), p.pos + dir * std::min(at, distance), p.radius * .5f) < 1) { distance = std::min(at, distance); break; }
   }
   return distance;
 }
+// A shot goes on at the same place of the other one, with everything it has left.
 void World::Ops::passPortal(Projectile& p) {
-  if (p.home || p.effect.wielded) return;
-  bool still = false;
+  if (p.home || p.effect.wielded || leaving(p.through, p.pos, p.radius * .5f + kClear)) return;
+  p.through = 0;
   for (const Thing& t : w.things_) {
     const ThingDef& k = w.kind(t);
     if (!k.portal || t.gone) continue;
-    if (t.id == p.through) { still = depth(t, k, p.pos, p.radius * .5f + .12f) < 1; continue; }
     const Thing* other = depth(t, k, p.pos, p.radius * .5f + .01f) < 1 ? w.mate(t) : nullptr;
     if (!other) continue;
     Event e;
     e.kind = EventKind::Passed, e.fighter = p.owner, e.other = t.id, e.slot = p.slot, e.pos = p.pos, e.dir = norm(p.vel, {0, 1}), e.amount = float(p.id), e.fx = p.effect.fx, e.def = p.def;
     w.events_.push_back(std::move(e));
-    p.pos = glm::clamp(p.pos + other->pos - t.pos, -w.arena().half, w.arena().half);
-    if (p.bore != 2 && overlaps(w.ground(), p.pos, p.radius, false)) p.pos = freeSpot(w.ground(), p.pos, p.radius);      // a large one can need more room than the portal did
+    p.pos = glm::clamp(middle(*other, w.kind(*other)) + (p.pos - middle(t, k)) * other->extent.size / t.extent.size, -w.arena().half, w.arena().half);
+    if (p.bore != 2 && !p.effect.through) {
+      if (w.blocked(other->pos, p.pos, .05f)) p.pos = other->pos;           // never out of the wall behind it
+      if (overlaps(w.ground(), p.pos, p.radius, false)) p.pos = freeSpot(w.ground(), p.pos, p.radius);      // a large one can need more room than the portal did
+    }
     if (!p.warped) p.effect.damage *= 1 + p.effect.warped;
-    p.warped = true, p.through = other->id, still = true;
+    p.warped = true, p.through = other->id;
     break;
   }
-  if (!still) p.through = 0;
 }
 
 // Small things that lie or stand around by themselves. Walls stay where they were built, and portals and what follows somebody have a place of their own.

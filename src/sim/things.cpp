@@ -71,6 +71,9 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
     for (AbilityDef& a : c.abilities) ability(a);
     effects(c.summon.falls);
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) ability(a);
+    for (int i = 0; i < c.choices(Slot::Attack); ++i)
+      for (const std::vector<Effect>* list : {&c.ability(Slot::Attack, i).effects, &c.ability(Slot::Attack, i).raged, &c.ability(Slot::Attack, i).last, &c.ability(Slot::Attack, i).charge.peak})
+        for (const Effect& e : *list) if (e.index >= 0 && (e.kind == EffectKind::Projectile || e.kind == EffectKind::Place || e.kind == EffectKind::Lob)) c.things[size_t(e.index)].type = e.type;
     if (c.grow.exists() && (c.grow.kind = thing(c.grow.thing)) < 0) miss(c.grow.thing, "thing");
     for (ThingDef& t : c.things) {
       effects(t.effects), effects(t.orders.pass), effects(t.roll);
@@ -645,7 +648,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
         f.mud = std::max(f.mud, k.slow);
         if (tick && k.damage > 0) {
           Effect e;
-          e.damage = k.damage * kTick, e.fx = k.id, e.type = t.slot == Slot::Attack ? DamageType::Physical : DamageType::Magical;      // a weapon left it there
+          e.damage = k.damage * kTick, e.fx = k.id, e.type = k.type;
           hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, {0, 1}), std::move(e), false, false, true});
         }
       }

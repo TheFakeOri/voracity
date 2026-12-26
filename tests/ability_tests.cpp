@@ -164,16 +164,16 @@ void the_cuts_are_counted() {
   const float done = t.use(Skill3, 1, typed, DamageType::Magical);
   CHECK(std::abs(done - 3 * info.lines[0].amount) < .02f);
 }
-// Phase's cloud hurts as long and as much as it says, and belongs to the weapon. The pistol is told with the key that draws it.
+// Phase's cloud hurts as long and as much as it says, and is magical like the shot that left it. The pistol is told with the key that draws it.
 void the_clouds_are_told() {
   for (const bool items : {false, true}) {
     Trial t("phase", 9);                          // where the canister ends
     if (items) t.give("whetstone"), t.give("chipped_focus");
     const AbilityInfo info = t.info(Attack);
-    CHECK(info.lines.size() == 2 && info.lines[1].perSecond && info.lines[1].type == DamageType::Physical);
+    CHECK(info.lines.size() == 2 && info.lines[1].perSecond && info.lines[0].type == DamageType::Magical && info.lines[1].type == DamageType::Magical);
     if (info.lines.size() != 2) return;
     bool typed = true;
-    const float life = t.defs[size_t(t.me().def)].things[size_t(t.defs[size_t(t.me().def)].abilities[Attack].effects[0].index)].life, done = t.use(Attack, 8, typed, DamageType::Physical);
+    const float life = t.defs[size_t(t.me().def)].things[size_t(t.defs[size_t(t.me().def)].abilities[Attack].effects[0].index)].life, done = t.use(Attack, life + 3, typed, DamageType::Magical);
     const float told = info.lines[0].amount + info.lines[1].amount * life;
     if (std::abs(told - done) > told * .08f || !typed) ++failures, std::printf("  phase, cloud%s: tells %g, does %g%s\n", items ? " with items" : "", double(told), double(done), typed ? "" : ", of another type");
   }
