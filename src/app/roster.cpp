@@ -41,6 +41,8 @@ Roster loadRoster(Content& c) {
       RosterMove m{slot, keyOf(slot), a.name, text(moves, a.id), c.looks[size_t(i)].icon[slot], glm::mix(d.color, glm::vec3(1), .5f)};
       if (const auto it = keys.find(name); it != keys.end() && it->is_array() && it->size() == 2 && (*it)[0].is_string() && (*it)[1].is_string()) m.name = (*it)[0].get<std::string>(), m.text = (*it)[1].get<std::string>();
       r.moves.push_back(std::move(m));
+      const bool orders = std::any_of(d.things.begin(), d.things.end(), [](const ThingDef& t) { return t.orders.exists(); });
+      if (slot == Skill && orders) r.moves.push_back({Skill, "RMB", "Order", text(moves, "grow"), c.looks[size_t(i)].icon[Skill], glm::vec3(1)});      // for the pieces that stand
       if (slot == Attack && d.grow.exists()) r.moves.push_back({Attack, "RMB", "Grow", text(moves, "grow"), c.looks[size_t(i)].iconOf(Dash, d.choices(Dash) - 1), glm::vec3(1)});      // done to a shot in flight
     }
     out.list.push_back(std::move(r));

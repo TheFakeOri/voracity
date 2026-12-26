@@ -12,7 +12,7 @@ class Reader {
 public:
   Reader(Renderer& r, ModelId body, const CharacterDef& def, Kit& kit) : r_(r), body_(body), def_(def), kit_(kit) {}
   void read(const Node& n) {
-    n.known({"folder", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "cards"});
+    n.known({"folder", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards"});
     n.get("folder", folder_);
     n.get("strafe", kit_.strafe);
     kit_.upperNode = node(n, "upper");
@@ -29,7 +29,7 @@ public:
       if (ClipRef c = clip(n, key)) { m->clips = {c}; m->length = c.duration; }
     kit_.hit.upper = true;
     jsonio::each(n, "weapons", [&](const Node& w) { readWeapon(w); });
-    for (auto [key, m] : {std::pair{"swap", &kit_.swap}, std::pair{"enter", &kit_.enter}, std::pair{"arrive", &kit_.arrive}, std::pair{"win", &kit_.win}, std::pair{"jump", &kit_.jump}, std::pair{"draw", &kit_.draw}, std::pair{"draft", &kit_.draft}})
+    for (auto [key, m] : {std::pair{"swap", &kit_.swap}, std::pair{"enter", &kit_.enter}, std::pair{"arrive", &kit_.arrive}, std::pair{"win", &kit_.win}, std::pair{"jump", &kit_.jump}, std::pair{"draw", &kit_.draw}, std::pair{"draft", &kit_.draft}, std::pair{"order", &kit_.order}})
       if (n.has(key)) *m = move(n.at(key));
     jsonio::each(n, "carried", [&](const Node& h) { readHeld(h, kit_.carried); });
     if (n.has("cards")) {                       // the model of each card is named after its ability
@@ -113,13 +113,13 @@ private:
     });
   }
   void readThing(const Node& n, ThingLook& t) {
-    n.object().known({"model", "under", "scale", "yaw", "lift", "spin", "tall", "rise", "glow", "fade", "arm", "idle", "trigger", "expire", "destroyed", "rate", "drop", "icon", "storey", "hidden"});
+    n.object().known({"model", "under", "scale", "yaw", "lift", "spin", "tall", "rise", "glow", "fade", "arm", "idle", "strike", "trigger", "expire", "destroyed", "rate", "drop", "icon", "storey", "hidden"});
     t.model = model(n, "model"); t.under = model(n, "under");
     n.get("scale", t.scale, .001f, 100); n.get("yaw", t.yaw, -360, 360, kDeg); n.get("lift", t.lift, -5, 20); n.get("spin", t.spin, -20, 20); n.get("tall", t.tall, .01f, 10); n.get("rise", t.rise, 0, 5); n.get("storey", t.storey, 0, 5);
     jsonio::each(n, "hidden", [&](const Node& h) { if (const int i = r_.node(t.model, h.string()); i >= 0) t.hidden.push_back(i); });
     n.get("fade", t.fade);
     if (n.has("glow")) t.glow = n.at("glow").vec3(0, 100);
-    t.arm = clip(n, "arm", t.model); t.idle = clip(n, "idle", t.model); t.expire = clip(n, "expire", t.model); t.destroyed = clip(n, "destroyed", t.model);
+    t.arm = clip(n, "arm", t.model); t.idle = clip(n, "idle", t.model); t.strike = clip(n, "strike", t.model); t.expire = clip(n, "expire", t.model); t.destroyed = clip(n, "destroyed", t.model);
     jsonio::each(n, "trigger", [&](const Node& c) { if (ClipRef r = clipOf(t.model, c.string())) t.trigger.push_back(r); });
     n.get("rate", t.rate, .05f, 20); n.get("drop", t.drop, 0, 50);
     for (ClipRef& c : t.trigger) c.duration /= t.rate;
@@ -157,7 +157,7 @@ private:
     if (t.model >= 0 && t.node >= 0) to.push_back(t);
   }
   Move move(const Node& n) {
-    n.object().known({"clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "show", "showFrom", "shot", "shotScale", "shotSpin", "glow", "glowAt", "drop", "hop", "hopFrom", "hopTo"});
+    n.object().known({"clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "show", "showFrom", "shot", "lastShot", "shotScale", "shotSpin", "glow", "glowAt", "drop", "hop", "hopFrom", "hopTo"});
     Move m;
     if (ClipRef c = clip(n, "clip")) m.clips.push_back(c);
     jsonio::each(n, "clips", [&](const Node& c) { if (ClipRef r = clipOf(body_, c.string())) m.clips.push_back(r); });
@@ -174,7 +174,7 @@ private:
     });
     jsonio::each(n, "show", [&](const Node& s) { if (int i = r_.node(body_, s.string()); i >= 0) m.shown.push_back(i); });
     n.get("showFrom", m.shownFrom, 0, 60);
-    m.shot = model(n, "shot");
+    m.shot = model(n, "shot"); m.lastShot = model(n, "lastShot");
     n.get("shotScale", m.shotScale, .01f, 100); n.get("shotSpin", m.shotSpin, -100, 100);
     if (n.has("glow")) m.glow = n.at("glow").vec3(0, 100);
     n.get("glowAt", m.glowAt, 0, 60);

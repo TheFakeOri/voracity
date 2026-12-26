@@ -28,6 +28,7 @@ struct ThingLook {
   glm::vec3 glow{0};                   // light it gives off
   bool fade = false;                   // appears softly, for want of a clip that shows it
   ClipRef arm, idle, expire, destroyed;
+  ClipRef strike;                      // a piece that lands or sets off its squares; for that long instead of idle
   std::vector<ClipRef> trigger;        // one after the other when it goes off; without arm and idle it waits in the first pose. Durations are already divided by `rate`
   float rate = 1;                      // how fast these clips play
   float drop = 0;                      // comes down from this high while it arms
@@ -47,7 +48,7 @@ struct Move {
   bool bare = false, away = false;     // puts the weapon away meanwhile; away: what it always carries, too
   std::vector<HeldThing> held; std::vector<Spawn> spawns;
   std::vector<int> shown; float shownFrom = 0;                  // meshes that are hidden otherwise
-  ModelId shot = -1; float shotScale = 1, shotSpin = 0;         // replaces the tracer of a projectile
+  ModelId shot = -1, lastShot = -1; float shotScale = 1, shotSpin = 0;         // replaces the tracer of a projectile; lastShot: of the last shell, if that is another one
   glm::vec3 glow{0}; float glowAt = -1;
   float drop = 0;                                               // starts this many metres up
   float hop = 0, hopFrom = 0, hopTo = 0;                        // is this high in the middle of a jump
@@ -65,6 +66,7 @@ struct Kit {
   std::vector<Weapon> weapons;         // same order as the choices for the attack; may be empty
   Move enter, arrive, win, swap;       // arrive: right after turning into this character; swap: its strike is when the weapon changes
   Move jump;                           // thrown into the air by something
+  Move order;                          // sends one of its pieces somewhere
   Move draw, draft;                    // a card is drawn from the deck, a new one goes into it
   std::vector<ModelId> cards;          // by the number of a card, see DeckDef. With them the carried things are places for the cards in the hand
   Move hit, stunned, death;            // stunned repeats, death stays on its last frame

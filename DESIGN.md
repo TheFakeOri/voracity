@@ -97,6 +97,12 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Growing cards** (`grow`). `Input::grow` turns the owner's flying projectile into the thing named there. Things of that kind within `near` of each other stack up to `most` storeys.
   Whoever leaps onto one has `Fighter::perch` and `storey` set. `lift` is the height that is drawn. The simulation is flat, so height is a rule and not a coordinate:
   while `up()`, nothing hits the fighter. Blows, shots and bursts hit the card instead, which has little health, and when it breaks or its time is over he stands on the ground again. Falling never hurts anybody.
+- **Pieces** (`pieces.cpp`). A thing with `orders` waits for its owner: `Input::grow` sends the ready one closest to the pointer there (`World::piece`, `World::bound`), the highest `rank` first.
+  It glides and hits whoever it passes with `pass`, or it `leaps`. Its effects go off whenever it comes to a stand. A character has either `grow` or pieces with orders, because both use the right button.
+- **Squares** (`EffectKind::Squares`, `Board`). A fan of squares along the lines of a chess piece, 4 diagonals or all 8 lines, that open one after the other and end at tall walls. Each goes out under the first one who
+  steps on it, or, with `once`, all of them strike everybody once. `Board::cells` has a bit for each that is left. Bots see them and walk around them (`bot.cpp`).
+- **Second presses.** `again` on an ability keeps its key open for that long; the choice that is `from` "again" then takes its place, without a cooldown of its own. `last` are the effects of the last shell in the magazine.
+- **Shots that stay.** A projectile with `bounces` comes back off walls, and with `what` it stands there as that thing in the end. `apart` lets a volley fly side by side, and a `trigger` effect turns it off to both sides.
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
   what its owner inflicts by chance more likely.
@@ -125,10 +131,10 @@ How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 | `upper`, `torso`, `hand` | Where the upper body starts, which joints turn to the aim, and the node that holds things. |
 | `weapons` | In the order of the choices of `attack`: model, stance, firing and reloading. |
 | `abilities` | The move for each ability id. `strike` is when it lands in the clip; the clip is shifted so that this meets the first effect. |
-| `things` | How each thing of the character looks: its model, clips for arming, waiting, triggering and ending, height, a glow. `rate` speeds the trigger clips up, `drop` lets it fall from that high while it arms, `icon` marks the way to it. |
+| `things` | How each thing of the character looks: its model, clips for arming, waiting, triggering and ending, height, a glow. `rate` speeds the trigger clips up, `drop` lets it fall from that high while it arms, `strike` is the clip for a piece that comes to a stand, `icon` marks the way to it. |
 | `rings` | Four models for the ground under a found weapon: common, rare, epic, mythic. |
 | `props` | What moves can leave behind for show. |
-| `enter`, `arrive`, `swap`, `hit`, `stunned`, `death`, `win`, `jump` | Moves for these moments. |
+| `enter`, `arrive`, `swap`, `hit`, `stunned`, `death`, `win`, `jump`, `order` | Moves for these moments. |
 
 A move's times (`at`, `from`, `strike`) are seconds into its clips.
 
@@ -143,6 +149,7 @@ While he listens, an echo sweeps over the outlines. `Game::inView` is false ever
 
 - **Phases.** With `Market::Rounds` a `Phase::Shop` comes before the countdown of every round. It ends when everybody is `done`, or after `World::shopTime()` if two people play. `Market::Open` is training: free, at any time.
 - **Orders.** Buying, selling and being ready are one byte in `Input::order`, so they travel and roll back like every other key. An order counts in the step in which it changes, so there has to be a 0 between two of them. `World::deal` says whether something can be bought, and if not, why.
+- **Draft.** `Market::Draft` uses the same phase. `Ops::offer` puts four items into `Fighter::choices`, drawn from the world's own random numbers, so nothing about them has to be sent. An order (`buying(item)`) for one of them takes it and makes the fighter `done`; `kDone` takes whatever suits the fighter (`suited`), which is also what bots do and what happens when the time is over; `kNotDone` keeps everything once all places are full. The page is `src/app/draft.cpp`, a part of `ShopPage`.
 - **Numbers.** `World::stats` adds up the `Stats` of the items a fighter carries, tricks included. Never read a character's `health`, `cooldown` or cast times directly when a fighter is meant: `most(f)`, `cooldown(f, slot, pick)` and `pace(f, slot)` include the items.
 - **Powers.** `trigger` is told what happened (`When`) and `release` does the effects through the same `fire` as abilities, but beside the cast that is going on (`perform`). Hits of items have slot -1, and nothing an item did sets off another one, so there are no loops. A `fatal` power is asked in `deaths`.
 - **Tricks** are the items with a rule of their own. What they remember is in `itemTally`, `itemTime`, `itemSpot` and `itemMate`, by place. A new one needs a word in `Trick`, its rule in `items.cpp`, a line in `press` if a bot has to use it, and, if it can be seen, something in `Game::carried`.
