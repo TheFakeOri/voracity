@@ -2,10 +2,10 @@
   // What he sees of himself: his own arms and the gun in them, see src/app/eyes.h
   "folder": "models/halden/", "strafe": true, "upper": "spine_01", "hand": "weapon",
   "stances": {
-    "levy": { "idle": "Levy_Idle", "run": "Levy_Run", "aim": "Levy_Aim" },
-    "cutpurse": { "idle": "Cutpurse_Idle", "run": "Cutpurse_Run", "aim": "Cutpurse_Aim" },
-    "doorman": { "idle": "Doorman_Idle", "run": "Doorman_Run", "aim": "Doorman_Aim" },
-    "last_word": { "idle": "LastWord_Idle", "run": "LastWord_Run", "aim": "LastWord_Aim" }
+    "levy": { "idle": "Levy_Idle", "run": ["Levy_Run", "Levy_Run", "Levy_Run", "Levy_Run"], "aim": "Levy_Aim" },
+    "cutpurse": { "idle": "Cutpurse_Idle", "run": ["Cutpurse_Run", "Cutpurse_Run", "Cutpurse_Run", "Cutpurse_Run"], "aim": "Cutpurse_Aim" },
+    "doorman": { "idle": "Doorman_Idle", "run": ["Doorman_Run", "Doorman_Run", "Doorman_Run", "Doorman_Run"], "aim": "Doorman_Aim" },
+    "last_word": { "idle": "LastWord_Idle", "run": ["LastWord_Run", "LastWord_Run", "LastWord_Run", "LastWord_Run"], "aim": "LastWord_Aim" }
   },
   "hit": "Hit", "death": "Hit", "stunned": "Stunned",
   "enter": { "clip": "Enter" },

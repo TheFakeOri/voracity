@@ -75,7 +75,7 @@ struct Teller {
     if (e.hear > 0) note("You hear everybody through walls for " + seconds(e.hear * (1 + has.abilities)));
     if (e.head > 1) note(percent(e.head - 1) + " more damage in the head");
     if (e.loads > 0) note(e.loads > 1 ? "Loads all your guns" : "Loads the gun in your hands");
-    if (e.bore > 0) note("For " + seconds(e.bore * (1 + has.abilities)) + " your bullets go through a wall, and keep " + percent(e.boreLeft) + " of their damage behind it");
+    if (e.bore > 0) note("For " + seconds(e.bore * (1 + has.abilities)) + " your bullets go through walls, and keep " + percent(e.boreLeft) + " of their damage behind them");
     if (e.cleanse) note("Takes everything bad off you");
     if (e.guard >= 1) note("Sends shots back from every side for " + seconds(e.guard));
     if (e.answer > 0) {

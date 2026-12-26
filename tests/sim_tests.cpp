@@ -2850,8 +2850,8 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         if (still[i] == 0) rest[i] = f.pos;
         if (still[i] == 240) ++t.stuck;
       }
-      for (const Projectile& p : w.projectiles())            // whoever flies may shoot from above a wall
-        if (const Fighter& by = w.fighters()[size_t(p.owner)]; !std::isfinite(p.pos.x + p.pos.y) || (!p.home && !w.def(by.def).summon.flies && !by.up() && overlaps(arena, p.pos, p.radius - .01f, false))) { CHECK(!"a projectile is in a wall"); return t; }
+      for (const Projectile& p : w.projectiles())            // whoever flies may shoot from above a wall, and shots that are aimed upwards go over one
+        if (const Fighter& by = w.fighters()[size_t(p.owner)]; !std::isfinite(p.pos.x + p.pos.y) || (!p.home && p.bore != 2 && (p.level || p.height < .9f) && !w.def(by.def).summon.flies && !by.up() && overlaps(arena, p.pos, p.radius - .01f, false))) { CHECK(!"a projectile is in a wall"); return t; }
     }
     if (w.phase() != Phase::RoundOver) { ++t.unfinished; continue; }
     const double secs = steps / 60. - World::kCountdown;
@@ -3306,6 +3306,113 @@ int cuts(const Rig& r) { return r.w.stacks(r.foe(), SharedCount); }
 float lost(const Rig& r) { return 1000 - r.foe().health; }
 const Effect& first(const Rig& r, int slot, int pick = 0) { return r.w.def(0).ability(slot, pick).effects.front(); }
 float perCut(const Rig& r) { return first(r, Skill3).damage; }
+// ---- the one who sees through his own eyes: shots with a height, a scope, a stake that hears through stone
+std::vector<CharacterDef> steady() {
+  std::vector<CharacterDef> c = first("halden");
+  for (AbilityDef* a : {&c[0].abilities[Attack], &c[0].more[Attack][0], &c[0].more[Attack][1], &c[0].more[Attack][2]}) for (Effect& e : a->effects) e.spread = e.moveSpread = 0;
+  return c;
+}
+void draws(Rig& r, int gun) { while (r.me().pick[Attack] != gun) r.in.turn = 1, r.step(); r.in.turn = 0, r.step(60); }
+float shot(Rig& r, float rise) { const float before = r.foe().health; r.in.rise = rise, r.tap(Attack), r.step(100); return before - r.foe().health; }
+ArenaDef divided(float height, bool low = false) { ArenaDef a = flat(); Wall w; w.center = {0, 0}, w.half = {.4f, 4}, w.height = height, w.low = low; a.walls = {w}; return a; }
+
+TEST(eyes, the_head_is_worth_more) {
+  Rig r(flat(), steady(), 1, {0, 0}, Brain::Dummy, {5, 0});
+  const Effect& e = first(r, Attack);
+  const float eyes = r.w.def(0).eyes.height, tall = r.w.def(1).tall;
+  NEAR(shot(r, (tall * .5f - eyes) / 5), e.damage, .01);
+  NEAR(shot(r, (tall * .95f - eyes) / 5), e.damage * e.head, .01);
+  CHECK(shot(r, (tall + .6f - eyes) / 5) == 0);          // over it
+  CHECK(shot(r, -.8f) == 0);                             // into the ground
+}
+TEST(eyes, shots_go_over_what_is_low_enough) {
+  const auto hit = [](float height, float rise) { Rig r(divided(height), steady(), 1, {-3, 0}, Brain::Dummy, {3, 0}); return shot(r, rise) > 0; };
+  CHECK(hit(1.2f, -.02f) && !hit(1.2f, -.17f));
+  CHECK(!hit(3.f, 0) && !hit(3.f, .2f));
+}
+TEST(eyes, the_sniper_goes_through_them_and_needs_the_scope) {
+  std::vector<CharacterDef> c = first("halden");
+  int straight = 0, wild = 0;
+  for (int k = 0; k < 2; ++k) {
+    Rig r(flat(), c, 1, {-6, 0}, Brain::Dummy, {6, 0});
+    draws(r, 3);
+    CHECK(r.w.ability(r.me(), Attack).id == "last_word");
+    r.in.sights = k == 0;
+    r.step(60);
+    NEAR(r.me().sights, k == 0 ? 1 : 0, .01);
+    for (int i = 0; i < 12; ++i) {
+      (k ? wild : straight) += shot(r, -.03f) > 0;
+      if (r.me().shells == 0 || r.me().reload > 0) r.step(200);
+    }
+  }
+  CHECK(straight == 12 && wild < 12);
+}
+TEST(eyes, every_gun_keeps_its_own_bullets) {
+  Rig r(flat(), steady(), 1, {0, 0}, Brain::Dummy, {5, 0});
+  shot(r, 0), shot(r, 0);
+  const int left = r.me().shells;
+  CHECK(left == r.w.def(0).ability(Attack, 0).shells - 2);
+  draws(r, 2);
+  CHECK(r.me().shells == r.w.def(0).ability(Attack, 2).shells);
+  shot(r, 0);
+  CHECK(r.me().shells == r.w.def(0).ability(Attack, 2).shells - 1);
+  draws(r, 0);
+  CHECK(r.me().shells == left);
+  r.in.grow = true, r.step(), r.in.grow = false;         // the key that loads
+  CHECK(r.me().reload > 0);
+  r.step(int(r.me().reload * 60) + 3);
+  CHECK(r.me().shells == r.w.def(0).ability(Attack, 0).shells);
+}
+TEST(eyes, the_stake_sees_through_stone) {
+  Rig r(divided(4), steady(), 1, {-2, 0}, Brain::Dummy, {3, 0});
+  CHECK(r.foe().shown <= 0);
+  r.in.aim = {-1, 0}, r.tap(Skill);
+  CHECK(until(r, EventKind::Placed, 60));
+  const Thing& t = r.w.things().back();
+  CHECK(r.w.kind(t).id == "stake" && t.pos.x < 0);
+  r.step(60);
+  CHECK(r.foe().shown > 0);
+  r.step(int(r.w.kind(r.w.things().back()).life * 60) + 60);
+  CHECK(r.foe().shown <= 0);
+}
+TEST(eyes, core_rounds_go_through_one_wall) {
+  Rig r(divided(4), steady(), 1, {-3, 0}, Brain::Dummy, {3, 0});
+  CHECK(shot(r, 0) == 0);
+  r.tap(Skill3), r.step(40);
+  CHECK(r.me().bore > 0);
+  const Effect& core = first(r, Skill3);
+  NEAR(shot(r, -.1f), first(r, Attack).damage * core.boreLeft, .01);
+  r.step(int(core.bore * 60));
+  CHECK(r.me().bore <= 0 && shot(r, 0) == 0);
+}
+TEST(eyes, the_slide_loads_the_gun_in_hand) {
+  Rig r(flat(), steady(), 1, {0, 0}, Brain::Dummy, {5, 0});
+  shot(r, 0), shot(r, 0);
+  r.in.move = {-1, 0}, r.tap(Dash), r.step(40);
+  CHECK(r.me().pos.x < -2.5f && r.me().shells == r.w.ability(r.me(), Attack).shells);
+}
+TEST(eyes, needles_have_a_price) {
+  Rig r(flat(), steady(), 1, {0, 0}, Brain::Dummy, {5, 0});
+  const float plain = first(r, Attack).damage;
+  choose(r, Skill2, 1), r.step(60);
+  CHECK(r.me().haste > .3f && r.me().frail > .1f);
+  r.step(700);
+  choose(r, Skill2, 2), r.step(60);
+  CHECK(r.me().slowAmount > .1f);
+  CHECK(shot(r, -.1f) > plain * 1.2f);
+}
+TEST(eyes, the_way_out_is_only_for_him) {
+  Rig r(flat(), steady(), 1, {-6, 0}, Brain::Dummy, {8, 6});
+  shot(r, 0), shot(r, 0);
+  r.in.aim = {0, 0}, r.tap(Ult);
+  CHECK(until(r, EventKind::Placed, 80));
+  r.in.move = {1, 0};
+  while (r.me().pos.x < -.2f) r.step();
+  r.in.move = {0, 0};
+  CHECK(r.me().shield <= 0);                             // it has to burn for a while first
+  r.step(240);
+  CHECK(r.me().shield > 0 && r.me().boost > 0 && r.me().shells == r.w.ability(r.me(), Attack).shells);
+}
 TEST(sheath, begins_with_the_long_draw) {
   Rig r(flat(), first("hero"), 1, {0, 0}, Brain::Dummy, {3, 0});
   CHECK(r.me().sheathed && r.w.ability(r.me(), Attack).id == "quick_draw");

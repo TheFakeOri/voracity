@@ -218,7 +218,7 @@ void drawControls(Ui& ui, glm::vec2 at, float width) {
   if (controllerPrompts()) {
     const std::pair<std::vector<Knob>, const char*> kRows[] = {{{Knob::LeftStick}, "Move"}, {{Knob::RightStick}, "Aim. Tilt it less to aim closer"}, {{Knob::RT}, "Attack"}, {{Knob::RB, Knob::LB, Knob::LT}, "Skills"}, {{Knob::Y}, "Ultimate"},
                                                                {{Knob::A, Knob::LeftPress}, "Dash or leap"}, {{Knob::X}, "Grow a card, order a piece, or skill 1"}, {{Knob::Sideways}, "Change weapon, or choose for a held skill"}, {{Knob::Up, Knob::Down, Knob::RightPress}, "Use items"},
-                                                               {{Knob::B}, "Orsin Vale only: hold to pick a new card"}, {{Knob::View}, "Show the abilities during a fight"}, {{Knob::Menu}, "Menu"}};
+                                                               {{Knob::B}, "Orsin Vale only: hold to pick a new card"}, {{Knob::LT, Knob::B}, "Halden Roe only: look down the sights, reload"}, {{Knob::View}, "Show the abilities during a fight"}, {{Knob::Menu}, "Menu"}};
     for (const auto& [knobs, what] : kRows) {
       float x = at.x;
       for (const Knob k : knobs) x += ui.knob({x, at.y}, k, 28) + 6;
@@ -229,7 +229,7 @@ void drawControls(Ui& ui, glm::vec2 at, float width) {
     return;
   }
   constexpr const char* kKeys[][5] = {{"W", "A", "S", "D", "Move"}, {"LMB", nullptr, nullptr, nullptr, "Attack, towards the pointer"}, {"1", "2", "3", nullptr, "Skills. Also RMB, E and F"}, {"R", nullptr, nullptr, nullptr, "Ultimate"},
-                                      {"Space", nullptr, nullptr, nullptr, "Dash or leap"}, {"Wheel", nullptr, nullptr, nullptr, "Change weapon, or choose while a skill's key is held"}, {"Z", "X", "C", nullptr, "Use items"}, {"G", nullptr, nullptr, nullptr, "Orsin Vale only: hold to pick a new card"}, {"H", nullptr, nullptr, nullptr, "Show the abilities during a fight"}, {"Esc", nullptr, nullptr, nullptr, "Menu"}};
+                                      {"Space", nullptr, nullptr, nullptr, "Dash or leap"}, {"Wheel", nullptr, nullptr, nullptr, "Change weapon, or choose while a skill's key is held"}, {"Z", "X", "C", nullptr, "Use items"}, {"G", nullptr, nullptr, nullptr, "Orsin Vale only: hold to pick a new card"}, {"RMB", "R", "T", nullptr, "Halden Roe only: sights, reload, ultimate. 1 to 4 are his guns"}, {"H", nullptr, nullptr, nullptr, "Show the abilities during a fight"}, {"Esc", nullptr, nullptr, nullptr, "Menu"}};
   for (const auto& row : kKeys) {
     float x = at.x;
     for (int i = 0; i < 4 && row[i]; ++i) x += ui.key({x, at.y}, row[i], 28) + 5;

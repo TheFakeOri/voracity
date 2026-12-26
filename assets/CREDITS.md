@@ -101,11 +101,11 @@ Modified: repainted, refitted, rigged again and reduced. The grenade, flash, mol
 
 ## Fighters made for this game
 
-`models/tack`, `models/hask`, `models/orsin`, `models/maud` and `models/ismene`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells, Maud Tessary with her pieces, Ismene Quarl with her blade and tools.
-Modelled, textured and animated for Voracity. The bodies of Tack, Hask, Orsin, Maud and Ismene (down to the waist) start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0.
+`models/tack`, `models/hask`, `models/orsin`, `models/maud`, `models/ismene` and `models/halden`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells, Maud Tessary with her pieces, Ismene Quarl with her blade and tools, Halden Roe with his hands, guns and devices.
+Modelled, textured and animated for Voracity. The bodies of Tack, Hask, Orsin, Maud, Ismene (down to the waist) and Halden start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0.
 The names on the cards are set in IM Fell English SC by Igino Marini, the texts in Crimson Text by Sebastian Kosch, both SIL Open Font License 1.1. The fonts themselves are not part of the game.
 All cards, monsters, traps and spells are designs of this game.
-Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`) are pictures of these models.
+Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halden`) are pictures of these models.
 
 ## Sounds
 
@@ -113,6 +113,7 @@ Every file in `sounds/` was cut, cleaned, layered and levelled for this project 
 The exceptions are the sounds of the menus and the match (`menu_drone`, `menu_back`, `menu_lock`, `drum_far`, `drum_big`, `count`, `rise`, `hunger`): `tools/make_menu_sounds.py` calculates them, no recording is involved.
 The sounds of Maud and her pieces (`pawn_*`, `piece_*`, `square*`, `tower*`, `tempo_*`, `queen_*`) are calculated by `tools/make_maud_sounds.py`. Her voice (`maud_*`) is made from Orsin's with the same script.
 The sounds of Ismene and her tools (`thread_*`, `taut_*`, `blade_*`, `hole_*`, `beam_*`, `snag_*`, `star_*`, `line_*` and the others in `tools/make_ismene_sounds.py`) are calculated by that script, and her voice (`ismene_*`) is made from Orsin's there.
+The sounds of Halden, his guns and devices are made by `tools/make_halden_sounds.py` out of the finished sounds in this folder, so they come from the same recordings.
 Licence for every recording: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
 
 ### Freesound

@@ -134,17 +134,27 @@ Sweep sweepCircle(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, bool 
 }
 Sweep sweepOver(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, float from, float to) {
   Sweep out = sweepBorder(ground.arena, a, b, r);
-  for (size_t i = 0; i < ground.size(); ++i) {
-    Wall w = ground[i];
-    if (w.core < 1 && std::min(from, to) > .9f) w.half *= w.core;      // above the plinth
+  const auto meet = [&](const Wall& w, int which) {
     float t = 0;
     glm::vec2 n;
-    if (!sweepWall(w, a, b, r, t, n)) continue;
-    if (from + (to - from) * t >= w.height) {                          // over its edge, but perhaps down onto its top
-      if (to >= w.height || penetration(w, b, r, n) <= 0) continue;
+    const bool above = from >= w.height && penetration(w, a, r, n) > 0;
+    if (!above && !sweepWall(w, a, b, r, t, n)) return;
+    if (above || from + (to - from) * t >= w.height) {                 // over its edge, but perhaps down onto its top
+      if (to >= w.height || penetration(w, b, r, n) <= 0) return;
       t = (from - w.height) / (from - to);
     }
-    if (!out.hit || t < out.t) out = {true, t, n, int(i) - int(ground.arena.walls.size())};
+    if (!out.hit || t < out.t) out = {true, t, n, which};
+  };
+  for (size_t i = 0; i < ground.size(); ++i) {
+    Wall w = ground[i];
+    const int which = int(i) - int(ground.arena.walls.size());
+    if (w.core < 1) {                                                  // a plinth, and what stands on it
+      Wall foot = w;
+      foot.height = std::min(w.height, .9f);
+      meet(foot, which);
+      w.half *= w.core;
+    }
+    meet(w, which);
   }
   out.built = std::max(out.built, -1);
   return out;

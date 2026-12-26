@@ -41,6 +41,7 @@ Roster loadRoster(Content& c) {
     if (const auto it = j.find("face"); it != j.end() && it->is_array() && it->size() == 3 && (*it)[0].is_number() && (*it)[1].is_number() && (*it)[2].is_number()) r.face = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()};
     std::string problem;
     r.portrait = c.renderer->loadPicture("ui/portraits/" + d.id + ".png", problem, 2, 2);
+    if (r.portrait < 0) logLine("no portrait of " + d.name + ": " + problem);
     constexpr std::pair<int, const char*> kOrder[] = {{Attack, "attack"}, {Skill, "skill"}, {Skill2, "skill2"}, {Skill3, "skill3"}, {Dash, "dash"}, {Ult, "ult"}};
     for (const auto& [slot, name] : kOrder) {
       const AbilityDef& a = d.abilities[slot];

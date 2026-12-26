@@ -156,7 +156,7 @@
       "weight": 3, "reach": 5, "speed": 3, "trick": 4,
       "moves": {
         "sounding_stake": "Drive a sensor into the ground next to a wall. You see everybody near it, straight through the stone.",
-        "core_rounds": "For a few seconds your bullets go through a wall. Made for whoever the stake has found.",
+        "core_rounds": "For a few seconds your bullets go through walls. Made for whoever the stake has found.",
         "slide": "A low, quick slide. The gun in your hands is loaded when you get up.",
         "way_out": "Throw a flare that marks your exit. Everybody sees it. Reach it in time: healed, shielded, every gun full."
       },

@@ -8,43 +8,43 @@
   "abilities": {
     "attack": [
       {
-        "id": "levy", "name": "Levy rifle", "clip": "attack", "cooldown": 0.115, "castTime": 0.02, "recover": 0.04, "moveScale": 0.8, "track": true,
+        "id": "levy", "name": "Levy rifle", "clip": "attack", "cooldown": 0.13, "castTime": 0.02, "recover": 0.04, "moveScale": 0.8, "track": true,
         "shells": 28, "reload": 1.7, "icon": "ui/halden/levy.png",
         "about": "An automatic rifle that is good at every distance. Look down its sights to keep it on target.",
         "sights": { "zoom": 1.45, "time": 0.18, "steady": 0.25, "move": 0.65 },
         "effects": [
-          { "kind": "projectile", "at": 0, "damage": 2.9, "speed": 55, "range": 14, "radius": 0.09, "spread": 0.8, "moveSpread": 2.4, "head": 1.6, "fx": "bullet_levy" }
+          { "kind": "projectile", "at": 0, "damage": 2.4, "speed": 55, "range": 13, "radius": 0.09, "spread": 1, "moveSpread": 3.2, "head": 1.6, "fx": "bullet_levy" }
         ]
       },
       {
-        "id": "cutpurse", "name": "Cutpurse SMG", "clip": "attack", "cooldown": 0.075, "castTime": 0.02, "recover": 0.02, "moveScale": 0.95, "track": true,
+        "id": "cutpurse", "name": "Cutpurse SMG", "clip": "attack", "cooldown": 0.085, "castTime": 0.02, "recover": 0.02, "moveScale": 0.95, "track": true,
         "shells": 32, "reload": 1.35, "icon": "ui/halden/cutpurse.png",
         "about": "Small, light and very fast. Hardly slows him down, but its bullets don't carry far.",
         "sights": { "zoom": 1.25, "time": 0.12, "steady": 0.45, "move": 0.85 },
         "effects": [
-          { "kind": "projectile", "at": 0, "damage": 2.1, "speed": 45, "range": 9, "radius": 0.09, "spread": 2.2, "moveSpread": 1.2, "head": 1.4, "fx": "bullet_cutpurse" }
+          { "kind": "projectile", "at": 0, "damage": 1.8, "speed": 45, "range": 8, "radius": 0.09, "spread": 2.6, "moveSpread": 1.6, "head": 1.4, "fx": "bullet_cutpurse" }
         ]
       },
       {
-        "id": "doorman", "name": "Doorman shotgun", "clip": "attack", "cooldown": 0.8, "castTime": 0.04, "recover": 0.24, "moveScale": 0.75, "track": true,
+        "id": "doorman", "name": "Doorman shotgun", "clip": "attack", "cooldown": 0.9, "castTime": 0.04, "recover": 0.24, "moveScale": 0.75, "track": true,
         "shells": 5, "reload": 1.9, "icon": "ui/halden/doorman.png",
         "about": "Eight pellets at once. Terrible news for anybody within arm's reach, harmless across a square.",
         "sights": { "zoom": 1.2, "time": 0.18, "steady": 0.7, "move": 0.7 },
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 2.6, "speed": 42, "range": 7, "radius": 0.09, "count": 8, "spread": 4.5, "knockback": 0.8, "head": 1.3,
+            "kind": "projectile", "at": 0, "damage": 2.2, "speed": 42, "range": 6.5, "radius": 0.09, "count": 8, "spread": 4.5, "knockback": 0.8, "head": 1.3,
             "fx": "buckshot_doorman"
           }
         ]
       },
       {
-        "id": "last_word", "name": "Last Word sniper", "clip": "attack", "cooldown": 1.35, "castTime": 0.05, "recover": 0.3, "moveScale": 0.45, "track": true,
+        "id": "last_word", "name": "Last Word sniper", "clip": "attack", "cooldown": 1.5, "castTime": 0.05, "recover": 0.3, "moveScale": 0.45, "track": true,
         "shells": 4, "reload": 2.2, "icon": "ui/halden/last_word.png",
         "about": "One heavy bullet that goes through everybody in its way. Only true through the scope, and deadly to the head.",
         "sights": { "zoom": 4, "time": 0.28, "steady": 0, "move": 0.4, "scope": true },
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 24, "speed": 95, "range": 22, "radius": 0.09, "knockback": 5, "spread": 4, "moveSpread": 6, "pierce": true, "head": 1.75,
+            "kind": "projectile", "at": 0, "damage": 21, "speed": 95, "range": 22, "radius": 0.09, "knockback": 5, "spread": 4, "moveSpread": 6, "pierce": true, "head": 1.75,
             "fx": "bullet_last_word"
           }
         ]
@@ -79,7 +79,7 @@
     "skill3": {
       "id": "core_rounds", "name": "Core Rounds", "clip": "core", "cooldown": 14, "castTime": 0.4, "recover": 0.1, "moveScale": 0.85,
       "icon": "ui/halden/core_rounds.png",
-      "about": "For a few seconds his bullets go through one wall. Best together with the stake.",
+      "about": "For a few seconds his bullets go through walls. Best together with the stake.",
       "effects": [ { "kind": "aid", "at": 0.34, "bore": 6, "boreLeft": 0.65, "fx": "core_load" } ]
     },
     "dash": {
@@ -101,7 +101,7 @@
   "lasting": {
     "leadlegs": { "name": "Lead legs", "time": 2.5, "slow": 0.2, "icon": "ui/lasting/leadlegs.png" },
     "wired": { "name": "Wired", "time": 5, "good": true, "haste": 0.35, "frail": 0.15, "icon": "ui/lasting/wired.png" },
-    "deadhand": { "name": "Deadhand", "time": 6, "good": true, "boost": 0.3, "slow": 0.15, "icon": "ui/lasting/deadhand.png" }
+    "deadhand": { "name": "Deadhand", "time": 6, "good": true, "boost": 0.25, "slow": 0.15, "icon": "ui/lasting/deadhand.png" }
   },
   "things": {
     "stake": { "name": "Sounding Stake", "radius": 0.18, "health": 22, "arm": 0.6, "life": 22, "limit": 2, "sight": 9.5, "piercing": true },
