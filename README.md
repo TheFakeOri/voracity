@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, eight fighters, a training dummy, a bot, and online duels through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, eight fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -28,12 +28,12 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
 - **Play** against the bot: choose your fighter and press Next, then choose the opponent, the bot's level and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
-- **Online duel**: see below.
+- **Online**: up to six players, see below.
 - **Training**: no rounds and no clock, against a dummy that stands still or the bot. Another character's models load while the game goes on; the switch happens as soon as they are there.
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when somebody falls. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 ## The fighters
 
@@ -182,7 +182,7 @@ Before each round the shop opens. Both players get gold and spend it: 1,000 befo
 - You carry up to six items, three of them active. Active items go on the keys Z, X and C in the order of their places. Passive items work by themselves, many of them with a cooldown.
 - Some are built from a cheaper item. If you have that one, you only pay the difference and it makes room for the new one.
 - Click your own items to sell them: for the full price while the shop you bought them in is open, later for 60% of it.
-- Against the bot the shop stays open until you press Ready. Online it closes after 40 seconds (60 before the first round), or as soon as both are ready. You see what the other one buys.
+- Against the bot the shop stays open until you press Ready. Online it closes after 40 seconds (60 before the first round), or as soon as everybody is ready. You see what the others buy.
 - In training everything is free. B opens the shop at any time, and the fight waits.
 
 In a draft nobody has gold. Before each round you get four items to choose one from, by a click or with the keys 1 to 4: one for the weapon, one for the body, one for the abilities and one of any kind.
@@ -246,21 +246,27 @@ Twelve items with a rule of their own, marked with a small golden claw in the sh
 
 ## Play online
 
-Online matches are one against one and go through Steam lobbies.
+Up to six play together, through Steam lobbies: everyone alone, or in two teams.
 
 1. Start Steam, sign in, then start the game. `steam_api64.dll` has to be next to `voracity.exe`.
-2. Choose "Online duel" in the main menu.
-3. Host a game for everyone or only for friends, or join one from the list. A host can invite friends who are online. They see the invitation in the game and accept it with J.
-4. In the lobby, choose your fighter and press "Ready up". The host sets how many rounds win the match. It starts when both are ready.
+2. Choose "Online" in the main menu.
+3. "Quick match" joins an open game, or opens one if there is none. You can also host a game for everyone or only for friends, or join one from the list. Everybody in a lobby can invite friends who are online. They see the invitation in the game and accept it with J.
+4. In the lobby, choose your fighter and press "Ready up". The match starts a few seconds after everybody is ready.
 
-While nobody has joined, you can go on practising. The lobby screen comes back when somebody does.
+The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, and whether there is a shop or a draft before each round. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
 
-- Both players need the same version of the game. The list shows "Other version" for the rest.
+- With more than two, a round ends when one player or one team is left. Whoever has fallen watches the others; a click goes to the next one.
+- In teams nobody can hurt their own side.
+- If a player leaves in the middle of a match, a bot plays on for them. If the host leaves, the match is over.
+- You can join while a match is on. You wait in the lobby and are in the next one.
+- While nobody has joined, you can go on practising. The lobby screen comes back when somebody does.
+
+- All players need the same version of the game. The list shows "Other version" for the rest.
 - The game uses Steam's public test id (480) until it has its own, so Steam shows it as "Spacewar". For the same reason an invitation can't start the game: the friend has to have it open already.
 - The connection goes through Steam's relays. Nobody has to open a port, and players don't see each other's IP address.
-- The other PC hears about your moves a moment later. The game guesses in between and corrects itself, so your own fighter always answers at once.
+- The other PCs hear about your moves a moment later. The game guesses in between and corrects itself, so your own fighter always answers at once.
 
-Without Steam, two PCs in the same network can play with `voracity --host 27965` on one and `voracity --join ADDRESS` on the other.
+Without Steam, PCs in the same network can play with `voracity --host 27965` on one and `voracity --join ADDRESS` on the others.
 
 `steam_api64.dll` belongs to Valve and isn't part of this repository. It comes with the Steamworks SDK (1.65) in `redistributable_bin\win64`. Put it next to this README, and the build copies it to the game. Building needs nothing else from the SDK.
 
@@ -342,9 +348,9 @@ Nobody has decided these yet. Each one is a guess.
 
 | Guess | Chosen for now |
 |---|---|
-| Online | One against one first. Bigger modes can come later. |
+| Online | Up to six in one match, everyone alone or in two teams, as the host likes. Bots take over for whoever leaves. |
 | Platform | Windows PC first, with mouse and keyboard. No gamepad. |
-| Match format | One against one, first to 3 rounds, a round ends on a kill, no lanes, minions or shrinking zone. |
+| Match format | First to 3 rounds, a round ends when one side is left, no lanes, minions or shrinking zone. Against the bot it is one against one. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
