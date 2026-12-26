@@ -176,7 +176,7 @@ bool World::Ops::roam(Projectile& p, float distance) {
 void World::Ops::returning(Projectile& p) {
   const Effect* e = homing(p.def);
   if (!e) return;
-  p.effect = *e, p.effect.wielded = true, p.radius = e->radius;
+  p.effect = scaled(*e, w.extent(w.fighters_[size_t(p.owner)], p.slot)), p.effect.wielded = true, p.radius = p.effect.radius;
   p.home = true, p.travelled = 0, p.hitMask = 0;
   p.vel = norm(w.fighters_[size_t(p.owner)].pos - p.pos, {0, 1}) * e->speed;
 }
@@ -196,14 +196,14 @@ float World::ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int t
   return t * range;
 }
 
-const Effect* World::beam(const Fighter& f) const {
-  if (f.castSlot < 0 || f.act == Act::Dead) return nullptr;
-  for (const Effect& e : castEffects(f)) if (e.kind == EffectKind::Beam && f.castTime >= e.at - kEps && f.castTime < e.at + e.duration - kEps) return &e;
-  return nullptr;
+std::optional<Effect> World::beam(const Fighter& f) const {
+  if (f.castSlot < 0 || f.act == Act::Dead) return {};
+  for (const Effect& e : castEffects(f)) if (e.kind == EffectKind::Beam && f.castTime >= e.at - kEps && f.castTime < e.at + e.duration - kEps) return scaled(e, extent(f, f.castSlot));
+  return {};
 }
 
 void World::Ops::beam(Fighter& f, const Input& in) {
-  const Effect* e = w.beam(f);
+  const std::optional<Effect> e = w.beam(f);
   if (!e) return;
   const float off = std::remainder(angleOf(norm(in.aim - f.pos, f.castDir)) - angleOf(f.castDir), 2 * kPi), most = e->turn * kStep;
   f.castDir = dirOf(angleOf(f.castDir) + std::clamp(off, -most, most));
@@ -251,13 +251,14 @@ bool World::Ops::drag(Projectile& p) {
     if (k.pull <= 0 || t.gone || t.team == p.team || t.age < k.arm) continue;
     const glm::vec2 way = t.pos - p.pos;
     const float far = glm::length(way);
-    if (far > k.area) continue;
+    const float area = k.area * t.extent.size;
+    if (far > area) continue;
     if (far < kSwallow) {
       Event& ev = emit(EventKind::Swallowed, w.fighters_[size_t(t.owner)], norm(p.vel, {0, 1}), t.slot);
       ev.other = t.id, ev.pos = p.pos, ev.fx = k.id;
       return true;
     }
-    p.vel = norm(norm(p.vel, {0, 1}) + way / far * (kBend * kStep * (1.6f - far / k.area)), {0, 1}) * glm::length(p.vel);
+    p.vel = norm(norm(p.vel, {0, 1}) + way / far * (kBend * kStep * (1.6f - far / area)), {0, 1}) * glm::length(p.vel);
   }
   return false;
 }

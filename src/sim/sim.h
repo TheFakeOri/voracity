@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include <glm/glm.hpp>
@@ -275,6 +276,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
 // ---- Items. Bought in the shop before a round, kept for the match. An item changes numbers (Stats) and may have one power: either the player
 // sets it off with a key (When::Key), or something that happens does. Every power has a cooldown.
 constexpr int kMostAmmo = 250;                   // fits Fighter::magazine
+constexpr float kMostExtent = 3;                 // no ability gets larger than this many times its usual size, or reaches farther
 constexpr int kItems = 6, kItemKeys = 3, kTiers = 4, kItemGroups = 3, kChoices = 4, kBoons = 12;     // an owner can carry this many, and this many of them with a key; a draft offers kChoices
 struct Stats { float health = 0, regen = 0;    // health points, and points per second
   float vigor = 0;                             // a fraction more of the full health, with `health` counted in
@@ -285,6 +287,7 @@ struct Stats { float health = 0, regen = 0;    // health points, and points per 
   float cooldown = 0, dash = 0, items = 0;     // shorter waits: for skills and the ultimate, for the dash, for items
   float effects = 0;                           // lasting effects it puts on anybody last longer
   float abilities = 0;                         // what its abilities leave behind lasts longer: things, fire, creatures, forms, shields
+  float size = 0, range = 0;                   // its abilities are larger, and reach farther. Not the weapon, and the dash only if an item is bound to it, see Extent
   float tough = 0;                             // lasting effects of opponents end sooner
   float mend = 0;                              // heals for more
   float monsters = 0;                          // more damage to monsters, see Fighter::monster
@@ -445,6 +448,9 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   int worth[kItems]{}, gold = 0; bool done = false;        // what each sells for; done: has finished shopping
   uint8_t choices[kChoices]{};                             // in a draft: what there is to choose from in this round, as in `items`
   float ground = 0, power = 0, quick = 0, mud = 0; bool cover = false; };  // from the things it stands on: faster, stronger, quicker cooldowns, slower, out of sight
+// How much larger than usual an ability is, and how much farther it reaches.
+struct Extent { float size = 1, range = 1; bool usual() const { return size == 1 && range == 1; } };
+Effect scaled(Effect e, const Extent& by);       // what comes out of an ability of that extent
 struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; float radius = .2f, travelled = 0; Effect effect;
   uint64_t hitMask = 0; int slot = -1; int side = 0, bounced = 0;
   int shot = 0;                                  // counts for Trick::Streak: the id of the first of those that were fired together. 0 = no longer, or never did
@@ -461,7 +467,7 @@ struct Echo { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{
 struct Thing { int id = 0, owner = 0, team = 0, slot = -1; int16_t def = 0, kind = 0;     // kind: index in CharacterDef::things of character `def`
   glm::vec2 pos{0}; float angle = 0, health = 0, age = 0; int uses = 0; float since = 100;     // times it went off, seconds since the last time
   int by = -1; int next = 0, loot = 0; float tick = 0; int from = -1; uint8_t gone = 0; int taker = -1; uint8_t rarity = 0; uint8_t level = 1;
-  glm::vec2 goal{0}; float ride = 0, rest = 0; int orders = 0; uint64_t hitMask = 0; float longer = 1; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`, 4 it rolls  // goal, ride: where an order takes it and seconds until it is there; rest: until the next one; orders: how many it had  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of; rarity: of the weapon that lies there; level: storeys of a card that has grown; longer: factor on its life
+  glm::vec2 goal{0}; float ride = 0, rest = 0; int orders = 0; uint64_t hitMask = 0; float longer = 1; Extent extent{}; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`, 4 it rolls  // goal, ride: where an order takes it and seconds until it is there; rest: until the next one; orders: how many it had  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of; rarity: of the weapon that lies there; level: storeys of a card that has grown; longer: factor on its life
 // Squares that open or are open, see EffectKind::Squares. One bit of `cells` for each that is still there: cell n is on line n / kReach, n % kReach + 1 squares out.
 struct Board { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; float age = 0; Effect effect; uint64_t cells = 0, hitMask = 0;
   static constexpr int kReach = 8, kCells = 64;
@@ -618,6 +624,7 @@ public:
   int laid(const Fighter& f, int place) const;               // what the egg in this place is worth now
   int brood(const Fighter& f, int place) const;              // and how many boons are in it
   bool drafted(const Fighter& f) const;                      // has taken one of its choices
+  Extent extent(const Fighter& f, int slot) const;           // of this ability, with its items. Whatever reads a range or a radius out of an ability has to ask for it
   int twice(const Fighter& f, int slot) const;               // the place of an item that repeats this ability, or -1
   Stats gift(const Fighter& f, int slot) const;              // of all items that are bound to this ability
   int burden(const Fighter& f) const;                        // stacks of harmful effects that come in stacks
@@ -655,7 +662,7 @@ public:
   int chosen(int def, int slot) const { int n = 0; for (int i = 0; i < this->def(def).choices(slot); ++i) n += this->def(def).ability(slot, i).chosen(); return n; }   // how many the player turns through
   bool away(const Fighter& f) const;                         // the weapon is thrown
   float ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int team, int* struck = nullptr) const;   // how far a beam gets; struck: the opponent it stops at, or -1
-  const Effect* beam(const Fighter& f) const;                // the one that is on right now, or null
+  std::optional<Effect> beam(const Fighter& f) const;                // the one that is on right now, or null
   bool queued(const Fighter& f, int slot) const;             // it was pressed during something else and follows as soon as it can
   const Fighter* creature(int owner, bool boss) const;       // the one in the world that has the least time left, or null
   int creatures(int owner, bool boss) const;
@@ -665,7 +672,7 @@ public:
   bool sooner(const Fighter& f, int slot) const;             // it would have to wait, but what it asks for instead is there
   bool ready(const Fighter& f, int slot) const { return owns(f, slot) && affords(f, slot, choice(f, slot)) && (wait(f, slot) <= 0 || sooner(f, slot)) && !(ability(f, slot).wields && away(f)); }
   bool fits(const Fighter& f, int code) const;               // may be added to the deck
-  struct Spot { glm::vec2 pos{0}; float angle = 0; int def = -1, kind = -1; };
+  struct Spot { glm::vec2 pos{0}; float angle = 0; int def = -1, kind = -1; Extent extent{}; };
   bool spot(const Fighter& f, int slot, glm::vec2 aim, Spot& out) const;   // where the thing of this ability would go
   void spot(const Fighter& f, const Effect& placing, glm::vec2 aim, Spot& out) const;
   const std::vector<Event>& events() const { return events_; }

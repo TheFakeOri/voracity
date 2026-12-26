@@ -44,7 +44,8 @@ struct Trial {
   }
   static ShopDef shelf() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
   static ArenaDef flat() { ArenaDef a; a.name = "flat"; a.half = {20, 20}; a.spawns = {{-5, 0}, {5, 0}}; return a; }
-  Trial(const std::string& id, float away) : defs(with(cast())), shop(shelf()), w(flat(), defs, 7, shop) {
+  Trial(const std::string& id, float away) : Trial(id, away, cast()) {}
+  Trial(const std::string& id, float away, const std::vector<CharacterDef>& all) : defs(with(all)), shop(shelf()), w(flat(), defs, 7, shop) {
     w.addFighter(find(defs, id), 0, Brain::Human, {0, 0}), w.addFighter(int(defs.size()) - 1, 1, Brain::Dummy, {away, 0});
     w.market(Market::Open);
     in[0].aim = {away, 0};
@@ -182,6 +183,32 @@ void what_an_imbued_ability_gains() {
   CHECK(says(u.info(Skill), "Car Battery: goes off a second time"));
   CHECK(std::abs(2 * total(u.info(Skill)) - u.use(Skill, 3, typed, DamageType::Magical)) < .03f);
 }
+// How far away from somebody an ability still hurts them: with Boundless Eye that has to be farther, for every fighter and ability that can hurt from afar.
+void abilities_reach_farther() {
+  const std::vector<CharacterDef> all = cast();
+  int grown = 0;
+  for (const CharacterDef& c : all) {
+    if (c.summon.life > 0 || c.hidden) continue;
+    for (const int slot : {int(Skill), int(Skill2), int(Skill3), int(Ult)}) {
+      if (!c.abilities[slot].exists()) continue;
+      const auto far = [&](bool larger) {
+        float most = 0;
+        for (float away = 1.5f; away < 17; away += .5f) {
+          Trial t(c.id, away, all);
+          if (larger) t.give("boundless_eye");
+          t.in[0].aim = {away, 0};
+          bool typed = true;
+          if (t.use(slot, 2.5f, typed, DamageType::Magical, c.abilities[slot].charge.exists() ? 1.3f : 0) > 0) most = away;
+        }
+        return most;
+      };
+      const float usual = far(false), more = far(true);
+      grown += more > usual + .4f;
+      if (more < usual || (usual > 3 && usual < 11 && std::abs(more - usual * 1.5f) > 1)) ++failures, std::printf("  %s, %s: %g m, and larger only %g m\n", c.id.c_str(), c.abilities[slot].name.c_str(), double(usual), double(more));
+    }
+  }
+  CHECK(grown >= 16);
+}
 void everything_is_told() {
   const std::vector<CharacterDef> all = cast();
   const std::vector<LastingDef> kinds = lastingOf(all);
@@ -208,7 +235,7 @@ void everything_is_told() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"counting", what_an_item_counts}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"everything", everything_is_told}};
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"counting", what_an_item_counts}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"everything", everything_is_told}};
   int ran = 0;
   for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
   std::printf("%d failures\n", failures);

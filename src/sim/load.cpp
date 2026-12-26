@@ -682,11 +682,11 @@ void readArena(const Node& n, ArenaDef& a) {
   });
 }
 Stats readStats(const Node& n, bool gift = false) {
-  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend", "monsters"});
+  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "size", "range", "tough", "mend", "monsters"});
   Stats s;
   n.get("health", s.health, -1000, 1000), n.get("regen", s.regen, 0, 1000);
   byType(n, "damage", s.damage, -.9f, 10), byType(n, "resist", s.resist, -1, .8f), byType(n, "leech", s.leech, 0, 1);
-  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}, {"monsters", &s.monsters}})
+  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"size", &s.size}, {"range", &s.range}, {"tough", &s.tough}, {"mend", &s.mend}, {"monsters", &s.monsters}})
     n.get(key, *to, -.5f, 2);
   return s;
 }
@@ -818,7 +818,7 @@ void readShop(const Node& n, ShopDef& s) {
     if (t == Trick::Arsenal) one.at("power");         // something has to set it off
     if (one.has("imbue")) {
       const Node gift = one.at("imbue").object();
-      gift.known({"damage", "leech", "cooldown", "effects", "abilities", "twice"});     // the others mean nothing to a single ability
+      gift.known({"damage", "leech", "cooldown", "effects", "abilities", "size", "range", "twice"});     // the others mean nothing to a single ability
       d.imbue = true, d.gift = readStats(gift, true);
       gift.get("twice", d.twice);
       if (d.power.exists() && d.power.when != When::Cast && d.power.when != When::Spell) one.at("power").at("when").fail("must be \"cast\" or \"ability_hit\" for an item with \"imbue\"");

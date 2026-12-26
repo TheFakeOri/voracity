@@ -52,16 +52,16 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   }
   return {a.rest > 0 ? Purpose::Shot : Purpose::Blow, range, 0, -1};
 }
-Use useOf(const AbilityDef& a, bool enraged = false) {
+Use useOf(const AbilityDef& a, bool enraged = false, const Extent& by = {}) {
   Use u;
   float leap = 0;                              // how far the fighter itself goes first
   for (const Effect& e : a.list(enraged)) {
-    if (e.toAim && e.kind == EffectKind::Dash) leap = e.range;
+    if (e.toAim && e.kind == EffectKind::Dash) leap = e.range * by.range;
     if (e.damage <= 0 && e.stun <= 0 && e.slow <= 0 && e.blind <= 0 && e.burn <= 0) continue;
-    float reach = goodFor(e);
-    if (e.kind == EffectKind::Lob) reach += e.radius * .4f;
+    float reach = goodFor(e) * by.range;
+    if (e.kind == EffectKind::Lob) reach += e.radius * by.size * .4f;
     if (e.kind == EffectKind::MeleeCone) reach += .3f;
-    if (e.kind == EffectKind::AreaBurst) reach += e.radius * .6f + leap;
+    if (e.kind == EffectKind::AreaBurst) reach += e.radius * by.size * .6f + leap;
     if (e.count > 1 && e.apart <= 0) reach *= .6f;             // a spread of pellets only counts from close by
     if (e.kind == EffectKind::Dash && !e.hitOnPass) continue;
     if (u.harms && reach <= u.reach) continue;
@@ -240,14 +240,16 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
       const bool waits = w.wait(self, s, i) > 0;
       if (!a.chosen() || (a.wields && w.away(self)) || (now >= me.choices(s) && i != now) || !w.owns(self, s, i) || !w.affords(self, s, i)) continue;
       if (waits && (a.sooner.empty() || !w.pays(self, a.sooner))) continue;
-      const Special p = specialOf(me, a);
+      const Extent by = w.extent(self, s);
+      Special p = specialOf(me, a);
+      p.range *= p.purpose == Purpose::Ring ? by.size : by.range;
       const ThingDef* k = p.thing >= 0 ? &me.things[size_t(p.thing)] : nullptr;
       float worth = 0;
       glm::vec2 aim = self.pos + dir * std::min(p.range, dist);
       switch (p.purpose) {
         case Purpose::Blow: case Purpose::Own: break;
         case Purpose::Shot: {
-          const Use u = useOf(a);
+          const Use u = useOf(a, false, by);
           if (m.visible && sight && dist < u.reach * .8f && dist > 2) worth = .85f, aim = m.seenPos + m.seenVel * (u.arrival(dist) * m.lead);
           break;
         }
@@ -283,7 +285,7 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
           if (w.phaseTime_ > 1.f || m.visible) worth = w.creatures(self.id, false) >= me.pack && a.needed.empty() && s != Slot::Ult ? .3f : 1.f; break;
         case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 40 ? .3f : foe.lit > 5 ? 1.f : .7f; break;    // close to the stun, the light is worth more
         case Purpose::Flash:
-          for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && (k->glare.exists() ? !self.vivid : glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0)) worth = 1;
+          for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && (k->glare.exists() ? !self.vivid : glm::distance(t.pos, foe.pos) < k->effects.front().radius * t.extent.size && foe.shown > 0)) worth = 1;
           break;
         case Purpose::Piece: {
           int mine = 0;
@@ -358,11 +360,11 @@ Input World::Ops::think(const Fighter& self) {
   int skillSlot = kSkills[m.pick], healSlot = -1;
   for (const int s : kSkills) if (me.abilities[s].exists() && heals(s)) healSlot = s;
   if (!me.abilities[skillSlot].exists() || skillSlot == healSlot || !w.owns(self, skillSlot)) skillSlot = Slot::Skill;
-  const Use skill = useOf(me.abilities[skillSlot], self.enraged);
+  const Use skill = useOf(me.abilities[skillSlot], self.enraged, w.extent(self, skillSlot));
   const AbilityDef& last = me.abilities[Slot::Ult];
-  const Use finisher = last.needsRage ? useOf(last, true) : Use{};
+  const Use finisher = last.needsRage ? useOf(last, true, w.extent(self, Slot::Ult)) : Use{};
   const HopDef& hop = me.abilities[Slot::Dash].hop;
-  const float dashLength = dashRange(me.abilities[Slot::Dash]);
+  const float dashLength = dashRange(me.abilities[Slot::Dash]) * w.extent(self, Slot::Dash).range;
   const bool ranged = attack.reach > 4;
 
   // The opponent is only looked at a few times a second and imagined to carry on in between: this is the reaction time.
@@ -452,16 +454,17 @@ Input World::Ops::think(const Fighter& self) {
   for (const Fighter& o : w.fighters_) {
     if (o.team == self.team || o.castSlot < 0 || !w.canSee(self, o) || o.castTime < h.notice || o.castTime >= h.notice + kDt - 1e-5f) continue;
     const std::vector<Effect>& coming = w.castEffects(o);
+    const Extent by = w.extent(o, o.castSlot);
     const bool leaps = std::any_of(coming.begin(), coming.end(), [](const Effect& e) { return e.toAim && e.kind == EffectKind::Dash; });
     for (const Effect& e : coming) {
       if (h.swing > 0 && e.kind == EffectKind::MeleeCone && !leaps && self.castSlot < 0) {
-        const float left = e.at - o.castTime, out = e.range + me.radius - glm::distance(o.pos, self.pos);
+        const float left = e.at - o.castTime, out = e.range * by.range + me.radius - glm::distance(o.pos, self.pos);
         if (left <= 0 || out < 0 || out > left * me.speed || random() > h.swing) continue;
         m.evadeDir = norm(self.pos - o.pos, -dir), m.evade = left + kDt;
         break;
       }
       const glm::vec2 centre = e.range > 0 || leaps ? o.castPoint : o.pos;
-      if (e.kind != EffectKind::AreaBurst || e.at < o.castTime || glm::distance(centre, self.pos) > e.radius + me.radius) continue;
+      if (e.kind != EffectKind::AreaBurst || e.at < o.castTime || glm::distance(centre, self.pos) > e.radius * by.size + me.radius) continue;
       if (random() > h.burst) break;
       m.evadeDir = norm(self.pos - centre, -dir);
       m.evade = e.at - o.castTime + .05f;
@@ -481,7 +484,7 @@ Input World::Ops::think(const Fighter& self) {
   }
   if (h.swing > 0)                               // out of the line of a beam
     for (const Fighter& o : w.fighters_) {
-      const Effect* e = o.team == self.team || me.blind ? nullptr : w.beam(o);
+      const std::optional<Effect> e = o.team == self.team || me.blind ? std::nullopt : w.beam(o);
       if (!e || !w.canSee(self, o)) continue;
       const glm::vec2 rel = self.pos - o.pos, side{o.castDir.y, -o.castDir.x};
       const float off = glm::dot(rel, side);
@@ -497,7 +500,7 @@ Input World::Ops::think(const Fighter& self) {
       const size_t next = t.uses > 0 ? size_t(t.next) : 0;
       const float until = next >= k.effects.size() ? 9.f : t.uses > 0 ? k.effects[next].at - t.since : k.arm + k.fuse - t.age;
       if (until > .55f - h.notice || m.evade > 0) continue;
-      const Effect& e = k.effects[next];
+      const Effect e = scaled(k.effects[next], t.extent);
       const glm::vec2 rel = self.pos - t.pos;
       for (int i = 0; i < e.lines; ++i) {
         const glm::vec2 d = dirOf(t.angle + e.angle + 6.2831853f * float(i) / float(e.lines)), side{d.y, -d.x};
@@ -508,8 +511,8 @@ Input World::Ops::think(const Fighter& self) {
       }
       continue;
     }
-    if (k.damage > 0 || k.slow > 0) dangers.push_back({t.pos, k.area});
-    else if ((k.trigger > 0 || k.fuse > 0) && !k.effects.empty()) dangers.push_back({t.pos, std::max(k.trigger, k.fuse > 0 ? k.effects.front().radius : 0.f)});
+    if (k.damage > 0 || k.slow > 0) dangers.push_back({t.pos, k.area * t.extent.size});
+    else if ((k.trigger > 0 || k.fuse > 0) && !k.effects.empty()) dangers.push_back({t.pos, std::max(k.trigger, k.fuse > 0 ? k.effects.front().radius : 0.f) * t.extent.size});
   }
   for (const Board& b : w.boards_) {              // squares that are open or about to be
     if (me.blind || b.team == self.team || (h.blindTo && b.id % h.blindTo == 0) || (b.effect.once && (b.hitMask >> unsigned(self.id) & 1))) continue;
@@ -517,7 +520,7 @@ Input World::Ops::think(const Fighter& self) {
   }
   for (const Thing& t : w.things_)                // and where a piece is about to come down
     if (const ThingDef& k = w.kind(t); !me.blind && t.team != self.team && k.orders.exists() && !k.effects.empty() && (t.age < k.arm || (k.orders.leaps && t.ride > 0)) && !(h.blindTo && t.id % h.blindTo == 0))
-      if (k.effects.front().kind == EffectKind::AreaBurst) dangers.push_back({t.ride > 0 ? t.goal : t.pos, k.effects.front().radius});
+      if (k.effects.front().kind == EffectKind::AreaBurst) dangers.push_back({t.ride > 0 ? t.goal : t.pos, k.effects.front().radius * t.extent.size});
   const auto burning = [&](glm::vec2 p, float margin) -> const Danger* {
     for (const Danger& z : dangers) if (glm::distance(z.pos, p) < z.radius + margin) return &z;
     return nullptr;
@@ -694,7 +697,7 @@ void World::Ops::fence(const Fighter& self, Input& in) {
   const AbilityDef& dash = w.ability(self, Slot::Dash);
   const bool web = std::any_of(dash.effects.begin(), dash.effects.end(), [](const Effect& e) { return e.web; });
   if (web) {
-    const float reach = dashRange(dash);
+    const float reach = dashRange(dash) * w.extent(self, Slot::Dash).range;
     if (!in.hold[Slot::Dash] && m.dashIn && self.castSlot < 0 && self.charging <= 0 && w.ready(self, Slot::Dash) && self.stock[Slot::Dash] >= 2 && dist > 7 && m.evade <= 0)
       in.hold[Slot::Dash] = !m.held[Slot::Dash] && sweepCircle(w.ground(), self.pos, self.pos + to * std::min(1.f, reach / dist), me.width(), false).t > .8f, in.aim = m.seenPos, m.dashIn = false;
     else if (in.hold[Slot::Dash] && glm::length(in.move) > .1f) {
@@ -705,7 +708,7 @@ void World::Ops::fence(const Fighter& self, Input& in) {
   if (self.charging > 0 && self.chargeSlot >= 0) {
     const AbilityDef& a = w.ability(self, self.chargeSlot);
     float reach = 0;
-    for (const Effect& e : a.effects) reach += e.range;
+    for (const Effect& e : a.effects) reach += e.range * w.extent(self, self.chargeSlot).range;
     const bool full = self.charging >= a.charge.full, close = dist < reach * .5f && self.charging > a.charge.full * .35f;
     const bool now = m.visible && ((full && dist < reach * .95f) || (close && w.phaseTime_ * 7 - std::floor(w.phaseTime_ * 7) < .1f));
     for (bool& key : in.hold) key = false;

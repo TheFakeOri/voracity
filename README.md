@@ -357,7 +357,7 @@ In a draft nobody has gold. Before each round you get four items to choose one f
 - Once all six places are full, the new item takes the place of your weakest one. The card says which, and you may also keep what you have.
 - Against the bot you have as long as you like. Between players there are 25 seconds (37 before the first round). Whoever hasn't chosen by then gets the one that suits their fighter best.
 
-Thirty-five regular items:
+Forty regular items:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
@@ -371,6 +371,8 @@ Thirty-five regular items:
 | I | Abilities | Chipped Focus | Passive | +10% magical damage. |
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
+| I | Abilities | Spilled Ink | Passive | +15% ability size. |
+| I | Abilities | Brass Spyglass | Passive | +20% ability range. |
 | II | Weapon | Drum Magazine (from Spare Pouch) | Passive | +8% attack speed, +60% max ammo. |
 | II | Weapon | Monster Rounds | Passive | +45% damage to monsters, wild ones and those that opponents call. |
 | II | Weapon | Butcher's Hone (from Whetstone) | Passive | +20% physical damage, 6% of physical damage dealt back as health. |
@@ -382,6 +384,7 @@ Thirty-five regular items:
 | II | Body | Effect Veiler | Active, 90 s | +9% max health, +7% magical damage. Takes every harmful effect and all of its stacks off you, even while you are stunned. |
 | II | Abilities | Grim Primer (from Chipped Focus) | Passive | +26% magical damage, 10% of magical damage dealt back as health. |
 | II | Abilities | Tide Glass (from Clockwork Charm) | Passive | -18% ability cooldowns, -12% dash cooldown, -12% item cooldowns. |
+| II | Abilities | Drowned Compass (from Brass Spyglass) | Passive | +10% magical damage, +10% ability size, +30% ability range. |
 | II | Abilities | Frost Phial | Active, 16 s | +6% magical damage. Shatter it where you aim for 14 damage and a slow of 50% for 2 seconds. |
 | III | Weapon | Thunder Nail (from Barbed Edge) | Passive, 7 s | +12% physical damage. Your next weapon hit strikes everybody around them for 11 damage and stuns for 0.25 seconds. |
 | III | Weapon | War Drum | Active, 24 s | +12% attack speed. Beat it to run 25% faster and deal 30% more damage for 5 seconds. |
@@ -389,6 +392,7 @@ Thirty-five regular items:
 | III | Body | Last Flask (from Field Dressing) | Passive, 40 s | +15 health, +1 health per second, +20% healing received. Below 30% health it heals you for 28. |
 | III | Body | Shackle Breaker | Active, 22 s | +20 health, effects on you end 30% sooner. Break free of every bad effect, even while stunned, and run 30% faster for 2 seconds. |
 | III | Abilities | Endless Wick (from Long Candle) | Passive, 8 s | -8% ability cooldowns, effects you cause last 35% longer, shields, fire, traps, creatures and forms last 35% longer. Using an ability gives you a shield of 15 for 3 seconds. |
+| III | Abilities | Widening Echo (from Spilled Ink) | Passive | +20 health, +35% ability size. |
 | III | Abilities | Rift Stone | Active, 15 s | -10% ability cooldowns, -10% dash cooldown. Slip up to 5.5 metres towards your aim. Nothing hits you on the way. |
 | IV | Weapon | Gallows Edge (from Butcher's Hone) | Passive, 3 s | +25 health, +45% physical damage, 15% of physical damage dealt back as health. A weapon hit that leaves them below 15% health kills them. |
 | IV | Weapon | Iron Storm (from Hair Trigger) | Passive, 3.5 s | +12% physical damage, +32% attack speed, +6% run speed. Your next weapon hit tears at everybody around them for 13 damage. |
@@ -396,6 +400,7 @@ Thirty-five regular items:
 | IV | Body | Colossus Plate (from Iron Ribs) | Passive, 6 s | +45 health, -15% damage taken. Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds. |
 | IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +35% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
+| IV | Abilities | Boundless Eye (from Drowned Compass) | Passive | +30% magical damage, -10% ability cooldowns, +50% ability size, +50% ability range. |
 
 Nineteen items with a rule of their own, marked with a small golden claw in the shop:
 
@@ -421,9 +426,10 @@ Nineteen items with a rule of their own, marked with a small golden claw in the 
 | IV | Abilities | Escalating Exposure | Passive | +20% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, up to 50. For each one they take 1% more magical damage. All stacks go once no new one came for 10 seconds. |
 | IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
 
-Two that depend on numbers:
+Three that depend on numbers:
 
 - Escalating Exposure counts all magical damage you deal: abilities, burning, items and creatures. Everybody struck at the same moment gets a stack. It adds up with Duality and Hask's light: 10 stacks of each are 25% more magical damage.
+- Ability size widens blasts, shots, blade swings, fires, traps and fields. Ability range is how far an ability, or whoever leaps with it, gets. Neither changes the weapon, the damage or how long a leap takes, and the dash only gains from a Vast Seal. Nothing gets more than three times as large. The circles on the ground and the details of an ability show the new size.
 - Giant Killer's extra damage has the type of the bullet and grows with your damage bonuses. It is only offered to fighters whose weapon needs ammo.
 
 The Nest Egg:
@@ -433,13 +439,14 @@ The Nest Egg:
 - Each round makes the bonuses a quarter stronger, up to twice as strong before round five. The shop lists what you have hatched.
 - Then the egg is gone, and you can buy another. A draft has no gold and no eggs.
 
-Eight imbue items. Each is bound to one ability of yours, and changes only that one:
+Nine imbue items. Each is bound to one ability of yours, and changes only that one:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
 | I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 7. |
 | I | Abilities | Ember Seal | Imbue | The imbued ability: +20% damage. |
 | II | Abilities | Hollow Seal (from Clockwork Charm) | Imbue | The imbued ability: -40% cooldown. -8% ability cooldowns. |
+| II | Abilities | Vast Seal (from Spilled Ink) | Imbue | The imbued ability: +60% size, +40% range. |
 | III | Weapon | Magical Arsenal | Imbue, 0.5 s | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
 | III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +20 health. Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds. |
 | III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +30% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
@@ -520,11 +527,11 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
      "stats": {"damage": {"physical": 0.15}}, "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"slow": 0.3, "slowTime": 1, "fx": "steel_nail"}}}
 
 - `group` is `weapon`, `body` or `abilities`. `from` names the cheaper item it is built from. `about` describes the power; the shop writes the lines about `stats` by itself.
-- `stats`: `health` and `regen` in points; as fractions `vigor` (more of the full health), `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner), `mend` (healing received) and `monsters` (damage to every creature; only offered where there are some). Several items add up.
+- `stats`: `health` and `regen` in points; as fractions `vigor` (more of the full health), `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `size` and `range` (abilities are larger and reach farther; not the weapon), `tough` (what others put on you ends sooner), `mend` (healing received) and `monsters` (damage to every creature; only offered where there are some). Several items add up.
 - `power` is what it does now and then. `when` is `key` for an active item, or what sets a passive one off: `hit`, `weapon_hit`, `ability_hit`, `hurt`, `low` (below `share` of the health), `fatal` (a blow that would kill leaves `share` of the health), `cast`, `dash` or `start`. `cooldown` is in seconds. `effects` are done by the owner and are written like those of an ability. `strike` is one effect for whoever was hit, or who hit the owner; with a `radius` it also reaches everybody around them. `stunned` lets the key work during a stun. `bot` says when a bot presses it: `near`, `far`, `hurt` or `held`, with a `range`.
 - `lasting` at the top of the file defines new lasting effects, as in a character.
 - `boons` at the top of the file are the lasting bonuses that come out of an egg, each with its `stats` and, if you like, its `odds`.
-- `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects` and `abilities` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
+- `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects`, `abilities`, `size` and `range` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
 - `trick` picks one of the twenty rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
 - The picture is `assets/ui/items/ID.png`. `tools/make_item_icons.py` draws it from a shape in `tools/item_shapes`; without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 

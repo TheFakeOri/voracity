@@ -107,7 +107,7 @@ void Props::update(float dt, const World& world, const Content& content, const s
     if (v.look->flare != glm::vec3(0) && v.ending < 0) effects.flare(ground(v.pos, .16f), v.look->flare, saturate(v.age / .3f) * saturate((v.def->life - v.age) / 1.5f), dt);
     if (v.def->smoke > 0 && v.age > v.def->arm) {
       const float left = v.ending >= 0 ? 0.f : v.def->life - v.age;
-      for (v.debt += dt * 34 * saturate((left - .9f) * 2); v.debt >= 1; v.debt -= 1) effects.smoke(v.pos, v.def->smoke * saturate(v.age / .8f));
+      for (v.debt += dt * 34 * saturate((left - .9f) * 2); v.debt >= 1; v.debt -= 1) effects.smoke(v.pos, v.def->smoke * v.thing.extent.size * saturate(v.age / .8f));
     }
   }
   std::erase_if(things_, [](const ThingView& v) { return v.ending >= 0 && v.ending >= length(v) + (v.why == 3 || v.why == 5 ? 0.f : kDissolve); });
@@ -202,11 +202,11 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     if (v.ending < 0) {
       // Whose it is, and how far it reaches.
       const bool works = v.age >= d.arm, trap = d.trigger > 0 && !d.own && !d.anyone;
-      const float reach = d.area > 0 ? d.area : trap ? d.trigger + .3f : d.own && d.trigger > 0 && k.flare != glm::vec3(0) ? d.trigger : 0.f;
+      const float wide = v.thing.extent.size, reach = d.area > 0 ? d.area * wide : trap ? d.trigger * wide + .3f : d.own && d.trigger > 0 && k.flare != glm::vec3(0) ? d.trigger * wide : 0.f;
       if (d.piercing && works && v.thing.team == eye.team) {      // listens: a wave runs outwards, again and again
         const float t = std::fmod((v.age - d.arm) / 1.6f, 1.f);
-        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.sight, .05f}, glm::vec4(team, .45f * there), 1});
-        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.sight * t, .10f + .10f * t}, glm::vec4(glm::mix(team, glm::vec3(.55f, .95f, .42f), .5f), .75f * there * (1 - t)), 1});
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.sight * v.thing.extent.size, .05f}, glm::vec4(team, .45f * there), 1});
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.sight * v.thing.extent.size * t, .10f + .10f * t}, glm::vec4(glm::mix(team, glm::vec3(.55f, .95f, .42f), .5f), .75f * there * (1 - t)), 1});
       }
       if (reach > 0) {
         scene.decals.push_back({DecalShape::Ring, v.pos, 0, {reach, .05f}, glm::vec4(team, (works ? .8f : .4f) * there), 1});
@@ -281,7 +281,7 @@ void Props::ghost(FrameScene& scene, const Content& content, const World::Spot& 
   if (spot.def < 0 || spot.kind < 0) return;
   const ThingDef& d = content.defs[size_t(spot.def)].things[size_t(spot.kind)];
   const glm::vec3 color = fits ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f);
-  const float reach = d.area > 0 ? d.area : d.sight > 0 ? d.sight : d.trigger > 0 ? d.trigger + .3f : 0.f;
+  const float wide = spot.extent.size, reach = d.area > 0 ? d.area * wide : d.sight > 0 ? d.sight * wide : d.trigger > 0 ? d.trigger * wide + .3f : 0.f;
   if (reach > 0) scene.decals.push_back({DecalShape::Ring, spot.pos, 0, {reach, .05f}, glm::vec4(color, .7f), 1});
   if (d.glare.exists()) scene.decals.push_back({DecalShape::Cone, spot.pos, spot.angle, {d.glare.length, d.glare.halfAngle}, glm::vec4(color, .30f), 1});      // what it will see
   if (d.grid <= 0) scene.decals.push_back({DecalShape::Ring, spot.pos, 0, {std::max(.35f, d.half.x > 0 ? d.half.x : d.radius), .05f}, glm::vec4(color, .8f), 1});

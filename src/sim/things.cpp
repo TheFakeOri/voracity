@@ -11,7 +11,7 @@ glm::vec2 local(const Thing& t, glm::vec2 p) {
   return {glm::dot(d, x), glm::dot(d, z)};
 }
 bool inside(const Thing& t, const ThingDef& k, glm::vec2 p, float radius) {
-  if (k.area > 0) return glm::distance(p, t.pos) <= k.area + radius;
+  if (k.area > 0) return glm::distance(p, t.pos) <= k.area * t.extent.size + radius;
   if (k.half.x <= 0) return false;
   const glm::vec2 l = glm::abs(local(t, p));
   return l.x <= k.half.x && l.y <= k.half.y;
@@ -329,7 +329,7 @@ void World::Ops::dismiss(Fighter& f, bool given) {
 // ---- things
 bool World::spot(const Fighter& f, int slot, glm::vec2 aim, Spot& out) const {
   const Effect* e = placing(ability(f, slot));
-  if (e) spot(f, *e, aim, out);
+  if (e) spot(f, scaled(*e, extent(f, slot)), aim, out), out.extent = extent(f, slot);
   return e != nullptr;
 }
 void World::spot(const Fighter& f, const Effect& e, glm::vec2 aim, Spot& out) const {
@@ -379,6 +379,7 @@ Thing* World::Ops::put(const Fighter& owner, int kind, glm::vec2 pos, float angl
   Thing t;
   t.id = w.newId(owner.id), t.owner = owner.id, t.team = owner.team, t.slot = slot, t.def = int16_t(def), t.kind = int16_t(kind);
   t.pos = pos, t.angle = angle, t.health = k.health, t.from = from;
+  if (slot >= 0 && k.loot.empty() && !k.pickup) t.extent = w.extent(owner, slot);
   if (slot >= 0 && k.loot.empty()) t.longer = 1 + w.stats(owner).abilities;
   w.things_.push_back(t);
   Event& ev = emit(EventKind::Placed, owner, dirOf(angle), slot);
@@ -414,7 +415,8 @@ void World::Ops::spring(Thing& t, int by) {
   ev.other = t.id, ev.pos = t.pos, ev.fx = w.kind(t).id;
 }
 
-void World::Ops::goOff(Thing& t, const Effect& e) {
+void World::Ops::goOff(Thing& t, const Effect& does) {
+  const Effect e = scaled(does, t.extent);
   Fighter& by = w.fighters_[size_t(t.by >= 0 ? t.by : t.owner)];
   switch (e.kind) {
     case EffectKind::AreaBurst: {
@@ -558,8 +560,8 @@ void World::Ops::mirror(Projectile& p) {
     const ThingDef& k = w.kind(t);
     if (k.mirror <= 0 || t.gone || t.team == p.team || !armed(t, k)) continue;
     const float d = glm::distance(p.pos, t.pos);
-    if (t.uses < k.uses && d < k.trigger && glm::dot(t.pos - p.pos, p.vel) > 0) spring(t, t.owner);
-    if (t.uses <= 0 || t.since > k.mirror || d > k.area) continue;
+    if (t.uses < k.uses && d < k.trigger * t.extent.size && glm::dot(t.pos - p.pos, p.vel) > 0) spring(t, t.owner);
+    if (t.uses <= 0 || t.since > k.mirror || d > k.area * t.extent.size) continue;
     if (p.effect.wielded) return returning(p);   // nobody keeps the weapon of somebody else
     const Fighter& shooter = w.fighters_[size_t(p.owner)];
     spend(p);
@@ -607,7 +609,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const bool idle = t.uses == 0 || (size_t(t.next) >= k.effects.size() && t.since >= k.rearm);
   if (fighting && idle && t.uses < k.uses) {
     int by = -1;
-    float closest = k.trigger;
+    float closest = k.trigger * t.extent.size;
     if (k.trigger > 0)
       for (const Fighter& f : w.fighters_) {
         if (f.act == Act::Dead || f.entering > 0 || f.aloft() || (!k.anyone && (f.team == t.team) != k.own) || (k.pickup && !useful(t, f)) || (!k.loot.empty() && !w.opens(f, t))) continue;
@@ -636,7 +638,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
       if (!mine && in && k.pull > 0 && !f.up() && !f.dashing && canHit(t.team, f) && !w.def(f.def).summon.boss && w.clearSight(t.pos, f.pos)) {   // the closer, the stronger
         const glm::vec2 way = t.pos - f.pos;
         const float far = glm::length(way);
-        if (far > .25f) slide(w.ground(), f.pos, way * (std::min(far, k.pull * (1.25f - .5f * std::min(1.f, far / k.area)) * kStep) / far), w.def(f.def).width());
+        if (far > .25f) slide(w.ground(), f.pos, way * (std::min(far, k.pull * (1.25f - .5f * std::min(1.f, far / (k.area * t.extent.size))) * kStep) / far), w.def(f.def).width());
       }
       if (!mine && in && !f.up() && canHit(t.team, f)) {
         f.mud = std::max(f.mud, k.slow);
@@ -646,7 +648,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
           hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, {0, 1}), std::move(e), false, false, true});
         }
       }
-      if (!mine && k.sight > 0 && glm::distance(f.pos, t.pos) < k.sight && (k.piercing || w.clearSight(t.pos, f.pos))) f.shown = std::max(f.shown, kReveal);
+      if (!mine && k.sight > 0 && glm::distance(f.pos, t.pos) < k.sight * t.extent.size && (k.piercing || w.clearSight(t.pos, f.pos))) f.shown = std::max(f.shown, kReveal);
     }
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;

@@ -163,8 +163,9 @@ bool World::canSee(const Fighter& viewer, const Fighter& target) const {
   if (target.cover && target.castSlot < 0 && glm::distance(viewer.pos, target.pos) > kUnderRoof) return false;
   for (const Thing& t : things_)                        // smoke hides whatever is more than a step behind its edge, from both sides
     if (const ThingDef& k = kind(t); k.smoke > 0 && t.age >= k.arm) {
+      const float wide = k.smoke * t.extent.size;
       const glm::vec2 a = viewer.pos - t.pos, way = target.pos - viewer.pos;
-      const float dd = glm::dot(way, way), b = glm::dot(a, way), c = glm::dot(a, a) - k.smoke * k.smoke, disc = b * b - dd * c;
+      const float dd = glm::dot(way, way), b = glm::dot(a, way), c = glm::dot(a, a) - wide * wide, disc = b * b - dd * c;
       if (dd < 1e-6f || disc <= 0) continue;
       const float root = std::sqrt(disc), in = std::clamp((-b - root) / dd, 0.f, 1.f), out = std::clamp((-b + root) / dd, 0.f, 1.f);
       if ((out - in) * std::sqrt(dd) > 1.2f) return false;
@@ -609,10 +610,11 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   const glm::vec2 toAim = (goal ? goal->pos : in.aim) - f.pos;
   f.castDir = hops > 0 ? f.castDir : norm(toAim, dirOf(f.facing));
   if (slot == Slot::Dash && !a.free() && !web && glm::length(in.move) > .1f) f.castDir = glm::normalize(in.move);  // dash where you run
+  const float farther = w.extent(f, slot).range;
   float reach = 0;
   bool leaps = false, over = false;
   for (const Effect& e : effects) {
-    if (e.kind == EffectKind::AreaBurst || e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.toAim) reach = std::max(reach, e.range);
+    if (e.kind == EffectKind::AreaBurst || e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.toAim) reach = std::max(reach, e.range * farther);
     if (e.bats) reach = std::max(reach, kBatted);
     leaps |= e.toAim && e.kind == EffectKind::Dash, over |= e.over;
   }
@@ -655,6 +657,7 @@ void World::Ops::fireEffects(Fighter& f) {
   if (f.castSlot >= 0) if (const AbilityDef::Charge& c = w.casting(f).charge; c.exists()) way = c.weak + (1 - c.weak) * f.charged;   // struck before it was full
   if (f.castSlot >= 0 && w.casting(f).from == AbilityDef::From::OffCard) strength *= 1 + w.def(f.def).grow.stronger * float(std::max(0, m.leapt - 1));
   const bool weapon = f.castSlot == Slot::Attack || f.castSlot == Slot::AltAttack;
+  const Extent extent = w.extent(f, f.castSlot);
   if (const int i = weapon ? trick(f, Trick::Count) : -1; i >= 0 && f.itemTally[i] >= w.item(f, i)->trick.most) strength *= 1 + w.item(f, i)->trick.amount;
   while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) {
     if (m.nextEffect == 0 && !spend(f)) return;            // whoever is stunned before that keeps it
@@ -665,8 +668,8 @@ void World::Ops::fireEffects(Fighter& f) {
       --f.shells, m.sinceShot = 0;
     }
     const float longer = weapon ? 1.f : 1 + w.stats(f).abilities + w.gift(f, f.castSlot).abilities;
-    if (longer == 1 && way >= 1 && (strength == 1 || e.damage <= 0)) { if (!weapon) twice(f, e); fire(f, e); if (weapon) again(f, e); continue; }
-    Effect better = e;
+    if (longer == 1 && way >= 1 && extent.usual() && (strength == 1 || e.damage <= 0)) { if (!weapon) twice(f, e); fire(f, e); if (weapon) again(f, e); continue; }
+    Effect better = scaled(e, extent);
     better.damage *= strength * way, better.knockback *= way;
     if (e.kind == EffectKind::Dash) better.range *= way;
     better.shieldTime *= longer, better.burn *= longer, better.lasts *= longer, better.hear *= longer;

@@ -28,6 +28,8 @@ ITEMS = {
     "duality": ("duality", BONE, WEAPON), "marksman": ("target-shot", BRASS, WEAPON), "magical_arsenal": ("supersonic-bullet", VIOLET, WEAPON), "escalating_resilience": ("shield-echoes", RUST, BODY), "effect_veiler": ("hood", INK, BODY),
     "giant_killer": ("ogre", MOSS, WEAPON), "escalating_exposure": ("beams-aura", VIOLET, ABILITIES),
     "monster_rounds": ("silver-bullet", STEEL, WEAPON), "nest_egg": ("nest-eggs", BRASS, ABILITIES),
+    "spilled_ink": ("ink-swirl", INK, ABILITIES), "brass_spyglass": ("spyglass", BRASS, ABILITIES), "drowned_compass": ("compass", ICE, ABILITIES), "widening_echo": ("echo-ripples", STEEL, ABILITIES),
+    "boundless_eye": ("third-eye", BONE, ABILITIES), "vast_seal": ("expanded-rays", BRASS, ABILITIES),
     "seeing_double": ("double-face-mask", VIOLET, ABILITIES),
     "ember_seal": ("wax-seal", EMBER, ABILITIES), "moss_seal": ("leaf-swirl", MOSS, BODY), "hollow_seal": ("double-ringed-orb", INK, ABILITIES), "warding_seal": ("shieldcomb", STEEL, BODY),
     "winter_seal": ("snowflake-2", ICE, ABILITIES), "car_battery": ("car-battery", IRON, ABILITIES), "crown_seal": ("crown", BRASS, ABILITIES),

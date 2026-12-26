@@ -236,15 +236,16 @@ glm::vec2 Game::stickPoint(const InputLayer& in, float dt) {
   for (const int s : {int(Skill), int(Skill2), int(Skill3), int(Ult), int(Dash), int(Attack)}) {
     if (!input_.hold[s] && latched_[s] <= 0) continue;
     const AbilityDef& a = world_->ability(me, s);
+    const Extent by = world_->extent(me, s);
     bool places = false, leaps = false, wall = false, hurts = false;
     for (const Effect& e : a.effects) {
       if (e.kind != EffectKind::Lob && e.kind != EffectKind::Place && e.kind != EffectKind::Summon && e.kind != EffectKind::AreaBurst && !e.toAim) continue;
-      want.reach = std::max(want.reach, e.range);
+      want.reach = std::max(want.reach, e.range * by.range);
       leaps |= e.toAim, places |= e.kind == EffectKind::Place;
       if (e.kind != EffectKind::Place || e.index < 0) continue;
       const ThingDef& k = world_->def(me.def).things[size_t(e.index)];
       wall |= !k.walls.empty();
-      for (const Effect& does : k.effects) if (does.kind == EffectKind::Squares && does.lines == 4) for (PadAim::Foe& f : foes) f.off = besideSquare(me.pos, f.pos, does);
+      for (const Effect& does : k.effects) if (does.kind == EffectKind::Squares && does.lines == 4) for (PadAim::Foe& f : foes) f.off = besideSquare(me.pos, f.pos, scaled(does, by));
     }
     if (want.reach <= 0) continue;
     for (const Effect& e : a.effects) hurts |= e.damage > 0;
@@ -313,7 +314,7 @@ void Game::padOrder(const InputLayer& in, float dt) {
     if (!t) return;
     bool slow = false;
     for (const PadAim::Foe& f : padFoes()) slow |= aimHelp_ && glm::distance(f.pos, orderAt_) < 1;
-    orderAt_ = t->pos + PadAim::slide(orderAt_ - t->pos, stick, world_->kind(*t).orders.range, slow, dt);
+    orderAt_ = t->pos + PadAim::slide(orderAt_ - t->pos, stick, world_->kind(*t).orders.range * t->extent.range, slow, dt);
     return;
   }
   ordering_ = -1;
@@ -706,7 +707,7 @@ void Game::handle(const Event& e) {
         if (list[i].kind != EffectKind::Dash && list[i].fx == e.fx) { effect = &list[i]; v.fired = int(i) + 1; }
       if (!effect || !shown) break;
       if (effect->kind == EffectKind::MeleeCone) {
-        effects_.slash(e.fighter, e.pos, e.dir, e.amount, effect->halfAngle, style, v.actor.ready() ? v.actor.sweep() : -1.f), v.sway += e.dir * 1.7f;
+        effects_.slash(e.fighter, e.pos, e.dir, e.amount, e.item >= 0 ? effect->halfAngle : scaled(*effect, world_->extent(f, e.slot)).halfAngle, style, v.actor.ready() ? v.actor.sweep() : -1.f), v.sway += e.dir * 1.7f;
         if (effect->guard > 0 && e.fighter == me_) camera_.shake(effect->damage > 30 ? .22f : .07f);
       } else if (effect->kind == EffectKind::Beam) effects_.ignition(tipOf(size_t(e.fighter)), e.dir, style), camera_.shake(.45f * nearness(e.pos));
       else if (effect->kind == EffectKind::Projectile) {
@@ -1303,9 +1304,9 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (t.gone || t.age < d.arm || (t.owner != me_ && !inView(t.pos))) continue;
     if (d.pull > 0) {
       const FxStyle style = styleFor("", EffectKind::AreaBurst, world_->def(t.def).color);
-      effects_.whirlpool(t.pos, d.area, style, saturate((t.age - d.arm) / .25f), dt);
+      effects_.whirlpool(t.pos, d.area * t.extent.size, style, saturate((t.age - d.arm) / .25f), dt);
       for (size_t i = 0; i < fighters.size(); ++i)
-        if (const Fighter& o = fighters[i]; o.team != t.team && o.act != Act::Dead && !o.up() && views_[i].seen > .5f && glm::distance(o.pos, t.pos) < d.area && world_->clearSight(o.pos, t.pos)) effects_.caught(t.pos, views_[i].pos, style);
+        if (const Fighter& o = fighters[i]; o.team != t.team && o.act != Act::Dead && !o.up() && views_[i].seen > .5f && glm::distance(o.pos, t.pos) < d.area * t.extent.size && world_->clearSight(o.pos, t.pos)) effects_.caught(t.pos, views_[i].pos, style);
     }
   }
   for (const Echo& x : world_->echoes()) effects_.anchor(kEchoKey + x.id, x.pos());
@@ -1421,7 +1422,7 @@ void Game::threads(size_t index, float dt) {
   if (!k || v.seen <= .5f || f.act == Act::Dead) return;
   const FxStyle style = styleFor("", EffectKind::MeleeCone, world_->def(f.def).color);
   const bool blade = k->edged >= 0 && size_t(v.held) < k->weapons.size() && k->weapons[size_t(v.held)].model == k->edged && !v.actor.bare();
-  const Effect* beam = world_->beam(f);
+  const std::optional<Effect> beam = world_->beam(f);
   const Effect* web = nullptr;
   if (f.castSlot == Dash) for (const Effect& e : world_->castEffects(f)) if (e.web) web = &e;
   const Effect* wound = nullptr;                 // a beam that is still gathering
@@ -1443,7 +1444,7 @@ void Game::threads(size_t index, float dt) {
     effects_.lance(at, ground(v.pos + dirOf(angle) * std::max(.8f, far), .95f), style, beam->radius * .7f, strength, dt);
     camera_.shake((f.id == me_ ? .05f : .02f) * nearness(f.pos));
   }
-  if (wound) effects_.windUp(tipOf(index), ground(v.pos + f.castDir * std::max(.8f, world_->ray(f.pos, f.castDir, wound->range, .05f, f.team)), .95f), style, saturate(f.castTime / wound->at), dt);
+  if (wound) effects_.windUp(tipOf(index), ground(v.pos + f.castDir * std::max(.8f, world_->ray(f.pos, f.castDir, wound->range * world_->extent(f, f.castSlot).range, .05f, f.team)), .95f), style, saturate(f.castTime / wound->at), dt);
   if (web) {
     const glm::vec3 to = ground(f.castPoint, .25f), at = from(k->source, glm::vec3(0));
     const float shot = saturate((f.castTime + .02f) / .06f), slack = f.dashing ? 0.f : .12f;
@@ -1595,8 +1596,8 @@ void Game::squares(FrameScene& scene) const {
     scene.decals.push_back({DecalShape::Ring, to, 0, {d.radius + .1f, .05f}, glm::vec4(color, .55f), 1});
     if (input_.grow || input_.hold[Skill] || ordering_ >= 0)
       for (const Effect& e : d.effects) if (e.kind == EffectKind::Squares) {
-        const Board b{0, me_, me.team, -1, to, 0, e, 0, 0};
-        for (int n = 0; n < Board::kCells; ++n) if (n / Board::kReach < e.lines && b.ring(n) <= e.reach) slab(b.cell(n), e.size * .95f, color, .35f, 0);
+        const Board b{0, me_, me.team, -1, to, 0, scaled(e, t->extent), 0, 0};
+        for (int n = 0; n < Board::kCells; ++n) if (n / Board::kReach < e.lines && b.ring(n) <= e.reach) slab(b.cell(n), b.effect.size * .95f, color, .35f, 0);
       }
   }
 }
@@ -1673,7 +1674,9 @@ void Game::telegraphs(FrameScene& scene, const Fighter& f, const FighterView& v)
   const float strength = f.id == me_ ? .5f : 1.f, now = f.castTime - (1 - alpha_) * World::kStep;
   const glm::vec2 dir = f.castDir;
   bool leaps = false, cone = false;
-  for (const Effect& e : world_->castEffects(f)) {
+  const Extent by = world_->extent(f, f.castSlot);
+  for (const Effect& usual : world_->castEffects(f)) {
+    const Effect e = scaled(usual, by);
     leaps |= e.toAim;
     if (e.kind == EffectKind::MeleeCone && f.castTime < e.at) { if (cone) continue; cone = true; }       // the first of a series says it all
     if (e.at < .1f || f.castTime >= e.at || (f.castSlot == Attack && e.kind == EffectKind::Projectile)) continue;     // too quick for a warning
@@ -1731,6 +1734,8 @@ void Game::preview(FrameScene& scene) const {
     const AbilityDef& a = world_->ability(me, s);
     if (!a.exists() || !a.onRelease || !world_->owns(me, s)) continue;
     const bool ready = world_->ready(me, s) && me.stunned <= 0;
+    std::vector<Effect> all = a.effects;           // as large as they are going to be
+    for (Effect& e : all) e = scaled(e, world_->extent(me, s));
     // Whoever would be given up for it.
     World::Price price;
     std::vector<int> asked = a.needed;
@@ -1740,12 +1745,12 @@ void Game::preview(FrameScene& scene) const {
       for (int id : price.creatures) scene.decals.push_back({DecalShape::Ring, views_[size_t(id)].pos, 0, {world_->def(world_->fighters()[size_t(id)].def).radius + .35f, .11f}, gold, 1});
       for (const Thing& t : world_->things()) if (std::find(price.things.begin(), price.things.end(), t.id) != price.things.end()) scene.decals.push_back({DecalShape::Ring, t.pos, 0, {world_->kind(t).radius + .35f, .11f}, gold, 1});
     }
-    for (const Effect& e : a.effects) if (e.kind == EffectKind::Summon && e.index >= 0) {
+    for (const Effect& e : all) if (e.kind == EffectKind::Summon && e.index >= 0) {
       const glm::vec2 to = aim_ - me.pos, at = me.pos + safeDir(to, dirOf(me.facing)) * std::min(e.range, glm::length(to));
       const glm::vec4 color(ready ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f), .8f);
       scene.decals.push_back({DecalShape::Ring, e.tribute && !price.creatures.empty() ? views_[size_t(price.creatures.front())].pos : at, 0, {world_->def(e.index).radius + .2f, .06f}, color, 1});
     }
-    for (const Effect& e : a.effects) if (e.kind == EffectKind::Beam || (e.kind == EffectKind::Projectile && e.splash > 0)) {
+    for (const Effect& e : all) if (e.kind == EffectKind::Beam || (e.kind == EffectKind::Projectile && e.splash > 0)) {
       const glm::vec2 dir = safeDir(aim_ - me.pos, dirOf(me.facing));
       const glm::vec4 color(ready ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f), .8f);
       const float far = clearDistance(me.pos, dir, e.range, e.radius);
@@ -1753,7 +1758,7 @@ void Game::preview(FrameScene& scene) const {
       if (e.splash > 0) scene.decals.push_back({DecalShape::Ring, me.pos + dir * far, 0, {e.splash, .05f}, color, 1});
     }
     if (World::Spot at; world_->spot(me, s, aim_, at)) { props_.ghost(scene, content_, at, ready); return; }
-    for (const Effect& e : a.effects) if (e.kind == EffectKind::Lob) {
+    for (const Effect& e : all) if (e.kind == EffectKind::Lob) {
       const glm::vec2 to = aim_ - me.pos;
       const glm::vec2 at = me.pos + safeDir(to, dirOf(me.facing)) * std::min(e.range, glm::length(to));
       scene.decals.push_back({DecalShape::Ring, at, 0, {e.radius, .06f}, glm::vec4(ready ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f), .8f), 1});
@@ -2059,7 +2064,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (t.gone || (t.team != fighters[size_t(me_)].team && !inView(t.pos))) continue;
     const float age = t.age + (alpha_ - 1) * World::kStep, since = t.uses > 0 ? t.since + (alpha_ - 1) * World::kStep : age - d.arm - d.fuse;
     for (size_t n = 0; n < d.effects.size(); ++n) {
-      const Effect& e = d.effects[n];
+      const Effect e = scaled(d.effects[n], t.extent);
       if (e.kind != EffectKind::Rays || since >= e.at) continue;
       const float wait = n == 0 ? d.arm + d.fuse : e.at - d.effects[n - 1].at, warn = saturate(1 - (e.at - since) / std::max(.05f, wait));
       for (int l = 0; l < e.lines; ++l) {

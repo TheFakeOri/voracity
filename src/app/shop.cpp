@@ -43,6 +43,7 @@ std::vector<std::string> statLines(const Stats& s, bool one) {
   less(s.cooldown, one ? "cooldown" : "ability cooldowns"), less(s.dash, "dash cooldown"), less(s.items, "item cooldowns");
   more(s.effects, one ? "duration of its effects" : "duration of effects you cause");
   more(s.abilities, one ? "duration of what it makes" : "duration of shields, fire, traps, creatures and forms");
+  more(s.size, one ? "size" : "ability size"), more(s.range, one ? "range" : "ability range");
   less(s.tough, "duration of effects on you");
   more(s.mend, "healing received");
   more(s.monsters, "damage to monsters, wild ones and those that opponents call");

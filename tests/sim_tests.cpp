@@ -2118,10 +2118,10 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 62 && tricks == 20 && kinds.size() == 20);
-  CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 22);
-  CHECK(tiers[0] == 16 && tiers[1] == 18 && tiers[2] == 16 && tiers[3] == 12);
-  CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 8);
+  CHECK(s.items.size() == 68 && tricks == 20 && kinds.size() == 20);
+  CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 28);
+  CHECK(tiers[0] == 18 && tiers[1] == 20 && tiers[2] == 17 && tiers[3] == 13);
+  CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 9);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
   std::vector<CharacterDef> none;
@@ -2466,6 +2466,33 @@ TEST(items, stacks_scars_and_streaks) {
     b.in[0].aim = {-5, 5}; b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 0); b.in[0].aim = {-3.5f, 0}; NEAR(b.blow(0, Attack), 11.5f, .01); }
   { CharacterDef shot = gun; shot.abilities[Attack].effects[0].count = 7, shot.abilities[Attack].effects[0].fan = 2; Bench b({-3.5f, 0}, shot); const int i = b.give(0, "marksman"); b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 1); b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 2); }      // one of the pellets is enough
   { Bench b; const int i = b.w.shop().find("marksman"); CHECK(!b.w.suits(b.at(0), i)); }
+}
+TEST(items, larger_and_farther) {
+  CharacterDef c = brawler();
+  c.health = 1000;
+  c.abilities[Skill] = once("blast", effect(EffectKind::AreaBurst), 1);
+  c.abilities[Skill].effects[0].range = 0, c.abilities[Skill].effects[0].radius = 2, c.abilities[Skill].effects[0].damage = 10;
+  c.abilities[Skill2] = once("bolt", effect(EffectKind::Projectile), 1);
+  Effect& bolt = c.abilities[Skill2].effects[0];
+  bolt.range = 4, bolt.radius = .2f, bolt.speed = 20, bolt.damage = 10;
+  const auto hits = [&](float away, int slot, std::initializer_list<const char*> with) { Bench b({-5 + away, 0}, c); for (const char* id : with) b.give(0, id); return b.blow(0, slot) > 0; };
+  const ShopDef shop = shelf();
+  const auto of = [&](const char* id) -> const Stats& { return shop.items[size_t(shop.find(id))].stats; };
+  const float body = c.radius, one = of("spilled_ink").size, far = of("brass_spyglass").range;
+  CHECK(hits(2 + body - .05f, Skill, {}) && !hits(2 + body + .1f, Skill, {}));
+  CHECK(hits(2 * (1 + one) + body - .05f, Skill, {"spilled_ink"}) && !hits(2 * (1 + one) + body + .1f, Skill, {"spilled_ink"}) && !hits(2 + body + .1f, Skill, {"brass_spyglass"}));
+  CHECK(!hits(4 + body + .4f, Skill2, {}) && hits(4 * (1 + far) + body - .1f, Skill2, {"brass_spyglass"}) && !hits(4 * (1 + far) + body + .5f, Skill2, {"brass_spyglass"}));
+  { Bench b({-3.5f, 0}, c); const Extent none = b.w.extent(b.at(0), Skill); CHECK(none.usual());                  // several add up, and the weapon and the dash stay as they are
+    b.give(0, "spilled_ink"), b.give(0, "drowned_compass");
+    const Extent all = b.w.extent(b.at(0), Skill); NEAR(all.size, 1 + of("spilled_ink").size + of("drowned_compass").size, 1e-4); NEAR(all.range, 1 + of("drowned_compass").range, 1e-4);
+    CHECK(b.w.extent(b.at(0), Attack).usual() && b.w.extent(b.at(0), Dash).usual()); }
+  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "vast_seal"); b.order(0, imbuing(i, Dash));                     // only what it is bound to, and that may be the dash
+    CHECK(b.w.extent(b.at(0), Skill).usual() && b.w.extent(b.at(0), Dash).range > 1.3f);
+    Bench plain({-3.5f, 0}, c); const float from = b.at(0).pos.x, was = plain.at(0).pos.x;
+    for (Bench* x : {&b, &plain}) x->in[0].aim = {-5, 20}, x->tap(0, Dash, 60);
+    CHECK(glm::distance(b.at(0).pos, vec2(from, 0)) > 1.25f * glm::distance(plain.at(0).pos, vec2(was, 0))); }
+  { Effect e; e.kind = EffectKind::MeleeCone, e.range = 2, e.halfAngle = 2.5f; const Extent huge{3, 2}; CHECK(scaled(e, huge).halfAngle < 3.15f && scaled(e, huge).range == 4);
+    e.kind = EffectKind::Projectile, e.range = kEndless; CHECK(scaled(e, huge).range == kEndless); }
 }
 TEST(items, magic_leaves_them_exposed) {
   CharacterDef c = brawler();

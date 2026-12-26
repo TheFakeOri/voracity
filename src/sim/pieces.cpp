@@ -27,8 +27,8 @@ const Thing* World::piece(const Fighter& f, glm::vec2 aim) const {
 glm::vec2 World::bound(const Thing& t, glm::vec2 aim) const {
   const ThingDef& k = kind(t);
   const glm::vec2 way = aim - t.pos;
-  const float far = glm::length(way);
-  const glm::vec2 to = glm::clamp(far > k.orders.range ? t.pos + way * (k.orders.range / far) : aim, -arena().half + k.radius, arena().half - k.radius);
+  const float far = glm::length(way), most = k.orders.range * t.extent.range;
+  const glm::vec2 to = glm::clamp(far > most ? t.pos + way * (most / far) : aim, -arena().half + k.radius, arena().half - k.radius);
   if (k.orders.leaps) return freeSpot(ground(), to, k.radius);
   return t.pos + (to - t.pos) * sweepCircle(ground(), t.pos, to, k.radius * .8f, true).t;
 }
@@ -172,7 +172,7 @@ void World::Ops::direct(const Fighter& self, Input& in) {
   const float far = glm::distance(t->pos, m.seenPos);
   const glm::vec2 ahead = m.seenPos + m.seenVel * (far / o.speed * m.lead);
   const glm::vec2 goal = o.leaps ? ahead : ahead + norm(ahead - t->pos, {0, 1}) * 1.3f;      // through, and out on the other side
-  if (far > o.range * .95f || (!o.leaps && w.blocked(t->pos, ahead, .2f))) return;
+  if (far > o.range * t->extent.range * .95f || (!o.leaps && w.blocked(t->pos, ahead, .2f))) return;
   in.aim = goal;
   in.grow = !m.grew;
 }

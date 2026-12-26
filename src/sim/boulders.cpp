@@ -33,7 +33,7 @@ const Thing* World::atHand(const Fighter& f, int index) const {
 }
 
 void World::Ops::knock(Thing& t, int slot, glm::vec2 dir) {
-  const Effect& e = w.kind(t).roll[0];
+  const Effect e = scaled(w.kind(t).roll[0], {1, t.extent.range});      // the boulder itself stays as large as it looks
   Projectile p;
   p.id = w.newId(t.owner);
   p.owner = t.owner, p.team = t.team, p.pos = clearOf(w.arena(), t.pos, e.radius), p.vel = dir * e.speed, p.radius = e.radius, p.effect = e, p.slot = t.slot >= 0 ? t.slot : slot, p.def = t.def;

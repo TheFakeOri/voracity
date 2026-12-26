@@ -21,6 +21,7 @@ struct Teller {
   const CharacterDef* by;                        // who deals it: the character, or a creature it calls
   bool creature = false, brisk = false;          // brisk: only its damage, no notes
   Stats has{};
+  Extent extent{};                               // of the ability that is told about
 
   Teller(const std::vector<CharacterDef>& d, const std::vector<LastingDef>& k, int which, const World* world, const Fighter* fighter)
     : defs(d), kinds(k), def(which), w(world), f(world ? fighter : nullptr), by(&d[size_t(which)]) { if (f) has = w->stats(*f); }
@@ -104,10 +105,10 @@ struct Teller {
 
   void effects(const std::vector<Effect>& list, float strength, bool weapon) {
     for (size_t i = 0; i < list.size(); ++i) {
-      const Effect& e = list[i];
+      const Effect e = scaled(list[i], extent);
       if (e.kind == EffectKind::Reap) { reap(e); continue; }
       size_t same = 1;
-      while (i + same < list.size() && alike(e, list[i + same])) ++same;
+      while (i + same < list.size() && alike(list[i], list[i + same])) ++same;
       const int times = int(same) * (e.kind == EffectKind::Projectile ? e.count : 1);
       if (e.damage > 0 && (e.kind != EffectKind::Dash || e.hitOnPass)) {
         std::string how;
@@ -179,11 +180,11 @@ struct Teller {
     }
     if (now) return;
     damage(DamageType::Magical, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
-    if (k.pull > 0) note("Drags enemies within " + metres(k.area) + " towards it and swallows their shots");
+    if (k.pull > 0) note("Drags enemies within " + metres(k.area * extent.size) + " towards it and swallows their shots");
     if (k.slow > 0) note("Slows whoever is on it by " + percent(k.slow));
     if (k.haste > 0) note("You run " + percent(k.haste) + " faster on it");
     if (k.boost > 0) note("You deal " + percent(k.boost) + " more damage on it");
-    if (k.sight > 0 && k.piercing) note("You see everybody within " + metres(k.sight) + " of it, walls or not");
+    if (k.sight > 0 && k.piercing) note("You see everybody within " + metres(k.sight * extent.size) + " of it, walls or not");
     if (k.own && k.trigger > 0 && k.arm > 1) note("Has to burn for " + seconds(k.arm) + " before you can use it");
     if (k.health <= 0 && (k.fuse > 0 || (k.trigger <= 0 && k.damage <= 0 && k.effects.empty() && k.area <= 0 && k.smoke <= 0))) return;      // over at once, or only there to be looked at
     const float stays = k.life * (1 + has.abilities);
@@ -197,17 +198,21 @@ struct Teller {
     note(std::string(count > 1 ? "Each fights" : "Fights") + " for " + seconds(c.summon.life * (1 + has.abilities)) + " and has " + amountText(c.health) + " health");
     const std::string was = before;
     const CharacterDef* me = by;
-    by = &c, creature = true;
+    const Extent mine = extent;
+    by = &c, creature = true, extent = {};
     for (const int s : {int(Attack), int(Skill), int(Skill2), int(Skill3), int(Ult)}) if (c.abilities[s].exists()) before = was + c.abilities[s].name + ": ", effects(c.abilities[s].effects, 1, false);
     before = was + "When it is killed: ";
     effects(c.summon.falls, 1, false);
-    by = me, creature = false, before = was;
+    by = me, creature = false, before = was, extent = mine;
   }
   void other(int shots) {
     const AbilityDef& a = defs[size_t(def)].abilities[AltAttack];
     if (!a.exists()) return;
     const size_t first = out.lines.size();
+    const Extent mine = extent;
+    extent = {};
     effects(a.effects, attack(AltAttack, 0), true);
+    extent = mine;
     for (size_t i = first; i < out.lines.size(); ++i) out.lines[i].how = "for each of " + std::to_string(shots) + " shots";
   }
   // What a weapon's own damage is multiplied by: its rarity, and an item that makes this very attack stronger.
@@ -242,7 +247,7 @@ struct Teller {
         for (const Effect& e : d->power.effects) rest(e, true);
         if (d->power.strikes) damage(d->power.strike.type, d->power.strike.damage, 1, "with its hit"), rest(d->power.strike, false);
         before = was;
-      } else if (!d->twice) note(d->name + " makes it stronger");
+      } else if (!d->twice) note(d->name + (d->gift.size > 0 && d->gift.damage[0] <= 0 && d->gift.damage[1] <= 0 ? " makes it larger" : " makes it stronger"));
     }
   }
   AbilityInfo done() {
@@ -254,7 +259,7 @@ struct Teller {
     const AbilityDef& a = d.ability(slot, pick);
     const bool weapon = slot == Attack || slot == AltAttack, here = f && f->def == def, raging = here && f->enraged;
     out.name = a.name, out.about = a.about;
-    if (here) sealed(slot);
+    if (here) sealed(slot), extent = w->extent(*f, slot);
     const float strength = attack(slot, pick);
     if (here && slot == Attack && strength > 1 && pick < kCarried && a.found > 0 && f->bag[slot][pick] > Common) {
       constexpr const char* kNames[] = {"", "Common", "Rare", "Epic", "Mythic"};
@@ -266,6 +271,7 @@ struct Teller {
     if (a.charge.exists()) {
       for (AbilityInfo::Line& l : out.lines) l.how += ", at full charge";
       Teller sooner(defs, kinds, def, w, f);       // let go at once, and just before it is full
+      sooner.extent = extent;
       sooner.effects(a.effects, strength, weapon);
       const float most = sooner.out.lines.empty() ? 0.f : sooner.out.lines.front().amount;
       if (most > 0) note("Let go sooner: " + amountText(most * a.charge.weak) + " to " + amountText(most) + " damage");
@@ -282,6 +288,7 @@ struct Teller {
       }
     if (!raging && !a.raged.empty()) {
       Teller then(defs, kinds, def, w, f);
+      then.extent = extent;
       then.effects(a.raged, strength, weapon);
       const std::string more = brief(then.out);
       note(more == brief(out) ? "Stronger at full rage" : "At full rage: " + more + " damage");
@@ -295,7 +302,7 @@ struct Teller {
     } else if (!a.free() && wait > 0) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
     if (a.missed > 0) note("If it meets nothing: ready again after " + seconds(a.missed));
     float reach = 0;
-    for (const Effect& e : list) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, e.range);
+    for (const Effect& e : list) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, scaled(e, extent).range);
     if (reach >= kEndless) out.facts.push_back("No maximum range"); else if (reach > 0) out.facts.push_back("Range " + metres(reach));
     if (a.charges > 1) out.facts.push_back(std::to_string(a.charges) + " charges");
     if (a.shells > 0) {

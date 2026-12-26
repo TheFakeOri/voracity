@@ -150,7 +150,7 @@ void Sounds::fighter(const World& w, const Fighter& f) {
   Play p; p.pos = f.pos;
   if (f.gliding()) audio_.hold(GlideKey | uint32_t(f.id), "gliding", w.def(f.def).id, p);
   if (f.charging > 0 && f.chargeSlot >= 0) audio_.hold(ChargeKey | uint32_t(f.id), "holding", w.ability(f, f.chargeSlot).id, p);
-  if (const Effect* e = w.beam(f)) audio_.hold(BeamKey | uint32_t(f.id), "beam", e->fx, p);
+  if (const std::optional<Effect> e = w.beam(f)) audio_.hold(BeamKey | uint32_t(f.id), "beam", e->fx, p);
   if (!f.enraged) return;
   audio_.hold(RageKey | uint32_t(f.id), "raging", w.def(f.def).id, p);
 }

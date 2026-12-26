@@ -11,7 +11,7 @@ void add(Stats& to, const Stats& s, float times = 1) {
   const auto one = [times](float& all, float more) { all += more * times; };
   one(to.health, s.health), one(to.vigor, s.vigor), one(to.regen, s.regen), one(to.speed, s.speed), one(to.rate, s.rate), one(to.ammo, s.ammo);
   for (int t = 0; t < kDamageTypes; ++t) one(to.damage[t], s.damage[t]), one(to.resist[t], s.resist[t]), one(to.leech[t], s.leech[t]);
-  one(to.cooldown, s.cooldown), one(to.dash, s.dash), one(to.items, s.items), one(to.effects, s.effects), one(to.abilities, s.abilities), one(to.tough, s.tough), one(to.mend, s.mend), one(to.monsters, s.monsters);
+  one(to.cooldown, s.cooldown), one(to.dash, s.dash), one(to.items, s.items), one(to.effects, s.effects), one(to.abilities, s.abilities), one(to.size, s.size), one(to.range, s.range), one(to.tough, s.tough), one(to.mend, s.mend), one(to.monsters, s.monsters);
 }
 
 // How much of what a character deals comes from its weapon, 0..1. Only a guess, for bots that have to choose.
@@ -49,7 +49,33 @@ bool doubles(const CharacterDef& c, const Effect& e) {
     default: return false;
   }
 }
+// Whether it gets anything out of being larger, or of reaching farther.
+bool grows(const CharacterDef& c, const Effect& e, bool size) {
+  const bool aimed = e.range > 0 && e.range < kEndless && !e.anywhere;
+  if (e.kind == EffectKind::Place && e.index >= 0) {
+    const ThingDef& k = c.things[size_t(e.index)];
+    if (size && (e.ring > 0 || k.area > 0 || k.trigger > 0 || k.smoke > 0 || k.sight > 0)) return true;
+    if (!size && k.orders.exists()) return true;
+    return (!size && aimed) || std::any_of(k.effects.begin(), k.effects.end(), [&](const Effect& x) { return x.kind != EffectKind::Aid && (size ? x.radius > 0 : x.range > 0); });
+  }
+  switch (e.kind) {
+    case EffectKind::MeleeCone: case EffectKind::Projectile: case EffectKind::Lob: case EffectKind::Beam: return size || aimed;
+    case EffectKind::AreaBurst: return size || aimed;
+    case EffectKind::Dash: return size ? e.hitOnPass : aimed;
+    case EffectKind::Squares: return size;
+    case EffectKind::Summon: return !size && aimed;
+    default: return false;
+  }
+}
 }  // namespace
+
+Effect scaled(Effect e, const Extent& by) {
+  if (by.usual()) return e;
+  e.radius *= by.size, e.splash *= by.size, e.ring *= by.size, e.size *= by.size;
+  if (e.kind == EffectKind::MeleeCone) e.halfAngle = std::min(3.1415927f, e.halfAngle * by.size);
+  if (e.range < kEndless) e.range *= by.range, e.drop.from *= by.range, e.drop.to *= by.range;
+  return e;
+}
 
 bool link(ShopDef& shop, const std::vector<CharacterDef>& defs, std::string& error) {
   error.clear();
@@ -136,6 +162,11 @@ Stats World::gift(const Fighter& f, int slot) const {
   for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->imbue && int(f.imbued[i]) == slot) add(all, d->gift);
   return all;
 }
+Extent World::extent(const Fighter& f, int slot) const {
+  if (slot <= Slot::Attack || slot >= kInputSlots || f.owner >= 0) return {};
+  const Stats all = slot == Slot::Dash ? Stats{} : stats(f), own = gift(f, slot);
+  return {std::clamp(1 + all.size + own.size, .5f, kMostExtent), std::clamp(1 + all.range + own.range, .5f, kMostExtent)};
+}
 int World::twice(const Fighter& f, int slot) const {
   if (slot > Slot::Attack && slot < kInputSlots && f.owner < 0 && f.def == f.self) for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->twice && int(f.imbued[i]) == slot) return i;
   return -1;
@@ -143,6 +174,12 @@ int World::twice(const Fighter& f, int slot) const {
 bool World::suits(const Fighter& f, int item) const {
   const ItemDef& d = shop().items[size_t(item)];
   if (d.trick.kind == Trick::Egg && market_ == Market::Draft) return false;
+  if (d.stats.size > 0 || d.stats.range > 0) {             // not for somebody whose abilities stay the same
+    const CharacterDef& c = def(f.self);
+    bool any = false;
+    for (int s = Slot::Skill; s < kInputSlots && !any; ++s) if (s != Slot::Dash) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects) any |= (d.stats.size > 0 && grows(c, e, true)) || (d.stats.range > 0 && grows(c, e, false));
+    if (!any) return false;
+  }
   return ((d.stats.ammo <= 0 && d.trick.kind != Trick::Streak && d.trick.kind != Trick::Giant) || def(f.self).loads()) && (!d.imbue || bestFor(f, item) > 0) && (d.stats.monsters <= 0 || prey(f));
 }
 bool World::prey(const Fighter& f) const {
@@ -168,6 +205,11 @@ bool World::imbues(const Fighter& f, int item, int slot) const {
     return all;
   }
   const bool hits = d.power.when == When::Spell || d.gift.damage[0] > 0 || d.gift.damage[1] > 0 || d.gift.leech[0] > 0 || d.gift.leech[1] > 0;
+  if (d.gift.size > 0 || d.gift.range > 0) {
+    bool all = true;                                       // each of its choices, for there is only one item
+    for (int i = 0; i < c.choices(slot) && all; ++i) if (const AbilityDef& a = c.ability(slot, i); a.chosen()) all = std::any_of(a.effects.begin(), a.effects.end(), [&](const Effect& e) { return (d.gift.size > 0 && grows(c, e, true)) || (d.gift.range > 0 && grows(c, e, false)); });
+    if (!all) return false;
+  }
   if (!hits) return true;
   for (int i = 0; i < c.choices(slot); ++i) {              // something in it has to do harm
     const AbilityDef& a = c.ability(slot, i);

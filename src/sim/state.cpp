@@ -87,7 +87,7 @@ template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.
 template <class A> void fields(A& a, Echo& x) { each(a, x.id, x.owner, x.team, x.slot, x.from, x.to, x.time, x.duration, x.radius, x.effect, x.hitMask); }
 template <class A> void fields(A& a, Thing& t) {
   each(a, t.id, t.owner, t.team, t.slot, t.def, t.kind, t.pos, t.angle, t.health, t.age, t.uses, t.since, t.by, t.next, t.loot, t.tick, t.from, t.gone, t.taker, t.rarity, t.level,
-       t.goal, t.ride, t.rest, t.orders, t.hitMask, t.longer);
+       t.goal, t.ride, t.rest, t.orders, t.hitMask, t.longer, t.extent.size, t.extent.range);
 }
 template <class A> void fields(A& a, Board& b) { each(a, b.id, b.owner, b.team, b.slot, b.pos, b.age, b.effect, b.cells, b.hitMask); }
 template <class A> void fields(A& a, Again& l) { each(a, l.owner, l.item, l.left, l.pos, l.aim, l.effect, l.slot, l.pick, l.here, l.first); }
@@ -185,7 +185,7 @@ bool World::sane() const {
   };
   for (const Thing& t : things_) {
     if (!someone(t.owner) || !slot(t.slot) || t.def < 0 || t.def >= characters || t.kind < 0 || size_t(t.kind) >= def(t.def).things.size()) return false;
-    if (t.next < 0 || t.loot < 0 || t.orders < 0 || !(t.ride >= 0) || t.level < 1 || t.level > 16 || !(t.longer >= .1f && t.longer <= 20) || t.rarity > kRarities || (t.by != -1 && !someone(t.by)) || (t.taker != -1 && !someone(t.taker))) return false;
+    if (t.next < 0 || t.loot < 0 || t.orders < 0 || !(t.ride >= 0) || t.level < 1 || t.level > 16 || !(t.longer >= .1f && t.longer <= 20) || !(t.extent.size >= .5f && t.extent.size <= kMostExtent) || !(t.extent.range >= .5f && t.extent.range <= kMostExtent) || t.rarity > kRarities || (t.by != -1 && !someone(t.by)) || (t.taker != -1 && !someone(t.taker))) return false;
   }
   const auto thrown = [&](const auto& list) {
     for (const auto& p : list) if (p.def < 0 || p.def >= characters || p.effect.index >= int(def(p.def).things.size())) return false;

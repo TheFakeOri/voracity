@@ -78,15 +78,19 @@
     {"id": "chipped_focus", "name": "Chipped Focus", "tier": 1, "group": "abilities", "stats": {"damage": {"magical": 0.1}}},
     {"id": "clockwork_charm", "name": "Clockwork Charm", "tier": 1, "group": "abilities", "stats": {"cooldown": 0.1}},
     {"id": "long_candle", "name": "Long Candle", "tier": 1, "group": "abilities", "stats": {"effects": 0.15, "abilities": 0.15}},
+    {"id": "spilled_ink", "name": "Spilled Ink", "tier": 1, "group": "abilities", "stats": {"size": 0.15}},
+    {"id": "brass_spyglass", "name": "Brass Spyglass", "tier": 1, "group": "abilities", "stats": {"range": 0.2}},
 
     {"id": "grim_primer", "name": "Grim Primer", "tier": 2, "group": "abilities", "from": "chipped_focus", "stats": {"damage": {"magical": 0.26}, "leech": {"magical": 0.1}}},
     {"id": "tide_glass", "name": "Tide Glass", "tier": 2, "group": "abilities", "from": "clockwork_charm", "stats": {"cooldown": 0.18, "dash": 0.12, "items": 0.12}},
+    {"id": "drowned_compass", "name": "Drowned Compass", "tier": 2, "group": "abilities", "from": "brass_spyglass", "stats": {"range": 0.3, "size": 0.1, "damage": {"magical": 0.1}}},
     {"id": "frost_phial", "name": "Frost Phial", "tier": 2, "group": "abilities", "about": "Shatter it where you aim for 14 damage and a slow of 50% for 2 seconds.",
      "stats": {"damage": {"magical": 0.06}}, "power": {"when": "key", "cooldown": 16, "bot": {"when": "near", "range": 7.5},
       "effects": [{"kind": "area_burst", "range": 8, "radius": 2.4, "damage": 14, "slow": 0.5, "slowTime": 2, "fx": "frost_phial"}]}},
 
     {"id": "endless_wick", "name": "Endless Wick", "tier": 3, "group": "abilities", "from": "long_candle", "about": "Using an ability gives you a shield of 15 for 3 seconds.",
      "stats": {"effects": 0.35, "abilities": 0.35, "cooldown": 0.08}, "power": {"when": "cast", "cooldown": 8, "effects": [{"kind": "aid", "shield": 15, "shieldTime": 3, "fx": "ember_wick"}]}},
+    {"id": "widening_echo", "name": "Widening Echo", "tier": 3, "group": "abilities", "from": "spilled_ink", "stats": {"size": 0.35, "health": 20}},
     {"id": "rift_stone", "name": "Rift Stone", "tier": 3, "group": "abilities", "about": "Slip up to 5.5 metres towards your aim. Nothing hits you on the way.",
      "stats": {"cooldown": 0.1, "dash": 0.1}, "power": {"when": "key", "cooldown": 15, "bot": {"when": "far", "range": 6},
       "effects": [{"kind": "dash", "range": 5.5, "duration": 0.12, "invulnerable": true, "toAim": true, "fx": "shadow_rift"}]}},
@@ -96,6 +100,7 @@
     {"id": "still_hour", "name": "Still Hour", "tier": 4, "group": "abilities", "from": "tide_glass", "about": "Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres.",
      "stats": {"cooldown": 0.3, "dash": 0.18, "items": 0.2, "effects": 0.2, "health": 15}, "power": {"when": "key", "cooldown": 35, "bot": {"when": "near", "range": 4},
       "effects": [{"kind": "area_burst", "radius": 5, "damage": 20, "stun": 1.2, "fx": "hollow_hour_nova"}]}},
+    {"id": "boundless_eye", "name": "Boundless Eye", "tier": 4, "group": "abilities", "from": "drowned_compass", "stats": {"size": 0.5, "range": 0.5, "damage": {"magical": 0.3}, "cooldown": 0.1}},
 
     // ---- Items with a rule of their own ("trick", see enum Trick in src/sim/sim.h)
     {"id": "seventh_toll", "name": "Seventh Toll", "tier": 1, "group": "weapon", "about": "Every seventh attack deals double damage.",
@@ -153,6 +158,7 @@
     {"id": "moss_seal", "name": "Moss Seal", "tier": 1, "group": "body", "about": "Using the imbued ability heals you for 7.",
      "imbue": {}, "power": {"when": "cast", "cooldown": 5, "effects": [{"kind": "aid", "heal": 7, "fx": "moss_seal"}]}},
     {"id": "hollow_seal", "name": "Hollow Seal", "tier": 2, "group": "abilities", "from": "clockwork_charm", "stats": {"cooldown": 0.08}, "imbue": {"cooldown": 0.4}},
+    {"id": "vast_seal", "name": "Vast Seal", "tier": 2, "group": "abilities", "from": "spilled_ink", "imbue": {"size": 0.6, "range": 0.4}},
     {"id": "warding_seal", "name": "Warding Seal", "tier": 3, "group": "body", "from": "moss_seal", "about": "Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds.",
      "stats": {"health": 20}, "imbue": {}, "power": {"when": "cast", "cooldown": 7, "effects": [{"kind": "aid", "shield": 24, "shieldTime": 3, "haste": 0.2, "hasteTime": 2, "fx": "steel_ward"}]}},
     {"id": "winter_seal", "name": "Winter Seal", "tier": 3, "group": "abilities", "from": "ember_seal", "about": "A hit with the imbued ability slows by 45% for 2 seconds.",
