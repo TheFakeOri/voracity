@@ -13,10 +13,15 @@ Input World::Ops::serve(const Fighter& self) {
   Memory& m = w.memory_[size_t(self.id)];
   if (self.act == Act::Dead || self.entering > 0 || w.phase_ != Phase::Fighting) return in;
   const CharacterDef& me = w.def(self.def);
-  const Fighter& owner = w.fighters_[size_t(self.owner)];
+  const bool wild = self.wild();
+  const Fighter& owner = wild ? self : w.fighters_[size_t(self.owner)];      // a wild one has only itself to look after
 
   m.seenAge -= kDt;
-  if (m.seenAge <= 0) {
+  if (m.seenAge <= 0 && wild) {
+    m.seenAge = .2f;
+    const Fighter* foe = prey(self);
+    m.target = foe ? foe->id : -1;
+  } else if (m.seenAge <= 0) {
     m.seenAge = .2f;
     const Fighter* foe = nullptr;
     float best = 1e9f;
@@ -28,7 +33,7 @@ Input World::Ops::serve(const Fighter& self) {
     m.target = foe ? foe->id : -1;
   }
   const Fighter* foe = m.target >= 0 && w.fighters_[size_t(m.target)].act != Act::Dead ? &w.fighters_[size_t(m.target)] : nullptr;
-  const glm::vec2 goal = foe ? foe->pos : owner.pos, to = goal - self.pos, dir = norm(to, dirOf(self.facing));
+  const glm::vec2 goal = foe ? foe->pos : wild ? stroll(self) : owner.pos, to = goal - self.pos, dir = norm(to, dirOf(self.facing));
   const float dist = glm::length(to), gap = foe ? dist - w.def(foe->def).radius : dist;
 
   float near = 1e9f;                             // comes this close: the shortest reach of its attack
@@ -48,7 +53,7 @@ Input World::Ops::serve(const Fighter& self) {
   };
   const bool attack = ready(Slot::Attack);
   if (foe) in.aim = foe->pos + foe->vel * .12f;
-  if (dist > (foe ? near * .7f + w.def(foe->def).radius : kHeel)) {
+  if (dist > (foe ? near * .7f + w.def(foe->def).radius : wild ? .3f : kHeel)) {
     if (me.summon.flies || !sweepCircle(w.ground(), self.pos, goal, me.width() - .03f, true).hit) {
       in.move = dir;
     } else {
@@ -57,6 +62,7 @@ Input World::Ops::serve(const Fighter& self) {
       in.move = norm(m.waypoint - self.pos, dir);
     }
     if (!foe) in.aim = self.pos + in.move * 3.f;
+    if (!foe && wild && dist < 2.f) in.move *= .4f;           // in no hurry at home
   }
   for (const int s : {int(Slot::Ult), int(Slot::Skill2), int(Slot::Skill)}) if (ready(s)) { in.hold[s] = true; return in; }
   if (attack) in.hold[Slot::Attack] = true;

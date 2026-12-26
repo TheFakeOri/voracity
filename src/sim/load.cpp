@@ -26,7 +26,8 @@ EffectKind kindOf(const Node& n) {
   if (key == "rays") return EffectKind::Rays;
   if (key == "recall") return EffectKind::Recall;
   if (key == "reap") return EffectKind::Reap;
-  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall or reap");
+  if (key == "rift") return EffectKind::Rift;
+  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap or rift");
 }
 
 DamageType readType(const Node& n) {
@@ -178,7 +179,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Rays: need("range", e.range); need("radius", e.radius); break;
     case EffectKind::Recall: need("speed", e.speed); need("radius", e.radius); break;
     case EffectKind::Place: case EffectKind::Trigger: case EffectKind::Summon: case EffectKind::Become: case EffectKind::Reap: n.at("what").string(); break;
-    case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: break;
+    case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: break;
   }
   if (e.at + e.duration > castTime + 1e-4f)
     n.fail("ends after the castTime of its ability (" + Node::text(castTime) + " s); effects must fit inside it");
@@ -410,7 +411,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "chased"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -477,7 +478,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("creature")) {
     const Node s = n.at("creature").object();
-    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls"});
+    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls", "gold"});
+    if (s.has("gold")) c.summon.gold = int(s.at("gold").number(0, 100000));
     c.summon.life = s.at("life").number(.1f, 3600);
     s.get("enter", c.summon.enter, 0, 30);
     s.get("boss", c.summon.boss);
@@ -505,6 +507,15 @@ void readCharacter(const Node& n, CharacterDef& c) {
     c.finds.every = f.at("every").number(.5f, 600);
     for (const auto& item : f.at("chests").object().j->items()) c.finds.chests.push_back({item.key(), -1, f.at("chests").at(item.key()).number(.01f, 1000)});
     if (f.has("damage")) weights(f.at("damage"), c.finds.damage, .1f, 10);
+  }
+  if (n.has("glide")) {
+    const Node g = n.at("glide").object();
+    g.known({"height", "inside", "sink", "dive", "speed"});
+    c.glide.height = g.at("height").number(3, 60);
+    g.get("inside", c.glide.inside, .05f, 5);
+    g.get("sink", c.glide.sink, .2f, 50);
+    g.get("dive", c.glide.dive, .2f, 50);
+    g.get("speed", c.glide.speed, .5f, 50);
   }
   if (n.has("grow")) {
     const Node g = n.at("grow").object();
@@ -548,6 +559,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
       swaps |= s == Ult;
     }
   }
+  for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)
+    if (e.kind == EffectKind::Rift && (s != Ult || !c.glide.exists())) abilities.at(names[s]).fail("may only hold a rift if it is \"ult\" and the character has \"glide\"");
   if (n.has("deck")) {
     const Node d = n.at("deck").object();
     d.known({"start", "hand", "opening", "most", "copies", "every", "first", "offer", "decide", "cards", "art"});
@@ -633,6 +646,15 @@ void readArena(const Node& n, ArenaDef& a) {
     l.get("flicker", light.flicker);
     a.lights.push_back(light);
   });
+  each(n, "camps", [&](const Node& c) {
+    c.object().known({"at", "who"});
+    ArenaDef::Camp camp;
+    camp.pos = c.at("at").vec2(-kFar, kFar);
+    if (overlaps(a, camp.pos, .45f, true)) c.fail("lies inside a wall or outside the arena");
+    each(c, "who", [&](const Node& id) { camp.who.push_back(id.string()); });
+    if (camp.who.empty() || camp.who.size() > 8) c.fail("needs one to eight creatures in \"who\"");
+    a.camps.push_back(std::move(camp));
+  });
   const Node spawns = n.at("spawns");
   if (spawns.array() < 2) spawns.fail("must hold at least two points");
   each(n, "spawns", [&](const Node& s) {
@@ -642,23 +664,23 @@ void readArena(const Node& n, ArenaDef& a) {
   });
 }
 Stats readStats(const Node& n, bool gift = false) {
-  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend"});
+  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend", "monsters"});
   Stats s;
   n.get("health", s.health, -1000, 1000), n.get("regen", s.regen, 0, 1000);
   byType(n, "damage", s.damage, -.9f, 10), byType(n, "resist", s.resist, -1, .8f), byType(n, "leech", s.leech, 0, 1);
-  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}})
+  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}, {"monsters", &s.monsters}})
     n.get(key, *to, -.5f, 2);
   return s;
 }
 
 TrickDef readTrick(const Node& n) {
-  n.object().known({"kind", "amount", "time", "most", "range", "stats", "other", "apply"});
-  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal"};
+  n.object().known({"kind", "amount", "time", "most", "range", "start", "stats", "other", "apply"});
+  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "egg"};
   TrickDef t;
   const std::string kind = n.at("kind").string();
   for (size_t i = 1; i < std::size(names); ++i) if (kind == names[i]) t.kind = Trick(i);
   if (t.kind == Trick::None) n.at("kind").fail("is \"" + kind + "\", which is no trick; see enum Trick in src/sim/sim.h");
-  n.get("amount", t.amount, 0, 10), n.get("time", t.time, .05f, 60), n.get("most", t.most, 0, 1000), n.get("range", t.range, 0, 100);
+  n.get("amount", t.amount, 0, 10), n.get("time", t.time, .05f, 60), n.get("most", t.most, 0, 1000), n.get("range", t.range, 0, 100), n.get("start", t.start, 0, 1);
   if (n.has("stats")) t.stats = readStats(n.at("stats"));
   if (n.has("other")) t.other = readStats(n.at("other"));
   t.apply = readApply(n);
@@ -681,6 +703,7 @@ TrickDef readTrick(const Node& n) {
     case Trick::Double: need({"range"}); break;
     case Trick::Streak: need({"most", "stats"}); break;
     case Trick::Arsenal: need({"time", "amount", "stats"}); break;
+    case Trick::Egg: need({"start", "amount", "time", "most"}); if (t.most < 1) n.at("most").fail("must be at least 1"); break;
     case Trick::None: break;
   }
   return t;
@@ -724,7 +747,7 @@ PowerDef readPower(const Node& n, Trick trick) {
 }
 
 void readShop(const Node& n, ShopDef& s) {
-  n.known({"gold", "prices", "seconds", "draft", "lasting", "items"});
+  n.known({"gold", "prices", "seconds", "draft", "lasting", "boons", "items"});
   if (n.has("gold")) {
     const Node g = n.at("gold").object();
     g.known({"start", "round", "more", "most", "lost", "back"});
@@ -747,6 +770,14 @@ void readShop(const Node& n, ShopDef& s) {
     }
   }
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) s.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
+  each(n, "boons", [&](const Node& one) {
+    one.object().known({"stats", "odds"});
+    Boon b;
+    b.stats = readStats(one.at("stats"));
+    one.get("odds", b.odds, .01f, 100);
+    if (s.boons.size() >= size_t(kBoons)) n.at("boons").fail("must not hold more than " + std::to_string(kBoons));
+    s.boons.push_back(std::move(b));
+  });
   each(n, "items", [&](const Node& one) {
     one.object().known({"id", "name", "icon", "about", "tier", "group", "from", "stats", "power", "trick", "imbue"});
     ItemDef d;
@@ -762,7 +793,7 @@ void readShop(const Node& n, ShopDef& s) {
     if (one.has("trick")) d.trick = readTrick(one.at("trick"));
     if (one.has("power")) d.power = readPower(one.at("power"), d.trick.kind);
     const Trick t = d.trick.kind;
-    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
+    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
     if (t == Trick::Moths && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
     if (t == Trick::Arsenal) one.at("power");         // something has to set it off
     if (one.has("imbue")) {

@@ -1,0 +1,11 @@
+{
+  "id": "tollcrab", "name": "Tollcrab", "model": "models/wild/tollcrab.glb", "health": 18, "speed": 3.6, "radius": 0.42, "tall": 0.95,
+  "color": [0.62, 0.52, 0.34], "creature": { "life": 3600, "enter": 1.1, "kind": "wild", "gold": 50 },
+  "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death" },
+  "abilities": {
+    "attack": {
+      "id": "crab_pinch", "name": "Pinch", "clip": "attack", "cooldown": 1.7, "castTime": 0.55, "recover": 0.4, "moveScale": 0.5, "warmup": 0.4,
+      "effects": [ { "kind": "melee_cone", "at": 0.42, "damage": 2.2, "knockback": 1, "range": 1.15, "halfAngle": 45, "fx": "claw_crab" } ]
+    }
+  }
+}

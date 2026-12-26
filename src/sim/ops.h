@@ -44,6 +44,8 @@ struct World::Ops {
   void aid(Fighter&, const Effect&, int def = -1, int rarity = 0);   // def: the character the effect belongs to, if it isn't the fighter's own
   void find(Fighter&, const Effect&, int rarity);
   bool spend(Fighter&);                             // what the cast uses up. False if something it needs is gone by now
+  void glide(Fighter&, const Input&);               // out of a rift and down to the ground (glide.cpp)
+  void steer(const Fighter&, Input&);               // a bot's part in that
   // Cards
   void gather(Fighter&);                            // the deck to start the match with
   void shuffle(Fighter&);                           // for a new round
@@ -79,6 +81,8 @@ struct World::Ops {
   void twice(const Fighter&, const Effect&);        // and an ability
   void late();
   void streaks();
+  void earn(Fighter&, int gold, glm::vec2 where);   // where: what it is paid for
+  void hatch(Fighter&, int place);                  // an egg, which is gone then
   void won(int team);
   int saved(const Fighter&) const;                  // the place of an item that would keep it alive now, or -1
   void press(const Fighter&, Input&);               // the keys of a bot
@@ -160,5 +164,14 @@ struct World::Ops {
   void plan(const Fighter& self, const Fighter& foe, float dist, bool sight);
   Input think(const Fighter&);
   Input serve(const Fighter&);                      // what a creature does
+  // Wild creatures (wild.cpp)
+  void settleCamps();                               // seats for all of them
+  void lurk(Fighter&);                              // one that isn't there: comes back once its whole group has been gone for long enough
+  void graze(Fighter&);                             // one that is: gets its health back while nobody is about
+  const Fighter* prey(const Fighter&);              // whom it goes for, or null
+  glm::vec2 stroll(const Fighter&);                 // where it goes otherwise
+  void bounty(const Fighter& killed);               // what whoever killed it gets for it
+  float worthwhile(const Fighter& bot, const Fighter& wild) const;   // metres that a bot counts on top of the way there; below zero: not at all
+  void spare(const Fighter&, Input&) const;         // a bot keeps its best for real opponents
 };
 }

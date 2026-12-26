@@ -10,7 +10,8 @@ using ModelId = int32_t;                       // -1 is invalid
 struct ClipInfo { std::string name; float duration = 0; };
 struct ModelInfo { glm::vec3 boundsMin{0}, boundsMax{0}; std::vector<ClipInfo> clips; };
 
-struct Camera { glm::vec3 eye{0,16,9}, target{0}; float fovY = 0.6f, nearZ = 0.5f, farZ = 120.f; };
+struct Camera { glm::vec3 eye{0,16,9}, target{0}; float fovY = 0.6f, nearZ = 0.5f, farZ = 120.f;
+  bool passing = false; };       // a short look from far away, which says nothing about what the graphics card can keep up with
 // One more clip on top of the pose below it. `mask` is a node whose subtree the clip moves, -1 = the whole model.
 struct ClipLayer { int clip = -1; float time = 0, weight = 1; int mask = -1; };
 struct NodeTurn { int node = -1; float yaw = 0; };  // turns a node and what hangs on it around the model's up axis, after the clips

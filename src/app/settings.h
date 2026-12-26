@@ -14,6 +14,7 @@ struct Settings {
   bool aimHelp = true;                     // a controller's aim bends towards an opponent close to it
   int rounds = 3, level = 1;               // the last choice for a match against the bot
   bool draft = false;                      // and how one gets items in it
+  bool camps = true;                       // and whether wild creatures are about
   std::string fighter, rival;              // ids of the last ones chosen
   bool changed = false;                    // since the last load or save
   void load();                             // keeps the defaults for whatever is missing or damaged

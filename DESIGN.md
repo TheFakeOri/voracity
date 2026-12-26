@@ -113,6 +113,11 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   A weapon is found once and keeps its rarity, which `finds.damage` turns into damage. Of anything else `found` can be carried, and each use takes one. Ask `World::owns`.
   `finds` in the character's JSON lets chests turn up at random places (`Ops::stock`). `odds` of a chest are the chances for common, rare, epic and mythic weapons.
   `anywhere` places something at a random reachable spot. The bag is emptied every round.
+- **Rifts** (`glide.cpp`, `GlideDef`, app `rift.cpp`). An ultimate with a `rift` effect takes its fighter out of the world for `glide.inside` seconds and lets them out
+  `glide.height` metres above it. While `Fighter::height` is over 0, `Ops::glide` moves them instead of `control`: the move keys steer, without them they make for the pointer, and the held attack dives.
+  Above `kHigh` nothing hits them, no wall stops them, and they and everybody else see each other, except that whoever plays in the dark still needs light to see them. `Fighter::aloft()` covers both the rift and the flight. They always come down on free ground.
+  `ViewCamera::climb` shows the whole arena from the top (`whole`, for any shape of window) and closes in on the way down. Because the view changes under the pointer,
+  the place that was pointed at stays the goal until the pointer moves (`Game::goal_`). `Camera::passing` keeps this short look from lowering the resolution of slow graphics cards.
 - **Decks** (`cards.cpp`, `DeckDef`). Every card is an ability with a number of its own, slot * `kCarried` + choice. `Fighter::library` is the deck, `pile` what can still be drawn,
   `hand` what he holds; `bag` counts the hand per ability, so `World::owns` works as for finds. A cast takes its card when it starts. `Input::draft` (G) and the wheel choose from `offer`.
   The deck lasts for the match, hand and pile start anew every round. Only its owner is shown the cards; the rollback of an opponent knows them all the same.
@@ -222,10 +227,22 @@ While he listens, an echo sweeps over the outlines. `Game::inView` is false ever
 - **Numbers.** `World::stats` adds up the `Stats` of the items a fighter carries, tricks included. Never read a character's `health`, `cooldown` or cast times directly when a fighter is meant: `most(f)`, `cooldown(f, slot, pick)` and `pace(f, slot)` include the items.
 - **Powers.** `trigger` is told what happened (`When`) and `release` does the effects through the same `fire` as abilities, but beside the cast that is going on (`perform`). Hits of items have slot -1, and nothing an item did sets off another one, so there are no loops. A `fatal` power is asked in `deaths`.
 - **Tricks** are the items with a rule of their own. What they remember is in `itemTally`, `itemTime`, `itemSpot` and `itemMate`, by place. A new one needs a word in `Trick`, its rule in `items.cpp`, a line in `press` if a bot has to use it, and, if it can be seen, something in `Game::carried`.
+- **Gold during a round** goes through `Ops::earn`, which also shows it. An egg (`Trick::Egg`) keeps its gain in `itemTally`; `World::laid` and `World::brood` say what it is worth and how many bonuses are in it, and `Ops::hatch` pays both out. The bonuses are `ShopDef::boons`, counted in quarters in `Fighter::boons`, and `World::stats` adds them.
+- **Monsters.** `Fighter::monster()` is true for whatever nobody plays. `Stats::monsters` counts against them in `applyHits`, and `World::prey` says whether there are any to hunt, so that bots and drafts leave such items out otherwise.
 - **Imbue items** (`ItemDef::imbue`) are bound to one ability, `Fighter::imbued` by place. `imbuing(place, slot)` is one more order; until it comes the item is bound to `bestFor`, and in a draft a player who took one is only `done` once it has come. `World::imbues` says which abilities fit, `World::gift` what an ability gains; `cooldown`, `applyHits` and the durations ask for it. A creature or a thing remembers the slot that made it (`Fighter::called`). `twice` repeats an ability through `late_` (`Ops::twice`), and `doubles` in `items.cpp` lists what is worth repeating: a new kind of effect needs a word there. The page for the choice is `src/app/imbue.cpp`.
 - **Bots** buy what suits a fighter with a taste of its own each match (`furnish`), and press keys in `press`.
 
 Bot fights with one item against none, over all pairs of fighters, gave the balance: about 53% for no item, then on average about 59, 66, 70 and 91% for the four tiers.
+
+## Wild creatures
+
+`ArenaDef::camps` says where groups of creatures live that belong to nobody. `World::camps(true)`, before `seat()`, turns them on: `Ops::settleCamps` gives each one a seat for the whole match, behind those of the called creatures, and `wild.cpp` holds the rest.
+
+- **What they are.** A `Fighter` with `Brain::Creature`, the team `kWild`, a `camp` and **no owner**. `Fighter::wild()` asks for that; check it before using `owner`. They are nobody's, so they don't count for a round, fill no rage and don't show up in the results.
+- **Their day.** `lurk` lets them appear, first a moment into the round, then `kCampReturn` after the last of the group died, and never during the hunger. `prey` picks whom they fight: whoever hurt one of the group, or came within `kNear`; beyond `kLeash` from home they let go, walk back and recover (`graze`).
+- **Gold.** `bounty` pays the `gold` of the character's file to whoever struck last through `Ops::earn`, or heals it by a tenth as much where there is no shop.
+- **Bots** go for them early in a round and only while no opponent is close and in sight (`worthwhile`), and keep their ultimate and items for people (`spare`).
+- **Online** the switch is `Session::Rules::camps`, sent with the other rules and again when a match begins.
 
 ## Loading and speed
 

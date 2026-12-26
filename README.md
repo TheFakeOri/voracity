@@ -61,6 +61,19 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
+### Tollcrabs
+
+Small groups of weak creatures live in the arena: crabs that moved into broken church bells and collect lost coins. They leave you alone until you come close or hurt one; then the whole group fights back, but doesn't follow you far.
+
+| | Health | Damage | Gold |
+|---|---|---|---|
+| Tollcrab | 18 | 2 with a claw | 50 |
+| Great Tollcrab | 48 | 7 around it, after a long swing | 110 |
+
+There are six groups of three or four, the same on both sides of the map. Whoever strikes the last blow gets the gold, also through a called creature, and can spend it in the next shop. A group comes back 30 seconds after its last one died. In a draft gold is worth nothing, so a kill gives back 5 or 11 health instead. Tollcrabs don't count for the round or for the damage in the results, and they fill no rage meter.
+
+"Creatures: On / Off" turns them off, where you choose the opponent or, for a lobby, among the host's rules. In training there are none.
+
 ## Ammo
 
 Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo.
@@ -95,6 +108,8 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 | Ismene Quarl | Blade weaver, half woman, half loom. A burning blade she can charge, throw and pull back, five odd tools, and a line that pulls her wherever she aims. Her blade sends shots back. |
 | Halden Roe | Salvager with four guns. Whoever plays him sees the fight through his eyes, in first person, while everybody else sees it from above. A sensor in the ground shows him opponents through walls, and for a few seconds his bullets go through them too. |
+
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
@@ -141,22 +156,22 @@ Tack's abilities:
 | Nail Bloom (1) | A nail grenade. Has to be found, up to four. |
 | Build (2) | Wall, window, doorway, floor, ramp or roof on a grid. Walls stop shots and sight until they are shot down, a window lets both through, a floor makes him faster and a ramp stronger while he stands on it, and a roof hides him below it. |
 | Pocket (3) | What he found of these: Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) and a Spring Pad that throws him ahead. Each use takes one. |
-| Grand Bloom (R) | A large chest drops at a random place on the map. It always holds an epic or mythic weapon, steel for the strongest walls, a Guard Bottle, Nail Blooms and Bandages. |
+| Rift (R) | He tears the ground open, steps through and comes out 20 metres above the map, hanging from his glider. From up there the whole map is on the screen, and the view closes in on the way down. The glider flies to the place that was pointed at, from one corner of the map to the other if need be. WASD steers it by hand, and holding the left mouse button dives. Nobody can hit him up there or be hidden from him, and walls don't stop him, but everybody sees him, except Hask in his darkness, and a ring shows where he will land. Takes up to eight seconds. |
 | Dodge roll (Space) | A quick roll. |
 
 Tack's chests:
 
 - Five wait at random places when a round starts. A new one turns up every eight seconds while fewer than five are left.
-- He opens one by walking into it, and picks up what falls out by touching it. Marks at the edge of the screen show where the nearest ones are, and always the way to a Grand Bloom.
+- He opens one by walking into it, and picks up what falls out by touching it. Marks at the edge of the screen show where the nearest ones are.
 - Everything found is gone in the next round. Nobody else can open chests, but opponents may snatch the bandages and bottles that fall out.
-- With two Tacks in a fight, both can open every chest except the other one's Grand Bloom.
+- With two Tacks in a fight, both can open every chest.
 
-| Weapon rarity | Colour | Damage | Nail Tin (small chest) | Bloom Cache (large chest) | Grand Bloom (ultimate) |
-|---|---|---|---|---|---|
-| Common | Grey | normal | 60% | 15% | never |
-| Rare | Blue | +20% | 29% | 45% | never |
-| Epic | Purple | +45% | 9% | 32% | 62% |
-| Mythic | Gold | +75% | 2% | 8% | 38% |
+| Weapon rarity | Colour | Damage | Nail Tin (small chest) | Bloom Cache (large chest) |
+|---|---|---|---|---|
+| Common | Grey | normal | 60% | 15% |
+| Rare | Blue | +20% | 29% | 45% |
+| Epic | Purple | +45% | 9% | 32% |
+| Mythic | Gold | +75% | 2% | 8% |
 
 A weapon he already has is only worth picking up if it is rarer.
 
@@ -330,7 +345,7 @@ In a draft nobody has gold. Before each round you get four items to choose one f
 - Once all six places are full, the new item takes the place of your weakest one. The card says which, and you may also keep what you have.
 - Against the bot you have as long as you like. Between players there are 25 seconds (37 before the first round). Whoever hasn't chosen by then gets the one that suits their fighter best.
 
-Thirty-four regular items:
+Thirty-five regular items:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
@@ -345,6 +360,7 @@ Thirty-four regular items:
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
 | II | Weapon | Drum Magazine (from Spare Pouch) | Passive | +8% attack speed, +60% max ammo. |
+| II | Weapon | Monster Rounds | Passive | +45% damage to monsters, wild ones and those that opponents call. |
 | II | Weapon | Butcher's Hone (from Whetstone) | Passive | +20% physical damage, 6% of physical damage dealt back as health. |
 | II | Weapon | Hair Trigger (from Quick Strap) | Passive, 7 s | +16% attack speed. After a dash you deal 20% more damage for 2.5 seconds. |
 | II | Weapon | Throwing Hatchet | Active, 14 s | +8% physical damage. Throw it for 18 damage. It slows by 40% for 1.5 seconds. |
@@ -369,12 +385,13 @@ Thirty-four regular items:
 | IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +50% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
 
-Sixteen items with a rule of their own, marked with a small golden claw in the shop:
+Seventeen items with a rule of their own, marked with a small golden claw in the shop:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
 | I | Weapon | Seventh Toll | Passive | Every seventh attack deals double damage. |
 | I | Body | Stubborn Root | Passive | Stand still for 0.8 seconds to take root: until you move, you take 30% less damage and heal 2 health per second. |
+| I | Abilities | Nest Egg | Active, 1 s | +0.5 health per second, -12% damage, +4% run speed. It is worth half its price and gains 8 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones. |
 | I | Abilities | Crooked Coin | Passive | An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate. |
 | II | Weapon | Winner's Ledger | Passive | +8% damage. Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines. |
 | II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
@@ -390,6 +407,13 @@ Sixteen items with a rule of their own, marked with a small golden claw in the s
 | IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +20% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. |
 | IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
 
+The Nest Egg:
+
+- It starts at half its price and gains 8 gold per second while a round is fought. In the shop, a click on it hatches it at once. In a fight its key does, but then you must not attack, use an ability, dash or be stunned for 2 seconds.
+- You get its gold, and one bonus for every 50 gold it has gained. They are random and stay for the rest of the match: health (twice as likely), physical or magical damage, attack speed, cooldowns, less damage taken of one type, max ammo (only with a weapon that needs any), and, half as likely, run speed or longer effects.
+- Each round makes the bonuses a quarter stronger, up to twice as strong before round five. The shop lists what you have hatched.
+- Then the egg is gone, and you can buy another. A draft has no gold and no eggs.
+
 Eight imbue items. Each is bound to one ability of yours, and changes only that one:
 
 | Tier | Group | Item | Cooldown | What it does |
@@ -397,7 +421,7 @@ Eight imbue items. Each is bound to one ability of yours, and changes only that 
 | I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 7. |
 | I | Abilities | Ember Seal | Imbue | The imbued ability: +30% damage. |
 | II | Abilities | Hollow Seal (from Clockwork Charm) | Imbue | The imbued ability: -40% cooldown. -8% ability cooldowns. |
-| III | Weapon | Magical Arsenal | Imbue | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
+| III | Weapon | Magical Arsenal | Imbue, 0.5 s | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
 | III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +20 health. Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds. |
 | III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +60% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
 | III | Abilities | Car Battery | Imbue | The imbued ability goes off twice, +50% cooldown, +15% magical damage. When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that. |
@@ -405,7 +429,6 @@ Eight imbue items. Each is bound to one ability of yours, and changes only that 
 
 - When you buy or draft one, you choose the ability: any but the basic attack that gains something from it. Each card shows its damage and cooldown before and after.
 - To move it to another ability later, click the item on the shelf while the shop is open.
-- Magical Arsenal adds its damage once per shot: a shotgun shares it out among its pellets.
 - Car Battery only fits abilities that do more when they are used twice, so no shields, forms or changes of weapon. The second use comes about 0.3 seconds later, from where you are by then towards where you aim.
 - The key of the ability is on the item, and the item is on the ability. The details of the ability show what it gained.
 
@@ -418,7 +441,7 @@ Up to six play together, through Steam lobbies: everyone alone, or in two teams.
 3. "Quick match" joins an open game, or opens one if there is none. You can also host a game for everyone or only for friends, or join one from the list. Everybody in a lobby can invite friends who are online. They see the invitation in the game and accept it with J, or View on a controller.
 4. In the lobby, choose your fighter and press "Ready up". The match starts a few seconds after everybody is ready.
 
-The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, and whether there is a shop or a draft before each round. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
+The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, whether there is a shop or a draft before each round, and whether tollcrabs live in the arena. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
 
 - With more than two, a round ends when one player or one team is left. Whoever has fallen watches the others; a click goes to the next one.
 - In teams nobody can hurt their own side.
@@ -446,7 +469,7 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 
 ## Add a character
 
-Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
+Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `warmup` is how many seconds of a round have to pass before an ability can be used for the first time. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
 
 Any effect of an ability can also leave lasting effects, in stacks if you like:
 
@@ -468,7 +491,7 @@ A character with more than seven animations also gets a file in `assets/kits`, n
 
 Whoever points at an ability gets a sheet with its damage type, its damage at that moment, stuns, slows, cooldown and range. The game reads all of that from the effects, so there is nothing to write twice. Only the description is yours: `"about"` of the ability in the character's file, or else the line for it in `roster.json`.
 
-To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6. Options like these skip the menu; `--menu` brings it back, and `--rounds 3` or `--level hard` starts a match against the bot.
+To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6. Options like these skip the menu; `--menu` brings it back, and `--rounds 3` or `--level hard` starts a match against the bot (`--no-camps` without tollcrabs).
 
 ## Add an item
 
@@ -478,11 +501,12 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
      "stats": {"damage": {"physical": 0.15}}, "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"slow": 0.3, "slowTime": 1, "fx": "steel_nail"}}}
 
 - `group` is `weapon`, `body` or `abilities`. `from` names the cheaper item it is built from. `about` describes the power; the shop writes the lines about `stats` by itself.
-- `stats`: `health` and `regen` in points; as fractions `vigor` (more of the full health), `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner) and `mend` (healing received). Several items add up.
+- `stats`: `health` and `regen` in points; as fractions `vigor` (more of the full health), `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner), `mend` (healing received) and `monsters` (damage to every creature; only offered where there are some). Several items add up.
 - `power` is what it does now and then. `when` is `key` for an active item, or what sets a passive one off: `hit`, `weapon_hit`, `ability_hit`, `hurt`, `low` (below `share` of the health), `fatal` (a blow that would kill leaves `share` of the health), `cast`, `dash` or `start`. `cooldown` is in seconds. `effects` are done by the owner and are written like those of an ability. `strike` is one effect for whoever was hit, or who hit the owner; with a `radius` it also reaches everybody around them. `stunned` lets the key work during a stun. `bot` says when a bot presses it: `near`, `far`, `hurt` or `held`, with a `range`.
 - `lasting` at the top of the file defines new lasting effects, as in a character.
+- `boons` at the top of the file are the lasting bonuses that come out of an egg, each with its `stats` and, if you like, its `odds`.
 - `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects` and `abilities` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
-- `trick` picks one of the seventeen rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
+- `trick` picks one of the eighteen rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
 - The picture is `assets/ui/items/ID.png`. `tools/make_item_icons.py` draws it from a shape in `tools/item_shapes`; without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
 ## Change the arena
@@ -502,6 +526,8 @@ Scripts make the whole map from nothing: textures, models, ground, sky and layou
 
 `assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`. The game falls back to it if Knellwater is missing.
 
+`camps` in the arena's file says where groups of creatures live: `{"at": [0, -8.9], "who": ["tollcrab", "great_tollcrab"]}`. Up to eight fit in a group, and a match has room for 64 fighters and creatures in all. For Knellwater the list is in `tools/knellwater/build.py`. A creature for a camp is a file in `assets/characters` like any other, with `"creature": {"life": 3600, "enter": 1.1, "kind": "wild", "gold": 50}`. `tools/make_tollcrabs.py` makes the models of the tollcrabs with Blender's Python module (`pip install bpy`).
+
 After changing a file in `shaders`, run `python tools/build_shaders.py`. That one step needs `glslangValidator` from the Vulkan SDK.
 
 ## Change the sounds
@@ -518,9 +544,11 @@ Nobody has decided these yet. Each one is a guess.
 |---|---|
 | Online | Up to six in one match, everyone alone or in two teams, as the host likes. Bots take over for whoever leaves. |
 | Platform | Windows PC first, with mouse and keyboard or a controller. |
-| Match format | First to 3 rounds, a round ends when one side is left, no lanes, minions or shrinking zone. Against the bot it is one against one. |
+| Match format | First to 3 rounds, a round ends when one side is left, no lanes or shrinking zone. Against the bot it is one against one. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
+| Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
 | Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
+| First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
 | Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |
 | Controls | Direct WASD movement, not click to move. |

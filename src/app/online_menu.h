@@ -27,7 +27,7 @@ private:
   struct Button { Box box; Do what; std::string text, note; bool enabled = true; uint64_t who = 0; int step = 0; };      // who: a lobby, a friend, a seat, a fighter of the roster or a rule
   struct OpenGame { net::steam::Lobby lobby; bool friends = false; };
   struct Column { const Seat* seat; Box card; };        // seat: null for a place that is free
-  enum Rule { Places, Mode, Rounds, Items, RuleCount };
+  enum Rule { Places, Mode, Rounds, Items, Camps, RuleCount };
 
   bool inLobby() const { return session_.stage() == net::Session::Stage::Lobby; }
   bool waiting() const { return session_.stage() == net::Session::Stage::Opening || session_.stage() == net::Session::Stage::Joining; }

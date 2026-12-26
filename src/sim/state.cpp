@@ -78,8 +78,8 @@ template <class A> void fields(A& a, Fighter& f) {
        f.hearing, f.vivid, f.turned, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
   each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted, f.sheathed, f.answer,
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
-       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.worth, f.gold, f.done, f.choices,
-       f.rise, f.castRise, f.sights, f.bore, f.boreLeft);
+       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons,
+       f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift);
 }
 template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent); }
@@ -94,7 +94,7 @@ template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z
 }  // namespace
 
 template <class A> bool World::all(A& a, World& w) {
-  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.market_, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_);
+  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.market_, w.wild_, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_);
   uint32_t n = uint32_t(w.memory_.size());
   one(a, n);
   if (n != w.memory_.size()) return false;
@@ -128,7 +128,7 @@ bool World::load(const std::vector<uint8_t>& data) {
   const auto played = [](const Fighter& f) { return f.brain == Brain::Human || f.brain == Brain::Bot; };      // a bot may have taken over
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter &f = next.fighters_[i], &now = fighters_[i];
-    if (f.id != now.id || f.team != now.team || (f.brain != now.brain && !(played(f) && played(now))) || f.owner != now.owner || (f.owner < 0 && f.self != now.self)) return false;
+    if (f.id != now.id || f.team != now.team || (f.brain != now.brain && !(played(f) && played(now))) || f.owner != now.owner || f.camp != now.camp || (f.owner < 0 && f.self != now.self)) return false;
   }
   if (!next.sane()) return false;
   next.events_.clear();
@@ -142,17 +142,18 @@ bool World::load(const std::vector<uint8_t>& data) {
 bool World::sane() const {
   const auto someone = [&](int id) { return id >= 0 && size_t(id) < fighters_.size(); };
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
-  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Reap && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
+  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Rift && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
   const int characters = int(fixed_->defs.size());
   if (phase_ > Phase::Shop || market_ > Market::Draft || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ >= kTeams || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
   for (const int n : made_) if (n < 0) return false;
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter& f = fighters_[i];
     const Memory& m = memory_[i];
-    if (f.def < 0 || f.def >= characters || f.self < 0 || f.self >= characters || f.shells < 0 || f.shells > kMostAmmo || f.chargeSlot < -1 || f.chargeSlot >= kInputSlots || (f.chargeSlot < 0 && !(f.charging <= 0)) || !(f.charged >= 0) || !(f.turned >= 0) || f.material < 0 || f.material > 2) return false;
+    if (f.def < 0 || f.def >= characters || f.self < 0 || f.self >= characters || f.shells < 0 || f.shells > kMostAmmo || f.chargeSlot < -1 || f.chargeSlot >= kInputSlots || !(f.charged >= 0) || !(f.charging >= 0) || (f.charging > 0 && f.chargeSlot < 0) || !(f.turned >= 0) || f.material < 0 || f.material > 2) return false;
     for (int s = 0; s < kInputSlots; ++s) if (int(f.pick[s]) >= def(f.def).choices(s)) return false;
     if (f.castSlot >= 0 && f.castSlot < kInputSlots && int(f.castPick) >= def(f.def).choices(f.castSlot)) return false;
     for (const uint8_t r : f.bag[Slot::Attack]) if (r > kRarities) return false;
+    if (!(f.height >= 0 && f.height <= 100) || !(f.rift >= 0 && f.rift <= 10)) return false;
     if (f.act > Act::Dead || !slot(f.castSlot) || (f.castSlot >= 0 && castEffects(f).empty()) || !effect(m.dash)) return false;
     for (const uint8_t i : f.items) if (size_t(i) > shop().items.size()) return false;
     for (const uint8_t i : f.choices) if (size_t(i) > shop().items.size()) return false;
@@ -161,6 +162,7 @@ bool World::sane() const {
     for (const int i : f.itemMate) if (i < 0 || size_t(i) > fighters_.size()) return false;
     for (const int v : f.worth) if (v < 0 || v > 1000000) return false;
     if (f.gold < 0 || f.gold > 1000000) return false;
+    for (const uint16_t b : f.boons) if (b > 4000) return false;
     if (f.swapped && (!def(f.def).abilities[Slot::AltAttack].exists() || !def(f.def).abilities[Slot::SwapBack].exists())) return false;
     for (const Status& s : f.lasting)
       if (s.kind < 0 || size_t(s.kind) >= fixed_->lasting.size() || s.stacks < 1 || s.stacks > lasting(s.kind).most || !someone(s.by) || !slot(s.slot) || s.type > DamageType::Magical) return false;

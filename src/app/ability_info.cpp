@@ -138,6 +138,7 @@ struct Teller {
         case EffectKind::Summon: summoned(e.index); break;
         case EffectKind::Become: if (e.lasts > 0) note("Lasts " + seconds(e.lasts * (1 + has.abilities))); break;
         case EffectKind::SwapWeapon: if (e.shots > 0) other(e.shots); break;
+        case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;
         default: break;
       }
       i += same - 1;

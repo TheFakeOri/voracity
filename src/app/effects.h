@@ -46,6 +46,7 @@ public:
   void flare(glm::vec3 pos, glm::vec3 color, float strength, float dt);     // a light that burns with sparks and coloured smoke: every frame
   void aura(glm::vec2 pos, glm::vec3 color);                                // something good happens to a fighter
   void thud(glm::vec2 pos, float radius);                                   // something is put down: a little dust around it
+  void coins(glm::vec2 pos, int count);                                    // out of a wild creature's bell
   void rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color); // a wall or a chest falls to pieces
   void snapshot(glm::vec2 pos, float radius);                               // the flash of a camera
   void update(float dt);                                                    // once per frame, before the calls below
