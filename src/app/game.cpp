@@ -44,11 +44,11 @@ std::string Game::nameOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
   return f.brain != Brain::Creature && size_t(id) < mode_.names.size() ? mode_.names[size_t(id)] : content_.defs[size_t(f.def)].name;
 }
-int Game::nearestFoe(int fighter, bool seen) const {
+int Game::nearestFoe(int fighter) const {
   const auto& all = world_->fighters();
   int best = -1;
   for (const Fighter& f : all)
-    if (f.team != all[size_t(fighter)].team && f.brain != Brain::Creature && f.act != Act::Dead && (!seen || views_[size_t(f.id)].seen > .5f) &&
+    if (f.team != all[size_t(fighter)].team && f.brain != Brain::Creature && f.act != Act::Dead &&
         (best < 0 || glm::distance(f.pos, all[size_t(fighter)].pos) < glm::distance(all[size_t(best)].pos, all[size_t(fighter)].pos))) best = f.id;
   return best;
 }
@@ -65,7 +65,7 @@ void Game::watch(float dt) {
   int next = -1;
   for (const Fighter& f : all) if (f.brain != Brain::Creature && f.team == all[size_t(me_)].team && stands(f.id)) next = f.id;
   if (next < 0 && stands(killer_)) next = killer_;
-  if (next < 0) next = nearestFoe(eye_, false);
+  if (next < 0) next = nearestFoe(eye_);
   if (next >= 0) eye_ = next;
 }
 void Game::watchNext() {
@@ -181,7 +181,7 @@ void Game::begin() {
   page_.reset(), browsing_ = false;
   grow_ = draft_ = 0;
   input_ = {};
-  const int foe = nearestFoe(me_, false);
+  const int foe = nearestFoe(me_);
   input_.aim = aim_ = foe >= 0 ? world_->fighters()[size_t(foe)].pos : views_[size_t(me_)].pos + glm::vec2(0, 3);
   padAim_.reset(aim_ - world_->fighters()[size_t(me_)].pos);
   eyes_.reset(content_.hands[size_t(me().def)].get(), angleOf(safeDir(aim_ - me().pos, {0, 1})));
@@ -885,7 +885,7 @@ void Game::handle(const Event& e) {
       v.facingBefore = v.facing = f.facing;
       enter(size_t(e.fighter));
       if (absent(f)) break;
-      if (e.fighter == me_) { out_ = 1; const int foe = nearestFoe(me_, false); eyes_.reset(content_.hands[size_t(f.def)].get(), foe >= 0 ? angleOf(safeDir(fighters[size_t(foe)].pos - f.pos, dirOf(f.facing))) : f.facing); }
+      if (e.fighter == me_) { out_ = 1; const int foe = nearestFoe(me_); eyes_.reset(content_.hands[size_t(f.def)].get(), foe >= 0 ? angleOf(safeDir(fighters[size_t(foe)].pos - f.pos, dirOf(f.facing))) : f.facing); }
       if (const Kit* k = kit(size_t(e.fighter))) v.actor.begin(k->enter, v.facing);
       if (shown) effects_.respawn(e.pos, styleFor("", EffectKind::AreaBurst, teamColor(f.team)));
       break;
@@ -1183,11 +1183,9 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   for (const Echo& x : world_->echoes()) effects_.anchor(kEchoKey + x.id, x.pos());
   for (Ghost& g : ghosts_) g.age += dt;
   std::erase_if(ghosts_, [](const Ghost& g) { return g.age >= kGhostLife; });
-  // Lean towards a living opponent, so a ranged one is rarely off screen.
+  // The view follows the player and the pointer only. Opponents never pull at it, or it would move by itself whenever one comes near.
   glm::vec2 lean(0);
   const glm::vec2 eye = views_[size_t(eye_)].pos;
-  if (const int foe = nearestFoe(me_, true); foe >= 0 && fighters[size_t(me_)].act != Act::Dead) lean = (views_[size_t(foe)].pos - eye) * .2f;
-  if (crowd() && glm::length(lean) > 3.2f) lean = {0, 0};      // with several around, only one that is close matters
   if (world_->matchOver()) {                  // the camera goes to whoever is left
     int last = -1;
     for (const Fighter& f : fighters) if (f.brain != Brain::Creature && f.act != Act::Dead && (last < 0 || f.id == me_)) last = f.id;
@@ -1762,7 +1760,7 @@ Camera Game::openingCamera() const {
     c.nearZ = 1, c.farZ = far * 3;
     return c;
   }
-  if (t < .5f) return closeUp(views_[size_t(std::max(0, nearestFoe(me_, false)))], 1, t / .5f);
+  if (t < .5f) return closeUp(views_[size_t(std::max(0, nearestFoe(me_)))], 1, t / .5f);
   const bool eyes = world_->def(me().def).eyes.exists();        // it ends in there
   const Camera own = closeUp(views_[size_t(me_)], -1, std::min(1.f, (t - .5f) / .36f)), over = eyes ? eyes_.camera() : camera_.camera();
   const float k = smooth((t - .84f) / .16f);
