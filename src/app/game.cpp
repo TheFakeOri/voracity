@@ -1188,7 +1188,6 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   glm::vec2 lean(0);
   const glm::vec2 eye = views_[size_t(eye_)].pos;
   if (const int foe = nearestFoe(me_, true); foe >= 0 && fighters[size_t(me_)].act != Act::Dead) lean = (views_[size_t(foe)].pos - eye) * .2f;
-  lean *= 1 - smooth((glm::length(lean) - 3.6f) / 1.2f);       // whoever is too far off to be brought into view, as when the bell shows them, does not pull at it
   if (crowd() && glm::length(lean) > 3.2f) lean = {0, 0};      // with several around, only one that is close matters
   if (world_->matchOver()) {                  // the camera goes to whoever is left
     int last = -1;

@@ -471,7 +471,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     }
     if (it->second < 0) continue;
     ++placed;
-    Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin; i.still = true;
+    Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin; i.still = true; i.reach = prop.reach;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), prop.pos), prop.yaw, glm::vec3(0, 1, 0)), prop.scale);
     c.scenery.push_back(i);
   }

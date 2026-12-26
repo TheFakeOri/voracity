@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     const auto [it, fresh] = loaded.try_emplace(p.model, -1);
     if (fresh && (it->second = r.loadModel(p.model, error)) < 0) std::printf("%s\n", error.c_str());
     Instance i;
-    i.model = it->second; i.castShadow = p.shadow; i.seeThrough = p.thin; i.still = true;
+    i.model = it->second; i.castShadow = p.shadow; i.seeThrough = p.thin; i.still = true; i.reach = p.reach;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), p.pos), p.yaw, glm::vec3(0, 1, 0)), p.scale);
     base.instances.push_back(i);
   }
