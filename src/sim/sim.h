@@ -167,7 +167,11 @@ struct RageDef { float full = 0;               // damage that fills it, 0 = this
   bool exists() const { return full > 0; } };
 struct GritDef { float share = 0, time = 0; };  // this share of the damage taken arrives late, spread over `time` seconds
 // Light thrown ahead. Opponents in it get lit, one stack after the other. Lit opponents are louder, and whoever hunts by it hits them harder.
-struct BeamDef { float length = 0, halfAngle = 0, hunts = 0; };          // hunts: a fraction more damage per stack of Lit, up to kLitTold; not only for those with a beam
+struct BeamDef { float length = 0, halfAngle = 0, hunts = 0;             // hunts: a fraction more damage per stack of Lit, up to kLitTold; not only for those with a beam
+  bool dark = false; float near = 0;           // dark: sees opponents only in this light, on its cameras and closer than `near`
+  float charge = 0, idle = 0, most = 0; };     // the ultimate charges by light instead of time: its cooldown runs `idle` as fast as the clock, and `charge` faster for each stack of Lit on all opponents together, up to `most`. charge 0 = by time
+// A lasting effect for as long as somebody who is lit is behind its back.
+struct ChasedDef { std::string what; int index = -1; float halfAngle = 0; };   // halfAngle: of what counts as behind
 struct SummonDef { float life = 0, enter = 0; bool boss = false, flies = false;   // life above zero = a creature that others call
   std::string kind; int tribe = -1;            // what sort of creature it is, for those that ask for one; link() numbers them
   float cuts = 0;                              // while it lives, whatever its owner inflicts by chance happens that much more often
@@ -199,6 +203,8 @@ struct ThingDef { std::string id, name;
   float odds[kRarities]{1, 0, 0, 0};           // how likely each rarity is for the weapons among them
   float lingers = 0;                           // stays this long after it went off for the last time
   float pull = 0;                              // drags opponents inside `area` towards it, metres per second, and bends their shots. What reaches the middle is swallowed
+  // While its owner has switched it on (Fighter::vivid) it lights up what lies in front of it: opponents there are seen, and get `rate` stacks of Lit a second.
+  struct Glare { float length = 0, halfAngle = 0, rate = 1; bool exists() const { return length > 0; } } glare;
   bool wielded = false;                        // its owner's weapon, stuck where it was thrown. Flies home when its time is over
   std::string better[2]; int upgrade[2]{-1, -1};  // the same out of a better material
   // A piece that its owner sends about with Input::grow. Its effects go off once it stands, and again wherever an order takes it.
@@ -243,7 +249,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
   std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
   std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
-  std::vector<ThingDef> things; BeamDef beam; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide;
+  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide;
   EyesDef eyes; float tall = 1.8f;             // tall: metres, for shots that can miss above it
   int pack = 1;                                // this many creatures at once, not counting a boss
   std::vector<LastingDef> lasting;             // its own lasting effects
@@ -386,6 +392,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   bool aloft() const { return height > 0 || rift > 0; }
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
+  bool vivid = false; float turned = 100;                  // its cameras light up what they see; seconds since that was switched on or off
   float hearing = 0, shown = 0;                            // seconds: hears every opponent, is visible to the other side wherever it is
   int material = 0, supply = 0;                            // what the next `supply` buildings are made of, 0 = the usual
   // The deck: every card of it, the pile it is drawn from (the last one is on top), and the hand in the order it was drawn. `bag` counts the hand.
@@ -624,6 +631,13 @@ public:
   bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }
   bool matchOver() const { return toWin_ > 0 && bestOf(-1) >= toWin_; }   // stays in RoundOver from then on
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
+  bool inBeam(const Fighter& f, glm::vec2 p, float radius = 0) const;   // whether the light in this hand falls that way, walls aside
+  bool covers(const Thing& t, glm::vec2 p, float radius = 0) const;     // whether it is in front of this camera, with nothing in between
+  bool vivid(const Thing&) const;               // it lights up what is in front of it, see ThingDef::glare
+  float switched(const Thing&) const;           // seconds since that light went on or off
+  bool litUp(int team, glm::vec2 p) const;                   // whether a camera of this team that is lighting up covers it
+  float charging(const Fighter& f) const;                    // how fast its ultimate charges, 1 = as fast as the clock, see BeamDef::charge
+  bool reaches(const Fighter& from, const Fighter& to) const;  // no tall wall between them, or not in front of all of the other one
   bool canSee(const Fighter& viewer, const Fighter& target) const; // any part of the target is in view and the viewer isn't blind; fighters only know about opponents they can see or hear
   bool blocked(glm::vec2 a, glm::vec2 b, float radius) const; // swept circle against non-low walls and the border
   const std::vector<Wall>& built() const { return built_; }   // the walls of the things

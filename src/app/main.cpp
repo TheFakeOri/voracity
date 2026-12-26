@@ -211,7 +211,7 @@ int run(const Options& options) {
   float smoothMs = 0, accumulator = 0, waiting = 0;
   double last = glfwGetTime(), scriptTime = 0;
   long frame = 0;
-  FrameScene scene;
+  FrameScene scene, second;
   Gamepads gamepads;
 
   for (bool running = true; running && !glfwWindowShouldClose(window.handle); ++frame) {
@@ -417,7 +417,8 @@ int run(const Options& options) {
     lobby.drawNotice(scene, screen);
     if (settings.muted) drawSoundOff(scene, screen);
     if (settings.frames) drawStats(scene, screen, smoothMs, renderer.deviceName() + "\n" + renderer.report());
-    if (!renderer.draw(scene, error)) { showError(error); failed = true; break; }
+    const bool inset = !staged && game.inset(second);
+    if (!renderer.draw(scene, error, inset ? &second : nullptr)) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
       if (c.kind == ScriptCommand::Shot && !renderer.screenshot(c.path)) { logLine("could not write the screenshot " + c.path); failed = true; }
   }

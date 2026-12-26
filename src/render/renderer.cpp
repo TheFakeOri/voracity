@@ -96,6 +96,7 @@ bool Renderer::Impl::init(const RendererConfig& c, std::string& error) {
     qi.queryType = VK_QUERY_TYPE_TIMESTAMP; qi.queryCount = MCount;
     if (gpu.tick > 0 && vkCreateQueryPool(gpu.device, &qi, nullptr, &f.clock) != VK_SUCCESS) f.clock = VK_NULL_HANDLE;
   }
+  for (Frame& f : insets) if (!gpu.allocateSet(frameLayout, f.set)) return false;
   width = uint32_t(std::max(c.width, 0));
   height = uint32_t(std::max(c.height, 0));
   if (c.window) {
@@ -122,8 +123,8 @@ void Renderer::Impl::destroy() {
       vkDestroyFence(gpu.device, f.done, nullptr);
       vkDestroyQueryPool(gpu.device, f.clock, nullptr);
       vkDestroySemaphore(gpu.device, f.acquired, nullptr);
-      for (Buffer* b : {&f.uniform, &f.instances, &f.joints, &f.particles, &f.decals, &f.trails, &f.ui}) gpu.destroyBuffer(*b);
     }
+    for (auto* list : {frames, insets}) for (uint32_t i = 0; i < kFrames; ++i) { Frame& f = list[i]; for (Buffer* b : {&f.uniform, &f.instances, &f.joints, &f.particles, &f.decals, &f.trails, &f.ui}) gpu.destroyBuffer(*b); }
     for (auto& s : shared) gpu.destroyImage(s.second);
     shared.clear();
     forgetShared();
@@ -200,7 +201,7 @@ void Renderer::Impl::adapt(float ms) {
   if (share != before) slow = quick = 0;
 }
 
-void Renderer::Impl::destroyTargets() {
+void Renderer::Impl::destroyTargets(Targets& rt) {
   for (Image* im : {&rt.ms, &rt.depthMs, &rt.hdr, &rt.depth, &rt.aoRaw, &rt.ao, &rt.air, &rt.ldr}) gpu.destroyImage(*im);
   for (Image& im : rt.bloom) gpu.destroyImage(im);
   const auto drop = [&](VkDescriptorSet s) { if (s) vkFreeDescriptorSets(gpu.device, gpu.descriptors, 1, &s); };
@@ -208,13 +209,17 @@ void Renderer::Impl::destroyTargets() {
   for (VkDescriptorSet s : rt.downSets) drop(s);
   for (VkDescriptorSet s : rt.upSets) drop(s);
   rt = {};
-  drawn = false;
+}
+void Renderer::Impl::destroyTargets() {
+  destroyTargets(rt);
+  destroyTargets(insetTargets);
+  drawn = insetThere = false;
 }
 
 bool Renderer::Impl::createTargets(VkExtent2D window, VkExtent2D scene) {
   const uint32_t w = scene.width, h = scene.height;
   vkDeviceWaitIdle(gpu.device);
-  destroyTargets();
+  if (!insetNow) destroyTargets();
   constexpr VkImageUsageFlags color = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, depth = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
   constexpr auto one = VK_SAMPLE_COUNT_1_BIT;
   const uint32_t hw = std::max(1u, (w + 1) / 2), hh = std::max(1u, (h + 1) / 2);
@@ -247,7 +252,7 @@ bool Renderer::Impl::createTargets(VkExtent2D window, VkExtent2D scene) {
   rt.upSets.resize(rt.bloom.size());
   for (size_t i = 0; i < rt.bloom.size(); ++i) set(rt.downSets[i], {{i ? rt.bloom[i - 1].view : rt.hdr.view, linearClamp}});
   for (size_t i = 0; i + 1 < rt.bloom.size(); ++i) set(rt.upSets[i], {{rt.bloom[i + 1].view, linearClamp}});
-  if (!ok) { destroyTargets(); return false; }
+  if (!ok) { destroyTargets(); return false; }      // with it everything goes
   rt.size = scene; rt.window = window;
   return true;
 }
@@ -302,6 +307,7 @@ void Renderer::Impl::writeFrameSet(Frame& f) {
   img(BMossNormal, wrap, mossNormal.view ? mossNormal.view : flatNormal.view, kReadLayout);
   img(BRipple, wrap, ripple.view ? ripple.view : flatNormal.view, kReadLayout);
   img(BGlass, nearest, glassMap.view, kReadLayout);
+  img(BInset, linearClamp, insetThere && !insetNow ? insetTargets.ldr.view : white.view, kReadLayout);
   vkUpdateDescriptorSets(gpu.device, BCount, w, 0, nullptr);
 }
 
@@ -353,8 +359,9 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   const auto toDepthRead = [&](const Image& im) { barrier(cmd, im.image, kDepthBit, kDepthLayout, kDepthReadLayout, sync::depth, sync::depthRead); };
   vkCmdBindDescriptorSets(cmd, G, meshLayout, 0, 1, &f.set, 0, nullptr);
 
-  const auto mark = [&](Mark m) { if (f.clock) vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, f.clock, m); };
-  if (f.clock) { vkCmdResetQueryPool(cmd, f.clock, 0, MCount); f.timed = true, f.passing = passing; }
+  const bool clocked = f.clock && !insetNow;
+  const auto mark = [&](Mark m) { if (clocked) vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, f.clock, m); };
+  if (clocked) { vkCmdResetQueryPool(cmd, f.clock, 0, MCount); f.timed = true, f.passing = passing; }
   mark(MBegin);
 
   // Sun shadows. Those of still things are kept in a map of their own; where something moves, the map in use is mended from it and drawn over.
@@ -531,7 +538,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   vkCmdEndRendering(cmd);
   toRead(rt.ldr);
   mark(MEnd);
-  if (!gpu.swapchain) return;
+  if (!gpu.swapchain || insetNow) return;
 
   const VkImage out = gpu.swapImages[swapImage];
   barrier(cmd, out, kColor, kUndefined, kColorLayout, {sync::color.stage, 0}, sync::color);
@@ -545,7 +552,30 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   barrier(cmd, out, kColor, kColorLayout, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, sync::color, {sync::color.stage, 0});
 }
 
-bool Renderer::Impl::draw(const FrameScene& s, std::string& error) {
+// Puts the second picture together and records it, before anything of the first one is.
+bool Renderer::Impl::drawInset(const FrameScene& s, Frame& f, Frame& own) {
+  // What the scene keeps from one frame to the next belongs to the first picture.
+  const float radius = shadowRadius;
+  const auto key = stillKey; const auto view = stillView; const bool moves = glassMoves;
+  std::vector<VkRect2D> spoiled;
+  std::swap(rt, insetTargets), std::swap(touched, spoiled);
+  insetNow = true;
+  bool ok = rt.size.width || createTargets(kInsetSize, kInsetSize);
+  if (ok) {
+    buildScene(s);
+    fd.sunColor.w = 0, fd.detail = {0, 5, 1, 4};
+    shadowBatches.clear(), stillFresh = true, moving.clear();
+    ok = uploadFrame(own);
+    if (ok) writeFrameSet(own), record(f.cmd, own, 0);
+  }
+  insetNow = false;
+  std::swap(rt, insetTargets), std::swap(touched, spoiled);
+  shadowRadius = radius, stillKey = key, stillView = view, glassMoves = moves;
+  if (ok) insetThere = true;
+  return ok;
+}
+
+bool Renderer::Impl::draw(const FrameScene& s, std::string& error, const FrameScene* inset) {
   if (!width || !height) return true;
   if (gpu.surface && (needSwapchain || !gpu.swapchain)) {
     if (!gpu.createSwapchain(width, height, error)) return false;
@@ -566,9 +596,14 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error) {
   gpu.collect();
   readClock(f);
   const auto begun = std::chrono::steady_clock::now();
+  if (iconsChanged && !uploadIcons()) { error = kMemory; return false; }
+  vkResetCommandPool(gpu.device, f.pool, 0);
+  VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+  bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+  vkBeginCommandBuffer(f.cmd, &bi);
+  if (inset && drawn && !drawInset(*inset, f, insets[frameIndex])) { error = kMemory; return false; }     // not in the very first frame: the shadow maps are not there yet
   buildScene(s);
   buildMs += (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - begun).count() - buildMs) * .1f;
-  if (iconsChanged && !uploadIcons()) { error = kMemory; return false; }
   if (!uploadFrame(f)) { error = kMemory; return false; }
   writeFrameSet(f);
 
@@ -581,10 +616,6 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error) {
     if (r == VK_SUBOPTIMAL_KHR) needSwapchain = !gpu.swapchainFits();
     else if (r != VK_SUCCESS) { error = kLost; return false; }
   }
-  vkResetCommandPool(gpu.device, f.pool, 0);
-  VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-  bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-  vkBeginCommandBuffer(f.cmd, &bi);
   record(f.cmd, f, image);
   if (vkEndCommandBuffer(f.cmd) != VK_SUCCESS) { error = kMemory; return false; }
 
@@ -734,9 +765,9 @@ void Renderer::resize(int w, int h) {
   p->height = uint32_t(std::max(h, 0));
   if (p->gpu.surface && (p->width != p->gpu.swapExtent.width || p->height != p->gpu.swapExtent.height)) p->needSwapchain = true;
 }
-bool Renderer::draw(const FrameScene& s, std::string& error) {
+bool Renderer::draw(const FrameScene& s, std::string& error, const FrameScene* inset) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
-  try { return p->draw(s, error); } catch (const std::exception&) { error = "The game ran out of memory while drawing."; return false; }
+  try { return p->draw(s, error, inset); } catch (const std::exception&) { error = "The game ran out of memory while drawing."; return false; }
 }
 bool Renderer::screenshot(const std::string& path) {
   if (!p->ready) return false;

@@ -4,6 +4,7 @@
 struct U { vec4 rect; vec4 color; vec4 uv; vec4 p; vec4 color2; vec4 q; };   // see ui.vert
 layout(set = 0, binding = 11, std430) readonly buffer Ui { U items[]; };
 layout(set = 0, binding = 12) uniform sampler2D uFont;
+layout(set = 0, binding = 19) uniform sampler2D uInset;      // the small second picture
 layout(location = 0) in vec2 vPos;
 layout(location = 1) in vec2 vUv;
 layout(location = 2) flat in uint vId;
@@ -113,6 +114,10 @@ void main() {
   if (u.p.z > 63.5) {
     vec4 t = picture(u.uv, vPos / u.rect.zw, u.rect.zw);
     oColor = vec4(t.rgb * u.color.rgb, t.a) * (a * u.color.a);
+    return;
+  }
+  if (u.p.z > 62.5) {
+    oColor = vec4(textureLod(uInset, vPos / u.rect.zw, 0.0).rgb * u.color.rgb, 1.0) * (a * u.color.a);
     return;
   }
   if (u.p.z >= 0.0) {

@@ -8,7 +8,7 @@
 #include "renderer.h"
 #include "workers.h"
 namespace vor {
-constexpr uint32_t kMaxLights = 32, kMaxOccluders = 64, kMaxSounds = 24, kBloomLevels = 6;
+constexpr uint32_t kMaxLights = 32, kMaxOccluders = 64, kMaxSounds = 24, kMaxLamps = 8, kBloomLevels = 6;
 constexpr VkFormat kHdr = VK_FORMAT_R16G16B16A16_SFLOAT, kLdr = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT, kAo = VK_FORMAT_R8_UNORM;
 
 // These mirror shaders/common.glsl and the storage blocks in the effect shaders.
@@ -22,6 +22,8 @@ struct FrameData {
   glm::vec4 hearing;
   GpuLight sounds[kMaxSounds];
   glm::vec4 cover, air, window; glm::uvec4 sight; glm::vec4 detail;
+  struct { glm::vec4 at, reach; glm::uvec4 walls; } lamps[kMaxLamps];
+  glm::vec4 dark, lens;
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
@@ -46,7 +48,7 @@ struct DrawItem {
 };
 struct Batch { const GpuModel* model; uint32_t prim, first, count; bool skinned, masked, core, twoSided, flipped, dynamic; };
 
-enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BCount };
+enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BCount };
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
@@ -82,7 +84,10 @@ struct Renderer::Impl {
   } pipes;
   VkFormat presentFormat = VK_FORMAT_UNDEFINED;
   VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};
-  Frame frames[kFrames]; Targets rt; Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple; Environment3d env;
+  Frame frames[kFrames]; Targets rt;
+  // The inset: targets and buffers of its own, and no shadows from the sun. While it is put together, `rt` are its targets.
+  static constexpr VkExtent2D kInsetSize{512, 288}; Frame insets[kFrames]; Targets insetTargets; bool insetThere = false, insetNow = false; bool drawInset(const FrameScene&, Frame& f, Frame& own);
+  Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple; Environment3d env;
   std::unordered_map<std::string, Image> shared;                            // textures that several models use, by name
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
   // Models on their way in, by path. `model` is empty afterwards if the file couldn't be used.
@@ -120,9 +125,9 @@ struct Renderer::Impl {
   void addRect(const UiRect&);
   // renderer.cpp
   bool init(const RendererConfig&, std::string&); void destroy(); bool createTargets(VkExtent2D window, VkExtent2D scene); void destroyTargets();
-  bool fit(Buffer&, VkDeviceSize, VkBufferUsageFlags); bool uploadFrame(Frame&); void writeFrameSet(Frame&);
+  bool fit(Buffer&, VkDeviceSize, VkBufferUsageFlags); bool uploadFrame(Frame&); void writeFrameSet(Frame&); void destroyTargets(Targets&);
   void record(VkCommandBuffer, Frame&, uint32_t swapImage); void drawMeshes(VkCommandBuffer, const std::vector<Batch>&, int pass, int only);
-  bool draw(const FrameScene&, std::string&); bool screenshot(const std::string&);
+  bool draw(const FrameScene&, std::string&, const FrameScene* inset); bool screenshot(const std::string&);
   std::filesystem::path assetPath(const std::string&) const;
 };
 }

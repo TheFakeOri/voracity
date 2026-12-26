@@ -70,6 +70,7 @@ public:
   void setAspect(float aspect) { camera_.setAspect(aspect); }
   void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
   void build(FrameScene&, glm::vec2 screen, bool showHud) const;
+  bool inset(FrameScene&);                // the picture of the camera at the side of the screen; false = there is none, or the last one is still good
 private:
   struct FighterView {
     glm::vec2 before{0}, pos{0}, vel{0};      // before = previous step, pos = interpolated
@@ -123,6 +124,15 @@ private:
   void remember();                            // positions before a step
   void show(const std::vector<Event>&);
   void handle(const Event&);
+  // Cameras a player has set up. Which one is looked at, and whether it fills the screen, is this player's business alone, so the simulation knows nothing of it.
+  const Thing* watched() const;               // the one whose picture is shown, or null
+  std::vector<const Thing*> cameras() const;
+  void lookThrough(bool on);
+  void turnToCamera(int steps);
+  static Camera lensOf(const Thing&);
+  void compose(FrameScene&, glm::vec2 screen, bool showHud, const Thing* lens) const;     // lens: seen through this camera instead of from above
+  float shining(const Thing&) const;                 // 0..1, how bright the light of a camera is
+  void lamps(FrameScene&) const;              // the light that shows things in the dark, and the areas that cameras light up
   bool blind() const;                         // the player's character is, and the round is on
   bool inView(glm::vec2 pos) const;           // for the player
   bool audible(glm::vec2 pos) const;          // whether a sound made there reaches the player
@@ -193,6 +203,9 @@ private:
   float latched_[SlotCount]{};                // seconds a press still counts as held, so one between two steps is not lost
   float grow_ = 0, draft_ = 0;                // the same for these two keys
   float wheel_ = 0; int turns_ = 0;           // steps of the wheel that were not used yet
+  int watched_ = 0, newest_ = 0;              // ids of the camera that is looked at, and of the last one set up
+  bool through_ = false, walked_ = false, fired_ = false;       // through_: its picture fills the screen. The others: keys held since that changed, which don't count until they are let go
+  float torn_ = 0, insetAge_ = 1, dark_ = 0, hand_ = 1;         // torn_: the picture is disturbed after a change; dark_: how dark it is for this player; hand_: how much light the hand gives
   int character_ = 0, opponent_ = 1;
   int nextCharacter_ = -1, nextOpponent_ = -1;                  // chosen, but still loading
   bool versusBot_, log_, patient_ = true;

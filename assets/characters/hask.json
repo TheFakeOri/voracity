@@ -1,6 +1,8 @@
 {
   "id": "hask", "name": "Hask", "model": "models/hask/hask.glb", "health": 150, "speed": 4.9, "radius": 0.45, "color": [1.0, 0.82, 0.5],
-  "beam": { "length": 7.5, "halfAngle": 17 },
+  "beam": { "length": 11, "halfAngle": 21, "dark": true, "near": 1.8, "charge": 0.045, "idle": 0.25, "most": 3 },
+  "chased": { "what": "cold_neck", "halfAngle": 80 },
+  "lasting": { "cold_neck": { "name": "Cold neck", "icon": "ui/lasting/cold_neck.png", "good": true, "haste": 0.27, "time": 0.35 } },
   "clips": {
     "idle": "idle_aim", "run": "run", "attack": "fire", "cast": "claw_swipe", "dash": "dodge", "hit": "hit", "death": "death",
     "camera": "place_camera", "vivid": "vivid_mode", "turn": "transform_to_wolf", "muzzle.forward": "0.85", "muzzle.height": "1.4"
@@ -32,7 +34,7 @@
       "effects": [ { "kind": "place", "at": 0.5, "range": 2.5, "what": "camera", "fx": "set_camera" } ]
     },
     "skill3": {
-      "id": "vivid_mode", "name": "Camera flash", "clip": "vivid", "cooldown": 9, "castTime": 0.5, "recover": 0.15, "moveScale": 0.8,
+      "id": "vivid_mode", "name": "Vivid mode", "clip": "vivid", "cooldown": 1, "castTime": 0.5, "recover": 0.15, "moveScale": 0.8,
       "icon": "ui/hask/vivid_mode.png",
       "effects": [ { "kind": "trigger", "at": 0.47, "what": "camera", "fx": "remote" } ]
     },
@@ -44,8 +46,8 @@
   },
   "things": {
     "camera": {
-      "name": "Trail camera", "radius": 0.22, "health": 16, "arm": 0.45, "life": 45, "limit": 3, "sight": 5.5, "uses": 999, "rearm": 0.8,
-      "effects": [ { "kind": "area_burst", "at": 0.25, "damage": 5, "slow": 0.35, "slowTime": 1.2, "blind": 0, "light": 3, "radius": 3.4, "fx": "camera_flash" } ]
+      "name": "Trail camera", "radius": 0.22, "health": 16, "arm": 0.45, "life": 45, "limit": 3,
+      "glare": { "length": 8.5, "halfAngle": 40, "rate": 1 }
     }
   }
 }

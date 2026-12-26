@@ -15,7 +15,8 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | 2 or E, 3 or F | Second and third skill, for fighters who have them |
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap |
-| Mouse wheel or V | Next weapon (Tack). While you hold a skill with several choices, the wheel goes through them; let go to use it |
+| Mouse wheel or V | Next weapon (Tack). While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask) |
+| T or press the wheel | Hask: a camera's picture on the whole screen, and back |
 | Z, X, C | Use the active items |
 | H | Show what the abilities do |
 | Point at an ability | Its damage type, how much damage it does right now, and what it does. Works on the abilities at the bottom of the screen, on Orsin's cards, in the list under H, in the menu and where you choose your fighter |
@@ -41,8 +42,8 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | Y | Ultimate |
 | A, or press the left stick | Dash or leap |
 | X | Grow a card (Orsin), order a piece (Maud), for everybody else the first skill |
-| D-pad left and right | Next weapon (Tack). While you hold a skill with several choices, go through them; let go to use it |
-| B | Orsin: hold to choose a new card for the deck |
+| D-pad left and right | Next weapon (Tack). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask) |
+| B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back |
 | View / Menu | What the abilities do / menu |
 | D-pad up, D-pad down, press the right stick | Use the active items |
 
@@ -89,7 +90,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Strafe | Shooter with an AK-47 that holds 30 rounds, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
 | Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
-| Hask | Night warden with a pistol and a searchlight. Whoever stands in his light gets lit, more and more. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
+| Hask | Night warden with a pistol and a strong searchlight, who sees nothing outside its beam. Whoever stands in his light gets lit, more and more. He watches the rest of the arena through his trail cameras. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 | Ismene Quarl | Blade weaver, half woman, half loom. A burning blade she can charge, throw and pull back, five odd tools, and a line that pulls her wherever she aims. Her blade sends shots back. |
@@ -140,7 +141,7 @@ Tack's abilities:
 | Nail Bloom (1) | A nail grenade. Has to be found, up to four. |
 | Build (2) | Wall, window, doorway, floor, ramp or roof on a grid. Walls stop shots and sight until they are shot down, a window lets both through, a floor makes him faster and a ramp stronger while he stands on it, and a roof hides him below it. |
 | Pocket (3) | What he found of these: Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) and a Spring Pad that throws him ahead. Each use takes one. |
-| Rift (R) | He tears the ground open, steps through and comes out 20 metres above the map, hanging from his glider. From up there the whole map is on the screen, and the view closes in on the way down. The glider flies to the place that was pointed at, from one corner of the map to the other if need be. WASD steers it by hand, and holding the left mouse button dives. Nobody can hit him up there or be hidden from him, and walls don't stop him, but everybody sees him and a ring shows where he will land. Takes up to eight seconds. |
+| Rift (R) | He tears the ground open, steps through and comes out 20 metres above the map, hanging from his glider. From up there the whole map is on the screen, and the view closes in on the way down. The glider flies to the place that was pointed at, from one corner of the map to the other if need be. WASD steers it by hand, and holding the left mouse button dives. Nobody can hit him up there or be hidden from him, and walls don't stop him, but everybody sees him, except Hask in his darkness, and a ring shows where he will land. Takes up to eight seconds. |
 | Dodge roll (Space) | A quick roll. |
 
 Tack's chests:
@@ -165,14 +166,22 @@ Hask's abilities, and what they are while he is the Hush:
 |---|---|---|
 | Left click | Pistol | Claws |
 | 1 | A heavy claw | A long leap that crashes down |
-| 2 | Trail camera: lights up opponents who come near and shows them to you | Listen: you hear everything everywhere for a few seconds, even somebody who stands still |
-| 3 | Lights up all his cameras at once | Howl: slows opponents and makes him faster |
+| 2 | Trail camera: up to three. You see the picture of one of them at the side of the screen | Listen: you hear everything everywhere for a few seconds, even somebody who stands still |
+| 3 | Vivid mode on or off: while it is on, all his cameras light up everything in front of them | Howl: slows opponents and makes him faster |
 | Space | Dodge | Slip away |
 | R | Hush form: turns into the wolf for 12 seconds | Turn back |
 
 The Hush is blind. You see the arena dimly, but no opponents, shots or traps. Every noise puts a light on the place where it was made, and the light fades within a second or two. Steps carry about 8 metres, blows and dashes 14, and shots, thrown knives and explosions the whole arena. Whoever stands still and does nothing can't be found. When somebody hunts you as the Hush, pale rings on the ground show which of your noises he has just heard. A bot that plays the Hush knows no more than you would.
 
-Hask's searchlight adds a stack of Lit for every quarter of a second in it, his cameras three at once. The stacks wear off one by one, one every 3 seconds. With each you take 0.5% more magic damage from everybody. Each also makes your noises carry 5% farther and lets the Hush hurt you 2% more, but only the first 20 count for that. The Hush hears lit opponents breathe. At 60 stacks you are stunned for 3.5 seconds, and then all of them are gone.
+Hask is a fighter for the dark. You only see what his searchlight falls on and the ground right around him, and walls and pillars block the light. Opponents are not in the dark; they see as well as ever.
+
+His cameras show you what is in front of them. The wheel changes to the next one, T or a click on the wheel gives its picture the whole screen. He stands still then. Moving, attacking or being hit brings back the usual view, but vivid mode works from there. Cameras do not uncover anything in the arena by themselves. Vivid mode stays on until you press the key again, for new cameras as well and into the next round. While it is on you see the whole area in front of them in the arena too, wherever you are, and everybody there gets a stack every second. Several cameras on the same spot count once.
+
+Whenever somebody who is lit is behind him, his neck gets cold and he runs 27% faster, as fast as the Hush.
+
+His ultimate charges by light. Without any it charges at a quarter of the usual speed. Every stack of Lit on any opponent makes it faster, up to three times the usual speed. The box of the ultimate shows how far it is, and glows while it charges faster than usual.
+
+The searchlight adds a stack of Lit for every quarter of a second in it. The stacks wear off one by one, one every 3 seconds. With each you take 0.5% more magic damage from everybody. Each also makes your noises carry 5% farther and lets the Hush hurt you 2% more, but only the first 20 count for that. The Hush hears lit opponents breathe. At 60 stacks you are stunned for 3.5 seconds, and then all of them are gone.
 
 Orsin plays with a deck. It is put together at random when the match starts: six monsters, three traps and three spells. He holds up to five cards, begins each round with four and draws one every 5 seconds. A used card goes to the discards, which are shuffled into a new pile when the old one is empty. Every 18 seconds he is offered three new cards. Hold G and turn the wheel to choose one, or the marked one joins the deck after 12 seconds. The deck keeps its new cards for the whole match, up to 24.
 

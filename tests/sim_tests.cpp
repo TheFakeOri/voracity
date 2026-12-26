@@ -1048,6 +1048,20 @@ TEST(rift, over_walls_but_never_into_one) {
     CHECK(air < 900 && !overlaps(a, w.fighters()[0].pos, .4f, true));
   }
 }
+TEST(rift, is_seen_by_everybody_but_not_in_the_dark) {
+  for (const bool dark : {false, true}) {
+    CharacterDef watcher = brawler();
+    watcher.beam.length = 9, watcher.beam.halfAngle = .3f, watcher.beam.dark = dark, watcher.beam.near = 2;
+    World w(flat(), {flier(), watcher}, 7);
+    w.addFighter(0, 0, Brain::Human, {-4, 0}), w.addFighter(1, 1, Brain::Human, {4, 0});
+    while (w.phase() == Phase::Countdown) w.step({});
+    Input in[2];
+    in[0].hold[Ult] = true, in[0].aim = {-4, 0}, in[1].aim = {9, 0};           // the light points the other way
+    for (int i = 0; i < 300 && !w.fighters()[0].gliding(); ++i) w.step(in, 2);
+    const Fighter &up = w.fighters()[0], &down = w.fighters()[1];
+    CHECK(w.canSee(up, down) && w.canSee(down, up) == !dark);
+  }
+}
 TEST(rift, reaches_every_corner_of_the_map) {
   ArenaDef a;
   CharacterDef tack;
@@ -1684,6 +1698,143 @@ TEST(things, light_marks_and_shields_hold) {
   CHECK(hits == 1 && broke == 1);
   NEAR(dealt, 21, 1e-3);                               // a tenth more for every stack, and 0.5% more because it is magic
   NEAR(w.fighters()[1].health, 91, 1e-3);
+}
+
+// ---- Hask: the dark, his cameras, and what light does for him. Always with several opponents, because one of them is easily right by accident.
+struct Night {
+  World w;
+  std::vector<Input> in;
+  static World world(ArenaDef a, const std::vector<vec2>& foes) {
+    World w(std::move(a), shipped(), 7);
+    w.addFighter(5, 0, Brain::Human, {0, 0});
+    for (size_t i = 0; i < foes.size(); ++i) w.addFighter(0, int(i) + 1, Brain::Human, foes[i]);
+    return w;
+  }
+  Night(std::vector<vec2> foes, ArenaDef a = flat()) : w(world(std::move(a), foes)), in(foes.size() + 1) {
+    in[0].aim = {10, 0};
+    for (size_t i = 0; i < foes.size(); ++i) in[i + 1].aim = foes[i] * 2.f;                // everybody looks away
+    while (w.phase() == Phase::Countdown) w.step(in.data(), int(in.size()));
+  }
+  void step(int n = 1) { while (n-- > 0) w.step(in.data(), int(in.size())); }
+  void tap(int slot) { in[0].hold[slot] = true; step(3); in[0].hold[slot] = false; step(); }
+  const Fighter& me() const { return w.fighters()[0]; }
+  const Fighter& foe(int i) const { return w.fighters()[size_t(i)]; }
+  bool sees(int i) const { return w.canSee(me(), foe(i)); }
+  void light(int i, int stacks) { const_cast<Fighter&>(foe(i)).lasting = std::vector<Status>(stacks > 0 ? 1 : 0, Status{Lit, stacks, 3, 3, 1, 0, -1, .5f}); const_cast<Fighter&>(foe(i)).lit = stacks; }
+};
+Wall slab(vec2 at, vec2 half) { Wall w; w.center = at, w.half = half, w.height = 3; return w; }
+TEST(night, only_the_light_shows_them) {
+  ArenaDef a = flat();
+  a.walls.push_back(slab({5, 1.6f}, {.3f, .3f}));
+  Night r({{8, 0}, {0, 5}, {-1.6f, 0}, {12.5f, 0}, {8, 2.6f}}, a);
+  CHECK(r.sees(1) && !r.sees(2) && r.sees(3) && !r.sees(4) && !r.sees(5));            // in the light, beside it, close behind, too far away, behind a wall
+  for (int i = 1; i <= 5; ++i) CHECK(r.w.canSee(r.foe(i), r.me()) || i == 5);         // the dark is only his
+  r.in[0].aim = {0, 10}, r.step(30);
+  CHECK(!r.sees(1) && r.sees(2) && r.sees(3));
+}
+TEST(night, everybody_in_the_light_collects_stacks) {
+  Night r({{5, 0}, {8, .8f}, {-4, 0}});
+  r.step(60 * 5);
+  CHECK(r.foe(1).lit == r.foe(2).lit && std::abs(r.foe(1).lit - 20) <= 2 && r.foe(3).lit == 0);      // four a second
+  r.in[0].aim = {-10, 0}, r.step(20);
+  const int left = r.foe(1).lit;
+  r.step(60 * 6);
+  CHECK(r.foe(1).lit == left - 2 && r.foe(2).lit == left - 2 && r.foe(3).lit > 20);   // and one is lost every three seconds
+  float stunned = 0;
+  for (int i = 0; i < 60 * 12; ++i) r.step(), stunned = std::max(stunned, r.foe(3).stunned);
+  CHECK(stunned > .5f);
+}
+TEST(night, runs_from_whoever_is_lit_behind_him) {
+  Night r({{-4, 0}, {4, 0}});
+  const auto speed = [&](vec2 way) { r.in[0].move = way, r.step(20); const float v = glm::length(r.me().vel); r.in[0].move = {0, 0}; return v; };
+  const float plain = speed({0, 1});
+  NEAR(plain, r.w.def(5).speed, .05);
+  r.light(2, 5), r.step();                                                             // the one in front is lit anyway
+  CHECK(r.me().hasted <= 0);
+  r.light(1, 1), r.step(2);
+  CHECK(r.me().hasted > 0);
+  r.light(1, 3);
+  const float fast = speed({0, -1});
+  CHECK(fast > plain * 1.2f);
+  NEAR(fast, r.w.def(r.w.defCount() > 0 ? r.w.def(5).abilities[Ult].effects.front().index : 0).speed, .1);      // as fast as the wolf
+  r.in[0].aim = {-10, 0}, r.step(60);                                                 // now the other one is behind him, and lit as well
+  CHECK(r.me().hasted > 0);
+  r.light(2, 0);
+  r.step(40);
+  CHECK(r.me().hasted <= 0);
+}
+TEST(night, vivid_cameras_show_and_light_everybody) {
+  ArenaDef a = flat();
+  a.walls.push_back(slab({-3, 0}, {.3f, 3}));                                          // between him and them
+  Night r({{-8, 1}, {-8, -1}, {-8, 5.5f}, {8, 0}}, a);
+  const_cast<Fighter&>(r.me()).pos = {-4, 0}, r.in[0].aim = {-10, 0};
+  for (int n = 0; n < 2; ++n) { r.step(20); r.tap(Skill2); r.step(90); }               // two of them side by side
+  CHECK(r.w.things().size() == 2);
+  const_cast<Fighter&>(r.me()).pos = {0, 0}, r.in[0].aim = {0, 10}, r.step(30);
+  for (int i = 1; i <= 4; ++i) r.light(i, 0);
+  r.step(60);
+  for (int i = 1; i <= 4; ++i) CHECK(!r.sees(i) && r.foe(i).lit == 0);                 // cameras alone show nothing in the arena
+  const auto press = [&] { const bool was = r.me().vivid; r.tap(Skill3); for (int i = 0; i < 60 && r.me().vivid == was; ++i) r.step(); CHECK(r.me().vivid != was); };
+  press(), r.step(30);
+  const int early = r.foe(1).lit;
+  const float health = r.foe(1).health;
+  CHECK(r.sees(1) && r.sees(2) && !r.sees(3) && !r.sees(4));
+  CHECK(r.w.litUp(0, r.foe(1).pos) && !r.w.litUp(1, r.foe(1).pos) && !r.w.litUp(0, r.foe(3).pos));
+  r.step(60 * 20);                                                                     // it stays on for as long as he likes
+  const int rate = int(r.w.kind(r.w.things().front()).glare.rate);
+  CHECK(std::abs(r.foe(1).lit - early - 20 * rate) <= 1 && std::abs(r.foe(2).lit - r.foe(1).lit) <= 1);      // however many cameras see them
+  CHECK(r.foe(3).lit == 0 && r.foe(4).lit == 0 && r.foe(1).health == health);
+  press(), r.step(30);
+  const int late = r.foe(1).lit;
+  CHECK(!r.sees(1) && !r.sees(2) && !r.w.litUp(0, r.foe(1).pos));
+  r.step(60 * 6);
+  CHECK(r.foe(1).lit < late);
+  press();
+  r.in[0].aim = {10, 0}, r.step(20);
+  CHECK(!r.w.litUp(0, {-1.5f, 5}));
+  const_cast<Fighter&>(r.me()).pos = {4, 5}, r.in[0].aim = {-10, 5}, r.step(20), r.tap(Skill2), r.step(90);
+  CHECK(r.w.things().size() == 3 && r.w.vivid(r.w.things().back()) && r.w.litUp(0, {-1.5f, 5}));      // one that is set up later is on from the start
+}
+TEST(night, light_on_everybody_charges_the_ultimate) {
+  Night r({{-6, 3}, {-6, -3}, {-6, 0}});
+  const BeamDef& b = r.w.def(5).beam;
+  NEAR(r.w.charging(r.me()), b.idle, 1e-6);
+  float before = r.me().cooldown[Ult];
+  r.step(60);
+  NEAR(before - r.me().cooldown[Ult], b.idle, .01);
+  r.light(1, 10);
+  const float one = r.w.charging(r.me());
+  r.light(2, 10), r.light(3, 10);
+  NEAR(one, b.idle + 10 * b.charge, 1e-5);
+  NEAR(r.w.charging(r.me()), b.idle + 30 * b.charge, 1e-5);
+  r.light(1, 59), r.light(2, 59), r.light(3, 59);
+  NEAR(r.w.charging(r.me()), b.most, 1e-5);
+  before = r.me().cooldown[Ult];
+  r.step(30);
+  NEAR(before - r.me().cooldown[Ult], b.most * .5f, .02);
+  CHECK(r.w.charging(r.foe(1)) == 1);
+}
+TEST(night, mistakes_in_the_file) {
+  const std::string good = slurp(VOR_ASSETS "/characters/hask.json");
+  CharacterDef c;
+  std::string err;
+  CHECK(loadCharacter(temp(good), c, err));
+  const auto swap = [&](const std::string& from, const std::string& to, const char* names) {
+    std::string bad = good;
+    const size_t at = bad.find(from);
+    CHECK(at != std::string::npos);
+    if (at == std::string::npos) return;
+    bad.replace(at, from.size(), to);
+    CharacterDef d;
+    std::string why;
+    const bool read = loadCharacter(temp(bad), d, why);
+    CHECK(!read && why.find(names) != std::string::npos);
+    if (read || why.find(names) == std::string::npos) std::printf("  %s: %s\n", names, why.c_str());
+  };
+  swap("\"length\": 8.5", "\"length\": 0", "glare.length");
+  swap("\"halfAngle\": 40", "\"halfAngle\": 400", "glare.halfAngle");
+  swap("\"rate\": 1", "\"rates\": 2", "rates");
+  swap("\"halfAngle\": 80", "\"angle\": 80", "chased");
 }
 
 // ---- lasting effects

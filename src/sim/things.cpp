@@ -81,6 +81,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
       for (int i = 0; i < 2; ++i) if (!t.better[i].empty() && (t.upgrade[i] = thing(t.better[i])) < 0) miss(t.better[i], "thing");
     }
     for (FindsDef::Chest& f : c.finds.chests) if ((f.index = thing(f.thing)) < 0) miss(f.thing, "thing");
+    if (!c.chased.what.empty() && (c.chased.index = lasts(c.chased.what)) < 0) miss(c.chased.what, "lasting effect");
     for (LastingDef& k : c.lasting) if (!k.full.empty() && ((k.fullIndex = lasts(k.full)) < 0 || k.full == k.id)) k.fullIndex = -1, miss(k.full, "lasting effect");
     own += int(c.lasting.size());
   }
@@ -386,6 +387,15 @@ void World::Ops::prompt(Fighter& f, const Effect& e) {
     if (p.owner != f.id || p.def != f.def || p.effect.index != e.index || p.side == 0) continue;
     p.vel = glm::vec2(p.vel.y, -p.vel.x) * float(p.side);
     p.travelled = 0, p.side = 0, p.hitMask = 0;
+  }
+  if (w.def(f.def).things[size_t(e.index)].glare.exists()) {      // a switch for all of them, and for those that are still to come
+    f.vivid = !f.vivid, f.turned = 0;
+    for (const Thing& t : w.things_) {
+      if (t.gone || t.owner != f.id || t.def != f.def || t.kind != e.index || !armed(t, w.kind(t))) continue;
+      Event& on = emit(EventKind::Sprung, f, dirOf(t.angle), -1);
+      on.other = t.id, on.pos = t.pos, on.fx = w.kind(t).id;
+    }
+    return;
   }
   for (Thing& t : w.things_)
     if (!t.gone && t.owner == f.id && t.def == f.def && t.kind == e.index && armed(t, w.kind(t)) && t.uses < w.kind(t).uses) spring(t, f.id);
