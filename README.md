@@ -19,6 +19,7 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | H | Show what the abilities do |
 | Esc / F11 / F3 | Menu / fullscreen / frame time |
 | C / X | In training: next character / next opponent |
+| Any ability during another move | Waits for its turn and starts as soon as the move is over. Its box glows meanwhile. Abilities start right after the blow of an attack |
 | Tab | In training: switch between the dummy and the bot |
 | Backspace | In training: restart |
 | M | Sound on or off. The volume is in the menu |

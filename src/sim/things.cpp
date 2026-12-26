@@ -267,7 +267,7 @@ void World::Ops::become(Fighter& f, int index, float lasts) {
   std::fill(std::begin(f.pick), std::end(f.pick), uint8_t(0));
   equip(f);
   if (index == f.self) f.cooldown[Slot::Ult] = d.abilities[Slot::Ult].cooldown;   // the way there only recharges from the way back
-  for (int s = 0; s < kInputSlots; ++s) m.spent[s] = m.held[s], m.buffer[s] = m.queue[s] = 0;   // a key that is still down means the move of the old form
+  for (int s = 0; s < kInputSlots; ++s) m.spent[s] = m.held[s] && s != Slot::Attack, m.buffer[s] = m.queue[s] = 0;   // a key that is still down means the move of the old form
   if (overlaps(w.ground(), f.pos, d.width() - .02f, true)) f.pos = freeSpot(w.ground(), f.pos, d.width());
   emit(EventKind::Became, f, dirOf(f.facing)).amount = float(index);
 }

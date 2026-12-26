@@ -1500,6 +1500,10 @@ TEST(things, forms_wear_off) {
   CHECK(r.me().cooldown[Skill] == 0 && r.me().cooldown[Ult] > 2.5f);   // cooldowns went on meanwhile, the change itself starts now
   r.tap(Ult); r.step(60);
   CHECK(r.me().def == 0);
+  r.step(120);
+  r.in.hold[Attack] = true;                            // a button that stays down goes on attacking in the other form
+  r.tap(Ult); r.step(60);
+  CHECK(r.me().def == 1 && r.me().castSlot == Attack);
 }
 TEST(things, light_marks_and_shields_hold) {
   CharacterDef c = brawler(), prey = brawler();

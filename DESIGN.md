@@ -117,6 +117,18 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
   (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
 
+## How moves follow each other
+
+The rules are in `World::Ops::control` and count for every fighter, so both players of an online match see the same.
+
+- **A press is not lost.** During another move or a stun it waits for its turn, up to `kPatience`. An ability that is nearly ready takes a press up to `kBuffer` early.
+  `World::queued` tells the ability bar. An `onRelease` ability goes where the pointer was when the key came up (`Memory::wish`).
+- **Before the blow nothing gives way.** Up to `castTime` a move ends only by a stun. So whatever must not be cut short belongs before `castTime`, and `recover` is only the follow-through.
+- **After it, moves flow** (`Ops::gives`). `recover` holds up the same key and further attacks. Any other ability starts at once, and an attack comes right out of a dash.
+- **Interrupted is not used up.** Whatever ends a cast from outside calls `Ops::breakOff`. If none of its effects has happened, shell, charge and cooldown come back, and `EventKind::Broken` tells.
+- **The body follows** (`Actor`). Once the feet move, a move for the whole body goes on in the upper body and the legs run. Moves with `fit`, `hop`, `drop` or `away` keep their legs.
+  What a move replaces fades out below it. `app_motion` in the tests checks that no pose jumps, however fast the moves follow.
+
 How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 
 - `Kit` (`kit.h`) reads the JSON. Unknown keys and names are errors, models or clips that don't exist are logged and left out.
