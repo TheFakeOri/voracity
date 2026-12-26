@@ -15,7 +15,8 @@
       "fire": {
         "clip": "throw_right", "either": ["throw_backhand"], "strike": 0.285, "upper": true,
         "held": [ { "model": "ninefold_blades_card", "until": 0.285 } ], "shot": "ninefold_blades_card", "shotScale": 2.2, "shotSpin": 5
-      }
+      },
+      "reload": { "clip": "shuffle", "upper": true }
     }
   ],
   "abilities": {

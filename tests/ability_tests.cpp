@@ -1,0 +1,163 @@
+// What the game tells about abilities (app/ability_info) against what the simulation does. Arguments: [test name].
+#include "app/ability_info.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+using namespace vor;
+using glm::vec2;
+namespace {
+int failures = 0;
+#define CHECK(x) do { if (!(x)) { ++failures; std::printf("  %s:%d: failed: %s\n", __FILE__, __LINE__, #x); } } while (0)
+
+std::vector<CharacterDef> cast() {
+  std::vector<CharacterDef> all;
+  for (const auto& file : std::filesystem::directory_iterator(VOR_ASSETS "/characters")) {
+    CharacterDef c;
+    std::string err;
+    if (!loadCharacter(file.path().string(), c, err)) ++failures, std::printf("  %s\n", err.c_str());
+    all.push_back(std::move(c));
+  }
+  std::string err;
+  if (!link(all, err)) ++failures, std::printf("  %s\n", err.c_str());
+  return all;
+}
+int find(const std::vector<CharacterDef>& all, const std::string& id) {
+  for (size_t i = 0; i < all.size(); ++i) if (all[i].id == id) return int(i);
+  ++failures, std::printf("  nobody is called %s\n", id.c_str());
+  return 0;
+}
+// One of them next to somebody who takes a lot of blows, with items for the asking.
+struct Trial {
+  std::vector<CharacterDef> defs;
+  ShopDef shop;
+  World w;
+  Input in[2];
+  static std::vector<CharacterDef> with(std::vector<CharacterDef> all) {
+    CharacterDef sack = all[size_t(find(all, "orrek"))];
+    sack.id = "sack", sack.health = 100000, sack.hidden = true;
+    all.push_back(sack);
+    return all;
+  }
+  static ShopDef shelf() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
+  static ArenaDef flat() { ArenaDef a; a.name = "flat"; a.half = {20, 20}; a.spawns = {{-5, 0}, {5, 0}}; return a; }
+  Trial(const std::string& id, float away) : defs(with(cast())), shop(shelf()), w(flat(), defs, 7, shop) {
+    w.addFighter(find(defs, id), 0, Brain::Human, {0, 0}), w.addFighter(int(defs.size()) - 1, 1, Brain::Dummy, {away, 0});
+    w.market(Market::Open);
+    in[0].aim = {away, 0};
+    while (w.phase() == Phase::Countdown) w.step(in, 2);
+  }
+  const Fighter& me() const { return w.fighters()[0]; }
+  void step(int n = 1) { while (n-- > 0) w.step(in, 2); }
+  void give(const char* id) {
+    in[0].order = buying(shop.find(id)); step();
+    in[0].order = 0; step();
+    CHECK(w.placeOf(me(), shop.find(id)) >= 0);
+  }
+  void pick(int slot, int) {                      // the next choice of this key
+    in[0].turn = 1, in[0].hold[slot] = true; step();
+    in[0].turn = 0; step();
+  }
+  AbilityInfo info(int slot) const { return describe(defs, lastingOf(defs, shop), me().def, slot, w.choice(me(), slot), &w, &me()); }
+  // All the damage of one use, wounds included. The key goes up again at once.
+  float use(int slot, float seconds, bool& typed, DamageType type, float hold = 0) {
+    for (int i = 0; i < 3600 && w.wait(me(), slot) > 0; ++i) step();
+    float all = 0;
+    in[0].hold[slot] = true;
+    for (int i = 0; i < int(seconds * 60); ++i) {
+      step();
+      in[0].hold[slot] = float(i) < hold * 60;
+      for (const Event& e : w.events()) if (e.kind == EventKind::Hit && e.fighter == 0 && e.item < 0) all += e.amount, typed &= e.type == type;
+    }
+    return all;
+  }
+};
+float total(const AbilityInfo& info, float seconds = 1) {
+  float all = 0;
+  for (const AbilityInfo::Line& l : info.lines) if (l.gives == AbilityInfo::Gives::Damage) all += l.amount * (l.perSecond ? seconds : 1);
+  return all;
+}
+
+// The sum of what is told is what arrives, and it is of that type, with and without items.
+void numbers_are_those_of_the_fight() {
+  struct Case { const char* who; int slot; float away, watch, burns; };
+  for (const Case& c : {Case{"orrek", Attack, 1.4f, 1, 0}, {"orrek", Skill, 3, 1.5f, 0}, {"orrek", Dash, 2, 1, 0}, {"holgrun", Attack, 1.4f, 1, 0}, {"holgrun", Skill, 1.6f, 1.5f, 0}, {"holgrun", Dash, 2, 1, 0},
+                        {"strafe", Attack, 1.2f, .39f, 0}, {"strafe", Skill, 3, 2.5f, 0}, {"strafe", Skill3, 3, 6, 4}, {"grudge", Attack, 1, .45f, 0}, {"grudge", Skill, 2, 10, 0}, {"grudge", Skill2, 1.3f, 1, 0}, {"grudge", Dash, 2, 1, 0},
+                        {"tack", Attack, 1.4f, 1, 0}, {"hask", Attack, 3, .35f, 0}, {"hask", Skill, 1.5f, 1, 0}, {"hush", Attack, 1.4f, 1, 0}, {"hush", Skill3, 2, 1.5f, 0}, {"maud", Skill2, 1, 1, 0}})
+    for (const bool items : {false, true}) {
+      Trial t(c.who, c.away);
+      if (items) t.give("whetstone"), t.give("chipped_focus");
+      const AbilityInfo info = t.info(c.slot);
+      if (std::strcmp(c.who, "maud") == 0) { CHECK(info.lines.size() == 2 && info.lines[0].gives == AbilityInfo::Gives::Shield); continue; }
+      bool typed = true;
+      const float told = total(info, c.burns), done = t.use(c.slot, c.watch, typed, info.lines.empty() ? DamageType::Physical : info.lines.front().type);
+      const float slack = c.burns > 0 ? told * .08f : std::strcmp(c.who, "hask") == 0 ? told * .011f : .02f;      // fire burns in bites, one more or less; Hask's light lets a little more in
+      if (std::abs(told - done) > slack || !typed || told <= 0) ++failures, std::printf("  %s, %s%s: tells %g, does %g%s\n", c.who, info.name.c_str(), items ? " with items" : "", double(told), double(done), typed ? "" : ", of another type");
+      for (const AbilityInfo::Line& l : info.lines) CHECK((l.amount > l.usual + 1e-3f) == items);
+    }
+}
+// Ismene's blade and tools: charged to the full, held on a beam, and set down.
+void the_blade_and_the_tools() {
+  struct Case { int slot, pick; float away, hold, watch, burns; };
+  for (const Case& c : {Case{Attack, 0, 1.4f, 0, .4f, 0}, {Skill, 0, 2.5f, 1.2f, 2, 0}, {Skill3, 1, 3, 0, 3, 1.45f}, {Skill3, 2, 3, 0, 2, 0}, {Skill3, 3, 2, 0, 3, 0}, {Skill3, 4, 2, 0, 4, 0}, {Ult, 0, 1.4f, 0, 7, 5}})
+    for (const bool items : {false, true}) {
+      Trial t("ismene", c.away);
+      if (items) t.give("whetstone"), t.give("chipped_focus");
+      for (int i = 0; i < c.pick; ++i) t.in[0].hold[c.slot] = false, t.pick(c.slot, i + 1);
+      CHECK(t.w.choice(t.me(), c.slot) == c.pick);
+      const AbilityInfo info = t.info(c.slot);
+      bool typed = true;
+      const float told = total(info, c.burns), done = t.use(c.slot, c.watch, typed, info.lines.empty() ? DamageType::Physical : info.lines.front().type, c.hold);
+      if (std::abs(told - done) > (c.burns > 0 ? told * .08f : .02f) || !typed || told <= 0) ++failures, std::printf("  ismene, %s%s: tells %g, does %g%s\n", info.name.c_str(), items ? " with items" : "", double(told), double(done), typed ? "" : ", of another type");
+    }
+}
+void what_an_item_counts() {
+  Trial t("orrek", 1.4f);
+  t.give("whetstone");
+  const char* counter = nullptr;
+  for (const ItemDef& d : t.shop.items) if (d.trick.kind == Trick::Count) counter = d.id.c_str();
+  t.give(counter);
+  bool typed = true;
+  int stronger = 0;
+  for (int i = 0; i < 9; ++i) {                  // every so many attacks one is stronger, and it is told before it comes
+    const float told = total(t.info(Attack)), done = t.use(Attack, .59f, typed, DamageType::Physical);
+    CHECK(std::abs(told - done) < .02f);
+    stronger += told > 15;
+  }
+  CHECK(stronger == 1);
+}
+void everything_is_told() {
+  const std::vector<CharacterDef> all = cast();
+  const std::vector<LastingDef> kinds = lastingOf(all);
+  std::ifstream f(VOR_ASSETS "/ui/roster.json");
+  std::stringstream menu;
+  menu << f.rdbuf();
+  for (size_t d = 0; d < all.size(); ++d) {
+    if (all[d].summon.life > 0) continue;        // creatures are told about with whoever calls them
+    for (int s = 0; s < SwapBack; ++s)
+      for (int i = 0; i < all[d].choices(s); ++i) {
+        const AbilityDef& a = all[d].ability(s, i);
+        if (!a.exists()) continue;
+        const AbilityInfo info = describe(all, kinds, int(d), s, i);
+        const auto hurts = [](const std::vector<Effect>& l) { return std::any_of(l.begin(), l.end(), [](const Effect& e) { return e.damage > 0 || e.burn > 0; }); };
+        const bool described = !a.about.empty() || menu.str().find('"' + a.id + '"') != std::string::npos;
+        if (!described) std::printf("  %s: %s has no description\n", all[d].name.c_str(), a.name.c_str());
+        CHECK(described && !info.name.empty());
+        CHECK(!hurts(a.effects) || !info.lines.empty());
+        for (const AbilityInfo::Line& l : info.lines) CHECK(l.amount > 0 && !l.how.empty() && std::abs(l.amount - l.usual) < 1e-3f);
+      }
+  }
+  CHECK(describeSpecial(all, kinds, find(all, "maud")).lines.size() >= 3 && describeSpecial(all, kinds, find(all, "orsin")).lines.size() == 1);
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"counting", what_an_item_counts}, {"everything", everything_is_told}};
+  int ran = 0;
+  for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
+  std::printf("%d failures\n", failures);
+  return failures > 0 || ran == 0;
+}

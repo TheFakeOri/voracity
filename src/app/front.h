@@ -63,7 +63,8 @@ private:
   int shown_ = 0, want_ = -1;                   // want_: under the pointer, but not for long enough yet
   bool die_ = false, lobbyWaits_ = false;
   float age_ = 0, wait_ = 0, veil_ = 1, leaving_ = -1, time_ = 0;       // veil_: black over everything; leaving_: counts up before a fight
-  glm::vec2 dragged_{0};
+  glm::vec2 dragged_{0}, pointer_{-1};
+  bool keyed_ = false;                          // the focus was moved with the keys, so it counts instead of the pointer
   bool dragging_ = false;
 };
 void drawWordmark(Ui&, glm::vec2 centre, float size, float in = 1);

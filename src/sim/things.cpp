@@ -223,8 +223,8 @@ void World::Ops::find(Fighter& f, const Effect& e, int rarity) {
   if (slot == Slot::Attack) {
     have = uint8_t(std::max(int(have), std::clamp(rarity, int(Common), kRarities)));
     const int old = f.pick[slot];
-    f.magazine[pick] = uint8_t(a.shells);
-    if (old == pick) f.shells = a.shells, f.reload = f.reloadFor = 0;
+    f.magazine[pick] = uint8_t(w.ammo(f, pick));
+    if (old == pick) f.shells = w.ammo(f, pick), f.reload = f.reloadFor = 0;
     else if (w.def(f.def).ability(slot, old).found <= 0 && !f.swapped) draw(f, pick, old);
   } else {
     have = uint8_t(std::clamp(int(have) + e.amount, 0, a.found));

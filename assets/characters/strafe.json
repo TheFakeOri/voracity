@@ -9,7 +9,7 @@
   "swapped": { "name": "AWP", "clipPrefix": "awp_", "speed": 0.8 },
   "clips": {
     "idle": "idle", "run": "run", "attack": "attack", "dash": "leap", "cast": "throw_grenade", "hit": "hit", "death": "death",
-    "flash": "throw_flash", "molotov": "throw_molotov", "ult": "ult", "awp_attack": "awp_attack", "ult_end": "ult_end",
+    "flash": "throw_flash", "molotov": "throw_molotov", "ult": "ult", "awp_attack": "awp_attack", "ult_end": "ult_end", "reload": "reload",
     "attack.strike": "0.125", "cast.strike": "0.5", "flash.strike": "0.5", "molotov.strike": "0.5", "ult.strike": "0.586",
     "awp_attack.strike": "0.073", "ult_end.strike": "0.8",
     "run.stride": "4.1", "awp_run.stride": "4.1",
@@ -18,11 +18,11 @@
   "abilities": {
     "attack": {
       "id": "ak47", "name": "AK-47", "clip": "attack", "fx": "bullet_ready", "icon": "ui/strafe/attack_ak.png",
-      "cooldown": 0.4, "castTime": 0.26, "recover": 0.14, "moveScale": 0.6, "track": true,
+      "cooldown": 0.4, "castTime": 0.26, "recover": 0.14, "moveScale": 0.6, "track": true, "shells": 30, "perShot": true, "reload": 1.6,
       "effects": [
-        { "kind": "projectile", "at": 0.05, "damage": 2, "speed": 34, "range": 9, "radius": 0.1, "spread": 1, "moveSpread": 6, "fx": "bullet_ak" },
-        { "kind": "projectile", "at": 0.15, "damage": 2, "speed": 34, "range": 9, "radius": 0.1, "spread": 2, "moveSpread": 7, "fx": "bullet_ak" },
-        { "kind": "projectile", "at": 0.25, "damage": 2, "speed": 34, "range": 9, "radius": 0.1, "spread": 3, "moveSpread": 8, "fx": "bullet_ak" }
+        { "kind": "projectile", "at": 0.05, "damage": 2.2, "speed": 34, "range": 9, "radius": 0.1, "spread": 1, "moveSpread": 6, "fx": "bullet_ak" },
+        { "kind": "projectile", "at": 0.15, "damage": 2.2, "speed": 34, "range": 9, "radius": 0.1, "spread": 2, "moveSpread": 7, "fx": "bullet_ak" },
+        { "kind": "projectile", "at": 0.25, "damage": 2.2, "speed": 34, "range": 9, "radius": 0.1, "spread": 3, "moveSpread": 8, "fx": "bullet_ak" }
       ]
     },
     "skill": {
@@ -63,6 +63,7 @@
     "alt_attack": {
       "id": "awp_shot", "name": "AWP", "clip": "awp_attack", "fx": "awp_ready", "icon": "ui/strafe/ult_awp.png",
       "cooldown": 1.25, "castTime": 0.1, "recover": 1.0, "moveScale": 0.3, "track": true,
+      "about": "One heavy shot from very far away. Stand still to hit what you aim at.",
       "effects": [
         { "kind": "projectile", "at": 0.08, "damage": 26, "knockback": 6, "speed": 70, "range": 16, "radius": 0.13, "moveSpread": 7, "fx": "bullet_awp" }
       ]
