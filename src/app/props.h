@@ -26,6 +26,7 @@ private:
     float age = 0, since = 100, flash = 0;
     int why = 0; float ending = -1; bool there = true, landed = false;         // why: Event::amount of Gone; ending: seconds since then
     glm::vec2 taker{0};
+    bool vivid = false; float turned = 100;                    // its light is on, and seconds since it was switched, see World::vivid
     Pose now{}, before{}; float blend = 1;                         // from one clip into the next
     float debt = 0;                                            // smoke still to come
     float riding = 0, stood = 100;                           // how long the way it is on takes, seconds since it stood still again

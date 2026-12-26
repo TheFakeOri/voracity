@@ -375,7 +375,8 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && (!world.affords(f, i, pick) || (a.wields && world.away(f)));
     const int have = a.found > 0 && i < kInputSlots && pick < kCarried ? f.bag[i][pick] : 0, rarity = i == Attack ? have : 0;
     const bool cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i, next = slot < kInputSlots && mode.queued[slot] && !casting;
-    const bool special = (a.needsRage && !locked && !cooling) || sooner;
+    const bool on = f.vivid && std::any_of(a.effects.begin(), a.effects.end(), [&](const Effect& e) { return e.kind == EffectKind::Trigger && def.things[size_t(e.index)].glare.exists(); });      // a switch
+    const bool special = (a.needsRage && !locked && !cooling) || sooner || on;
     const int icon = look.iconOf(i, pick);
     if (casting || special) ui.soft(b, with(kBrass, .35f), 12, 3);
     ui.rect(b.grown(2), with(kInk, .92f), 4);
@@ -398,6 +399,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       ui.text(b.mid(), text, {size * (i == Ult && def.beam.charge > 0 ? .36f : .46f), pace > 1 ? kGlow : kBone, kNarrow, 0, 1});
       if (pace > 1) ui.soft(b, with(kGlow, .16f + .07f * std::sin(time_ * 5)), 12, 3);       // somebody is lit
     }
+    if (on) ui.rect({{b.pos.x, b.bottom() - 20}, {size, 20}}, with(kInk, .78f)), ui.text({b.mid().x, b.bottom() - 10}, "ON", {17, kGlow, kNarrow, .1f, 1});
     if (armed) ui.text(b.mid(), std::to_string(f.shots), {size * .46f, kBone, kNarrow, 0, 1});
     // Shots, shells and charges as marks along the foot of the box
     const float inside = size - 8, my = b.bottom() - 8;
@@ -964,15 +966,12 @@ void Hud::banners(Ui& ui, const Content& content, const Roster& roster, const Wo
 void Hud::monitor(Ui& ui, const HudMode& mode, float top) const {
   const std::string name = "CAMERA " + std::to_string(mode.camera) + (mode.cameras > 1 ? " / " + std::to_string(mode.cameras) : "");
   const bool blink = std::fmod(time_, 1.2f) < .75f;
-  const glm::vec4 tint = mode.vivid > 0 ? kGlow : kBone;
+  const glm::vec4 tint = mode.vivid ? kGlow : kBone;
   const auto labels = [&](const Box& b, float size) {
     const float edge = size * .8f;
     if (blink) ui.sign(Sign::Disc, {b.pos.x + edge, b.pos.y + edge}, size * .24f, kBad);
     ui.text({b.pos.x + edge + size * .55f, b.pos.y + edge}, name, {size, tint, kNarrow, .08f});
-    if (mode.vivid > 0) {
-      ui.text({b.right() - edge * .7f, b.pos.y + edge}, "VIVID", {size, kGlow, kNarrow, .08f, 2});
-      ui.rect({{b.pos.x, b.bottom() - 4}, {b.size.x, 4}}, with(kInk, .8f)), ui.rect({{b.pos.x, b.bottom() - 4}, {b.size.x * mode.vivid, 4}}, kGlow);
-    }
+    if (mode.vivid) ui.text({b.right() - edge * .7f, b.pos.y + edge}, "VIVID", {size, kGlow, kNarrow, .08f, 2});
   };
   std::vector<std::pair<std::string, std::string>> keys;
   if (mode.cameras > 1) keys.push_back({"Wheel", "Next"});
@@ -997,7 +996,7 @@ void Hud::monitor(Ui& ui, const HudMode& mode, float top) const {
   ui.rect(plate, with(kInk, .94f), 5);
   ui.picture(kInset, b, glm::vec4(1), 3);
   labels(b, 17);
-  ui.frame(b.grown(1), mode.vivid > 0 ? with(kGlow, .85f) : with(kBone, .30f), mode.vivid > 0 ? 2.f : 1.f, 4);
+  ui.frame(b.grown(1), mode.vivid ? with(kGlow, .85f) : with(kBone, .30f), mode.vivid ? 2.f : 1.f, 4);
   hints(ui, {b.right() - 6, b.bottom() + 23}, keys);
 }
 

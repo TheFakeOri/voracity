@@ -35,12 +35,10 @@ Props::Pose Props::pose(const ThingView& v) {
   const ThingLook& k = *v.look;
   const auto held = [](ClipRef c, float t, float rate = 1) { return Pose{c.clip, std::clamp(t, 0.f, c.duration * .999f) * rate}; };
   if (v.ending >= 0 && v.why == 2 && k.destroyed) return held(k.destroyed, v.ending);
-  if (v.def->glare.exists() && v.thing.uses > 0 && k.trigger.size() > 1 && v.ending < 0) {      // its shutter stays open for as long as the light is on
+  if (v.def->glare.exists() && k.trigger.size() > 1 && v.ending < 0 && v.age >= armTime(v)) {      // its shutter stays open for as long as the light is on
     const ClipRef &open = k.trigger.front(), &shut = k.trigger.back();
-    const float on = v.def->glare.time * v.thing.longer;
-    if (v.since < on) return held(open, v.since, k.rate);
-    if (v.since < on + shut.duration) return held(shut, v.since - on, k.rate);
-    return k.idle ? Pose{k.idle.clip, std::fmod(v.age, std::max(.01f, k.idle.duration))} : held(shut, 1e9f);
+    if (v.vivid) return held(open, v.turned, k.rate);
+    if (v.turned < shut.duration) return held(shut, v.turned, k.rate);
   }
   if (v.thing.uses > 0 && !k.trigger.empty()) {
     float t = v.since;
@@ -77,9 +75,11 @@ void Props::update(float dt, const World& world, const Content& content, const s
     // A piece on its way is somewhere between two steps of the simulation.
     if (v.def->orders.exists() && glm::distance(v.pos, t.pos) < 3) v.pos += (t.pos - v.pos) * damp(45, dt);
     else v.pos = v.def->follows && size_t(t.owner) < fighters.size() ? fighters[size_t(t.owner)] : t.pos;
-    v.age += dt, v.since += dt;            // smooth between the steps of the simulation
+    v.age += dt, v.since += dt, v.turned += dt;            // smooth between the steps of the simulation
     if (std::abs(v.age - t.age) > .05f) v.age = t.age;
     if (std::abs(v.since - t.since) > .05f) v.since = t.since;
+    v.vivid = world.vivid(t);
+    if (const float turned = world.switched(t); std::abs(v.turned - turned) > .05f) v.turned = turned;
   }
   for (ThingView& v : things_) {
     if (!v.there && v.ending < 0) v.why = 4, v.ending = 0;       // online it may turn out that it never was

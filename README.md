@@ -138,7 +138,7 @@ Hask's abilities, and what they are while he is the Hush:
 | Left click | Pistol | Claws |
 | 1 | A heavy claw | A long leap that crashes down |
 | 2 | Trail camera: up to three. You see the picture of one of them at the side of the screen | Listen: you hear everything everywhere for a few seconds, even somebody who stands still |
-| 3 | Vivid mode: all his cameras flash, then light up everything in front of them for 7 seconds | Howl: slows opponents and makes him faster |
+| 3 | Vivid mode on or off: while it is on, all his cameras light up everything in front of them | Howl: slows opponents and makes him faster |
 | Space | Dodge | Slip away |
 | R | Hush form: turns into the wolf for 12 seconds | Turn back |
 
@@ -146,7 +146,7 @@ The Hush is blind. You see the arena dimly, but no opponents, shots or traps. Ev
 
 Hask is a fighter for the dark. You only see what his searchlight falls on and the ground right around him, and walls and pillars block the light. Opponents are not in the dark; they see as well as ever.
 
-His cameras show you what is in front of them. The wheel changes to the next one, T or a click on the wheel gives its picture the whole screen. He stands still then. Moving, attacking or being hit brings back the usual view, but vivid mode works from there. Cameras do not uncover anything in the arena by themselves. In vivid mode you see the whole area in front of them in the arena too, even behind walls, and everybody there gets 3 stacks from the flash and then 2 a second. Several cameras on the same spot count once.
+His cameras show you what is in front of them. The wheel changes to the next one, T or a click on the wheel gives its picture the whole screen. He stands still then. Moving, attacking or being hit brings back the usual view, but vivid mode works from there. Cameras do not uncover anything in the arena by themselves. Vivid mode stays on until you press the key again, for new cameras as well and into the next round. While it is on you see the whole area in front of them in the arena too, wherever you are, and everybody there gets a stack every second. Several cameras on the same spot count once.
 
 Whenever somebody who is lit is behind him, his neck gets cold and he runs 27% faster, as fast as the Hush.
 

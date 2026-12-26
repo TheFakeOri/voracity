@@ -1527,6 +1527,10 @@ Camera Game::openingCamera() const {
 
 // The light that shows this player anything at all, if the character is one for the dark. The areas that cameras light up are for the whole team to
 // see, and their light is there for everybody.
+float Game::shining(const Thing& t) const {
+  const float since = world_->switched(t) + alpha_ * World::kStep;
+  return world_->vivid(t) ? saturate(since * 6) : saturate(1 - since * 3);
+}
 void Game::lamps(FrameScene& scene) const {
   const Fighter& me = world_->fighters()[size_t(me_)];
   const FighterView& v = views_[size_t(me_)];
@@ -1536,12 +1540,13 @@ void Game::lamps(FrameScene& scene) const {
   }
   for (const Thing& t : world_->things()) {
     const ThingDef::Glare& g = world_->kind(t).glare;
-    if (t.vivid <= 0 || t.gone || blind() || (t.team != me.team && !inView(t.pos))) continue;
-    const float left = t.vivid - (1 - alpha_) * World::kStep, k = saturate((world_->shines(t) - left) * 6) * saturate(left * 3) * (.94f + .06f * std::sin(time_ * 21 + float(t.id)));
+    const float shine = g.exists() && !t.gone ? shining(t) : 0.f, k = shine * (.94f + .06f * std::sin(time_ * 21 + float(t.id)));
+    if (shine <= 0 || blind() || (t.team != me.team && !inView(t.pos))) continue;
+    const float flare = 1 + (world_->vivid(t) ? 2.5f * std::exp(-9 * world_->switched(t)) : 0.f);      // the moment it goes on
     scene.vision.lamps.push_back({t.pos, t.angle, g.length, g.halfAngle, k, .85f, t.team == me.team});
     const glm::vec2 dir = dirOf(t.angle);
-    scene.lights.push_back({ground(t.pos + dir * .35f, .7f), 1.9f, glm::vec3(1.5f, 1.12f, .62f) * k});
-    scene.particles.push_back({ground(t.pos + dir * .16f, .42f), .26f, glm::vec4(2.6f, 1.9f, .95f, .7f * k)});
+    scene.lights.push_back({ground(t.pos + dir * .35f, .7f), 1.9f, glm::vec3(1.5f, 1.12f, .62f) * k * flare});
+    scene.particles.push_back({ground(t.pos + dir * .16f, .42f), .26f * std::sqrt(flare), glm::vec4(2.6f, 1.9f, .95f, .7f * k)});
   }
 }
 
@@ -1562,7 +1567,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (lens) {
     // Its own lamp is one that nobody notices: the picture gets dark a few steps ahead, where that ends.
     const ThingDef::Glare& g = world_->kind(*lens).glare;
-    const float vivid = saturate(lens->vivid * 3);
+    const float vivid = shining(*lens);
     scene.camera = lensOf(*lens);
     scene.env.sunColor = {0, 0, 0}, scene.env.iblIntensity *= 1.5f, scene.env.vignette = 0;
     scene.lens = {1, vivid, torn_};
@@ -1699,7 +1704,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (const auto all = cameras(); !all.empty()) {
     const Thing* t = watched();
     mode.cameras = int(all.size()), mode.camera = 1 + int(std::find(all.begin(), all.end(), t) - all.begin()), mode.through = lens != nullptr;
-    mode.vivid = t->vivid / std::max(.01f, world_->shines(*t));
+    mode.vivid = world_->vivid(*t);
   }
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack]) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read

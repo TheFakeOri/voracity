@@ -376,6 +376,15 @@ void World::Ops::prompt(Fighter& f, const Effect& e) {
     p.vel = glm::vec2(p.vel.y, -p.vel.x) * float(p.side);
     p.travelled = 0, p.side = 0, p.hitMask = 0;
   }
+  if (w.def(f.def).things[size_t(e.index)].glare.exists()) {      // a switch for all of them, and for those that are still to come
+    f.vivid = !f.vivid, f.turned = 0;
+    for (const Thing& t : w.things_) {
+      if (t.gone || t.owner != f.id || t.def != f.def || t.kind != e.index || !armed(t, w.kind(t))) continue;
+      Event& on = emit(EventKind::Sprung, f, dirOf(t.angle), -1);
+      on.other = t.id, on.pos = t.pos, on.fx = w.kind(t).id;
+    }
+    return;
+  }
   for (Thing& t : w.things_)
     if (!t.gone && t.owner == f.id && t.def == f.def && t.kind == e.index && armed(t, w.kind(t)) && t.uses < w.kind(t).uses) spring(t, f.id);
 }
@@ -383,7 +392,6 @@ void World::Ops::prompt(Fighter& f, const Effect& e) {
 void World::Ops::spring(Thing& t, int by) {
   ++t.uses;
   t.since = 0, t.next = 0, t.by = by;
-  t.vivid = w.shines(t);
   Event& ev = emit(EventKind::Sprung, w.fighters_[size_t(t.owner)], dirOf(t.angle), -1);
   ev.other = t.id, ev.pos = t.pos, ev.fx = w.kind(t).id;
 }
@@ -538,7 +546,6 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const bool before = armed(t, k), fighting = w.phase_ == Phase::Fighting;
   t.age += kStep;
   t.since += kStep;
-  t.vivid = std::max(0.f, t.vivid - kStep);
   if (k.wielded && owner.act == Act::Dead) { t.gone = 1; return; }
   if (k.follows) {
     if (owner.act == Act::Dead) { t.gone = 1; return; }

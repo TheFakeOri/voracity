@@ -26,7 +26,7 @@ struct HudMode {
   bool numbers = true;                                 // damage as numbers
   int cameras = 0, camera = 0;                         // how many this fighter has set up, and which of them is shown, from 1. 0 = none
   bool through = false;                                // the whole screen shows its picture
-  float vivid = 0;                                     // 1..0, how much longer its light is on
+  bool vivid = false;                                  // its light is on
   bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
 };

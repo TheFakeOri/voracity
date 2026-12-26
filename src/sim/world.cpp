@@ -127,7 +127,16 @@ bool World::covers(const Thing& t, glm::vec2 p, float radius) const {
   const float d = glm::length(to), wide = d > .5f ? asinOf(std::min(1.f, radius / d)) : kPi;
   return d <= g.length && std::abs(std::remainder(angleOf(to) - t.angle, 2 * kPi)) <= g.halfAngle + wide * .5f && clearSight(t.pos, p);
 }
-bool World::litUp(int team, glm::vec2 p) const { return std::any_of(things_.begin(), things_.end(), [&](const Thing& t) { return t.vivid > 0 && t.team == team && covers(t, p); }); }
+bool World::vivid(const Thing& t) const {
+  const ThingDef& k = kind(t);
+  return k.glare.exists() && !t.gone && t.age >= k.arm - kEps && fighters_[size_t(t.owner)].vivid;
+}
+float World::switched(const Thing& t) const {
+  const Fighter& f = fighters_[size_t(t.owner)];
+  const float there = t.age - kind(t).arm;
+  return f.vivid ? std::min(f.turned, there) : there > f.turned ? f.turned : 100.f;      // one that was set up in the dark never had its light on
+}
+bool World::litUp(int team, glm::vec2 p) const { return std::any_of(things_.begin(), things_.end(), [&](const Thing& t) { return vivid(t) && t.team == team && covers(t, p); }); }
 float World::charging(const Fighter& f) const {
   const BeamDef& b = def(f.def).beam;
   if (b.charge <= 0) return 1;
@@ -275,7 +284,7 @@ void World::Ops::toHome(Fighter& f) {
   fresh.facing = f.facing, fresh.castDir = dirOf(f.facing);
   if (f.brain == Brain::Creature) fresh.act = Act::Dead, fresh.actTime = 1000;
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth);
-  fresh.gold = f.gold;
+  fresh.gold = f.gold, fresh.vivid = f.vivid;
   for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) fresh.itemTally[i] = d->trick.kind == Trick::Ledger ? f.itemTally[i] : d->trick.kind == Trick::Moths ? d->trick.most : 0.f;
   if (f.brain != Brain::Creature) fresh.health = w.most(fresh);
   if (f.def == f.self) std::copy(std::begin(f.pick), std::end(f.pick), fresh.pick);   // the player's choices outlast the round

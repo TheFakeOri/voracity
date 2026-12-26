@@ -185,8 +185,8 @@ struct ThingDef { std::string id, name;
   float odds[kRarities]{1, 0, 0, 0};           // how likely each rarity is for the weapons among them
   float lingers = 0;                           // stays this long after it went off for the last time
   float pull = 0;                              // drags opponents inside `area` towards it, metres per second, and bends their shots. What reaches the middle is swallowed
-  // Once it was set off it lights up what lies in front of it for `time` seconds: opponents there are seen, and get `rate` stacks of Lit a second.
-  struct Glare { float time = 0, length = 0, halfAngle = 0, rate = 2; bool exists() const { return time > 0; } } glare;
+  // While its owner has switched it on (Fighter::vivid) it lights up what lies in front of it: opponents there are seen, and get `rate` stacks of Lit a second.
+  struct Glare { float length = 0, halfAngle = 0, rate = 1; bool exists() const { return length > 0; } } glare;
   bool wielded = false;                        // its owner's weapon, stuck where it was thrown. Flies home when its time is over
   std::string better[2]; int upgrade[2]{-1, -1};  // the same out of a better material
   // A piece that its owner sends about with Input::grow. Its effects go off once it stands, and again wherever an order takes it.
@@ -342,6 +342,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t bag[kInputSlots][kCarried]{};                    // what was found in this round: of the attack the Rarity of each weapon, of the others how many are left
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
+  bool vivid = false; float turned = 100;                  // its cameras light up what they see; seconds since that was switched on or off
   float hearing = 0, shown = 0;                            // seconds: hears every opponent, is visible to the other side wherever it is
   int material = 0, supply = 0;                            // what the next `supply` buildings are made of, 0 = the usual
   // The deck: every card of it, the pile it is drawn from (the last one is on top), and the hand in the order it was drawn. `bag` counts the hand.
@@ -368,7 +369,7 @@ struct Echo { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{
 struct Thing { int id = 0, owner = 0, team = 0, slot = -1; int16_t def = 0, kind = 0;     // kind: index in CharacterDef::things of character `def`
   glm::vec2 pos{0}; float angle = 0, health = 0, age = 0; int uses = 0; float since = 100;     // times it went off, seconds since the last time
   int by = -1; int next = 0, loot = 0; float tick = 0; int from = -1; uint8_t gone = 0; int taker = -1; uint8_t rarity = 0; uint8_t level = 1;
-  glm::vec2 goal{0}; float ride = 0, rest = 0; int orders = 0; uint64_t hitMask = 0; float longer = 1; float vivid = 0; };   // vivid: seconds it goes on lighting up what is in front of it, see ThingDef::glare   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`  // goal, ride: where an order takes it and seconds until it is there; rest: until the next one; orders: how many it had  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of; rarity: of the weapon that lies there; level: storeys of a card that has grown; longer: factor on its life
+  glm::vec2 goal{0}; float ride = 0, rest = 0; int orders = 0; uint64_t hitMask = 0; float longer = 1; };   // gone: 1 its time is over, 2 destroyed, 3 taken by `taker`  // goal, ride: where an order takes it and seconds until it is there; rest: until the next one; orders: how many it had  // who set it off, its next effect, loot thrown out so far; from: id of the thing it came out of; rarity: of the weapon that lies there; level: storeys of a card that has grown; longer: factor on its life
 // Squares that open or are open, see EffectKind::Squares. One bit of `cells` for each that is still there: cell n is on line n / kReach, n % kReach + 1 squares out.
 struct Board { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; float age = 0; Effect effect; uint64_t cells = 0, hitMask = 0;
   static constexpr int kReach = 8, kCells = 64;
@@ -560,7 +561,8 @@ public:
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
   bool inBeam(const Fighter& f, glm::vec2 p, float radius = 0) const;   // whether the light in this hand falls that way, walls aside
   bool covers(const Thing& t, glm::vec2 p, float radius = 0) const;     // whether it is in front of this camera, with nothing in between
-  float shines(const Thing& t) const { return kind(t).glare.time * t.longer; }      // seconds its light stays on
+  bool vivid(const Thing&) const;               // it lights up what is in front of it, see ThingDef::glare
+  float switched(const Thing&) const;           // seconds since that light went on or off
   bool litUp(int team, glm::vec2 p) const;                   // whether a camera of this team that is lighting up covers it
   float charging(const Fighter& f) const;                    // how fast its ultimate charges, 1 = as fast as the clock, see BeamDef::charge
   bool reaches(const Fighter& from, const Fighter& to) const;  // no tall wall between them, or not in front of all of the other one

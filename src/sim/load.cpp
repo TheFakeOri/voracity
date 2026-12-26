@@ -288,8 +288,7 @@ ThingDef readThing(const Node& n, const std::string& id) {
   n.get("wielded", t.wielded);
   if (n.has("glare")) {
     const Node g = n.at("glare").object();
-    g.known({"time", "length", "halfAngle", "rate"});
-    t.glare.time = g.at("time").number(.1f, 600);
+    g.known({"length", "halfAngle", "rate"});
     t.glare.length = g.at("length").number(.5f, 100);
     t.glare.halfAngle = g.at("halfAngle").number(1, 180) * kDeg;
     g.get("rate", t.glare.rate, 0, 60);

@@ -150,8 +150,9 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 60 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
   With `dark` the character sees opponents only in its beam, closer than `near` or where one of its team's cameras lights up (`World::canSee`). `charge`, `idle` and `most` of a beam make the
   ultimate charge by the stacks on all opponents together (`World::charging`). `chased` is a lasting effect for as long as somebody lit is behind the character.
-- **Cameras.** A thing with `glare` can be looked through, and once it has been set off it lights up what lies in front of it for `time` seconds (`Thing::vivid`, `World::covers`): opponents
-  there are shown to the team and get `rate` stacks a second. Which camera a player looks at is no business of the simulation; `Game::watched` and `Game::through_` have it.
+- **Cameras.** A thing with `glare` can be looked through. An ability with a `trigger` for it is a switch (`Fighter::vivid`): while it is on, every such thing of the fighter lights up what lies
+  in front of it (`World::vivid`, `World::covers`), also one that is set up later. Opponents there are shown to the team and get `rate` stacks a second. Which camera a player looks at is no
+  business of the simulation; `Game::watched` and `Game::through_` have it.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
   (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
 

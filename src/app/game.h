@@ -118,6 +118,7 @@ private:
   void turnToCamera(int steps);
   static Camera lensOf(const Thing&);
   void compose(FrameScene&, glm::vec2 screen, bool showHud, const Thing* lens) const;     // lens: seen through this camera instead of from above
+  float shining(const Thing&) const;                 // 0..1, how bright the light of a camera is
   void lamps(FrameScene&) const;              // the light that shows things in the dark, and the areas that cameras light up
   bool blind() const;                         // the player's character is, and the round is on
   bool inView(glm::vec2 pos) const;           // for the player

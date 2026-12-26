@@ -74,7 +74,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.dashing, f.cooldown, f.respawn, f.home, f.castPoint, f.blinded, f.blindFor, f.swapped, f.shots, f.hops, f.air, f.hopMissed, f.rage, f.enraged, f.castRaged,
        f.shells, f.reload, f.reloadFor, f.wound);
   each(a, f.owner, f.life, f.entering, f.self, f.form, f.rest, f.pick, f.castPick, f.magazine, f.bag, f.stock, f.shield, f.shielded, f.haste, f.hasted, f.boost, f.boosted, f.frail,
-       f.hearing, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
+       f.hearing, f.vivid, f.turned, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
   each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted,
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
        f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.worth, f.gold, f.done, f.choices);
@@ -84,7 +84,7 @@ template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.
 template <class A> void fields(A& a, Echo& x) { each(a, x.id, x.owner, x.team, x.slot, x.from, x.to, x.time, x.duration, x.radius, x.effect, x.hitMask); }
 template <class A> void fields(A& a, Thing& t) {
   each(a, t.id, t.owner, t.team, t.slot, t.def, t.kind, t.pos, t.angle, t.health, t.age, t.uses, t.since, t.by, t.next, t.loot, t.tick, t.from, t.gone, t.taker, t.rarity, t.level,
-       t.goal, t.ride, t.rest, t.orders, t.hitMask, t.longer, t.vivid);
+       t.goal, t.ride, t.rest, t.orders, t.hitMask, t.longer);
 }
 template <class A> void fields(A& a, Board& b) { each(a, b.id, b.owner, b.team, b.slot, b.pos, b.age, b.effect, b.cells, b.hitMask); }
 template <class A> void fields(A& a, Again& l) { each(a, l.owner, l.item, l.left, l.pos, l.aim, l.effect); }
@@ -147,7 +147,7 @@ bool World::sane() const {
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter& f = fighters_[i];
     const Memory& m = memory_[i];
-    if (f.def < 0 || f.def >= characters || f.self < 0 || f.self >= characters || f.shells < 0 || f.shells > kMostAmmo || f.chargeSlot < -1 || f.chargeSlot >= kInputSlots || !(f.charged >= 0) || f.material < 0 || f.material > 2) return false;
+    if (f.def < 0 || f.def >= characters || f.self < 0 || f.self >= characters || f.shells < 0 || f.shells > kMostAmmo || f.chargeSlot < -1 || f.chargeSlot >= kInputSlots || !(f.charged >= 0) || !(f.turned >= 0) || f.material < 0 || f.material > 2) return false;
     for (int s = 0; s < kInputSlots; ++s) if (int(f.pick[s]) >= def(f.def).choices(s)) return false;
     if (f.castSlot >= 0 && f.castSlot < kInputSlots && int(f.castPick) >= def(f.def).choices(f.castSlot)) return false;
     for (const uint8_t r : f.bag[Slot::Attack]) if (r > kRarities) return false;
@@ -176,7 +176,7 @@ bool World::sane() const {
   };
   for (const Thing& t : things_) {
     if (!someone(t.owner) || !slot(t.slot) || t.def < 0 || t.def >= characters || t.kind < 0 || size_t(t.kind) >= def(t.def).things.size()) return false;
-    if (t.next < 0 || t.loot < 0 || t.orders < 0 || !(t.ride >= 0) || !(t.vivid >= 0) || t.level < 1 || t.level > 16 || !(t.longer >= .1f && t.longer <= 20) || t.rarity > kRarities || (t.by != -1 && !someone(t.by)) || (t.taker != -1 && !someone(t.taker))) return false;
+    if (t.next < 0 || t.loot < 0 || t.orders < 0 || !(t.ride >= 0) || t.level < 1 || t.level > 16 || !(t.longer >= .1f && t.longer <= 20) || t.rarity > kRarities || (t.by != -1 && !someone(t.by)) || (t.taker != -1 && !someone(t.taker))) return false;
   }
   const auto thrown = [&](const auto& list) {
     for (const auto& p : list) if (p.def < 0 || p.def >= characters || p.effect.index >= int(def(p.def).things.size())) return false;

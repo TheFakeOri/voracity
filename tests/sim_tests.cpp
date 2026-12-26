@@ -1645,17 +1645,26 @@ TEST(night, vivid_cameras_show_and_light_everybody) {
   for (int i = 1; i <= 4; ++i) r.light(i, 0);
   r.step(60);
   for (int i = 1; i <= 4; ++i) CHECK(!r.sees(i) && r.foe(i).lit == 0);                 // cameras alone show nothing in the arena
-  r.tap(Skill3);
-  for (int i = 0; i < 60 && r.w.things().front().vivid <= 0; ++i) r.step();
-  r.step(30);
+  const auto press = [&] { const bool was = r.me().vivid; r.tap(Skill3); for (int i = 0; i < 60 && r.me().vivid == was; ++i) r.step(); CHECK(r.me().vivid != was); };
+  press(), r.step(30);
   const int early = r.foe(1).lit;
+  const float health = r.foe(1).health;
   CHECK(r.sees(1) && r.sees(2) && !r.sees(3) && !r.sees(4));
   CHECK(r.w.litUp(0, r.foe(1).pos) && !r.w.litUp(1, r.foe(1).pos) && !r.w.litUp(0, r.foe(3).pos));
-  r.step(60 * 4);
-  CHECK(std::abs(r.foe(1).lit - early - 8) <= 1 && std::abs(r.foe(2).lit - r.foe(1).lit) <= 1);      // two a second, however many cameras see them
-  CHECK(r.foe(3).lit == 0 && r.foe(4).lit == 0);
-  r.step(60 * 4);
-  CHECK(!r.sees(1) && !r.sees(2) && r.w.things().front().vivid <= 0);
+  r.step(60 * 20);                                                                     // it stays on for as long as he likes
+  const int rate = int(r.w.kind(r.w.things().front()).glare.rate);
+  CHECK(std::abs(r.foe(1).lit - early - 20 * rate) <= 1 && std::abs(r.foe(2).lit - r.foe(1).lit) <= 1);      // however many cameras see them
+  CHECK(r.foe(3).lit == 0 && r.foe(4).lit == 0 && r.foe(1).health == health);
+  press(), r.step(30);
+  const int late = r.foe(1).lit;
+  CHECK(!r.sees(1) && !r.sees(2) && !r.w.litUp(0, r.foe(1).pos));
+  r.step(60 * 6);
+  CHECK(r.foe(1).lit < late);
+  press();
+  r.in[0].aim = {10, 0}, r.step(20);
+  CHECK(!r.w.litUp(0, {-1.5f, 5}));
+  const_cast<Fighter&>(r.me()).pos = {4, 5}, r.in[0].aim = {-10, 5}, r.step(20), r.tap(Skill2), r.step(90);
+  CHECK(r.w.things().size() == 3 && r.w.vivid(r.w.things().back()) && r.w.litUp(0, {-1.5f, 5}));      // one that is set up later is on from the start
 }
 TEST(night, light_on_everybody_charges_the_ultimate) {
   Night r({{-6, 3}, {-6, -3}, {-6, 0}});
@@ -1693,9 +1702,9 @@ TEST(night, mistakes_in_the_file) {
     CHECK(!read && why.find(names) != std::string::npos);
     if (read || why.find(names) == std::string::npos) std::printf("  %s: %s\n", names, why.c_str());
   };
-  swap("\"time\": 7", "\"time\": 0", "glare.time");
+  swap("\"length\": 8.5", "\"length\": 0", "glare.length");
   swap("\"halfAngle\": 40", "\"halfAngle\": 400", "glare.halfAngle");
-  swap("\"rate\": 2", "\"rates\": 2", "rates");
+  swap("\"rate\": 1", "\"rates\": 2", "rates");
   swap("\"halfAngle\": 80", "\"angle\": 80", "chased");
 }
 

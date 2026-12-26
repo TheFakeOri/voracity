@@ -247,7 +247,7 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
           if (w.phaseTime_ > 1.f || m.visible) worth = w.creatures(self.id, false) >= me.pack && a.needed.empty() && s != Slot::Ult ? .3f : 1.f; break;
         case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 40 ? .3f : foe.lit > 5 ? 1.f : .7f; break;    // close to the stun, the light is worth more
         case Purpose::Flash:
-          for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && (k->glare.exists() ? t.vivid <= 0 && w.covers(t, foe.pos) : glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0)) worth = 1;
+          for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && (k->glare.exists() ? !self.vivid : glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0)) worth = 1;
           break;
         case Purpose::Piece: {
           int mine = 0;

@@ -144,7 +144,7 @@ struct Teller {
     effects(k.effects, 1, false);
     before = was;
     if (k.glare.exists()) {
-      if (now) note("Then each camera shows what is in front of it for " + seconds(k.glare.time * (1 + has.abilities)) + ", and every enemy there gets " + plain(k.glare.rate) + " stacks of light a second");
+      if (now) note("Stays on until you use it again. Each camera shows what is in front of it, and every enemy there gets " + plain(k.glare.rate) + (k.glare.rate == 1 ? " stack" : " stacks") + " of light a second");
       else note("You see its picture");
     }
     if (now) return;

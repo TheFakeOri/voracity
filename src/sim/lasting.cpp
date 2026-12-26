@@ -130,6 +130,7 @@ void World::Ops::sum(Fighter& f) {
 // Whoever stands in somebody's light gets lit: kPerSecond stacks a second, and none wears off before they step out of it. Cameras add theirs,
 // but several of them on the same spot count only once.
 void World::Ops::beams() {
+  for (Fighter& f : w.fighters_) f.turned = std::min(100.f, f.turned + kStep);
   if (w.phase_ != Phase::Fighting) return;
   for (Fighter& o : w.fighters_) {
     if (o.act == Act::Dead) continue;
@@ -137,7 +138,7 @@ void World::Ops::beams() {
     float hands = 0, eyes = 0;
     int by = -1;
     for (const Thing& t : w.things_)
-      if (const ThingDef::Glare& g = w.kind(t).glare; t.vivid > 0 && t.team != o.team && w.covers(t, o.pos, radius)) {
+      if (const ThingDef::Glare& g = w.kind(t).glare; t.team != o.team && w.vivid(t) && w.covers(t, o.pos, radius)) {
         o.shown = std::max(o.shown, kLitUp);
         if (g.rate > eyes) eyes = g.rate, by = t.owner;
       }
