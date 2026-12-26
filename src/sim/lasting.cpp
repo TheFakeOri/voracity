@@ -56,7 +56,7 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   }
   if (k.stun && stacks > 0) {
     endDash(f);
-    f.castSlot = -1, f.castTime = 0, f.hops = 0;
+    breakOff(f);
   }
   if (now <= before) return;
   Event& e = emit(EventKind::Afflicted, f, dirOf(f.facing), slot);

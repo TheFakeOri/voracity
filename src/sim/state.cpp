@@ -94,7 +94,7 @@ template <class A> bool World::all(A& a, World& w) {
   if (n != w.memory_.size()) return false;
   for (Memory& m : w.memory_) {
     uint64_t next = m.nextEffect;
-    each(a, m.buffer, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy,
+    each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy,
          m.dashFrom, m.sinceShot, m.calm, m.woundRate, m.inLight, m.stride, m.breath, m.stocked, m.chest,
          m.grow, m.grew, m.drafted, m.goal, m.leapt, m.early, m.perched);
     each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,

@@ -561,6 +561,78 @@ TEST(cast, dash_cancels_recover_not_windup) {
   CHECK(r.me().castSlot == Dash && r.hits == 1);
   CHECK(waited <= 6);  // the 0.3 s recover was cut
 }
+TEST(cast, a_press_during_a_move_follows_it) {
+  CharacterDef c = brawler();
+  c.abilities[Skill].castTime = .5f, c.abilities[Skill].recover = .1f;
+  c.abilities[Skill2] = {"z", "Z", "cast", "z_fx", 2.f, .2f, .1f, .5f, {effect(EffectKind::Projectile)}};
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {8, 8});
+  r.tap(Skill);
+  r.step(5);
+  r.tap(Skill2);                      // a short tap, long before the end of the first one
+  CHECK(r.w.queued(r.me(), Skill2) && !r.w.queued(r.me(), Dash));
+  r.step(22);
+  CHECK(r.casts == 1 && r.me().castSlot == Skill);
+  r.step(3);
+  CHECK(r.casts == 2 && r.me().castSlot == Skill2 && !r.w.queued(r.me(), Skill2));
+  c.abilities[Skill].castTime = 2;    // but nobody means a press from a second ago
+  Rig s(flat(), c, {0, 0}, Brain::Dummy, {8, 8});
+  s.tap(Skill);
+  s.step(5);
+  s.tap(Skill2);
+  s.step(60 * 3);
+  CHECK(s.casts == 1);
+}
+TEST(cast, abilities_flow_out_of_an_attack) {
+  Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {1.8f, 0});
+  r.tap(Attack);
+  r.in.hold[Skill] = r.in.hold[Attack] = true;
+  int waited = 0;
+  while (r.me().castSlot != Skill && waited < 60) r.step(), ++waited;
+  CHECK(r.hits == 1 && waited <= 13);            // after the blow, and without the 0.3 s recover
+  waited = 0;
+  while (r.me().castSlot != Attack && waited < 60) r.step(), ++waited;
+  CHECK(waited >= 28);                           // an attack waits for the end of the ability
+}
+TEST(cast, what_a_stun_breaks_off_is_not_lost) {
+  CharacterDef c = brawler();
+  c.abilities[Skill].castTime = .6f, c.abilities[Skill].effects[0].at = .5f, c.abilities[Skill].cooldown = 9;
+  c.abilities[Attack].effects[0].stun = .2f;
+  World w(flat(), {c});
+  w.addFighter(0, 0, Brain::Human, {0, 0});
+  w.addFighter(0, 1, Brain::Human, {1.5f, 0});
+  Input in[2];
+  in[0].aim = {5, 0}, in[1].aim = {-5, 0};
+  while (w.phase() == Phase::Countdown) w.step(in, 2);
+  in[1].hold[Skill] = true;
+  w.step(in, 2);
+  in[1].hold[Skill] = false, in[0].hold[Attack] = true;
+  int broken = 0;
+  for (int i = 0; i < 12; ++i) w.step(in, 2), broken += count(w, EventKind::Broken, 1), in[0].hold[Attack] = false;
+  const Fighter& f = w.fighters()[1];
+  CHECK(broken == 1 && f.castSlot < 0 && f.stunned > 0);
+  CHECK(f.cooldown[Skill] <= World::kAfterBreak);
+  in[1].hold[Skill] = true;                      // pressed while still stunned: it follows
+  w.step(in, 2);
+  in[1].hold[Skill] = false;
+  bool again = false;
+  for (int i = 0; i < 40 && !again; ++i) w.step(in, 2), again = f.castSlot == Skill;
+  CHECK(again);
+}
+TEST(cast, a_released_key_keeps_its_aim) {
+  CharacterDef c = brawler();
+  c.abilities[Skill2] = {"z", "Z", "cast", "z_fx", 2.f, .2f, .1f, .5f, {effect(EffectKind::AreaBurst)}};
+  c.abilities[Skill2].onRelease = true;
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {8, 8});
+  r.tap(Attack);
+  r.in.aim = {4, 0};
+  r.tap(Skill2);
+  r.step();
+  r.in.aim = {0, 4};                             // the pointer goes on to something else before the attack is over
+  int waited = 0;
+  while (r.me().castSlot != Skill2 && waited < 60) r.step(), ++waited;
+  NEAR(r.me().castPoint.x, 4, .05);
+  NEAR(r.me().castPoint.y, 0, .05);
+}
 TEST(cast, events) {
   Rig r(flat(), brawler(), {0, 0}, Brain::Dummy, {1.8f, 0});
   r.tap(Attack);

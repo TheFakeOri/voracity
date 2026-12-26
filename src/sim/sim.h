@@ -333,11 +333,12 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Squares     fighter = owner, slot, pos = the middle: the first ones open, amount = how far they reach, fx
 //  Stepped     fighter = owner, other = who stepped on a square that goes out, pos = its middle, fx
 //  Bounced     fighter = owner of a shot that came back off a wall, pos, dir = the new direction, fx
+//  Broken      fighter, slot, def, pick: its cast ended before anything came of it, so what it cost is given back
 // def and pick belong to CastStart, EffectFired and Reload: the character and the choice at that moment.
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched, Ordered, Squares, Stepped, Bounced };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, Ordered, Squares, Stepped, Bounced, Broken };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver };
 class World {
@@ -345,7 +346,9 @@ public:
   static constexpr float kStep = 1.f / 60.f;
   static constexpr float kLastingTick = .5f;             // seconds between two bites of a lasting effect that hurts
   static constexpr float kPullOut = .35f;                // seconds until a weapon just turned to can fire
-  static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kBetween = 1.4f, kDummyRespawn = 2.f, kBuffer = .15f;
+  static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kBetween = 1.4f, kDummyRespawn = 2.f;
+  static constexpr float kBuffer = .15f, kPatience = .7f;   // seconds a press is remembered: while its ability cools down, and in all while another move or a stun is in the way
+  static constexpr float kAfterBreak = .5f;              // seconds until a cast that was broken off can be tried again
   static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1);
   int addFighter(int def, int team, Brain, glm::vec2 pos);
@@ -392,6 +395,7 @@ public:
   float strength(const Fighter& f, int slot, int pick) const; // factor on the damage: how rare the weapon is
   bool opens(const Fighter& f, const Thing& t) const;        // a chest that is still closed, and this fighter can open it
   float wait(const Fighter& f, int slot) const;              // seconds until it can be used again
+  bool queued(const Fighter& f, int slot) const;             // it was pressed during something else and follows as soon as it can
   const Fighter* creature(int owner, bool boss) const;       // the one in the world that has the least time left, or null
   int creatures(int owner, bool boss) const;
   struct Price { std::vector<int> creatures, things; std::vector<uint8_t> cards; };   // ids of what would be given up
@@ -437,7 +441,8 @@ private:
   std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[2]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app
-    float buffer[SlotCount]{}; bool held[SlotCount]{}, spent[SlotCount]{};
+    float buffer[SlotCount]{}, queue[SlotCount]{}; bool held[SlotCount]{}, spent[SlotCount]{};   // queue: seconds a press may still outlast what is in its way
+    glm::vec2 wish[kInputSlots]{};                        // where the pointer was when the key of an `onRelease` ability came up
     size_t nextEffect = 0; float dashLeft = 0; glm::vec2 dashVel{0}; Effect dash; uint64_t dashHits = 0; float castReach = 0; float flinch = 0;
     bool hopQueued = false; float grounded = 0;           // a well timed press waits for the landing; seconds since the last one
     int lastHitBy = -1;

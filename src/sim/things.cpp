@@ -115,6 +115,12 @@ float World::wait(const Fighter& f, int slot) const {
   if (ability(f, slot).free()) return 0;
   return slot < kInputSlots && ability(f, slot).charges > 1 && f.stock[slot] >= 1 ? 0.f : f.cooldown[slot];
 }
+bool World::queued(const Fighter& f, int slot) const {
+  if (slot == Slot::AltAttack) slot = Slot::Attack;
+  if (slot < 0 || slot >= kInputSlots || f.act == Act::Dead || (f.castSlot < 0 && f.stunned <= 0)) return false;
+  const Memory& m = memory_[size_t(f.id)];
+  return m.buffer[slot] > 0 && m.queue[slot] > 0 && ready(f, slot);
+}
 const Fighter* World::creature(int owner, bool boss) const {
   const Fighter* c = nullptr;
   for (const Fighter& f : fighters_) if (f.owner == owner && f.act != Act::Dead && def(f.def).summon.boss == boss && (!c || f.life < c->life)) c = &f;
@@ -230,8 +236,8 @@ bool World::Ops::spend(Fighter& f) {
   if (!needed.empty()) {
     World::Price price;
     if (!w.pays(f, needed, a.found > 0 ? slot * kCarried + pick : int(kNoCard), &price)) {      // it died during the cast
-      if (!m.early) f.cooldown[slot] = std::min(f.cooldown[slot], 1.f);
-      f.castSlot = -1, f.castTime = 0;
+      m.nextEffect = 0;
+      breakOff(f);
       return false;
     }
     const bool there = std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.tribute; });
@@ -261,7 +267,7 @@ void World::Ops::become(Fighter& f, int index, float lasts) {
   std::fill(std::begin(f.pick), std::end(f.pick), uint8_t(0));
   equip(f);
   if (index == f.self) f.cooldown[Slot::Ult] = d.abilities[Slot::Ult].cooldown;   // the way there only recharges from the way back
-  for (int s = 0; s < kInputSlots; ++s) m.spent[s] = m.held[s], m.buffer[s] = 0;   // a key that is still down means the move of the old form
+  for (int s = 0; s < kInputSlots; ++s) m.spent[s] = m.held[s], m.buffer[s] = m.queue[s] = 0;   // a key that is still down means the move of the old form
   if (overlaps(w.ground(), f.pos, d.width() - .02f, true)) f.pos = freeSpot(w.ground(), f.pos, d.width());
   emit(EventKind::Became, f, dirOf(f.facing)).amount = float(index);
 }

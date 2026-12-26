@@ -23,6 +23,8 @@ struct World::Ops {
   void control(Fighter&, const Input&);  // timers, buffer, casting, movement
   void startCast(Fighter&, int slot, const Input&, int hops = 0);
   void hop(Fighter&, const Input&, bool pressed);   // chaining leaps
+  bool gives(const Fighter&, int slot) const;       // whether the move that is going on makes way for this one
+  void breakOff(Fighter&);                          // ends a cast; what it cost comes back if nothing has come of it yet
   void fireEffects(Fighter&);
   void fire(Fighter&, const Effect&);
   void endDash(Fighter&);

@@ -287,12 +287,19 @@ void World::Ops::control(Fighter& f, const Input& in) {
   command(f, in);
 
   // A press is remembered for a moment, and for as long as it is held. Only the attack repeats while held.
+  // One that comes during another move or a stun waits for the end of it, so that nothing the player asked for gets lost.
+  const bool hindered = f.castSlot >= 0 || f.stunned > 0;
   const bool leapPressed = in.hold[Slot::Dash] && !m.held[Slot::Dash];
   for (int s = 0; s < kInputSlots; ++s) {
     if (!in.hold[s]) m.spent[s] = false;
-    const bool wanted = w.ability(f, s).onRelease ? m.held[s] && !in.hold[s] : in.hold[s] && !m.spent[s];
-    if (wanted) m.buffer[s] = kBuffer;
-    else countDown(m.buffer[s]);
+    const bool lets = w.ability(f, s).onRelease, wanted = lets ? m.held[s] && !in.hold[s] : in.hold[s] && !m.spent[s];
+    countDown(m.queue[s]);
+    if (wanted) {
+      m.buffer[s] = kBuffer, m.queue[s] = kPatience;
+      if (lets) m.wish[s] = in.aim;
+    } else if (!hindered || m.queue[s] <= 0) {
+      countDown(m.buffer[s]);
+    }
     m.held[s] = in.hold[s];
   }
 
@@ -316,18 +323,45 @@ void World::Ops::control(Fighter& f, const Input& in) {
       if (f.swapped && (s == Slot::Ult || (s == Slot::AltAttack && f.shots <= 0))) continue;
       if ((a.needsRage && !f.enraged) || (a.shells > 0 && f.shells <= 0)) continue;
       if (f.rooted > 0 && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Dash; })) continue;
-      if (f.castSlot >= 0) {
-        const AbilityDef& now = w.casting(f);
-        const bool recovering = !f.dashing && f.castTime >= now.castTime - kEps, landed = f.castSlot == Slot::Dash && now.hop.window > 0;
-        if (!recovering || f.castSlot == Slot::SwapBack || !(landed || (s == Slot::Dash && f.castSlot != Slot::Dash))) continue;
-      }
-      m.buffer[pressed] = 0;
+      if (!gives(f, s)) continue;
+      m.buffer[pressed] = m.queue[pressed] = 0;
       m.spent[pressed] = pressed != Slot::Attack;
-      startCast(f, s, in);
+      Input to = in;
+      if (a.onRelease) to.aim = m.wish[pressed];
+      startCast(f, s, to);
       break;
     }
   }
   move(f, in, canAct);
+}
+
+// The part of a move after its blow only holds up the same move and further attacks: any ability flows out of it, and an attack flows
+// out of a dash. What comes before the blow is never cut short by the fighter's own keys.
+bool World::Ops::gives(const Fighter& f, int slot) const {
+  if (f.castSlot < 0) return true;
+  if (f.dashing || f.castSlot == Slot::SwapBack || f.castTime < w.casting(f).castTime - kEps) return false;
+  if (f.castSlot == Slot::Dash) return slot != Slot::Dash || w.casting(f).hop.window > 0;
+  return slot != Slot::Attack && slot != Slot::AltAttack && slot != f.castSlot;
+}
+
+// Stunned in the middle of it, or what it needs is gone. A cast that has done nothing yet costs nothing, but it has to be started anew.
+void World::Ops::breakOff(Fighter& f) {
+  if (f.castSlot < 0) return;
+  Memory& m = w.memory_[size_t(f.id)];
+  const int slot = f.castSlot;
+  const AbilityDef& a = w.casting(f);
+  if (m.nextEffect == 0) {
+    if (a.shells > 0 && slot == Slot::Attack && f.castPick == f.pick[slot]) f.shells = std::min(a.shells, f.shells + 1);
+    if (slot == Slot::AltAttack) ++f.shots;
+    if (slot < kInputSlots) f.again[slot] = 0;
+    if (!m.early && !a.free()) {
+      if (a.charges > 1) f.stock[slot] = std::min(float(a.charges), f.stock[slot] + 1);
+      else f.cooldown[slot] = std::min(f.cooldown[slot], kAfterBreak);
+    }
+    Event& e = emit(EventKind::Broken, f, f.castDir, slot);
+    e.def = f.def, e.pick = f.castPick;
+  }
+  f.castSlot = -1, f.castTime = 0, f.hops = 0;
 }
 
 // The meter drains once it was full, and slowly drops when there is no fighting.
