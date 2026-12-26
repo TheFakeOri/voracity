@@ -9,7 +9,7 @@
   "lasting": {
     "brand": {"name": "Branded", "icon": "ui/items/black_sun.png", "time": 5, "weak": {"magical": 0.18}},
     "duality": {"name": "Duality", "icon": "ui/items/duality.png", "stacks": 50, "time": 8, "weak": {"magical": 0.01}},
-    "exposure": {"name": "Exposed", "icon": "ui/items/escalating_exposure.png", "stacks": 50, "time": 10, "weak": {"magical": 0.01}},
+    "exposure": {"name": "Exposed", "icon": "ui/items/escalating_exposure.png", "stacks": "any", "time": 10, "weak": {"magical": 0.01}},
     "momentum": {"name": "Momentum", "icon": "ui/items/hair_trigger.png", "good": true, "time": 2.5, "boost": 0.2}
   },
   // What comes out of a Nest Egg, for the rest of the match. A quarter more with every round, up to twice as much. "odds" compare them with each other.
@@ -141,7 +141,7 @@
     {"id": "moth_jar", "name": "Moth Jar", "tier": 2, "group": "abilities", "about": "Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds.",
      "trick": {"kind": "moths", "most": 3, "time": 5, "range": 6},
      "power": {"when": "own", "cooldown": 0.5, "effects": [{"kind": "projectile", "damage": 6, "speed": 11, "range": 8, "radius": 0.25, "fx": "bone_moth"}]}},
-    {"id": "escalating_exposure", "name": "Escalating Exposure", "tier": 4, "group": "abilities", "about": "Magical damage you deal leaves a stack on whoever takes it, up to 50. For each one they take 1% more magical damage. All stacks go once no new one came for 10 seconds.",
+    {"id": "escalating_exposure", "name": "Escalating Exposure", "tier": 4, "group": "abilities", "about": "Magical damage you deal leaves a stack on whoever takes it, with no limit. For each one they take 1% more magical damage. All stacks go once no new one came for 10 seconds.",
      "stats": {"damage": {"magical": 0.2}, "cooldown": 0.15}, "power": {"when": "own", "cooldown": 0.9}, "trick": {"kind": "expose", "apply": [{"what": "exposure"}]}},
     {"id": "seeing_double", "name": "Seeing Double", "tier": 2, "group": "abilities", "from": "long_candle", "about": "Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have.",
      "stats": {"effects": 0.15}, "trick": {"kind": "double", "range": 9},

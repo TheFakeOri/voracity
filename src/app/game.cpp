@@ -2145,6 +2145,8 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (f.lit > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .2f, .06f}, glm::vec4(.95f, .72f, .36f, .9f * v.seen), float(f.lit) / float(world_->lasting(Lit).most)});
     for (const Status& s : f.lasting) {                // open cuts, tallied around the feet
       if (s.by < 0 || !world_->def(fighters[size_t(s.by)].def).sheath.exists()) continue;
+      const auto& moves = world_->def(fighters[size_t(s.by)].def).abilities;
+      if (std::none_of(std::begin(moves), std::end(moves), [&](const AbilityDef& a) { return std::any_of(a.effects.begin(), a.effects.end(), [&](const Effect& e) { return e.kind == EffectKind::Reap && e.index == s.kind; }); })) continue;     // what their items leave behind is no cut
       const int most = world_->lasting(s.kind).most;
       const bool full = s.stacks >= most;
       const float beat = full ? .8f + .2f * std::sin(time_ * 14) : .85f;

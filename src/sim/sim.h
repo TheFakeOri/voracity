@@ -26,9 +26,11 @@ enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, S
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
 enum class Wear : uint8_t { Together, OneByOne };   // Together: one clock for all stacks. A new stack renews it, and at the end they all go. OneByOne: each time the clock runs out, one stack goes
+constexpr int kNoLimit = 1000000;               // for LastingDef::most: as many stacks as somebody can put there
 struct LastingDef { std::string id, name, icon;
   bool good = false;                           // helps whoever has it
-  int most = 1;                                // this many stacks at once; 1 = a new one only renews it
+  int most = 1;                                // this many stacks at once; 1 = a new one only renews it, kNoLimit = any number
+  bool limited() const { return most < kNoLimit; }
   float time = 4; Wear wear = Wear::Together;  // seconds, unless the ability says something else
   float damage = 0;                            // per second, dealt every kLastingTick
   float slow = 0, haste = 0;                   // fractions of the run speed

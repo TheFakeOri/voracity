@@ -2158,6 +2158,18 @@ TEST(items, bad_files_are_refused) {
   reads(R"("trick":{"kind":"egg","start":0.5,"amount":4,"time":2,"most":0})", "most");
   reads(R"("trick":{"kind":"scars","most":1})", "most");
   reads(R"("trick":{"kind":"mark"})", "apply");
+  const auto lasting = [&](const char* one, const char* mention) {
+    std::ofstream(path) << R"({"lasting":{"rot":{"weak":{"magical":0.01},)" << one << R"(}},"items":[{"id":"a","name":"A","tier":1,"group":"body","stats":{"health":5}}]})";
+    ShopDef s;
+    std::string err;
+    const bool ok = loadShop(path, s, err);
+    if (!mention) { CHECK(ok && !s.lasting.empty() && !s.lasting[0].limited()); return; }
+    CHECK(!ok && err.find(mention) != std::string::npos);
+  };
+  lasting(R"("stacks":"any")", nullptr);
+  lasting(R"("stacks":"many")", "stacks");
+  lasting(R"("stacks":100)", "stacks");
+  lasting(R"("stacks":"any","full":{"what":"stun","time":1})", "full");
   reads(R"("imbue":{"damage":{"magical":0.2}})", nullptr);
   reads(R"("imbue":{"health":20})", "health");
   reads(R"("imbue":{},"power":{"when":"hurt","cooldown":3,"effects":[{"kind":"aid","heal":3}]})", "when");
@@ -2506,7 +2518,14 @@ TEST(items, magic_leaves_them_exposed) {
     b.step(10 * 60); CHECK(stacks(b.w, 1, "exposure") == 0); }
   { CharacterDef a = c; a.abilities[Skill].effects[0].burn = 0, a.abilities[Skill].effects[0].bleed = 1, a.abilities[Skill].effects[0].bleedTime = 60;       // hurts for a long time, and leaves one every 0.9 seconds at most
     Bench b({-3.5f, 0}, a); b.give(0, "escalating_exposure"); b.tap(0, Skill, 0); while (!stacks(b.w, 1, "exposure")) b.step();
-    b.step(9 * 60); const int n = stacks(b.w, 1, "exposure"); CHECK(n >= 9 && n <= 11); b.step(45 * 60); CHECK(stacks(b.w, 1, "exposure") == 50); }
+    b.step(9 * 60); const int n = stacks(b.w, 1, "exposure"); CHECK(n >= 9 && n <= 11); b.step(45 * 60);
+    const int many = stacks(b.w, 1, "exposure"); CHECK(many >= 55 && many <= 61);                                      // there is no limit
+    NEAR(b.w.resist(b.at(1), DamageType::Magical), -.01f * float(many), 1e-3); }
+  { Bench b({-3.5f, 0}, c); b.give(0, "escalating_exposure"), b.blow(0, Skill);                                       // a great many of them, saved and sent to somebody else
+    Status& s = const_cast<Fighter&>(b.at(1)).lasting[0]; CHECK(b.w.lasting(s.kind).id == "exposure" && !b.w.lasting(s.kind).limited());
+    s.stacks = 400; const std::vector<uint8_t> kept = b.w.save();
+    NEAR(b.blow(0, Skill), 12 * 5, .05); CHECK(stacks(b.w, 1, "exposure") == 401);
+    CHECK(b.w.load(kept) && stacks(b.w, 1, "exposure") == 400); }
   { Bench b({-3.5f, 0}, c); b.give(0, "escalating_exposure");                  // together with the other two that do the same: they add up, nothing multiplies
     Fighter& t = const_cast<Fighter&>(b.at(1));
     const auto kind = [&](const char* id) { for (int k = 0; k < 64; ++k) if (b.w.lasting(k).id == id) return k; return -1; };

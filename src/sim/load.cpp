@@ -460,7 +460,11 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   n.get("name", k.name);
   n.get("icon", k.icon);
   n.get("good", k.good);
-  if (n.has("stacks")) k.most = int(n.at("stacks").number(1, 99));
+  if (n.has("stacks")) {
+    const Node most = n.at("stacks");
+    if (most.j->is_string() && most.string() != "any") most.fail("must be a number or \"any\"");
+    k.most = most.j->is_string() ? kNoLimit : int(most.number(1, 99));
+  }
   n.get("time", k.time, .05f, 600);
   if (n.has("wear")) {
     const std::string wear = n.at("wear").string();
@@ -477,6 +481,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   n.get("blind", k.blind);
   n.get("root", k.root);
   if (n.has("full")) {
+    if (!k.limited()) n.at("full").fail("needs a number of \"stacks\"");
     const Node f = n.at("full").object();
     f.known({"what", "time"});
     k.full = f.at("what").string(), k.fullTime = f.at("time").number(.05f, 600);

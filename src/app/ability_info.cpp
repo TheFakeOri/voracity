@@ -49,7 +49,7 @@ struct Teller {
     if (k.damage > 0) {
       const auto all = [&](float t) { return k.damage * power * n * std::floor(t / World::kLastingTick + 1e-3f) * World::kLastingTick; };
       std::string how = maybe + k.name + " for " + seconds(lasts) + ", " + plain(k.damage * power * factor(type)) + " a second";
-      if (k.most > 1) how += " for each of up to " + std::to_string(k.most) + " stacks";
+      if (k.most > 1) how += k.limited() ? " for each of up to " + std::to_string(k.most) + " stacks" : " for each stack";
       out.lines.push_back({AbilityInfo::Gives::Damage, type, all(lasts) * factor(type), all(usual) * (1 + by->bonus[size_t(type)]), false, before + how});
     }
     const float strong = power * n;
@@ -60,7 +60,7 @@ struct Teller {
     if (k.slow > 0) tell("Slows by " + percent(std::min(.95f, k.slow * strong)));
     if (k.haste > 0) tell("You run " + percent(k.haste * strong) + " faster");
     if (k.boost > 0) tell("You deal " + percent(k.boost * strong) + " more damage");
-    if (k.frail > 0) note(maybe + k.name + ": " + percent(k.frail * power) + " more damage taken" + (k.most > 1 ? ", up to " + std::to_string(k.most) + " times" : "") + ", for " + seconds(lasts));
+    if (k.frail > 0) note(maybe + k.name + ": " + percent(k.frail * power) + " more damage taken" + (!k.limited() ? " for each stack" : k.most > 1 ? ", up to " + std::to_string(k.most) + " times" : "") + ", for " + seconds(lasts));
     if (kind == Lit) note(std::to_string(stacks) + (stacks > 1 ? " stacks" : " stack") + " of light. Each lets in " + plain(k.weak[size_t(DamageType::Magical)] * 100) + "% more magical damage, and " + std::to_string(k.most) + " of them stun");
   }
   // Everything an effect does besides its damage.
