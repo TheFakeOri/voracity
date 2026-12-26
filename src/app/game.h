@@ -67,7 +67,7 @@ private:
     int castKey = 0;                          // changes with every cast so repeated attacks restart their clip
     float castShown = 0, castFor = 0;         // visual cast clock and the length of the cast it follows
     int castSlot = -1;
-    float stop = 0, flash = 0, dead = -1, appear = 1, hitAnim = 0, step = 0, streak = 0;
+    float stop = 0, owed = 0, flash = 0, dead = -1, appear = 1, hitAnim = 0, step = 0, streak = 0;
     int hitKey = 0, fired = 0;
     float landed = 0;                         // touching down after a leap
     float roar = 0, glow = 0, cycle = 0;      // seconds of the roar left, how much the rage shows, length of the run clip in use
@@ -106,6 +106,8 @@ private:
   bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
   void leave(const Event&, int def, bool tribute);      // a creature goes
   void hearing(FrameScene&) const;            // the lights of what the player hears
+  static float passes(FighterView&, float dt);  // how much time passes for a body, with the moment a blow holds it
+  void refuse(int slot);                      // tells the player why a key does nothing
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   Instance fighterInstance(size_t index) const;
@@ -139,7 +141,7 @@ private:
   Hud hud_;
   Sounds* sounds_ = nullptr;
   Input input_;
-  float latched_[SlotCount]{};                // seconds a press still counts as held, so a tap during a swing is not lost
+  float latched_[SlotCount]{};                // seconds a press still counts as held, so one between two steps is not lost
   float grow_ = 0, draft_ = 0;                // the same for these two keys
   float wheel_ = 0; int turns_ = 0;           // steps of the wheel that were not used yet
   int character_ = 0, opponent_ = 1;

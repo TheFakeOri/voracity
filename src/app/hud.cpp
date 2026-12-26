@@ -99,11 +99,15 @@ void Hud::update(float dt, const World& world, int player) {
   for (size_t i = 0; i < held_.size(); ++i) held_[i].x = held_[i].x < 0 ? float(i) : held_[i].x + (float(i) - held_[i].x) * damp(14, dt);
   for (int s = 0; s < SlotCount; ++s) {
     ready_[s] = std::max(0.f, ready_[s] - dt * 3);
+    refused_[s] = std::max(0.f, refused_[s] - dt * 1.6f);
     const float left = world.wait(f, s);
     if (wasCooling_[s] > 0 && left <= 0 && s != Attack) ready_[s] = 1;
     wasCooling_[s] = left;
   }
 }
+
+void Hud::refuse(int slot, const char* why) { if (slot >= 0 && slot < SlotCount) refused_[slot] = 1, why_[slot] = why; }
+void Hud::broken(int slot) { refuse(slot, "Interrupted"); }
 
 glm::vec2 Hud::barRoom(glm::vec2 screen, const Fighter& f) { return glm::vec2(122, f.lasting.empty() ? 38 : 70) * uiScale(screen); }
 void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, bool own, const World& world, const Content& content, const Fighter& f, const HealthView& view, const char* state) const {
@@ -335,10 +339,11 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const int i = other ? int(AltAttack) : slot, pick = world.choice(f, i);
     const AbilityDef& a = def.ability(i, pick);
     const float left = world.wait(f, i), size = slot == Ult ? kUlt : kBox;
-    const Box b{{x, base - size}, glm::vec2(size)};
+    const float vain = i < SlotCount ? refused_[i] : 0.f, shake = saturate(vain * 2 - 1);
+    const Box b{{x + std::sin(shake * 19) * 5 * shake, base - size}, glm::vec2(size)};
     const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && !world.affords(f, i, pick);
     const int have = a.found > 0 && i < kInputSlots && pick < kCarried ? f.bag[i][pick] : 0, rarity = i == Attack ? have : 0;
-    const bool cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i;
+    const bool cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i, next = slot < kInputSlots && mode.queued[slot] && !casting;
     const bool special = (a.needsRage && !locked && !cooling) || sooner;
     const int icon = look.iconOf(i, pick);
     if (casting || special) ui.soft(b, with(kBrass, .35f), 12, 3);
@@ -347,6 +352,11 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
     if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max(.01f, a.cooldown), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
+    if (next) ui.soft(b, with(kBrass, .28f), 10, 3), ui.frame(b.grown(3), with(kGlow, .55f + .45f * std::sin(time_ * 16)), 2, 4);        // its turn comes in a moment
+    if (vain > 0) {
+      ui.rect(b, with(kBad, .38f * shake), 3), ui.frame(b, with(kBad, saturate(vain * 2)), 2, 3);
+      if (why_[i]) ui.text({b.mid().x, b.pos.y - (named ? 29.f : 11.f)}, why_[i], {17, with(kBad, saturate(vain * 3)), kNarrow, .04f, 1});
+    }
     if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
     if (cooling && left > .05f && (a.cooldown >= 1.5f || left > 1.5f)) {
       char text[16];

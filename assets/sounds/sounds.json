@@ -325,6 +325,7 @@
     "ambience": ["wind"],
     "ambience.menu": ["menu_drone"],
     "menu.back": ["menu_back"],
+    "refused": [{"play": "menu_back", "volume": -5, "pitch": 1.45}],
     "menu.lock": ["menu_lock"],
     "menu.victory": ["menu_drum"],
     "menu.defeat": [{"play": "menu_drum", "pitch": 0.85}],

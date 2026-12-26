@@ -21,6 +21,7 @@ struct HudMode {
   bool moves = false;                                  // lists the abilities
   int victor = -1;                                     // the camera shows this fighter, who has won
   bool numbers = true;                                 // damage as numbers
+  bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
 };
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
 
@@ -32,6 +33,8 @@ public:
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
   void word(glm::vec3 pos, const char* text);          // rises like a number
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
+  void refuse(int slot, const char* why);              // the key of this ability can do nothing now
+  void broken(int slot);                               // its cast was interrupted
   void roundWon(int winningTeam, int playerTeam);      // -1 = draw
   void roundStarted();
   void update(float dt, const World&, int player);
@@ -59,7 +62,8 @@ private:
   std::vector<Note> notes_;
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
-  float ready_[SlotCount]{}, wasCooling_[SlotCount]{};
+  float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{};      // refused_: 1 when the key was pressed in vain, then falls
+  const char* why_[SlotCount]{};
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it

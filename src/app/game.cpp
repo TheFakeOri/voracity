@@ -144,11 +144,9 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc) {
   if (in.keyDown(GLFW_KEY_D) || in.keyDown(GLFW_KEY_RIGHT)) m.x += 1;
   input_.move = m == glm::vec2(0) ? m : glm::normalize(m);
   aim_ = input_.aim = camera_.groundPoint(pointerNdc);
-  // A leap is all about timing, so its presses reach the simulation as they are.
-  // Neither must one that waits for the key to come up again be held any longer than it is.
+  // A press between two steps reaches the next one. How long it waits for its turn is up to the simulation, which tells both players the same.
   const Fighter& me = world_->fighters()[size_t(me_)];
-  const auto exact = [&](int s) { const AbilityDef& a = world_->ability(me, s); return s == Attack || a.onRelease || (s == Dash && a.hop.window > 0); };
-  auto slot = [&](int s, bool held, bool pressed) { if (pressed) latched_[s] = exact(s) ? World::kStep : .25f; input_.hold[s] = held; };
+  auto slot = [&](int s, bool held, bool pressed) { if (pressed) latched_[s] = World::kStep, refuse(s); input_.hold[s] = held; };
   auto keys = [&](int s, std::initializer_list<int> list, int button = -1) {
     bool held = button >= 0 && in.buttonDown(button), pressed = button >= 0 && in.buttonPressed(button);
     for (int k : list) held |= in.keyDown(k), pressed |= in.keyPressed(k);
@@ -170,6 +168,21 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc) {
   const int steps = int(std::trunc(wheel_));
   wheel_ -= float(steps);
   turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)), -4, 4);
+}
+
+// Says why nothing happens. A press that comes a little early is not refused, because it counts once the ability is ready.
+void Game::refuse(int slot) {
+  const Fighter& f = world_->fighters()[size_t(me_)];
+  if (f.act == Act::Dead || world_->phase() != Phase::Fighting || slot == Attack) return;
+  const AbilityDef& a = world_->ability(f, slot);
+  if (!a.exists() || (f.again[slot] > 0) || (slot == Ult && f.swapped)) return;
+  if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing
+  const float left = world_->wait(f, slot);
+  const char* why = !world_->owns(f, slot) ? (world_->def(f.def).deck.exists() ? "No card" : "None left") : a.needsRage && !f.enraged ? "Needs rage"
+      : !world_->affords(f, slot, world_->choice(f, slot)) ? "Needs a sacrifice" : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
+  if (!why) return;
+  hud_.refuse(slot, why);
+  if (sounds_) sounds_->refused();
 }
 
 void Game::idle() {
@@ -304,7 +317,8 @@ void Game::handle(const Event& e) {
       if (const Move* m = weapon ? &weapon->fire : k->ability(a.id)) {
         const float at = a.effects.empty() ? 0 : a.effects.front().at;
         const float pace = m->fit ? m->length / std::max(.05f, v.castFor) : m->strike <= 0 ? 1.f : at < .02f ? 0.f : m->strike / at;
-        v.actor.begin(*m, angleOf(e.dir), pace, weapon ? weapon->ownFire : ClipRef{}, true);
+        const float late = f.castSlot == e.slot && f.castTime > 2.5f * World::kStep ? f.castTime : 0.f;           // online it may have begun a while ago
+        v.actor.begin(*m, angleOf(e.dir), pace, weapon ? weapon->ownFire : ClipRef{}, true, late);
       }
       break;
     }
@@ -326,6 +340,10 @@ void Game::handle(const Event& e) {
       }
       break;
     }
+    case EventKind::Broken:
+      if (v.actor.ready() && f.stunned <= 0) v.actor.cancel();
+      if (e.fighter == me_) hud_.broken(e.slot), hud_.word(ground(e.pos, content_.looks[size_t(f.def)].height + 1.1f), "Interrupted");
+      break;
     case EventKind::Hit: {
       if (!valid(e.other)) break;
       FighterView& t = views_[size_t(e.other)];
@@ -510,6 +528,16 @@ void Game::handle(const Event& e) {
   }
 }
 
+// A blow that lands holds the pose for a moment. What that costs is caught up with right after, so the next blow still lands on time.
+float Game::passes(FighterView& v, float dt) {
+  constexpr float kHold = .05f, kHurry = .6f;
+  v.stop = std::max(0.f, v.stop - dt);
+  if (v.stop > 0) { v.owed += dt * (1 - kHold); return dt * kHold; }
+  const float extra = std::min(v.owed, dt * kHurry);
+  v.owed -= extra;
+  return dt + extra;
+}
+
 void Game::animate(size_t index, float dt) {
   const Fighter& f = world_->fighters()[index];
   const CharacterLook& look = content_.looks[size_t(f.def)];
@@ -519,8 +547,7 @@ void Game::animate(size_t index, float dt) {
   FighterView& v = views_[index];
   auto duration = [&](int clip) { return clip >= 0 && size_t(clip) < look.info.size() ? look.info[size_t(clip)].duration : 0.f; };
   // Hit-stop holds the pose; the cast clock then catches up with the simulation, which never waits.
-  v.stop = std::max(0.f, v.stop - dt);
-  const float adt = v.stop > 0 ? dt * .05f : dt;
+  const float adt = passes(v, dt);
   v.hitAnim = std::max(0.f, v.hitAnim - dt);
   v.landed = std::max(0.f, v.landed - dt);
   // The legs run where the fighter goes while the body looks where it aims; past a quarter turn they run backwards.
@@ -546,6 +573,8 @@ void Game::animate(size_t index, float dt) {
   }
   v.legs += (wanted - v.legs) * damp(16, dt);
   float rate = 1;
+  constexpr float kStrikeFade = .06f, kSettle = .17f;      // a move starts at once and dies away softly
+  const float settle = v.anim.key() >= PoseHit ? kSettle : Animator::kFade;
   if (f.act == Act::Dead) {
     v.anim.play(clips.death >= 0 ? clips.death : clips.idle, PoseDead, duration(clips.death), clips.death < 0);
     v.dead = std::max(0.f, v.dead) + dt;
@@ -560,12 +589,12 @@ void Game::animate(size_t index, float dt) {
     const std::vector<Effect>& list = world_->castEffects(f);
     const float target = std::max(0.f, f.castTime - (1 - alpha_) * World::kStep);
     if (v.stop <= 0) v.castShown = target - v.castShown < 2 * World::kStep ? target : std::min(target, v.castShown + dt * 3);
-    v.anim.play(action.clip, PoseCast + v.castKey, action.duration, false);
+    v.anim.play(action.clip, PoseCast + v.castKey, action.duration, false, 0, kStrikeFade);
     if (leaping) v.anim.setTime(std::min(.999f, v.castShown / std::max(.05f, list.front().duration)) * action.duration);
     else v.anim.setTime(strikeWarp(v.castShown, list.empty() ? 0 : list.front().at, v.castFor, action.strike, action.duration));
     rate = 0;
   } else if (f.stunned > 0 || v.hitAnim > 0) {
-    v.anim.play(clips.hit, PoseHit + v.hitKey, duration(clips.hit), false);
+    v.anim.play(clips.hit, PoseHit + v.hitKey, duration(clips.hit), false, 0, kStrikeFade);
     rate = 1.4f;
     if (f.stunned > .15f && v.anim.time() > duration(clips.hit) * .5f) rate = .05f;   // hang in the reeling pose until it wears off
   } else if (v.roar > 0 && clips.roar.clip >= 0) {
@@ -576,11 +605,11 @@ void Game::animate(size_t index, float dt) {
     v.anim.setTime((1 - saturate((f.reload + (1 - alpha_) * World::kStep) / std::max(.05f, f.reloadFor))) * clips.reload.duration);
     rate = 0;
   } else if (moving) {
-    v.anim.play(clips.run, PoseRun, cycle, true);
+    v.anim.play(clips.run, PoseRun, cycle, true, 0, settle);
     v.anim.setTime(v.stride);
     rate = 0;
   } else {
-    v.anim.play(clips.idle, PoseIdle, duration(clips.idle), true);
+    v.anim.play(clips.idle, PoseIdle, duration(clips.idle), true, 0, settle);
   }
   v.anim.advance(adt, rate);
   v.running += ((moving ? saturate(speed / 2.5f) : 0.f) - v.running) * damp(18, dt);
@@ -591,7 +620,7 @@ void Game::animateActor(size_t index, float dt) {
   const Fighter& f = world_->fighters()[index];
   const Kit& k = *kit(index);
   FighterView& v = views_[index];
-  v.stop = std::max(0.f, v.stop - dt);
+  const float adt = passes(v, dt);
   if (v.castSlot >= 0) {
     v.castShown += dt;
     // A cast that ended before anything came of it was broken off, or online it never happened.
@@ -604,6 +633,10 @@ void Game::animateActor(size_t index, float dt) {
     if (k.swap.clips.empty()) v.held = want;
     else if (!(v.actor.busy() && v.actor.nextWeapon() == want) && f.castSlot < 0) v.actor.swapTo(want);
   }
+  // A move may have got in the way of reloading. The hands go back to it where they left off.
+  if (f.reload > 0 && f.castSlot < 0 && f.stunned <= 0 && f.act != Act::Dead && !v.actor.busy() && size_t(f.pick[Attack]) < k.weapons.size() && v.held == f.pick[Attack])
+    if (const Weapon& w = k.weapons[size_t(v.held)]; !w.reload.clips.empty())
+      v.actor.begin(w.reload, v.actor.facing(), w.reload.length / std::max(.1f, f.reloadFor), w.ownReload, false, f.reloadFor - f.reload);
   const float speed = glm::length(f.vel), stride = k.stances.front().stride[0];
   if (speed > .4f && f.act != Act::Dead && !f.dashing) {
     v.step += speed * dt;
@@ -614,7 +647,7 @@ void Game::animateActor(size_t index, float dt) {
     }
   }
   cues_.clear();
-  v.actor.update({f.act == Act::Dead ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0}, v.held, v.stop > 0 ? dt * .05f : dt, cues_);
+  v.actor.update({f.act == Act::Dead ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0}, v.held, adt, cues_);
   for (const Actor::Cue& c : cues_) perform(index, c);
 }
 void Game::perform(size_t index, const Actor::Cue& c) {
@@ -1178,6 +1211,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   HudMode mode = mode_;
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
   for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->def(fighters[size_t(me_)].def).choices(s) > 1) mode.held = s;
+  for (int s = 0; s < kInputSlots; ++s) mode.queued[s] = s != Attack && world_->queued(fighters[size_t(me_)], s);
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft;
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
 }

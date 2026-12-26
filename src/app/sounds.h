@@ -15,6 +15,7 @@ public:
   void newMatch(const World&);
   void event(const World&, const Event&, int me, bool heard);           // each event once. heard: false for what the fog of war hides
   void menu(const char* what);                                         // "move", "press", "back", "lock", "victory", "defeat" or null for nothing
+  void refused();                                                      // a key that can do nothing now
   void menuFrame(float dt);                                            // instead of frame() while no fight is on
   void step(const World&, int fighter, glm::vec2 pos, bool heard);      // a foot touches the ground
   // Once per frame: loops and the listener. inView: whether the player can see a place.

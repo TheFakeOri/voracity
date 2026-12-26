@@ -347,8 +347,8 @@ public:
   static constexpr float kLastingTick = .5f;             // seconds between two bites of a lasting effect that hurts
   static constexpr float kPullOut = .35f;                // seconds until a weapon just turned to can fire
   static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kBetween = 1.4f, kDummyRespawn = 2.f;
-  static constexpr float kBuffer = .15f, kPatience = .7f;   // seconds a press is remembered: while its ability cools down, and in all while another move or a stun is in the way
-  static constexpr float kAfterBreak = .5f;              // seconds until a cast that was broken off can be tried again
+  static constexpr float kBuffer = .25f, kPatience = .7f;   // seconds a press is remembered: while its ability cools down, and in all while another move or a stun is in the way
+  static constexpr float kAfterBreak = .35f;             // seconds until a cast that was broken off can be tried again
   static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1);
   int addFighter(int def, int team, Brain, glm::vec2 pos);

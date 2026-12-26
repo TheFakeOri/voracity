@@ -18,6 +18,7 @@ struct Instance {
   ModelId model = -1; glm::mat4 transform{1};
   int clipA = -1, clipB = -1;                  // indexes into ModelInfo::clips; -1 is bind pose
   float timeA = 0, timeB = 0, blend = 0;       // blend 0 = all A, 1 = all B; times in seconds, caller wraps
+  int clipOld = -1; float timeOld = 0, old = 0;      // a clip that A has not quite replaced yet, for a move cut off by the next one: its share of the pose below B
   int clipLegs = -1; float timeLegs = 0, legs = 0;   // a clip for the legs alone, mixed in by `legs`
   float twist = 0;                             // radians the upper body turns against the legs
   glm::vec4 tint{1};                           // multiplies base colour

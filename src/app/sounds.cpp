@@ -95,6 +95,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
 }
 
 void Sounds::menu(const char* what) { Play flat; flat.placed = false; if (what) audio_.cue("menu", what, flat); }
+void Sounds::refused() { Play flat; flat.placed = false; audio_.cue("refused", {}, flat); }
 void Sounds::menuFrame(float dt) {
   Play flat; flat.placed = false;
   audio_.hold(MenuKey, "ambience", "menu", flat);
