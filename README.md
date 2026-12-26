@@ -14,7 +14,7 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | 1, Q or right click | First skill |
 | 2 or E, 3 or F | Second and third skill, for fighters who have them |
 | R or 4 | Ultimate, for fighters who have one |
-| Space or Shift | Dash or leap |
+| Space or Shift | Dash or leap. Vorago: hold to sprint |
 | Mouse wheel or V | Next weapon (Tack). While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask) |
 | T or press the wheel | Hask: a camera's picture on the whole screen, and back |
 | Z, X, C | Use the active items |
@@ -120,6 +120,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 | Ismene Quarl | Blade weaver, half woman, half loom. A slow, heavy blade she can charge, and throw like a boomerang that flies on until she calls it, five odd tools, a line that pulls her wherever she aims, and five wasps for the end. A well-timed blow sends shots back. |
 | Halden Roe | Salvager with four guns. Whoever plays him sees the fight through his eyes, in first person, while everybody else sees it from above. A sensor in the ground shows him opponents through walls, and for a few seconds his bullets go through them too. |
+| Vorago | A huge serpent that never stops crawling. Whoever touches its body gets hurt, and only its head can be hurt. It grows by eating small lights that nobody else can see, and gives up its size to sprint. |
 
 Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
@@ -304,6 +305,21 @@ Ismene fights with a blade of burning thread, and most of what she does turns on
 | Lacestar | Hangs in the air and fires six rays at once, three times. Lines on the ground show where. It can be shot down. |
 
 What rolls along the ground, such as Maud's towers and Holgrun's fault line, is too heavy to be sent back.
+
+### Vorago, the long serpent
+
+Vorago always crawls on. It turns towards the pointer, or to where the move keys or the left stick point. The body follows the way the head took, so a fight is about where you lead it: around people, across their way, or between them and their exit.
+
+| Ability | What it does |
+|---|---|
+| The Long Body (passive) | Whoever touches the body gets hurt and thrown back, at most twice a second. Shots stop at it. Blows, shots and blasts only hurt when they reach the head. A full-grown body is 16 metres long and hurts 60% more. |
+| Windfall (1) | A big orb appears right in front of the head, worth twelve small ones. |
+| Undertow (2) | The jaws open and everybody close by is dragged to the head, or against the body if that is in between. Reaches 5.5 metres, more than twice as far when full-grown. |
+| Glowrun (hold Space or left click) | Sprints at 1.6 times the speed. The body glows and shrinks for as long as it lasts, and half of what it loses stays behind as orbs. |
+
+Small orbs lie all over the arena and come back after a while. Only somebody who plays Vorago sees them. The yellow bar above the health shows the size. When a Vorago dies, its body turns into orbs, and every round starts small again. It has no ultimate.
+
+With a controller: left stick to steer, RB for Windfall, LB for Undertow, and hold A or RT to sprint.
 
 ### Halden Roe in first person
 
@@ -511,7 +527,7 @@ Damage has a type. The effects of `attack` and `alt_attack` are `physical`, ever
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene and Halden into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden and Vorago into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
@@ -563,7 +579,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and Ismene by `tools/make_maud_sounds.py` and `tools/make_ismene_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. All of them need numpy, scipy and ffmpeg.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene and Vorago by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py` and `tools/make_vorago_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. All of them need numpy, scipy and ffmpeg.
 
 ## Guesses to confirm
 
@@ -585,7 +601,7 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. No music in the fight yet. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl and Halden Roe were made for this game. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe and Vorago were made for this game. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits
