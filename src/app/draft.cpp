@@ -152,7 +152,7 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
     const int place = w.placeFor(f, id);
     if (const ItemDef* old = chosen || place < 0 ? nullptr : w.item(f, place)) ui.text({cx, b.bottom() - 48}, Ui::fit("Replaces " + old->name, wide, {16}), {16, kBad, kNarrow, .03f, 1});
     if (won) ui.sign(Sign::Check, {cx, b.bottom() - 24}, 10, kGood);
-    else ui.key({cx - Ui::keyWidth(std::to_string(i + 1), 24) / 2, b.bottom() - 22}, std::to_string(i + 1), 24, on ? 1.f : .6f);
+    else if (!controllerPrompts()) ui.key({cx - Ui::keyWidth(std::to_string(i + 1), 24) / 2, b.bottom() - 22}, std::to_string(i + 1), 24, on ? 1.f : .6f);
     ui.alpha = 1;
   }
   // One's own
