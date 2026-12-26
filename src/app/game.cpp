@@ -1782,8 +1782,6 @@ void Game::lamps(FrameScene& scene) const {
   if (const BeamDef& b = world_->def(me.def).beam; b.dark) {
     scene.vision.dark = dark_ * fog_, scene.vision.near = b.near;
     scene.vision.lamps.push_back({v.pos, v.facing, b.length, b.halfAngle, hand_, .25f, false});
-    for (size_t i = 0; i < views_.size(); ++i)         // a glider stands out against the sky, whoever is looking
-      if (const Fighter& f = world_->fighters()[i]; int(i) != me_ && f.gliding() && f.act != Act::Dead && views_[i].seen > 0) scene.vision.lamps.push_back({views_[i].pos, 0, 1.9f, 2 * kPi, views_[i].seen, 0, false});
   }
   for (const Thing& t : world_->things()) {
     const ThingDef::Glare& g = world_->kind(t).glare;
@@ -1923,7 +1921,9 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
   }
   props_.emit(scene, *world_, me_, fog_ < .5f || lens, teamColor(fighters[size_t(me_)].team), teamColor(-1));
-  rifts_.emit(scene, *world_, riders(), me_, padded_ || steers_ ? nullptr : &aim_);
+  std::vector<Rifts::Body> flying = riders();
+  if (lens) for (Rifts::Body& b : flying) b.seen = 1;
+  rifts_.emit(scene, *world_, flying, lens ? -1 : me_, lens || padded_ || steers_ ? nullptr : &aim_);
   if (!posed) carried(scene);
   if (!lens) preview(scene);
   for (const Remains& r : remains_) if (r.team == fighters[size_t(me_)].team || inView(r.pos)) scene.instances.push_back(r.instance);

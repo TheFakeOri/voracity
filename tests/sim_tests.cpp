@@ -1048,6 +1048,20 @@ TEST(rift, over_walls_but_never_into_one) {
     CHECK(air < 900 && !overlaps(a, w.fighters()[0].pos, .4f, true));
   }
 }
+TEST(rift, is_seen_by_everybody_but_not_in_the_dark) {
+  for (const bool dark : {false, true}) {
+    CharacterDef watcher = brawler();
+    watcher.beam.length = 9, watcher.beam.halfAngle = .3f, watcher.beam.dark = dark, watcher.beam.near = 2;
+    World w(flat(), {flier(), watcher}, 7);
+    w.addFighter(0, 0, Brain::Human, {-4, 0}), w.addFighter(1, 1, Brain::Human, {4, 0});
+    while (w.phase() == Phase::Countdown) w.step({});
+    Input in[2];
+    in[0].hold[Ult] = true, in[0].aim = {-4, 0}, in[1].aim = {9, 0};           // the light points the other way
+    for (int i = 0; i < 300 && !w.fighters()[0].gliding(); ++i) w.step(in, 2);
+    const Fighter &up = w.fighters()[0], &down = w.fighters()[1];
+    CHECK(w.canSee(up, down) && w.canSee(down, up) == !dark);
+  }
+}
 TEST(rift, reaches_every_corner_of_the_map) {
   ArenaDef a;
   CharacterDef tack;
@@ -1786,7 +1800,7 @@ TEST(night, no_light_reaches_a_glider_up_high) {
   Night r({{5, 0}});
   Fighter& up = const_cast<Fighter&>(r.foe(1));
   for (int i = 0; i < 120; ++i) up.height = 12, r.step();
-  CHECK(r.foe(1).lit == 0 && r.sees(1));         // though everybody can see it
+  CHECK(r.foe(1).lit == 0);
   up.height = 0;
   r.step(60);
   CHECK(r.foe(1).lit > 0);

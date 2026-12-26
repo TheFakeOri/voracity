@@ -157,9 +157,10 @@ bool World::reaches(const Fighter& from, const Fighter& to) const {
 bool World::canSee(const Fighter& viewer, const Fighter& target) const {
   if (def(viewer.def).blind) return false;              // knows the others by their noise, see hears()
   if (target.shown > 0) return true;
-  if (viewer.height > Fighter::kHigh || target.height > Fighter::kHigh) return viewer.blinded <= kBlindSight;    // over the walls
   if (viewer.blinded > kBlindSight) return false;       // shapes come back shortly before the last glare is gone
+  if (viewer.height > Fighter::kHigh) return true;      // over the walls
   if (const BeamDef& b = def(viewer.def).beam; b.dark && glm::distance(viewer.pos, target.pos) > b.near + def(target.def).radius && !inBeam(viewer, target.pos, def(target.def).radius)) return false;
+  if (target.height > Fighter::kHigh) return true;
   if (target.cover && target.castSlot < 0 && glm::distance(viewer.pos, target.pos) > kUnderRoof) return false;
   for (const Thing& t : things_)                        // smoke hides whatever is more than a step behind its edge, from both sides
     if (const ThingDef& k = kind(t); k.smoke > 0 && t.age >= k.arm) {

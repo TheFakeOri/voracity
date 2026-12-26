@@ -115,7 +115,7 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   `anywhere` places something at a random reachable spot. The bag is emptied every round.
 - **Rifts** (`glide.cpp`, `GlideDef`, app `rift.cpp`). An ultimate with a `rift` effect takes its fighter out of the world for `glide.inside` seconds and lets them out
   `glide.height` metres above it. While `Fighter::height` is over 0, `Ops::glide` moves them instead of `control`: the move keys steer, without them they make for the pointer, and the held attack dives.
-  Above `kHigh` nothing hits them, no wall stops them, and they and everybody else see each other. `Fighter::aloft()` covers both the rift and the flight. They always come down on free ground.
+  Above `kHigh` nothing hits them, no wall stops them, and they and everybody else see each other, except that whoever plays in the dark still needs light to see them. `Fighter::aloft()` covers both the rift and the flight. They always come down on free ground.
   `ViewCamera::climb` shows the whole arena from the top (`whole`, for any shape of window) and closes in on the way down. Because the view changes under the pointer,
   the place that was pointed at stays the goal until the pointer moves (`Game::goal_`). `Camera::passing` keeps this short look from lowering the resolution of slow graphics cards.
 - **Decks** (`cards.cpp`, `DeckDef`). Every card is an ability with a number of its own, slot * `kCarried` + choice. `Fighter::library` is the deck, `pile` what can still be drawn,

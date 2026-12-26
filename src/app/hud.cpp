@@ -1066,7 +1066,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   if (world.phase() == Phase::Countdown && world.phaseTime() < 0 && world.round() == 1) { opening(ui, content, roster, world, player, mode); return; }
   if (mode.victor >= 0) { ending(ui, content, roster, world, player, mode); return; }
   if (!mode.through) numbers(ui, camera, screen, mode);
-  if (mode.cameras > 0) monitor(ui, mode, people(world).size() > 2 ? 122.f : 64.f);
+  if (mode.cameras > 0) monitor(ui, mode, people(world).size() > 2 ? 122.f : 98.f);
   const RosterEntry& listed = roster.of(me.self);
   const std::vector<Box> rows = mode.moves ? MoveList::layout(listed, {26, 118}, 390) : std::vector<Box>();
   const bool more = people(world).size() > 2;
