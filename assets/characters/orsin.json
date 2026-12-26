@@ -76,6 +76,7 @@
       {
         "id": "card_hop", "name": "Onto the card", "clip": "dash", "cooldown": 3, "castTime": 0.34, "recover": 0.08, "moveScale": 1,
         "icon": "ui/orsin/coat_leap.png", "from": "to_card",
+        "about": "Jumps onto the card that hangs in the air. Nothing on the ground reaches him up there, only shots do.",
         "effects": [
           { "kind": "dash", "at": 0, "range": 5, "duration": 0.34, "radius": 0.45, "toAim": true, "over": true, "invulnerable": true, "fx": "leap" }
         ]
@@ -83,6 +84,7 @@
       {
         "id": "high_leap", "name": "High leap", "clip": "dash", "cooldown": 3, "castTime": 0.62, "recover": 0.2, "moveScale": 1,
         "icon": "ui/orsin/giant_card.png", "from": "off_card",
+        "about": "Leaps down from the card and lands on whoever is below.",
         "effects": [
           { "kind": "dash", "at": 0, "range": 6.5, "duration": 0.56, "radius": 0.45, "toAim": true, "over": true, "fx": "leap" },
           { "kind": "area_burst", "at": 0.6, "damage": 14, "knockback": 7, "stun": 0.35, "radius": 2.1, "fx": "dust_card" }

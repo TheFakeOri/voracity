@@ -1,0 +1,266 @@
+#include "ability_info.h"
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+namespace vor {
+namespace {
+std::string plain(float v) { char t[24]; std::snprintf(t, sizeof t, "%g", double(std::round(v * 100) / 100)); return t; }
+std::string percent(float v) { char t[24]; std::snprintf(t, sizeof t, "%d%%", int(std::lround(v * 100))); return t; }
+std::string metres(float v) { return amountText(v) + " m"; }
+std::string seconds(float v) { return plain(v) + " s"; }
+
+struct Teller {
+  const std::vector<CharacterDef>& defs;
+  const std::vector<LastingDef>& kinds;
+  int def;
+  const World* w;
+  const Fighter* f;
+  AbilityInfo out{};
+  std::string before{};                          // goes in front of every `how`: "Second press: "
+  const CharacterDef* by;                        // who deals it: the character, or a creature it calls
+  bool creature = false, brisk = false;          // brisk: only its damage, no notes
+  Stats has{};
+
+  Teller(const std::vector<CharacterDef>& d, const std::vector<LastingDef>& k, int which, const World* world, const Fighter* fighter)
+    : defs(d), kinds(k), def(which), w(world), f(world ? fighter : nullptr), by(&d[size_t(which)]) { if (f) has = w->stats(*f); }
+
+  // The same factors as in World::Ops::applyHits, without those that depend on who is hit.
+  float factor(DamageType type) const {
+    float all = 1 + by->bonus[size_t(type)] + has.damage[size_t(type)];
+    if (f && !creature) all += f->boost + f->power;
+    return all;
+  }
+  void damage(DamageType type, float base, float strength, const std::string& how, bool perSecond = false) {
+    if (base > 0) out.lines.push_back({AbilityInfo::Gives::Damage, type, base * strength * factor(type), base * (1 + by->bonus[size_t(type)]), perSecond, before + how});
+  }
+  void note(const std::string& text) { if (!creature && !brisk && std::find(out.notes.begin(), out.notes.end(), before + text) == out.notes.end()) out.notes.push_back(before + text); }
+
+  // A lasting effect on somebody. Its bites count like any other damage of its type, but how rare the weapon is makes no difference to them.
+  void lasting(int kind, int stacks, float time, float power, float chance, bool self, DamageType type) {
+    if (kind < 0 || size_t(kind) >= kinds.size()) return;
+    const LastingDef& k = kinds[size_t(kind)];
+    const float usual = time > 0 ? time : k.time, lasts = usual * (1 + has.effects), n = float(std::min(stacks, k.most));
+    if (f && !self && chance < 1) for (const Fighter& c : w->fighters()) if (c.owner == f->id && c.act != Act::Dead) chance += w->def(c.def).summon.cuts;
+    const std::string maybe = chance < 1 ? percent(chance) + " chance: " : "";
+    if (k.damage > 0) {
+      const auto all = [&](float t) { return k.damage * power * n * std::floor(t / World::kLastingTick + 1e-3f) * World::kLastingTick; };
+      std::string how = maybe + k.name + " for " + seconds(lasts) + ", " + plain(k.damage * power * factor(type)) + " a second";
+      if (k.most > 1) how += " for each of up to " + std::to_string(k.most) + " stacks";
+      out.lines.push_back({AbilityInfo::Gives::Damage, type, all(lasts) * factor(type), all(usual) * (1 + by->bonus[size_t(type)]), false, before + how});
+    }
+    const float strong = power * n;
+    const auto tell = [&](const std::string& what) { note(maybe + what + " for " + seconds(lasts)); };
+    if (k.stun) tell("Stuns");
+    if (k.root) tell("Holds them in place");
+    if (k.blind) tell("Blinds");
+    if (k.slow > 0) tell("Slows by " + percent(std::min(.95f, k.slow * strong)));
+    if (k.haste > 0) tell("You run " + percent(k.haste * strong) + " faster");
+    if (k.boost > 0) tell("You deal " + percent(k.boost * strong) + " more damage");
+    if (k.frail > 0) note(maybe + k.name + ": " + percent(k.frail * power) + " more damage taken" + (k.most > 1 ? ", up to " + std::to_string(k.most) + " times" : "") + ", for " + seconds(lasts));
+    if (kind == Lit) note(std::to_string(stacks) + (stacks > 1 ? " stacks" : " stack") + " of light. Each lets in " + plain(k.weak[size_t(DamageType::Magical)] * 100) + "% more magical damage, and " + std::to_string(k.most) + " of them stun");
+  }
+  // Everything an effect does besides its damage.
+  void rest(const Effect& e, bool own) {
+    if (e.stun > 0) lasting(Stun, 1, e.stun, 1, 1, false, e.type);
+    if (e.slow > 0) lasting(Slow, 1, e.slowTime, e.slow, 1, false, e.type);
+    if (e.bleed > 0) lasting(Bleed, 1, e.bleedTime, e.bleed, 1, false, e.type);
+    if (e.light > 0) lasting(Lit, e.light, 0, 1, 1, false, e.type);
+    for (const Apply& a : e.apply) lasting(a.index, a.stacks, a.time, a.power, a.chance, a.self || (e.kind == EffectKind::Aid && own), e.type);
+    if (e.blind > 0) note("Blinds for up to " + seconds(e.blind * (1 + has.effects)) + ", less from far off or looking away");
+    if (e.heal > 0) out.lines.push_back({AbilityInfo::Gives::Health, e.type, e.heal * (1 + has.mend), e.heal, false, before + (creature ? "for you and for itself" : "for you")});
+    if (e.shield > 0) out.lines.push_back({AbilityInfo::Gives::Shield, e.type, e.shield, e.shield, false, before + (e.pack ? "for you and your creatures" : creature ? "for you and for itself" : "for you") + ", for " + seconds(e.shieldTime * (creature ? 1 : 1 + has.abilities))});
+    if (e.haste > 0) lasting(Haste, 1, e.hasteTime, e.haste, 1, true, e.type);
+    if (e.boost > 0) lasting(Boost, 1, e.boostTime, e.boost, 1, true, e.type);
+    if (e.hear > 0) note("You hear everybody through walls for " + seconds(e.hear * (1 + has.abilities)));
+    if (e.cleanse) note("Takes everything bad off you");
+    if (e.purge > 0) note("Wipes away " + percent(std::min(1.f, e.purge)) + " of the damage that has yet to arrive");
+    if (e.cards > 0) note("Draws " + std::to_string(e.cards) + (e.cards > 1 ? " cards" : " card"));
+    if (e.tempo > 0) note("Your pieces are ready " + seconds(e.tempo) + " sooner");
+    if (e.wounded > 0) note(percent(e.wounded) + " more damage to anybody who is bleeding");
+    if (e.execute > 0) {
+      std::string text = "Kills whoever is left with " + percent(e.execute) + " of their health or less";
+      if (e.mate > 0) for (const Apply& a : e.apply) if (a.index >= 0 && size_t(a.index) < kinds.size() && kinds[size_t(a.index)].frail > 0) text += ", and " + percent(e.mate) + " more for each stack of \"" + kinds[size_t(a.index)].name + "\"";
+      note(text);
+    }
+    if (e.invulnerable && e.kind == EffectKind::Dash) note("Nothing can hit you on the way");
+  }
+  static bool alike(const Effect& a, const Effect& b) { return a.kind == b.kind && a.damage == b.damage && a.type == b.type && a.count == b.count && a.radius == b.radius && a.splash == b.splash; }
+
+  void effects(const std::vector<Effect>& list, float strength, bool weapon) {
+    for (size_t i = 0; i < list.size(); ++i) {
+      const Effect& e = list[i];
+      size_t same = 1;
+      while (i + same < list.size() && alike(e, list[i + same])) ++same;
+      const int times = int(same) * (e.kind == EffectKind::Projectile ? e.count : 1);
+      if (e.damage > 0 && (e.kind != EffectKind::Dash || e.hitOnPass)) {
+        std::string how;
+        const std::string each = std::to_string(times) + (e.kind == EffectKind::Projectile ? " shots" : " hits") + " of " + amountText(e.damage * strength * factor(e.type)) + ", if all of them land";
+        switch (e.kind) {
+          case EffectKind::MeleeCone: how = times > 1 ? each : creature ? "to every enemy in front of it" : "to every enemy in front of you"; break;
+          case EffectKind::Projectile:
+            how = times > 1 ? each : e.pierce ? "to every enemy in its way" : "to whoever it hits";
+            if (e.splash > 0) how = times > 1 ? each + ", " + metres(e.splash) + " around each" : "to every enemy within " + metres(e.splash) + " of where it lands";
+            break;
+          case EffectKind::Dash: how = "to every enemy you pass"; break;
+          case EffectKind::Squares: how = e.once ? "to every enemy on the squares" : "for each square somebody steps on"; break;
+          default: how = "to every enemy within " + metres(e.radius); break;
+        }
+        damage(e.type, e.damage * float(times), strength, how);
+        if (e.echo > 0) damage(e.type, e.damage, strength, "again from your shadow, which follows " + seconds(e.echo) + " later");
+      }
+      if (e.burn > 0) damage(e.type, e.burnDamage, 1, "to every enemy in the fire, for " + seconds(e.burn * (weapon ? 1 : 1 + has.abilities)), true);
+      rest(e, true);
+      switch (e.kind) {
+        case EffectKind::Place: thing(e.index, false); break;
+        case EffectKind::Lob: if (!e.what.empty()) thing(e.index, false); break;
+        case EffectKind::Trigger: thing(e.index, true); break;
+        case EffectKind::Summon: summoned(e.index); break;
+        case EffectKind::Become: if (e.lasts > 0) note("Lasts " + seconds(e.lasts * (1 + has.abilities))); break;
+        case EffectKind::SwapWeapon: if (e.shots > 0) other(e.shots); break;
+        default: break;
+      }
+      i += same - 1;
+    }
+  }
+  // What it puts into the world. now: it is there already and goes off.
+  void thing(int kind, bool now) {
+    const CharacterDef& d = defs[size_t(def)];
+    if (kind < 0 || size_t(kind) >= d.things.size()) return;
+    if (f && !now && f->supply > 0 && f->material > 0) if (const int better = d.things[size_t(kind)].upgrade[(f->material - 1) & 1]; better >= 0) kind = better;
+    const ThingDef& k = d.things[size_t(kind)];
+    if (now)                                     // shots on their way that turn off to the side, see World::Ops::prompt
+      for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < d.choices(s); ++i) for (const Effect& e : d.ability(s, i).effects)
+        if (e.kind == EffectKind::Projectile && !e.what.empty() && e.index == kind) damage(e.type, e.damage, 1, "to every enemy in their way, once more");
+    if (!k.loot.empty() || k.pickup) return;
+    const std::string was = before;
+    const bool itself = k.trigger > 0 || k.fuse > 0 || k.orders.exists();
+    if (!now && !itself && !k.effects.empty()) before += "When it is set off: ";
+    effects(k.effects, 1, false);
+    before = was;
+    if (now) return;
+    damage(DamageType::Magical, k.damage, 1, (k.follows ? "to every enemy close to you, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
+    if (k.slow > 0) note("Slows whoever is on it by " + percent(k.slow));
+    if (k.haste > 0) note("You run " + percent(k.haste) + " faster on it");
+    if (k.boost > 0) note("You deal " + percent(k.boost) + " more damage on it");
+    if (k.health <= 0 && (k.fuse > 0 || (k.trigger <= 0 && k.damage <= 0 && k.effects.empty() && k.area <= 0 && k.smoke <= 0))) return;      // over at once, or only there to be looked at
+    const float stays = k.life * (1 + has.abilities);
+    if (k.health > 0) note(k.life < 600 ? "Stays for " + seconds(stays) + " and breaks after " + amountText(k.health) + " damage" : "Stays until it has taken " + amountText(k.health) + " damage");
+    else if (k.life < 600) note("Stays for up to " + seconds(stays));
+  }
+  void summoned(int index) {
+    if (index < 0 || size_t(index) >= defs.size()) return;
+    const CharacterDef& c = defs[size_t(index)];
+    note("Fights for " + seconds(c.summon.life * (1 + has.abilities)) + " and has " + amountText(c.health) + " health");
+    const std::string was = before;
+    const CharacterDef* me = by;
+    by = &c, creature = true;
+    for (const int s : {int(Attack), int(Skill), int(Skill2), int(Skill3), int(Ult)}) if (c.abilities[s].exists()) before = was + c.abilities[s].name + ": ", effects(c.abilities[s].effects, 1, false);
+    before = was + "When it is killed: ";
+    effects(c.summon.falls, 1, false);
+    by = me, creature = false, before = was;
+  }
+  void other(int shots) {
+    const AbilityDef& a = defs[size_t(def)].abilities[AltAttack];
+    if (!a.exists()) return;
+    const size_t first = out.lines.size();
+    effects(a.effects, attack(AltAttack, 0), true);
+    for (size_t i = first; i < out.lines.size(); ++i) out.lines[i].how = "for each of " + std::to_string(shots) + " shots";
+  }
+  // What a weapon's own damage is multiplied by: its rarity, and an item that makes this very attack stronger.
+  float attack(int slot, int pick) {
+    if (!f || f->def != def) return 1;
+    float all = w->strength(*f, slot, pick);
+    if (slot != Attack && slot != AltAttack) return all;
+    for (int i = 0; i < kItems; ++i) {
+      const ItemDef* d = w->item(*f, i);
+      if (!d) continue;
+      if (d->trick.kind == Trick::Count && f->itemTally[i] == d->trick.most - 1) all *= 1 + d->trick.amount, note(d->name + ": your next attack hits harder");
+      if (d->trick.kind == Trick::Late) note(d->name + " repeats it after " + seconds(d->trick.time) + " with " + percent(d->trick.amount) + " of the damage");
+    }
+    return all;
+  }
+  AbilityInfo done() {
+    for (AbilityInfo::Line& l : out.lines) if (!l.how.empty()) l.how[0] = char(std::toupper(static_cast<unsigned char>(l.how[0])));
+    return std::move(out);
+  }
+  void ability(int slot, int pick) {
+    const CharacterDef& d = defs[size_t(def)];
+    const AbilityDef& a = d.ability(slot, pick);
+    const bool weapon = slot == Attack || slot == AltAttack, here = f && f->def == def, raging = here && f->enraged;
+    out.name = a.name, out.about = a.about;
+    const float strength = attack(slot, pick);
+    if (here && slot == Attack && strength > 1 && pick < kCarried && a.found > 0 && f->bag[slot][pick] > Common) {
+      constexpr const char* kNames[] = {"", "Common", "Rare", "Epic", "Mythic"};
+      note(std::string(kNames[std::min(int(f->bag[slot][pick]), kRarities)]) + ": " + percent(w->strength(*f, slot, pick) - 1) + " more damage than a common one");
+    }
+    effects(a.list(raging), strength, weapon);
+    if (!a.last.empty()) before = "The last one: ", effects(a.last, strength, weapon), before.clear();
+    if (a.free() && a.from == AbilityDef::From::OffCard && d.grow.stronger > 0) note(percent(d.grow.stronger) + " harder for every card above the first");
+    if (!a.free() && slot < kInputSlots)         // what the same key does right afterwards, or from somewhere else
+      for (const AbilityDef& m : d.more[slot]) {
+        if (m.from != (a.again > 0 ? AbilityDef::From::Again : AbilityDef::From::OffCard)) continue;
+        before = a.again > 0 ? "Second press: " : "Down from a card: ";
+        effects(m.effects, 1, false);
+        before.clear();
+      }
+    if (!raging && !a.raged.empty()) {
+      Teller then(defs, kinds, def, w, f);
+      then.effects(a.raged, strength, weapon);
+      const std::string more = brief(then.out);
+      note(more == brief(out) ? "Stronger at full rage" : "At full rage: " + more + " damage");
+    }
+    if (d.beam.hunts > 0 && std::any_of(out.lines.begin(), out.lines.end(), [](const AbilityInfo::Line& l) { return l.gives == AbilityInfo::Gives::Damage; }))
+      note(percent(d.beam.hunts) + " more damage for every stack of light on them, up to " + percent(d.beam.hunts * float(kLitTold)));
+    const float wait = here ? w->cooldown(*f, slot, pick) : a.cooldown;
+    if (!a.free() && wait > 0) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
+    float reach = 0;
+    for (const Effect& e : a.list(raging)) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, e.range);
+    if (reach > 0) out.facts.push_back("Range " + metres(reach));
+    if (a.charges > 1) out.facts.push_back(std::to_string(a.charges) + " charges");
+    if (a.shells > 0) {
+      const float faster = here ? w->pace(*f, slot) * (raging ? d.rage.reload : 1.f) : 1.f;
+      out.facts.push_back(std::to_string(a.shells) + " rounds, reload " + seconds(a.reload / faster));
+    }
+  }
+};
+}  // namespace
+
+std::string amountText(float v) { char t[24]; std::snprintf(t, sizeof t, "%g", double(std::round(v * 10) / 10)); return t; }
+const char* damageName(DamageType t) { return t == DamageType::Physical ? "physical" : "magical"; }
+
+AbilityInfo describe(const std::vector<CharacterDef>& defs, const std::vector<LastingDef>& kinds, int def, int slot, int pick, const World* w, const Fighter* f) {
+  Teller t(defs, kinds, def, w, f);
+  t.ability(slot, pick);
+  return t.done();
+}
+AbilityInfo describeSpecial(const std::vector<CharacterDef>& defs, const std::vector<LastingDef>& kinds, int def, const World* w, const Fighter* f) {
+  Teller t(defs, kinds, def, w, f);
+  const CharacterDef& d = defs[size_t(def)];
+  if (d.grow.exists()) {
+    t.out.name = "Grow card";
+    t.effects(d.things[size_t(d.grow.kind)].effects, 1, false);
+    t.out.facts.push_back("Cooldown " + seconds(d.grow.cooldown));
+    return t.done();
+  }
+  t.out.name = "Order";
+  for (const ThingDef& k : d.things) {
+    if (!k.orders.exists()) continue;
+    t.before = k.name + ": ";
+    for (const Effect& e : k.orders.pass) t.damage(e.type, e.damage, 1, "to every enemy it passes"), t.rest(e, false);
+    t.brisk = true;                                // the rest is told where the piece is set down
+    t.effects(k.effects, 1, false);
+    t.brisk = false;
+  }
+  return t.done();
+}
+std::string brief(const AbilityInfo& info) {
+  std::string text;
+  int told = 0;
+  for (const AbilityInfo::Line& l : info.lines) {
+    if (++told > 2) { text += " and more"; break; }
+    text += (text.empty() ? "" : " + ") + amountText(l.amount) + (l.gives == AbilityInfo::Gives::Health ? " health" : l.gives == AbilityInfo::Gives::Shield ? " shield" : l.perSecond ? " a second" : "");
+  }
+  return text.empty() ? "No damage" : text;
+}
+}

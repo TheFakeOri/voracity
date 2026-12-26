@@ -63,6 +63,7 @@
     "alt_attack": {
       "id": "awp_shot", "name": "AWP", "clip": "awp_attack", "fx": "awp_ready", "icon": "ui/strafe/ult_awp.png",
       "cooldown": 1.25, "castTime": 0.1, "recover": 1.0, "moveScale": 0.3, "track": true,
+      "about": "One heavy shot from very far away. Stand still to hit what you aim at.",
       "effects": [
         { "kind": "projectile", "at": 0.08, "damage": 26, "knockback": 6, "speed": 70, "range": 16, "radius": 0.13, "moveSpread": 7, "fx": "bullet_awp" }
       ]

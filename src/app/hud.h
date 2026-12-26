@@ -21,6 +21,7 @@ struct HudMode {
   bool drafting = false;                               // choosing one of the new cards
   bool moves = false;                                  // lists the abilities
   int victor = -1;                                     // the camera shows this fighter, who has won
+  glm::vec2 pointer{-1};                               // in pixels, for what lies under it. Negative = nothing does
   int watching = -1;                                   // the player has fallen and the camera follows this fighter
   bool numbers = true;                                 // damage as numbers
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
@@ -47,12 +48,15 @@ public:
 private:
   struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield
   void numbers(Ui&, const ViewCamera&, glm::vec2 screen, const HudMode&) const;
-  void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&) const;
+  struct Spot { Box box; int slot, pick; const char* key; float over; };      // an ability on the screen, for the pointer; over: where a sheet about it may end. slot kSpecial: the right button
+  static constexpr int kSpecial = -1;
+  void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&, std::vector<Spot>&) const;
+  void hovered(Ui&, const Content&, const Roster&, const World&, const Fighter&, const std::vector<Spot>&, glm::vec2 pointer) const;
   void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
-  void cards(Ui&, const World&, const Fighter&, const CharacterLook&, const HudMode&) const;
+  void cards(Ui&, const World&, const Fighter&, const CharacterLook&, const HudMode&, std::vector<Spot>&) const;
   void card(Ui&, glm::vec2 pos, float width, int picture, float tone, glm::vec4 edge, float border) const;
   std::string price(const World&, const std::vector<std::string>& asked) const;
   void rage(Ui&, glm::vec2 bottom, const Fighter&, const CharacterLook&) const;
@@ -82,6 +86,7 @@ private:
   int bannerKind_ = 0, bannerFor_ = -1;                // 1 won, 2 lost, 3 draw; whoever was left
   float clock_ = 0;                                    // what is left of the round, or was when it ended
   int spread_ = 0;
+  mutable struct { int what = -1; float since = 0; } over_;      // the ability under the pointer, and since when: what crosses it on the way to an opponent shows nothing
 };
 void drawSoundOff(FrameScene&, glm::vec2 screen);
 void drawStats(FrameScene&, glm::vec2 screen, float frameMs, const std::string& device);
