@@ -103,6 +103,13 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   steps on it, or, with `once`, all of them strike everybody once. `Board::cells` has a bit for each that is left. Bots see them and walk around them (`bot.cpp`).
 - **Second presses.** `again` on an ability keeps its key open for that long; the choice that is `from` "again" then takes its place, without a cooldown of its own. `last` are the effects of the last shell in the magazine.
 - **Shots that stay.** A projectile with `bounces` comes back off walls, and with `what` it stands there as that thing in the end. `apart` lets a volley fly side by side, and a `trigger` effect turns it off to both sides.
+- **A weapon that leaves the hand** (`blade.cpp`). A projectile with `wielded` is the weapon itself and names in `what` the thing it turns into where it lands. `World::away` tells whether it is gone. Then abilities
+  with `wields` can't start and the choice that is `from` "away" takes the place of the attack. A `recall` effect brings it home, and so do its own lifetime and a parry.
+- **Charging.** An ability with `charge` begins when its key goes down (`Fighter::charging`) and is cast when it comes up or after `most` seconds. `peak` are the effects of a full one; a shorter one is weaker, down to `weak`.
+- **Sending shots back.** `guard` of an effect, `guardReach` of a charge and `ward` turn projectiles and lobs around (`Ops::parry`). The shot changes its owner, team and id, does half its damage and at most 16.
+  `Projectile::def` keeps the character it came from, so its look, sound and name stay the same; use that instead of the owner's. `heavy` ones can't be sent back.
+- **Lines.** `beam` lasts for `duration` and follows the aim by `turn`; `World::beam` is the one that is on and `World::ray` how far it gets. `rays` leave a thing in `lines` directions. `pull` of a thing drags opponents in and swallows shots. `web` on a dash pulls to the aimed point.
+- **Choices with a wait of their own.** `rest` counts for one choice, `cooldown` for the whole key. Ask `World::wait` with a pick.
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
   what its owner inflicts by chance more likely.
@@ -120,6 +127,7 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 
 - `Kit` (`kit.h`) reads the JSON. Unknown keys and names are errors, models or clips that don't exist are logged and left out.
+- A kit's `edge` names a model and points along it that burn: in the hand, in the air and in the ground. `source` is the node beams and lines come out of, `charge` the pose while strength is gathered, and `shotTurn` and `shotOffset` lay a model straight that flies.
 - `Actor` (`actor.h`) plays one fighter: legs, upper body, a full-body move on top, turning the torso towards the aim, things in the hands.
 - `Props` (`props.h`) draws the things of the simulation, and what moves leave in the world for show. It follows the state and only uses events for how something ended,
   because online a thing can vanish or come back with a correction.

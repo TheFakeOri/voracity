@@ -100,8 +100,9 @@ void Hud::update(float dt, const World& world, int player) {
   for (int s = 0; s < SlotCount; ++s) {
     ready_[s] = std::max(0.f, ready_[s] - dt * 3);
     const float left = world.wait(f, s);
-    if (wasCooling_[s] > 0 && left <= 0 && s != Attack) ready_[s] = 1;
-    wasCooling_[s] = left;
+    const int pick = world.choice(f, s);
+    if (wasCooling_[s] > 0 && left <= 0 && s != Attack && pick == wasPick_[s]) ready_[s] = 1;
+    wasCooling_[s] = left, wasPick_[s] = pick;
   }
 }
 
@@ -172,7 +173,7 @@ void Hud::choices(Ui& ui, glm::vec2 bottom, const World& world, const Fighter& f
   const CharacterDef& def = world.def(f.def);
   const int now = world.choice(f, slot);
   std::vector<int> there;                    // what has yet to be found isn't offered
-  for (int i = 0; i < def.choices(slot); ++i) if (world.owns(f, slot, i)) there.push_back(i);
+  for (int i = 0; i < def.choices(slot); ++i) if (world.owns(f, slot, i) && def.ability(slot, i).chosen()) there.push_back(i);
   const int n = int(there.size());
   if (n == 0) {
     ui.rect({bottom - glm::vec2(160, 34), {320, 30}}, with(kInk, .84f * alpha), 3);
@@ -188,10 +189,11 @@ void Hud::choices(Ui& ui, glm::vec2 bottom, const World& world, const Fighter& f
     const int i = there[size_t(nth)], have = def.ability(slot, i).found > 0 ? f.bag[slot][i] : 0;
     const Box b{pos + glm::vec2((box + gap) * float(nth), 0), glm::vec2(box)};
     const int icon = look.iconOf(slot, i);
-    const float tone = i == now ? 1.f : .55f;
+    const float wait = world.wait(f, slot, i), tone = (i == now ? 1.f : .55f) * (wait > 0 && def.ability(slot, i).rest > 0 ? .5f : 1.f);
     ui.rect(b, kInk, 3);
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
     ui.frame(b, i == now ? kGlow : with(kBone, .16f), i == now ? 2.f : 1.f, 3);
+    if (wait > .05f && def.ability(slot, i).rest > 0) ui.wedge(b, {0, 0, 0, .55f}, wait / def.ability(slot, i).rest, 3), ui.text(b.mid(), std::to_string(int(std::ceil(wait))), {22, kBone, kNarrow, 0, 1});
     if (i == now) ui.sign(Sign::Fang, {b.mid().x, b.pos.y - 9}, 6, kGlow);
     if (have > 0 && slot == Attack) ui.rect({b.pos + glm::vec2(4, box - 7), {box - 8, 4}}, glm::vec4(rarityColor(have), 1), 1);
     else if (have > 0) ui.text({b.right() - 4, b.bottom() - 10}, "x" + std::to_string(have), {17, kBone, kNarrow, 0, 2});
@@ -336,7 +338,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const AbilityDef& a = def.ability(i, pick);
     const float left = world.wait(f, i), size = slot == Ult ? kUlt : kBox;
     const Box b{{x, base - size}, glm::vec2(size)};
-    const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && !world.affords(f, i, pick);
+    const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && (!world.affords(f, i, pick) || (a.wields && world.away(f)));
     const int have = a.found > 0 && i < kInputSlots && pick < kCarried ? f.bag[i][pick] : 0, rarity = i == Attack ? have : 0;
     const bool cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i;
     const bool special = (a.needsRage && !locked && !cooling) || sooner;
@@ -345,10 +347,10 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     ui.rect(b.grown(2), with(kInk, .92f), 4);
     const float tone = f.act == Act::Dead ? .30f : locked || empty || lacking ? .32f : cooling && slot != Attack ? .42f : 1.f;
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
-    if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max(.01f, a.cooldown), 3);
+    if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, a.cooldown, a.rest}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
     if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
-    if (cooling && left > .05f && (a.cooldown >= 1.5f || left > 1.5f)) {
+    if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f)) {
       char text[16];
       if (left >= 1) std::snprintf(text, sizeof text, "%d", int(std::ceil(left)));
       else std::snprintf(text, sizeof text, "%.1f", double(left));
@@ -378,6 +380,11 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       const int there = int(f.stock[i] + .001f);
       const float next = 1 - saturate(f.cooldown[i] / std::max(.01f, a.cooldown));
       marks(a.charges, [&](int m) { return m < there; }, [&](int m) { return m == there ? next : 0.f; });
+    }
+    if (f.charging > 0 && f.chargeSlot == i) {       // how much strength is gathered
+      const float full = saturate(f.charging / a.charge.full);
+      ui.rect({{b.pos.x + 5, my}, {inside - 2, 4}}, {.17f, .17f, .19f, .95f});
+      ui.rect({{b.pos.x + 5, my}, {(inside - 2) * full, 4}}, full >= 1 ? kGlow : with(kBrass, .9f));
     }
     if (empty) ui.text(b.mid(), def.deck.exists() ? "No card" : "Empty", {17, kDim, kNarrow, .04f, 1});
     else if (sooner) ui.text({b.mid().x, b.bottom() - 10}, "Sacrifice", {16, kGlow, kNarrow, .03f, 1});

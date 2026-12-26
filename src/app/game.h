@@ -101,8 +101,11 @@ private:
   void perform(size_t index, const Actor::Cue&);
   void enter(size_t index);                   // puts on the kit of its character
   const Kit* kit(size_t index) const { return content_.kits[size_t(world_->fighters()[index].def)].get(); }
-  const Move* shotOf(const Projectile&) const;          // if a model flies instead of a tracer
-  const Effect* effectOf(const Event&) const;           // by its fx id; null if none of the character's has it
+  struct ShotLook { const Move* move = nullptr; ModelId model = -1; const Kit* kit = nullptr; explicit operator bool() const { return model >= 0; } };
+  ShotLook shotOf(const Projectile&) const;             // if a model flies instead of a tracer
+  glm::mat4 shotPlace(const Projectile&, const ShotLook&) const;
+  const Effect* effectOf(const Event&, int* from = nullptr) const;      // by its fx id; null if nobody has it. from: the character it belongs to, which isn't the fighter's for a shot that was sent back
+  void threads(size_t index, float dt);                 // burning edges, beams and lines
   bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
   void leave(const Event&, int def, bool tribute);      // a creature goes
   void hearing(FrameScene&) const;            // the lights of what the player hears

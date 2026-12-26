@@ -422,6 +422,7 @@ public:
   bool opens(const Fighter& f, const Thing& t) const;        // a chest that is still closed, and this fighter can open it
   float wait(const Fighter& f, int slot) const { return wait(f, slot, choice(f, slot)); }   // seconds until it can be used again
   float wait(const Fighter& f, int slot, int pick) const;
+  int chosen(int def, int slot) const { int n = 0; for (int i = 0; i < this->def(def).choices(slot); ++i) n += this->def(def).ability(slot, i).chosen(); return n; }   // how many the player turns through
   bool away(const Fighter& f) const;                         // the weapon is thrown
   float ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int team, int* struck = nullptr) const;   // how far a beam gets; struck: the opponent it stops at, or -1
   const Effect* beam(const Fighter& f) const;                // the one that is on right now, or null

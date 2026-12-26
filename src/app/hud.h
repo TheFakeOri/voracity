@@ -59,7 +59,7 @@ private:
   std::vector<Note> notes_;
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
-  float ready_[SlotCount]{}, wasCooling_[SlotCount]{};
+  float ready_[SlotCount]{}, wasCooling_[SlotCount]{}; int wasPick_[SlotCount]{};
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it

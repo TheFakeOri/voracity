@@ -304,7 +304,7 @@ bool Content::prepareOne(int index, std::string& error) {
       if (!e.model.empty() && !thrown.count(e.model))
         if (const ModelId id = loadFrom(*renderer, assets, e.model, problem); id >= 0) thrown[e.model] = id;
   };
-  for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < def.choices(s); ++n) thrownBy(def.ability(s, n).effects), thrownBy(def.ability(s, n).raged);
+  for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < def.choices(s); ++n) thrownBy(def.ability(s, n).effects), thrownBy(def.ability(s, n).raged), thrownBy(def.ability(s, n).charge.peak);
   const fs::path file = assets / "kits" / (def.id + ".json");
   if (!fs::exists(file, ec)) return true;
   auto kit = std::make_unique<Kit>();
