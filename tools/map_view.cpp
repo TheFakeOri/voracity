@@ -45,6 +45,9 @@ int main(int argc, char** argv) {
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), p.pos), p.yaw, glm::vec3(0, 1, 0)), p.scale);
     base.instances.push_back(i);
   }
+  r.setScenery(base.instances);
+  const size_t placed = base.instances.size();
+  base.instances.clear(), base.scenery = true;
   const bool covered = !a.look.cover.empty() && r.loadCover(a.look.cover, error);
   if (!covered || !r.loadEnvironment(a.environment, error)) std::printf("%s\n", error.c_str());
   base.env = placeLight(a, covered);
@@ -52,7 +55,7 @@ int main(int argc, char** argv) {
   for (const LightDef& l : a.lights) if (isFire(l)) { Particle q; q.pos = l.pos - glm::vec3(0, .42f, 0); q.size = .40f; q.picture = kFlame; q.angle = l.pos.x; base.particles.push_back(q); }
   for (const Wall& w : a.walls) base.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   const ModelId fighter = r.loadModel("models/hero.glb", error);
-  std::printf("%zu models, %zu props in %.1f s\n", loaded.size(), base.instances.size(), since());
+  std::printf("%zu models, %zu props in %.1f s\n", loaded.size(), placed, since());
   for (int n = first; n < argc; ++n) {
     char name[64] = "";
     float x = 0, z = 0, far = 19.5f, pitch = 60, yaw = 0;

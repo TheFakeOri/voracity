@@ -10,6 +10,9 @@ layout(location = 4) in vec4 vColor;
 layout(location = 5) in vec3 vLocal;
 layout(location = 6) flat in uint vInst;
 layout(location = 0) out vec4 oColor;
+// How much is worth its price: 0 on Low, 1 on Medium, 2 on High. The driver leaves out whatever a level doesn't use.
+layout(constant_id = 1) const uint LEVEL = 2u;
+const bool LEAN = LEVEL == 0u, RICH = LEVEL >= 2u;
 
 // 7x7 tent filter built from 16 bilinear comparisons (Castano, "Shadow Mapping Summary").
 float tap(vec2 base, float u, float v, float z, float inv) { return texture(uShadow, vec3(base + vec2(u, v) * inv, z)); }
@@ -41,6 +44,7 @@ vec3 sunShadow(vec3 p, vec3 n, float ndl) {
   vec2 e = abs(c.xy * 2.0 - 1.0);
   float edge = max(e.x, e.y);
   if (edge >= 1.0 || c.z >= 1.0) return vec3(1.0);
+  if (LEAN) return vec3(mix(shadowFilter(c.xyz), 1.0, smoothstep(0.92, 1.0, edge)));
   vec4 pane = textureLod(uGlass, c.xy, 0.0);
   vec3 tint = pane.a > 0.0 && c.z > pane.a + 0.002 ? pane.rgb : vec3(1.0);
   return mix(shadowFilter(vec3(c.xy, c.z)) * tint, vec3(1.0), smoothstep(0.92, 1.0, edge));
@@ -61,6 +65,10 @@ float canopyLight(vec3 p) {
   if (F.sky.w <= 0.0) return 1.0;
   vec2 q = p.xz + F.sunDir.xz / max(F.sunDir.y, 0.2) * (7.0 - p.y);
   float t = F.eyeTime.w;
+  if (!RICH) {   // the same patches out of a picture
+    float open = texture(uRipple, q * 0.021 + t * 0.0035).b * 0.45 + texture(uRipple, q * 0.083 + vec2(sin(t * 0.55), cos(t * 0.43)) * 0.012).b * 0.55;
+    return mix(1.0, mix(0.10, 1.12, smoothstep(0.40, 0.56, open)), F.sky.w);
+  }
   vec2 sway = vec2(sin(t * 0.55), cos(t * 0.43)) * 0.12;
   float cloud = valueNoise(vec3(q * 0.16 + t * 0.035, t * 0.02));
   float leaves = valueNoise(vec3(q * 0.62 + sway, t * 0.06)) * 0.62 + valueNoise(vec3(q * 1.7 + sway * 2.2, 5.0 + t * 0.09)) * 0.38;
@@ -69,6 +77,7 @@ float canopyLight(vec3 p) {
 }
 float lightShadow(vec3 light, vec3 p, uvec2 near) {
   float lit = 1.0;
+  if (LEAN) return lit;
   for (int word = 0; word < 2; ++word) for (uint mask = near[word]; mask != 0u; mask &= mask - 1u) {
     int i = word * 32 + findLSB(mask);
     float at, cut = cutBy(F.occluders[i], light.xz, p.xz, 0.05, 0.10, at);
@@ -83,6 +92,29 @@ vec3 irradiance(vec3 n) {
     + F.sh[6].rgb * (3.0 * n.z * n.z - 1.0) + F.sh[7].rgb * (n.x * n.z) + F.sh[8].rgb * (n.x * n.x - n.y * n.y), vec3(0));
 }
 // Moss, damp and puddles on whatever lies still, from the picture of the ground. Changes the surface in place.
+float settleLean(float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N, inout float rough, inout float metal, float occ) {
+  vec4 c = coverAt(vWorld.xz);
+  float y = max(vWorld.y, 0.0), noise = texture(uRipple, vWorld.xz * 0.055).b;
+  base *= mix(vec3(1.0), mix(vec3(0.50, 0.52, 0.56), vec3(1.06, 0.99, 0.90), smoothstep(0.28, 0.70, noise)), willing);
+  float want = 1.2 * c.r * willing * (mix(0.55, 1.0, exp(-y * 0.8)) * smoothstep(0.10, 0.80, N.y) + saturate(1.0 - shade) * 0.55 * smoothstep(-0.2, 0.5, N.y));
+  float moss = 0.0;
+  if (want > 0.35) {
+    vec3 green = texture(uMoss, vWorld.xz * 0.62 + vWorld.y * 0.35).rgb;
+    moss = smoothstep(0.50, 0.72, want + (saturate(luma(green) * 7.0) - 0.5) * 0.30);
+    base = mix(base, green * mix(vec3(0.62, 0.74, 0.66), vec3(1.05, 0.86, 0.50), smoothstep(0.42, 0.72, noise)) * (0.45 + 0.55 * shade), moss);
+    N = normalize(mix(N, mix(Ng, vec3(0, 1, 0), 0.4), moss * 0.7));
+    metal *= 1.0 - moss;
+  }
+  float damp = c.g * smoothstep(1.4, 0.0, y) * willing * (1.0 - moss);
+  base *= 1.0 - 0.44 * damp;
+  rough = mix(rough * (1.0 - 0.38 * damp), 0.92, moss);
+  if (vWorld.y < F.cover.z + 0.12 && vWorld.y > -8.0) base *= mix(vec3(1), vec3(0.30, 0.40, 0.26), smoothstep(F.cover.z + 0.12, F.cover.z - 0.05, vWorld.y));
+  float level = c.g + (noise - 0.5) * 0.7 - 0.35 * moss;
+  float pool = smoothstep(0.69, 0.71, level) * smoothstep(0.93, 0.995, Ng.y) * smoothstep(0.10, 0.03, y) * step(-0.2, vWorld.y);
+  base *= 1.0 - 0.45 * pool;
+  if (pool > 0.5) N = vec3(0, 1, 0), rough = 0.07;
+  return pool;
+}
 float settle(float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N, inout float rough, inout float metal, inout float occ) {   // returns how much of a mirror it became
   vec4 c = coverAt(vWorld.xz);
   float y = max(vWorld.y, 0.0);
@@ -132,7 +164,7 @@ vec4 water(vec3 V, uint lightMask, uvec2 near) {
   vec4 c = coverAt(vWorld.xz);
   bool still = vWorld.y > -0.1;      // the shallow round of the bell
   vec2 s = ripples(vWorld.xz, still ? 0.10 : 0.26);
-  if (still) {   // drops fall from the bell and spread in rings
+  if (still && !LEAN) {   // drops fall from the bell and spread in rings
     for (int i = 0; i < 5; ++i) {
       float beat = F.eyeTime.w * 0.23 + float(i) * 0.37, n = floor(beat), age = fract(beat);
       vec2 o = fract(sin(vec2(n * 12.99 + float(i) * 78.23, n * 39.35 + float(i) * 11.14)) * 43758.5);
@@ -161,6 +193,7 @@ vec4 water(vec3 V, uint lightMask, uvec2 near) {
     spec += brdf(N, V, d * inversesqrt(max(d2, 1e-6)), vec3(0.01, 0.02, 0.02), vec3(0.035), 0.004, ndv, vec3(1)) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld, near);
   }
   color += min(spec, vec3(6.0));
+  if (LEAN) return vec4(color, saturate(max(1.0 - luma(through), fresnel)));
   float lace = texture(uRipple, vWorld.xz * 0.9 + s * 0.4 + F.eyeTime.w * 0.012).b;
   float foam = still ? 0.0 : smoothstep(0.11, 0.0, deep) * smoothstep(0.42, 0.62, lace) * 0.5;
   color += foam * (sun * 0.05 + irradiance(vec3(0, 1, 0)) * F.sky.rgb * F.params.x * 0.35);
@@ -209,7 +242,7 @@ void main() {
   float metal = M.mr.x, rough = M.mr.y;
   if (M.tex[1].o.w > 0.5) { vec4 t = texture(uMetalRough, uvFor(1, vUv)); rough *= t.g; metal *= t.b; }
   float occ = 1.0;
-  if (M.tex[3].o.w > 0.5) occ = 1.0 + M.mr.z * (texture(uOcclusion, uvFor(3, vUv)).r - 1.0);
+  if (!LEAN && M.tex[3].o.w > 0.5) occ = 1.0 + M.mr.z * (texture(uOcclusion, uvFor(3, vUv)).r - 1.0);
   vec3 emissive = M.emissive.rgb;
   if (M.flags.w == 2u) emissive *= vColor.rgb;
   if (M.tex[4].o.w > 0.5) emissive *= texture(uEmissive, uvFor(4, vUv)).rgb;
@@ -217,7 +250,7 @@ void main() {
   metal = saturate(metal);
   bool wet = M.flags.w == 1u;
   float mirror = 0.0;
-  if (F.cover.w > 0.5 && KIND(r) == 0u && M.flags.x == 0u && M.flags.y == 0u && M.flags.w == 0u) mirror = settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
+  if (F.cover.w > 0.5 && KIND(r) == 0u && M.flags.x == 0u && M.flags.y == 0u && M.flags.w == 0u) mirror = LEAN ? settleLean(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ) : settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
   rough = clamp(rough, KIND(r) == 2u ? 0.8 : 0.05, 1.0);   // moving leaves must not glitter
   // Widen the lobe where normals vary within a pixel, which stops sparkling highlights (Tokuyoshi & Kaplanyan).
   vec3 dx = dFdx(N), dy = dFdy(N);
@@ -232,7 +265,11 @@ void main() {
     vec3 f0 = mix(vec3(0.04 + 0.10 * mirror), base.rgb, metal);
     vec3 diffuse = base.rgb * (1.0 - metal);
     float ndv = max(dot(N, V), 1e-3);
-    vec2 ab = textureLod(uBrdf, vec2(ndv, rough), 0.0).rg;
+    vec2 ab;
+    if (LEAN) {   // Karis, "Physically Based Shading on Mobile"
+      vec4 k = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+      ab = vec2(-1.04, 1.04) * (min(k.x * k.x, exp2(-9.28 * ndv)) * k.x + k.y) + k.zw;
+    } else ab = textureLod(uBrdf, vec2(ndv, rough), 0.0).rg;
     vec3 energy = 1.0 + f0 * (1.0 / max(ab.x + ab.y, 0.05) - 1.0);
     vec3 L = F.sunDir.xyz;
     float ndl = dot(N, L);
@@ -250,9 +287,10 @@ void main() {
       float d2 = dot(d, d), rr = P.posRadius.w * P.posRadius.w;
       if (d2 >= rr) continue;
       float w = 1.0 - (d2 * d2) / (rr * rr);
-      lit += brdf(N, V, d * inversesqrt(max(d2, 1e-6)), diffuse, f0, a2, ndv, energy) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld, r.near.zw);
+      vec3 to = d * inversesqrt(max(d2, 1e-6));
+      lit += (LEAN ? diffuse * (max(dot(N, to), 0.0) / PI) : brdf(N, V, to, diffuse, f0, a2, ndv, energy)) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld, r.near.zw);
     }
-    float ssao = M.flags.x == 2u && alpha < 0.98 || IN_HAND(r) ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
+    float ssao = LEAN || M.flags.x == 2u && alpha < 0.98 || IN_HAND(r) ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
     float ao = min(occ, ssao);
     float so = saturate(pow(ndv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao);
     // Bounced light keeps bright surfaces from going grey in the creases (Jimenez et al.).
@@ -290,10 +328,11 @@ void main() {
     if (whole) rim = 0.0;
     if (hidden > 0.0) {
       float t = F.eyeTime.w;
-      float mist = valueNoise(vec3(vWorld.xz * 0.55 + vec2(t * 0.16, t * 0.07), t * 0.10)) * 0.65 + valueNoise(vec3(vWorld.xz * 1.4 - vec2(t * 0.12, -t * 0.09), t * 0.14)) * 0.35;
+      float mist = LEAN ? 0.5 : valueNoise(vec3(vWorld.xz * 0.55 + vec2(t * 0.16, t * 0.07), t * 0.10)) * 0.65 + valueNoise(vec3(vWorld.xz * 1.4 - vec2(t * 0.12, -t * 0.09), t * 0.14)) * 0.35;
       vec3 veil = vec3(min(luma(color), 0.6)) * vec3(0.15, 0.175, 0.205) + vec3(0.015, 0.0185, 0.0235) * (0.25 + 2.2 * mist * mist);   // grey and flat, unlike a sun shadow
       color = mix(color, veil, hidden) + vec3(0.030, 0.040, 0.052) * (rim * (1.0 - smoothstep(0.15, 0.4, vWorld.y)));                    // a thin line shows where sight ends
     }
   }
+  if (LEAN && !IN_HAND(r)) { vec4 air = haze(vWorld); color = color * (1.0 - air.a) + air.rgb; }
   oColor = vec4(min(color, vec3(200.0)) * alpha, alpha);
 }

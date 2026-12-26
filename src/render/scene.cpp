@@ -19,6 +19,7 @@ bool visible(const Box& b, const glm::vec4* planes, int count) {
   return true;
 }
 glm::vec2 facing(float a) { return {std::sin(a), std::cos(a)}; }
+float scaleOf(const glm::mat4& m) { return std::sqrt(std::max(glm::dot(glm::vec3(m[0]), glm::vec3(m[0])), std::max(glm::dot(glm::vec3(m[1]), glm::vec3(m[1])), glm::dot(glm::vec3(m[2]), glm::vec3(m[2]))))); }
 bool finite(const glm::mat4& m) { for (int c = 0; c < 4; ++c) for (int r = 0; r < 4; ++r) if (!std::isfinite(m[c][r])) return false; return true; }
 }  // namespace
 
@@ -68,14 +69,75 @@ void Renderer::Impl::buildShadow(const FrameScene& s) {
   fd.sunDir.w = texel;
 }
 
-void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye) {
+// Everything about a part that doesn't depend on the camera. `it.skinned` is set by the caller. True if some of it is cut out.
+bool Renderer::Impl::describe(const GpuModel& g, ModelId id, const MeshNode& mn, const Instance& in, const glm::mat4& world, DrawItem& it) {
+  const Primitive& p = g.data.prims[size_t(mn.prim)];
+  const MaterialData& mat = g.data.materials[size_t(p.material)];
+  const bool ghost = in.tint.a < .999f || in.throughWalls;
+  it.model = &g;
+  it.prim = uint32_t(mn.prim);
+  it.twoSided = mat.doubleSided;
+  it.flipped = glm::determinant(glm::mat3(world)) < 0;
+  it.blend = mat.alpha == AlphaMode::Blend || ghost;
+  it.core = mat.alpha == AlphaMode::Blend && !ghost;   // its solid texels still go to the depth pass
+  it.masked = mat.alpha == AlphaMode::Mask || in.dissolve > 0 || in.seeThrough || it.core;
+  const glm::mat4 t = glm::transpose(world);
+  for (int i = 0; i < 3; ++i) it.rec.rows[i] = t[i];
+  it.rec.tint = in.tint;
+  it.rec.flashDissolve = glm::vec4(in.flash, in.dissolve > 0 ? std::min(in.dissolve, 1.f) : in.seeThrough ? -1.f : 0.f);
+  it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
+  it.rec.misc = {0, 0, (it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u) | (in.inHand ? 8u : 0u) | (in.throughWalls ? 16u : 0u), glm::floatBitsToUint(std::max(in.glow, 0.f))};
+  it.key = uint64_t(it.twoSided) << 60 | (uint64_t(id) & 0xFFF) << 40 | (uint64_t(p.material) & 0xFFF) << 28 | (uint64_t(mn.prim) & 0x1FFFFFF) << 3;
+  return mat.alpha == AlphaMode::Mask || it.core;
+}
+
+// Chooses how simple the shape may be and hands the part to the lists it belongs in. scale: from mesh units to metres.
+void Renderer::Impl::put(DrawItem& it, const Box& box, float scale, bool inView, bool inSun, bool still) {
+  const Primitive& p = it.model->data.prims[it.prim];
+  const int kind = it.model->data.materials[size_t(p.material)].kind;
+  const uint64_t base = it.key | uint64_t(it.masked) << 62 | uint64_t(it.skinned) << 61 | uint64_t(it.flipped) << 59;
+  const auto choose = [&](float allowed, float Simpler::*error) {      // metres it may stray
+    uint64_t version = 0;
+    it.indices = p.indexCount, it.from = p.firstIndex;
+    for (size_t i = 0; i < p.simpler.size() && p.simpler[i].*error * scale <= allowed; ++i) it.indices = p.simpler[i].indexCount, it.from = p.simpler[i].firstIndex, version = i + 1;
+    it.key = base | version;
+  };
+  const glm::vec3 span = box.hi - box.lo, c = (box.lo + box.hi) * .5f;
+  if (inView) {
+    const float away = std::max(glm::length(views.eye - glm::clamp(views.eye, box.lo, box.hi)), .3f), pixel = views.perPixel * away;
+    if (glm::length(span) < level().speck * pixel) inView = false;
+    else {
+      choose(level().stray * pixel, &Simpler::error);
+      it.key |= uint64_t(it.dynamic) << 63;
+      uint32_t mask = 0;
+      for (size_t i = 0; i < lightList.size(); ++i) {
+        const PointLight& l = lightList[i];
+        const glm::vec3 d = l.pos - glm::clamp(l.pos, box.lo, box.hi);
+        if (glm::dot(d, d) < l.radius * l.radius) mask |= 1u << i;
+      }
+      const bool small = std::max(span.x, span.z) < 2.8f;   // hidden by the fog of war as a whole, so its edge never cuts through a prop
+      it.rec.misc.y = mask;
+      it.rec.misc.z = (it.rec.misc.z & ~4u) | (small ? 4u : 0u);
+      it.rec.near = glm::uvec4(0);
+      nearOccluders(box, {it.rec.rows[0].w, it.rec.rows[2].w}, small, quality == Quality::Low ? 0 : mask, it.rec.near);
+      it.distance = glm::length(c - views.eye);
+      (it.blend ? blendItems : solidItems).push_back(it);
+    }
+  }
+  if (inSun && kind != 1 && std::max(span.x, std::max(span.y, span.z)) >= level().noShade) {
+    choose(fd.sunDir.w, &Simpler::shape);                                 // who is a character doesn't matter for shadows
+    (kind == 2 ? glassItems : still ? stillItems : shadowItems).push_back(it);
+  }
+}
+
+void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform) {
   if (in.model < 0 || size_t(in.model) >= models.size() || in.dissolve >= 1 || in.tint.a <= 0 || !finite(transform)) return;
   const GpuModel& g = *models[size_t(in.model)];
   const ModelData& m = g.data;
+  if (in.reach > 0 && glm::length(glm::vec3(transform[3]) - views.eye) > in.reach) return;
   const bool ghost = in.tint.a < .999f || in.throughWalls, animated = poseInstance(m, in, pose);
   const std::vector<glm::mat4>& globals = animated ? pose.globals : m.restGlobals;
   const bool shadows = in.castShadow && !ghost && !in.inHand && fd.sunColor.w > 0 && !(in.still && stillFresh);
-  const uint64_t modelKey = uint64_t(in.model) & 0xFFF;
 
   int lastSkin = -1;
   uint32_t paletteRow = 0;
@@ -84,7 +146,6 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
   for (const MeshNode& mn : m.meshNodes) {
     if (std::find(in.hidden.begin(), in.hidden.end(), mn.node) != in.hidden.end()) continue;
     const Primitive& p = m.prims[size_t(mn.prim)];
-    const MaterialData& mat = m.materials[size_t(p.material)];
     DrawItem it;
     Box box;
     glm::mat4 world;
@@ -105,53 +166,70 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
       box = p.bounds;
     }
     box = transformed(box, world);
-    const bool inView = !in.shadowOnly && visible(box, camPlanes, 6), inSun = shadows && visible(box, sunPlanes, 4);
+    const bool inView = !in.shadowOnly && visible(box, views.camera, 6), inSun = shadows && visible(box, views.sun, 4);
     if (!inView && !inSun) continue;
     if (it.skinned && !paletteStored) {
       paletteStored = true;
       paletteRow = uint32_t(joints.size());
       for (const auto& j : palette) { const glm::mat4 t = glm::transpose(j); joints.insert(joints.end(), {t[0], t[1], t[2]}); }
     }
-    const bool cutOut = mat.alpha == AlphaMode::Mask || in.dissolve > 0 || in.seeThrough;
-    it.model = &g;
-    it.prim = uint32_t(mn.prim);
-    it.twoSided = mat.doubleSided;
-    it.flipped = (glm::determinant(glm::mat3(world)) < 0) != (it.skinned && mirroredRig);
     it.dynamic = g.dynamic || animated || in.parent >= 0;
-    it.blend = mat.alpha == AlphaMode::Blend || ghost;
-    it.core = mat.alpha == AlphaMode::Blend && !ghost;   // its solid texels still go to the depth pass
-    it.masked = cutOut || it.core;
-    const glm::mat4 t = glm::transpose(world);
-    for (int i = 0; i < 3; ++i) it.rec.rows[i] = t[i];
-    it.rec.tint = in.tint;
-    it.rec.flashDissolve = glm::vec4(in.flash, in.dissolve > 0 ? std::min(in.dissolve, 1.f) : in.seeThrough ? -1.f : 0.f);
-    it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
-    uint32_t mask = 0;
-    if (inView) for (size_t i = 0; i < lightList.size(); ++i) {
-      const PointLight& l = lightList[i];
-      const glm::vec3 d = l.pos - glm::clamp(l.pos, box.lo, box.hi);
-      if (glm::dot(d, d) < l.radius * l.radius) mask |= 1u << i;
-    }
-    const glm::vec3 span = box.hi - box.lo;
-    const bool small = std::max(span.x, span.z) < 2.8f;   // hidden by the fog of war as a whole, so its edge never cuts through a prop
-    it.rec.misc = {paletteRow, mask, (it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u) | (small ? 4u : 0u) | (in.inHand ? 8u : 0u) | (in.throughWalls ? 16u : 0u), glm::floatBitsToUint(std::max(in.glow, 0.f))};
-    it.rec.near = glm::uvec4(0);
-    if (inView) nearOccluders(box, {world[3].x, world[3].z}, small, mask, it.rec.near);
-    it.key = uint64_t(it.dynamic) << 63 | uint64_t(it.masked) << 62 | uint64_t(it.skinned) << 61 | uint64_t(it.twoSided) << 60 | uint64_t(it.flipped) << 59
-      | modelKey << 40 | (uint64_t(p.material) & 0xFFF) << 28 | (uint64_t(mn.prim) & 0xFFFFFFF);
-    const glm::vec3 c = (box.lo + box.hi) * .5f;
-    it.distance = glm::length(c - eye);
-    if (inView) (it.blend ? blendItems : solidItems).push_back(it);
-    if (inSun && mat.kind != 1) { it.key &= ~(uint64_t(1) << 63); 
-      (mat.kind == 2 ? glassItems : in.still ? stillItems : shadowItems).push_back(it);   // who is a character doesn't matter for shadows
-      if (!in.still && mat.kind == 2) glassMoves = true;
-      if (!in.still) shade.add(transformed(box, fd.shadowMat));
+    describe(g, in.model, mn, in, world, it);
+    it.flipped = it.flipped != (it.skinned && mirroredRig);
+    it.rec.misc.x = paletteRow;
+    put(it, box, scaleOf(world) * (it.skinned ? p.metresPerUnit : 1.f), inView, inSun, in.still);
+    const int kind = m.materials[size_t(p.material)].kind;
+    if (inSun && kind != 1 && !in.still) {
+      if (kind == 2) glassMoves = true;
+      shade.add(transformed(box, fd.shadowMat));
     }
   }
   if (shade.valid()) {
     const float size = float(shadowSize);
     const glm::ivec2 lo = glm::clamp(glm::ivec2(glm::floor(glm::vec2(shade.lo) * size)) - 2, 0, int(size)), hi = glm::clamp(glm::ivec2(glm::ceil(glm::vec2(shade.hi) * size)) + 2, 0, int(size));
     if (lo.x < hi.x && lo.y < hi.y) moving.push_back({{lo.x, lo.y}, {uint32_t(hi.x - lo.x), uint32_t(hi.y - lo.y)}});
+  }
+}
+
+void Renderer::Impl::setScenery(const std::vector<Instance>& all) {
+  props.clear(), squares.clear(), ++sceneryNumber;
+  constexpr float kSide = 12;
+  std::map<std::pair<int, int>, std::vector<Prop>> sorted;
+  for (const Instance& in : all) {
+    if (in.model < 0 || size_t(in.model) >= models.size() || in.dissolve >= 1 || in.tint.a <= 0 || !finite(in.transform)) continue;
+    const GpuModel& g = *models[size_t(in.model)];
+    for (const MeshNode& mn : g.data.meshNodes) {
+      if (mn.skin >= 0) continue;
+      Prop o;
+      const glm::mat4 world = in.transform * g.data.restGlobals[size_t(mn.node)];
+      o.box = transformed(g.data.prims[size_t(mn.prim)].bounds, world);
+      o.item.dynamic = g.dynamic;
+      o.cutOut = describe(g, in.model, mn, in, world, o.item);
+      o.scale = scaleOf(world), o.reach = in.reach, o.shadow = in.castShadow && in.tint.a >= .999f;
+      const glm::vec3 c = (o.box.lo + o.box.hi) * .5f;
+      sorted[{int(std::floor(c.x / kSide)), int(std::floor(c.z / kSide))}].push_back(std::move(o));
+    }
+  }
+  for (auto& [at, list] : sorted) {
+    Square q;
+    q.first = uint32_t(props.size()), q.count = uint32_t(list.size());
+    for (Prop& o : list) q.box.add(o.box), props.push_back(std::move(o));
+    squares.push_back(q);
+  }
+}
+void Renderer::Impl::addScenery(const FrameScene& s) {
+  const bool sun = fd.sunColor.w > 0 && !stillFresh;
+  for (const Square& q : squares) {
+    const bool seen = visible(q.box, views.camera, 6), shines = sun && visible(q.box, views.sun, 4);
+    if (!seen && !shines) continue;
+    for (uint32_t i = q.first; i < q.first + q.count; ++i) {
+      const Prop& o = props[i];
+      const bool inView = seen && visible(o.box, views.camera, 6) && (o.reach <= 0 || glm::length((o.box.lo + o.box.hi) * .5f - views.eye) < o.reach), inSun = shines && o.shadow && visible(o.box, views.sun, 4);
+      if (!inView && !inSun) continue;
+      DrawItem it = o.item;
+      if (!s.sceneryThins && it.rec.flashDissolve.w < 0) it.rec.flashDissolve.w = 0, it.masked = o.cutOut;
+      put(it, o.box, o.scale, inView, inSun, true);
+    }
   }
 }
 
@@ -199,7 +277,7 @@ void Renderer::Impl::makeBatches(std::vector<DrawItem>& items, bool byKey, std::
   for (uint32_t i : order) {
     const DrawItem& it = items[i];
     if (last && last->key == it.key) ++out.back().count;
-    else out.push_back({it.model, it.prim, uint32_t(recs.size()), 1, it.skinned, it.masked, it.core, it.twoSided, it.flipped, it.dynamic});
+    else out.push_back({it.model, it.prim, it.indices, it.from, uint32_t(recs.size()), 1, it.skinned, it.masked, it.core, it.twoSided, it.flipped, it.dynamic});
     recs.push_back(it.rec);
     last = &it;
   }
@@ -302,13 +380,17 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   uint64_t key = fd.sunColor.w > 0 ? 1469598103934665603ull : 1;
   const auto mix = [&](const void* data, size_t n) { for (const auto* b = static_cast<const unsigned char*>(data); n >= 4; b += 4, n -= 4) { uint32_t w; std::memcpy(&w, b, 4); key = (key ^ w) * 1099511628211ull; } };
   for (const Instance& in : s.instances) if (in.still) { mix(&in.model, 4); mix(&in.transform[0], 16); mix(&in.transform[3], 16); }
+  if (s.scenery) { const uint32_t shown[] = {sceneryNumber, s.sceneryThins}; mix(shown, 8); }
   stillFresh = stillKey == key && stillView == fd.vp[1] && !glassMoves;
   if (!stillFresh) glassItems.clear(), glassMoves = false;
   stillKey = key; stillView = fd.vp[1];
 
-  glm::vec4 camPlanes[6], sunPlanes[6];
-  frustumPlanes(fd.vp[0], camPlanes);
-  frustumPlanes(fd.vp[1], sunPlanes);
+  glm::vec4 planes[6];
+  frustumPlanes(fd.vp[1], planes);
+  std::copy(planes, planes + 4, views.sun);
+  frustumPlanes(fd.vp[0], views.camera);
+  const auto& camPlanes = views.camera;
+  views.eye = cam.eye, views.perPixel = 2 * std::tan(cam.fovY * .5f) / h;
   for (const PointLight& l : s.lights) {
     if (!(l.radius > 0) || !(glm::dot(l.color, glm::vec3(1)) > 0)) continue;
     bool in = true;
@@ -362,6 +444,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   fd.hearing = {glm::clamp(s.hearing.strength, 0.f, 1.f), float(sounds), s.hearing.pulse, 0};
   for (size_t i = 0; i < sounds; ++i) { const Sound& o = s.hearing.sounds[i]; fd.sounds[i] = {glm::vec4(o.pos, o.size), glm::vec4(o.color, o.seed)}; }
 
+  if (s.scenery) addScenery(s);
   for (size_t i = 0; i < s.instances.size(); ++i) {
     const Instance& in = s.instances[i];
     glm::mat4 at = in.transform;
@@ -369,7 +452,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
       if (size_t(in.parent) >= i || !nodeWorld(s.instances[size_t(in.parent)], in.parentNode, pose, at)) continue;
       at = at * in.transform;
     }
-    addInstance(in, at, camPlanes, sunPlanes, cam.eye);
+    addInstance(in, at);
   }
   makeBatches(solidItems, true, solidBatches);
   makeBatches(blendItems, false, blendBatches);
@@ -377,7 +460,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   if (!stillFresh) makeBatches(stillItems, true, stillBatches), makeBatches(glassItems, true, glassBatches);
   drawn_ = triangles = 0;
   for (const auto* list : {&solidBatches, &blendBatches, &shadowBatches, &stillBatches}) if (list != &stillBatches || !stillFresh)
-    for (const Batch& b : *list) { const uint32_t passes = list == &solidBatches ? 2 : 1; drawn_ += passes; triangles += passes * b.count * (b.model->data.prims[b.prim].indexCount / 3); }
+    for (const Batch& b : *list) { const uint32_t passes = list == &solidBatches ? 2 : 1; drawn_ += passes; triangles += passes * b.count * (b.indices / 3); }
   buildEffects(s);
 }
 }  // namespace vor

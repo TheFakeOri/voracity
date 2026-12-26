@@ -42,12 +42,15 @@ struct GpuModel {
   bool dynamic = false;               // has a skin: treated as a character that stands on top of decals
 };
 struct DrawItem {
-  uint64_t key = 0; float distance = 0; const GpuModel* model = nullptr; uint32_t prim = 0;
+  uint64_t key = 0; float distance = 0; const GpuModel* model = nullptr; uint32_t prim = 0; uint32_t indices = 0, from = 0;     // indices: how many, from the one at `from`; both follow from the version that is drawn
   bool skinned = false, masked = false, blend = false, core = false, twoSided = false, flipped = false, dynamic = false;
   InstanceRec rec;
 };
-struct Batch { const GpuModel* model; uint32_t prim, first, count; bool skinned, masked, core, twoSided, flipped, dynamic; };
+struct Batch { const GpuModel* model; uint32_t prim, indices, from, first, count; bool skinned, masked, core, twoSided, flipped, dynamic; };
 
+// One part of the scenery, ready to be drawn, and the squares it is sorted into.
+struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; };   // cutOut: masked even where nothing thins out
+struct Square { Box box; uint32_t first = 0, count = 0; };
 enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BCount };
 
 struct Frame {
@@ -60,7 +63,7 @@ struct Targets {
   VkDescriptorSet resolveSet{}, depthSet{}, aoSet{}, airSet{}, compositeSet{}, presentSet{}; std::vector<VkDescriptorSet> downSets, upSets;
 };
 // What a quality level is made of.
-struct Level { const char* name; int msaa; uint32_t shadowSize; float pixels; float shadowEffort, airSteps, aoDirections, aoSteps; int figures, things; };   // pixels: at most this many millions in the scene
+struct Level { const char* name; int msaa; uint32_t shadowSize; float pixels, least; float shadowEffort, airSteps, aoDirections, aoSteps; int figures, things; float stray, speck, noShade; };   // pixels: at most this many millions in the scene, and at least `least` however slow it gets. No steps through the air or no directions: without mist or creases. stray: pixels a simpler shape may be off; speck: smaller than this many pixels isn't drawn; noShade: things smaller than this many metres cast no shadow
 enum Mark : uint32_t { MBegin, MShadow, MDepth, MOcclusion, MAir, MScene, MEffects, MBloom, MEnd, MCount };
 struct Environment3d { Image cube; glm::vec4 sh[9]{}; };
 
@@ -110,7 +113,11 @@ struct Renderer::Impl {
   void readModel(const std::string& rel, Loading&); void readNext(); bool uploadTexture(const ImageData&, Image&);
   bool uploadImage(const void* px, uint32_t w, uint32_t h, VkFormat, uint32_t pixelBytes, bool mips, Image&);
   // scene.cpp
-  void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform, const glm::vec4* camPlanes, const glm::vec4* sunPlanes, const glm::vec3& eye);
+  void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform);
+  std::vector<Prop> props; std::vector<Square> squares; uint32_t sceneryNumber = 0; void setScenery(const std::vector<Instance>&); void addScenery(const FrameScene&);
+  struct Views { glm::vec4 camera[6], sun[4]; glm::vec3 eye; float perPixel = 0; } views;     // perPixel: metres a pixel covers at a distance of one
+  void put(DrawItem&, const Box&, float scale, bool inView, bool inSun, bool still);
+  static bool describe(const GpuModel&, ModelId, const MeshNode&, const Instance&, const glm::mat4& world, DrawItem&);
   void nearOccluders(const Box&, glm::vec2 origin, bool small, uint32_t lights, glm::uvec4& out) const;
   bool nodeWorld(const Instance&, int node, PoseScratch&, glm::mat4& out) const;
   void buildEffects(const FrameScene&); void makeBatches(std::vector<DrawItem>&, bool byKey, std::vector<Batch>&);

@@ -137,9 +137,9 @@ void Renderer::Impl::destroy() {
 
 const Level& Renderer::Impl::level() const {
   static constexpr Level levels[] = {
-    {"low", 2, 2048, 1.0f, 0, 6, 1, 4, 1024, 512},
-    {"medium", 2, 3072, 2.1f, 1, 9, 2, 4, 1024, 1024},
-    {"high", 4, 4096, 3.7f, 2, 14, 3, 5, 2048, 2048}};
+    {"low", 1, 1536, 1.0f, .3f, 0, 0, 0, 0, 512, 512, 2.2f, 3, .7f},
+    {"medium", 2, 3072, 2.1f, .5f, 1, 9, 2, 4, 1024, 1024, 1.3f, 1.5f, .3f},
+    {"high", 4, 4096, 3.7f, .6f, 2, 14, 3, 5, 2048, 2048, .8f, 1, 0}};
   return levels[std::clamp(int(quality), 0, 2)];
 }
 // What the level means on this card. The caller sees to pipelines, shadow maps and targets.
@@ -165,12 +165,11 @@ bool Renderer::Impl::createShadowMaps() {
 }
 void Renderer::Impl::setQuality(Quality q) {
   if (q == quality) return;
-  const auto before = samples;
   const uint32_t size = shadowSize;
   quality = q;
   applyLevel();
   vkDeviceWaitIdle(gpu.device);
-  if (samples != before) { destroyPipelinesOnly(); ready = createPipelines() && (!gpu.swapchain || createPresentPipeline()); }
+  { destroyPipelinesOnly(); ready = createPipelines() && (!gpu.swapchain || createPresentPipeline()); }
   if (shadowSize != size) ready = ready && createShadowMaps();
   destroyTargets();
   share = slow = quick = 0; patience = 240;
@@ -298,7 +297,7 @@ void Renderer::Impl::writeFrameSet(Frame& f) {
   img(BShadow, shadowSampler, shadowMap.view, kDepthReadLayout);
   img(BEnv, linearClamp, env.cube.view, kReadLayout);
   img(BBrdf, linearClamp, brdfLut.view, kReadLayout);
-  img(BAo, nearest, rt.ao.view, kReadLayout);
+  img(BAo, nearest, level().aoDirections > 0 ? rt.ao.view : white.view, kReadLayout);
   img(BDepth, nearest, rt.depth.view, kDepthReadLayout);
   img(BFont, linearClamp, font.view, kReadLayout);
   img(BIcons, linearClamp, icons.view ? icons.view : white.view, kReadLayout);
@@ -338,7 +337,7 @@ void Renderer::Impl::drawMeshes(VkCommandBuffer cmd, const std::vector<Batch>& b
       const VkDescriptorSet s = b.model->sets[size_t(p.material)];
       if (s != boundSet) vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, meshLayout, 1, 1, &(boundSet = s), 0, nullptr);
     }
-    vkCmdDrawIndexed(cmd, p.indexCount, b.count, p.firstIndex, p.vertexOffset, b.first);
+    vkCmdDrawIndexed(cmd, b.indices, b.count, b.from, p.vertexOffset, b.first);
   }
 }
 
@@ -443,8 +442,10 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   mark(MDepth);
 
   // Ambient occlusion.
+  VkRenderingAttachmentInfo ca{};
+  if (level().aoDirections > 0) {
   toColor(rt.aoRaw);
-  auto ca = attach(rt.aoRaw.view, kColorLayout, fresh, store);
+  ca = attach(rt.aoRaw.view, kColorLayout, fresh, store);
   beginPass(cmd, rt.aoRaw.extent, &ca, nullptr);
   full(pipes.ao, VK_NULL_HANDLE);
   vkCmdEndRendering(cmd);
@@ -455,10 +456,11 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   full(pipes.aoBlur, rt.aoSet);
   vkCmdEndRendering(cmd);
   toRead(rt.ao);
+  }
   mark(MOcclusion);
 
   // What the sun and the lamps do to the air.
-  const bool air = fd.air.x > 0 || fd.air.y > 0;
+  const bool air = (fd.air.x > 0 || fd.air.y > 0) && level().airSteps > 0;
   if (air) {
     toColor(rt.air);
     ca = attach(rt.air.view, kColorLayout, fresh, store);
@@ -586,7 +588,7 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error, const FrameSc
   const VkExtent2D want = gpu.surface ? gpu.swapExtent : VkExtent2D{width, height};
   // The scene may be smaller than the window; the interface never is.
   const auto fit = [&](float millions) { return std::min(1.f, std::sqrt(millions * 1e6f / (float(want.width) * float(want.height)))); };
-  const float most = std::max(fit(level().pixels) * kShares[share], fit(.6f));      // below that it only gets ugly
+  const float most = std::max(fit(level().pixels) * kShares[share], fit(level().least));      // below that it only gets ugly
   const auto part = [&](uint32_t n) { return most > .97f ? n : std::max(16u, uint32_t(float(n) * most / 2 + .5f) * 2); };
   const VkExtent2D scene{std::min(part(want.width), want.width), std::min(part(want.height), want.height)};
   if ((want.width != rt.window.width || want.height != rt.window.height || scene.width != rt.size.width || scene.height != rt.size.height) && !createTargets(want, scene)) { error = kMemory; return false; }
@@ -747,6 +749,7 @@ bool Renderer::loadEnvironment(const std::string& rel, std::string& error) {
     return true;
   } catch (const std::exception&) { error = "The sky file " + rel + " could not be loaded because memory ran out."; return false; }
 }
+void Renderer::setScenery(const std::vector<Instance>& all) { if (p->ready) try { p->setScenery(all); } catch (const std::exception&) {} }
 const ModelInfo& Renderer::info(ModelId id) const {
   static const ModelInfo none;
   return id >= 0 && size_t(id) < p->models.size() ? p->models[size_t(id)]->data.info : none;

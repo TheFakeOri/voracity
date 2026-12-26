@@ -404,7 +404,7 @@ int run(const Options& options) {
 
     if (minimised) { glfwWaitEventsTimeout(session.stage() == Stage::Off ? 0.05 : 0.008); continue; }
     if (scripted && !shot && frame % options.drawEvery != 0) continue;
-    scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.rects.clear(); scene.texts.clear(); scene.layers.clear(); scene.occluders.clear(); scene.hearing.sounds.clear();
+    scene.scenery = false, scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.rects.clear(); scene.texts.clear(); scene.layers.clear(); scene.occluders.clear(); scene.hearing.sounds.clear();
     if (staged) {
       scene.hearing.strength = 0;
       stage.build(scene, content, screen);
