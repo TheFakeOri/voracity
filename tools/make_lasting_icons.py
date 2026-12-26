@@ -54,7 +54,17 @@ def widows_mark(p):                # a lantern under a veil
 def snagged(p):                    # a hook that has caught a thread
     p.line([(20, 40), (108, 40)], 8); p.line([(76, 16), (76, 78)], 13); p.arc(55, 78, 21, 0, 180, 13); p.poly([(20, 84), (34, 52), (50, 82)])
 
-ICONS = {snagged: (190, 142, 226), paper_cut: (214, 96, 78), widows_mark: (186, 160, 204), bleed: (198, 74, 66), slow: (122, 160, 190), haste: (140, 184, 122), stun: (222, 190, 112), lit: (232, 184, 98), blind: (196, 196, 190), boost: (214, 142, 92), listen: (150, 178, 190)}
+def hollow_cut(p):                 # three open cuts
+    for x, y, h in ((36, 60, 36), (66, 66, 44), (95, 72, 32)): p.poly([(x + h * .42, y - h), (x + 7, y + 3), (x - h * .42, y + h), (x - 7, y - 3)])
+
+def leadlegs(p):                   # a boot with a weight on it
+    p.poly([(42, 16), (72, 16), (72, 66), (104, 80), (104, 98), (42, 98)]); p.line([(24, 110), (108, 110)], 9)
+def wired(p): p.poly([(74, 10), (32, 72), (58, 72), (48, 118), (96, 52), (69, 52)])
+def deadhand(p):                   # a hand that doesn't shake
+    for x, y in ((38, 44), (55, 28), (72, 24), (89, 34)): p.line([(x, y), (x + (64 - x) * .15, 74)], 13)
+    p.poly([(32, 66), (96, 60), (92, 96), (78, 114), (50, 114)]); p.line([(24, 72), (44, 94)], 13); p.line([(40, 84), (88, 84)], 6, True)
+
+ICONS = {leadlegs: (170, 132, 118), wired: (232, 190, 92), deadhand: (134, 160, 210), hollow_cut: (214, 178, 150), snagged: (190, 142, 226), paper_cut: (214, 96, 78), widows_mark: (186, 160, 204), bleed: (198, 74, 66), slow: (122, 160, 190), haste: (140, 184, 122), stun: (222, 190, 112), lit: (232, 184, 98), blind: (196, 196, 190), boost: (214, 142, 92), listen: (150, 178, 190)}
 
 def make(draw, color):
     pen = Pen(); draw(pen)

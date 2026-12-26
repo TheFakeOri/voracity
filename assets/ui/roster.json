@@ -2,29 +2,39 @@
 // face: what the portrait shows, metres to the side, height and size (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.635, 0.56],
       "title": "The Hollow Blade", "role": "Duelist",
       "about": "He sold his heart for a sword that never dulls. Now he walks from fight to fight, looking for anything that fills the gap.",
-      "weight": 3, "reach": 3, "speed": 5, "trick": 1,
+      "weight": 3, "reach": 3, "speed": 5, "trick": 4,
       "moves": {
-        "rend": "Quick cuts in a wide arc. Hold to keep swinging.",
-        "marrow_lance": "A lance of cold light that goes through everybody in its way.",
-        "famished_rush": "A dash that wounds and can't be hit while it lasts."
-      }
+        "rend": "Quick cuts in a wide arc. Hold to keep swinging. Each one leaves a Hollow Cut.",
+        "quick_draw": "The first blow out of the sheath: long, wide and strong. Leaves three Hollow Cuts.",
+        "marrow_lance": "A lance of bone that goes through everybody in its way, slows them and leaves two Hollow Cuts.",
+        "still_water": "Hand on the hilt, he waits. The first blow or shot does nothing, and he strikes back at once.",
+        "ripple": "He is already behind the blow.",
+        "nothing_left": "He puts the sword away, and every Hollow Cut opens at once, wherever they are.",
+        "famished_rush": "A dash that cuts whoever he passes and can't be hit while it lasts.",
+        "last_stroke": "One step through everybody in his way. Then he slowly puts the sword away, and every cut opens deeper."
+      },
+      "note": "Hollow Cuts do nothing until he puts his sword away. Then all of them open at once, and the next blow out of the sheath is his best."
     },
     "holgrun": {
       "face": [-0.155, 1.77, 0.52],
       "title": "The Quarry King", "role": "Bruiser",
       "about": "Forty years under the mountain left him deaf, patient and very hard to move. The axe was his foreman's.",
-      "weight": 5, "reach": 2, "speed": 2, "trick": 1,
+      "weight": 5, "reach": 3, "speed": 2, "trick": 3,
       "moves": {
-        "cleave": "Slow, heavy chops that throw opponents back.",
-        "fault_line": "Splits the ground: a slam around him and a shockwave ahead. Stuns.",
-        "iron_charge": "Lowers his shoulder and runs somebody over. Stuns."
-      }
+        "cleave": "Slow, heavy chops that throw opponents back. Hit a boulder and it rolls to where you point.",
+        "fault_line": "Splits the ground: a slam and a shockwave ahead that stuns. A boulder rises where it ends.",
+        "hew": "Rips a boulder out of the ground. It blocks the way and shots, until somebody breaks it or he knocks it away.",
+        "stone_supper": "Eats a boulder next to him. Heals him and turns his skin to stone for a while.",
+        "iron_charge": "Lowers his shoulder and carries somebody along. Into a wall or a boulder it hurts twice.",
+        "the_pit": "Brings down the ground: a ring of stones shuts everybody in, him too. Every one of them can be knocked inwards."
+      },
+      "note": "Boulders are his ammunition, his cover and his dinner. One that rolls into another passes the push on."
     },
     "strafe": {
       "face": [-0.108, 1.61, 0.44],
@@ -138,6 +148,23 @@
         "skill3": ["Work Basket", "Hold to choose: a hole that swallows, a steady beam, a shell that bursts, a trap, a star that fires rays."]
       },
       "note": "Throw the blade past them, then stand so that it has to come back through them. Without it in hand you send nothing back."
+    },
+    "halden": {
+      "face": [-0.02, 1.625, 0.45],
+      "title": "The Last One Out", "role": "First-person shooter",
+      "about": "He made his living in the buildings that everybody else was running from. Forty-one times he was the last one out. He stopped counting when nobody was left to tell.",
+      "weight": 3, "reach": 5, "speed": 3, "trick": 4,
+      "moves": {
+        "sounding_stake": "Drive a sensor into the ground next to a wall. You see everybody near it, straight through the stone.",
+        "core_rounds": "For a few seconds your bullets go through a wall. Made for whoever the stake has found.",
+        "slide": "A low, quick slide. The gun in your hands is loaded when you get up.",
+        "way_out": "Throw a flare that marks your exit. Everybody sees it. Reach it in time: healed, shielded, every gun full."
+      },
+      "keys": {
+        "attack": ["Four guns", "Rifle, SMG, shotgun and sniper. Each keeps its own bullets. Hits in the head hurt more."],
+        "skill2": ["Three Needles", "Hold to choose: heal and be slow, run and be fragile, or hit hard and walk."]
+      },
+      "note": "You see the fight through his eyes, everybody else sees it from above. What is behind you, you have to hear."
     }
   }
 }

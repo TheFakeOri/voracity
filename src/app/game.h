@@ -57,6 +57,7 @@ public:
   const World& world() const { return *world_; }
   const Fighter& me() const { return world_->fighters()[size_t(me_)]; }
   bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
+  bool shopBack() { return page_.back(); }                                 // closes only what lies over the shop
   void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
   bool step();                                                  // one fixed simulation step; false = somebody's commands are missing, try again later
@@ -133,6 +134,7 @@ private:
   const Effect* effectOf(const Event&, int* from = nullptr) const;      // by its fx id; null if nobody has it. from: the character it belongs to, which isn't the fighter's for a shot that was sent back
   void threads(size_t index, float dt);                 // burning edges, beams and lines
   bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
+  void crumble(const Event&, int kind);
   void leave(const Event&, int def, bool tribute);      // a creature goes
   void hearing(FrameScene&) const;            // the lights of what the player hears
   static float passes(FighterView&, float dt);  // how much time passes for a body, with the moment a blow holds it

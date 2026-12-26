@@ -28,6 +28,7 @@ public:
     for (const Lob& l : w.lobs()) if (!l.landed() && (l.owner == me || inView(l.pos()))) flying(l.id, l.pos(), l.effect.fx);
     for (const Fighter& f : w.fighters()) if (f.id == me || inView(f.pos)) fighter(w, f);
     for (const Thing& t : w.things()) if (!t.gone && w.kind(t).pull > 0 && t.age >= w.kind(t).arm && (t.owner == me || inView(t.pos))) pulling(w, t);
+    for (const Thing& t : w.things()) if (!t.gone && (t.owner == me || inView(t.pos))) lying(w, t);
     end(w, dt);
   }
 private:
@@ -35,6 +36,7 @@ private:
   void zone(const Zone&);
   void flying(int id, glm::vec2 pos, const std::string& fx);
   void pulling(const World&, const Thing&);
+  void lying(const World&, const Thing&);
   void fighter(const World&, const Fighter&);
   void end(const World&, float dt);
   Audio& audio_;

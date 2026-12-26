@@ -262,13 +262,13 @@ void main() {
     vec3 spec = textureLod(uEnv, mix(R, N, a * 0.4), rough * F.envInfo.x).rgb;
     float horizon = saturate(1.0 + dot(R, Ng)); horizon *= horizon;
     if (F.cover.w > 0.5 && KIND(r) != 1u) { float open = mix(coverAt(vWorld.xz).a, 1.0, smoothstep(0.05, 1.6, vWorld.y)); aoc *= open; so *= open; }
-    lit += (irradiance(N) * diffuse * aoc + spec * (f0 * ab.x + ab.y) * energy * so * horizon) * F.sky.rgb * (F.params.x * (KIND(r) == 1u ? 2.0 : 1.0));   // fighters get extra fill so they read against the ground
+    lit += (irradiance(N) * diffuse * aoc + spec * (f0 * ab.x + ab.y) * energy * so * horizon) * F.sky.rgb * (F.params.x * (IN_HAND(r) ? 0.85 : KIND(r) == 1u ? 2.0 : 1.0));   // fighters get extra fill so they read against the ground
     color = lit * mix(1.0, ssao, 0.35) + emissive;
   }
   float grazing = 1.0 - saturate(dot(Ng, V));
   float broad = 1.0 - smoothstep(0.12, 0.7, length(fwidth(vNormal)));
-  if (KIND(r) == 1u) color += vec3(0.50, 0.66, 1.0) * (pow(grazing, 2.5) * saturate(dot(Ng, normalize(vec3(0.35, 0.7, -0.75)))) * broad * 1.3);  // cool light from behind
-  if (dot(r.rimScale.rgb, vec3(1)) > 0.0) {
+  if (KIND(r) == 1u && !IN_HAND(r)) color += vec3(0.50, 0.66, 1.0) * (pow(grazing, 2.5) * saturate(dot(Ng, normalize(vec3(0.35, 0.7, -0.75)))) * broad * 1.3);  // cool light from behind
+  if (dot(r.rimScale.rgb, vec3(1)) > 0.0 && !IN_HAND(r)) {
     // Only broad surfaces catch the rim. On armour made of many small plates every edge would light up and the fighter would look speckled.
     float t = smoothstep(0.42, 1.0, grazing) * broad;
     color += r.rimScale.rgb * (t * t * (0.75 + 0.25 * N.y) * 1.15);

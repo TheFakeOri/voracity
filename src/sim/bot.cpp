@@ -16,10 +16,12 @@ struct Use {
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
 // Moves that are more than a blow, and when they are good.
-enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore };
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own };   // Own: has a moment of its own, see Ops::scheme
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
+  for (const Effect& e : a.effects) if (e.kind == EffectKind::Reap || e.answer > 0) return {Purpose::Own, e.range, 0, -1};
+  if (!a.needed.empty() && a.needed.front() <= OfThing) return {Purpose::Own, 0, 0, -1};
   for (const Effect& e : a.effects) {
     range = std::max(range, e.range);
     const int thing = e.kind == EffectKind::Place || e.kind == EffectKind::Trigger || e.kind == EffectKind::Lob ? e.index : -1;
@@ -28,6 +30,7 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     if (e.kind == EffectKind::Trigger) return {Purpose::Flash, 0, 0, thing};
     if (thing >= 0) {
       const ThingDef& k = d.things[size_t(thing)];
+      if (!k.roll.empty()) return {Purpose::Own, e.range, 0, thing};
       if (k.orders.exists()) return {Purpose::Piece, e.range, 0, thing};
       if (k.smoke > 0) return {Purpose::Hide, e.range, 0, thing};
       if (!k.walls.empty()) return {Purpose::Wall, e.range, 0, thing};
@@ -216,7 +219,7 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
       float worth = 0;
       glm::vec2 aim = self.pos + dir * std::min(p.range, dist);
       switch (p.purpose) {
-        case Purpose::Blow: break;
+        case Purpose::Blow: case Purpose::Own: break;
         case Purpose::Shot: {
           const Use u = useOf(a);
           if (m.visible && sight && dist < u.reach * .8f && dist > 2) worth = .85f, aim = m.seenPos + m.seenVel * (u.arrival(dist) * m.lead);
@@ -629,7 +632,7 @@ Input World::Ops::think(const Fighter& self) {
     aimWith(finisher);
   } else if (healSlot >= 0 && m.skill && self.cooldown[healSlot] <= 0 && self.castSlot < 0 && self.wound > me.health * .07f) {
     in.hold[healSlot] = true;
-  } else if (m.skill && self.cooldown[skillSlot] <= 0 && self.castSlot < 0 && w.owns(self, skillSlot) && inReach(skill)) {
+  } else if (m.skill && specialOf(me, me.abilities[skillSlot]).purpose != Purpose::Own && self.cooldown[skillSlot] <= 0 && self.castSlot < 0 && w.owns(self, skillSlot) && inReach(skill)) {
     in.hold[skillSlot] = true;
     aimWith(skill);
   } else if (m.attack && inReach(attack)) {

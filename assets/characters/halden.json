@@ -54,7 +54,7 @@
       "id": "sounding_stake", "name": "Sounding Stake", "clip": "cast", "cooldown": 11, "castTime": 0.42, "recover": 0.14, "moveScale": 0.8, "onRelease": true,
       "icon": "ui/halden/sounding_stake.png",
       "about": "Drives a sensor into the ground that listens through stone. He sees opponents near it through walls until it is shot to pieces.",
-      "effects": [ { "kind": "place", "at": 0.36, "range": 9, "what": "stake", "fx": "stake_set" } ]
+      "effects": [ { "kind": "place", "at": 0.36, "range": 3, "what": "stake", "fx": "stake_set" } ]
     },
     "skill2": [
       {
@@ -104,7 +104,7 @@
     "deadhand": { "name": "Deadhand", "time": 6, "good": true, "boost": 0.3, "slow": 0.15, "icon": "ui/lasting/deadhand.png" }
   },
   "things": {
-    "stake": { "name": "Sounding Stake", "radius": 0.18, "health": 22, "arm": 0.6, "life": 22, "limit": 2, "sight": 8.5, "piercing": true },
+    "stake": { "name": "Sounding Stake", "radius": 0.18, "health": 22, "arm": 0.6, "life": 22, "limit": 2, "sight": 9.5, "piercing": true },
     "exit": {
       "name": "Way Out", "radius": 0.3, "arm": 3.2, "life": 14, "limit": 1, "trigger": 1.5, "own": true,
       "effects": [

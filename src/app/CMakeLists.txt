@@ -1,7 +1,7 @@
 add_executable(voracity
   main.cpp options.cpp platform.cpp input.cpp gamepad.cpp pad_aim.cpp script.cpp view_camera.cpp content.cpp
   animator.cpp kit.cpp actor.cpp props.cpp effects.cpp eyes.cpp game.cpp hud.cpp menu.cpp online_menu.cpp sounds.cpp settings.cpp
-  ui.cpp roster.cpp stage.cpp ability_info.cpp pages.cpp front.cpp shop.cpp draft.cpp match_stats.cpp)
+  ui.cpp roster.cpp stage.cpp ability_info.cpp pages.cpp front.cpp shop.cpp draft.cpp imbue.cpp match_stats.cpp)
 target_link_libraries(voracity PRIVATE vor_net vor_sim vor_render vor_audio vor_deps glfw)
 target_compile_definitions(voracity PRIVATE GLFW_INCLUDE_NONE VOR_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets")
 

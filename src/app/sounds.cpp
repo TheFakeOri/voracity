@@ -3,7 +3,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
 }
@@ -79,7 +79,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Rays: p.owner = -1; p.seconds = 0; if (rays_ != e.other) audio_.cue("rays", e.fx, p); rays_ = e.other; break;     // once for all that leave together
     case EventKind::Returned: p.seconds = 0; audio_.cue("returned", def.id, p); break;
     case EventKind::Swallowed: p.owner = -1; p.seconds = 0; audio_.cue("swallowed", e.fx, p); break;
-    case EventKind::Gone: p.owner = -1; p.seconds = 0; audio_.cue(e.amount == 3 ? "taken" : e.amount == 2 ? "broken" : "gone", e.fx, p); break;
+    case EventKind::Gone: if (e.amount == 4) break; p.owner = -1; p.seconds = 0; audio_.cue(e.amount == 3 ? "taken" : e.amount == 2 ? "broken" : "gone", e.fx, p); break;
     case EventKind::Summoned: p.seconds = 0; audio_.cue("summoned", def.id, p); break;
     case EventKind::Expired: p.owner = -1; p.seconds = 0; audio_.cue("expired", def.id, p); break;
     case EventKind::Tribute: p.owner = -1; p.seconds = 0; audio_.cue("tribute", def.id, p); break;
@@ -93,6 +93,10 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Grown: p.owner = -1; p.seconds = 0; p.pitch = 1 - .06f * (e.amount - 1); audio_.cue("grown", def.id, p); break;     // the higher, the deeper
     case EventKind::Bought: case EventKind::Sold: if (e.fighter == me) audio_.cue("shop", e.kind == EventKind::Bought ? "bought" : "sold", flat); break;
     case EventKind::ItemUsed: case EventKind::ItemSprung: p.seconds = 0; audio_.cue("item", e.fx, p); break;
+    case EventKind::Answered: p.seconds = 0; audio_.cue("answered", def.id, p); break;
+    case EventKind::Reaped: p.owner = -1; p.seconds = 0; p.volume *= .75f + .25f * std::min(1.f, e.amount / 5); audio_.cue("reaped", e.fx, p); break;     // the more, the louder
+    case EventKind::Rolled: p.owner = -1; p.seconds = 0; audio_.cue("rolled", e.fx, p); break;
+    case EventKind::Slammed: p.owner = -1; p.seconds = 0; audio_.cue("slammed", e.fx, p); break;
     case EventKind::Perched: p.seconds = 0; audio_.cue("perched", def.id, p); break;
     case EventKind::Executed: p.owner = -1; audio_.cue("executed", e.fx, p); break;
     case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); break;
@@ -119,6 +123,11 @@ void Sounds::begin(glm::vec2 ear, glm::vec2 right) { audio_.ear(ear, right); ray
 void Sounds::pulling(const World& w, const Thing& t) {
   Play p; p.pos = t.pos;
   audio_.hold(PullKey | uint32_t(t.id), "pull", w.kind(t).id, p);
+}
+void Sounds::lying(const World& w, const Thing& t) {
+  if (!audio_.has("lies", w.kind(t).id)) return;
+  Play p; p.pos = t.pos; p.volume = std::clamp((w.kind(t).life - t.age) / .8f, 0.f, 1.f);
+  audio_.hold(LieKey | uint32_t(t.id), "lies", w.kind(t).id, p);
 }
 void Sounds::zone(const Zone& z) {
   Play p; p.pos = z.pos; p.volume = std::clamp((z.life - z.age) / .8f, 0.f, 1.f);

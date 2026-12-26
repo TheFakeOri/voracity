@@ -1,0 +1,56 @@
+{
+  // What he sees of himself: his own arms and the gun in them, see src/app/eyes.h
+  "folder": "models/halden/", "strafe": true, "upper": "spine_01", "hand": "weapon",
+  "stances": {
+    "levy": { "idle": "Levy_Idle", "run": "Levy_Run", "aim": "Levy_Aim" },
+    "cutpurse": { "idle": "Cutpurse_Idle", "run": "Cutpurse_Run", "aim": "Cutpurse_Aim" },
+    "doorman": { "idle": "Doorman_Idle", "run": "Doorman_Run", "aim": "Doorman_Aim" },
+    "last_word": { "idle": "LastWord_Idle", "run": "LastWord_Run", "aim": "LastWord_Aim" }
+  },
+  "hit": "Hit", "death": "Hit", "stunned": "Stunned",
+  "enter": { "clip": "Enter" },
+  "swap": { "clip": "Swap", "strike": 0.2, "upper": true },
+  "weapons": [
+    {
+      "model": "levy", "stance": "levy", "kick": [0.7, 0.35, 0.018], "muzzle": [0, 0.078, 0.628],
+      "fire": {},
+      "ownFire": "Fire",
+      "reload": { "clip": "Levy_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "cutpurse", "stance": "cutpurse", "kick": [0.5, 0.45, 0.012], "muzzle": [0, 0.07, 0.264],
+      "fire": {},
+      "ownFire": "Fire",
+      "reload": { "clip": "Cutpurse_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "doorman", "stance": "doorman", "kick": [4.5, 1.0, 0.06], "muzzle": [0, 0.092, 0.502],
+      "fire": { "clip": "Doorman_Fire", "upper": true },
+      "ownFire": "Fire",
+      "reload": { "clip": "Doorman_Reload", "upper": true },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "last_word", "stance": "last_word", "kick": [5.5, 1.2, 0.08], "muzzle": [0, 0.09, 0.878],
+      "fire": { "clip": "LastWord_Fire", "upper": true },
+      "ownFire": "Fire",
+      "reload": { "clip": "LastWord_Reload", "upper": true },
+      "ownReload": "Reload"
+    }
+  ],
+  "abilities": {
+    "sounding_stake": { "clip": "Stake", "strike": 0.36, "bare": true, "held": [ { "model": "stake", "turn": [0, 180, 0], "scale": 0.7, "until": 0.36 } ] },
+    "red_draw": { "clip": "Needle", "strike": 0.42, "upper": true, "glowAt": 0.42, "glow": [1.0, 0.3, 0.24], "held": [ { "model": "needle_red", "node": "item", "until": 0.62 } ] },
+    "quickwire": { "clip": "Needle", "strike": 0.42, "upper": true, "glowAt": 0.42, "glow": [1.0, 0.8, 0.28], "held": [ { "model": "needle_wire", "node": "item", "until": 0.62 } ] },
+    "deadhand": { "clip": "Needle", "strike": 0.42, "upper": true, "glowAt": 0.42, "glow": [0.45, 0.62, 0.95], "held": [ { "model": "needle_dead", "node": "item", "until": 0.62 } ] },
+    "core_rounds": { "clip": "Core_Rounds", "strike": 0.34, "upper": true, "glowAt": 0.34, "glow": [1.0, 0.46, 0.16], "held": [ { "model": "core", "node": "item", "until": 0.36 } ] },
+    "slide": { "clip": "Slide", "fit": true },
+    "way_out": { "clip": "Flare", "strike": 0.46, "upper": true, "held": [ { "model": "flare", "node": "item", "offset": [0, -0.11, 0], "scale": 0.8, "until": 0.46 } ] }
+  },
+  "things": {
+    "stake": { "model": "stake", "scale": 1.2, "arm": "Arm", "idle": "Idle", "fade": true, "icon": "ui/halden/sounding_stake.png" },
+    "exit": { "model": "flare", "lift": 0.02, "tilt": 78, "drop": 2.2, "flare": [0.36, 1.0, 0.3], "fade": true, "icon": "ui/halden/way_out.png" }
+  }
+}

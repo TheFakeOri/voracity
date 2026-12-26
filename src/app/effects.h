@@ -67,6 +67,7 @@ public:
   void sendBack(glm::vec2 pos, glm::vec2 dir, const FxStyle&);              // a shot bounces off a blade
   void ready(glm::vec3 pos, const FxStyle&);                                // a short bright ring
   void collapse(glm::vec2 pos, float radius, const FxStyle&);               // a hole snaps shut
+  void cuts(glm::vec2 pos, int count, const FxStyle&);                      // old wounds open, one after the other
   void emit(FrameScene&) const;
 private:
   struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true; };   // life 0 = only for this frame
