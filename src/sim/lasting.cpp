@@ -49,6 +49,11 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   if (sets && now >= k.most) s->left = s->lasts = k.fullTime;
   if (stacks > 0) s->by = by, s->slot = slot, s->type = type;
   sum(f);
+  if (k.root && stacks > 0 && f.dashing) {
+    if (f.castSlot == Slot::Dash) f.castSlot = -1, f.castTime = 0, f.hops = 0;
+    endDash(f);
+    f.vel = {0, 0};
+  }
   if (k.stun && stacks > 0) {
     endDash(f);
     f.castSlot = -1, f.castTime = 0, f.hops = 0;
@@ -90,14 +95,19 @@ void World::Ops::wear(Fighter& f) {
 }
 
 void World::Ops::cure(Fighter& f) { f.lasting.clear(), sum(f); }
+void World::Ops::cleanse(Fighter& f) {
+  std::erase_if(f.lasting, [&](const Status& s) { return !w.lasting(s.kind).good; });
+  sum(f);
+}
 
 // Of several slows only the strongest counts, and the same goes for whatever makes faster or stronger.
 void World::Ops::sum(Fighter& f) {
-  f.stunned = f.slowed = f.slowAmount = f.blinded = f.blindFor = f.haste = f.hasted = f.boost = f.boosted = f.frail = 0, f.lit = 0;
+  f.stunned = f.slowed = f.slowAmount = f.blinded = f.blindFor = f.haste = f.hasted = f.boost = f.boosted = f.frail = f.rooted = 0, f.lit = 0;
   for (const Status& s : f.lasting) {
     const LastingDef& k = w.lasting(s.kind);
     const float n = s.power * float(s.stacks);
     if (k.stun) f.stunned = std::max(f.stunned, s.left);
+    if (k.root) f.rooted = std::max(f.rooted, s.left);
     if (k.blind && !w.def(f.def).blind && s.left > f.blinded) f.blinded = s.left, f.blindFor = s.lasts;
     if (k.slow > 0) f.slowAmount = std::max(f.slowAmount, std::min(kMostSlow, k.slow * n)), f.slowed = std::max(f.slowed, s.left);
     if (k.haste > 0) f.haste = std::max(f.haste, k.haste * n), f.hasted = std::max(f.hasted, s.left);

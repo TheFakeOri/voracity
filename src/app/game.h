@@ -114,6 +114,7 @@ private:
   void echoes(FrameScene&) const;             // shadows that repeat a dash
   glm::vec2 muzzleOf(int fighter) const;
   glm::vec3 lobPos(const Lob&) const;
+  void squares(FrameScene&) const;            // boards that open, are open, or would be: where a piece would go
   void throws(FrameScene&) const;             // things in the air, their landing marks and burning ground
   void telegraphs(FrameScene&, const Fighter&, const FighterView&) const;
   float clearDistance(glm::vec2 from, glm::vec2 dir, float range, float radius) const;

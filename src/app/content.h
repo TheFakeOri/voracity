@@ -25,7 +25,7 @@ struct CharacterLook { ModelId model = -1; float scale = 1, yaw = 0, height = 1.
                         // for UiRect::icon; choices: those of CharacterDef::more
   int cardOf(int code) const { return size_t(code) < cards.size() ? cards[size_t(code)] : -1; }
   int iconOf(int slot, int pick) const { return pick > 0 && slot < kInputSlots && size_t(pick) <= choices[slot].size() ? choices[slot][size_t(pick - 1)] : icon[slot]; } };
-struct FxArt { int smoke = -1, blood = -1, crater = -1; };             // pictures for effects, -1 = not there
+struct FxArt { int smoke = -1, blood = -1, crater = -1, squareEdge = -1, squareCarving = -1; };             // pictures for effects, -1 = not there
 struct Content {
   Renderer* renderer = nullptr;
   std::string assetDir;

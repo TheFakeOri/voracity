@@ -50,6 +50,9 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"bleed"})) { s.stuff = FxStyle::Blood; s.color = {.55f, .05f, .04f}; s.weight = .6f; }
   if (has({"dust"})) { s.stuff = FxStyle::Dust; s.color = {.62f, .53f, .42f}; }
   if (has({"crater"})) { s.stuff = FxStyle::Rubble; s.color = {1.f, .42f, .17f}; s.glowing = !has({"wolf", "regent"}); }
+  // The pieces of a board are lit from inside, pale green; what they throw up is dust.
+  if (has({"pawn", "piece", "squares", "marshal", "tempo", "regnant"})) { s.color = {.30f, 1.f, .62f}; s.lift = 1; s.weight = has({"regnant"}) ? 1.6f : has({"pawn_promoted", "marshal_land"}) ? 1.2f : .8f; }
+  if (has({"rampart"})) { s.stuff = FxStyle::Dust; s.color = {.62f, .53f, .42f}; }
   s.color = muted(s.color, s.gun || has({"fire"}) ? .85f : .75f);
   s.core = whiter(s.color, .45f);
   return s;
@@ -210,6 +213,20 @@ void Effects::burst(glm::vec2 pos, float radius, const FxStyle& s) {
   }
   spark(ground(pos, .7f), {}, s.core * 1.1f, radius * .7f, radius * .3f, .1f);
   glow(ground(pos, 1.6f), s.color * 8.f * s.weight, radius * 2.8f, .3f);
+}
+void Effects::spread(glm::vec2 pos, float reach, const FxStyle& s) {
+  for (int i = 0; i < 18; ++i) {
+    const glm::vec2 d = dirOf(float(i % 8) * kPi / 4 + kPi / 4 + rng_.range(-.1f, .1f));
+    spark(ground(pos + d * .4f, .06f), ground(d * rng_.range(1.2f, 2.6f) * reach, rng_.range(0.f, .5f)), s.color * 1.5f, .06f, .012f, rng_.range(.3f, .6f), .4f, 2.4f, .05f);
+  }
+  glow(ground(pos, .7f), s.color * 5.f, reach * 1.3f, .45f);
+}
+void Effects::shatter(glm::vec2 pos, const FxStyle& s) {
+  for (int i = 0; i < 16; ++i) {
+    const glm::vec2 at(rng_.range(-.5f, .5f), rng_.range(-.5f, .5f));
+    spark(ground(pos + at, .05f), ground(at * 1.6f, rng_.range(1.4f, 4.2f)), s.color * 2.2f, .07f, .012f, rng_.range(.25f, .55f), -5, 1.6f, .04f);
+  }
+  glow(ground(pos, .5f), s.color * 7.f, 2.6f, .22f);
 }
 void Effects::explosion(glm::vec2 pos, float radius) {
   const glm::vec3 hot(1.f, .42f, .1f), white(1.f, .82f, .5f);

@@ -16,6 +16,8 @@ public:
   float rise(glm::vec2 pos) const;                             // height of the ground for somebody who stands on a slope
   float height(int thing) const;                               // of something that hangs in the air, 0 = isn't there
   float height(glm::vec2 pos) const;                           // the same for whatever hangs there
+  // One that flies as a shot until it stands somewhere, see Effect::bounces.
+  static Instance rolling(const ThingLook&, glm::vec2 pos, float yaw, float time);
 private:
   struct Pose { int clip = -1; float time = 0; };
   struct ThingView {
@@ -26,9 +28,11 @@ private:
     glm::vec2 taker{0};
     Pose now{}, before{}; float blend = 1;                         // from one clip into the next
     float debt = 0;                                            // smoke still to come
+    float riding = 0, stood = 100;                           // how long the way it is on takes, seconds since it stood still again
     float grown = 0, sag = 0, top = 0;                         // seconds since its last storey, how far it gives under somebody, height of the highest storey
   };
   struct Prop { const Kit* kit; int kind, owner; glm::vec2 pos; float yaw; size_t step = 0; float time = 0, gone = -1; const PropKind& def() const { return kit->props[size_t(kind)]; } };
+  static float height(const ThingView&);                       // above the ground, for one that leaps
   static float armTime(const ThingView&);
   static float length(const ThingView&);                       // how long its end takes
   static Pose pose(const ThingView&);

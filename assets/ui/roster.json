@@ -2,7 +2,7 @@
 // face: what the portrait shows, metres to the side, height and size (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.635, 0.56],
@@ -103,6 +103,24 @@
         "ult": ["Legend", "The Ossuary Regent, Solenne or Vhal fights at his side. Sooner, if he sacrifices the right monsters."]
       },
       "note": "He holds up to five cards and draws one every five seconds. Now and then he may add a new one to his deck: hold G to choose."
+    },
+    "maud": {
+      "face": [0.03, 1.615, 0.46],
+      "title": "The Last Arbiter", "role": "Siege master",
+      "about": "For eleven winters the lords of Calder let a board decide their siege, so that nobody had to die. She kept the pieces and the rules. When the last lord cheated, the pieces stopped waiting for a hand to move them.",
+      "weight": 2, "reach": 4, "speed": 3, "trick": 5,
+      "moves": {
+        "pawns": "Carved pawns that burst. The eighth bursts wider and puts enemies in check.",
+        "grow": "Sends a piece to the pointer, through whoever is in its way, to light new squares there.",
+        "confessor": "Sets a piece down, two at most. The squares around it hurt whoever steps on them.",
+        "tempo": "A quick step, twice. Each one readies the pieces a second sooner.",
+        "regnant": "The queen drops and breaks the ground in eight directions. Order her on twice more."
+      },
+      "keys": {
+        "skill2": ["Marshal", "A shield. Press again to leap over walls and shake off everything bad."],
+        "skill3": ["Ramparts", "Two towers roll out, bounce and pin. Press again to split them left and right."]
+      },
+      "note": "Being in check makes every hit count for more and adds up to three times. Set the board first, then drive them across it."
     }
   }
 }
