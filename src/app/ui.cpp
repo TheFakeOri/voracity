@@ -40,7 +40,7 @@ void Ui::sign(Sign which, glm::vec2 c, float half, glm::vec4 color, float soft) 
 }
 void Ui::picture(int icon, Box b, glm::vec4 color, float radius, glm::vec4 part) {
   UiRect r; r.icon = icon; r.color = color; r.radius = radius * k; r.part = part;
-  if (icon < 64) b = {b.pos + b.size * .2f, b.size * .6f};     // painted pictures fill their box, plain shapes don't
+  if (icon < 64 && icon != kInset) b = {b.pos + b.size * .2f, b.size * .6f};     // painted pictures fill their box, plain shapes don't
   put(r, b);
 }
 void Ui::wedge(Box b, glm::vec4 color, float share, float radius) { UiRect r; r.color = color; r.radial = saturate(share); r.radius = radius * k; put(r, b); }

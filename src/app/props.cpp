@@ -36,6 +36,11 @@ Props::Pose Props::pose(const ThingView& v) {
   const ThingLook& k = *v.look;
   const auto held = [](ClipRef c, float t, float rate = 1) { return Pose{c.clip, std::clamp(t, 0.f, c.duration * .999f) * rate}; };
   if (v.ending >= 0 && v.why == 2 && k.destroyed) return held(k.destroyed, v.ending);
+  if (v.def->glare.exists() && k.trigger.size() > 1 && v.ending < 0 && v.age >= armTime(v)) {      // its shutter stays open for as long as the light is on
+    const ClipRef &open = k.trigger.front(), &shut = k.trigger.back();
+    if (v.vivid) return held(open, v.turned, k.rate);
+    if (v.turned < shut.duration) return held(shut, v.turned, k.rate);
+  }
   if (v.thing.uses > 0 && !k.trigger.empty()) {
     float t = v.since;
     for (const ClipRef& c : k.trigger) { if (t < c.duration) return held(c, t, k.rate); t -= c.duration; }
@@ -71,9 +76,11 @@ void Props::update(float dt, const World& world, const Content& content, const s
     // A piece on its way is somewhere between two steps of the simulation.
     if (v.def->orders.exists() && glm::distance(v.pos, t.pos) < 3) v.pos += (t.pos - v.pos) * damp(45, dt);
     else v.pos = v.def->follows && size_t(t.owner) < fighters.size() ? fighters[size_t(t.owner)] : t.pos;
-    v.age += dt, v.since += dt;            // smooth between the steps of the simulation
+    v.age += dt, v.since += dt, v.turned += dt;            // smooth between the steps of the simulation
     if (std::abs(v.age - t.age) > .05f) v.age = t.age;
     if (std::abs(v.since - t.since) > .05f) v.since = t.since;
+    v.vivid = world.vivid(t);
+    if (const float turned = world.switched(t); std::abs(v.turned - turned) > .05f) v.turned = turned;
   }
   for (ThingView& v : things_) {
     if (!v.there && v.ending < 0) v.why = 4, v.ending = 0;       // online it may turn out that it never was
@@ -174,7 +181,7 @@ glm::mat4 Props::place(const ThingLook& k, glm::vec3 pos, float yaw, float size)
 bool Props::shown(const World& world, const ThingView& v, int viewer) {
   const Fighter& eye = world.fighters()[size_t(viewer)];
   if (world.def(eye.def).blind && v.thing.team != eye.team) return !v.def->walls.empty();     // feels its way along walls and nothing else
-  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.opens(eye, v.thing)) return true;
+  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.litUp(eye.team, v.pos) || world.opens(eye, v.thing)) return true;
   if (v.look->flare != glm::vec3(0)) return true;
   if (v.def->walls.empty()) return false;
   // A wall hides its own middle, so look at the side of it that is turned here.
@@ -276,6 +283,7 @@ void Props::ghost(FrameScene& scene, const Content& content, const World::Spot& 
   const glm::vec3 color = fits ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f);
   const float reach = d.area > 0 ? d.area : d.sight > 0 ? d.sight : d.trigger > 0 ? d.trigger + .3f : 0.f;
   if (reach > 0) scene.decals.push_back({DecalShape::Ring, spot.pos, 0, {reach, .05f}, glm::vec4(color, .7f), 1});
+  if (d.glare.exists()) scene.decals.push_back({DecalShape::Cone, spot.pos, spot.angle, {d.glare.length, d.glare.halfAngle}, glm::vec4(color, .30f), 1});      // what it will see
   if (d.grid <= 0) scene.decals.push_back({DecalShape::Ring, spot.pos, 0, {std::max(.35f, d.half.x > 0 ? d.half.x : d.radius), .05f}, glm::vec4(color, .8f), 1});
   for (const Wall& w : d.walls) {
     const glm::vec2 z = dirOf(spot.angle), x(z.y, -z.x), middle = spot.pos + x * w.center.x + z * w.center.y;

@@ -169,6 +169,11 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   It uses the same factors as `Ops::applyHits`, except those that depend on who is hit. A new field of `Effect`, or a new way to deal more damage, belongs there too:
   `ability_tests.cpp` compares what is told with what arrives.
 - **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 60 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
+  With `dark` the character sees opponents only in its beam, closer than `near` or where one of its team's cameras lights up (`World::canSee`). `charge`, `idle` and `most` of a beam make the
+  ultimate charge by the stacks on all opponents together (`World::charging`). `chased` is a lasting effect for as long as somebody lit is behind the character.
+- **Cameras.** A thing with `glare` can be looked through. An ability with a `trigger` for it is a switch (`Fighter::vivid`): while it is on, every such thing of the fighter lights up what lies
+  in front of it (`World::vivid`, `World::covers`), also one that is set up later. Opponents there are shown to the team and get `rate` stacks a second. Which camera a player looks at is no
+  business of the simulation; `Game::watched` and `Game::through_` have it.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
   (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
 
@@ -234,5 +239,7 @@ Bot fights with one item against none, over all pairs of fighters, gave the bala
 - **Quality** is a table in `Renderer::Impl::level()`: smoothing, shadow map, most pixels in the scene, effort for shadows, air and creases, texture sizes. With `RendererConfig::adaptive` the scene, never the interface, loses resolution while frames take more than 15.5 ms, and `composite.frag` enlarges it.
 - **Kept shadows.** Instances marked `still` are drawn into a shadow map of their own, and only again when the light's view moves on by a stride. Each frame mends the map in use where something moved and draws the moving things over it. Mark nothing `still` that moves.
 - **Occluders** for the fog of war and the lamps are picked per instance (`nearOccluders`), so a pixel looks at a few instead of 64.
+- **The dark** is laid over the finished picture in `composite.frag` (`underLamps`): `Vision::lamps` are the cones of light in which something is seen, each with the walls that can stand in it. A lamp with `beyond` lifts the fog of war too.
+- **The second picture.** `Renderer::draw` takes an inset, a small scene of its own that the interface shows as `kInset`. It has no sun and no shadows, and is redrawn 16 times a second (`Game::inset`). `Game::compose` puts both pictures together, seen from above or through a camera (`Lens`).
 - **Measuring.** `Renderer::report()` has the time of every part of the picture. `BENCH=40 QUALITY=medium map_view assets out 960x540 name,0,6` prints it for a moving camera; `VALIDATE=1` checks the use of Vulkan.
 Only the chosen characters, with their creatures and forms, are loaded (`Content::prepare`). Together they would not fit on many graphics cards.

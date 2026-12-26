@@ -190,7 +190,7 @@ void Stage::build(FrameScene& s, const Content& c, glm::vec2 screen) const {
   e.iblIntensity = .22f, e.skyTint = {.60f, 1.02f, 2.05f};       // the evening sky of the arena, turned to night
   e.exposure = 1.1f, e.fogDensity = .085f, e.fogColor = {.0105f, .0125f, .0165f};
   e.vignette = .42f;
-  s.vision = {{0, 0}, 0};
+  s.vision = {};
   for (const Instance& i : set_) s.instances.push_back(i);
   if (crewShown_ > 0 && !set_.empty()) {         // the slab has room for all of them
     glm::mat4& m = s.instances[s.instances.size() - set_.size()].transform;

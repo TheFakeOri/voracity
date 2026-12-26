@@ -4,7 +4,7 @@
 // to it, like Fighter::slowAmount, are added up from it here.
 namespace vor {
 namespace {
-constexpr float kEps = 1e-4f, kMostSlow = .95f, kPerStack = .25f;   // kPerStack: seconds in the light for a stack of Lit
+constexpr float kEps = 1e-4f, kMostSlow = .95f, kPi = 3.14159265f, kPerSecond = 4, kLitUp = .2f;   // kPerSecond: stacks of Lit in the light of a hand; kLitUp: seconds somebody stays in view after a camera saw them
 
 const std::vector<LastingDef>& common() {        // in the order of enum Shared
   static const std::vector<LastingDef> all = [] {
@@ -127,28 +127,39 @@ void World::Ops::sum(Fighter& f) {
   }
 }
 
-// Whoever stands in somebody's light gets lit: a stack every kPerStack seconds, and none wears off before they step out of it.
+// Whoever stands in somebody's light gets lit: kPerSecond stacks a second, and none wears off before they step out of it. Cameras add theirs,
+// but several of them on the same spot count only once.
 void World::Ops::beams() {
+  for (Fighter& f : w.fighters_) f.turned = std::min(100.f, f.turned + kStep);
   if (w.phase_ != Phase::Fighting) return;
-  uint64_t touched = 0;
-  for (const Fighter& f : w.fighters_) {
-    const BeamDef& b = w.def(f.def).beam;
-    if (b.length <= 0 || f.act == Act::Dead || f.stunned > 0) continue;
-    for (Fighter& o : w.fighters_) {
-      if (o.team == f.team || o.act == Act::Dead) continue;
-      constexpr float kPi = 3.14159265f;
-      const glm::vec2 to = o.pos - f.pos;
-      const float d = glm::length(to), wide = d > .5f ? asinOf(std::min(1.f, w.def(o.def).radius / d)) : kPi;
-      if (d > b.length || std::abs(std::remainder(angleOf(to) - f.facing, 2 * kPi)) > b.halfAngle + wide * .5f || !w.canSee(f, o)) continue;
-      touched |= uint64_t(1) << unsigned(o.id);
-      Memory& m = w.memory_[size_t(o.id)];
-      m.inLight += kStep;
-      const bool more = m.inLight >= kPerStack - kEps;
-      if (more) m.inLight = 0;
-      inflict(o, Lit, more ? 1 : 0, 0, 1, f.id, -1);
+  for (Fighter& o : w.fighters_) {
+    if (o.act == Act::Dead || o.rift > 0 || o.height > Fighter::kHigh) continue;       // no light reaches that high
+    const float radius = w.def(o.def).radius;
+    float hands = 0, eyes = 0;
+    int by = -1;
+    for (const Thing& t : w.things_)
+      if (const ThingDef::Glare& g = w.kind(t).glare; t.team != o.team && w.vivid(t) && w.covers(t, o.pos, radius)) {
+        o.shown = std::max(o.shown, kLitUp);
+        if (g.rate > eyes) eyes = g.rate, by = t.owner;
+      }
+    for (const Fighter& f : w.fighters_)
+      if (f.team != o.team && w.inBeam(f, o.pos, radius) && w.canSee(f, o) && w.reaches(f, o)) hands += kPerSecond, by = f.id;
+    float& light = w.memory_[size_t(o.id)].inLight;
+    if (by < 0) { light = std::max(0.f, light - kPerSecond * kStep); continue; }
+    light += (hands + eyes) * kStep;
+    const int more = int(light + kEps);
+    light = std::max(0.f, light - float(more));
+    inflict(o, Lit, more, 0, 1, by, -1);
+  }
+  for (Fighter& f : w.fighters_) {
+    const ChasedDef& c = w.def(f.def).chased;
+    if (c.index < 0 || f.act == Act::Dead) continue;
+    for (const Fighter& o : w.fighters_) {
+      if (o.team == f.team || o.act == Act::Dead || o.lit <= 0) continue;
+      if (std::abs(std::remainder(angleOf(o.pos - f.pos) - f.facing, 2 * kPi)) < kPi - c.halfAngle) continue;
+      inflict(f, c.index, 1, 0, 1, f.id, -1);
+      break;
     }
   }
-  for (Fighter& o : w.fighters_)
-    if (float& t = w.memory_[size_t(o.id)].inLight; t > 0 && !(touched >> unsigned(o.id) & 1)) t = std::max(0.f, t - kStep);
 }
 }  // namespace vor

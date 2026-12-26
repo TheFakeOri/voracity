@@ -114,11 +114,48 @@ bool World::clearSight(glm::vec2 a, glm::vec2 b) const {
   for (size_t i = 0; i < all.size(); ++i) if (cutsSight(all[i], a, b)) return false;
   return true;
 }
+bool World::inBeam(const Fighter& f, glm::vec2 p, float radius) const {
+  const BeamDef& b = def(f.def).beam;
+  if (b.length <= 0 || f.act == Act::Dead || f.stunned > 0) return false;
+  const glm::vec2 to = p - f.pos;
+  const float d = glm::length(to), wide = d > .5f ? asinOf(std::min(1.f, radius / d)) : kPi;
+  return d <= b.length && std::abs(std::remainder(angleOf(to) - f.facing, 2 * kPi)) <= b.halfAngle + wide * .5f;
+}
+bool World::covers(const Thing& t, glm::vec2 p, float radius) const {
+  const ThingDef::Glare& g = kind(t).glare;
+  if (!g.exists() || t.gone || t.age < kind(t).arm - kEps) return false;
+  const glm::vec2 to = p - t.pos;
+  const float d = glm::length(to), wide = d > .5f ? asinOf(std::min(1.f, radius / d)) : kPi;
+  return d <= g.length && std::abs(std::remainder(angleOf(to) - t.angle, 2 * kPi)) <= g.halfAngle + wide * .5f && clearSight(t.pos, p);
+}
+bool World::vivid(const Thing& t) const {
+  const ThingDef& k = kind(t);
+  return k.glare.exists() && !t.gone && t.age >= k.arm - kEps && fighters_[size_t(t.owner)].vivid;
+}
+float World::switched(const Thing& t) const {
+  const Fighter& f = fighters_[size_t(t.owner)];
+  const float there = t.age - kind(t).arm;
+  return f.vivid ? std::min(f.turned, there) : there > f.turned ? f.turned : 100.f;      // one that was set up in the dark never had its light on
+}
+bool World::litUp(int team, glm::vec2 p) const { return std::any_of(things_.begin(), things_.end(), [&](const Thing& t) { return vivid(t) && t.team == team && covers(t, p); }); }
+float World::charging(const Fighter& f) const {
+  const BeamDef& b = def(f.def).beam;
+  if (b.charge <= 0) return 1;
+  int all = 0;
+  for (const Fighter& o : fighters_) if (o.team != f.team && o.act != Act::Dead) all += o.lit;
+  return std::min(b.most, b.idle + b.charge * float(all));
+}
+
+bool World::reaches(const Fighter& from, const Fighter& to) const {
+  const glm::vec2 d = norm(to.pos - from.pos, {0, 1}), side = glm::vec2(-d.y, d.x) * (def(to.def).radius * .8f);
+  return clearSight(from.pos, to.pos) || clearSight(from.pos, to.pos + side) || clearSight(from.pos, to.pos - side);
+}
 bool World::canSee(const Fighter& viewer, const Fighter& target) const {
   if (def(viewer.def).blind) return false;              // knows the others by their noise, see hears()
   if (target.shown > 0) return true;
   if (viewer.height > Fighter::kHigh || target.height > Fighter::kHigh) return viewer.blinded <= kBlindSight;    // over the walls
   if (viewer.blinded > kBlindSight) return false;       // shapes come back shortly before the last glare is gone
+  if (const BeamDef& b = def(viewer.def).beam; b.dark && glm::distance(viewer.pos, target.pos) > b.near + def(target.def).radius && !inBeam(viewer, target.pos, def(target.def).radius)) return false;
   if (target.cover && target.castSlot < 0 && glm::distance(viewer.pos, target.pos) > kUnderRoof) return false;
   for (const Thing& t : things_)                        // smoke hides whatever is more than a step behind its edge, from both sides
     if (const ThingDef& k = kind(t); k.smoke > 0 && t.age >= k.arm) {
@@ -128,8 +165,7 @@ bool World::canSee(const Fighter& viewer, const Fighter& target) const {
       const float root = std::sqrt(disc), in = std::clamp((-b - root) / dd, 0.f, 1.f), out = std::clamp((-b + root) / dd, 0.f, 1.f);
       if ((out - in) * std::sqrt(dd) > 1.2f) return false;
     }
-  const glm::vec2 d = norm(target.pos - viewer.pos, {0, 1}), side = glm::vec2(-d.y, d.x) * (def(target.def).radius * .8f);
-  return clearSight(viewer.pos, target.pos) || clearSight(viewer.pos, target.pos + side) || clearSight(viewer.pos, target.pos - side);
+  return reaches(viewer, target);
 }
 bool World::blocked(glm::vec2 a, glm::vec2 b, float radius) const { return sweepCircle(ground(), a, b, radius, false).hit; }
 
@@ -253,7 +289,7 @@ void World::Ops::toHome(Fighter& f) {
   fresh.sheathed = w.def(f.self).sheath.exists();
   if (f.brain == Brain::Creature) fresh.act = Act::Dead, fresh.actTime = 1000;
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth), std::copy(std::begin(f.imbued), std::end(f.imbued), fresh.imbued);
-  fresh.gold = f.gold;
+  fresh.gold = f.gold, fresh.vivid = f.vivid;
   for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) fresh.itemTally[i] = d->trick.kind == Trick::Ledger ? f.itemTally[i] : d->trick.kind == Trick::Moths ? d->trick.most : 0.f;
   if (f.brain != Brain::Creature) fresh.health = w.most(fresh);
   if (f.def == f.self) std::copy(std::begin(f.pick), std::end(f.pick), fresh.pick);   // the player's choices outlast the round
@@ -343,7 +379,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
   const CharacterDef& d = w.def(f.def);
   if (!waiting)
     for (int s = 0; s < SlotCount; ++s) {
-      if (s != Slot::Ult || !f.swapped) countDown(f.cooldown[s], 1 + f.quick);   // the ultimate recharges once its weapon is put away
+      if (s != Slot::Ult || !f.swapped) countDown(f.cooldown[s], (1 + f.quick) * (s == Slot::Ult ? w.charging(f) : 1.f));   // the ultimate recharges once its weapon is put away
       countDown(f.rest[s]);
       const float most = float(d.abilities[s].charges);
       if (s < kInputSlots && most > 1 && f.stock[s] < most && f.cooldown[s] <= 0) {

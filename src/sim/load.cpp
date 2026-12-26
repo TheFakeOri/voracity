@@ -295,7 +295,7 @@ Wall readWall(const Node& w) {
 
 ThingDef readThing(const Node& n, const std::string& id) {
   n.object().known({"name", "radius", "health", "arm", "life", "trigger", "own", "anyone", "fuse", "uses", "rearm", "effects", "group", "limit", "walls", "grid", "half", "area",
-                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "wielded", "roll"});
+                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "wielded", "roll", "glare"});
   ThingDef t;
   t.id = t.name = t.group = id;
   n.get("name", t.name);
@@ -327,6 +327,13 @@ ThingDef readThing(const Node& n, const std::string& id) {
   n.get("follows", t.follows);
   n.get("pull", t.pull, 0, 30);
   n.get("wielded", t.wielded);
+  if (n.has("glare")) {
+    const Node g = n.at("glare").object();
+    g.known({"length", "halfAngle", "rate"});
+    t.glare.length = g.at("length").number(.5f, 100);
+    t.glare.halfAngle = g.at("halfAngle").number(1, 180) * kDeg;
+    g.get("rate", t.glare.rate, 0, 60);
+  }
   if (t.pull > 0 && t.area <= 0) n.at("area").fail("must be above zero for something that pulls");
   n.get("pickup", t.pickup);
   if (n.has("effects")) for (size_t i = 0, count = n.at("effects").array(); i < count; ++i) t.effects.push_back(readEffect(n.at("effects").at(i), 60, DamageType::Magical));
@@ -407,7 +414,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -454,10 +461,23 @@ void readCharacter(const Node& n, CharacterDef& c) {
   n.get("girth", c.girth, 0, 3);
   if (n.has("beam")) {
     const Node b = n.at("beam").object();
-    b.known({"length", "halfAngle", "hunts"});
+    b.known({"length", "halfAngle", "hunts", "dark", "near", "charge", "idle", "most"});
     b.get("length", c.beam.length, 0, 100);
     b.get("halfAngle", c.beam.halfAngle, 0, 180, kDeg);
     b.get("hunts", c.beam.hunts, 0, 10);
+    b.get("dark", c.beam.dark);
+    b.get("near", c.beam.near, 0, 100);
+    b.get("charge", c.beam.charge, 0, 10);
+    b.get("idle", c.beam.idle, 0, 10);
+    b.get("most", c.beam.most, 0, 100);
+    if ((c.beam.charge > 0) != (c.beam.most > 0)) b.at(c.beam.charge > 0 ? "charge" : "most").fail("needs both charge and most above zero");
+    if (c.beam.dark && c.beam.length <= 0) b.at("dark").fail("needs a \"length\" above zero");
+  }
+  if (n.has("chased")) {
+    const Node b = n.at("chased").object();
+    b.known({"what", "halfAngle"});
+    c.chased.what = b.at("what").string();
+    c.chased.halfAngle = b.at("halfAngle").number(1, 180) * kDeg;
   }
   if (n.has("creature")) {
     const Node s = n.at("creature").object();

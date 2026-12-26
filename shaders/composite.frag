@@ -56,9 +56,37 @@ vec3 heard(vec3 seen) {
   c += heart / (1.0 + 0.9 * luma(heart));
   return c;
 }
+// What the lamps show. Elsewhere, in the dark, the eye makes out next to nothing and no colours; only what shines by itself gets through.
+vec3 underLamps(vec3 c, vec2 uv) {
+  vec3 p = worldFromDepth(uv, textureLod(uDepth, uv, 0.0).r);
+  float light = 1.0 - smoothstep(F.dark.y * 0.55, F.dark.y * 1.45, distance(p.xz, F.vision.xy)), glow = 0.0;
+  for (int i = 0; i < int(F.dark.z); ++i) {
+    float l = lampLight(i, p.xz);
+    light = max(light, l);
+    glow = max(glow, l * uintBitsToFloat(F.lamps[i].walls.z));
+  }
+  c *= 1.0 + glow * vec3(1.30, 0.95, 0.50);
+  light = max(light, smoothstep(1.6, 6.0, luma(c)));
+  return mix(c, mix(luma(c) * vec3(0.030, 0.038, 0.052), c, light), F.dark.x);
+}
+float grain(vec2 p, float t) { return hash31(vec3(p, t)); }
+// Seen through a trail camera: no colours, lines, noise and dark corners, and warm while its light is on.
+vec3 throughLens(vec3 c, vec2 uv) {
+  float t = F.eyeTime.w, l = pow(luma(c), 0.80) * 1.25, line = uv.y * 270.0;
+  vec3 look = mix(vec3(0.80, 0.95, 0.98), vec3(1.10, 0.90, 0.60), F.lens.y) * l;
+  look = mix(look, c * vec3(1.1, 0.95, 0.75), 0.35 * F.lens.y);
+  vec2 cell = floor(uv * max(vec2(480.0, 270.0), F.window.xy * 0.5));
+  look += (grain(cell, floor(t * 24.0)) - 0.5) * 0.045;
+  look *= 0.90 + 0.10 * cos(line * 2.0 * PI);
+  look *= 1.0 + 0.05 * smoothstep(0.06, 0.0, abs(fract(uv.y - t * 0.11) - 0.5));
+  vec2 q = uv * 2.0 - 1.0;
+  look *= 1.0 - 0.75 * smoothstep(0.55, 1.75, dot(q, q));
+  float snow = grain(cell, floor(t * 31.0) + 0.5) * (0.35 + 0.25 * step(0.6, fract(uv.y * 3.0 + t * 5.0)));
+  return mix(look, vec3(snow), F.lens.z);
+}
 // Enlarges the scene with a Catmull-Rom filter in five looks, which keeps edges crisp; held between the nearest pixels, so bright ones get no halo.
-vec3 enlarged() {
-  vec2 px = F.screen.zw, at = vUv * F.screen.xy, c = floor(at - 0.5) + 0.5, f = at - c, f2 = f * f, f3 = f2 * f;
+vec3 enlarged(vec2 uv) {
+  vec2 px = F.screen.zw, at = uv * F.screen.xy, c = floor(at - 0.5) + 0.5, f = at - c, f2 = f * f, f3 = f2 * f;
   vec2 w0 = f2 - 0.5 * (f3 + f), w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w3 = 0.5 * (f3 - f2), w2 = 1.0 - w0 - w1 - w3, w12 = w1 + w2;
   vec2 p0 = (c - 1.0) * px, p12 = (c + w2 / w12) * px, p3 = (c + 2.0) * px;
   vec4 s = vec4(textureLod(uHdr, vec2(p12.x, p0.y), 0.0).rgb, 1.0) * (w12.x * w0.y) + vec4(textureLod(uHdr, vec2(p0.x, p12.y), 0.0).rgb, 1.0) * (w0.x * w12.y)
@@ -69,7 +97,15 @@ vec3 enlarged() {
   return clamp(s.rgb / s.a, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
 }
 void main() {
-  vec3 c = (F.window.x > F.screen.x ? enlarged() : textureLod(uHdr, vUv, 0.0).rgb) * F.params.y + textureLod(uBloom, vUv, 0.0).rgb * 0.05;
+  vec2 uv = vUv;
+  if (F.lens.x > 0.0) {                                   // a cheap wide lens, whose picture tears when it is disturbed
+    vec2 e = uv * 2.0 - 1.0;
+    uv = e * (0.93 + 0.055 * dot(e, e) * F.lens.x) / mix(0.93, 1.04, F.lens.x) * 0.5 + 0.5;
+    uv.x += F.lens.z * 0.06 * (grain(vec2(floor(uv.y * 40.0), 3.0), floor(F.eyeTime.w * 24.0)) - 0.5);
+    uv = clamp(uv, 0.0, 1.0);
+  }
+  vec3 c = (F.window.x > F.screen.x ? enlarged(uv) : textureLod(uHdr, uv, 0.0).rgb) * F.params.y + textureLod(uBloom, uv, 0.0).rgb * 0.05;
+  if (F.dark.x > 0.0 || F.dark.z > 0.0) c = underLamps(c, uv);
   vec2 q = vUv * 2.0 - 1.0;
   float r2 = dot(q, q) * 0.5;
   c *= 1.0 - F.params.z * smoothstep(0.15, 1.0, r2) * 1.6 * (1.0 - 0.35 * F.params.z);
@@ -85,6 +121,7 @@ void main() {
     c = mix(c, vec3(luma(c)) * vec3(1.15, 0.9, 0.9), 0.25 * hurt);
   }
   if (F.hearing.x > 0.0) c = mix(c, saturate(heard(c)), F.hearing.x);
+  if (F.lens.x > 0.0) c = mix(c, saturate(throughLens(c, vUv)), F.lens.x);
   c = toSrgb(c);
   // Triangular noise of one 8-bit step hides banding in dark gradients.
   vec2 p = gl_FragCoord.xy + fract(F.eyeTime.w) * 61.0;
