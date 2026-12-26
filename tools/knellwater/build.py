@@ -496,7 +496,7 @@ def main():
     arena = dict(name="Knellwater", title="Knellwater", environment="env/knellwater.hdr", half=list(HALF),
                  look=dict(chart=f"{MODELS}/chart.png", cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.55, -.62, .46], sunColor=[13.2, 9.9, 6.7], ambient=.78, skyTint=[.80, .97, 1.24], canopy=.40,
                            fogColor=[.075, .095, .135], fogDensity=.007, mist=.30, shafts=.32, lake=LAKE),
-                 walls=walls, props=props, lights=lights, camps=camps, knell=25, stride=.35, limit=120, spawns=[[-41, 0], [41, 0]])
+                 walls=walls, props=props, lights=lights, camps=camps, stride=.35, limit=120, spawns=[[-41, 0], [41, 0]])
     def rows(v): return "[\n" + ",\n".join("    " + json.dumps(x) for x in v) + "\n  ]"
     text = "{\n" + ",\n".join(f'  "{k}": {rows(v) if k in ("walls", "props", "lights", "camps") else json.dumps(v)}' for k, v in arena.items()) + "\n}\n"
     (ROOT / "assets/arena/knellwater.json").write_text(text)

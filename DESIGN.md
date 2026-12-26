@@ -249,7 +249,7 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 
 - **Walls.** `WallMap` (`sim.h`, `collide.cpp`) sorts the walls of an arena into squares of 4 m once. Every question about walls goes through `nearby()`, which looks only at the squares it crosses and gives the same answers in the same order as looking at all of them. The test `the_map_of_walls_changes_nothing` compares the two. Things that were built are few and still looked at one by one.
 - **Bots.** The grid for `A*` has 128 squares along the longer side at most. A bot that loses sight of its opponent searches around the place where it saw them last.
-- **Finding each other.** `ArenaDef::knell`: `Ops::knell` sets everybody's `Fighter::shown` and tells bots where their target is; the event `Knell` rings the bell. `ArenaDef::stride`: `Ops::strides` makes whoever is alone run faster, after 2.5 s without a blow and with no opponent in view within 15 m. `Hud::trails` points to opponents beyond the edge of the screen; what the fog hides is on neither map nor marks.
+- **Finding each other.** Players get no hint where opponents are: a rule of the game. `ArenaDef::knell` is off in Knellwater for that reason; where a file sets it, `Ops::knell` sets everybody's `Fighter::shown` and tells bots where their target is; the event `Knell` rings the bell. `ArenaDef::stride`: `Ops::strides` makes whoever is alone run faster, after 2.5 s without a blow and with no opponent in view within 15 m. `Hud::chart` shows teammates, never opponents.
 - **Chests.** `Ops::stock` keeps the usual number within reach of whoever looks for them, and adds some far off at the start of a round, more on a larger arena.
 - **Time.** `ArenaDef::limit` replaces the usual 90 s.
 

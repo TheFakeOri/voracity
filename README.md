@@ -69,9 +69,9 @@ A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each roun
 
 ### Finding each other
 
-The map is large. The small map in the lower left corner shows you, your team, the places where creatures live and, for Tack, the chests. An opponent is on it while you see them, and for a few seconds after. A portrait at the edge of the screen points to an opponent in view who is further away than the screen reaches.
+The map is large. The small map in the lower left corner shows you, your team, the places where creatures live and, for Tack, the chests. It never shows where opponents are; you have to find them.
 
-Every 25 seconds of a round the bell in the middle tolls, and for three seconds everybody sees where all the others are. Whoever has not fought for a moment and has no opponent close by runs up to a third faster.
+Whoever has not fought for a moment and has no opponent close by runs up to a third faster.
 
 ### Tollcrabs
 
