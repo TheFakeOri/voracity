@@ -2118,9 +2118,9 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 60 && tricks == 18 && kinds.size() == 18);
-  CHECK(groups[0] == 21 && groups[1] == 18 && groups[2] == 21);
-  CHECK(tiers[0] == 16 && tiers[1] == 18 && tiers[2] == 15 && tiers[3] == 11);
+  CHECK(s.items.size() == 62 && tricks == 20 && kinds.size() == 20);
+  CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 22);
+  CHECK(tiers[0] == 16 && tiers[1] == 18 && tiers[2] == 17 && tiers[3] == 11);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 8);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
@@ -2152,6 +2152,8 @@ TEST(items, bad_files_are_refused) {
   reads(R"("power":{"when":"key","cooldown":3,"effects":[{"kind":"aid"}]})", "bot");
   reads(R"("trick":{"kind":"count","most":3})", "amount");
   reads(R"("trick":{"kind":"mirror","range":3})", "power");
+  reads(R"("trick":{"kind":"expose","apply":[]})", "power");
+  reads(R"("trick":{"kind":"giant","amount":0.01})", "most");
   reads(R"("trick":{"kind":"egg","start":0.5,"amount":4,"time":2,"most":0})", "most");
   reads(R"("trick":{"kind":"scars","most":1})", "most");
   reads(R"("trick":{"kind":"mark"})", "apply");
@@ -2464,6 +2466,49 @@ TEST(items, stacks_scars_and_streaks) {
     b.in[0].aim = {-5, 5}; b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 0); b.in[0].aim = {-3.5f, 0}; NEAR(b.blow(0, Attack), 11.5f, .01); }
   { CharacterDef shot = gun; shot.abilities[Attack].effects[0].count = 7, shot.abilities[Attack].effects[0].fan = 2; Bench b({-3.5f, 0}, shot); const int i = b.give(0, "marksman"); b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 1); b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 2); }      // one of the pellets is enough
   { Bench b; const int i = b.w.shop().find("marksman"); CHECK(!b.w.suits(b.at(0), i)); }
+}
+TEST(items, magic_leaves_them_exposed) {
+  CharacterDef c = brawler();
+  c.health = 1000;
+  const auto stacks = [](const World& w, int who, const char* id) { for (const Status& s : w.fighters()[size_t(who)].lasting) if (w.lasting(s.kind).id == id) return s.stacks; return 0; };
+  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "escalating_exposure");
+    b.blow(0, Attack); CHECK(stacks(b.w, 1, "exposure") == 0);                 // that was no magic
+    NEAR(b.blow(0, Skill), 13.5f, .01); CHECK(stacks(b.w, 1, "exposure") == 1 && stacks(b.w, 0, "exposure") == 0);
+    NEAR(b.blow(0, Skill), 13.5f * 1.01f, .01); CHECK(stacks(b.w, 1, "exposure") == 2); NEAR(b.at(0).itemFor[i], .9f, 1e-4);
+    b.step(10 * 60); CHECK(stacks(b.w, 1, "exposure") == 0); }
+  { CharacterDef a = c; a.abilities[Skill].effects[0].burn = 0, a.abilities[Skill].effects[0].bleed = 1, a.abilities[Skill].effects[0].bleedTime = 60;       // hurts for a long time, and leaves one every 0.9 seconds at most
+    Bench b({-3.5f, 0}, a); b.give(0, "escalating_exposure"); b.tap(0, Skill, 0); while (!stacks(b.w, 1, "exposure")) b.step();
+    b.step(9 * 60); const int n = stacks(b.w, 1, "exposure"); CHECK(n >= 9 && n <= 11); b.step(45 * 60); CHECK(stacks(b.w, 1, "exposure") == 50); }
+  { Bench b({-3.5f, 0}, c); b.give(0, "escalating_exposure");                  // together with the other two that do the same: they add up, nothing multiplies
+    Fighter& t = const_cast<Fighter&>(b.at(1));
+    const auto kind = [&](const char* id) { for (int k = 0; k < 64; ++k) if (b.w.lasting(k).id == id) return k; return -1; };
+    t.lasting = {Status{Lit, 40, 30, 30, 1, 0, -1, .5f}, Status{kind("duality"), 20, 30, 30, 1, 0, -1, .5f}, Status{kind("exposure"), 10, 30, 30, 1, 0, -1, .5f}};
+    NEAR(b.w.resist(t, DamageType::Magical), -(.2f + .2f + .1f), 1e-4); NEAR(b.w.resist(t, DamageType::Physical), 0, 1e-4); }
+  CharacterDef wide = c;
+  wide.abilities[Skill] = once("wave", effect(EffectKind::AreaBurst), 1);
+  wide.abilities[Skill].effects[0].radius = 5;
+  wide.abilities[Skill].effects.push_back(wide.abilities[Skill].effects[0]);   // strikes twice in the same step
+  World w(flat(), {wide}, 7, shelf());
+  w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(0, 1, Brain::Human, {.5f, 0}), w.addFighter(0, 1, Brain::Human, {-1, 1.5f});
+  w.market(Market::Open);
+  Input in[3];
+  in[0].order = buying(w.shop().find("escalating_exposure")), w.step(in, 3), in[0].order = 0;
+  while (w.phase() != Phase::Fighting) w.step(in, 3);
+  in[0].hold[Skill] = true;
+  for (int i = 0; i < 30; ++i) w.step(in, 3);
+  CHECK(stacks(w, 1, "exposure") == 1 && stacks(w, 2, "exposure") == 1);       // everybody it struck, and once
+}
+TEST(items, one_percent_of_a_giant) {
+  CharacterDef c = brawler();
+  c.health = 1000;
+  c.abilities[Attack] = once("gun", effect(EffectKind::Projectile), .2f);
+  c.abilities[Attack].shells = 100, c.abilities[Attack].reload = 1;
+  { Bench b({-3.5f, 0}, c); b.give(0, "giant_killer"); NEAR(b.blow(0, Attack), 11 + 11, .01); NEAR(b.blow(0, Attack), 22, .01);      // of all the health there is, not of what is left
+    b.give(1, "thick_hide"); NEAR(b.blow(0, Attack), 11 + 1.1f * .01f * b.w.most(b.at(1)), .01); b.in[0].aim = {-3.5f, 0}; NEAR(b.blow(0, Skill), 10, .01); }
+  { CharacterDef shot = c; shot.abilities[Attack].effects[0].count = 6, shot.abilities[Attack].effects[0].fan = .1f, shot.abilities[Attack].effects[0].damage = 1; Bench b({-3.5f, 0}, shot); b.give(0, "giant_killer");
+    NEAR(b.blow(0, Attack), 1.1f * (6 + 30), .05); }                          // six pellets count as three bullets
+  { CharacterDef two = c; two.abilities[Attack].effects[0].count = 2, two.abilities[Attack].effects[0].fan = .1f, two.abilities[Attack].effects[0].damage = 1; Bench b({-3.5f, 0}, two); b.give(0, "giant_killer"); NEAR(b.blow(0, Attack), 1.1f * (2 + 20), .05); }
+  { Bench b; const int i = b.w.shop().find("giant_killer"); CHECK(!b.w.suits(b.at(0), i)); b.give(0, "giant_killer"); NEAR(b.blow(0, Attack), 11, .01); }       // a sword has no bullets
 }
 TEST(items, bound_to_one_ability) {
   CharacterDef c = brawler();

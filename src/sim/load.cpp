@@ -693,7 +693,7 @@ Stats readStats(const Node& n, bool gift = false) {
 
 TrickDef readTrick(const Node& n) {
   n.object().known({"kind", "amount", "time", "most", "range", "start", "stats", "other", "apply"});
-  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "egg"};
+  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "expose", "giant", "egg"};
   TrickDef t;
   const std::string kind = n.at("kind").string();
   for (size_t i = 1; i < std::size(names); ++i) if (kind == names[i]) t.kind = Trick(i);
@@ -721,6 +721,8 @@ TrickDef readTrick(const Node& n) {
     case Trick::Double: need({"range"}); break;
     case Trick::Streak: need({"most", "stats"}); break;
     case Trick::Arsenal: need({"time", "amount", "stats"}); break;
+    case Trick::Expose: need({"apply"}); break;
+    case Trick::Giant: need({"amount", "most"}); if (t.amount > 1) n.at("amount").fail("must not be more than 1"); break;
     case Trick::Egg: need({"start", "amount", "time", "most"}); if (t.most < 1) n.at("most").fail("must be at least 1"); break;
     case Trick::None: break;
   }
@@ -735,7 +737,7 @@ PowerDef readPower(const Node& n, Trick trick) {
   const std::string when = n.at("when").string();
   for (const auto& [name, kind] : kinds) if (when == name) p.when = kind;
   if (!p.exists()) n.at("when").fail("must be key, hit, weapon_hit, ability_hit, hurt, low, fatal, cast, dash or round_start");
-  if (p.when == When::Own && trick != Trick::Moths) n.at("when").fail("can only be \"own\" for the trick \"moths\"");
+  if (p.when == When::Own && trick != Trick::Moths && trick != Trick::Expose) n.at("when").fail("can only be \"own\" for the tricks \"moths\" and \"expose\"");
   p.cooldown = n.at("cooldown").number(.5f, 600);
   if (p.when == When::Low || p.when == When::Fatal) p.share = n.at("share").number(.01f, 1);
   n.get("stunned", p.stunned);
@@ -812,7 +814,7 @@ void readShop(const Node& n, ShopDef& s) {
     if (one.has("power")) d.power = readPower(one.at("power"), d.trick.kind);
     const Trick t = d.trick.kind;
     if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
-    if (t == Trick::Moths && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
+    if ((t == Trick::Moths || t == Trick::Expose) && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
     if (t == Trick::Arsenal) one.at("power");         // something has to set it off
     if (one.has("imbue")) {
       const Node gift = one.at("imbue").object();

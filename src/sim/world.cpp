@@ -1216,12 +1216,28 @@ void World::Ops::applyHits() {
     }
     if (!t.wild()) enrage(w.fighters_[size_t(h.attacker)], damage);      // no ultimate from those who can hardly defend themselves
     if (const float back = damage * (w.stats(gains).leech[size_t(e.type)] + gift.leech[size_t(e.type)]); back > 0 && gains.act != Act::Dead && gains.health > 0) gains.health = std::min(w.most(gains), gains.health + std::min(back, before));
+    if (const int i = damage > 0 && e.type == DamageType::Magical ? trick(gains, Trick::Expose) : -1; i >= 0) {      // burning, items and creatures count as well
+      const auto did = [&](int whom) { return std::any_of(exposed.begin(), exposed.end(), [&](const std::pair<int, int>& x) { return x.first == gains.id && (whom < 0 || x.second == whom); }); };
+      if ((gains.itemWait[i] <= 0 || did(-1)) && !did(t.id)) {
+        const ItemDef& d = *w.item(gains, i);
+        if (!did(-1)) { Event& s = emit(EventKind::ItemSprung, gains, h.dir); s.item = gains.items[i] - 1, s.other = t.id, s.fx = d.id, s.amount = d.power.cooldown; }
+        gains.itemWait[i] = gains.itemFor[i] = d.power.cooldown * (1 - std::clamp(w.stats(gains).items, 0.f, .5f));
+        exposed.push_back({gains.id, t.id});
+        for (const Apply& a : d.trick.apply) inflict(t, a, gains.id, -1, e.type);
+      }
+    }
     if (h.slot < 0 || h.bite || damage <= 0) continue;                  // nothing that an item did sets off another one
     const bool weapon = by.owner < 0 && (h.slot == Slot::Attack || h.slot == Slot::AltAttack);
     if (weapon && e.type == DamageType::Physical) for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(by, i); d && d->trick.kind == Trick::Mark) for (const Apply& a : d->trick.apply) inflict(t, a, by.id, h.slot, e.type);
     if (weapon && e.kind == EffectKind::Projectile) if (const int i = trick(by, Trick::Arsenal); i >= 0 && by.itemTime[i] > 0) {
       Effect more;                                // a shot of many pellets shares it out among them
       more.damage = w.item(by, i)->trick.amount / float(std::max(1, e.count)), more.fx = "hex_arsenal", more.type = DamageType::Magical;
+      shared.push_back({by.id, t.id, -1, h.dir, std::move(more)});
+    }
+    if (weapon && e.kind == EffectKind::Projectile && w.def(by.def).loads()) if (const int i = trick(by, Trick::Giant); i >= 0) {
+      Effect more;
+      const TrickDef& giant = w.item(by, i)->trick;
+      more.damage = giant.amount * w.most(t) * std::min(1.f, giant.most / float(std::max(1, e.count))), more.fx = "giant_killer", more.type = e.type;
       shared.push_back({by.id, t.id, -1, h.dir, std::move(more)});
     }
     told.push_back({gains.id, weapon ? When::Blow : When::Spell, t.id, with}), told.push_back({gains.id, When::Hit, t.id, with});

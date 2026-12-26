@@ -309,6 +309,8 @@ enum class Trick : uint8_t { None,
   Double,      // the key doubles the stacks of every harmful effect on the opponent closest to the aim, within `range`. No effect gets more than it can have
   Streak,     // its `stats` count once for each shot in a row that hit an opponent, up to `most` times. For weapons that need ammo
   Arsenal,     // each time its power goes off its `stats` count for `time` seconds, and every shot of the weapon does `amount` more, as magical damage
+  Expose,      // whoever its owner does magical damage to, in whatever way, gets what `apply` says. Its power (When::Own) says how long until the next one; everybody who is struck in the same step gets it
+  Giant,       // every bullet of the weapon that hits does `amount` of the opponent's full health more, but all pellets of one shot together no more than `most` bullets. For weapons that need ammo
   Egg };       // worth `start` of its price, and `amount` gold more for each second of a round. Hatching it, with the key within `time` seconds or by selling it, pays that and
                // gives one of ShopDef::boons for every `most` gold it has gained. It is used up by that. Nothing for a draft, where there is no gold
 struct TrickDef { Trick kind = Trick::None; float amount = 0, time = 0, most = 0, range = 0, start = 0; Stats stats, other; std::vector<Apply> apply; };

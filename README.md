@@ -397,7 +397,7 @@ Thirty-five regular items:
 | IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +50% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
 
-Seventeen items with a rule of their own, marked with a small golden claw in the shop:
+Nineteen items with a rule of their own, marked with a small golden claw in the shop:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
@@ -412,12 +412,19 @@ Seventeen items with a rule of their own, marked with a small golden claw in the
 | II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
 | III | Weapon | Late Shadow | Passive | +5% physical damage. A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage. |
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
+| III | Weapon | Giant Killer | Passive | +10% physical damage. Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most. |
 | III | Body | Way Lantern | Active, 22 s | +25 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 60% of the health you lost since. |
+| III | Abilities | Escalating Exposure | Passive | +35% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, up to 50. For each one they take 1% more magical damage. All stacks go once no new one came for 10 seconds. |
 | III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds. |
 | IV | Weapon | Edge of Ruin | Passive | +15% damage, 8% of damage dealt back as health. The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed. |
 | IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. |
 | IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +20% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. |
 | IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
+
+Two that depend on numbers:
+
+- Escalating Exposure counts all magical damage you deal: abilities, burning, items and creatures. Everybody struck at the same moment gets a stack. It adds up with Duality and Hask's light: 10 stacks of each are 25% more magical damage.
+- Giant Killer's extra damage has the type of the bullet and grows with your damage bonuses. It is only offered to fighters whose weapon needs ammo.
 
 The Nest Egg:
 
@@ -518,7 +525,7 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
 - `lasting` at the top of the file defines new lasting effects, as in a character.
 - `boons` at the top of the file are the lasting bonuses that come out of an egg, each with its `stats` and, if you like, its `odds`.
 - `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects` and `abilities` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
-- `trick` picks one of the eighteen rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
+- `trick` picks one of the twenty rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
 - The picture is `assets/ui/items/ID.png`. `tools/make_item_icons.py` draws it from a shape in `tools/item_shapes`; without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
 ## Change the arena

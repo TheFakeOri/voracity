@@ -349,6 +349,7 @@
     "item.still_hour": [{"play": "clock", "volume": 2}],
     "fire.hollow_hour_nova": [{"play": "bell_low", "volume": 2, "pitch": 1.35}],
     "hit.hollow_hour_nova": [{"play": "charge_hit", "volume": -4}],
+    "item.escalating_exposure": [{"play": "charge", "volume": -19, "pitch": 1.9}],
     "item.nest_egg": [{"play": "branches", "volume": -9, "pitch": 1.4}],
     "hatched": [{"play": "bones", "volume": -6, "pitch": 1.5}, {"play": "relief", "at": 0.05, "volume": -4}, {"play": "clink", "at": 0.12, "pitch": 1.4}],
     "item.crooked_coin": [{"play": "clink", "pitch": 1.45}, {"play": "clink", "at": 0.1, "volume": -3, "pitch": 1.6}],
@@ -364,6 +365,7 @@
     "item.warding_seal": [{"play": "chain_drop", "volume": -8, "pitch": 1.35}],
     "item.winter_seal": [{"play": "winter_breaks", "volume": -8, "pitch": 1.2}],
     "item.magical_arsenal": [{"play": "gun_ready", "volume": -6, "pitch": 1.15}, {"play": "charge", "volume": -13, "pitch": 1.7}],
+    "hit.giant_killer": [{"play": "hit_bullet", "volume": -12, "pitch": 0.75}],
     "hit.hex_arsenal": [{"play": "hit_bullet", "volume": -13, "pitch": 1.35}],
     "item.car_battery": [{"play": "awp_bolt", "volume": -8, "pitch": 1.2}, {"play": "charge", "volume": -10, "pitch": 1.4}],
 

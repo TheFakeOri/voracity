@@ -9,6 +9,7 @@
   "lasting": {
     "brand": {"name": "Branded", "icon": "ui/items/black_sun.png", "time": 5, "weak": {"magical": 0.18}},
     "duality": {"name": "Duality", "icon": "ui/items/duality.png", "stacks": 50, "time": 8, "weak": {"magical": 0.01}},
+    "exposure": {"name": "Exposed", "icon": "ui/items/escalating_exposure.png", "stacks": 50, "time": 10, "weak": {"magical": 0.01}},
     "momentum": {"name": "Momentum", "icon": "ui/items/hair_trigger.png", "good": true, "time": 2.5, "boost": 0.2}
   },
   // What comes out of a Nest Egg, for the rest of the match. A quarter more with every round, up to twice as much. "odds" compare them with each other.
@@ -105,6 +106,8 @@
      "stats": {"damage": {"physical": 0.05}}, "trick": {"kind": "late", "time": 0.7, "amount": 0.35}},
     {"id": "duality", "name": "Duality", "tier": 3, "group": "weapon", "about": "Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds.",
      "stats": {"damage": {"physical": 0.1, "magical": 0.1}}, "trick": {"kind": "mark", "apply": [{"what": "duality"}]}},
+    {"id": "giant_killer", "name": "Giant Killer", "tier": 3, "group": "weapon", "about": "Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most.",
+     "stats": {"damage": {"physical": 0.1}}, "trick": {"kind": "giant", "amount": 0.01, "most": 3}},
     {"id": "marksman", "name": "Marksman", "tier": 2, "group": "weapon", "about": "Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again.",
      "stats": {"damage": {"physical": 0.15}, "rate": -0.35}, "trick": {"kind": "streak", "most": 1000, "stats": {"damage": {"physical": 0.1}}}},
     {"id": "edge_of_ruin", "name": "Edge of Ruin", "tier": 4, "group": "weapon", "about": "The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed.",
@@ -133,6 +136,8 @@
     {"id": "moth_jar", "name": "Moth Jar", "tier": 2, "group": "abilities", "about": "Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds.",
      "trick": {"kind": "moths", "most": 3, "time": 5, "range": 6},
      "power": {"when": "own", "cooldown": 0.5, "effects": [{"kind": "projectile", "damage": 6, "speed": 11, "range": 8, "radius": 0.25, "fx": "bone_moth"}]}},
+    {"id": "escalating_exposure", "name": "Escalating Exposure", "tier": 3, "group": "abilities", "about": "Magical damage you deal leaves a stack on whoever takes it, up to 50. For each one they take 1% more magical damage. All stacks go once no new one came for 10 seconds.",
+     "stats": {"damage": {"magical": 0.35}, "cooldown": 0.15}, "power": {"when": "own", "cooldown": 0.9}, "trick": {"kind": "expose", "apply": [{"what": "exposure"}]}},
     {"id": "seeing_double", "name": "Seeing Double", "tier": 2, "group": "abilities", "from": "long_candle", "about": "Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have.",
      "stats": {"effects": 0.15}, "trick": {"kind": "double", "range": 9},
      "power": {"when": "key", "cooldown": 120, "bot": {"when": "near", "range": 9}, "effects": [{"kind": "aid", "fx": "hex_double"}]}},

@@ -11,6 +11,7 @@ struct World::Ops {
   std::vector<Projectile> rolls{};               // what was knocked away in this step
   struct Shot { int owner, id; enum Ends { Missed, Struck, Hit } end; };      // for Trick::Streak. Struck: something that isn't an opponent, which neither counts nor ends it
   std::vector<Shot> shots{};
+  std::vector<std::pair<int, int>> exposed{};    // for Trick::Expose: who has left a stack on whom in this step
   bool solid = false;                            // a wall has been finished in this step
 
   float random();                       // 0..1

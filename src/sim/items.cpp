@@ -143,7 +143,7 @@ int World::twice(const Fighter& f, int slot) const {
 bool World::suits(const Fighter& f, int item) const {
   const ItemDef& d = shop().items[size_t(item)];
   if (d.trick.kind == Trick::Egg && market_ == Market::Draft) return false;
-  return ((d.stats.ammo <= 0 && d.trick.kind != Trick::Streak) || def(f.self).loads()) && (!d.imbue || bestFor(f, item) > 0) && (d.stats.monsters <= 0 || prey(f));
+  return ((d.stats.ammo <= 0 && d.trick.kind != Trick::Streak && d.trick.kind != Trick::Giant) || def(f.self).loads()) && (!d.imbue || bestFor(f, item) > 0) && (d.stats.monsters <= 0 || prey(f));
 }
 bool World::prey(const Fighter& f) const {
   if (camps() && market_ == Market::Rounds) return true;

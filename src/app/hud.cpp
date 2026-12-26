@@ -138,7 +138,7 @@ void Hud::update(float dt, const World& world, int player) {
   missed_ = missed;
   for (int i = 0; i < kItems; ++i) {
     itemReady_[i] = std::max(0.f, itemReady_[i] - dt * 3), itemSprung_[i] = std::max(0.f, itemSprung_[i] - dt * 1.8f);
-    if (f.items[i] && itemWaited_[i] > 0 && f.itemWait[i] <= 0) itemReady_[i] = 1;
+    if (f.items[i] && itemWaited_[i] > 0 && f.itemWait[i] <= 0 && world.item(f, i)->power.cooldown > 1) itemReady_[i] = 1;
     itemWaited_[i] = f.itemWait[i];
   }
 }
@@ -537,7 +537,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     const ItemDef* d = world.item(f, i);
     if (!d) { ui.rect(b, with(kInk, .45f), 4), ui.frame(b, with(kBone, .08f), 1, 4); continue; }
     const float left = f.itemWait[i], tally = f.itemTally[i];
-    const bool cooling = left > 0 && d->trick.kind != Trick::Moths && d->trick.kind != Trick::Arsenal, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Arsenal || d->trick.kind == Trick::Thread || d->trick.kind == Trick::Egg);
+    const bool cooling = left > 0 && d->trick.kind != Trick::Moths && d->trick.kind != Trick::Arsenal && d->trick.kind != Trick::Expose, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Arsenal || d->trick.kind == Trick::Thread || d->trick.kind == Trick::Egg);
     const bool rooted = d->trick.kind == Trick::Root && tally >= d->trick.time;
     drawItem(ui, content, f.items[i] - 1, b, f.act == Act::Dead ? .3f : cooling ? .45f : 1.f, on || rooted);
     if (cooling) {
