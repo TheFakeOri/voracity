@@ -98,7 +98,7 @@ bool Renderer::Impl::createLayouts() {
     return vkCreateDescriptorSetLayout(gpu.device, &ci, nullptr, &out) == VK_SUCCESS;
   };
   constexpr auto U = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, S = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, T = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
+  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
   const VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
   const auto pipeLayout = [&](VkDescriptorSetLayout second, VkPipelineLayout& out) {
     const VkDescriptorSetLayout sets[] = {frameLayout, second};

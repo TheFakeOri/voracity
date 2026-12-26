@@ -87,14 +87,14 @@
       "about": "He kept the forest's gates for thirty winters. Something in there kept him in return.",
       "weight": 3, "reach": 3, "speed": 3, "trick": 4,
       "moves": {
-        "night_pistol": "A steady pistol. His searchlight lights up whoever stands in it, more and more.",
+        "night_pistol": "A steady pistol. His searchlight lights up whoever stands in it, more and more. The rest of the arena stays dark.",
         "claw_swipe": "One heavy swipe with a hand that isn't quite his.",
         "night_dodge": "A short step aside.",
-        "trail_camera": "Lights up opponents who come near it and shows them to you.",
-        "vivid_mode": "Sets off all his cameras at once.",
-        "turn_hush": "Becomes the Hush for twelve seconds, a blind wolf that hunts by ear and hurts lit opponents more."
+        "trail_camera": "Sets up a camera, up to three, and shows its picture. The wheel turns to the next one, T fills the screen.",
+        "vivid_mode": "A switch. While it is on, all his cameras light up everything in front of them, wherever he is.",
+        "turn_hush": "Becomes the Hush for twelve seconds, a blind wolf that hunts by ear and hurts lit opponents more. Charges faster the more light is on his opponents."
       },
-      "note": "The Hush sees no opponents, only the lights of what it hears. Whoever stands still can't be found. Every stack of light lets in more magic damage, and sixty stun."
+      "note": "With somebody lit behind him he runs faster. The Hush sees no opponents, only the lights of what it hears; whoever stands still can't be found. Every stack of light lets in more magic damage, and sixty stun."
     },
     "orsin": {
       "face": [0.046, 1.745, 0.41],

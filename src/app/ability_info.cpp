@@ -170,6 +170,10 @@ struct Teller {
     effects(k.effects, 1, false);
     if (!now && !k.roll.empty()) before = was + "Knocked away by Cleave or Iron Charge: ", effects(k.roll, 1, false);
     before = was;
+    if (k.glare.exists()) {
+      if (now) note("Stays on until you use it again. Each camera shows what is in front of it, and every enemy there gets " + plain(k.glare.rate) + (k.glare.rate == 1 ? " stack" : " stacks") + " of light a second");
+      else note("You see its picture");
+    }
     if (now) return;
     damage(DamageType::Magical, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.wielded ? "to every enemy close to where it lands, for up to " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
     if (k.pull > 0) note("Drags enemies within " + metres(k.area) + " towards it and swallows their shots");
@@ -280,7 +284,10 @@ struct Teller {
     if (d.beam.hunts > 0 && std::any_of(out.lines.begin(), out.lines.end(), [](const AbilityInfo::Line& l) { return l.gives == AbilityInfo::Gives::Damage; }))
       note(percent(d.beam.hunts) + " more damage for every stack of light on them, up to " + percent(d.beam.hunts * float(kLitTold)));
     const float wait = here ? std::max(w->cooldown(*f, slot, pick), w->rest(*f, slot, pick)) : std::max(a.cooldown, a.rest);
-    if (!a.free() && wait > 0) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
+    if (slot == Ult && d.beam.charge > 0 && d.beam.idle > 0) {
+      out.facts.push_back("Charges in " + seconds(wait / d.beam.idle));
+      note("Charges faster with every stack of light on an enemy, in " + seconds(wait / d.beam.most) + " at best");
+    } else if (!a.free() && wait > 0) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
     float reach = 0;
     for (const Effect& e : list) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, e.range);
     if (reach > 0) out.facts.push_back("Range " + metres(reach));

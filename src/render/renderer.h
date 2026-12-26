@@ -50,6 +50,7 @@ struct Decal {                                 // projected on the ground plane 
 };
 struct Trail { std::vector<glm::vec4> points; glm::vec4 color{1}; };  // xyz + half width, additive ribbon (slashes, dash streaks)
 // Shapes that UiRect::icon can draw without a picture.
+inline constexpr int kInset = 63;             // for UiRect::icon: the picture of the inset, see Renderer::draw
 enum class Sign : int { Slash, Bolt, Chevrons, Skull, Fang, Left, Right, Check, MouseLeft, MouseRight, MouseWheel, Die, Cross, Drop, FangRight, FangLeft, Disc, Count };
 struct UiRect { glm::vec2 pos, size; glm::vec4 color; float radius = 0; float radial = -1; int icon = -1; glm::vec4 part{0,0,1,1};  // icon: a Sign, or from loadPicture, of which `part` (left, top, right, bottom) is shown. Pixels, top-left origin; radial>=0 = clockwise cooldown wedge 0..1
   glm::vec4 color2{0}; glm::vec2 fade{0};      // fade: the way from color to color2 across the rectangle, (1,0) = to the right, (0,1) = down; 0 = color everywhere
@@ -71,7 +72,11 @@ struct Environment {
 };
 // An upright pillar or box that throws shadows from point lights and, if it blocks sight, hides ground in the fog of war.
 struct Occluder { glm::vec2 center{0}, half{.5f}; float angle = 0, height = 2; bool circle = true, sight = false; };
-struct Vision { glm::vec2 eye{0}; float strength = 0; };  // fog of war seen from `eye`; strength 0 = off
+// Light that falls on the ground in one direction. It matters in the dark, and with `beyond` it lifts the fog of war.
+struct Lamp { glm::vec2 pos{0}; float angle = 0, length = 5, halfAngle = .5f, strength = 1, glow = 0; bool beyond = false; };   // glow: how much warmer and brighter it makes what it falls on
+struct Vision { glm::vec2 eye{0}; float strength = 0;     // fog of war seen from `eye`; strength 0 = off
+  float dark = 0, near = 0; std::vector<Lamp> lamps; };   // dark: 1 = nothing is seen but what is this near to the eye or in the light of the first 8 lamps
+struct Lens { float strength = 0, light = 0, disturbed = 0; };   // the look of a picture from a camera; light: its own is on
 // Seeing by ear: the picture goes dark except for faint outlines of what stands around, and a rough smudge where each sound was made.
 struct Sound { glm::vec3 pos{0}; float size = 1; glm::vec3 color{1}; float seed = 0; };
 struct Hearing { float strength = 0, pulse = 1e3f; std::vector<Sound> sounds; };   // pulse: seconds since an echo went out from the vision's eye
@@ -83,7 +88,7 @@ struct FrameScene {
   std::vector<UiLayer> layers;                     // see layer()
   void layer() { layers.push_back({rects.size(), texts.size()}); }   // texts cover rectangles; whatever comes after this call covers both
   std::vector<Occluder> occluders; Vision vision;  // the 64 occluders nearest to the camera's target count
-  Hearing hearing;                                 // the first 24 sounds count
+  Lens lens; Hearing hearing;                                 // the first 24 sounds count
 };
 // Medium looks nearly the same as High at a fraction of the cost; Low gives up some smoothness and depth for slow graphics cards.
 enum class Quality { Low, Medium, High };
@@ -108,7 +113,8 @@ public:
   int node(ModelId, const std::string& name) const;       // -1 when the model has no node of that name
   bool nodeTransform(const Instance&, int node, glm::mat4& world) const; // where a node of a posed instance is; ignores Instance::parent
   void resize(int w, int h);                              // framebuffer pixels; 0x0 = minimised, draw() then does nothing
-  bool draw(const FrameScene&, std::string& error);
+  // The inset is a second, small picture that the interface can show as kInset. It is kept until the next one, so it needs no redrawing every frame.
+  bool draw(const FrameScene&, std::string& error, const FrameScene* inset = nullptr);
   bool screenshot(const std::string& pngPath);            // last drawn frame
   static glm::vec2 textSize(const std::string&, float size, int face = 0, float tracking = 0);
   void setQuality(Quality);                               // between frames; textures loaded from then on follow it, those that are there stay

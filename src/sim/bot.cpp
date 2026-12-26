@@ -35,7 +35,7 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
       if (k.smoke > 0) return {Purpose::Hide, e.range, 0, thing};
       if (!k.walls.empty()) return {Purpose::Wall, e.range, 0, thing};
       if (!k.loot.empty()) return {Purpose::Chest, e.range, 0, thing};
-      if (k.sight > 0) return {Purpose::Watch, e.range, 0, thing};
+      if (k.sight > 0 || k.glare.exists()) return {Purpose::Watch, e.range, 0, thing};
       if (k.quick > 0 && k.damage <= 0) return {Purpose::Hurry, e.range, 0, thing};
       if (k.effects.empty() && k.damage <= 0 && k.slow <= 0 && k.haste <= 0 && k.boost <= 0 && !k.hides && !k.own) continue;   // only there to be looked at
       if (k.follows) return {Purpose::Ring, k.area, 0, thing};
@@ -256,7 +256,7 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
           if (w.phaseTime_ > 1.f || m.visible) worth = w.creatures(self.id, false) >= me.pack && a.needed.empty() && s != Slot::Ult ? .3f : 1.f; break;
         case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 40 ? .3f : foe.lit > 5 ? 1.f : .7f; break;    // close to the stun, the light is worth more
         case Purpose::Flash:
-          for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0) worth = 1;
+          for (const Thing& t : w.things_) if (t.owner == self.id && t.def == self.def && t.kind == p.thing && (k->glare.exists() ? !self.vivid : glm::distance(t.pos, foe.pos) < k->effects.front().radius && foe.shown > 0)) worth = 1;
           break;
         case Purpose::Piece: {
           int mine = 0;
@@ -638,7 +638,10 @@ Input World::Ops::think(const Fighter& self) {
   } else if (m.attack && inReach(attack)) {
     in.hold[Slot::Attack] = true;
   }
-  if (!m.visible && glm::length(in.move) > .1f) in.aim = self.pos + in.move * 3.f;   // nobody to look at: watch the way
+  if (!m.visible && glm::length(in.move) > .1f) {   // nobody to look at: watch the way, and sweep the light about in the dark
+    const float sweep = me.beam.dark ? .9f * sinOf(std::remainder(w.phaseTime_ * 2.6f, 6.2831853f)) : 0.f;
+    in.aim = self.pos + turned(in.move, sweep) * 3.f;
+  }
   return in;
 }
 
