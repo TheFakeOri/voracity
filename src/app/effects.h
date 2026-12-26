@@ -11,7 +11,7 @@ struct FxStyle {
   glm::vec3 tint{1};             // the body of a swing behind its bright edge: what tells one fighter's steel from another's
   float weight = 1;              // 0.7 light and quick .. 1.6 heavy
   int gun = 0;                   // 1 rifle, 2 sniper, 3 shotgun: tracers and muzzle flashes instead of magic
-  enum Stuff { Light, Steel, Blood, Dust, Rubble } stuff = Light;   // what flies about; Rubble is dust that leaves a crater
+  enum Stuff { Light, Steel, Blood, Dust, Rubble, Tone } stuff = Light;   // what flies about; Rubble is dust that leaves a crater, Tone is sound: waves in the air
   bool glowing = true;           // the crater
   float lift = 0;                // upward acceleration of its sparks: positive burns, negative falls
 };
@@ -90,6 +90,13 @@ public:
   void ricochet(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
   void unwind(glm::vec2 pos, const FxStyle&, bool out);                                 // a creature of thread comes out of it, or falls back into it
   void dart(glm::vec2 from, glm::vec2 dir, float far, const FxStyle&);                  // the way a pinwasp strikes
+  // Music, in song_effects.cpp
+  void blast(glm::vec3 at, glm::vec2 dir, const FxStyle&);                              // out of the pipes
+  void tide(glm::vec2 pos, float radius, const FxStyle&, float strength);               // a ring of dark water that rolls out; strength 0..1
+  void clatter(glm::vec2 pos, float radius, const FxStyle&);                            // bones come down and break
+  void toll(glm::vec2 pos, float radius, const FxStyle&);                               // a wave that starts where a note hits
+  void chord(glm::vec2 pos, float radius, const FxStyle&);                              // everything an organ has
+  void pipes(glm::vec2 pos, float radius, const FxStyle&);                              // one rises out of the floor
   void emit(FrameScene&) const;
 private:
   struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true, plain = false; };   // life 0 = only for this frame
@@ -98,6 +105,7 @@ private:
   struct Spark { glm::vec3 pos, vel, color; float size0, size1, life, lift, drag, stretch, age = 0; };
   struct Glow { glm::vec3 pos, color; float radius, life, age = 0; };
   struct Mark { DecalShape shape; glm::vec2 pos; float angle; glm::vec2 from, to; glm::vec4 color; float life, age = 0; };
+  void crescent(glm::vec3 middle, glm::vec2 dir, float half, float bend, glm::vec3 color, float width);      // the front of a wave, only for this frame
   float near_ = 1, detail_ = 1, spared_ = 0;
   struct Slash { int fighter; glm::vec2 pos; float angle, range, half, side; FxStyle style; float life, age = 0; };
   struct Ribbon { int key; std::vector<glm::vec3> points; std::vector<float> ages; glm::vec3 color; float width, keep; bool alive = true, fed = true; };

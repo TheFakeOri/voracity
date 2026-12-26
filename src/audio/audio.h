@@ -28,6 +28,8 @@ public:
   bool cue(std::string_view kind, std::string_view what, const Play&);
   bool has(std::string_view kind, std::string_view what) const;
   void hold(uint64_t key, std::string_view kind, std::string_view what, const Play&);   // loops: call every frame while it should be heard
+  // The same for music, which has to be at one certain place of the loop: `at` seconds after its beginning. It goes there again whenever the two come apart.
+  void follow(uint64_t key, std::string_view kind, std::string_view what, const Play&, double at);
   void hush(int owner, float fade = .06f);                     // ends what `owner` started, and what was still to come
   void ear(glm::vec2 pos, glm::vec2 right = {1, 0});           // where the listener stands, and which way its right ear points
   void update(float dt);                                       // once per frame, after the calls above

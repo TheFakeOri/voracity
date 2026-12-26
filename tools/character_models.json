@@ -145,5 +145,14 @@
       "needle_dead": {"texture": 512},
       "core": {"texture": 512}
     }
+  },
+  "pell": {
+    "from": "pell/models",
+    "defaults": {"texture": 1024, "quality": 88},
+    "files": {
+      "pell": {"texture": 2048},
+      "great_organ": {},
+      "loose_bone": {"texture": 256}
+    }
   }
 }

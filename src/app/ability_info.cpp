@@ -250,6 +250,37 @@ struct Teller {
       } else if (!d->twice) note(d->name + (d->gift.size > 0 && d->gift.damage[0] <= 0 && d->gift.damage[1] <= 0 ? " makes it larger" : " makes it stronger"));
     }
   }
+  float inARow() const { return f && f->def == def ? 1 + defs[size_t(def)].music.boost(f->run) : 1.f; }
+  // What a press does that is not right on the beat.
+  void beside(const AbilityDef& a, float strength, bool weapon) {
+    Teller near(defs, kinds, def, w, f), off(defs, kinds, def, w, f);
+    near.extent = off.extent = extent;
+    near.effects(a.near.empty() ? a.effects : a.near, strength, weapon), off.effects(a.effects, strength, weapon);
+    if (!off.out.lines.empty()) note("Close to the beat: " + brief(near.out) + " damage. Off the beat: " + brief(off.out));
+    for (const Effect& e : a.near) if (e.kind == EffectKind::Dash && e.invulnerable) note("Close to the beat is enough for nothing to hit you on the way");
+  }
+  void song(const SongDef& s, const MusicDef& music) {
+    constexpr const char* kKey[] = {"First key: ", "Second key: ", "Third key: "};
+    const auto same = [&](int a, int b) { return std::equal(s.keys[a].begin(), s.keys[a].end(), s.keys[b].begin(), s.keys[b].end(), [](const Effect& x, const Effect& y) { return alike(x, y) && x.fx == y.fx; }); };
+    for (int k = 0; k < 3; ++k) {
+      if (k > 0 && same(k, k - 1)) continue;
+      const bool all = k == 0 && same(0, 1) && same(1, 2);
+      before = all ? "Each note: " : k < 2 && same(k, k + 1) ? k == 0 ? "First and second key: " : "Second and third key: " : kKey[k];
+      effects(s.keys[k], inARow(), false);
+      if (all) break;
+    }
+    if (!s.sustain.empty()) before = "While you hold a long note, every half beat: ", effects(s.sustain, inARow(), false);
+    if (!s.finale.empty()) before = "The last note, after a perfect song: ", effects(s.finale, inARow(), false);
+    before.clear();
+    note("A note that is only close to the beat does " + percent(World::kNearly) + " as much. A wrong one does nothing and jams the key for a moment");
+    if (s.encore > 0) note("Without a mistake the wait gets " + percent(s.encore) + " shorter");
+    std::string row;
+    for (const MusicDef::Stage& each : music.stages) row += (row.empty() ? "" : ", ") + std::to_string(each.run) + ": +" + percent(each.boost);
+    if (!row.empty()) note("Damage for notes and blows in a row, from " + row);
+    int notes = 0;
+    for (const SongDef::Verse& v : s.verses) notes = std::max(notes, int(v.notes.size()));
+    out.facts.push_back(std::to_string(s.verses.front().length / std::max(1, music.beat)) + " beats, up to " + std::to_string(notes) + " notes");
+  }
   AbilityInfo done() {
     for (AbilityInfo::Line& l : out.lines) if (!l.how.empty()) l.how[0] = char(std::toupper(static_cast<unsigned char>(l.how[0])));
     return std::move(out);
@@ -266,8 +297,12 @@ struct Teller {
       note(std::string(kNames[std::min(int(f->bag[slot][pick]), kRarities)]) + ": " + percent(w->strength(*f, slot, pick) - 1) + " more damage than a common one");
     }
     for (const int n : a.needed) if (n <= OfThing) note("Uses up a " + d.things[size_t(OfThing - n)].name + " within " + metres(kAtHand) + " of you");
-    const std::vector<Effect>& list = a.list(raging, false, a.charge.exists());
-    effects(list, strength, weapon);
+    const std::vector<Effect>& list = a.list(raging, false, a.charge.exists(), a.keepsTime() ? Sharp : Unheard);
+    if (a.keepsTime()) before = "Right on the beat: ";
+    effects(list, strength * inARow(), weapon);
+    before.clear();
+    if (a.keepsTime()) beside(a, strength * inARow(), weapon);
+    if (a.song.exists()) song(a.song, d.music);
     if (a.charge.exists()) {
       for (AbilityInfo::Line& l : out.lines) l.how += ", at full charge";
       Teller sooner(defs, kinds, def, w, f);       // let go at once, and just before it is full

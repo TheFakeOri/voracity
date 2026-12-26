@@ -64,6 +64,15 @@ void main() {
     float shade = exp(-max(sd, 0.0) * 16.0) * 0.22 * d.color.a * height;     // a dark edge keeps the line readable on bright stone
     oColor = vec4(d.color.rgb * body, max(body * 0.9, shade));
     return;
+  } else if (shape == SHAPE_ARC) {                                 // a note on its way to the fighter who plays it
+    float part = abs(atan(l.x, l.y)) / max(fill * PI, 1e-3);
+    float half_ = max(d.size.y, 0.02) * 0.5 * sqrt(saturate(1.0 - part * part * part));
+    float off = abs(r - d.size.x), ends = saturate((1.0 - part) * fill * PI * r / aa);
+    float body = saturate(0.5 - (off - half_) / aa) * ends, core = exp(-off * off / max(half_ * half_ * 0.18, 1e-6));
+    float shade = exp(-max(off - half_, 0.0) * 14.0) * 0.34 * ends;                      // the same dark edge
+    float a = d.color.a * height;
+    oColor = vec4((d.color.rgb * (0.60 + 0.40 * core) + vec3(0.08) * core) * body * a, max(body * 0.94, shade) * a);
+    return;
   } else if (shape == SHAPE_BEAM) {                                // a hand light: soft at the sides and brighter down the middle
     float off = abs(atan(l.x, l.y)) / max(d.size.y, 0.01), out01 = r / max(d.size.x, 1e-3);
     float a = (1.0 - smoothstep(0.35, 1.0, off)) * (0.55 + 0.45 * exp(-off * off * 7.0)) * smoothstep(0.02, 0.22, out01) * (1.0 - smoothstep(0.55, 1.0, out01));

@@ -5,7 +5,7 @@
 #include "mathx.h"
 namespace vor {
 namespace {
-constexpr float kFadeIn = .07f, kFadeOut = .2f, kLoosen = .12f, kFollow = .55f, kTurnRate = 15.f, kMaxCycles = 3.6f, kMaxTwist = 1.75f, kAim = kPi / 2;
+constexpr float kSettles = .16f, kFadeIn = .07f, kFadeOut = .2f, kLoosen = .12f, kFollow = .55f, kTurnRate = 15.f, kMaxCycles = 3.6f, kMaxTwist = 1.75f, kAim = kPi / 2;
 }
 
 void Actor::reset(const Kit* kit, float facing) { *this = {}; kit_ = kit; facing_ = lock_ = facing; }
@@ -119,7 +119,13 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
   if (moving_ <= 0) phase_ = 0;
   phase_ += std::min(speed / stride, kMaxCycles) * dt * (backwards ? -1.f : 1.f);
   phase_ -= std::floor(phase_);
-  idle_ += dt;
+  idle_ = in.clock >= 0 ? in.clock : idle_ + dt;
+  if (in.under && !in.under->clips.empty() && under_.move != in.under) under_ = {in.under, in.under->clips.front(), 0, 1, under_.weight * .5f};
+  if (under_.move) {
+    under_.time = std::fmod(in.clock >= 0 ? in.clock : under_.time + dt, std::max(under_.move->length, .01f));
+    under_.weight = approach(under_.weight, in.under ? 1.f : 0.f, dt / (in.under ? kSettles : kFadeOut));
+    if (under_.weight <= 0) under_ = {};
+  }
 
   // The move on top, and what is due in it.
   fade(top_, dt);
@@ -166,6 +172,7 @@ void Actor::pose(Instance& in) const {
   if (fadeStance_ < 1) ground(kit_->stances[size_t(oldStance_)], 1 - fadeStance_);
   ground(kit_->stances[size_t(stance_)], fadeStance_);
   if (const ClipRef c = kit_->stances[size_t(stance_)].aim; c && sights_ > .001f) in.layers.push_back({c.clip, std::fmod(idle_, std::max(.01f, c.duration)), sights_, -1});
+  addTrack(under_, in.layers);
   for (const Track& t : below_) addTrack(t, in.layers);
   addTrack(top_, in.layers);
   if (std::abs(turn_) > .01f) for (int n : kit_->torso) if (n >= 0) in.turns.push_back({n, turn_ / float(kit_->torso.size())});

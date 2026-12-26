@@ -5,7 +5,7 @@ namespace vor {
 // The body of a fighter that has a kit: runs in any direction, turns to its aim, layers moves on top and holds things.
 class Actor {
 public:
-  struct Drive { glm::vec2 vel{0}; float aim = 0; bool casting = false; };          // casting: an ability is still going on, so its move stays when the feet move
+  struct Drive { glm::vec2 vel{0}; float aim = 0; bool casting = false; const Move* under = nullptr; float clock = -1; };          // under: goes on beneath all other moves, such as playing a song; clock: seconds that this and standing still go by instead of their own, to keep to a beat; casting: an ability is still going on, so its move stays when the feet move
   struct Cue { enum Kind { SpawnProp, Glow, SwapWeapon } kind; int index = 0; const Move* move = nullptr; };
 
   void reset(const Kit*, float facing);
@@ -38,6 +38,7 @@ private:
   void fade(Track&, float dt) const;
   void addTrack(const Track&, std::vector<ClipLayer>&) const;
   const Kit* kit_ = nullptr;
+  Track under_;                                                // see Drive::under
   Track top_;                                                  // the move
   std::vector<Track> below_;                                   // those it has replaced, oldest first, until they have faded
   ClipRef own_;

@@ -14,7 +14,7 @@ struct Order {                                           // from the game thread
   Bus bus = Bus::World; bool loop = false;
   uint32_t voice = 0; int owner = -1; const Clip* clip = nullptr;
   float left = 1, right = 1, dull = 1;                   // dull: 1 = untouched, towards 0 = more treble is lost
-  float rate = 1, fade = 0; int delay = 0;               // fade: seconds; delay: frames until it starts
+  float rate = 1, fade = 0; int delay = 0, from = 0;     // fade: seconds; delay: frames until it starts; from: the frame of the clip it starts at
 };
 // Mixes on the audio thread. Never locks and never allocates there: orders come through a ring that one thread writes and one reads.
 class Mixer {

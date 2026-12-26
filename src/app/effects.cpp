@@ -2,7 +2,7 @@
 #include <cctype>
 namespace vor {
 namespace {
-constexpr size_t kMaxSparks = 2200, kMaxGlows = 10, kMaxMarks = 48, kMaxSlashes = 12, kMaxRibbons = 40, kMaxRibbonPoints = 22, kEmbers = 30, kMaxPuffs = 320, kMaxStains = 36;
+constexpr size_t kMaxSparks = 2200, kMaxGlows = 10, kMaxMarks = 72, kMaxSlashes = 12, kMaxRibbons = 40, kMaxRibbonPoints = 22, kEmbers = 30, kMaxPuffs = 320, kMaxStains = 36;
 constexpr float kSlashSweep = 0.085f, kChest = 1.0f;
 glm::vec3 unitColor(glm::vec3 c) { float m = std::max(c.x, std::max(c.y, c.z)); return m > 1e-4f ? c / m : glm::vec3(1); }
 glm::vec3 whiter(glm::vec3 c, float k) { return glm::mix(c, glm::vec3(1), k); }
@@ -69,6 +69,14 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"rend", "draw_slash", "ripple", "famished", "last_", "hollow_burst", "heavy_cleave", "still"})) { s.stuff = FxStyle::Steel; s.color = {.60f, .63f, .66f}; s.lift = -12; s.weight = has({"draw_slash", "last_", "heavy"}) ? 1.5f : 1.15f; }
   if (has({"quake", "boulder", "pit_slam"})) { s.stuff = FxStyle::Rubble; s.glowing = false; s.color = {.62f, .54f, .44f}; s.weight = 1.4f; s.lift = -13; }
   if (has({"hew", "heavy_charge", "stone_supper"})) { s.stuff = FxStyle::Dust; s.color = {.62f, .53f, .42f}; }
+  // Sound out of brass pipes, black water, old bones.
+  if (has({"reed", "march", "great_ring", "great_lance", "great_toll", "great_hum", "great_finale", "upbeat"})) { s.stuff = FxStyle::Tone; s.color = {1.f, .40f, .05f}; s.lift = 1.5f; s.weight = has({"finale", "great_lance", "march_toll"}) ? 1.5f : has({"reed_sharp"}) ? 1.2f : .8f; }
+  if (has({"reed_off"})) s.color = {.52f, .43f, .33f}, s.core = {.6f, .55f, .5f}, s.weight = .4f;
+  if (has({"march_fan"})) s.color = {.16f, .70f, .52f};
+  if (has({"march_toll", "great_toll"})) s.color = {1.f, .16f, .05f};
+  if (has({"great_lance", "great_finale"})) s.color = {1.f, .52f, .14f};
+  if (has({"water_"})) { s.color = {.13f, .62f, .66f}; s.core = {.72f, .95f, .96f}; s.lift = -9; }
+  if (has({"bone_note", "bone_finale"})) { s.color = {.86f, .74f, .54f}; s.lift = -14; s.weight = 1; }
   s.tint = s.color;
   if (s.stuff == FxStyle::Steel) s.tint = unitColor(glm::pow(glm::max(characterColor, glm::vec3(0)), glm::vec3(2.4f))) * .75f;
   if (has({"rend", "draw_slash", "ripple", "famished", "last_", "still"})) s.tint = {.95f, .24f, .06f};      // hunger glows along his sword
@@ -519,6 +527,15 @@ void Effects::projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, flo
   }
   if (s.stuff == FxStyle::Steel) {             // the blade itself is a model
     if (Ribbon* r = ribbon(id * 8 + 1, s.color * .22f, .055f, .14f)) addPoint(*r, p);
+    return;
+  }
+  if (s.stuff == FxStyle::Tone) {              // the front of a wave, and the ones behind it
+    const glm::vec2 dir = glm::normalize(vel + glm::vec2(0, 1e-5f));
+    const float half = .20f + radius * 1.9f, beat = .85f + .15f * std::sin(time_ * 46 + float(id));
+    for (int i = 0; i < 3; ++i) crescent(p - ground(dir * (.30f * float(i))), dir, half * (1 - .17f * float(i)), .55f, glm::mix(s.color, s.core, i ? 0.f : .10f) * ((i ? .8f / float(i + 1) : 1.35f) * s.weight * beat), .045f + radius * (i ? .10f : .22f));
+    if (Ribbon* r = ribbon(id * 8 + 1, s.color * .20f * s.weight, radius * 1.1f, .16f)) addPoint(*r, p);
+    if (fires_.size() < 40) fires_.push_back({p, 1.8f + 3.f * radius, s.color * (2.4f * s.weight)});
+    if (rng_.unit() < dt * 40.f * s.weight) spark(p + rng_.inSphere() * half, ground(vel * .22f) + rng_.inSphere() * .6f, s.color * 2.2f, .05f, .01f, rng_.range(.2f, .4f), s.lift, 2);
     return;
   }
   if (shots_.size() < 32) shots_.push_back({p, ground(vel), radius, s});

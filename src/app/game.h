@@ -14,6 +14,7 @@
 #include "props.h"
 #include "rift.h"
 #include "shop.h"
+#include "song_view.h"
 #include "view_camera.h"
 namespace vor {
 struct MatchPlan;
@@ -68,6 +69,7 @@ public:
   bool looking() const { return inEyes() && !shopping(); }      // the mouse turns the view: the pointer belongs to the game
   void setLook(float speed) { look_ = speed; }
   void setAspect(float aspect) { camera_.setAspect(aspect); }
+  void setBeat(int milliseconds) { beat_ = milliseconds; }       // how much earlier notes are shown and heard, see Settings::beat
   void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
   void build(FrameScene&, glm::vec2 screen, bool showHud) const;
   bool inset(FrameScene&);                // the picture of the camera at the side of the screen; false = there is none, or the last one is still good
@@ -154,6 +156,8 @@ private:
   void crumble(const Event&, int kind);
   void leave(const Event&, int def, bool tribute);      // a creature goes
   void hearing(FrameScene&) const;            // the lights of what the player hears
+  bool showsMusic(const Fighter&) const;      // it has a beat, and there is a fight
+  float ahead() const;                        // steps that the picture of the music is ahead of the last step
   static float passes(FighterView&, float dt);  // how much time passes for a body, with the moment a blow holds it
   void refuse(int slot);                      // tells the player why a key does nothing
   glm::vec2 stickPoint(const InputLayer&, float dt);     // where the right stick of a controller aims
@@ -201,6 +205,8 @@ private:
   bool steers_ = false;                        // with the keys instead
   ViewCamera camera_;
   Hud hud_;
+  SongView song_;
+  int beat_ = 0;
   ShopPage page_;
   bool browsing_ = false;
   Sounds* sounds_ = nullptr;

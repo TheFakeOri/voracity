@@ -1,0 +1,34 @@
+{
+  "folder": "models/pell/",
+  "upper": "spine_01",
+  "hand": "hand_r",
+  "source": "mouth",
+  "torso": ["spine_01", "spine_02", "spine_03"],
+  "stances": {
+    "organ": { "idle": "idle", "run": "run", "strides": [3.3, 3.3, 3.3, 3.3] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "stunned",
+  "enter": { "clip": "enter" },
+  "win": { "clip": "victory" },
+  "play": { "clip": "play", "upper": true },
+  "grand": { "clip": "play_grand", "upper": true },
+  "keys": [{ "clip": "note_1", "upper": true }, { "clip": "note_2", "upper": true }, { "clip": "note_3", "upper": true }],
+  "falter": { "clip": "falter", "upper": true },
+  "finish": { "clip": "finish", "strike": 0.05, "upper": true },
+  "sharp": { "clip": "strike_sharp", "strike": 0.055, "upper": true },
+  "weapons": [
+    { "stance": "organ", "fire": { "clip": "strike_a", "either": ["strike_b"], "strike": 0.055, "upper": true } }
+  ],
+  "abilities": {
+    "drowned_march": { "clip": "stop_pull", "strike": 0.12, "upper": true },
+    "low_water": { "clip": "stop_pull", "strike": 0.12, "upper": true },
+    "loose_bones": { "clip": "stop_pull", "strike": 0.12, "upper": true },
+    "upbeat": { "clip": "dash", "fit": true },
+    "unresolved": { "clip": "unresolved", "strike": 0.5, "lands": 1 }
+  },
+  "things": {
+    "great_organ": { "model": "great_organ", "front": true, "arm": "arm", "idle": "idle", "expire": "expire", "glow": [0.9, 0.46, 0.16] }
+  }
+}

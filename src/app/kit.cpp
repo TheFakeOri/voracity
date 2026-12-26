@@ -12,7 +12,7 @@ class Reader {
 public:
   Reader(Renderer& r, ModelId body, const CharacterDef& def, Kit& kit) : r_(r), body_(body), def_(def), kit_(kit) {}
   void read(const Node& n) {
-    n.known({"folder", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider"});
+    n.known({"folder", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider", "play", "grand", "keys", "falter", "finish", "sharp"});
     n.get("folder", folder_);
     n.get("strafe", kit_.strafe);
     kit_.upperNode = node(n, "upper");
@@ -29,8 +29,9 @@ public:
       if (ClipRef c = clip(n, key)) { m->clips = {c}; m->length = c.duration; }
     kit_.hit.upper = true;
     jsonio::each(n, "weapons", [&](const Node& w) { readWeapon(w); });
-    for (auto [key, m] : {std::pair{"swap", &kit_.swap}, std::pair{"enter", &kit_.enter}, std::pair{"arrive", &kit_.arrive}, std::pair{"win", &kit_.win}, std::pair{"jump", &kit_.jump}, std::pair{"glide", &kit_.glide}, std::pair{"land", &kit_.land}, std::pair{"draw", &kit_.draw}, std::pair{"draft", &kit_.draft}, std::pair{"order", &kit_.order}, std::pair{"charge", &kit_.charge}})
+    for (auto [key, m] : {std::pair{"swap", &kit_.swap}, std::pair{"enter", &kit_.enter}, std::pair{"arrive", &kit_.arrive}, std::pair{"win", &kit_.win}, std::pair{"jump", &kit_.jump}, std::pair{"glide", &kit_.glide}, std::pair{"land", &kit_.land}, std::pair{"draw", &kit_.draw}, std::pair{"play", &kit_.play}, std::pair{"grand", &kit_.grand}, std::pair{"falter", &kit_.falter}, std::pair{"finish", &kit_.finish}, std::pair{"sharp", &kit_.sharp}, std::pair{"draft", &kit_.draft}, std::pair{"order", &kit_.order}, std::pair{"charge", &kit_.charge}})
       if (n.has(key)) *m = move(n.at(key));
+    if (n.has("keys")) { const Node& keys = n.at("keys"); if (keys.array() != 3) keys.fail("must hold three moves, one for each key of a song"); for (size_t i = 0; i < 3; ++i) kit_.keys[i] = move(keys.at(i)); }
     jsonio::each(n, "carried", [&](const Node& h) { readHeld(h, kit_.carried); });
     if (n.has("cards")) {                       // the model of each card is named after its ability
       kit_.cards.assign(size_t(kInputSlots) * kCarried, -1);
@@ -122,11 +123,11 @@ private:
     });
   }
   void readThing(const Node& n, ThingLook& t) {
-    n.object().known({"model", "under", "scale", "yaw", "lift", "spin", "tall", "rise", "glow", "fade", "arm", "idle", "strike", "trigger", "expire", "destroyed", "rate", "drop", "icon", "storey", "hidden", "tilt", "flare"});
+    n.object().known({"model", "under", "scale", "yaw", "lift", "spin", "tall", "rise", "glow", "fade", "arm", "idle", "strike", "trigger", "expire", "destroyed", "rate", "drop", "icon", "storey", "hidden", "tilt", "flare", "front"});
     t.model = model(n, "model"); t.under = model(n, "under");
     n.get("scale", t.scale, .001f, 100); n.get("yaw", t.yaw, -360, 360, kDeg); n.get("lift", t.lift, -5, 20); n.get("spin", t.spin, -20, 20); n.get("tall", t.tall, .01f, 10); n.get("rise", t.rise, 0, 5); n.get("storey", t.storey, 0, 5);
     jsonio::each(n, "hidden", [&](const Node& h) { if (const int i = r_.node(t.model, h.string()); i >= 0) t.hidden.push_back(i); });
-    n.get("fade", t.fade);
+    n.get("fade", t.fade); n.get("front", t.front);
     if (n.has("glow")) t.glow = n.at("glow").vec3(0, 100);
     if (n.has("flare")) t.flare = n.at("flare").vec3(0, 100);
     t.arm = clip(n, "arm", t.model); t.idle = clip(n, "idle", t.model); t.strike = clip(n, "strike", t.model); t.expire = clip(n, "expire", t.model); t.destroyed = clip(n, "destroyed", t.model);

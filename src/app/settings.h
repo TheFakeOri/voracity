@@ -14,6 +14,7 @@ struct Settings {
   bool frames = false;                     // shows how long a frame takes
   int look = 100;                          // percent: how fast the view of a fighter with eyes turns with the mouse or the stick, 20 to 300
   bool aimHelp = true;                     // a controller's aim bends towards an opponent close to it
+  int beat = 0;                            // milliseconds that the picture and the music run ahead of the notes, for slow screens and speakers, -100 to 150
   int rounds = 3, level = 1;               // the last choice for a match against the bot
   bool draft = false;                      // and how one gets items in it
   bool camps = true;                       // and whether wild creatures are about

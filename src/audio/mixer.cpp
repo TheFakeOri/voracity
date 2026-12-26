@@ -26,7 +26,7 @@ void Mixer::obey(const Order& o) {
         if (!v || v->toL + v->toR > o.left + o.right) return;
       }
       *v = {};
-      v->id = o.voice; v->clip = o.clip; v->rate = o.rate; v->toL = v->l = o.left; v->toR = v->r = o.right; v->dull = o.dull;
+      v->id = o.voice; v->clip = o.clip; v->rate = o.rate; v->at = o.from; v->toL = v->l = o.left; v->toR = v->r = o.right; v->dull = o.dull;
       v->delay = o.delay; v->owner = o.owner; v->bus = o.bus; v->loop = o.loop;
       if (o.fade > 0) { v->fade = 0; v->fadeBy = 1 / (o.fade * kSoundRate); }
       break;

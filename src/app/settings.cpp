@@ -1,5 +1,6 @@
 #include "settings.h"
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <json.hpp>
@@ -19,6 +20,7 @@ void Settings::load() {
   const auto number = [&](const char* key, int& to, int most, int step) { if (const auto it = j.find(key); it != j.end() && it->is_number()) to = int(std::clamp(it->get<double>(), 0., double(most)) / step + .5) * step; };
   const auto text = [&](const char* key, std::string& to) { if (const auto it = j.find(key); it != j.end() && it->is_string()) to = it->get<std::string>(); };
   number("volume", volume, 100, 10), number("shake", shake, 100, 50), number("look", look, 300, 10), number("rounds", rounds, 10, 1), number("bot", level, 3, 1);
+  if (const auto it = j.find("beat"); it != j.end() && it->is_number()) beat = int(std::lround(std::clamp(it->get<double>(), -100., 150.) / 10)) * 10;
   int q = 0;                                // saved one higher, 0 = automatic
   number("quality", q, 3, 1), quality = q - 1;
   q = 0;
@@ -31,7 +33,7 @@ void Settings::load() {
 void Settings::save() {
   if (!changed) return;
   changed = false;
-  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"quality", quality + 1}, {"suits", suits + 1}, {"card", card}, {"numbers", numbers}, {"frames", frames}, {"aim_help", aimHelp},
+  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"beat", beat}, {"quality", quality + 1}, {"suits", suits + 1}, {"card", card}, {"numbers", numbers}, {"frames", frames}, {"aim_help", aimHelp},
                                         {"rounds", rounds}, {"bot", level}, {"draft", draft}, {"camps", camps}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
 }
 void Settings::turn(int steps, bool wrap) {
