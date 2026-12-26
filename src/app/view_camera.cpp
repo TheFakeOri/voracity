@@ -36,7 +36,7 @@ glm::vec2 ViewCamera::keepInView(glm::vec2 f, glm::vec2 player) const {
 void ViewCamera::snap(glm::vec2 player) { high_ = climb_; focus_ = keepInView(clamped(player + glm::vec2(0, kHudShift * reach())), player); trauma_ = 0; }
 void ViewCamera::update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointer) {
   time_ += dt;
-  high_ += (climb_ - high_) * damp(climb_ > high_ ? 5.f : 2.6f, dt);
+  high_ += (climb_ - high_) * damp(climb_ > high_ ? 6.5f : 2.6f, dt);
   trauma_ = std::max(0.f, trauma_ - dt * 2.2f);
   // The offset uses the pointer's screen position, not the aimed world point, which would feed back into itself.
   pointer = glm::clamp(pointer, glm::vec2(-1), glm::vec2(1));

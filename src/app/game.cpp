@@ -958,7 +958,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     posed_ = true;
     if (const Kit* k = kit(size_t(v))) views_[size_t(v)].actor.begin(k->enter, views_[size_t(v)].facing);
   }
-  camera_.climb(world_->fighters()[size_t(eye_)].gliding() ? views_[size_t(eye_)].up : world_->fighters()[size_t(eye_)].rift > 0 ? .5f * world_->def(world_->fighters()[size_t(eye_)].def).glide.height : 0.f);
+  camera_.climb(world_->fighters()[size_t(eye_)].gliding() ? views_[size_t(eye_)].up : world_->fighters()[size_t(eye_)].rift > 0 ? world_->def(world_->fighters()[size_t(eye_)].def).glide.height : 0.f);
   camera_.update(dt, eye, lean, (padded_ ? padAim_.look() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   hud_.update(dt, *world_, me_);
   if (sounds_) sounds_->frame(*world_, me_, eye, dt, [&](glm::vec2 p) { return inView(p); });
