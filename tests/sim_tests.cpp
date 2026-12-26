@@ -3375,7 +3375,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         if (stands && !pulled && overlaps(ground, f.pos, r * .5f, true)) ++t.squeezed;
         if (f.id > 1) continue;
         const size_t i = size_t(f.id);
-        if (w.phase() == Phase::Fighting) still[i] = f.stunned <= 0 && glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;     // whoever is stunned has a reason
+        if (w.phase() == Phase::Fighting) still[i] = f.stunned <= 0 && !f.aloft() && glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;     // whoever is stunned, or comes down from a rift on the same place, has a reason
         if (still[i] == 0) rest[i] = f.pos;
         if (still[i] == 240) ++t.stuck;
       }
