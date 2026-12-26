@@ -106,7 +106,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 | Ismene Quarl | Blade weaver, half woman, half loom. A burning blade she can charge, throw and pull back, five odd tools, and a line that pulls her wherever she aims. Her blade sends shots back. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Hask and Orsin, 15 for Grudge and 10 for Strafe, and every round starts that wait anew. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Hask and Orsin, 15 for Grudge and 10 for Strafe, and every round starts that wait anew. After a use it takes much longer: from 24 seconds for Grudge and 32 for Hask up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 

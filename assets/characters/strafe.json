@@ -57,7 +57,7 @@
     },
     "ult": {
       "id": "awp", "name": "AWP", "clip": "ult", "fx": "swap", "icon": "ui/strafe/ult_awp.png",
-      "cooldown": 18, "warmup": 10, "castTime": 0.42, "recover": 0.28, "moveScale": 0.6,
+      "cooldown": 36, "warmup": 10, "castTime": 0.42, "recover": 0.28, "moveScale": 0.6,
       "effects": [ { "kind": "swap_weapon", "at": 0.4, "shots": 5, "fx": "swap" } ]
     },
     "alt_attack": {

@@ -113,7 +113,7 @@
       "about": "Fire a line to the spot you aim at and pull yourself there, over water and low walls. A tall wall stops it. Two charges."
     },
     "ult": {
-      "id": "full_loom", "name": "Full Loom", "clip": "loom", "cooldown": 42, "castTime": 0.5, "recover": 0.2, "moveScale": 0.3, "warmup": 20,
+      "id": "full_loom", "name": "Full Loom", "clip": "loom", "cooldown": 84, "castTime": 0.5, "recover": 0.2, "moveScale": 0.3, "warmup": 20,
       "icon": "ui/ismene/full_loom.png",
       "effects": [
         { "kind": "aid", "at": 0.36, "guard": 5, "guardReach": 1.9, "guardAngle": 180, "haste": 0.25, "hasteTime": 5, "fx": "full_loom" },
