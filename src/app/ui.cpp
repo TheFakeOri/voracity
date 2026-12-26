@@ -100,7 +100,9 @@ bool roundKnob(Knob k) { return int(k) <= int(Knob::Y) || k == Knob::LeftPress |
 bool crossKnob(Knob k) { return (int(k) >= int(Knob::Up) && int(k) <= int(Knob::Left)) || k == Knob::Cross || k == Knob::Sideways || k == Knob::Upright; }
 constexpr glm::vec4 kCap(.055f, .057f, .066f, .92f), kEdge(.62f, .60f, .55f, .55f);
 }
-void prompts(bool controller, PadKind kind) { inHand = controller, printed = kind; }
+static std::string connected;
+void prompts(bool controller, PadKind kind, const std::string& name) { inHand = controller, printed = kind; if (connected != name) connected = name; }
+const std::string& controllerName() { return connected; }
 bool controllerPrompts() { return inHand; }
 std::string promptName(const std::string& key) { return inHand ? nameOf(knobOf(key)) : key; }
 float Ui::knobWidth(Knob k, float h) {

@@ -53,6 +53,7 @@ public:
 private:
   static constexpr int kKeys = 349, kButtons = 8;      // GLFW_KEY_LAST + 1
   static constexpr size_t kPads = size_t(Pad::Count);
+  bool echo() const { return padded_ && sinceTurn_ < .15f; }
   static bool valid(int k) { return k >= 0 && k < kKeys; }
   std::array<bool, kKeys> keyDown_{}, keyPressed_{};
   std::array<bool, kButtons> buttonDown_{}, buttonPressed_{};
@@ -60,6 +61,8 @@ private:
   glm::vec2 mouse_{0}, rested_{0}, left_{0}, right_{0};    // rested_: where the mouse was left when the controller took over
   glm::ivec2 pushed_{0}, steps_{0};                    // the way the D-pad or the stick points, and the step it makes in this frame
   float wheel_ = 0, held_ = 0, sincePad_ = 10;         // held_: seconds until the next step
+  float sinceTurn_ = 10;                               // seconds since a button of the controller, or the way a stick points, changed
+  glm::ivec4 tilted_{0};
   PadKind kind_ = PadKind::Letters;
   glm::vec2 travel_{0};
   bool jumps_ = false, mouseMoved_ = false, focusLost_ = false, padded_ = false, padLost_ = false;
