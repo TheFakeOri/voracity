@@ -47,6 +47,8 @@ private:
   void drawChoice(Ui&) const;
   void drawVersus(Ui&) const;
   void drawResults(Ui&) const;
+  void drawDuel(Ui&) const;                     // the two side by side
+  void drawTable(Ui&) const;                    // everybody, when there were more
 
   Content& content_;
   const Roster& roster_;

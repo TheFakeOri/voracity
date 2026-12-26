@@ -1,6 +1,7 @@
 #pragma once
 #include <deque>
 #include <string>
+#include <vector>
 #include "roster.h"
 #include "ui.h"
 #include "sim/sim.h"
@@ -23,13 +24,14 @@ public:
   uint8_t order();                                                     // for the next step of the world, 0 = nothing. Never the same twice in a row
   bool idle() const { return orders_.empty() && last_ == 0; }
   const char* sound();                                                 // once
-  void draw(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const std::string& opponent) const;
+  void draw(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const std::vector<std::string>& names) const;       // names: of the fighters
   bool left() const { return left_; }                                  // the player is through with it (only where it is always open)
 private:
   // The draft, in draft.cpp: a few large cards instead of the shop.
   void updateDraft(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, const World&, int me, float dt);
-  void drawDraft(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const std::string& opponent) const;
-  void drawOthers(Ui&, const Content&, const Roster&, const World&, int me, const std::string& opponent) const;     // who else is in the match, and what they own
+  void drawDraft(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const std::vector<std::string>& names) const;
+  static std::string waitsFor(const World&, int me, const std::vector<std::string>& names);        // whoever isn't done, "" = nobody
+  void drawOthers(Ui&, const Content&, const Roster&, const World&, int me, const std::vector<std::string>& names) const;     // who else is in the match, and what they own
   static Box slot(int place);
   static Box done();
   static std::vector<Box> layout(const ShopDef&);

@@ -168,8 +168,8 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   }
 }
 
-void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content, const Roster& roster, const World& w, int me, const std::string& opponent) const {
-  if (w.market() == Market::Draft) return drawDraft(scene, screen, content, roster, w, me, opponent);
+void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content, const Roster& roster, const World& w, int me, const std::vector<std::string>& names) const {
+  if (w.market() == Market::Draft) return drawDraft(scene, screen, content, roster, w, me, names);
   const Fighter& f = w.fighters()[size_t(me)];
   const ShopDef& s = w.shop();
   const bool free = w.market() == Market::Open;
@@ -230,10 +230,10 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
     drawItem(ui, content, f.items[i] - 1, b, 1, on == kPlaces + i);
     if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x + 4, b.bottom() - 14}, kItemKeyNames[key++], 21);
   }
-  drawOthers(ui, content, roster, w, me, opponent);
+  drawOthers(ui, content, roster, w, me, names);
   details(ui, content, w, f, looked, on >= kPlaces && on < kPlaces + kItems ? on - kPlaces : -1);
   if (free) primary(ui, done(), "Close", "or press B", on == kReady, focus_.lit, time_);
-  else if (f.done) button(ui, done(), "Waiting for " + opponent, on == kReady, true, focus_.lit);
+  else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
   else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
   hints(ui, {1540, 852}, {{"LMB", "Buy or sell"}, {"Esc", free ? "Close" : "Menu"}});
 }

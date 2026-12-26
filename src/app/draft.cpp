@@ -49,8 +49,15 @@ void ShopPage::updateDraft(const InputLayer& in, glm::vec2 pointer, glm::vec2 sc
   sound_ = "lock";
 }
 
+std::string ShopPage::waitsFor(const World& w, int me, const std::vector<std::string>& names) {
+  int waits = 0;
+  std::string whom;
+  for (const Fighter& o : w.fighters()) if (o.id != me && o.brain == Brain::Human && !o.done) whom = size_t(o.id) < names.size() ? names[size_t(o.id)] : "", ++waits;
+  return waits < 2 ? whom : std::to_string(waits) + " others";
+}
+
 // Everybody else in the match: with one or two the items stand in a row, with more in two.
-void ShopPage::drawOthers(Ui& ui, const Content& content, const Roster& roster, const World& w, int me, const std::string& opponent) const {
+void ShopPage::drawOthers(Ui& ui, const Content& content, const Roster& roster, const World& w, int me, const std::vector<std::string>& names) const {
   const Fighter& f = w.fighters()[size_t(me)];
   std::vector<const Fighter*> others;
   for (const Fighter& o : w.fighters()) if (o.id != me && o.brain != Brain::Creature) others.push_back(&o);
@@ -60,8 +67,8 @@ void ShopPage::drawOthers(Ui& ui, const Content& content, const Roster& roster, 
   for (size_t n = 0; n < others.size(); ++n) {
     const Fighter& o = *others[n];
     const float x = left + each * float(n), face = wide ? 70.f : std::min(70.f, each * .38f), size = wide ? 46.f : std::min(32.f, (each - face - 16) / 3 - 3), step = size + (wide ? 8.f : 3.f);
-    const glm::vec4 color = o.team == f.team ? kOwn : kFoe;
-    const std::string name = wide ? opponent : content.defs[size_t(o.self)].name;
+    const glm::vec4 color = o.team == f.team ? kMate : kFoe;
+    const std::string name = size_t(o.id) < names.size() ? names[size_t(o.id)] : content.defs[size_t(o.self)].name;
     drawPortrait(ui, content, roster.of(o.self), {{x, kFoot}, {face, face}}, .85f);
     ui.frame({{x, kFoot}, {face, face}}, color, 1.5f, 2);
     const Letters l{16, color, kNarrow, wide ? .12f : .04f};
@@ -77,7 +84,7 @@ void ShopPage::drawOthers(Ui& ui, const Content& content, const Roster& roster, 
   }
 }
 
-void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& content, const Roster& roster, const World& w, int me, const std::string& opponent) const {
+void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& content, const Roster& roster, const World& w, int me, const std::vector<std::string>& names) const {
   const Fighter& f = w.fighters()[size_t(me)];
   const ShopDef& s = w.shop();
   const int n = offered(f);
@@ -142,10 +149,9 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
     drawItem(ui, content, f.items[i] - 1, b, 1);
     if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x + 4, b.bottom() - 14}, kItemKeyNames[key++], 21);
   }
-  drawOthers(ui, content, roster, w, me, opponent);
+  drawOthers(ui, content, roster, w, me, names);
   if (chosen) {
-    const auto waits = std::count_if(w.fighters().begin(), w.fighters().end(), [&](const Fighter& o) { return o.id != me && o.brain == Brain::Human && !o.done; });
-    if (waits > 0) ui.text({1540, kFoot + 35}, waits == 1 && w.fighters().size() == 2 ? "Waiting for " + opponent : "Waiting for the others", {21, kDim, kNarrow, .05f, 2});
+    if (const std::string whom = waitsFor(w, me, names); !whom.empty()) ui.text({1540, kFoot + 35}, Ui::fit("Waiting for " + whom, 330, {21, kDim, kNarrow, .05f}), {21, kDim, kNarrow, .05f, 2});
   } else if (full(f)) button(ui, keep(), "Keep what you have", focus_.on == kKeep, true, focus_.lit);
   hints(ui, {1540, 852}, {{"LMB", "Choose"}, {"Esc", "Menu"}});
 }

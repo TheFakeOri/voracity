@@ -6,7 +6,7 @@
 #include "ui.h"
 namespace vor {
 class InputLayer;
-// The screens for playing against somebody else: finding a game, and the lobby for two.
+// The screens for playing with others: finding a game, and the lobby, where everybody stands side by side over a card of their own.
 class OnlineMenu {
 public:
   OnlineMenu(net::Session&, Content&, const Roster&, Stage&);
@@ -16,36 +16,49 @@ public:
   enum class Went { Nowhere, Back, Practise };  // Practise: to a fight against the bot while the lobby waits
   Went update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, double now, float dt);
   void draw(FrameScene&, glm::vec2 screen) const;      // over the stage
+  void tell(const std::string& what) { word_ = what, wordAge_ = 0; }                       // a line for a while
   const char* sound() const { return sound_; }          // what the last update should sound like: "move", "press" or null
   // An invitation, or a word about the lobby that waits. Over everything else, wherever the player is. True if the invitation was accepted.
   bool updateInvitation(const InputLayer&);
   void drawNotice(FrameScene&, glm::vec2 screen) const;
 private:
-  enum class Do { Nothing, Back, HostPublic, HostFriends, Refresh, StartSteam, Join, Previous, Next, Fewer, More, Ready, Invite, OtherFriends, SteamWindow, Practise, Leave };
-  struct Button { Box box; Do what; std::string text, note; bool enabled = true; uint64_t who = 0; };
+  using Seat = net::Session::Seat;
+  enum class Do { Nothing, Back, Quick, HostPublic, HostFriends, Refresh, StartSteam, Join, Fighter, Previous, Next, Level, Side, Remove, AddBot, Rule, Ready, Friends, Invite, OtherFriends, SteamWindow, Practise, Leave };
+  struct Button { Box box; Do what; std::string text, note; bool enabled = true; uint64_t who = 0; int step = 0; };      // who: a lobby, a friend, a seat, a fighter of the roster or a rule
   struct OpenGame { net::steam::Lobby lobby; bool friends = false; };
+  struct Column { const Seat* seat; Box card; };        // seat: null for a place that is free
+  enum Rule { Places, Mode, Rounds, Items, RuleCount };
 
   bool inLobby() const { return session_.stage() == net::Session::Stage::Lobby; }
   bool waiting() const { return session_.stage() == net::Session::Stage::Opening || session_.stage() == net::Session::Stage::Joining; }
-  bool inviting() const { return inLobby() && !session_.local() && !session_.them().here; }
-  static Box card(int side, const Ui&);
-  void setStage();                                // who stands behind it
-  static int idOf(const Button& b) { return int(b.what) | int(b.who * 2654435761u >> 40 & 0xffff) << 8; }
+  bool friendsOpen() const { return inLobby() && !session_.local() && friendsOpen_; }
+  bool fits(const OpenGame&) const;
+  void setStage(glm::vec2 screen);                 // who stands behind it
+  static int idOf(const Button& b) { return int(b.what) | int((b.who * 2 + uint64_t(b.step > 0)) * 0x9E3779B97F4A7C15ull >> 48) << 8; }
+  static Box sheet(const Ui&);                     // of the friends
+  static Box rule(const Ui&, int);
+  std::string ruleText(int) const;
   std::vector<OpenGame> games() const;            // those that can be joined first
+  std::vector<Column> columns(const Ui&) const;
   std::vector<Button> buttons(const Ui&) const;
   void press(const Button&);
-  void drawCard(Ui&, int side) const;
+  glm::vec4 toneOf(const Seat&) const;
+  void drawColumn(Ui&, const Column&) const;
+  void drawLobby(Ui&) const;
+  void drawGames(Ui&) const;
+  void drawButton(Ui&, const Button&) const;
 
   net::Session& session_;
   Content& content_;
   const Roster& roster_;
   Stage& stage_;
-  bool open_ = false, wasInLobby_ = false, hadCompany_ = false;
+  bool open_ = false, wasInLobby_ = false, couldStart_ = false, friendsOpen_ = false;
   Focus focus_;
-  float age_ = 0;
+  float age_ = 0, wordAge_ = 100;
   const char* sound_ = nullptr;
-  std::string steamProblem_;
+  std::string steamProblem_, word_;
   double now_ = 0, searchedAt_ = -100;
+  int counted_ = -1;                          // the last number of the countdown
   std::map<uint64_t, double> invited_;        // friend, when
   size_t firstFriend_ = 0;
 };
