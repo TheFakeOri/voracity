@@ -157,6 +157,11 @@ private:
   static float passes(FighterView&, float dt);  // how much time passes for a body, with the moment a blow holds it
   void refuse(int slot);                      // tells the player why a key does nothing
   glm::vec2 stickPoint(const InputLayer&, float dt);     // where the right stick of a controller aims
+  std::vector<PadAim::Foe> padFoes() const;
+  glm::vec2 besideSquare(glm::vec2 from, glm::vec2 foe, const Effect& squares) const;
+  glm::vec2 proposal() const;                            // where a controller would send the next piece
+  void padOrder(const InputLayer&, float dt);
+  glm::vec2 padLook() const;
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   void itemEvent(const Event&, bool shown);   // an item was used, or went off by itself
@@ -201,6 +206,9 @@ private:
   Sounds* sounds_ = nullptr;
   Input input_;
   PadAim padAim_;
+  glm::vec2 orderAt_{0};                       // where an order given with a controller goes
+  float ordering_ = -1, crowned_ = 0;          // seconds the buttons for an order and for the ultimate have been held; ordering_ is -1 while nobody does
+  bool sent_ = false;                          // the order in grow_ goes to orderAt_ and not to the pointer
   Eyes eyes_;
   float out_ = 1, look_ = 1, placing_ = 0;    // out: 0 in the eyes, 1 above the arena; placing: seconds the aim stays on the ground after a key that puts something down
   bool padded_ = false, aimHelp_ = true;      // padded_: the player holds a controller
