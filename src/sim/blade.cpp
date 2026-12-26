@@ -5,18 +5,18 @@
 namespace vor {
 namespace {
 constexpr float kEps = 1e-4f, kPi = 3.14159265f;
-constexpr float kSentDamage = .5f, kSentMost = 16, kSentStun = .5f;    // of a shot that is sent back: share of its damage and stun, and the most it can do
+// Of a shot that is sent back: share of its damage and stun, and the most it can do. A blade has to meet it at the right moment, so it gives back more than a ward.
+constexpr float kSentDamage = .5f, kSentMost = 16, kSentStun = .5f, kStruckDamage = .8f, kStruckMost = 26;
 constexpr float kSentSlow = 11, kSentFast = 26;                         // its speed stays between these, so that nobody is hit before they can react
 constexpr float kAssist = .7f;                // looking this close to whoever fired sends it straight to them, otherwise it goes where the fighter looks
+constexpr float kLeftBehind = 2.5f;            // the thrown weapon can strike somebody again once it has been this far away from them
 constexpr float kBeamTick = .1f, kSwallow = .45f, kBend = 11;
 uint64_t bit(int n) { return uint64_t(1) << unsigned(n); }
 float apartFrom(float a, float b) { return std::abs(std::remainder(a - b, 2 * kPi)); }
 }  // namespace
 
 bool World::away(const Fighter& f) const {
-  for (const Projectile& p : projectiles_) if (p.owner == f.id && p.effect.wielded) return true;
-  for (const Thing& t : things_) if (t.owner == f.id && !t.gone && kind(t).wielded) return true;
-  return false;
+  return std::any_of(projectiles_.begin(), projectiles_.end(), [&](const Projectile& p) { return p.owner == f.id && p.effect.wielded; });
 }
 
 // ---- charging
@@ -41,7 +41,6 @@ void World::Ops::charge(Fighter& f, const Input& in, bool canAct) {
   const bool before = f.charging >= a.charge.full - kEps;
   f.charging = std::min(a.charge.most, f.charging + kStep);
   if (!before && f.charging >= a.charge.full - kEps) emit(EventKind::Charged, f, dirOf(f.facing), s).amount = 1;
-  if (a.charge.guardReach > 0) f.guard = std::max(f.guard, 1.5f * kStep), f.guardReach = a.charge.guardReach, f.guardAngle = a.charge.guardAngle;
   if (in.hold[s] && f.charging < a.charge.most - kEps) return;
   m.buffer[s] = 0, m.spent[s] = true;
   startCast(f, s, in);
@@ -81,7 +80,8 @@ float World::Ops::parry(Projectile& p, glm::vec2 from, glm::vec2 to) {
     const glm::vec2 dir = aimed ? glm::normalize(back) : look;
     p.effect.speed = std::clamp(p.effect.speed, kSentSlow, kSentFast);
     spend(p);
-    p.effect.damage = std::min(p.effect.damage * kSentDamage, kSentMost);
+    const bool struck = g->ward <= 0;
+    p.effect.damage = std::min(p.effect.damage * (struck ? kStruckDamage : kSentDamage), struck ? kStruckMost : kSentMost);
     p.effect.stun *= kSentStun, p.effect.execute = p.effect.mate = 0;
     p.effect.range = std::max(p.effect.range, aimed ? glm::length(back) + 1.5f : 0.f);
     p.vel = dir * p.effect.speed, p.travelled = 0, p.hitMask = 0, p.side = 0, p.sent = uint8_t(std::min(250, p.sent + 1));
@@ -121,16 +121,56 @@ const Effect* World::Ops::homing(int index) const {
   return nullptr;
 }
 
-void World::Ops::recall(Fighter& f, const Effect& e) {
-  for (Projectile& p : w.projectiles_) if (p.owner == f.id && p.effect.wielded && !p.home) returning(p);
-  for (Thing& t : w.things_) {
-    if (t.owner != f.id || t.gone || !w.kind(t).wielded) continue;
-    t.gone = 1;
-    Projectile p;
-    p.id = w.newId(f.id), p.owner = f.id, p.team = f.team, p.pos = t.pos, p.slot = t.slot, p.def = t.def, p.effect = e;
+void World::Ops::recall(Fighter& f) {
+  for (Projectile& p : w.projectiles_) if (p.owner == f.id && p.effect.wielded && !p.home) {
     returning(p);
-    w.projectiles_.push_back(std::move(p));
+    if (p.slot >= 0 && p.slot < kInputSlots) f.again[p.slot] = 0;
   }
+}
+
+// On its way out the weapon never comes to rest. It flies straight on, glances off walls, and once it is `range` away from its owner it comes
+// round in a wide bend until it heads for them again, passes by, and so on, until it is called.
+bool World::Ops::roam(Projectile& p, float distance) {
+  Fighter& owner = w.fighters_[size_t(p.owner)];
+  if (owner.act == Act::Dead) return false;
+  if (p.slot >= 0 && p.slot < kInputSlots) owner.again[p.slot] = std::max(owner.again[p.slot], 3 * kStep);        // its key stays the one that calls it
+  glm::vec2 dir = norm(p.vel, {0, 1});
+  const glm::vec2 from = p.pos, out = from - owner.pos;
+  const auto off = [&] { return std::remainder(angleOf(-out) - angleOf(dir), 2 * kPi); };
+  if (p.side == 0 && glm::length(out) > p.effect.range && glm::dot(dir, out) > 0) p.side = off() < 0 ? -1 : 1;
+  if (p.side != 0) {
+    const float most = p.effect.turn * distance / std::max(1.f, p.effect.speed);
+    if (std::abs(off()) <= most) dir = norm(-out, dir), p.side = 0;
+    else dir = dirOf(angleOf(dir) + float(p.side) * most);
+  }
+  p.vel = dir * p.effect.speed;
+  const glm::vec2 to = from + dir * distance;
+  Sweep wall = sweepCircle(w.ground(), from, to, p.radius, false);
+  if (w.phase_ == Phase::Fighting) parry(p, from, from + (to - from) * wall.t);
+  if (p.home) return true;
+  Thing* thing = nullptr;
+  for (Thing& t : w.things_) {
+    if (t.gone || t.team == p.team || w.kind(t).health <= 0) continue;
+    if (wall.built >= 0 && w.builtBy_[size_t(wall.built)] == t.id) { thing = &t; continue; }
+    float at = 0;
+    if (!w.kind(t).walls.empty() || glm::dot(t.pos - from, dir) <= 0 || !sweepHits(from, to, p.radius, t.pos, w.kind(t).radius, at) || (wall.hit && at > wall.t)) continue;
+    wall = {true, at, norm(from + (to - from) * at - t.pos, -dir), -1}, thing = &t;
+  }
+  for (const Fighter& t : w.fighters_) {
+    float at = 0;
+    if (glm::distance(t.pos, from) > kLeftBehind) p.hitMask &= ~bit(t.id);
+    if ((p.hitMask & bit(t.id)) || !canHit(p.team, t) || t.up() || !sweepHits(from, to, p.radius, t.pos, w.def(t.def).radius, at) || (wall.hit && at > wall.t)) continue;
+    p.hitMask |= bit(t.id), hits.push_back({p.owner, t.id, p.slot, dir, p.effect});
+  }
+  p.pos = from + (to - from) * wall.t + (wall.hit ? wall.normal * .02f : glm::vec2(0)), p.travelled += distance;      // clear of the wall, or it would meet it again at once
+  if (!wall.hit) { p.bounced = 0; return true; }
+  if (thing) strike(*thing, owner, p.effect.damage, p.pos, dir);
+  p.vel = (glm::dot(wall.normal, wall.normal) < .5f ? -dir : dir - wall.normal * (2 * std::min(0.f, glm::dot(dir, wall.normal)))) * p.effect.speed, p.side = 0;
+  Event e;
+  e.kind = EventKind::Bounced, e.fighter = p.owner, e.slot = p.slot, e.pos = p.pos, e.dir = norm(p.vel, {0, 1}), e.fx = p.effect.fx;
+  w.events_.push_back(std::move(e));
+  if (++p.bounced > 6) returning(p);             // wedged in somewhere
+  return true;
 }
 
 void World::Ops::returning(Projectile& p) {

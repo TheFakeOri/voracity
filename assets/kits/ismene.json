@@ -17,26 +17,24 @@
   "win": { "clip": "victory" },
   "charge": { "clip": "draw", "upper": true },
   "weapons": [
-    { "model": "selvage", "stance": "blade", "fire": { "clip": "slash", "either": ["slash_back"], "strike": 0.18, "upper": true } },
+    { "model": "selvage", "stance": "blade", "fire": { "clip": "slash", "either": ["slash_back", "cleave"], "strike": 0.262, "upper": true } },
     { "stance": "bare", "fire": { "clip": "spur", "strike": 0.18 } }
   ],
   "abilities": {
     "draw_taut": { "clip": "strike", "strike": 0.224, "lands": 1 },
-    "cast_off": { "clip": "cast_off", "strike": 0.17, "upper": true, "shot": "selvage", "shotScale": 1.25, "shotSpin": 2.6, "shotTurn": [0, 90, 90], "shotOffset": [-0.05, 0, -0.5] },
+    "cast_off": { "clip": "cast_off", "strike": 0.217, "shot": "selvage", "shotScale": 1.35, "shotSpin": 1.5, "shotTurn": [0, 90, 90], "shotOffset": [-0.05, 0, -0.5] },
     "take_up": { "clip": "take_up", "strike": 0.1, "upper": true },
-    "moth_hole": { "clip": "lob", "strike": 0.23, "upper": true, "held": [ { "model": "moth_cocoon", "node": "tool", "until": 0.23 } ] },
-    "distaff": { "clip": "aim", "upper": true, "held": [ { "model": "distaff", "node": "tool", "until": 1.95 } ] },
-    "thimble": { "clip": "shot", "strike": 0.26, "upper": true, "shot": "thimble_shell", "shotScale": 1.9, "held": [ { "model": "thimble", "node": "tool", "until": 0.7 } ] },
-    "snag": { "clip": "set", "strike": 0.24 },
-    "lacestar": { "clip": "lob", "strike": 0.23, "upper": true },
+    "moth_hole": { "clip": "tear", "strike": 0.335, "held": [ { "model": "moth_cocoon", "node": "tool", "scale": 1.7, "from": 0.13, "until": 0.335 } ] },
+    "distaff": { "clip": "distaff", "strike": 0.516, "upper": true, "held": [ { "model": "distaff", "node": "tool", "scale": 1.25, "until": 2.3 } ] },
+    "thimble": { "clip": "cannon", "strike": 0.37, "shot": "thimble_shell", "shotScale": 2.4, "held": [ { "model": "thimble", "node": "tool", "scale": 1.5, "until": 0.92 } ] },
+    "snag": { "clip": "plant", "strike": 0.3, "held": [ { "model": "snag", "node": "tool", "scale": 0.8, "until": 0.3 } ] },
+    "lacestar": { "clip": "weave", "strike": 0.395, "held": [ { "model": "lacestar", "node": "tool", "scale": 0.6, "from": 0.12, "until": 0.395 } ] },
     "long_stitch": { "clip": "pull", "strike": 0.06 },
-    "full_loom": { "clip": "loom", "strike": 0.36 }
+    "loose_ends": { "clip": "loom", "strike": 0.36 }
   },
   "things": {
-    "selvage": { "model": "selvage", "tilt": 160, "lift": 1.12, "scale": 1.15, "fade": false },
-    "moth_hole": { "model": "moth_hole", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "scale": 1.15, "glow": [0.4, 0.16, 0.75] },
-    "snag": { "model": "snag", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "scale": 1.5, "glow": [0.25, 0.1, 0.45] },
-    "lacestar": { "model": "lacestar", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "lift": 0.95, "scale": 1.3, "glow": [0.8, 0.35, 1.3] },
-    "loom": { "model": "loom", "arm": "arm", "idle": "idle", "expire": "expire", "scale": 1.12, "glow": [0.7, 0.3, 1.2] }
+    "moth_hole": { "model": "moth_hole", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "scale": 1.5, "glow": [0.7, 0.26, 1.3] },
+    "snag": { "model": "snag", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "scale": 1.7, "glow": [0.35, 0.14, 0.6] },
+    "lacestar": { "model": "lacestar", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "lift": 1.1, "scale": 1.7, "glow": [0.8, 0.35, 1.3] }
   }
 }

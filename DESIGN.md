@@ -134,10 +134,11 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   steps on it, or, with `once`, all of them strike everybody once. `Board::cells` has a bit for each that is left. Bots see them and walk around them (`bot.cpp`).
 - **Second presses.** `again` on an ability keeps its key open for that long; the choice that is `from` "again" then takes its place, without a cooldown of its own. `last` are the effects of the last shell in the magazine.
 - **Shots that stay.** A projectile with `bounces` comes back off walls, and with `what` it stands there as that thing in the end. `apart` lets a volley fly side by side, and a `trigger` effect turns it off to both sides.
-- **A weapon that leaves the hand** (`blade.cpp`). A projectile with `wielded` is the weapon itself and names in `what` the thing it turns into where it lands. `World::away` tells whether it is gone. Then abilities
-  with `wields` can't start and the choice that is `from` "away" takes the place of the attack. A `recall` effect brings it home, and so do its own lifetime and a parry.
+- **A weapon that leaves the hand** (`blade.cpp`). A projectile with `wielded` is the weapon itself. It never comes to rest: past `range` from its owner it comes round by `turn` degrees a second, it glances off walls and
+  things, and hits somebody again once it has been away from them (`Ops::roam`). `World::away` tells whether it is gone. Then abilities
+  with `wields` can't start and the choice that is `from` "away" takes the place of the attack. A `recall` effect brings it home, whenever its owner likes, and so does a parry.
 - **Charging.** An ability with `charge` begins when its key goes down (`Fighter::charging`) and is cast when it comes up or after `most` seconds. `peak` are the effects of a full one; a shorter one is weaker, down to `weak`.
-- **Sending shots back.** `guard` of an effect, `guardReach` of a charge and `ward` turn projectiles and lobs around (`Ops::parry`). The shot changes its owner, team and id, does half its damage and at most 16.
+- **Sending shots back.** `guard` of an effect turns projectiles and lobs around (`Ops::parry`): around a blow for so many seconds, or with an `aid` effect as a ward. The shot changes its owner, team and id. Off a blow it does 80% of its damage and at most 26, off a ward half and at most 16.
   `Projectile::def` keeps the character it came from, so its look, sound and name stay the same; use that instead of the owner's. `heavy` ones can't be sent back.
 - **Lines.** `beam` lasts for `duration` and follows the aim by `turn`; `World::beam` is the one that is on and `World::ray` how far it gets. `rays` leave a thing in `lines` directions. `pull` of a thing drags opponents in and swallows shots. `web` on a dash pulls to the aimed point.
 - **Choices with a wait of their own.** `rest` counts for one choice, `cooldown` for the whole key. Ask `World::wait` with a pick.
@@ -162,6 +163,8 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
   what its owner inflicts by chance more likely.
+- **Swarms.** A `summon` effect with `count` calls that many around the caster, one shortly after the other. Creatures with `hover` circle their target that many metres away until they can strike again. They share opponents out (`Ops::quarry`),
+  leave wild creatures alone, keep apart in the air and look over walls up to 12 m away, though what they strike with still needs a clear line. Give them little health: one blow each is the answer to them.
 - **Forms** (`EffectKind::Become`) change `Fighter::def`; `self` is the character that was chosen. Cooldowns of the other form wait in `rest`.
 - **Lasting effects** (`lasting.cpp`). `Fighter::lasting` is the list of what somebody has, `LastingDef` says what a kind does, and `Effect::apply` puts it on people.
   Only `inflict`, `wear` and `cure` change the list. `stunned`, `slowAmount`, `boost`, `lit` and the like are added up from it by `sum`, so never set those yourself.

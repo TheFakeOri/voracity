@@ -169,6 +169,8 @@ bool World::canSee(const Fighter& viewer, const Fighter& target) const {
       const float root = std::sqrt(disc), in = std::clamp((-b - root) / dd, 0.f, 1.f), out = std::clamp((-b + root) / dd, 0.f, 1.f);
       if ((out - in) * std::sqrt(dd) > 1.2f) return false;
     }
+  constexpr float kAbove = 12;                          // what flies in a swarm looks over the walls, but not very far
+  if (def(viewer.def).summon.hover > 0 && glm::distance(viewer.pos, target.pos) < kAbove) return true;
   return reaches(viewer, target);
 }
 bool World::blocked(glm::vec2 a, glm::vec2 b, float radius) const { return sweepCircle(ground(), a, b, radius, false).hit; }
@@ -711,7 +713,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     case EffectKind::Recall: case EffectKind::Beam: {
       Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
       ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.range;
-      if (e.kind == EffectKind::Recall) recall(f, e);
+      if (e.kind == EffectKind::Recall) recall(f);
       return;
     }
     default: break;
@@ -863,9 +865,10 @@ bool World::Ops::advance(Projectile& p, float distance) {
     emit(EventKind::Returned, owner, norm(p.vel, {0, 1}), p.slot);
     return false;
   }
-  distance = std::min(distance, p.effect.range - p.travelled);
   mirror(p);
   if (p.home) return true;
+  if (p.effect.wielded) return roam(p, distance);
+  distance = std::min(distance, p.effect.range - p.travelled);
   if (drag(p)) { if (p.shot) shots.push_back({p.owner, p.shot, Shot::Missed}); return false; }
   const glm::vec2 dir = norm(p.vel, {0, 1}), from = p.pos, to = from + dir * distance;
   if (w.phase_ == Phase::Fighting) {
@@ -1137,7 +1140,14 @@ void World::Ops::separate() {
       Fighter &a = w.fighters_[i], &b = w.fighters_[j];
       if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing || a.up() || b.up()) continue;
       const CharacterDef &da = w.def(a.def), &db = w.def(b.def);
-      if (da.summon.flies || db.summon.flies) continue;
+      if (da.summon.flies || db.summon.flies) {  // in the air only a swarm keeps apart, and no wall is in its way
+        if (da.summon.hover <= 0 || db.summon.hover <= 0) continue;
+        const float close = da.radius + db.radius - glm::distance(a.pos, b.pos);
+        if (close <= 0) continue;
+        const glm::vec2 aside = norm(b.pos - a.pos, dirOf(float(i + 3 * j))) * std::min(close * .3f, .06f);
+        a.pos -= aside, b.pos += aside;
+        continue;
+      }
       const float ra = w.def(a.def).radius, rb = w.def(b.def).radius, overlap = ra + rb - glm::distance(a.pos, b.pos);
       if (overlap <= 0) continue;
       const glm::vec2 push = norm(b.pos - a.pos, dirOf(float(i + 3 * j))) * std::min(overlap * .4f, .11f);

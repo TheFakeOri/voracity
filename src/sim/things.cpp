@@ -291,19 +291,24 @@ void World::Ops::become(Fighter& f, int index, float lasts) {
 }
 
 void World::Ops::summon(Fighter& f, const Effect& e) {
-  if (e.index < 0) return;
+  // Several at once come out all around the caster, one after the other.
+  for (int i = 0; e.index >= 0 && i < e.count; ++i) summon(f, e, i);
+}
+void World::Ops::summon(Fighter& f, const Effect& e, int nth) {
+  constexpr float kTurns = .11f;                 // seconds between two of a group
   const CharacterDef& d = w.def(e.index);
   Fighter* seat = nullptr;                       // a free one, or the one whose time is over first
   const auto left = [](const Fighter& o) { return o.act == Act::Dead ? -1.f : o.life; };
   for (Fighter& o : w.fighters_) if (o.owner == f.id && w.def(o.def).summon.boss == d.summon.boss && (!seat || left(o) < left(*seat))) seat = &o;
   if (!seat) return;
-  const glm::vec2 at = f.castPoint - f.castDir * std::max(0.f, w.memory_[size_t(f.id)].castReach - e.range);
+  const glm::vec2 out = e.count > 1 ? dirOf(angleOf(f.castDir) + 2 * kPi * float(nth) / float(e.count)) : f.castDir;
+  const glm::vec2 at = e.count > 1 ? f.pos + out * e.range : f.castPoint - f.castDir * std::max(0.f, w.memory_[size_t(f.id)].castReach - e.range);
   if (seat->act != Act::Dead) emit(EventKind::Expired, *seat, dirOf(seat->facing)).amount = float(seat->def);
   Fighter c;
   c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = e.index, c.home = f.home, c.called = int8_t(f.castSlot);
   c.pos = c.castPoint = d.summon.flies ? glm::clamp(at, -w.arena().half + d.radius, w.arena().half - d.radius) : freeSpot(w.ground(), at, d.width());
-  c.castDir = f.castDir, c.facing = angleOf(f.castDir);
-  c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter;
+  c.castDir = out, c.facing = angleOf(out);
+  c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter + kTurns * float(nth);
   *seat = c;
   Memory& m = w.memory_[size_t(c.id)];
   m = Memory{};
@@ -374,7 +379,7 @@ Thing* World::Ops::put(const Fighter& owner, int kind, glm::vec2 pos, float angl
   Thing t;
   t.id = w.newId(owner.id), t.owner = owner.id, t.team = owner.team, t.slot = slot, t.def = int16_t(def), t.kind = int16_t(kind);
   t.pos = pos, t.angle = angle, t.health = k.health, t.from = from;
-  if (slot >= 0 && k.loot.empty() && !k.wielded) t.longer = 1 + w.stats(owner).abilities;
+  if (slot >= 0 && k.loot.empty()) t.longer = 1 + w.stats(owner).abilities;
   w.things_.push_back(t);
   Event& ev = emit(EventKind::Placed, owner, dirOf(angle), slot);
   ev.other = t.id, ev.pos = pos, ev.fx = k.id;
@@ -573,7 +578,6 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const bool before = armed(t, k), fighting = w.phase_ == Phase::Fighting;
   t.age += kStep;
   t.since += kStep;
-  if (k.wielded && owner.act == Act::Dead) { t.gone = 1; return; }
   if (k.follows) {
     if (owner.act == Act::Dead) { t.gone = 1; return; }
     t.pos = owner.pos;
@@ -647,7 +651,6 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;
   if (done || (t.age >= k.life * t.longer && t.since > rest && t.ride <= 0)) {
-    if (const Effect* e = k.wielded ? homing(t.def) : nullptr) recall(w.fighters_[size_t(t.owner)], *e);
     t.gone = 1;
   }
 }

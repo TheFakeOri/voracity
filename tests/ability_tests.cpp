@@ -102,7 +102,7 @@ void numbers_are_those_of_the_fight() {
 // Ismene's blade and tools: charged to the full, held on a beam, and set down.
 void the_blade_and_the_tools() {
   struct Case { int slot, pick; float away, hold, watch, burns; };
-  for (const Case& c : {Case{Attack, 0, 1.4f, 0, .4f, 0}, {Skill, 0, 2.5f, 1.2f, 2, 0}, {Skill3, 1, 3, 0, 3, 1.45f}, {Skill3, 2, 3, 0, 2, 0}, {Skill3, 3, 2, 0, 3, 0}, {Skill3, 4, 2, 0, 4, 0}, {Ult, 0, 1.4f, 0, 7, 5}})
+  for (const Case& c : {Case{Attack, 0, 1.4f, 0, .6f, 0}, {Skill, 0, 2.5f, 1.3f, 2.2f, 0}, {Skill3, 1, 3, 0, 3, 1.6f}, {Skill3, 2, 3, 0, 2, 0}, {Skill3, 3, 2, 0, 3, 0}, {Skill3, 4, 2, 0, 4, 0}})
     for (const bool items : {false, true}) {
       Trial t("ismene", c.away);
       if (items) t.give("whetstone"), t.give("chipped_focus");
@@ -116,6 +116,20 @@ void the_blade_and_the_tools() {
   Trial t("ismene", 1.4f);
   const std::vector<std::string> notes = t.info(Attack).notes;
   CHECK(std::any_of(notes.begin(), notes.end(), [](const std::string& n) { return n.starts_with("If it meets nothing"); }));
+}
+// What her wasps do is told for one dart of one of them.
+void the_wasps_are_told() {
+  for (const bool items : {false, true}) {
+    Trial t("ismene", 4);
+    if (items) t.give("chipped_focus");
+    const AbilityInfo info = t.info(Ult);
+    bool typed = true;
+    t.use(Ult, 1, typed, DamageType::Magical);
+    float dart = 0;
+    for (int i = 0; i < 300; ++i) { t.step(); for (const Event& e : t.w.events()) if (e.kind == EventKind::Hit && t.w.fighters()[size_t(e.fighter)].owner == 0) dart = std::max(dart, e.amount), typed &= info.lines[0].type == e.type; }
+    CHECK(info.lines.size() == 1 && typed && dart > 0 && std::abs(total(info) - dart) < .02f);
+    CHECK(std::any_of(info.notes.begin(), info.notes.end(), [](const std::string& n) { return n.starts_with("Calls 5"); }));
+  }
 }
 // Orrek's cuts: told for one, and all of them together while they are there.
 void the_cuts_are_counted() {
@@ -194,7 +208,7 @@ void everything_is_told() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"counting", what_an_item_counts}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"everything", everything_is_told}};
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"counting", what_an_item_counts}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"everything", everything_is_told}};
   int ran = 0;
   for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
   std::printf("%d failures\n", failures);

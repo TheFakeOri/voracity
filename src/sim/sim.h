@@ -103,9 +103,9 @@ struct Effect {
   // 180 degrees is all around, and doesn't depend on having the weapon in hand.
   float guard = 0, guardReach = 1.5f, guardAngle = 1.f;
   bool web = false;                            // Dash: pulled to the aimed point, wherever the feet are running. Over low walls, up to a tall one
-  bool wielded = false;                        // Projectile: this is the weapon itself. Whoever threw it is without until it is back
+  bool wielded = false;                        // Projectile: this is the weapon itself. It flies on, no further than `range` from whoever threw it, who is without until they call it back
   bool heavy = false;                          // Projectile, Lob: runs along the ground or weighs too much to be sent back
-  float turn = 0;                              // Beam: radians per second it can follow the aim
+  float turn = 0;                              // Beam: radians per second it can follow the aim. The thrown weapon: how fast it comes round
   Drop drop{};                                 // Projectile: damage lost on the way. With it, `range` can be left out and is kEndless then
   float head = 0;                              // Projectile: this many times the damage in the head. Only shots that are aimed up and down can hit one, see EyesDef
   int loads = 0;                               // 1: the weapon in hand is loaded at once, 2: all of them
@@ -148,7 +148,6 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   float missed = 0;                             // Attack: the same after a blow that met nothing: no opponent, nothing that can be broken, and no shot that it sent back
   // Held to gather strength and let go to strike. `effects` are for a full charge; a shorter one does less, down to `weak` of the damage, the push and the way.
   struct Charge { float full = 0, most = 0, weak = .4f, move = .6f;   // seconds until it is full, and until the arm gives way; factor on the run speed meanwhile
-    float guardReach = 0, guardAngle = 0;       // sends shots back while it is held
     std::vector<Effect> peak{};                 // replaces `effects` for a full one; empty = no difference
     bool exists() const { return full > 0; } } charge{};
   // Attack, for a fighter with eyes: what looking down the sights does. zoom: how much larger everything gets; time: seconds until the weapon is up;
@@ -184,6 +183,7 @@ struct ChasedDef { std::string what; int index = -1; float halfAngle = 0; };   /
 struct SummonDef { float life = 0, enter = 0; bool boss = false, flies = false;   // life above zero = a creature that others call
   std::string kind; int tribe = -1;            // what sort of creature it is, for those that ask for one; link() numbers them
   int gold = 0;                                // for whoever kills it; what lives in the camps of an arena carries some
+  float hover = 0;                             // circles its target this many metres away between two blows. Such creatures share the opponents out and leave wild ones alone
   float cuts = 0;                              // while it lives, whatever its owner inflicts by chance happens that much more often
   std::vector<Effect> falls{}; };              // area bursts around it when it is killed, not when its time is over or it is given up
 struct Wall { glm::vec2 center{0}, half{1}; float angle = 0; bool circle = false; bool low = false;  // circle: radius = half.x; low: blocks movement, not projectiles
@@ -215,7 +215,6 @@ struct ThingDef { std::string id, name;
   float pull = 0;                              // drags opponents inside `area` towards it, metres per second, and bends their shots. What reaches the middle is swallowed
   // While its owner has switched it on (Fighter::vivid) it lights up what lies in front of it: opponents there are seen, and get `rate` stacks of Lit a second.
   struct Glare { float length = 0, halfAngle = 0, rate = 1; bool exists() const { return length > 0; } } glare;
-  bool wielded = false;                        // its owner's weapon, stuck where it was thrown. Flies home when its time is over
   std::string better[2]; int upgrade[2]{-1, -1};  // the same out of a better material
   // A piece that its owner sends about with Input::grow. Its effects go off once it stands, and again wherever an order takes it.
   struct Orders { float range = 0, speed = 14, cooldown = 3;   // how far one goes, and seconds from its arrival to the next one

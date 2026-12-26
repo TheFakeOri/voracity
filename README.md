@@ -118,7 +118,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Hask | Night warden with a pistol and a strong searchlight, who sees nothing outside its beam. Whoever stands in his light gets lit, more and more. He watches the rest of the arena through his trail cameras. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
-| Ismene Quarl | Blade weaver, half woman, half loom. A burning blade she can charge, throw and pull back, five odd tools, and a line that pulls her wherever she aims. Her blade sends shots back. |
+| Ismene Quarl | Blade weaver, half woman, half loom. A slow, heavy blade she can charge, and throw like a boomerang that flies on until she calls it, five odd tools, a line that pulls her wherever she aims, and five wasps for the end. A well-timed blow sends shots back. |
 | Halden Roe | Salvager with four guns. Whoever plays him sees the fight through his eyes, in first person, while everybody else sees it from above. A sensor in the ground shows him opponents through walls, and for a few seconds his bullets go through them too. |
 
 Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
@@ -288,20 +288,20 @@ Ismene fights with a blade of burning thread, and most of what she does turns on
 
 | Ability | What it does |
 |---|---|
-| The Selvage (left click) | A wide cut. Shots that meet the swing fly back at whoever fired them, with half their damage. A swing that meets nothing, neither an opponent nor something that can be broken nor a shot, can't be repeated for 3.5 seconds. |
-| Draw Taut (1) | Hold to charge, let go to lunge and cut. A full charge cuts wider, harder and slows. Shots from the front bounce off while she holds it. |
-| Cast Off (2) | Throws the blade through everybody on its way to the pointer, where it sticks in the ground. Press again to pull it back through walls and people. It comes back by itself after a while. |
+| The Selvage (left click) | A slow, heavy cut. A shot that meets the blade within about a tenth of a second of the blow flies back at whoever fired it, with 80% of its damage. Earlier or later it simply hits. A swing that meets nothing, neither an opponent nor something that can be broken nor a shot, can't be repeated for 3.5 seconds. |
+| Draw Taut (1) | Hold to charge, let go to lunge and cut. A full charge cuts wider, harder and slows. Holding it stops nothing; only the cut itself sends shots back. |
+| Cast Off (2) | Throws the blade like a boomerang. It never stops or sticks: it cuts through people, glances off walls and comes round in wide bends for as long as you like. Press again to pull it back through walls and people. |
 | Work basket (3) | Five tools, each with its own cooldown. Hold the key and turn the wheel to choose, let go to use. |
 | Long Stitch (Space) | A line to the pointer that pulls her there, over water and low walls. Two charges. |
-| Full Loom (R) | Five seconds in a ring of threads that sends all shots back, cuts whoever is close and makes everything ready twice as fast. |
+| Loose Ends (R) | Five Pinwasps with short blades tear loose and hunt for ten seconds. They fly and look over walls, share opponents out, circle them and dart in. One solid hit brings a wasp down, a dart can be sidestepped, and a dash leaves them behind for a while. |
 
 | Tool | What it does |
 |---|---|
 | Moth Hole | Drags opponents in, swallows their shots, then snaps shut. |
-| Distaff | A steady beam that follows the pointer slowly. |
-| Thimble Cannon | A shell that bursts and throws everybody back. |
+| Distaff | Winds up for half a second, then burns across 22 metres. The beam follows the pointer slowly. |
+| Thimble Cannon | A shell that bursts wide and throws everybody back. |
 | Snag | A trap that hurts and holds whoever comes close. Two at a time. |
-| Lacestar | Hangs in the air and fires five rays at once, three times. Lines on the ground show where. It can be shot down. |
+| Lacestar | Hangs in the air and fires six rays at once, three times. Lines on the ground show where. It can be shot down. |
 
 What rolls along the ground, such as Maud's towers and Holgrun's fault line, is too heavy to be sent back.
 

@@ -279,6 +279,7 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
         case Purpose::Draw: if (int(self.hand.size()) <= me.deck.hand - 1) worth = .8f; break;
         case Purpose::Call:
           if (s == Slot::Ult && w.creature(self.id, true)) break;
+          if (s == Slot::Ult && a.effects.front().count > 1) { if (m.visible && dist < 9) worth = 1; break; }     // a swarm is short-lived
           if (w.phaseTime_ > 1.f || m.visible) worth = w.creatures(self.id, false) >= me.pack && a.needed.empty() && s != Slot::Ult ? .3f : 1.f; break;
         case Purpose::Change: if (self.form <= 0 && m.visible && dist < 9 && w.phaseTime_ > 2) worth = foe.lit > 40 ? .3f : foe.lit > 5 ? 1.f : .7f; break;    // close to the stun, the light is worth more
         case Purpose::Flash:
@@ -719,11 +720,11 @@ void World::Ops::fence(const Fighter& self, Input& in) {
     if (in.hold[s] && dist < 3.2f && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.wielded; })) in.hold[s] = false;   // it does more in the hand
     if (a.charge.exists() && !in.hold[s] && m.skill && m.visible && dist < 7 && dist > 2.5f && self.castSlot < 0 && m.task < 0 && w.ready(self, s)) in.hold[s] = true;
     if (a.from != AbilityDef::From::Again || a.effects.front().kind != EffectKind::Recall || self.castSlot >= 0) continue;
-    for (const Thing& t : w.things_) {
-      if (t.owner != self.id || !w.kind(t).wielded) continue;
-      float at = 0;
-      const bool through = m.visible && sweepHits(t.pos, self.pos, a.effects.front().radius, m.seenPos, .35f, at);
-      if (through || t.age > (dist < 4 ? .25f : 1.6f)) in.hold[s] = !m.held[s];
+    for (const Projectile& p : w.projectiles_) {
+      if (p.owner != self.id || !p.effect.wielded || p.home) continue;
+      float at = 0;                              // when it would cut through them, when it is needed, or when it has been around long enough
+      const bool through = m.visible && sweepHits(p.pos, self.pos, a.effects.front().radius, m.seenPos, .35f, at), had = p.travelled > p.effect.range * .5f;
+      if ((through && had) || (dist < 4 ? had : p.travelled > 55)) in.hold[s] = !m.held[s];
     }
   }
   const AbilityDef& swing = w.ability(self, Slot::Attack);

@@ -72,6 +72,24 @@ public:
   void ready(glm::vec3 pos, const FxStyle&);                                // a short bright ring
   void collapse(glm::vec2 pos, float radius, const FxStyle&);               // a hole snaps shut
   void cuts(glm::vec2 pos, int count, const FxStyle&);                      // old wounds open, one after the other
+  // The weaver's tools, in tool_effects.cpp. Those with `dt` are for every frame.
+  void windUp(glm::vec3 at, glm::vec3 to, const FxStyle&, float full, float dt);        // before a beam: full 0..1
+  void ignition(glm::vec3 at, glm::vec2 dir, const FxStyle&);                           // it breaks loose
+  void lance(glm::vec3 from, glm::vec3 to, const FxStyle&, float width, float strength, float dt);      // a beam that burns what it touches
+  void cannon(glm::vec3 at, glm::vec2 dir, const FxStyle&);
+  void shell(int id, glm::vec3 at, glm::vec2 dir, const FxStyle&, float dt);
+  void shellBurst(glm::vec2 pos, float radius, const FxStyle&);
+  void whirlpool(glm::vec2 pos, float radius, const FxStyle&, float strength, float dt);
+  void caught(glm::vec2 pos, glm::vec2 who, const FxStyle&);                            // every frame, for each it drags
+  void implode(glm::vec2 pos, float radius, const FxStyle&);
+  void snare(glm::vec2 pos, float radius, const FxStyle&);
+  void bound(glm::vec2 pos, const FxStyle&, float strength);                            // every frame, for whoever it holds
+  void starRay(glm::vec3 from, glm::vec3 to, const FxStyle&);
+  void starFlare(glm::vec3 at, const FxStyle&);
+  void wheel(int id, glm::vec3 at, float radius, const FxStyle&, bool home, float dt);  // the thrown blade
+  void ricochet(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
+  void unwind(glm::vec2 pos, const FxStyle&, bool out);                                 // a creature of thread comes out of it, or falls back into it
+  void dart(glm::vec2 from, glm::vec2 dir, float far, const FxStyle&);                  // the way a pinwasp strikes
   void emit(FrameScene&) const;
 private:
   struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true, plain = false; };   // life 0 = only for this frame
