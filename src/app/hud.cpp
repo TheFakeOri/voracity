@@ -10,7 +10,7 @@
 namespace vor {
 using namespace tone;
 namespace {
-constexpr float kNumberLife = .85f, kStartWord = .95f, kNoteLife = 2.6f, kNames = 5.5f, kChartWide = 246, kTrail = 2.2f, kRemember = 7;     // kNames: metres from which the name of a weapon on the ground can be read
+constexpr float kNumberLife = .85f, kStartWord = .95f, kNoteLife = 2.6f, kNames = 5.5f, kChartWide = 246;     // kNames: metres from which the name of a weapon on the ground can be read
 constexpr float kCardTall = 737.f / 384.f, kPlayed = .3f;      // a card is this much taller than wide; seconds in which a played one goes
 constexpr size_t kMaxNumbers = 24, kMaxNotes = 4, kMaxFallen = 5;
 constexpr float kFallenLife = 6.5f;
@@ -74,7 +74,7 @@ void Hud::fell(const std::string& by, glm::vec4 byColor, const std::string& who,
   fallen_.push_back({by, who, byColor, whoColor});
 }
 void Hud::roundWon(int winner, int player, int fighter) { bannerKind_ = winner < 0 ? 3 : winner == player ? 1 : 2; bannerFor_ = fighter; banner_ = 0; }
-void Hud::roundStarted() { fight_ = kStartWord, knell_ = 99; for (Known& k : known_) k.since = 99; }
+void Hud::roundStarted() { fight_ = kStartWord, knell_ = 99; }
 void Hud::knell() { knell_ = 0, ++knells_; }
 void Hud::update(float dt, const World& world, int player) {
   time_ += dt;
@@ -97,8 +97,6 @@ void Hud::update(float dt, const World& world, int player) {
     const bool seen = world.phase() != Phase::Fighting || f.act == Act::Dead || o.act == Act::Dead || o.team == f.team || world.canSee(f, o);
     k.seen = approach(k.seen, seen ? 1.f : 0.f, dt / .25f);
     if (seen) k.health = share(world, o);
-    k.since = seen || o.shown > 0 ? 0 : k.since + dt;
-    if (k.since <= 0) k.pos = o.pos;
     k.chip = k.chip < k.health ? k.health : std::max(k.health, k.chip - dt * .55f);
   }
   for (Fallen& each : fallen_) each.age += dt;
@@ -722,26 +720,7 @@ bool Hud::aside(const Ui& ui, const ViewCamera& camera, glm::vec2 screen, glm::v
   return true;
 }
 
-void Hud::trails(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const Content& content, const Roster& roster, const World& world, const Fighter& me) const {
-  if (world.phase() != Phase::Fighting || me.act == Act::Dead || content.chart < 0) return;
-  const float before = ui.alpha;
-  for (const Fighter* f : people(world)) {
-    if (f->team == me.team || f->act == Act::Dead || size_t(f->id) >= known_.size()) continue;
-    const Known& k = known_[size_t(f->id)];
-    glm::vec2 at;
-    if (k.since > kTrail || !aside(ui, camera, screen, k.pos, me.pos, at)) continue;
-    ui.alpha = before * saturate((kTrail - k.since) / 1.2f);
-    const Box b{at - 24.f, {48, 48}};
-    ui.soft(b, with(kFoe, .55f), 12, 3);
-    ui.rect(b.grown(3), with(kInk, .92f), 4);
-    drawPortrait(ui, content, roster.of(f->self), b);
-    ui.frame(b.grown(1), kFoe, 2, 3);
-    ui.text(at + glm::vec2(0, 37), whole(glm::distance(k.pos, me.pos)) + " m", {17, kBone, kNarrow, .03f, 1});
-  }
-  ui.alpha = before;
-}
-
-// North is up, as on the screen. Opponents are on it while they are seen or shown, and where that was for a while after.
+// North is up, as on the screen. Nothing on it tells where opponents are.
 void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighter& me) const {
   if (content.chart < 0) return;
   const glm::vec2 half = content.arena.half;
@@ -759,13 +738,8 @@ void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighte
     ui.rect({at - glm::vec2(4.5f, 3.5f), {9, 7}}, with(kInk, .95f), 1), ui.rect({at - glm::vec2(3, 2), {6, 4}}, kGlow, 1);
   }
   for (const Fighter* f : people(world)) {
-    if (f->act == Act::Dead || f->id == me.id || size_t(f->id) >= known_.size()) continue;
-    const Known& k = known_[size_t(f->id)];
-    const bool foe = f->team != me.team;
-    const float a = foe ? saturate((kRemember - k.since) / (kRemember - 1)) : 1.f;
-    if (a <= 0) continue;
-    if (foe && struck > 0) ui.rect({place(k.pos) - (4 + 14 * (1 - struck)), glm::vec2(8 + 28 * (1 - struck))}, with(kFoe, .45f * struck), 4 + 14 * (1 - struck));
-    dot(place(k.pos), 4, with(foe ? glm::mix(kFoe, kBad, .5f) : kMate, k.since > .1f ? .7f * a : 1.f));
+    if (f->act == Act::Dead || f->id == me.id || f->team != me.team) continue;
+    dot(place(f->pos), 4, kMate);
   }
   if (me.act == Act::Dead) return;
   const glm::vec2 at = place(me.pos), way = dirOf(me.facing);
@@ -1145,7 +1119,6 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   else if (!world.matchOver()) {
     finds(ui, camera, screen, world, me, content.kits[size_t(me.def)].get(), rows.empty() ? Box{} : Box{rows.front().pos, {rows.front().size.x, rows.back().bottom() + 44 - rows.front().pos.y}});
     abilities(ui, content, world, me, mode, spots);
-    if (!own.eyes.exists()) trails(ui, camera, screen, content, roster, world, me);
   }
   if (!world.matchOver() && !mode.through) chart(ui, content, world, me);
   const float cx = ui.room.x / 2;
