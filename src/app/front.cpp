@@ -375,7 +375,7 @@ void Front::drawChoice(Ui& ui) const {
     ui.frame(b, lit ? kBrass : with(kBone, .20f), lit ? 2.f : 1.f, 2);
     const std::string name = i < n ? content_.defs[size_t(roster_.list[size_t(i)].def)].name : "Random";
     const Letters l{16, lit ? kGlow : kBone, kNarrow, .05f, 1, .8f};
-    ui.text({b.mid().x, b.bottom() - 13}, Ui::fit(name, b.size.x - 6, l), l);
+    ui.text({b.mid().x, b.bottom() - 13}, Ui::fit(ui.width(name, l) > b.size.x - 6 ? name.substr(0, name.find(' ')) : name, b.size.x - 6, l), l);
     if (const Content::Ready s = i < n ? content_.state(roster_.list[size_t(i)].def) : Content::Ready::Yes; s != Content::Ready::Yes) {       // still on its way, or lost
       const Box bar{{b.pos.x + 8, b.bottom() - 4}, {b.size.x - 16, 2}};
       const float at = std::fmod(time_ * .7f + float(i) * .13f, 1.3f) - .3f, a = std::clamp(at, 0.f, 1.f), z = std::clamp(at + .3f, 0.f, 1.f);

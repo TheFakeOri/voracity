@@ -26,6 +26,7 @@ public:
   float looking() const { return facing_ + turn_; }           // where its upper body faces
   bool emptyHanded() const { return top_.move && top_.move->away && !top_.leaving; }      // what it always carries is put away
   bool bare() const { return top_.move && (top_.move->bare || top_.move->away) && !top_.leaving; }      // the weapon is put away
+  float sweep() const { return !top_.move || top_.move->clips.empty() ? 0.f : float(top_.move->sweep) * (top_.first.clip == top_.move->clips.front().clip ? 1 : -1); }      // which way the blade goes
   float height() const;                                       // metres above the ground
   void pose(Instance&) const;
   void holding(std::vector<Instance>& scene, int body, const std::vector<uint8_t>& cards) const; // adds what it holds, on the hand of the instance `body`; cards: Fighter::hand

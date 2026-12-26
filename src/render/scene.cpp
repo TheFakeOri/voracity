@@ -320,6 +320,7 @@ void Renderer::Impl::buildEffects(const FrameScene& s) {
     for (size_t i = 1; i < trailPoints.size(); ++i) total += glm::length(glm::vec3(trailPoints[i] - trailPoints[i - 1]));
     if (!(total > 1e-4f)) continue;
     TrailVertex prev[2];
+    const float tint = glm::uintBitsToFloat(glm::packUnorm4x8(glm::vec4(glm::clamp(t.tint, 0.f, 1.f), glm::clamp(t.cover, 0.f, .49f))));   // under a half, or the bits can spell "not a number"
     glm::vec3 lastSide(0);
     for (size_t i = 0; i < trailPoints.size(); ++i) {
       const glm::vec3 p(trailPoints[i]), a(trailPoints[i ? i - 1 : 0]), b(trailPoints[std::min(i + 1, trailPoints.size() - 1)]);
@@ -327,11 +328,13 @@ void Renderer::Impl::buildEffects(const FrameScene& s) {
       glm::vec3 side = glm::cross(b - a, s.camera.eye - p);
       const float l = glm::length(side);
       side = l > 1e-6f ? side / l : lastSide;
-      if (glm::dot(side, lastSide) < 0) side = -side;
+      if (t.cut) side = glm::normalize(glm::vec3(p.x - t.centre.x, 0, p.z - t.centre.z) + glm::vec3(1e-5f, 0, 0));
+      else if (glm::dot(side, lastSide) < 0) side = -side;
       lastSide = side;
       const float u = along / total, soft = glm::smoothstep(0.f, .12f, u) * glm::smoothstep(0.f, .12f, 1 - u);
-      const glm::vec4 c(glm::vec3(t.color), t.color.a * soft);
-      const TrailVertex now[2] = {{glm::vec4(p - side * trailPoints[i].w, -1), c}, {glm::vec4(p + side * trailPoints[i].w, 1), c}};
+      const glm::vec4 c(glm::vec3(t.color), t.cut ? t.color.a : t.color.a * soft);
+      const glm::vec4 cut = t.cut ? glm::vec4(u, 1 + t.worn, t.seed, tint) : glm::vec4(0);
+      const TrailVertex now[2] = {{glm::vec4(p - side * trailPoints[i].w, -1), c, cut}, {glm::vec4(p + side * trailPoints[i].w, 1), c, cut}};
       if (i) trailVerts.insert(trailVerts.end(), {prev[0], prev[1], now[0], now[0], prev[1], now[1]});
       prev[0] = now[0]; prev[1] = now[1];
     }

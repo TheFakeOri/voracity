@@ -153,7 +153,7 @@ bool Renderer::Impl::createPipelines() {
   fx.layout = postLayout; fx.strip = true; fx.color = sceneFormat();
   { Desc d = fx; d.vs = code(spv_decal_vert); d.fs = code(spv_decal_frag); d.samples = samples; d.blend = Blend::Premultiplied; d.depth = true; d.compare = VK_COMPARE_OP_ALWAYS; make(pipes.decal, d); }
   { Desc d = fx; d.vs = code(spv_particle_vert); d.fs = code(spv_particle_frag); d.blend = Blend::Premultiplied; make(pipes.particle, d); }
-  { Desc d = fx; d.vs = code(spv_trail_vert); d.fs = code(spv_trail_frag); d.blend = Blend::Add; d.strip = false; make(pipes.trail, d); }
+  { Desc d = fx; d.vs = code(spv_trail_vert); d.fs = code(spv_trail_frag); d.blend = Blend::Premultiplied; d.strip = false; make(pipes.trail, d); }
   { Desc d = fx; d.vs = code(spv_ui_vert); d.fs = code(spv_ui_frag); d.color = kLdr; d.blend = Blend::Premultiplied; make(pipes.ui, d); }
   return ok;
 }

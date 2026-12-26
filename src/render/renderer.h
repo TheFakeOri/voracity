@@ -50,7 +50,9 @@ struct Decal {                                 // projected on the ground plane 
   glm::vec4 color{1}; float fill = 1;          // 0..1 progress sweep
   int picture = -1;                            // from loadPicture, for DecalShape::Picture
 };
-struct Trail { std::vector<glm::vec4> points; glm::vec4 color{1}; };  // xyz + half width, additive ribbon (slashes, dash streaks)
+// xyz + half width: a ribbon of light that turns its face to the eye (dash streaks). With `cut` it is the sweep of a blade instead: it lies flat around
+// `centre`, bright along its outer edge, with a body of `tint` that covers what is behind it and falls to strips as `worn` goes from 0 to 1.
+struct Trail { std::vector<glm::vec4> points; glm::vec4 color{1}; bool cut = false; glm::vec3 centre{0}, tint{1}; float worn = 0, cover = 0, seed = 0; };
 // Shapes that UiRect::icon can draw without a picture.
 inline constexpr int kInset = 63;             // for UiRect::icon: the picture of the inset, see Renderer::draw
 enum class Sign : int { Slash, Bolt, Chevrons, Skull, Fang, Left, Right, Check, MouseLeft, MouseRight, MouseWheel, Die, Cross, Drop, FangRight, FangLeft, Disc, Count };

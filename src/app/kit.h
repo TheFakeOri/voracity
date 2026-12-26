@@ -44,6 +44,7 @@ struct Spawn { int prop = -1; float at = 0; };                 // a prop where t
 // Something a fighter does with its body. Times are seconds into its clips, which play one after the other.
 struct Move {
   std::vector<ClipRef> clips; float length = 0;
+  int sweep = 0;                       // a swing: 1 goes from the right to the left, -1 the other way, and `either` the opposite. 0 = not said
   std::vector<ClipRef> either;         // takes turns with clips.front() from one use to the next
   bool upper = false;                  // legs keep running underneath
   int lands = 0;                       // which effect of the ability `strike` belongs to, counted from 0
