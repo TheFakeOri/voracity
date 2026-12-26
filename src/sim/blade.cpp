@@ -73,12 +73,14 @@ float World::Ops::parry(Projectile& p, glm::vec2 from, glm::vec2 to) {
     Event& ev = emit(EventKind::Reflected, *g, way);
     ev.pos = at, ev.fx = p.effect.fx;
     p.pos = at;
+    if (g->guard > 0) met(*g);
     if (p.effect.wielded) { returning(p); ev.dir = norm(p.vel, way); return t; }
     const Fighter& shooter = w.fighters_[size_t(p.owner)];
     const glm::vec2 back = shooter.pos - at, look = dirOf(g->facing);
     const bool aimed = shooter.act != Act::Dead && glm::length(back) > .1f && (g->ward > 0 || apartFrom(angleOf(back), g->facing) < kAssist);
     const glm::vec2 dir = aimed ? glm::normalize(back) : look;
     p.effect.speed = std::clamp(p.effect.speed, kSentSlow, kSentFast);
+    spend(p);
     p.effect.damage = std::min(p.effect.damage * kSentDamage, kSentMost);
     p.effect.stun *= kSentStun, p.effect.execute = p.effect.mate = 0;
     p.effect.range = std::max(p.effect.range, aimed ? glm::length(back) + 1.5f : 0.f);
@@ -96,6 +98,7 @@ bool World::Ops::parry(Lob& l) {
   const glm::vec2 at = l.pos(), way = l.landed() ? glm::vec2(0) : norm(l.to - l.from, {0, 1});
   const Fighter* g = l.effect.heavy ? nullptr : guarding(at, way, l.team);
   if (!g || !w.clearSight(g->pos, at)) return false;
+  if (g->guard > 0) met(*g);
   const Fighter& thrower = w.fighters_[size_t(l.owner)];
   const glm::vec2 back = thrower.pos - at, look = dirOf(g->facing);
   const bool aimed = thrower.act != Act::Dead && glm::length(back) > .1f && (g->ward > 0 || apartFrom(angleOf(back), g->facing) < kAssist);
@@ -172,7 +175,9 @@ void World::Ops::beam(Fighter& f, const Input& in) {
   tick.damage *= kBeamTick;
   if (struck >= 0) {
     const Fighter& t = w.fighters_[size_t(struck)];
-    if (canHit(f.team, t) && !guarding(t.pos - f.castDir * .5f, f.castDir, f.team)) hits.push_back({f.id, struck, f.castSlot, f.castDir, std::move(tick)});
+    if (!canHit(f.team, t)) return;
+    if (const Fighter* g = guarding(t.pos - f.castDir * .5f, f.castDir, f.team)) met(*g);
+    else hits.push_back({f.id, struck, f.castSlot, f.castDir, std::move(tick)});
     return;
   }
   const glm::vec2 end = f.pos + f.castDir * (far + .1f);
@@ -192,7 +197,8 @@ void World::Ops::rays(const Thing& t, const Effect& e) {
       float at = 0;
       if ((struck & bit(f.id)) || !canHit(t.team, f) || f.up() || !sweepHits(t.pos, end, e.radius, f.pos, w.def(f.def).radius, at)) continue;
       struck |= bit(f.id);
-      if (guarding(f.pos - dir * .5f, dir, t.team) != &f) hits.push_back({t.owner, f.id, t.slot, dir, e});
+      if (guarding(f.pos - dir * .5f, dir, t.team) == &f) met(f);
+      else hits.push_back({t.owner, f.id, t.slot, dir, e});
     }
     for (Thing& o : w.things_) if (float at = 0; o.team != t.team && !o.gone && sweepHits(t.pos, end + dir * .1f, e.radius, nearest(o, end), .05f, at)) strike(o, owner, e.damage, nearest(o, end), dir);
   }

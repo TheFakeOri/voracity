@@ -127,6 +127,7 @@ struct Teller {
         damage(e.type, e.damage * float(times), strength, how, e.kind == EffectKind::Beam);
         if (e.echo > 0) damage(e.type, e.damage, strength, "again from your shadow, which follows " + seconds(e.echo) + " later");
       }
+      if (e.drop.exists()) note("Full damage up to " + metres(e.drop.from) + ", then less and less: " + percent(e.drop.least) + " from " + metres(e.drop.to) + " on");
       if (e.burn > 0) damage(e.type, e.burnDamage, 1, "to every enemy in the fire, for " + seconds(e.burn * (weapon ? 1 : 1 + has.abilities)), true);
       rest(e, true);
       switch (e.kind) {
@@ -289,9 +290,10 @@ struct Teller {
       out.facts.push_back("Charges in " + seconds(wait / d.beam.idle));
       note("Charges faster with every stack of light on an enemy, in " + seconds(wait / d.beam.most) + " at best");
     } else if (!a.free() && wait > 0) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
+    if (a.missed > 0) note("If it meets nothing: ready again after " + seconds(a.missed));
     float reach = 0;
     for (const Effect& e : list) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, e.range);
-    if (reach > 0) out.facts.push_back("Range " + metres(reach));
+    if (reach >= kEndless) out.facts.push_back("No maximum range"); else if (reach > 0) out.facts.push_back("Range " + metres(reach));
     if (a.charges > 1) out.facts.push_back(std::to_string(a.charges) + " charges");
     if (a.shells > 0) {
       out.facts.push_back("Max ammo " + std::to_string(here ? w->ammo(*f, pick) : a.shells));
