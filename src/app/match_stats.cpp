@@ -2,46 +2,66 @@
 #include <algorithm>
 namespace vor {
 namespace { constexpr float kBlow = .12f; }
-void MatchStats::begin(const World& w, int me, const std::string& opponent, bool online) {
+const MatchReport::Side& MatchReport::best() const {
+  const Side* best = &sides.front();
+  if (!won()) for (const Side& s : sides) if (s.score > best->score || (s.score == best->score && !own(s.team) && s.dealt > best->dealt)) best = &s;
+  return *best;
+}
+void MatchStats::begin(const World& w, int me, const std::vector<std::string>& names, bool online) {
   *this = {};
-  me_ = me;
   report_.online = online;
   report_.target = w.roundsToWin();
-  for (int i = 0; i < 2; ++i) report_.side[i].def = w.fighters()[size_t(i ? 1 - me : me)].self;
-  report_.side[0].name = "You", report_.side[1].name = opponent;
+  const int team = w.fighters()[size_t(me)].team;
+  for (const Fighter& f : w.fighters()) {
+    if (f.brain == Brain::Creature) continue;
+    MatchReport::Side s;
+    s.id = f.id, s.def = f.self, s.team = f.team;
+    s.name = f.id == me ? "You" : size_t(f.id) < names.size() ? names[size_t(f.id)] : "";
+    report_.sides.push_back(s);
+  }
+  const auto place = [&](const MatchReport::Side& s) { return s.id == me ? 0 : s.team == team ? 1 : 2; };
+  std::stable_sort(report_.sides.begin(), report_.sides.end(), [&](const auto& a, const auto& b) { return place(a) < place(b); });
+  blow_.assign(w.fighters().size(), 0), since_.assign(w.fighters().size(), 0);
 }
-int MatchStats::sideOf(const World& w, int id) const {        // what creatures do counts for whoever called them
-  if (id < 0 || size_t(id) >= w.fighters().size()) return -1;
-  return w.fighters()[size_t(id)].team == w.fighters()[size_t(me_)].team ? 0 : 1;
+MatchReport::Side* MatchStats::sideOf(const World& w, int id) {        // what creatures do counts for whoever called them
+  if (id < 0 || size_t(id) >= w.fighters().size()) return nullptr;
+  if (const Fighter& f = w.fighters()[size_t(id)]; f.brain == Brain::Creature) id = f.owner;
+  for (MatchReport::Side& s : report_.sides) if (s.id == id) return &s;
+  return nullptr;
 }
 void MatchStats::event(const World& w, const Event& e) {
-  const int side = sideOf(w, e.fighter);
+  MatchReport::Side* s = sideOf(w, e.fighter);
   switch (e.kind) {
     case EventKind::Hit: {
-      if (side < 0 || sideOf(w, e.other) == side) break;
-      MatchReport::Side& s = report_.side[side];
-      s.dealt += e.amount, ++s.hits;
-      blow_[side] = since_[side] < kBlow ? blow_[side] + e.amount : e.amount;
-      since_[side] = 0;
-      s.hardest = std::max(s.hardest, blow_[side]);
+      const MatchReport::Side* other = sideOf(w, e.other);
+      if (!s || (other && other->team == s->team)) break;
+      float &blow = blow_[size_t(s->id)], &since = since_[size_t(s->id)];
+      s->dealt += e.amount, ++s->hits;
+      blow = since < kBlow ? blow + e.amount : e.amount;
+      since = 0;
+      s->hardest = std::max(s->hardest, blow);
       break;
     }
-    case EventKind::CastStart: if (side >= 0 && e.slot != Attack && e.slot != AltAttack && e.slot != SwapBack) ++report_.side[side].casts; break;
-    case EventKind::Aided: if (side >= 0 && (e.fx == "heal" || e.fx == "shield")) report_.side[side].mended += e.amount; break;
-    case EventKind::Purged: if (side >= 0) report_.side[side].mended += e.amount; break;
+    case EventKind::Death: {
+      if (!s || s->id != e.fighter) break;
+      ++s->falls;
+      if (MatchReport::Side* by = sideOf(w, e.other); by && by->team != s->team) ++by->kills;
+      break;
+    }
+    case EventKind::CastStart: if (s && e.slot != Attack && e.slot != AltAttack && e.slot != SwapBack) ++s->casts; break;
+    case EventKind::Aided: if (s && (e.fx == "heal" || e.fx == "shield")) s->mended += e.amount; break;
+    case EventKind::Purged: if (s) s->mended += e.amount; break;
     case EventKind::Hunger: hunger_ = true; break;
     case EventKind::RoundWon: {
       MatchReport::Round r;
-      r.winner = sideOf(w, e.fighter);
-      r.seconds = 0;
+      r.team = int(e.amount);
       for (const MatchReport::Round& other : report_.rounds) r.seconds -= other.seconds;
       r.seconds += report_.seconds;
       r.hunger = hunger_;
-      if (e.fighter >= 0) { const Fighter& f = w.fighters()[size_t(e.fighter)]; r.left = std::clamp(f.health / std::max(1.f, w.def(f.def).health), 0.f, 1.f); }
+      if (e.fighter >= 0) { const Fighter& f = w.fighters()[size_t(e.fighter)]; r.left = std::clamp(f.health / std::max(1.f, w.most(f)), 0.f, 1.f); }
       report_.rounds.push_back(r);
       hunger_ = false;
-      const int mine = w.fighters()[size_t(me_)].team;
-      report_.side[0].score = w.score(mine), report_.side[1].score = w.score(1 - mine);
+      for (MatchReport::Side& each : report_.sides) each.score = w.score(each.team);
       break;
     }
     default: break;

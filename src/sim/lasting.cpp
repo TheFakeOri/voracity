@@ -29,12 +29,21 @@ std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>& defs) {
   return all;
 }
 
+std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>& defs, const ShopDef& shop) {
+  std::vector<LastingDef> all = lastingOf(defs);
+  all.insert(all.end(), shop.lasting.begin(), shop.lasting.end());
+  return all;
+}
+
 // Without a new stack it only renews what is already there.
 void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float power, int by, int slot, DamageType type) {
   if (kind < 0 || size_t(kind) >= w.fixed_->lasting.size() || power <= 0 || f.act == Act::Dead) return;
   const LastingDef& k = w.lasting(kind);
   if (k.blind && w.def(f.def).blind) return;             // nothing to take away
   if (time <= 0) time = k.time;
+  const Fighter& from = w.fighters_[size_t(by)];
+  const float longer = std::max(.2f, 1 + w.stats(from).effects - (from.team != f.team ? w.stats(f).tough : 0.f));
+  time *= longer;
   auto s = std::find_if(f.lasting.begin(), f.lasting.end(), [&](const Status& each) { return each.kind == kind; });
   if (s == f.lasting.end()) {
     if (stacks <= 0) return;
@@ -46,7 +55,7 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   s->stacks = now;
   s->power = std::max(s->power, power);
   if (time >= s->left) s->left = s->lasts = time;
-  if (sets && now >= k.most) s->left = s->lasts = k.fullTime;
+  if (sets && now >= k.most) s->left = s->lasts = k.fullTime * longer;
   if (stacks > 0) s->by = by, s->slot = slot, s->type = type;
   sum(f);
   if (k.root && stacks > 0 && f.dashing) {

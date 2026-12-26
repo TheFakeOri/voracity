@@ -2,14 +2,16 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include "sim/collide.h"
 namespace vor::net {
 namespace {
 constexpr float kAimScale = 512;
 constexpr int kSnapshots = Rollback::kAhead + 4;
 constexpr int kSameEvent = 20;                    // steps an event may move in time and still be the one that was shown
 constexpr int kForget = 90;
+constexpr BotLevel kStandIn = BotLevel::Normal;   // plays for whoever has left
 int16_t fixed(float metres) { return int16_t(std::lround(std::clamp(metres, -63.f, 63.f) * kAimScale)); }
-bool same(const Event& a, const Event& b) { return a.kind == b.kind && a.fighter == b.fighter && a.other == b.other && a.slot == b.slot && a.fx == b.fx; }
+bool same(const Event& a, const Event& b) { return a.kind == b.kind && a.fighter == b.fighter && a.other == b.other && a.slot == b.slot && a.item == b.item && a.fx == b.fx; }
 }
 
 Command pack(const Input& in) {
@@ -20,6 +22,8 @@ Command pack(const Input& in) {
   for (int s = 0; s < kInputSlots; ++s) if (in.hold[s]) c.hold |= uint8_t(1 << s);
   if (in.turn) c.hold |= in.turn > 0 ? 0x40 : 0x80;            // the two bits that are left
   c.more = uint8_t((in.grow ? 1 : 0) | (in.draft ? 2 : 0));
+  for (int k = 0; k < kItemKeys; ++k) if (in.use[k]) c.more |= uint8_t(4 << k);
+  c.order = in.order;
   return c;
 }
 Input unpack(const Command& c) {
@@ -29,41 +33,63 @@ Input unpack(const Command& c) {
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = c.hold >> s & 1;
   in.turn = (c.hold >> 6 & 1) - (c.hold >> 7 & 1);
   in.grow = c.more & 1, in.draft = c.more & 2;
+  for (int k = 0; k < kItemKeys; ++k) in.use[k] = c.more >> (k + 2) & 1;
+  in.order = c.order;
   return in;
 }
 
 Rollback::Rollback(World start, int me) : now_(std::move(start)), me_(me), before_(size_t(kSnapshots), now_) {
-  Command still;                                  // both look ahead until the first command counts
-  const Fighter &f = now_.fighters()[0], &o = now_.fighters()[1];
-  for (int p = 0; p < 2; ++p) {
-    const glm::vec2 aim = p ? f.pos : o.pos;
+  for (const Fighter& f : now_.fighters()) {
+    if (f.brain == Brain::Creature) continue;
+    players_.resize(size_t(f.id) + 1);
+    Player& p = players_.back();
+    p.there = f.brain == Brain::Human;
+    Command still;                                // everybody looks ahead until the first command counts
+    const glm::vec2 aim = f.pos + dirOf(f.facing) * 3.f;
     still.aimX = fixed(aim.x), still.aimY = fixed(aim.y);
-    for (int n = 0; n < kDelay; ++n) commands_[p][at(n)] = still;
+    for (int n = 0; n < kDelay; ++n) p.commands[at(n)] = still;
+    p.heard = kDelay;
   }
-  heard_ = kDelay;
 }
 
-int Rollback::final() const { const int n = std::min(heard_, steps_); return wrong_ >= 0 ? std::min(wrong_, n) : n; }
-bool Rollback::waits(EventKind k) { return k == EventKind::Death || k == EventKind::RoundWon || k == EventKind::Executed; }
+int Rollback::slowest() const {
+  int who = -1;
+  for (size_t p = 0; p < players_.size(); ++p) {
+    const Player& each = players_[p];
+    if (int(p) == me_ || !each.there || each.heard >= each.end) continue;
+    if (who < 0 || each.heard < of(who).heard) who = int(p);
+  }
+  return who;
+}
+int Rollback::heard() const { const int who = slowest(); return who < 0 ? steps_ : of(who).heard; }
+int Rollback::final() const { const int n = std::min(heard(), steps_); return wrong_ >= 0 ? std::min(wrong_, n) : n; }
+bool Rollback::waits(EventKind k) { return k == EventKind::Death || k == EventKind::RoundWon || k == EventKind::Executed || k == EventKind::ShopOpened || k == EventKind::ShopClosed; }
 
-Command Rollback::guess(int step) const {
-  Command c = commands_[1 - me_][at(std::min(step, heard_ - 1))];
-  if (step >= heard_) c.hold &= 0x3f;             // keys stay down, but nobody turns the wheel at every step
+Command Rollback::guess(int player, int step) const {
+  const Player& p = of(player);
+  Command c = p.commands[at(std::min(step, p.heard - 1))];
+  if (step >= p.heard) c.hold &= 0x3f;             // keys stay down, but nobody turns the wheel at every step
   return c;
 }
 
 void Rollback::play(int step) {
   before_[size_t(step % kSnapshots)] = now_;
-  const Command theirs = used_[at(step)] = guess(step);
-  Input in[2];
-  in[me_] = unpack(commands_[me_][at(step)]);
-  in[1 - me_] = unpack(theirs);
-  now_.step(in, 2);
+  std::vector<Input> in(players_.size());
+  for (size_t p = 0; p < players_.size(); ++p) {
+    if (!players_[p].there) continue;
+    if (step == players_[p].end) now_.leaveTo(int(p), kStandIn);
+    if (step >= players_[p].end) continue;
+    Command c = int(p) == me_ ? mine(step) : guess(int(p), step);
+    if (int(p) != me_) players_[p].used[at(step)] = c;
+    in[p] = unpack(c);
+  }
+  now_.step(in.data(), in.size());
   log_[at(step)] = now_.events();
 }
 
 void Rollback::step(const Command& mine, std::vector<Event>& fresh) {
-  commands_[me_][at(steps_ + kDelay)] = mine;
+  players_[size_t(me_)].commands[at(steps_ + kDelay)] = mine;
+  players_[size_t(me_)].heard = steps_ + kDelay + 1;
   play(steps_);
   for (const Event& e : now_.events()) {
     if (waits(e.kind)) continue;
@@ -76,16 +102,23 @@ void Rollback::step(const Command& mine, std::vector<Event>& fresh) {
   certain(fresh);
 }
 
-bool Rollback::receive(int first, const std::vector<Command>& list) {
-  if (first < 0 || first > heard_) return false;
-  for (int n = std::max(heard_, first); n < first + int(list.size()); ++n) {
-    if (n >= steps_ + kAhead * 2) break;          // nobody can be that far ahead of us
+bool Rollback::receive(int player, int first, const std::vector<Command>& list) {
+  if (!plays(player) || player == me_) return false;
+  Player& p = players_[size_t(player)];
+  if (first < 0 || first > p.heard) return false;
+  for (int n = std::max(p.heard, first); n < first + int(list.size()); ++n) {
+    if (n >= steps_ + kAhead * 2 || n >= p.end) break;          // nobody can be that far ahead of us
     const Command& c = list[size_t(n - first)];
-    commands_[1 - me_][at(n)] = c;
-    if (n < steps_ && wrong_ < 0 && !(used_[at(n)] == c)) wrong_ = n;
-    ++heard_;
+    p.commands[at(n)] = c;
+    if (n < steps_ && (wrong_ < 0 || n < wrong_) && !(p.used[at(n)] == c)) wrong_ = n;
+    ++p.heard;
   }
   return true;
+}
+void Rollback::leave(int player, int step) {
+  if (!plays(player) || player == me_ || of(player).end != kNever) return;
+  players_[size_t(player)].end = step = std::max(step, of(player).heard);
+  if (step < steps_ && (wrong_ < 0 || step < wrong_)) wrong_ = step;
 }
 
 bool Rollback::correct(std::vector<Event>& late) {
@@ -138,7 +171,7 @@ std::vector<uint8_t> Rollback::save(int& step) const {
   return (step == steps_ ? now_ : before_[size_t(step % kSnapshots)]).save();
 }
 bool Rollback::load(int step, const std::vector<uint8_t>& data) {
-  if (step < 0 || step > heard_ || step > steps_ || step < steps_ - kKeep / 2) return false;
+  if (step < 0 || step > heard() || step > steps_ || step < steps_ - kKeep / 2) return false;
   World world = now_;
   if (!world.load(data)) return false;
   now_ = std::move(world);

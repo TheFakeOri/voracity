@@ -181,12 +181,12 @@ int run(const Options& options) {
   Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
   if (options.rounds) front.plan.rounds = options.rounds;
   if (options.level >= 0) front.plan.level = options.level;
-  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false}, game.start(front.plan, true);
+  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft}, game.start(front.plan, true);
   else if (chosen[0] != game.character() || chosen[1] != game.opponent()) game.choose(chosen[0], chosen[1]);
   if (!scripted) game.loadInBackground();
   if (options.zoom != 1) game.setZoom(options.zoom);
   PauseMenu menu;
-  net::Session session(content.arena, content.defs, net::versionOf(content.rules, content.arena, content.defs));
+  net::Session session(content.arena, content.defs, net::versionOf(content.rules, content.arena, content.defs, content.shop), content.shop);
   OnlineMenu lobby(session, content, roster, stage);
   session.update(glfwGetTime());
   session.choose(chosen[0]);
@@ -199,7 +199,7 @@ int run(const Options& options) {
     if (!scripted) for (const RosterEntry& r : roster.list) content.begin(r.def);      // the rest arrives while the player looks at the menu
   }
   window.showCursor(false, false);
-  bool aiming = false, cursorless = false, failed = false, hadCompany = false, wasPaused = false;
+  bool aiming = false, cursorless = false, failed = false, hadCompany = false, hadToWait = false, wasPaused = false;
   int matchNumber = 0;
   float smoothMs = 0, accumulator = 0, waiting = 0;
   double last = glfwGetTime(), scriptTime = 0;
@@ -246,13 +246,13 @@ int run(const Options& options) {
     if (input.keyPressed(GLFW_KEY_F3)) settings.frames = !settings.frames, settings.changed = true;
     if (input.keyPressed(GLFW_KEY_M)) { settings.muted = !settings.muted; settings.changed = true; setVolume(); }
 
-    // What the other player and Steam have to say. A match opens and closes by itself.
+    // What the other players and Steam have to say. A match opens and closes by itself.
     using Stage = net::Session::Stage;
     session.update(now);
     const auto openLobby = [&] { menu.hide(); front.close(); lobby.show(game.online() ? game.character() : front.plan.me); input.releaseAll(); };
     if (net::Rollback* match = session.match(); match && session.number() != matchNumber) {
       matchNumber = session.number();
-      game.startOnline(*match, session.them().name);
+      game.startOnline(*match, session.names());
       menu.hide(); lobby.hide(); front.close();
       input.releaseAll();
       accumulator = waiting = 0;
@@ -262,12 +262,13 @@ int run(const Options& options) {
       if (session.stage() == Stage::Lobby && session.result().there) menu.hide(), front.results(report), sounds.menu(report.won() ? "victory" : "defeat");
       else openLobby();
     }
-    const bool company = session.them().here && (session.stage() == Stage::Lobby || session.stage() == Stage::Match);
-    if (session.calledAway() || (company && !hadCompany)) openLobby();
-    hadCompany = company;
+    const bool company = session.company(), waitedFor = session.stage() == Stage::Lobby && session.matchIsOn();
+    if (session.calledAway() || (company && !hadCompany && session.stage() == Stage::Lobby) || (hadToWait && !waitedFor && session.stage() == Stage::Lobby)) openLobby();
+    hadCompany = company, hadToWait = waitedFor;
+    for (const std::string& line : session.told()) if (game.online()) game.tell(line); else lobby.tell(line);
     if (lobby.updateInvitation(input)) openLobby();
     const bool online = game.online();
-    if (company) for (int i : {session.me().character, session.them().character}) if (content.playable(i) && content.state(i) == Content::Ready::No) content.begin(i);     // the match should not have to wait for them
+    for (const net::Session::Seat& s : session.seats()) if (content.playable(s.character) && content.state(s.character) == Content::Ready::No) content.begin(s.character);     // the match should not have to wait for them
     if (!scripted) content.proceed(.006f);
     else if (front.open() || lobby.open()) while (!content.proceed(1)) std::this_thread::sleep_for(std::chrono::milliseconds(2));      // a script always sees the same
 
@@ -296,12 +297,16 @@ int run(const Options& options) {
       }
     } else if (menu.open()) {
       using Item = PauseMenu::Item;
-      const std::string pair = content.defs[size_t(game.character())].name + " against " + (online ? session.them().name : content.defs[size_t(game.opponent())].name);
+      const std::string pair = content.defs[size_t(game.character())].name + " against " + (online ? game.fighting() == 2 ? session.names()[size_t(1 - session.match()->me())] : std::to_string(game.fighting() - 1) + " others" : content.defs[size_t(game.opponent())].name);
       std::vector<Item> items{{MenuAction::Resume, "Resume"}};
-      if (online) items.insert(items.end(), {Item{MenuAction::Settings, "Settings"}, Item{MenuAction::LeaveMatch, "Leave the duel"}});
-      else {
+      if (online) {
+        items.push_back({MenuAction::Settings, "Settings"});
+        if (session.hosting()) items.push_back({MenuAction::EndMatch, company ? "End the match for all" : "End the match"});
+        items.push_back({MenuAction::LeaveMatch, session.hosting() ? "Close the lobby" : "Leave the lobby"});
+      } else {
         if (session.stage() != Stage::Off) items.push_back({MenuAction::Online, "Back to the lobby"});
         if (game.training()) items.push_back({MenuAction::ToggleOpponent, game.versusBot() ? "Opponent: bot" : "Opponent: dummy"});
+        if (game.training()) items.push_back({MenuAction::Items, "Items"});
         if (game.training()) items.push_back({MenuAction::Match, "Start a real match"});
         items.insert(items.end(), {Item{MenuAction::Restart, "Start over"}, Item{MenuAction::Change, "Change fighters"}, Item{MenuAction::Settings, "Settings"}, Item{MenuAction::MainMenu, "Main menu"}});
       }
@@ -313,6 +318,8 @@ int run(const Options& options) {
         case MenuAction::Restart: menu.hide(); game.newMatch(); break;
         case MenuAction::Online: openLobby(); break;
         case MenuAction::ToggleOpponent: game.setVersusBot(!game.versusBot()); break;
+        case MenuAction::Items: menu.hide(), game.toggleShop(); break;
+        case MenuAction::EndMatch: session.endMatch(); game.endOnline(); openLobby(); break;
         case MenuAction::LeaveMatch: session.leave(); game.endOnline(); openLobby(); break;
         case MenuAction::Change: case MenuAction::Match: case MenuAction::MainMenu:
           menu.hide();
@@ -322,18 +329,24 @@ int run(const Options& options) {
         case MenuAction::Settings: case MenuAction::None: break;
       }
       if (!menu.open()) toFight();
-    } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (!online && (input.focusLost() || input.padLost() || minimised))) {
+    } else if (game.training() && game.shopping() && (input.back() || input.keyPressed(GLFW_KEY_B))) {
+      game.toggleShop(), sounds.menu("back"), input.releaseAll();
+    } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (game.shopping() && input.back()) || (!online && (input.focusLost() || input.padLost() || minimised))) {
       menu.show();
       input.releaseAll();
+    } else if (game.shopping()) {
+      game.shop(input, pointer, screen, dt);
+      if (!game.shopping()) toFight();
     } else {
       if (input.keyPressed(GLFW_KEY_H) || input.padPressed(Pad::View)) game.toggleMoves();
       if (!online && game.opening() && (input.confirmed() || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
       if (input.confirmed()) game.skipEnding();
       if (game.training()) {
         if (input.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());
-        if (input.keyPressed(GLFW_KEY_C) || input.padPressed(Pad::Up)) game.nextCharacter();
-        if (input.keyPressed(GLFW_KEY_X) || input.padPressed(Pad::Down)) game.nextOpponent();
+        if (input.keyPressed(GLFW_KEY_PAGE_UP)) game.nextCharacter();
+        if (input.keyPressed(GLFW_KEY_PAGE_DOWN)) game.nextOpponent();
         if (input.keyPressed(GLFW_KEY_BACKSPACE)) game.newMatch();
+        if (input.keyPressed(GLFW_KEY_B)) game.toggleShop(), sounds.menu("press"), input.releaseAll();
       }
       if (game.finished()) front.results(game.report()), sounds.menu(game.report().won() ? "victory" : "defeat"), input.releaseAll();
     }
@@ -342,9 +355,10 @@ int run(const Options& options) {
     if (staged) stage.update(content, dt, input.padded() ? glm::vec2(0) : ndc), sounds.menuFrame(dt);
     setVolume();
     game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp);
-    if (aiming == anyMenu || cursorless != input.padded()) {
-      if (aiming == anyMenu && !scripted) settings.save();
-      aiming = !anyMenu, cursorless = input.padded();
+    const bool pointing = anyMenu || game.shopping();
+    if (aiming == pointing || cursorless != input.padded()) {
+      if (aiming == pointing && !scripted) settings.save();
+      aiming = !pointing, cursorless = input.padded();
       window.showCursor(aiming, cursorless);
     }
     if (paused != wasPaused) { wasPaused = paused; audio.pause(paused); }
@@ -353,7 +367,7 @@ int run(const Options& options) {
 
     game.setAspect(screen.x / screen.y);
     if (!paused) {
-      if (anyMenu || game.opening()) game.idle();
+      if (anyMenu || game.opening() || game.shopping()) game.idle();
       else game.collectInput(input, ndc, dt);
       if (game.online()) {
         game.catchUp();
@@ -365,7 +379,7 @@ int run(const Options& options) {
         waiting = stuck ? waiting + dt : 0;
         if (stuck) accumulator = World::kStep;        // no hurry afterwards
         session.send();
-        game.setLine(session.ping(), waiting);
+        game.setLine(session.ping(), waiting, waiting > 0 ? session.waitingFor() : "");
         game.update(dt, std::min(1.f, accumulator / World::kStep), ndc);
       } else if (scripted && game.pace() == 1) { game.step(); game.update(dt, 1, ndc); }
       else {

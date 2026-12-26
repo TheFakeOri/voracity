@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, nine fighters, a training dummy, a bot, and online duels through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, nine fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -16,9 +16,11 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap |
 | Mouse wheel or V | Next weapon (Tack). While you hold a skill with several choices, the wheel goes through them; let go to use it |
+| Z, X, C | Use the active items |
 | H | Show what the abilities do |
 | Esc / F11 / F3 | Menu / fullscreen / frame time |
-| C / X | In training: next character / next opponent |
+| Page Up / Page Down | In training: next character / next opponent |
+| B | In training: open or close the shop |
 | Any ability during another move | Waits for its turn and starts as soon as the move is over. Its box glows meanwhile. Abilities start right after the blow of an attack |
 | Tab | In training: switch between the dummy and the bot |
 | Backspace | In training: restart |
@@ -37,22 +39,24 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | Y | Ultimate |
 | A, or press the left stick | Dash or leap |
 | X | Grow a card (Orsin), order a piece (Maud), for everybody else the first skill |
-| D-pad left and right, or press the right stick | Next weapon (Tack). While you hold a skill with several choices, go through them; let go to use it |
+| D-pad left and right | Next weapon (Tack). While you hold a skill with several choices, go through them; let go to use it |
 | B | Orsin: hold to choose a new card for the deck |
 | View / Menu | What the abilities do / menu |
-| D-pad up / down | In training: next character / next opponent |
+| D-pad up, D-pad down, press the right stick | Use the active items |
+
+In training, the menu has the shop, the opponent and the choice of fighters.
 
 In the menus, the left stick or the D-pad moves, A selects and B goes back. The right stick turns the fighter you are choosing. Aim help, in the settings, bends the aim a little towards an opponent you can see close to its line. It never does so for walls, traps and other things you put down. If the controller goes away during a fight against the bot, the game pauses.
 
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
 - **Play** against the bot: choose your fighter and press Next, then choose the opponent, the bot's level and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
-- **Online duel**: see below.
+- **Online**: up to six players, see below.
 - **Training**: no rounds and no clock, against a dummy that stands still or the bot. Another character's models load while the game goes on; the switch happens as soon as they are there.
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. The camera shows both fighters before the first round (Space skips it). A round ends when somebody falls. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 ## The fighters
 
@@ -173,7 +177,7 @@ There are two types of damage, and the numbers in a fight show which one it was:
 | Physical | Weapons: everything on the left mouse button, and Strafe's AWP | Yellow | Red |
 | Magical | Abilities, and all that they leave behind: traps, fire, called creatures | Violet | Purple |
 
-Bleeding and fire have the type of the attack they came from. For now both types hurt everybody the same. They are there for items to build on.
+Bleeding and fire have the type of the attack they came from. Some items make you deal more of one type, or take less of it.
 
 Look away from a flash and it blinds you for a much shorter time.
 
@@ -215,23 +219,99 @@ Ismene fights with a blade of burning thread, and most of what she does turns on
 
 What rolls along the ground, such as Maud's towers and Holgrun's fault line, is too heavy to be sent back.
 
+## Items
+
+Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
+
+- There are four tiers. They cost 500, 1,250, 2,500 and 4,500 gold.
+- You carry up to six items, three of them active. Active items go on the keys Z, X and C in the order of their places. Passive items work by themselves, many of them with a cooldown.
+- Some are built from a cheaper item. If you have that one, you only pay the difference and it makes room for the new one.
+- Click your own items to sell them: for the full price while the shop you bought them in is open, later for 60% of it.
+- Against the bot the shop stays open until you press Ready. Online it closes after 40 seconds (60 before the first round), or as soon as everybody is ready. You see what the others buy.
+- In training everything is free. B opens the shop at any time, and the fight waits.
+
+In a draft nobody has gold. Before each round you get four items to choose one from, by a click or with the keys 1 to 4: one for the weapon, one for the body, one for the abilities and one of any kind.
+
+- Everybody's four are of the same tier: I before the first round, II before the second, III before the third and fourth, IV after that. Which items they are is different for everybody, and you never get offered what you have or a fourth active item.
+- Nothing is built from anything else here, you keep both.
+- Once all six places are full, the new item takes the place of your weakest one. The card says which, and you may also keep what you have.
+- Against the bot you have as long as you like. Between players there are 25 seconds (37 before the first round). Whoever hasn't chosen by then gets the one that suits their fighter best.
+
+Thirty regular items:
+
+| Tier | Group | Item | Cooldown | What it does |
+|---|---|---|---|---|
+| I | Weapon | Whetstone | Passive | +10% physical damage. |
+| I | Weapon | Quick Strap | Passive | +10% attack speed. |
+| I | Weapon | Barbed Edge | Passive, 6 s | Your next weapon hit makes them bleed for 8 damage over 4 seconds. |
+| I | Body | Thick Hide | Passive | +20 health. |
+| I | Body | Worn Boots | Passive | +6% run speed. |
+| I | Body | Field Dressing | Passive | +1 health per second, +15% healing received. |
+| I | Abilities | Chipped Focus | Passive | +14% magical damage. |
+| I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
+| I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
+| II | Weapon | Butcher's Hone (from Whetstone) | Passive | +20% physical damage, 6% of physical damage dealt back as health. |
+| II | Weapon | Hair Trigger (from Quick Strap) | Passive, 7 s | +16% attack speed. After a dash you deal 20% more damage for 2.5 seconds. |
+| II | Weapon | Throwing Hatchet | Active, 14 s | +8% physical damage. Throw it for 18 damage. It slows by 40% for 1.5 seconds. |
+| II | Body | Iron Ribs (from Thick Hide) | Passive | +30 health, -12% physical damage taken. |
+| II | Body | Warded Cloak | Passive | +15 health, -18% magical damage taken, effects on you end 15% sooner. |
+| II | Body | Runner's Greaves (from Worn Boots) | Passive, 10 s | +8% run speed, -20% dash cooldown. When you are hit, you run 30% faster for 2 seconds. |
+| II | Abilities | Grim Primer (from Chipped Focus) | Passive | +26% magical damage, 10% of magical damage dealt back as health. |
+| II | Abilities | Tide Glass (from Clockwork Charm) | Passive | -18% ability cooldowns, -12% dash cooldown, -12% item cooldowns. |
+| II | Abilities | Frost Phial | Active, 16 s | +6% magical damage. Shatter it where you aim for 14 damage and a slow of 50% for 2 seconds. |
+| III | Weapon | Thunder Nail (from Barbed Edge) | Passive, 7 s | +12% physical damage. Your next weapon hit strikes everybody around them for 11 damage and stuns for 0.25 seconds. |
+| III | Weapon | War Drum | Active, 24 s | +12% attack speed. Beat it to run 25% faster and deal 30% more damage for 5 seconds. |
+| III | Body | Last Flask (from Field Dressing) | Passive, 40 s | +15 health, +1 health per second, +20% healing received. Below 30% health it heals you for 28. |
+| III | Body | Shackle Breaker | Active, 22 s | +20 health, effects on you end 30% sooner. Break free of every bad effect, even while stunned, and run 30% faster for 2 seconds. |
+| III | Abilities | Endless Wick (from Long Candle) | Passive, 8 s | -8% ability cooldowns, effects you cause last 35% longer, shields, fire, traps, creatures and forms last 35% longer. Using an ability gives you a shield of 15 for 3 seconds. |
+| III | Abilities | Rift Stone | Active, 15 s | -10% ability cooldowns, -10% dash cooldown. Slip up to 5.5 metres towards your aim. Nothing hits you on the way. |
+| IV | Weapon | Gallows Edge (from Butcher's Hone) | Passive, 3 s | +25 health, +45% physical damage, 15% of physical damage dealt back as health. A weapon hit that leaves them below 15% health kills them. |
+| IV | Weapon | Iron Storm (from Hair Trigger) | Passive, 3.5 s | +12% physical damage, +32% attack speed, +6% run speed. Your next weapon hit tears at everybody around them for 13 damage. |
+| IV | Body | Grave Refusal (from Last Flask) | Passive, once a round | +20 health, +1.5 health per second, +20% healing received. A blow that would kill you leaves you with 30% health and shoves everybody away. |
+| IV | Body | Colossus Plate (from Iron Ribs) | Passive, 6 s | +45 health, -15% damage taken. Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds. |
+| IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +50% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
+| IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
+
+Twelve items with a rule of their own, marked with a small golden claw in the shop:
+
+| Tier | Group | Item | Cooldown | What it does |
+|---|---|---|---|---|
+| I | Weapon | Seventh Toll | Passive | Every seventh attack deals double damage. |
+| I | Body | Stubborn Root | Passive | Stand still for 0.8 seconds to take root: until you move, you take 30% less damage and heal 2 health per second. |
+| I | Abilities | Crooked Coin | Passive | An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate. |
+| II | Weapon | Winner's Ledger | Passive | +8% damage. Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines. |
+| II | Body | Bitter Kettle | Active, 8 s | +20 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3.5 metres. |
+| II | Abilities | Moth Jar | Passive | Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds. |
+| III | Weapon | Late Shadow | Passive | +5% physical damage. A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage. |
+| III | Body | Way Lantern | Active, 22 s | +25 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 60% of the health you lost since. |
+| III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds. |
+| IV | Weapon | Edge of Ruin | Passive | +15% damage, 8% of damage dealt back as health. The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed. |
+| IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. |
+| IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
+
 ## Play online
 
-Online matches are one against one and go through Steam lobbies.
+Up to six play together, through Steam lobbies: everyone alone, or in two teams.
 
 1. Start Steam, sign in, then start the game. `steam_api64.dll` has to be next to `voracity.exe`.
-2. Choose "Online duel" in the main menu.
-3. Host a game for everyone or only for friends, or join one from the list. A host can invite friends who are online. They see the invitation in the game and accept it with J, or View on a controller.
-4. In the lobby, choose your fighter and press "Ready up". The host sets how many rounds win the match. It starts when both are ready.
+2. Choose "Online" in the main menu.
+3. "Quick match" joins an open game, or opens one if there is none. You can also host a game for everyone or only for friends, or join one from the list. Everybody in a lobby can invite friends who are online. They see the invitation in the game and accept it with J, or View on a controller.
+4. In the lobby, choose your fighter and press "Ready up". The match starts a few seconds after everybody is ready.
 
-While nobody has joined, you can go on practising. The lobby screen comes back when somebody does.
+The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, and whether there is a shop or a draft before each round. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
 
-- Both players need the same version of the game. The list shows "Other version" for the rest.
+- With more than two, a round ends when one player or one team is left. Whoever has fallen watches the others; a click goes to the next one.
+- In teams nobody can hurt their own side.
+- If a player leaves in the middle of a match, a bot plays on for them. If the host leaves, the match is over.
+- You can join while a match is on. You wait in the lobby and are in the next one.
+- While nobody has joined, you can go on practising. The lobby screen comes back when somebody does.
+
+- All players need the same version of the game. The list shows "Other version" for the rest.
 - The game uses Steam's public test id (480) until it has its own, so Steam shows it as "Spacewar". For the same reason an invitation can't start the game: the friend has to have it open already.
 - The connection goes through Steam's relays. Nobody has to open a port, and players don't see each other's IP address.
-- The other PC hears about your moves a moment later. The game guesses in between and corrects itself, so your own fighter always answers at once.
+- The other PCs hear about your moves a moment later. The game guesses in between and corrects itself, so your own fighter always answers at once.
 
-Without Steam, two PCs in the same network can play with `voracity --host 27965` on one and `voracity --join ADDRESS` on the other.
+Without Steam, PCs in the same network can play with `voracity --host 27965` on one and `voracity --join ADDRESS` on the others.
 
 `steam_api64.dll` belongs to Valve and isn't part of this repository. It comes with the Steamworks SDK (1.65) in `redistributable_bin\win64`. Put it next to this README, and the build copies it to the game. Building needs nothing else from the SDK.
 
@@ -246,7 +326,7 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 
 ## Add a character
 
-Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. The game loads every JSON file in that folder, and C steps through them. `DESIGN.md` has the model requirements.
+Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
 
 Any effect of an ability can also leave lasting effects, in stacks if you like:
 
@@ -267,6 +347,20 @@ A character with more than seven animations also gets a file in `assets/kits`, n
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
 To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6. Options like these skip the menu; `--menu` brings it back, and `--rounds 3` or `--level hard` starts a match against the bot.
+
+## Add an item
+
+Everything the shop sells is in `assets/items.json`, and so are the prices, the income (`gold`: `start`, `round`, `more`, `most`, `lost`, `back`) and the time (`seconds`). `draft` holds the tier of each round of a draft (`tiers`, the last one counts for all later rounds) and its `seconds`. Up to 200 items fit. Add an entry to `items`, and the game, the shop, the bots and online matches know it:
+
+    {"id": "iron_nail", "name": "Iron Nail", "tier": 2, "group": "weapon", "from": "whetstone", "about": "Your next weapon hit slows by 30% for 1 second.",
+     "stats": {"damage": {"physical": 0.15}}, "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"slow": 0.3, "slowTime": 1, "fx": "steel_nail"}}}
+
+- `group` is `weapon`, `body` or `abilities`. `from` names the cheaper item it is built from. `about` describes the power; the shop writes the lines about `stats` by itself.
+- `stats`: `health` and `regen` in points; as fractions `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner) and `mend` (healing received). Several items add up.
+- `power` is what it does now and then. `when` is `key` for an active item, or what sets a passive one off: `hit`, `weapon_hit`, `ability_hit`, `hurt`, `low` (below `share` of the health), `fatal` (a blow that would kill leaves `share` of the health), `cast`, `dash` or `start`. `cooldown` is in seconds. `effects` are done by the owner and are written like those of an ability. `strike` is one effect for whoever was hit, or who hit the owner; with a `radius` it also reaches everybody around them. `stunned` lets the key work during a stun. `bot` says when a bot presses it: `near`, `far`, `hurt` or `held`, with a `range`.
+- `lasting` at the top of the file defines new lasting effects, as in a character.
+- `trick` picks one of the twelve rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
+- The picture is `assets/ui/items/ID.png`. `tools/make_item_icons.py` draws it from a shape in `tools/item_shapes`; without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
 ## Change the arena
 
@@ -299,9 +393,10 @@ Nobody has decided these yet. Each one is a guess.
 
 | Guess | Chosen for now |
 |---|---|
-| Online | One against one first. Bigger modes can come later. |
+| Online | Up to six in one match, everyone alone or in two teams, as the host likes. Bots take over for whoever leaves. |
 | Platform | Windows PC first, with mouse and keyboard or a controller. |
-| Match format | One against one, first to 3 rounds, a round ends on a kill, no lanes, minions, items or shrinking zone. |
+| Match format | First to 3 rounds, a round ends when one side is left, no lanes, minions or shrinking zone. Against the bot it is one against one. |
+| Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
 | Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |

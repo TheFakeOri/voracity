@@ -194,3 +194,12 @@ The wordmark was drawn for the game (`tools/make_logo.py`).
 ## Menus
 
 The stage behind the menus (`models/menu`) was made for the game by `tools/make_stage.py`. The portraits (`ui/portraits`) are pictures of the fighters' models, written by the game itself with `--portraits`.
+
+## Item pictures
+
+The pictures of the items (`ui/items`) were made for the game by `tools/make_item_icons.py` out of shapes from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). The shapes were turned into lit metal, bone and glass on coloured tiles. Icons made by:
+
+- Lorc (https://lorcblog.blogspot.com): sword-smithing, belt-buckles, barbed-nails, ringing-bell, meat-cleaver, bullets, nails, two-shadows, guillotine, circular-sawblade, bloody-sword, walking-boot, bandage-roll, ribcage, cauldron, heart-bottle, lantern-flame, tombstone, breastplate, floating-crystal, clockwork, candle-holder, crown-coin, evil-book, hourglass, round-bottom-flask, candle-skull, rune-stone, mirror-mirror, spiky-eclipse, stopwatch, sewing-needle
+- Delapouite (https://delapouite.com): hatchet, notebook, drum, animal-hide, tree-roots, greaves, pirate-coat
+- Lucas (lucasms): cloak
+- Skoll: breaking-chain

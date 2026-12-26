@@ -21,6 +21,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   if (e.kind == EventKind::Hunger) { audio_.cue("round", "hunger", flat); return; }
   if (e.kind == EventKind::RoundStart) { audio_.cue("round", "start", flat); return; }
   if (e.kind == EventKind::RoundWon) { audio_.cue(w.matchOver() ? "match" : "round", e.fighter < 0 ? "draw" : int(e.amount) == fighters[size_t(me)].team ? "won" : "lost", flat); return; }
+  if (e.kind == EventKind::ShopOpened) { audio_.cue("shop", "opened", flat); return; }
   if (!known(e.fighter)) return;
   pain_.resize(fighters.size(), 0.f);
   const Fighter& f = fighters[size_t(e.fighter)];
@@ -65,7 +66,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     // Things on the ground go by their own names, creatures by theirs.
     case EventKind::Picked: if (ability) p.seconds = 0, audio_.cue("picked", ability->id, p); break;
     case EventKind::Placed:
-      if (w.phase() == Phase::Countdown) break;                     // the chests of a new round are simply there
+      if (w.phase() == Phase::Countdown || w.phase() == Phase::Shop) break;                     // the chests of a new round are simply there
       p.owner = -1; p.seconds = 0; audio_.cue("placed", e.fx, p); break;
     case EventKind::Sprung: p.owner = -1; p.seconds = 0; audio_.cue("sprung", e.fx, p); break;
     case EventKind::Ordered: p.owner = -1; p.seconds = 0; audio_.cue("ordered", e.fx, p); break;
@@ -90,6 +91,8 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       break;
     case EventKind::Discarded: p.seconds = 0; audio_.cue("discarded", ability ? ability->id : std::string(), p); break;
     case EventKind::Grown: p.owner = -1; p.seconds = 0; p.pitch = 1 - .06f * (e.amount - 1); audio_.cue("grown", def.id, p); break;     // the higher, the deeper
+    case EventKind::Bought: case EventKind::Sold: if (e.fighter == me) audio_.cue("shop", e.kind == EventKind::Bought ? "bought" : "sold", flat); break;
+    case EventKind::ItemUsed: case EventKind::ItemSprung: p.seconds = 0; audio_.cue("item", e.fx, p); break;
     case EventKind::Perched: p.seconds = 0; audio_.cue("perched", def.id, p); break;
     case EventKind::Executed: p.owner = -1; audio_.cue("executed", e.fx, p); break;
     case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); break;

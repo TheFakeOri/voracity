@@ -35,7 +35,8 @@ void World::Ops::listen() {
       case EventKind::EffectFired: {
         EffectKind kind = EffectKind::Aid;
         const AbilityDef& a = w.def(e.def >= 0 ? e.def : f.def).ability(std::max(0, e.slot), e.pick);
-        for (const Effect& x : a.list(f.castRaged, f.castLast, f.charged >= 1)) if (x.fx == e.fx && x.kind != EffectKind::Dash) { kind = x.kind; break; }
+        if (e.item >= 0) for (const Effect& x : w.shop().items[size_t(e.item)].power.effects) if (x.fx == e.fx) { kind = x.kind; break; }
+        for (const Effect& x : a.list(f.castRaged, f.castLast, f.charged >= 1)) if (e.item < 0 && x.fx == e.fx && x.kind != EffectKind::Dash) { kind = x.kind; break; }
         const bool here = glm::distance(e.pos, f.pos) < 1.5f;
         if (kind == EffectKind::Projectile) noise(f, f.pos, kFar, 1.f, true);           // a gun, a thrown knife: loud enough for the whole arena
         else if (kind == EffectKind::AreaBurst) noise(f, e.pos, kFar, 1.2f, here);

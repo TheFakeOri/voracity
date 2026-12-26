@@ -9,7 +9,7 @@ namespace vor {
 namespace tone {
 inline constexpr glm::vec4 kInk(.018f, .019f, .024f, 1), kCoal(.040f, .042f, .050f, 1), kSlate(.105f, .108f, .122f, 1), kBone(.925f, .895f, .835f, 1), kDim(.655f, .635f, .595f, 1),
   kFaint(.405f, .395f, .375f, 1), kBrass(.835f, .650f, .365f, 1), kGlow(1.f, .860f, .580f, 1), kGood(.615f, .765f, .520f, 1), kBad(.880f, .385f, .285f, 1), kShield(.74f, .84f, .92f, 1),
-  kOwn(.42f, .61f, .77f, 1), kFoe(.79f, .345f, .275f, 1);
+  kOwn(.42f, .61f, .77f, 1), kFoe(.79f, .345f, .275f, 1), kMate(.38f, .70f, .60f, 1);
 inline glm::vec4 with(glm::vec4 c, float a) { c.a *= a; return c; }
 }
 enum Face { kPlain = 0, kNarrow = 1, kTitle = 2, kLogo = 3 };

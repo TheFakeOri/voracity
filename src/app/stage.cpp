@@ -126,7 +126,7 @@ Stage::View Stage::viewOf(Shot s) const {
     case Shot::Menu: return {{-.55f, 1.25f, 4.55f}, {0, 1.30f, 0}, .56f, .40f};
     case Shot::Pick: return {{0, 1.32f, 5.3f}, {0, 1.02f, 0}, .54f, -.02f};
     case Shot::Versus: return {{0, 1.05f, 6.1f}, {0, 1.32f, 0}, .52f, 0};
-    case Shot::Lobby: return {{0, 1.35f, 10.2f}, {0, 1.00f, 0}, .52f, 0};      // between the two cards
+    case Shot::Lobby: return {{0, 1.35f, 10.2f}, {0, .78f, 0}, .52f, 0};       // above the cards, see kPerMetre and kFeet
     case Shot::Portrait: { const glm::vec3 at(face.x, kSlab + face.y, 0); return {at + glm::vec3(0, .06f, 3.4f), at, 2 * std::atan(face.z / 2 / 3.4f), 0}; }
     case Shot::Results: return {{.5f, .95f, 4.7f}, {0, 1.28f, 0}, .56f, .46f};
   }
@@ -153,6 +153,13 @@ void Stage::update(const Content& c, float dt, glm::vec2 pointer) {
   one.update(c, dt, both ? inward + .25f : (shot_ == Shot::Menu ? -.34f : shot_ == Shot::Results ? -.26f : shot_ == Shot::Portrait ? .30f : 0.f) + turn);
   if (both || two.here()) two.update(c, dt, -inward - .25f);
   if (!both && pairShown_ <= 0) two.clear();
+  const bool lobby = shot_ == Shot::Lobby;
+  crewShown_ = approach(crewShown_, lobby ? 1.f : 0.f, dt / .5f);
+  for (Place& p : crew) {
+    if (!p.who.here()) p.x = p.aim;
+    p.x += (p.aim - p.x) * damp(7, dt);
+    if (lobby) p.who.update(c, dt, -p.x * .13f); else p.who.clear(), p.seat = 0;
+  }
   while (embers_.size() < 70) embers_.push_back({{random_.range(-6, 6), random_.range(0, 5), random_.range(-7, 3)}, {0, 0, 0}, random_.range(0, 3), random_.range(4, 9), random_.range(.010f, .026f)});
   for (Ember& e : embers_) {
     e.age += dt;
@@ -168,9 +175,10 @@ void Stage::build(FrameScene& s, const Content& c, glm::vec2 screen) const {
   cam.fovY = now_.fov;
   const float aspect = screen.x / screen.y;
   if (pair() && aspect < 1.6f) cam.fovY *= std::min(1.5f, 1.6f / aspect);        // both stay in the picture of a narrow window
+  if (shot_ == Shot::Lobby && aspect < 16.f / 9) cam.fovY = 2 * std::atan(std::tan(cam.fovY / 2) * 16 / 9 / aspect);       // as the units of a menu do
   const glm::vec3 look = glm::normalize(now_.target - now_.eye), right = glm::normalize(glm::cross(look, glm::vec3(0, 1, 0))), up = glm::cross(right, look);
   const float far = glm::length(now_.target - now_.eye), aside = now_.side * std::min(1.f, aspect / 1.6f) * 2 * far * std::tan(cam.fovY / 2);
-  const glm::vec3 drift = right * (sway_.x * .16f + .05f * std::sin(time_ * .21f)) + up * (sway_.y * .07f + .03f * std::sin(time_ * .29f));
+  const glm::vec3 drift = (right * (sway_.x * .16f + .05f * std::sin(time_ * .21f)) + up * (sway_.y * .07f + .03f * std::sin(time_ * .29f))) * (1 - .8f * crewShown_);      // everybody stays over their card
   cam.eye = now_.eye - right * aside + drift;
   cam.target = now_.target - right * aside + drift * .35f;
   cam.nearZ = .1f, cam.farZ = 60;
@@ -184,6 +192,10 @@ void Stage::build(FrameScene& s, const Content& c, glm::vec2 screen) const {
   e.vignette = .42f;
   s.vision = {{0, 0}, 0};
   for (const Instance& i : set_) s.instances.push_back(i);
+  if (crewShown_ > 0 && !set_.empty()) {         // the slab has room for all of them
+    glm::mat4& m = s.instances[s.instances.size() - set_.size()].transform;
+    m = glm::scale(m, glm::vec3(1 + .9f * smooth(crewShown_), 1, 1 + .15f * smooth(crewShown_)));
+  }
   const bool portrait = shot_ == Shot::Portrait;
   if (portrait) s.instances.clear(), e.vignette = 0, e.fogDensity = 0;
   const float beat = 1 + .10f * wobble(time_ * 7, 3) + .05f * wobble(time_ * 17, 8);
@@ -201,6 +213,9 @@ void Stage::build(FrameScene& s, const Content& c, glm::vec2 screen) const {
     two.emit(c, s.instances, {kApart + 1.2f * (1 - smooth(pairShown_)), kSlab, 0}, foe * .30f);
     s.lights.push_back({{-3.f, 1.7f, 1.4f}, 4.5f, own * 5.f});
     s.lights.push_back({{3.f, 1.7f, 1.4f}, 4.5f, foe * 5.f});
+  } else if (shot_ == Shot::Lobby) {
+    for (const Place& p : crew) p.who.emit(c, s.instances, {p.x, kSlab, 0}, p.rim * .28f);
+    for (const float x : {-3.2f, -1.1f, 1.1f, 3.2f}) s.lights.push_back({{x, 2.6f, 2.6f}, 5.2f, glm::vec3(1.f, .90f, .78f) * 5.5f * crewShown_});
   } else {
     one.emit(c, s.instances, {-apart, kSlab, 0}, plain);
   }

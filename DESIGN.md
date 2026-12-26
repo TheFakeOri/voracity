@@ -4,7 +4,7 @@ Top-down 3D arena brawler. C++20, Vulkan 1.3 (dynamic rendering, sync2), GLFW, n
 Primary platform Windows 10/11 x64; Linux is also built (used for automated checks).
 
 - `src/sim`    pure C++ gameplay library `vor_sim`. No rendering or windowing includes. Deterministic fixed 60 Hz step.
-- `src/net`    library `vor_net`: Steam lobbies, connection, lobby for two, and keeping two worlds the same. Knows the sim, nothing of the app.
+- `src/net`    library `vor_net`: Steam lobbies, connection, lobby for up to six, and keeping all their worlds the same. Knows the sim, nothing of the app.
 - `src/render` library `vor_render`. Vulkan only. Knows nothing of gameplay.
 - `src/audio`  library `vor_audio`: the sound device, the mixer, loading and playing cues. Knows nothing of the sim or the app.
 - `src/app`    executable `voracity`: window, input, camera, HUD, turning sim state into a render scene.
@@ -53,24 +53,35 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 
 ## Online play
 
-Two players, one world on each PC. `Session` (lobby, messages) runs a `Rollback` (the match) over a `Channel` (reliable and quick
+Up to six players, one world on each PC. `Session` (lobby, messages) runs a `Rollback` (the match) over a `Channel` (reliable and quick
 messages) over a `Transport` (Steam relay, or UDP in the local network). Only commands travel: 7 bytes per step and player.
 
-- **Same steps, same world.** `World::step(inputs, count)` must give the same bits on both PCs. In `src/sim` use `sinOf`, `cosOf`,
+- **Everybody talks to the host only**, who passes on the commands of the others. So a guest has one connection, and Steam's lobby is only used
+  to find each other and to invite.
+- **Seats and wishes.** The host owns the list of seats (`Session::seats`) and the rules. A guest sends what it wants (`Wish`: fighter, side,
+  ready) and shows it at once; the host's list counts. Changing a rule takes back everybody's "ready" (`edition_`).
+- **Leaving.** The host names a step from which a bot plays the fighter (`World::leaveTo`), the same one for everybody. When the host goes, the match ends.
+- **Sides.** `Fighter::team` is below `kTeams` (8). Everyone alone means a team each. `World::places` finds the places to start: two teams face each
+  other, more stand in a circle and move on by one place each round.
+
+- **Same steps, same world.** `World::step(inputs, count)` must give the same bits on every PC. In `src/sim` use `sinOf`, `cosOf`,
   `atan2Of`, `asinOf` from `trig.h` instead of the C library, no `exp` or `pow`, no global state, no iteration over unordered containers,
   and random numbers only from the world's own generator. Plain arithmetic and `sqrt` are exact everywhere.
 - **Every field counts.** Whatever a step reads or writes must be in the field lists of `state.cpp`, or checksums and saved worlds miss it.
-- **Guess, then correct.** The opponent's last command is repeated until the real one arrives. If the guess was wrong, `Rollback` goes
+- **Guess, then correct.** The last command of each other player is repeated until the real one arrives. If the guess was wrong, `Rollback` goes
   back to that step and plays forward again, up to 24 steps (0.4 s). After that the game waits. Your own command counts one step late.
 - **Events are shown once.** Take events only from `Rollback::step` and `Rollback::correct`, never from the world of an online match,
   because steps are played several times. Deaths, won rounds and executions arrive only when they are certain.
 - **The world can change between frames.** Don't keep pointers into it. `FighterView::off` lets the picture glide over a correction.
-- **Checks.** Every 30 steps both compare a checksum. If they differ, the host's world is sent over.
+- **Checks.** Every 30 steps everybody compares a checksum with the host. If they differ, the host's world is sent over.
 - **Versions.** `versionOf` hashes the JSON files and a few bot fights. Players with different hashes can't join each other. Raise
   `kProtocol` in `session.cpp` when messages change.
 - **Steam** is loaded at run time through its flat C interface (`steam.cpp`), so there is no SDK in this repository. Never add SDK files.
 
 Two scripted games on one PC: `voracity --real-time --host 27965 --script a.txt` and `voracity --real-time --join 127.0.0.1 --script b.txt`.
+
+On the screen, more than two fighters are a crowd: `Hud::crowd` instead of `Hud::score`, `Front::drawTable` instead of `drawDuel`, and the camera shows
+the whole arena before the first round. `Game::nameOf` and `Game::toneOf` give everybody's name and colour: blue is you, teal is your team, red is everybody else.
 
 ## The look of a map
 
@@ -128,7 +139,8 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   The common kinds are in `lasting.cpp`, the rest in the character files. `EventKind::Afflicted` tells when a stack was added.
 - **Damage types.** `Effect::type` is physical or magical. The loader sets it: weapons physical, the rest magical, unless the JSON says otherwise. Shots, fire, shadows and
   wounds carry it with them, and `Event::type` tells it with every hit. `World::bonus` and `World::resist` are the only places that make a fighter stronger or tougher
-  against one type. Items should add to what these two return, and creatures should get what their owner has (`Fighter::owner`). What an item gives has to be on the `Fighter` and in `state.cpp`, or online matches drift apart.
+  against one type. Both count the fighter's items, and creatures get
+  what their owner has (`Fighter::owner`).
 - **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 60 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
 - **Noise** (`noise.cpp`). Every step the events and the feet of the fighters turn into `World::noises()`, but only while somebody hunts by ear: a `blind` character, or one that listens
   (`hearing`). `Noise::ears` says who heard it. `canSee` is false for a blind fighter whatever happens, for bots too, so everything about an opponent has to come from the noises.
@@ -172,6 +184,20 @@ Rendering for them: an instance can play any number of masked clip layers, ride 
 `FrameScene::hearing` switches to the wolf's hearing: the arena goes dark except for faint outlines, and every sound becomes a light that falls on the ground around it, gold for enemies who have been lit.
 While he listens, an echo sweeps over the outlines. `Game::inView` is false everywhere for a blind player, so anything that would give an opponent away has to ask it first.
 
+
+## Items
+
+`ShopDef` is `assets/items.json`, and the world gets it when it is made. `items.cpp` holds the rules, `src/app/shop.cpp` the page. The version check of online matches covers the file.
+
+- **Phases.** With `Market::Rounds` a `Phase::Shop` comes before the countdown of every round. It ends when everybody is `done`, or after `World::shopTime()` if two people play. `Market::Open` is training: free, at any time.
+- **Orders.** Buying, selling and being ready are one byte in `Input::order`, so they travel and roll back like every other key. An order counts in the step in which it changes, so there has to be a 0 between two of them. `World::deal` says whether something can be bought, and if not, why.
+- **Draft.** `Market::Draft` uses the same phase. `Ops::offer` puts four items into `Fighter::choices`, drawn from the world's own random numbers, so nothing about them has to be sent. An order (`buying(item)`) for one of them takes it and makes the fighter `done`; `kDone` takes whatever suits the fighter (`suited`), which is also what bots do and what happens when the time is over; `kNotDone` keeps everything once all places are full. The page is `src/app/draft.cpp`, a part of `ShopPage`.
+- **Numbers.** `World::stats` adds up the `Stats` of the items a fighter carries, tricks included. Never read a character's `health`, `cooldown` or cast times directly when a fighter is meant: `most(f)`, `cooldown(f, slot, pick)` and `pace(f, slot)` include the items.
+- **Powers.** `trigger` is told what happened (`When`) and `release` does the effects through the same `fire` as abilities, but beside the cast that is going on (`perform`). Hits of items have slot -1, and nothing an item did sets off another one, so there are no loops. A `fatal` power is asked in `deaths`.
+- **Tricks** are the items with a rule of their own. What they remember is in `itemTally`, `itemTime`, `itemSpot` and `itemMate`, by place. A new one needs a word in `Trick`, its rule in `items.cpp`, a line in `press` if a bot has to use it, and, if it can be seen, something in `Game::carried`.
+- **Bots** buy what suits a fighter with a taste of its own each match (`furnish`), and press keys in `press`.
+
+Bot fights with one item against none, over all pairs of fighters, gave the balance: about 53% for no item, then on average about 59, 66, 70 and 91% for the four tiers.
 
 ## Loading and speed
 

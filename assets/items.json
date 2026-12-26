@@ -1,0 +1,119 @@
+// The shop. Everything a player can buy between the rounds, what it costs and how much gold there is; README.md ("Add an item") explains every key.
+// Fractions: 0.1 is a tenth more, or for waits and damage taken a tenth less. Numbers in the texts have to be kept in step by hand.
+{
+  "gold": {"start": 1000, "round": 1500, "more": 500, "most": 3000, "lost": 300, "back": 0.6},
+  "prices": [500, 1250, 2500, 4500],
+  "seconds": 40,
+  // The other way to get items: before each round everybody chooses one out of four of the same tier. A tier for each round, the last one also for all after it.
+  "draft": {"tiers": [1, 2, 3, 3, 4], "seconds": 25},
+  "lasting": {
+    "brand": {"name": "Branded", "icon": "ui/items/black_sun.png", "time": 5, "weak": {"magical": 0.18}},
+    "momentum": {"name": "Momentum", "icon": "ui/items/hair_trigger.png", "good": true, "time": 2.5, "boost": 0.2}
+  },
+  "items": [
+    // ---- weapon
+    {"id": "whetstone", "name": "Whetstone", "tier": 1, "group": "weapon", "stats": {"damage": {"physical": 0.1}}},
+    {"id": "quick_strap", "name": "Quick Strap", "tier": 1, "group": "weapon", "stats": {"rate": 0.1}},
+    {"id": "barbed_edge", "name": "Barbed Edge", "tier": 1, "group": "weapon", "about": "Your next weapon hit makes them bleed for 8 damage over 4 seconds.",
+     "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"bleed": 2, "bleedTime": 4, "type": "physical", "fx": "bleed"}}},
+
+    {"id": "butchers_hone", "name": "Butcher's Hone", "tier": 2, "group": "weapon", "from": "whetstone", "stats": {"damage": {"physical": 0.2}, "leech": {"physical": 0.06}}},
+    {"id": "hair_trigger", "name": "Hair Trigger", "tier": 2, "group": "weapon", "from": "quick_strap", "about": "After a dash you deal 20% more damage for 2.5 seconds.",
+     "stats": {"rate": 0.16}, "power": {"when": "dash", "cooldown": 7, "effects": [{"kind": "aid", "fx": "momentum", "apply": [{"what": "momentum", "self": true}]}]}},
+    {"id": "throwing_hatchet", "name": "Throwing Hatchet", "tier": 2, "group": "weapon", "about": "Throw it for 18 damage. It slows by 40% for 1.5 seconds.",
+     "stats": {"damage": {"physical": 0.08}},
+     "power": {"when": "key", "cooldown": 14, "bot": {"when": "near", "range": 8},
+      "effects": [{"kind": "projectile", "damage": 18, "type": "physical", "speed": 19, "range": 11, "radius": 0.3, "slow": 0.4, "slowTime": 1.5, "knockback": 3, "fx": "steel_hatchet"}]}},
+
+    {"id": "thunder_nail", "name": "Thunder Nail", "tier": 3, "group": "weapon", "from": "barbed_edge", "about": "Your next weapon hit strikes everybody around them for 11 damage and stuns for 0.25 seconds.",
+     "stats": {"damage": {"physical": 0.12}}, "power": {"when": "weapon_hit", "cooldown": 7, "strike": {"damage": 11, "type": "physical", "radius": 2.2, "stun": 0.25, "fx": "thunder_nail"}}},
+    {"id": "war_drum", "name": "War Drum", "tier": 3, "group": "weapon", "about": "Beat it to run 25% faster and deal 30% more damage for 5 seconds.",
+     "stats": {"rate": 0.12}, "power": {"when": "key", "cooldown": 24, "bot": {"when": "near", "range": 7},
+      "effects": [{"kind": "aid", "haste": 0.25, "hasteTime": 5, "boost": 0.3, "boostTime": 5, "fx": "drum_dust"}]}},
+
+    {"id": "gallows_edge", "name": "Gallows Edge", "tier": 4, "group": "weapon", "from": "butchers_hone", "about": "A weapon hit that leaves them below 15% health kills them.",
+     "stats": {"damage": {"physical": 0.45}, "leech": {"physical": 0.15}, "health": 25}, "power": {"when": "weapon_hit", "cooldown": 3, "strike": {"damage": 4, "type": "physical", "execute": 0.15, "fx": "steel_gallows"}}},
+    {"id": "iron_storm", "name": "Iron Storm", "tier": 4, "group": "weapon", "from": "hair_trigger", "about": "Your next weapon hit tears at everybody around them for 13 damage.",
+     "stats": {"rate": 0.32, "speed": 0.06, "damage": {"physical": 0.12}}, "power": {"when": "weapon_hit", "cooldown": 3.5, "strike": {"damage": 13, "type": "physical", "radius": 2.6, "fx": "steel_storm"}}},
+
+    // ---- body
+    {"id": "thick_hide", "name": "Thick Hide", "tier": 1, "group": "body", "stats": {"health": 20}},
+    {"id": "worn_boots", "name": "Worn Boots", "tier": 1, "group": "body", "stats": {"speed": 0.06}},
+    {"id": "field_dressing", "name": "Field Dressing", "tier": 1, "group": "body", "stats": {"regen": 1, "mend": 0.15}},
+
+    {"id": "iron_ribs", "name": "Iron Ribs", "tier": 2, "group": "body", "from": "thick_hide", "stats": {"health": 30, "resist": {"physical": 0.12}}},
+    {"id": "warded_cloak", "name": "Warded Cloak", "tier": 2, "group": "body", "stats": {"health": 15, "resist": {"magical": 0.18}, "tough": 0.15}},
+    {"id": "runners_greaves", "name": "Runner's Greaves", "tier": 2, "group": "body", "from": "worn_boots", "about": "When you are hit, you run 30% faster for 2 seconds.",
+     "stats": {"speed": 0.08, "dash": 0.2}, "power": {"when": "hurt", "cooldown": 10, "effects": [{"kind": "aid", "haste": 0.3, "hasteTime": 2, "fx": "runner_dust"}]}},
+
+    {"id": "last_flask", "name": "Last Flask", "tier": 3, "group": "body", "from": "field_dressing", "about": "Below 30% health it heals you for 28.",
+     "stats": {"regen": 1, "mend": 0.2, "health": 15}, "power": {"when": "low", "share": 0.3, "cooldown": 40, "effects": [{"kind": "aid", "heal": 28, "fx": "blood_flask"}]}},
+    {"id": "shackle_breaker", "name": "Shackle Breaker", "tier": 3, "group": "body", "about": "Break free of every bad effect, even while stunned, and run 30% faster for 2 seconds.",
+     "stats": {"health": 20, "tough": 0.3}, "power": {"when": "key", "cooldown": 22, "stunned": true, "bot": {"when": "held"},
+      "effects": [{"kind": "aid", "cleanse": true, "haste": 0.3, "hasteTime": 2, "fx": "steel_shackles"}]}},
+
+    {"id": "grave_refusal", "name": "Grave Refusal", "tier": 4, "group": "body", "from": "last_flask", "about": "A blow that would kill you leaves you with 30% health and shoves everybody away.",
+     "stats": {"health": 20, "regen": 1.5, "mend": 0.2}, "power": {"when": "fatal", "share": 0.3, "cooldown": 90,
+      "effects": [{"kind": "aid", "shield": 25, "shieldTime": 2, "fx": "bone_refusal"}, {"kind": "area_burst", "radius": 4, "knockback": 14, "damage": 8, "fx": "bone_nova"}]}},
+    {"id": "colossus_plate", "name": "Colossus Plate", "tier": 4, "group": "body", "from": "iron_ribs", "about": "Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds.",
+     "stats": {"health": 45, "resist": {"physical": 0.15, "magical": 0.15}}, "power": {"when": "hurt", "cooldown": 6, "strike": {"damage": 10, "type": "physical", "slow": 0.35, "slowTime": 1.5, "fx": "steel_thorns"}}},
+
+    // ---- abilities
+    {"id": "chipped_focus", "name": "Chipped Focus", "tier": 1, "group": "abilities", "stats": {"damage": {"magical": 0.14}}},
+    {"id": "clockwork_charm", "name": "Clockwork Charm", "tier": 1, "group": "abilities", "stats": {"cooldown": 0.1}},
+    {"id": "long_candle", "name": "Long Candle", "tier": 1, "group": "abilities", "stats": {"effects": 0.15, "abilities": 0.15}},
+
+    {"id": "grim_primer", "name": "Grim Primer", "tier": 2, "group": "abilities", "from": "chipped_focus", "stats": {"damage": {"magical": 0.26}, "leech": {"magical": 0.1}}},
+    {"id": "tide_glass", "name": "Tide Glass", "tier": 2, "group": "abilities", "from": "clockwork_charm", "stats": {"cooldown": 0.18, "dash": 0.12, "items": 0.12}},
+    {"id": "frost_phial", "name": "Frost Phial", "tier": 2, "group": "abilities", "about": "Shatter it where you aim for 14 damage and a slow of 50% for 2 seconds.",
+     "stats": {"damage": {"magical": 0.06}}, "power": {"when": "key", "cooldown": 16, "bot": {"when": "near", "range": 7.5},
+      "effects": [{"kind": "area_burst", "range": 8, "radius": 2.4, "damage": 14, "slow": 0.5, "slowTime": 2, "fx": "frost_phial"}]}},
+
+    {"id": "endless_wick", "name": "Endless Wick", "tier": 3, "group": "abilities", "from": "long_candle", "about": "Using an ability gives you a shield of 15 for 3 seconds.",
+     "stats": {"effects": 0.35, "abilities": 0.35, "cooldown": 0.08}, "power": {"when": "cast", "cooldown": 8, "effects": [{"kind": "aid", "shield": 15, "shieldTime": 3, "fx": "ember_wick"}]}},
+    {"id": "rift_stone", "name": "Rift Stone", "tier": 3, "group": "abilities", "about": "Slip up to 5.5 metres towards your aim. Nothing hits you on the way.",
+     "stats": {"cooldown": 0.1, "dash": 0.1}, "power": {"when": "key", "cooldown": 15, "bot": {"when": "far", "range": 6},
+      "effects": [{"kind": "dash", "range": 5.5, "duration": 0.12, "invulnerable": true, "toAim": true, "fx": "shadow_rift"}]}},
+
+    {"id": "black_sun", "name": "Black Sun", "tier": 4, "group": "abilities", "from": "grim_primer", "about": "Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds.",
+     "stats": {"damage": {"magical": 0.5}, "leech": {"magical": 0.18}}, "power": {"when": "ability_hit", "cooldown": 8, "strike": {"damage": 22, "radius": 3, "apply": [{"what": "brand"}], "fx": "hex_sun_nova"}}},
+    {"id": "still_hour", "name": "Still Hour", "tier": 4, "group": "abilities", "from": "tide_glass", "about": "Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres.",
+     "stats": {"cooldown": 0.3, "dash": 0.18, "items": 0.2, "effects": 0.2, "health": 15}, "power": {"when": "key", "cooldown": 35, "bot": {"when": "near", "range": 4},
+      "effects": [{"kind": "area_burst", "radius": 5, "damage": 20, "stun": 1.2, "fx": "hollow_hour_nova"}]}},
+
+    // ---- Items with a rule of their own ("trick", see enum Trick in src/sim/sim.h)
+    {"id": "seventh_toll", "name": "Seventh Toll", "tier": 1, "group": "weapon", "about": "Every seventh attack deals double damage.",
+     "trick": {"kind": "count", "most": 7, "amount": 1}},
+    {"id": "winners_ledger", "name": "Winner's Ledger", "tier": 2, "group": "weapon", "about": "Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines.",
+     "stats": {"damage": {"physical": 0.08, "magical": 0.08}}, "trick": {"kind": "ledger", "most": 4, "stats": {"damage": {"physical": 0.07, "magical": 0.07}}}},
+    {"id": "late_shadow", "name": "Late Shadow", "tier": 3, "group": "weapon", "about": "A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage.",
+     "stats": {"damage": {"physical": 0.05}}, "trick": {"kind": "late", "time": 0.7, "amount": 0.35}},
+    {"id": "edge_of_ruin", "name": "Edge of Ruin", "tier": 4, "group": "weapon", "about": "The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed.",
+     "stats": {"damage": {"physical": 0.15, "magical": 0.15}, "leech": {"physical": 0.08, "magical": 0.08}},
+     "trick": {"kind": "ruin", "stats": {"damage": {"physical": 0.9, "magical": 0.9}, "rate": 0.35, "speed": 0.2}}},
+
+    {"id": "stubborn_root", "name": "Stubborn Root", "tier": 1, "group": "body", "about": "Stand still for 0.8 seconds to take root: until you move, you take 30% less damage and heal 2 health per second.",
+     "trick": {"kind": "root", "time": 0.8, "stats": {"resist": {"physical": 0.3, "magical": 0.3}, "regen": 2}}},
+    {"id": "bitter_kettle", "name": "Bitter Kettle", "tier": 2, "group": "body", "about": "Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3.5 metres.",
+     "stats": {"health": 20}, "trick": {"kind": "kettle", "amount": 0.5, "most": 32},
+     "power": {"when": "key", "cooldown": 8, "bot": {"when": "near", "range": 3}, "effects": [{"kind": "area_burst", "radius": 3.5, "damage": 1, "knockback": 5, "fx": "fire_kettle_nova"}]}},
+    {"id": "way_lantern", "name": "Way Lantern", "tier": 3, "group": "body", "about": "Leave a light where you stand. Press again within 6 seconds to return to it and get back 60% of the health you lost since.",
+     "stats": {"health": 25}, "trick": {"kind": "lantern", "time": 6, "amount": 0.6},
+     "power": {"when": "key", "cooldown": 22, "bot": {"when": "near", "range": 7}, "effects": [{"kind": "aid", "fx": "sun_lantern"}]}},
+    {"id": "turncoat", "name": "Turncoat", "tier": 4, "group": "body", "about": "Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster.",
+     "stats": {"health": 40}, "trick": {"kind": "coat", "stats": {"resist": {"physical": 0.35, "magical": 0.35}, "speed": -0.1}, "other": {"damage": {"physical": 0.25, "magical": 0.25}, "speed": 0.18}},
+     "power": {"when": "key", "cooldown": 1.5, "bot": {"when": "near"}, "effects": [{"kind": "aid", "fx": "coat_dust"}]}},
+
+    {"id": "crooked_coin", "name": "Crooked Coin", "tier": 1, "group": "abilities", "about": "An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate.",
+     "trick": {"kind": "coin", "amount": 0.15}},
+    {"id": "moth_jar", "name": "Moth Jar", "tier": 2, "group": "abilities", "about": "Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds.",
+     "trick": {"kind": "moths", "most": 3, "time": 5, "range": 6},
+     "power": {"when": "own", "cooldown": 0.5, "effects": [{"kind": "projectile", "damage": 6, "speed": 11, "range": 8, "radius": 0.25, "fx": "bone_moth"}]}},
+    {"id": "trading_mirror", "name": "Trading Mirror", "tier": 3, "group": "abilities", "about": "Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds.",
+     "stats": {"cooldown": 0.12}, "trick": {"kind": "mirror", "range": 9},
+     "power": {"when": "key", "cooldown": 18, "bot": {"when": "far", "range": 4}, "strike": {"damage": 8, "slow": 0.4, "slowTime": 1.5, "fx": "shadow_mirror"}}},
+    {"id": "red_thread", "name": "Red Thread", "tier": 4, "group": "abilities", "about": "Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres.",
+     "stats": {"health": 30, "damage": {"magical": 0.2}, "cooldown": 0.12}, "trick": {"kind": "thread", "time": 6, "amount": 0.5, "most": 6, "range": 9},
+     "power": {"when": "key", "cooldown": 20, "bot": {"when": "near", "range": 7}, "strike": {"damage": 10, "fx": "blood_thread"}}}
+  ]
+}

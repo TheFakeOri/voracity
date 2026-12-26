@@ -74,6 +74,7 @@ void World::Ops::ride(Thing& t) {
 void World::Ops::squares(int owner, int team, int slot, glm::vec2 pos, const Effect& e) {
   Board b;
   b.id = w.newId(owner), b.owner = owner, b.team = team, b.slot = slot, b.pos = pos, b.effect = e;
+  b.effect.open *= 1 + w.stats(w.fighters_[size_t(owner)]).abilities;
   for (int line = 0; line < e.lines; ++line)
     for (int i = 0; i < e.reach; ++i) {
       const int n = line * Board::kReach + i;
@@ -132,7 +133,6 @@ void World::Ops::settle(const Projectile& p) {
 
 // Sends a piece through the opponent, and presses the key of an ability again when that does the most.
 void World::Ops::direct(const Fighter& self, Input& in) {
-  const CharacterDef& me = w.def(self.def);
   Memory& m = w.memory_[size_t(self.id)];
   const glm::vec2 to = m.seenPos - self.pos;
   const float dist = glm::length(to);
@@ -142,7 +142,7 @@ void World::Ops::direct(const Fighter& self, Input& in) {
     bool now = false;
     for (const Effect& e : a.effects) {
       if (e.kind == EffectKind::Dash && self.rooted <= 0) {
-        const bool runs = self.health < me.health * .3f, late = self.again[s] < .5f;
+        const bool runs = self.health < w.most(self) * .3f, late = self.again[s] < .5f;
         now |= runs ? dist < 5 || late : dist < e.range && (dist > 2.2f || late) && (m.skill || late);
         if (now) in.aim = runs ? self.pos - norm(to, {0, 1}) * e.range : m.seenPos + m.seenVel * (e.duration * m.lead);
       }

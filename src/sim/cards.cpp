@@ -153,7 +153,7 @@ void World::Ops::cards(Fighter& f, const Input& in) {
       Event& ev = emit(EventKind::Drafted, f, dirOf(f.facing), c / kCarried);
       ev.def = f.def, ev.pick = c % kCarried, ev.amount = float(f.library.size());
     }
-  } else if (int(f.library.size()) < d.most && w.phase_ != Phase::RoundOver && (f.draft -= kStep) <= 0) {
+  } else if (int(f.library.size()) < d.most && w.phase_ != Phase::RoundOver && w.phase_ != Phase::Shop && (f.draft -= kStep) <= 0) {
     uint8_t found[kOffered];
     int n = 0;
     for (; n < kOffered; ++n) { const int c = another(f, -1, found, n); if (c < 0) break; found[n] = uint8_t(c); }
@@ -229,7 +229,7 @@ void World::Ops::play(const Fighter& self, Input& in) {
   if (m.visible && m.task < 0) direct(self, in);
   if (!me.grow.exists()) return;
   const glm::vec2 to = m.seenPos - self.pos;
-  const float dist = glm::length(to), health = self.health / me.health;
+  const float dist = glm::length(to), health = self.health / w.most(self);
   if (self.perch > 0) {                          // throws from up there for a while, then comes down on somebody
     const Thing* on = hanging(self, self.perch);
     const bool ends = !on || on->health < w.kind(*on).health * .4f || on->since > w.kind(*on).lingers - .3f;

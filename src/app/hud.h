@@ -12,16 +12,19 @@ const char* rarityName(int rarity);
 glm::vec3 rarityColor(int rarity);
 struct HudMode {
   bool versus = false, online = false;                 // versus: there is somebody who fights back, so the score counts
-  std::string opponent;                                // "Bot", or the name of the other player
+  std::vector<std::string> names;                      // of the fighters: "Hard bot", or that of a player
   int ping = 0;                                        // online, milliseconds
-  float waiting = 0;                                   // online, seconds the game has stood still because nothing comes from the opponent
+  float waiting = 0;                                   // online, seconds the game has stood still because nothing comes from `whom`
+  std::string whom{};
   std::string loading{};                               // the character that was chosen and still loads
   int held = -1;                                       // the slot whose choices the wheel turns through, while its key is down
   bool drafting = false;                               // choosing one of the new cards
   bool moves = false;                                  // lists the abilities
   int victor = -1;                                     // the camera shows this fighter, who has won
+  int watching = -1;                                   // the player has fallen and the camera follows this fighter
   bool numbers = true;                                 // damage as numbers
   bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
+  const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
 };
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
 
@@ -35,17 +38,20 @@ public:
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
   void refuse(int slot, const char* why);              // the key of this ability can do nothing now
   void broken(int slot);                               // its cast was interrupted
-  void roundWon(int winningTeam, int playerTeam);      // -1 = draw
+  void fell(const std::string& by, glm::vec4 byColor, const std::string& who, glm::vec4 whoColor);      // a line at the side for a while; by: "" = nobody
+  void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
+  void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
   void update(float dt, const World&, int player);
 
   static glm::vec2 barRoom(glm::vec2 screen, const Fighter&);    // pixels a bar needs
-  void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, bool own, const World&, const Content&, const Fighter&, const HealthView&, const char* state) const;   // over a head; state replaces the name, or null
+  void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World&, const Content&, const Fighter&, const HealthView&, const std::string& name, bool alarm) const;   // over a head; alarm: the name is something that has happened to them
   void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, int player, const HudMode&) const;
 private:
   struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield
   void numbers(Ui&, const ViewCamera&, glm::vec2 screen, const HudMode&) const;
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&) const;
+  void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
@@ -54,9 +60,13 @@ private:
   std::string price(const World&, const std::vector<std::string>& asked) const;
   void rage(Ui&, glm::vec2 bottom, const Fighter&, const CharacterLook&) const;
   void score(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
+  void clock(Ui&, const World&) const;
+  void crowd(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;      // instead of score() with more than two
+  void standings(Ui&, glm::vec2 centre, const Content&, const Roster&, const World&, int player) const;          // rounds won
+  void watching(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void opening(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
-  void ending(Ui&, const Content&, const World&, int player, const HudMode&) const;
-  void banners(Ui&, const World&, int player) const;
+  void ending(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
+  void banners(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   std::vector<Number> numbers_;
   struct Note { std::string text; glm::vec3 color; float age = 0; };
   std::vector<Note> notes_;
@@ -65,12 +75,16 @@ private:
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{};      // refused_: 1 when the key was pressed in vain, then falls
   const char* why_[SlotCount]{};
   int wasPick_[SlotCount]{};
+  float itemReady_[kItems]{}, itemSprung_[kItems]{}, itemWaited_[kItems]{};    // flashes: it can be used again, it has just gone off
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
   float fight_ = 0, banner_ = 0, hunger_ = -1;         // hunger_: seconds since it began
-  float foe_ = 1, foeSeen_ = 1, foeChip_ = 1, mineChip_ = 1;             // the opponent's health when last seen; how clearly it is in view
-  int bannerKind_ = 0;                                 // 1 won, 2 lost, 3 draw
+  struct Known { float health = 1, chip = 1, seen = 1; };                // health: when last seen; seen: how clearly it is in view
+  std::vector<Known> known_;                           // by fighter
+  struct Fallen { std::string by, who; glm::vec4 byColor, whoColor; float age = 0; };
+  std::vector<Fallen> fallen_;
+  int bannerKind_ = 0, bannerFor_ = -1;                // 1 won, 2 lost, 3 draw; whoever was left
   float clock_ = 0;                                    // what is left of the round, or was when it ended
   int spread_ = 0;
 };
