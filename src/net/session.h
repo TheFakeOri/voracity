@@ -31,6 +31,7 @@ public:
     bool teams = false;                             // two sides, or everybody alone
     int rounds = 3, places = kPlaces;
     Market market = Market::Rounds;
+    bool camps = true;                              // wild creatures live in the arena
     bool operator==(const Rules&) const = default;
   };
   struct Invitation { uint64_t lobby = 0; std::string from; double until = 0; };

@@ -166,7 +166,7 @@
       }
     ],
     "ult": {
-      "id": "rift", "name": "Rift", "clip": "cast", "cooldown": 26, "castTime": 0.75, "recover": 0, "moveScale": 0.15, "warmup": 8,
+      "id": "rift", "name": "Rift", "clip": "cast", "cooldown": 52, "castTime": 0.75, "recover": 0, "moveScale": 0.15, "warmup": 20,
       "icon": "ui/tack/rift.png",
       "about": "Tears the ground open and lets him fall out of the sky, out of everybody's reach. He steers his glider to wherever he wants to land, or dives.",
       "effects": [ { "kind": "rift", "at": 0.75, "fx": "rift" } ]

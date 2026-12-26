@@ -7,6 +7,7 @@ namespace {
 constexpr float kLouderLit = .05f;             // a noise carries this much farther with every stack of Lit on whoever makes it, up to kLitTold of them
 constexpr float kStepLength = 1.7f, kStepReach = 8.5f, kStepSpeed = 5.f;    // steps at this speed carry that far; slower ones are quieter
 constexpr float kBreath = 1.1f, kBreathReach = .55f;                       // breathing is only heard from those who are lit, this far for every stack
+constexpr float kClink = 8;                    // the coins of a wild creature, whenever others would breathe
 constexpr float kCrackle = .5f;                // burning ground
 constexpr size_t kMostNoises = 32;
 constexpr float kFar = 1000;
@@ -70,7 +71,7 @@ void World::Ops::listen() {
       const float hard = std::clamp(speed / kStepSpeed, .35f, 1.3f);
       noise(f, f.pos, kStepReach * hard, .35f + .2f * hard, true);
     }
-    if ((m.breath -= kStep) <= 0) m.breath = kBreath, noise(f, f.pos, kBreathReach * float(std::min(f.lit, kLitTold)), .35f, true);
+    if ((m.breath -= kStep) <= 0) m.breath = kBreath, noise(f, f.pos, f.wild() ? kClink : kBreathReach * float(std::min(f.lit, kLitTold)), .35f, true);
   }
 }
 

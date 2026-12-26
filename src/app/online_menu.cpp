@@ -12,7 +12,7 @@ namespace {
 constexpr size_t kGames = 9, kFriends = 8;    // rows that fit
 constexpr double kSearchAgain = 8, kInviteAgain = 10;
 constexpr float kEdge = 88, kWord = 5;        // kWord: seconds a line about somebody stays
-constexpr float kCardHigh = 158, kRuleWide = 208;
+constexpr float kCardHigh = 158, kRuleWide = 186;
 std::string places(int now, int of) { return std::to_string(now) + " of " + std::to_string(of); }
 }
 
@@ -66,6 +66,7 @@ std::string OnlineMenu::ruleText(int i) const {
     case Places: return std::to_string(r.places);
     case Mode: return r.teams ? "Two teams" : "Everyone alone";
     case Rounds: return std::to_string(r.rounds) + (r.rounds == 1 ? " round" : " rounds");
+    case Camps: return r.camps ? "On" : "Off";
     default: return r.market == Market::Draft ? "Draft" : r.market == Market::Closed ? "None" : "Shop";
   }
 }
@@ -208,6 +209,7 @@ void OnlineMenu::press(const Button& b) {
       if (b.who == Places) r.places += b.step;
       if (b.who == Mode) r.teams = !r.teams;
       if (b.who == Items) r.market = r.market == Market::Draft ? Market::Rounds : Market::Draft;
+      if (b.who == Camps) r.camps = !r.camps;
       if (b.who == Rounds) {
         const int n = int(std::size(kChoices)), at = int(std::find(std::begin(kChoices), std::end(kChoices), r.rounds) - std::begin(kChoices));
         r.rounds = kChoices[std::clamp(at + b.step, 0, n - 1)];
@@ -310,7 +312,7 @@ void OnlineMenu::drawLobby(Ui& ui) const {
   const std::string reach = session_.local() ? (session_.hosting() ? "Local network, " + net::localAddress() : "Local network") : session_.hosting() ? (session_.reach() == steam::Reach::Friends ? "For friends" : "Open to everyone") : "Hosted by " + session_.seats().front().name;
   heading(ui, {kEdge, 92}, "LOBBY", Ui::fit(reach, 420, {17, kBrass, kNarrow, .30f}));
   ui.text({kEdge + 262, 98}, places(int(session_.seats().size()), rules.places), {20, kDim, kNarrow, .05f});
-  constexpr const char* kTitles[] = {"PLACES", "WHO FIGHTS WHOM", "FIRST TO", "ITEMS"};
+  constexpr const char* kTitles[] = {"PLACES", "WHO FIGHTS WHOM", "FIRST TO", "ITEMS", "CREATURES"};
   for (int i = 0; i < RuleCount; ++i) {
     const Box b = rule(ui, i);
     ui.rect({b.pos + glm::vec2(0, 26), {b.size.x, 40}}, with(kInk, .72f), 2), ui.frame({b.pos + glm::vec2(0, 26), {b.size.x, 40}}, with(kBone, .12f), 1, 2);

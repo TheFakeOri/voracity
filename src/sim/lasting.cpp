@@ -133,7 +133,7 @@ void World::Ops::beams() {
   for (Fighter& f : w.fighters_) f.turned = std::min(100.f, f.turned + kStep);
   if (w.phase_ != Phase::Fighting) return;
   for (Fighter& o : w.fighters_) {
-    if (o.act == Act::Dead) continue;
+    if (o.act == Act::Dead || o.rift > 0 || o.height > Fighter::kHigh) continue;       // no light reaches that high
     const float radius = w.def(o.def).radius;
     float hands = 0, eyes = 0;
     int by = -1;
@@ -155,7 +155,7 @@ void World::Ops::beams() {
     const ChasedDef& c = w.def(f.def).chased;
     if (c.index < 0 || f.act == Act::Dead) continue;
     for (const Fighter& o : w.fighters_) {
-      if (o.team == f.team || o.act == Act::Dead || o.lit <= 0) continue;
+      if (o.team == f.team || o.act == Act::Dead || o.wild() || o.lit <= 0) continue;
       if (std::abs(std::remainder(angleOf(o.pos - f.pos) - f.facing, 2 * kPi)) < kPi - c.halfAngle) continue;
       inflict(f, c.index, 1, 0, 1, f.id, -1);
       break;

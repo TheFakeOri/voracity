@@ -123,6 +123,7 @@ private:
   void begin();                               // a new world: everything seen until now is gone
   void remember();                            // positions before a step
   void show(const std::vector<Event>&);
+  void told();
   void handle(const Event&);
   // Cameras a player has set up. Which one is looked at, and whether it fills the screen, is this player's business alone, so the simulation knows nothing of it.
   const Thing* watched() const;               // the one whose picture is shown, or null
@@ -156,6 +157,7 @@ private:
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   void itemEvent(const Event&, bool shown);   // an item was used, or went off by itself
+  int hatched_[kBoons]{}; float hatchedStrength_ = 1;    // what came out of the player's egg in the events shown just now
   void carried(float dt);                     // what the items of the fighters do around them: every frame
   void carried(FrameScene&) const;
   Instance fighterInstance(size_t index) const;
@@ -211,7 +213,7 @@ private:
   bool versusBot_, log_, patient_ = true;
   HudMode mode_;
   int rounds_ = 0, level_ = 1;
-  bool draftMode_ = false;                   // see MatchPlan::draft
+  bool draftMode_ = false, camps_ = true;    // see MatchPlan
   bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
   float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner
   uint32_t seed_;

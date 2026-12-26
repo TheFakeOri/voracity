@@ -421,6 +421,12 @@ void Effects::rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color
     else spark(ground(at, rng_.range(.2f, 1.9f)), ground(v, rng_.range(.5f, 3.6f)), color * rng_.range(.5f, 1.f), rng_.range(.05f, .11f), .03f, rng_.range(.45f, .9f), -13, 1, .02f);
   }
 }
+void Effects::coins(glm::vec2 pos, int count) {
+  for (int i = 0; i < count; ++i) {
+    const glm::vec2 out = dirOf(rng_.range(-kPi, kPi));
+    spark(ground(pos + out * .15f, rng_.range(.3f, .6f)), ground(out * rng_.range(.6f, 2.2f), rng_.range(2.6f, 4.6f)), glm::vec3(.86f, .62f, .26f) * rng_.range(.8f, 1.25f), rng_.range(.07f, .10f), .06f, rng_.range(.55f, .85f), -13, 1, .02f);
+  }
+}
 void Effects::snapshot(glm::vec2 pos, float radius) {
   const glm::vec3 c(1.f, .93f, .80f);
   spark(ground(pos, .45f), {}, c * 3.f, .7f, .2f, .08f);
