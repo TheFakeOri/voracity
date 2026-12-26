@@ -47,7 +47,7 @@ struct Content {
 
   int find(const std::string& id) const { for (size_t i = 0; i < defs.size(); ++i) if (defs[i].id == id) return int(i); return -1; }
   bool playable(int index) const { return index >= 0 && size_t(index) < defs.size() && !defs[size_t(index)].hidden; }
-  std::vector<int> family(int index) const;     // the character, its other forms and the creatures it calls
+  std::vector<int> family(int index) const;     // the character, its other forms and the creatures it calls, and those that live in the arena
   enum class Ready { No, Yes, Failed };
   Ready state(int index) const;                 // with its family. Failed: nothing to show for it, problem() says why, and begin() tries again
   bool ready(int index) const { return state(index) == Ready::Yes; }

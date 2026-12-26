@@ -3652,6 +3652,107 @@ TEST(bots, busy_world_with_many_fighters) {
   CHECK(rounds >= 2);
   CHECK(w.addFighter(99, 0, Brain::Bot, {0, 0}) == -1);
 }
+
+// Groups of wild creatures in the arena.
+struct Wild {
+  static std::vector<CharacterDef> defs() {
+    CharacterDef crab = brawler();
+    crab.id = "crab", crab.hidden = true, crab.health = 20;
+    crab.abilities[Skill] = crab.abilities[Dash] = {};
+    crab.abilities[Attack].effects[0].damage = 2;
+    crab.summon.life = 3600, crab.summon.enter = .5f, crab.summon.gold = 50;
+    CharacterDef c = brawler();
+    c.abilities[Attack].effects[0].damage = 30;
+    return {c, crab};
+  }
+  static ArenaDef field() { ArenaDef a = flat(); a.camps = {{{0, 7}, {"crab", "crab"}, {}}}; return a; }
+  World w;
+  std::vector<Input> in{2};
+  int earned = 0, shown = 0, dealt = 0;
+  Wild(Market m = Market::Rounds, bool on = true, vec2 at = {0, 4.6f}) : w(field(), defs(), 3, shelf()) {
+    w.market(m), w.camps(on);
+    w.addFighter(0, 0, Brain::Human, at), w.addFighter(0, 1, Brain::Dummy, {10, -8});
+    w.seat();
+    in.resize(w.fighters().size());
+    for (int i = 0; i < 1200 && w.phase() != Phase::Fighting; ++i) {
+      in[0].order = w.phase() == Phase::Shop && i % 2 && !w.fighters()[0].done ? kDone : uint8_t(0);
+      w.step(in.data(), in.size());
+    }
+    in[0].order = 0;
+  }
+  void step(float seconds) {
+    for (int i = int(std::lround(seconds / World::kStep)); i-- > 0;) {
+      w.step(in.data(), in.size());
+      for (const Event& e : w.events()) {
+        if (e.kind == EventKind::Earned) earned += int(e.amount);
+        shown += e.kind == EventKind::Summoned, dealt += e.kind == EventKind::Hit && e.other == 0;
+      }
+    }
+  }
+  const Fighter& me() const { return w.fighters()[0]; }
+  const Fighter& crab(int i) const { return w.fighters()[size_t(2 + i)]; }
+  bool alive(int i) const { return crab(i).act != Act::Dead; }
+  // Strikes at whichever is left until both are gone.
+  void clear() {
+    for (int i = 0; i < 1200 && (alive(0) || alive(1)); ++i) {
+      const vec2 to = crab(alive(0) ? 0 : 1).pos;
+      in[0].aim = to, in[0].hold[Attack] = glm::distance(to, me().pos) < 2, in[0].move = glm::distance(to, me().pos) > 1.4f ? glm::normalize(to - me().pos) : vec2(0);
+      step(World::kStep);
+    }
+    in[0] = {};
+  }
+};
+TEST(camps, appear_and_can_be_turned_off) {
+  Wild on, off(Market::Rounds, false);
+  CHECK(on.w.fighters().size() == 4 && off.w.fighters().size() == 2);
+  CHECK(!on.alive(0));
+  on.step(2.5f);
+  CHECK(on.alive(0) && on.alive(1) && on.shown == 2);
+  CHECK(on.crab(0).wild() && !on.me().wild() && on.crab(0).owner < 0);
+}
+TEST(camps, leave_people_alone_who_keep_away) {
+  Wild r(Market::Rounds, true, {-8, -8});
+  r.step(12);
+  CHECK(r.dealt == 0 && glm::distance(r.crab(0).pos, vec2(0, 7)) < 3.5f);
+}
+TEST(camps, fight_back_together) {
+  Wild r;
+  r.step(9);
+  CHECK(r.dealt >= 4);
+}
+TEST(camps, pay_whoever_kills_them_and_come_back) {
+  Wild r;
+  r.step(2.5f);
+  const int before = r.me().gold;
+  r.clear();
+  CHECK(!r.alive(0) && !r.alive(1));
+  CHECK(r.earned == 100);
+  NEAR(r.me().gold, before + 100, 0);
+  CHECK(r.w.phase() == Phase::Fighting);                // they don't count for the round
+  r.step(World::kCampReturn - 3);
+  CHECK(!r.alive(0) && !r.alive(1));
+  r.step(6);
+  CHECK(r.alive(0) && r.alive(1) && r.crab(0).health == 20);
+}
+TEST(camps, heal_where_gold_is_worth_nothing) {
+  Wild r(Market::Draft);
+  r.step(9);
+  const float hurt = r.me().health;
+  CHECK(hurt < r.w.most(r.me()));
+  r.clear();
+  CHECK(r.earned == 0 && r.me().gold == 0);
+  CHECK(r.me().health > hurt);
+}
+TEST(camps, are_part_of_a_saved_world) {
+  Wild a;
+  a.step(4);
+  const std::vector<uint8_t> bytes = a.w.save();
+  Wild b;
+  CHECK(b.w.load(bytes));
+  b.in = a.in;
+  a.step(5), b.step(5);
+  CHECK(a.w.checksum() == b.w.checksum());
+}
 }  // namespace
 
 int main(int argc, char** argv) {

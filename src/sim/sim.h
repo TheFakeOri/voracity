@@ -163,6 +163,7 @@ struct GritDef { float share = 0, time = 0; };  // this share of the damage take
 struct BeamDef { float length = 0, halfAngle = 0, hunts = 0; };          // hunts: a fraction more damage per stack of Lit, up to kLitTold; not only for those with a beam
 struct SummonDef { float life = 0, enter = 0; bool boss = false, flies = false;   // life above zero = a creature that others call
   std::string kind; int tribe = -1;            // what sort of creature it is, for those that ask for one; link() numbers them
+  int gold = 0;                                // for whoever kills it; what lives in the camps of an arena carries some
   float cuts = 0;                              // while it lives, whatever its owner inflicts by chance happens that much more often
   std::vector<Effect> falls{}; };              // area bursts around it when it is killed, not when its time is over or it is given up
 struct Wall { glm::vec2 center{0}, half{1}; float angle = 0; bool circle = false; bool low = false;  // circle: radius = half.x; low: blocks movement, not projectiles
@@ -321,6 +322,8 @@ struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = f
 inline bool isFire(const LightDef& l) { return l.flicker && l.radius >= 6; }   // a brazier; smaller lights that flicker are candles
 struct ArenaDef { std::string title;         // the name people read
   std::string name, environment; LookDef look; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
+  // Where groups of creatures live that belong to nobody, see World::camps(). `who` are ids of characters, `index` their places once a world is made.
+  struct Camp { glm::vec2 pos{0}; std::vector<std::string> who; std::vector<int> index; }; std::vector<Camp> camps;
   std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // where the two of a duel start, or two teams; see World::places() for more
 bool loadCharacter(const std::string& path, CharacterDef&, std::string& error);
 bool loadArena(const std::string& path, ArenaDef&, std::string& error);
@@ -329,7 +332,7 @@ bool link(std::vector<CharacterDef>&, std::string& error);
 
 struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; bool grow = false, draft = false; bool use[kItemKeys]{}; uint8_t order = 0; };  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack; draft: held to choose among the new cards, taken when it is let go; use: keys of the items; order: see buying()
 enum class BotLevel : uint8_t { Easy, Normal, Hard, Brutal };  // how well a bot plays, see kHabits in bot.cpp
-enum class Brain : uint8_t { Human, Dummy, Bot, Creature }; // Dummy stands and respawns; Bot moves, dodges and fights; a Creature serves its owner and isn't there (Act::Dead) until it is called
+enum class Brain : uint8_t { Human, Dummy, Bot, Creature }; // Dummy stands and respawns; Bot moves, dodges and fights; a Creature serves its owner and isn't there (Act::Dead) until it is called. Without an owner it is wild
 enum class Act : uint8_t { Idle, Run, Cast, Hit, Dead };
 struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2 pos{0}, vel{0}, knock{0}; float facing = 0;
   float health = 0, invulnerable = 0; Act act = Act::Idle; float actTime = 0;
@@ -356,6 +359,8 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float wound = 0;                                         // delayed damage still to come
   std::vector<Status> lasting;                             // the lasting effects on it, oldest first
   int owner = -1; float life = 0, entering = 0;            // creatures: whose they are, seconds left, seconds until they can act
+  int8_t camp = -1;                                        // wild creatures: the place in ArenaDef::camps where they live
+  bool wild() const { return camp >= 0; }                  // against everybody. A creature too, but with no owner: look at that before using `owner`
   int self = 0; float form = 0; float rest[SlotCount]{};   // the character chosen for the match; seconds left in another form, 0 = no limit; cooldowns of the form it isn't in
   uint8_t pick[kInputSlots]{}; uint8_t castPick = 0;       // the choice for each slot, and the one the current cast began with
   uint8_t magazine[8]{};                                   // what is left in the weapons that aren't in hand
@@ -442,6 +447,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Returned    fighter: the thrown weapon is back in hand
 //  Swallowed   fighter = owner of the thing that did it, pos: a shot is gone
 //  Summoned    fighter = the creature, other = owner, pos, dir. Expired: its time is over (without a Death)
+//              A wild creature has no owner: other = -1
 //  Tribute     fighter = the creature that is given up, amount = its character. The new one follows with Summoned under the same id
 //  Became      fighter, amount = the character it is from now on
 //  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "haste" or "hear".
@@ -461,6 +467,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Rolled      fighter, slot, other = the thing that begins to roll, pos, dir, fx = its id
 //  Slammed     fighter, slot, other = who was run into a wall, pos, dir, fx
 //  Broken      fighter, slot, def, pick: its cast ended before anything came of it, so what it cost is given back
+//  Earned      fighter, pos = where, amount = gold
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
 //  ItemUsed    fighter, item, pos, dir, fx = its id, amount = seconds until it is ready again. ItemSprung: the same for one that went off by itself, other = who was struck
 // item: also with whatever an item's effects cause at once.
@@ -468,12 +475,13 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Earned };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
 struct Again { int owner = 0, item = 0; float left = 0; glm::vec2 pos{0}, aim{0}; Effect effect;    // an attack that will happen once more, from where it was made
   int slot = -1; uint8_t pick = 0; bool here = false, first = false; };   // here: an ability instead, see ItemDef::twice, from where its owner is by then; pos.x is how far it goes, aim the way of a dash. first: of its effects
+constexpr int kWild = 8;                                           // the team of all wild creatures
 constexpr int kTeams = 8;                                          // so many can keep a score; Fighter::team below that
 class World {
 public:
@@ -499,6 +507,11 @@ public:
   void opening(float seconds) { phaseTime_ = -seconds; } // before the first countdown everybody stands still for that long
   void skipOpening() { if (phase_ == Phase::Countdown) phaseTime_ = std::max(phaseTime_, 0.f); }
   void market(Market m) { market_ = fixed_->shop.items.empty() ? Market::Closed : m; }
+  // Groups of wild creatures in the camps of the arena. To be called before seat(). Whoever kills one gets its gold, or some health if there is no shop.
+  void camps(bool on) { wild_ = on && !arena().camps.empty(); }
+  bool camps() const { return wild_; }
+  static constexpr float kCampReturn = 30;               // seconds from the death of the last one of a group until all of them are back
+  static constexpr float kBalm = .1f;                    // health for every piece of gold that is of no use
   void restart();                                        // new round, keeps the score
   Input botInput(const Fighter&);                        // works for any brain, so a human seat can be put on autopilot
   const std::vector<Fighter>& fighters() const { return fighters_; }
@@ -617,6 +630,7 @@ private:
   void rebuild();
   Ground ground() const;
   std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
+  bool wild_ = false;                                    // see camps()
   Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app

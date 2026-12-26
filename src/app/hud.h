@@ -36,6 +36,7 @@ public:
   void damage(glm::vec3 pos, float amount, DamageType, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
   void word(glm::vec3 pos, const char* text);          // rises like a number
+  void earned(glm::vec3 pos, int gold);                // rises too, and the purse lights up
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
   void refuse(int slot, std::string why);              // the key of this ability can do nothing now
   void broken(int slot);                               // its cast was interrupted
@@ -49,7 +50,7 @@ public:
   void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World&, const Content&, const Fighter&, const HealthView&, const std::string& name, bool alarm, float due = 0) const;   // over a head; alarm: the name is something that has happened to them; due: the damage that the player could call in from them
   void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, int player, const HudMode&) const;
 private:
-  struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield
+  struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield, 3 gold
   void numbers(Ui&, const ViewCamera&, glm::vec2 screen, const HudMode&) const;
   struct Spot { Box box; int slot, pick; const char* key; float over; };      // an ability on the screen, for the pointer; over: where a sheet about it may end. slot kSpecial: the right button
   static constexpr int kSpecial = -1;
@@ -84,6 +85,7 @@ private:
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;
   float loaded_ = 0; bool wasLoading_ = false;         // flash: the weapon has just been loaded
+  float purse_ = 0;                                    // since gold was earned, 1 -> 0
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
   float fight_ = 0, banner_ = 0, hunger_ = -1;         // hunger_: seconds since it began
   struct Known { float health = 1, chip = 1, seen = 1; };                // health: when last seen; seen: how clearly it is in view

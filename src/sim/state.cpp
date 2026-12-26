@@ -77,7 +77,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.hearing, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
   each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted, f.sheathed, f.answer,
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
-       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.worth, f.gold, f.done, f.choices);
+       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices);
 }
 template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent); }
@@ -92,7 +92,7 @@ template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z
 }  // namespace
 
 template <class A> bool World::all(A& a, World& w) {
-  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.market_, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_);
+  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.market_, w.wild_, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_);
   uint32_t n = uint32_t(w.memory_.size());
   one(a, n);
   if (n != w.memory_.size()) return false;
@@ -126,7 +126,7 @@ bool World::load(const std::vector<uint8_t>& data) {
   const auto played = [](const Fighter& f) { return f.brain == Brain::Human || f.brain == Brain::Bot; };      // a bot may have taken over
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter &f = next.fighters_[i], &now = fighters_[i];
-    if (f.id != now.id || f.team != now.team || (f.brain != now.brain && !(played(f) && played(now))) || f.owner != now.owner || (f.owner < 0 && f.self != now.self)) return false;
+    if (f.id != now.id || f.team != now.team || (f.brain != now.brain && !(played(f) && played(now))) || f.owner != now.owner || f.camp != now.camp || (f.owner < 0 && f.self != now.self)) return false;
   }
   if (!next.sane()) return false;
   next.events_.clear();

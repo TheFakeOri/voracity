@@ -80,6 +80,7 @@ struct World::Ops {
   void late();
   void streaks();
   void won(int team);
+  void earn(Fighter&, int gold, glm::vec2 where);
   int saved(const Fighter&) const;                  // the place of an item that would keep it alive now, or -1
   void press(const Fighter&, Input&);               // the keys of a bot
   // Things
@@ -157,5 +158,14 @@ struct World::Ops {
   void plan(const Fighter& self, const Fighter& foe, float dist, bool sight);
   Input think(const Fighter&);
   Input serve(const Fighter&);                      // what a creature does
+  // Wild creatures (wild.cpp)
+  void settleCamps();                               // seats for all of them
+  void lurk(Fighter&);                              // one that isn't there: comes back once its whole group has been gone for long enough
+  void graze(Fighter&);                             // one that is: gets its health back while nobody is about
+  const Fighter* prey(const Fighter&);              // whom it goes for, or null
+  glm::vec2 stroll(const Fighter&);                 // where it goes otherwise
+  void bounty(const Fighter& killed);               // what whoever killed it gets for it
+  float worthwhile(const Fighter& bot, const Fighter& wild) const;   // metres that a bot counts on top of the way there; below zero: not at all
+  void spare(const Fighter&, Input&) const;         // a bot keeps its best for real opponents
 };
 }

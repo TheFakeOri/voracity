@@ -24,14 +24,14 @@ Game::Game(Content& content, const Roster& roster, bool versusBot, int level, ui
   opponent_ = content.playable(1) ? 1 : 0;
   newMatch();
 }
-glm::vec3 Game::teamColor(int team) const { return team == world_->fighters()[size_t(me_)].team ? glm::vec3(.13f, .30f, .48f) : glm::vec3(.48f, .11f, .065f); }
+glm::vec3 Game::teamColor(int team) const { return team == kWild ? glm::vec3(.24f, .19f, .12f) : team == world_->fighters()[size_t(me_)].team ? glm::vec3(.13f, .30f, .48f) : glm::vec3(.48f, .11f, .065f); }
 glm::vec3 Game::colorOf(const Fighter& f) const {
   const bool mine = f.id == me_ || (f.brain == Brain::Creature && f.owner == me_);
   return !mine && f.team == world_->fighters()[size_t(me_)].team ? glm::vec3(.09f, .37f, .29f) : teamColor(f.team);
 }
 glm::vec4 Game::toneOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
-  return id == me_ || (f.brain == Brain::Creature && f.owner == me_) ? tone::kOwn : f.team == world_->fighters()[size_t(me_)].team ? tone::kMate : tone::kFoe;
+  return id == me_ || (f.brain == Brain::Creature && f.owner == me_) ? tone::kOwn : f.team == world_->fighters()[size_t(me_)].team ? tone::kMate : f.wild() ? tone::kBrass : tone::kFoe;
 }
 std::string Game::nameOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
@@ -83,6 +83,7 @@ void Game::newMatch() {
   offline_->addFighter(character_, 0, Brain::Human, content_.arena.spawns[0]);
   offline_->addFighter(opponent_, 1, versusBot_ ? Brain::Bot : Brain::Dummy, content_.arena.spawns[1]);
   offline_->setLevel(1, BotLevel(level_));
+  offline_->camps(camps_ && rounds_ > 0);
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, World::kRoundLimit);
   if (!content_.shop.items.empty()) offline_->market(rounds_ == 0 ? Market::Open : draftMode_ ? Market::Draft : Market::Rounds);
@@ -103,7 +104,7 @@ void Game::start(const MatchPlan& plan, bool opening) {
   nextCharacter_ = nextOpponent_ = -1;
   character_ = plan.me, opponent_ = plan.rival;
   versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
-  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft;
+  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps;
   opens_ = opening && !plan.training;
   newMatch();
   opens_ = false;
@@ -664,6 +665,10 @@ void Game::handle(const Event& e) {
       if (e.fighter == me_) hud_.note(def.ability(e.slot, e.pick).name + " goes into your deck", {.95f, .80f, .52f});
       break;
     case EventKind::ItemUsed: case EventKind::ItemSprung: itemEvent(e, shown); break;
+    case EventKind::Earned:
+      if (shown) effects_.coins(e.pos, int(std::sqrt(e.amount)));
+      if (e.fighter == me_) hud_.earned(ground(e.pos, 1.2f), int(e.amount));
+      break;
     case EventKind::Perched: if (shown) camera_.shake(e.fighter == me_ ? .08f : 0.f); break;
     case EventKind::Expired: leave(e, int(e.amount), false); break;
     case EventKind::Summoned: {
@@ -1633,6 +1638,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   for (size_t i = 0; i < fighters.size() && !posed; ++i) {
     const Fighter& f = fighters[i];
     glm::vec2 at;
+    if (f.wild() && f.health >= world_->most(f) && f.lasting.empty()) continue;             // as long as nobody bothers them they are part of the place
     if (f.act == Act::Dead || f.entering > 0 || views_[i].seen < .5f || !camera_.project(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f), screen, at)) continue;
     const glm::vec2 room = Hud::barRoom(screen, f);       // bars of fighters standing together stack instead of covering each other
     for (size_t pass = 0; pass < placed.size(); ++pass)
@@ -1678,6 +1684,7 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Summoned: std::printf("%.2f summoned %s\n", t, name(e.fighter)); break;
     case EventKind::Expired: std::printf("%.2f gone again %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
     case EventKind::Tribute: std::printf("%.2f tribute %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
+    case EventKind::Earned: std::printf("%.2f %s earned %.0f\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::Drew: std::printf("%.2f drew %s %s, %.0f in hand\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str(), double(e.amount)); break;
     case EventKind::Discarded: std::printf("%.2f gave up %s %s\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str()); break;
     case EventKind::Offered: std::printf("%.2f new cards for %s\n", t, name(e.fighter)); break;

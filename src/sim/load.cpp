@@ -441,7 +441,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("creature")) {
     const Node s = n.at("creature").object();
-    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls"});
+    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls", "gold"});
+    if (s.has("gold")) c.summon.gold = int(s.at("gold").number(0, 100000));
     c.summon.life = s.at("life").number(.1f, 3600);
     s.get("enter", c.summon.enter, 0, 30);
     s.get("boss", c.summon.boss);
@@ -596,6 +597,15 @@ void readArena(const Node& n, ArenaDef& a) {
     l.get("radius", light.radius, .01f, kFar);
     l.get("flicker", light.flicker);
     a.lights.push_back(light);
+  });
+  each(n, "camps", [&](const Node& c) {
+    c.object().known({"at", "who"});
+    ArenaDef::Camp camp;
+    camp.pos = c.at("at").vec2(-kFar, kFar);
+    if (overlaps(a, camp.pos, .45f, true)) c.fail("lies inside a wall or outside the arena");
+    each(c, "who", [&](const Node& id) { camp.who.push_back(id.string()); });
+    if (camp.who.empty() || camp.who.size() > 8) c.fail("needs one to eight creatures in \"who\"");
+    a.camps.push_back(std::move(camp));
   });
   const Node spawns = n.at("spawns");
   if (spawns.array() < 2) spawns.fail("must hold at least two points");

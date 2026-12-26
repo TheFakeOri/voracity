@@ -253,6 +253,7 @@ std::vector<int> Content::family(int index) const {
     const CharacterDef& d = defs[size_t(all[i])];
     for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < d.choices(s); ++n) visit(d.ability(s, n).effects);
   }
+  for (const ArenaDef::Camp& c : arena.camps) for (const std::string& id : c.who) if (const int i = find(id); i >= 0 && std::find(all.begin(), all.end(), i) == all.end()) all.push_back(i);
   return all;
 }
 Content::Ready Content::state(int index) const {

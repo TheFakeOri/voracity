@@ -173,6 +173,7 @@ void World::seat() {
         Ops{*this}.toHome(fighters_.back());
       }
     }
+  if (wild_ && std::none_of(fighters_.begin(), fighters_.end(), [](const Fighter& f) { return f.wild(); })) Ops{*this}.settleCamps();
 }
 
 void World::Ops::turn(Fighter& f, const Input& in) {

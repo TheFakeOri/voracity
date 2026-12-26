@@ -181,7 +181,7 @@ int run(const Options& options) {
   Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
   if (options.rounds) front.plan.rounds = options.rounds;
   if (options.level >= 0) front.plan.level = options.level;
-  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft}, game.start(front.plan, true);
+  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft, options.camps}, game.start(front.plan, true);
   else if (chosen[0] != game.character() || chosen[1] != game.opponent()) game.choose(chosen[0], chosen[1]);
   if (!scripted) game.loadInBackground();
   if (options.zoom != 1) game.setZoom(options.zoom);
