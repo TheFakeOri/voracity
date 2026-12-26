@@ -1902,6 +1902,58 @@ TEST(round, the_hunger_ends_what_takes_too_long) {
   CHECK(play(.4f, .8f, winner) < even);
   CHECK(winner == 1);
 }
+// More than two: the round goes on until one team is left, the last one standing gets the point.
+TEST(round, everyone_alone_and_teams) {
+  CharacterDef sturdy = brawler();
+  sturdy.abilities[Attack].effects[0].damage = 1000;
+  const auto down = [&](World& w, int by, int whom) {        // puts one next to the other and lets it strike
+    const int before = w.score(0) + w.score(1) + w.score(2) + w.score(3);
+    std::vector<Input> in(w.fighters().size());
+    for (int i = 0; i < 2000 && w.fighters()[size_t(whom)].act != Act::Dead; ++i) {
+      const Fighter &a = w.fighters()[size_t(by)], &b = w.fighters()[size_t(whom)];
+      in[size_t(by)].move = glm::distance(a.pos, b.pos) > 1.2f ? glm::normalize(b.pos - a.pos) : vec2(0);
+      in[size_t(by)].aim = b.pos, in[size_t(by)].hold[Attack] = glm::distance(a.pos, b.pos) < 1.6f;
+      w.step(in.data(), in.size());
+    }
+    CHECK(w.fighters()[size_t(whom)].act == Act::Dead);
+    return w.score(0) + w.score(1) + w.score(2) + w.score(3) > before;
+  };
+  const auto next = [](World& w) { for (int i = 0; i < 600 && w.phase() != Phase::Fighting; ++i) w.step({}); CHECK(w.phase() == Phase::Fighting); };
+  {
+    World w(flat(), {sturdy}, 3);
+    const std::vector<vec2> at = w.places({0, 1, 2, 3});
+    CHECK(at.size() == 4);
+    for (size_t a = 0; a < 4; ++a) for (size_t b = 0; b < a; ++b) CHECK(glm::distance(at[a], at[b]) > 8);
+    for (int i = 0; i < 4; ++i) CHECK(w.addFighter(0, i, Brain::Human, at[size_t(i)]) == i);
+    w.playTo(2);
+    CHECK(w.sides() == 4);
+    next(w);
+    const vec2 first = w.fighters()[0].home;
+    CHECK(!down(w, 2, 0) && w.phase() == Phase::Fighting);
+    CHECK(!down(w, 2, 1) && w.phase() == Phase::Fighting);
+    CHECK(down(w, 2, 3) && w.phase() == Phase::RoundOver && w.score(2) == 1 && w.bestOf(-1) == 1 && w.bestOf(2) == 0 && !w.matchOver());
+    next(w);
+    CHECK(w.fighters()[3].home == first && w.fighters()[0].home != first);      // everybody starts at another place
+    CHECK(!down(w, 2, 0) && !down(w, 2, 1) && down(w, 2, 3) && w.score(2) == 2 && w.matchOver());
+  }
+  {
+    World w(flat(), {sturdy}, 3);
+    const std::vector<int> teams{0, 1, 0, 1};
+    const std::vector<vec2> at = w.places(teams);
+    for (int i = 0; i < 4; ++i) w.addFighter(0, teams[size_t(i)], Brain::Human, at[size_t(i)]);
+    w.playTo(1);
+    next(w);
+    const vec2 first = w.fighters()[0].home;
+    CHECK(first.x < 0 && w.fighters()[2].home.x < 0 && w.fighters()[1].home.x > 0 && w.fighters()[3].home.x > 0);
+    CHECK(!down(w, 1, 0) && !down(w, 2, 1) && w.phase() == Phase::Fighting);
+    w.leaveTo(3, BotLevel::Easy);                             // its player has gone
+    CHECK(w.fighters()[3].brain == Brain::Bot && w.sides() == 2);
+    World copy(flat(), {sturdy}, 9);
+    for (int i = 0; i < 4; ++i) copy.addFighter(0, teams[size_t(i)], Brain::Human, at[size_t(i)]);
+    CHECK(copy.load(w.save()) && copy.checksum() == w.checksum() && copy.fighters()[3].brain == Brain::Bot);
+    if (w.fighters()[2].act != Act::Dead && w.phase() == Phase::Fighting) CHECK(down(w, 2, 3) && w.score(0) == 1 && w.score(1) == 0 && w.matchOver());
+  }
+}
 TEST(round, flow_and_score) {
   CharacterDef c = brawler();
   c.abilities[Attack].effects[0].damage = 60;

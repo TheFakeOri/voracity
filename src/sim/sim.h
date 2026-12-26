@@ -253,7 +253,7 @@ struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = f
 inline bool isFire(const LightDef& l) { return l.flicker && l.radius >= 6; }   // a brazier; smaller lights that flicker are candles
 struct ArenaDef { std::string title;         // the name people read
   std::string name, environment; LookDef look; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
-  std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // spawn 0 = player, 1 = opponent
+  std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // where the two of a duel start, or two teams; see World::places() for more
 bool loadCharacter(const std::string& path, CharacterDef&, std::string& error);
 bool loadArena(const std::string& path, ArenaDef&, std::string& error);
 // Fills in Effect::index and its like once all characters are known. False if somebody asks for a thing or a character that isn't there.
@@ -365,6 +365,7 @@ struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::v
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open };               // Rounds: between the rounds, for gold. Open: at any time and for nothing
 struct Again { int owner = 0, item = 0; float left = 0; glm::vec2 pos{0}, aim{0}; Effect effect; };   // an attack that will happen once more, from where it was made
+constexpr int kTeams = 8;                                          // so many can keep a score; Fighter::team below that
 class World {
 public:
   static constexpr float kStep = 1.f / 60.f;
@@ -374,6 +375,8 @@ public:
   static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1, ShopDef shop = {});
   int addFighter(int def, int team, Brain, glm::vec2 pos);
+  std::vector<glm::vec2> places(const std::vector<int>& teams) const;   // a good place to start for a fighter of each of these teams: two teams face each other, more stand in a circle
+  void leaveTo(int fighter, BotLevel);                   // its player has gone, a bot plays on. Online at the same step for everybody
   void setLevel(int fighter, BotLevel level) { if (fighter >= 0 && size_t(fighter) < memory_.size()) memory_[size_t(fighter)].level = level; }   // of a bot, Normal unless told
   void seat();                                           // makes room for the creatures of the fighters; to be called after the last addFighter, or the first step does it
   void step(const Input& human);                         // advance exactly kStep; clears and refills events
@@ -444,12 +447,14 @@ public:
   const CharacterDef& def(int i) const { return fixed_->defs[size_t(i)]; }
   const ArenaDef& arena() const { return fixed_->arena; }
   Phase phase() const { return phase_; } float phaseTime() const { return phaseTime_; }  // seconds since the phase began; below zero while the countdown still waits
-  int score(int team) const { return score_[team & 1]; }
+  int score(int team) const { return team >= 0 && team < kTeams ? score_[team] : 0; }     // rounds won
+  int bestOf(int but) const { int best = 0; for (int t = 0; t < kTeams; ++t) if (t != but) best = std::max(best, score_[t]); return best; }     // the highest score of all other teams
+  int sides() const;                                         // how many teams have somebody who really fights
   int roundsToWin() const { return toWin_; }
   int round() const { return round_; }                        // the first one is 1
   float roundLimit() const { return limit_; }
   bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }
-  bool matchOver() const { return toWin_ > 0 && (score_[0] >= toWin_ || score_[1] >= toWin_); }   // stays in RoundOver from then on
+  bool matchOver() const { return toWin_ > 0 && bestOf(-1) >= toWin_; }   // stays in RoundOver from then on
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
   bool canSee(const Fighter& viewer, const Fighter& target) const; // any part of the target is in view and the viewer isn't blind; fighters only know about opponents they can see or hear
   bool blocked(glm::vec2 a, glm::vec2 b, float radius) const; // swept circle against non-low walls and the border
@@ -471,7 +476,7 @@ private:
   bool seated_ = false;
   void rebuild();
   Ground ground() const;
-  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[2]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
+  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
   Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app

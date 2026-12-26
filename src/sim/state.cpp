@@ -118,9 +118,10 @@ bool World::load(const std::vector<uint8_t>& data) {
   World next = *this;
   Loader l{data};
   if (!all(l, next) || !l.ok || l.at != data.size() || next.fighters_.size() != fighters_.size() || next.made_.size() != made_.size()) return false;
+  const auto played = [](const Fighter& f) { return f.brain == Brain::Human || f.brain == Brain::Bot; };      // a bot may have taken over
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter &f = next.fighters_[i], &now = fighters_[i];
-    if (f.id != now.id || f.team != now.team || f.brain != now.brain || f.owner != now.owner || (f.owner < 0 && f.self != now.self)) return false;
+    if (f.id != now.id || f.team != now.team || (f.brain != now.brain && !(played(f) && played(now))) || f.owner != now.owner || (f.owner < 0 && f.self != now.self)) return false;
   }
   if (!next.sane()) return false;
   next.events_.clear();
@@ -136,7 +137,7 @@ bool World::sane() const {
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
   const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Become && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0; };
   const int characters = int(fixed_->defs.size());
-  if (phase_ > Phase::Shop || market_ > Market::Open || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ > 1 || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
+  if (phase_ > Phase::Shop || market_ > Market::Open || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ >= kTeams || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
   for (const int n : made_) if (n < 0) return false;
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter& f = fighters_[i];

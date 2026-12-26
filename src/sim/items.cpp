@@ -145,7 +145,7 @@ void World::Ops::openShop() {
   for (Fighter& f : w.fighters_) {
     f.done = false;
     if (f.brain != Brain::Human && f.brain != Brain::Bot) continue;
-    f.gold += w.round_ <= 1 ? s.start : std::min(s.most, s.round + (w.round_ - 2) * s.more) + (w.lastWinner_ >= 0 && w.lastWinner_ != (f.team & 1) ? s.lost : 0);
+    f.gold += w.round_ <= 1 ? s.start : std::min(s.most, s.round + (w.round_ - 2) * s.more) + (w.lastWinner_ >= 0 && w.lastWinner_ != f.team ? s.lost : 0);
     if (f.brain == Brain::Bot) furnish(f), f.done = true;
   }
 }
