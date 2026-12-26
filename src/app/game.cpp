@@ -106,6 +106,7 @@ void Game::begin() {
   grow_ = draft_ = 0;
   input_ = {};
   input_.aim = aim_ = world_->fighters()[size_t(1 - me_)].pos;
+  padAim_.reset(aim_ - world_->fighters()[size_t(me_)].pos);
 }
 void Game::choose(int character, int opponent) {
   if (!content_.playable(character) || !content_.playable(opponent) || match_) return;
@@ -136,40 +137,65 @@ void Game::enter(size_t i) {
 }
 void Game::setVersusBot(bool on) { if (on != versusBot_) { versusBot_ = on; newMatch(); } }
 
-void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc) {
+// An ability whose button is held is aimed with its own reach, so that the whole way of the stick is of use.
+glm::vec2 Game::stickPoint(const InputLayer& in, float dt) {
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  PadAim::Want want{in.rightStick(), input_.move, 0, false, aimHelp_};
+  for (const int s : {int(Skill), int(Skill2), int(Skill3), int(Ult), int(Attack)}) {
+    if (!input_.hold[s] && latched_[s] <= 0) continue;
+    for (const Effect& e : world_->ability(me, s).effects)
+      if (e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.kind == EffectKind::AreaBurst || e.toAim) want.reach = std::max(want.reach, e.range);
+    if (want.reach <= 0) continue;
+    World::Spot unused;
+    want.exact = world_->spot(me, s, aim_, unused);
+    break;
+  }
+  std::vector<PadAim::Foe> foes;                // only those the player can see
+  if (!blind())
+    for (size_t i = 0; i < views_.size(); ++i) {
+      const Fighter& f = world_->fighters()[i];
+      if (f.team != me.team && f.act != Act::Dead && !absent(f) && views_[i].seen > .5f) foes.push_back({f.pos, world_->def(f.def).radius});
+    }
+  return padAim_.update(me.pos, want, foes, dt);
+}
+void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   glm::vec2 m(0);
   if (in.keyDown(GLFW_KEY_W) || in.keyDown(GLFW_KEY_UP)) m.y -= 1;
   if (in.keyDown(GLFW_KEY_S) || in.keyDown(GLFW_KEY_DOWN)) m.y += 1;
   if (in.keyDown(GLFW_KEY_A) || in.keyDown(GLFW_KEY_LEFT)) m.x -= 1;
   if (in.keyDown(GLFW_KEY_D) || in.keyDown(GLFW_KEY_RIGHT)) m.x += 1;
   input_.move = m == glm::vec2(0) ? m : glm::normalize(m);
-  aim_ = input_.aim = camera_.groundPoint(pointerNdc);
+  padded_ = in.padded();
+  if (padded_ && m == glm::vec2(0)) input_.move = in.leftStick();
   // A leap is all about timing, so its presses reach the simulation as they are.
   // Neither must one that waits for the key to come up again be held any longer than it is.
   const Fighter& me = world_->fighters()[size_t(me_)];
   const auto exact = [&](int s) { const AbilityDef& a = world_->ability(me, s); return s == Attack || a.onRelease || a.charge.exists() || (s == Dash && a.hop.window > 0); };
   auto slot = [&](int s, bool held, bool pressed) { if (pressed) latched_[s] = exact(s) ? World::kStep : .25f; input_.hold[s] = held; };
-  auto keys = [&](int s, std::initializer_list<int> list, int button = -1) {
+  auto keys = [&](int s, std::initializer_list<int> list, std::initializer_list<Pad> pads, int button = -1) {
     bool held = button >= 0 && in.buttonDown(button), pressed = button >= 0 && in.buttonPressed(button);
+    for (Pad p : pads) held |= in.padDown(p), pressed |= in.padPressed(p);
     for (int k : list) held |= in.keyDown(k), pressed |= in.keyPressed(k);
     slot(s, held, pressed);
   };
-  slot(Attack, in.buttonDown(GLFW_MOUSE_BUTTON_LEFT), in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT));
+  keys(Attack, {}, {Pad::RT}, GLFW_MOUSE_BUTTON_LEFT);
   const bool grows = world_->def(me.def).grow.exists() || world_->commands(me.def);      // then the right button belongs to that
-  keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, grows ? -1 : GLFW_MOUSE_BUTTON_RIGHT);
-  input_.grow = grows && in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT);
-  if (grows && in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT)) grow_ = World::kStep;
-  input_.draft = me.offered() && in.keyDown(GLFW_KEY_G);
-  if (me.offered() && in.keyPressed(GLFW_KEY_G)) draft_ = World::kStep;
-  keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E});
-  keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F});
-  keys(Ult, {GLFW_KEY_4, GLFW_KEY_R});
-  keys(Dash, {GLFW_KEY_SPACE, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT});
+  if (grows) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB});
+  else keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB, Pad::X}, GLFW_MOUSE_BUTTON_RIGHT);
+  input_.grow = grows && (in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || in.padDown(Pad::X));
+  if (grows && (in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT) || in.padPressed(Pad::X))) grow_ = World::kStep;
+  input_.draft = me.offered() && (in.keyDown(GLFW_KEY_G) || in.padDown(Pad::B));
+  if (me.offered() && (in.keyPressed(GLFW_KEY_G) || in.padPressed(Pad::B))) draft_ = World::kStep;
+  keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E}, {Pad::LB});
+  keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F}, {Pad::LT});
+  keys(Ult, {GLFW_KEY_4, GLFW_KEY_R}, {Pad::Y});
+  keys(Dash, {GLFW_KEY_SPACE, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT}, {Pad::A, Pad::LeftStick});
   // The wheel and V go through the weapons, or through the choices of the ability whose key is held.
   wheel_ -= in.wheelSteps();
   const int steps = int(std::trunc(wheel_));
   wheel_ -= float(steps);
-  turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)), -4, 4);
+  turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)) + int(in.padPressed(Pad::Right)) + int(in.padPressed(Pad::RightStick)) - int(in.padPressed(Pad::Left)), -4, 4);
+  aim_ = input_.aim = padded_ ? stickPoint(in, dt) : camera_.groundPoint(pointerNdc);      // last, as it depends on what is held
 }
 
 void Game::idle() {
@@ -782,7 +808,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     posed_ = true;
     if (const Kit* k = kit(size_t(v))) views_[size_t(v)].actor.begin(k->enter, views_[size_t(v)].facing);
   }
-  camera_.update(dt, views_[me_].pos, lean, pointerNdc);
+  camera_.update(dt, views_[me_].pos, lean, padded_ ? padAim_.look() * glm::vec2(1, -1) : pointerNdc);
   hud_.update(dt, *world_, me_);
   if (sounds_) sounds_->frame(*world_, me_, views_[me_].pos, dt, [&](glm::vec2 p) { return inView(p); });
 }

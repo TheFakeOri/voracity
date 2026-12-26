@@ -136,7 +136,7 @@ OnlineMenu::Went OnlineMenu::update(const InputLayer& in, glm::vec2 pointer, glm
   wasInLobby_ = inLobby(), hadCompany_ = company;
   if (session_.stage() == net::Session::Stage::Off && steam::running() && !steam::searching() && now - searchedAt_ > kSearchAgain) steam::search(), searchedAt_ = now;
   setStage();
-  if (in.keyPressed(GLFW_KEY_ESCAPE)) {       // never leaves a lobby by accident
+  if (in.back()) {                            // never leaves a lobby by accident
     sound_ = "back";
     if (waiting()) session_.leave();
     else if (!inLobby() || !session_.them().here) return Went::Back;
@@ -262,7 +262,7 @@ bool OnlineMenu::updateInvitation(const InputLayer& in) {
   const auto& i = session_.invitation();
   if (!i || session_.stage() == net::Session::Stage::Match) return false;
   if (in.keyPressed(GLFW_KEY_N)) { session_.dismiss(); return false; }
-  if (!in.keyPressed(GLFW_KEY_J)) return false;
+  if (!in.keyPressed(GLFW_KEY_J) && !in.padPressed(Pad::View)) return false;
   session_.joinSteam(i->lobby);
   focus_.on = int(Do::Leave);
   return true;
