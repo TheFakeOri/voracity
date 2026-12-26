@@ -262,6 +262,12 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   wheel_ -= float(steps);
   turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)) + int(in.padPressed(Pad::Right)) - int(in.padPressed(Pad::Left)), -4, 4);
   aim_ = input_.aim = padded_ ? stickPoint(in, dt) : camera_.groundPoint(pointerNdc);      // last, as it depends on what is held
+  // The view closes in during a glide. The place that was pointed at stays the goal until the pointer moves.
+  const Fighter& f = world_->fighters()[size_t(me_)];
+  steers_ = glm::length(input_.move) >= .1f;
+  if (padded_ || !f.gliding() || f.castTime < .6f) goalAt_ = {9, 9};
+  else if (glm::length(pointerNdc - goalAt_) > .004f) goalAt_ = pointerNdc, goal_ = aim_;
+  else aim_ = input_.aim = goal_;
 }
 
 // Says why nothing happens. A press that comes a little early is not refused, because it counts once the ability is ready.
@@ -844,7 +850,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   hurt_ = std::max(0.f, hurt_ - dt * 2.4f);
   effects_.update(dt);
   const auto& fighters = world_->fighters();
-  const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].act == Act::Dead || opening();
+  const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
   watch(dt);
   for (size_t i = 0; i < fighters.size(); ++i) {
@@ -958,7 +964,9 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     posed_ = true;
     if (const Kit* k = kit(size_t(v))) views_[size_t(v)].actor.begin(k->enter, views_[size_t(v)].facing);
   }
-  camera_.climb(world_->fighters()[size_t(eye_)].gliding() ? views_[size_t(eye_)].up : world_->fighters()[size_t(eye_)].rift > 0 ? world_->def(world_->fighters()[size_t(eye_)].def).glide.height : 0.f);
+  const Fighter& followed = fighters[size_t(eye_)];
+  const float top = world_->def(followed.def).glide.height, high = followed.rift > 0 ? top : followed.gliding() ? views_[size_t(eye_)].up : 0.f;
+  camera_.climb(high, top > 0 ? smooth((high / top - .1f) / .6f) : 0.f);        // all of the arena from up there, and closer and closer on the way down
   camera_.update(dt, eye, lean, (padded_ ? padAim_.look() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   hud_.update(dt, *world_, me_);
   if (sounds_) sounds_->frame(*world_, me_, eye, dt, [&](glm::vec2 p) { return inView(p); });
@@ -1561,7 +1569,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
     }
   }
   props_.emit(scene, *world_, me_, fog_ < .5f, teamColor(fighters[size_t(me_)].team), teamColor(-1));
-  rifts_.emit(scene, *world_, riders(), me_);
+  rifts_.emit(scene, *world_, riders(), me_, padded_ || steers_ ? nullptr : &aim_);
   if (!posed) carried(scene);
   preview(scene);
   for (const Remains& r : remains_) if (r.team == fighters[size_t(me_)].team || inView(r.pos)) scene.instances.push_back(r.instance);

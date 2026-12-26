@@ -166,6 +166,8 @@ private:
   Effects effects_;
   Props props_;
   Rifts rifts_;
+  glm::vec2 goal_{0}, goalAt_{9};              // where the glider is sent, and where the pointer was on the screen by then
+  bool steers_ = false;                        // with the keys instead
   ViewCamera camera_;
   Hud hud_;
   ShopPage page_;

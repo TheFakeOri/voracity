@@ -43,7 +43,7 @@ void Rifts::update(float dt, const World& w, const std::vector<Body>& bodies, Ef
   }
 }
 
-void Rifts::emit(FrameScene& scene, const World& w, const std::vector<Body>& bodies, int me) const {
+void Rifts::emit(FrameScene& scene, const World& w, const std::vector<Body>& bodies, int me, const glm::vec2* goal) const {
   const glm::vec3 shine = styleFor("rift", EffectKind::Rift, glm::vec3(1)).color;
   for (size_t n = 0; n < riders_.size() && n < bodies.size(); ++n) {
     const Rider& r = riders_[n];
@@ -80,6 +80,12 @@ void Rifts::emit(FrameScene& scene, const World& w, const std::vector<Body>& bod
     const float k = saturate(b.up / 1.5f) * b.seen, size = .7f + .05f * b.up;
     scene.decals.push_back({DecalShape::Ring, b.pos, 0, {size, .09f}, glm::vec4(b.color * 2.4f, k), 1});
     scene.decals.push_back({DecalShape::Disc, b.pos, 0, {size, 0}, glm::vec4(b.color * .5f, .34f * k), 1});
+    if (int(n) == me && goal && b.up > Fighter::kHigh) {
+      const glm::vec2 at = glm::clamp(*goal, -w.arena().half, w.arena().half);
+      const float beat = std::fmod(time_ * 1.1f, 1.f), far = saturate((glm::distance(at, b.pos) - 1.5f) / 2);
+      scene.decals.push_back({DecalShape::Ring, at, 0, {.55f + .02f * b.up, .12f}, glm::vec4(shine * 1.4f, .95f * far), 1});
+      scene.decals.push_back({DecalShape::Ring, at, 0, {.6f + (1.2f + .05f * b.up) * beat, .08f}, glm::vec4(shine * 1.4f, .8f * far * (1 - beat)), 1});
+    }
     if (int(n) == me) for (int j = 0; j < 18; ++j) {
       const float y = (float(j) + std::fmod(time_ * 1.6f, 1.f)) / 18.f;
       scene.particles.push_back({ground(b.pos, y * b.up), .055f, glm::vec4(b.color * 2.2f, .9f * (1 - y * .6f)), .08f, {0, 1.5f, 0}});

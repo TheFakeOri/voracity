@@ -1048,6 +1048,26 @@ TEST(rift, over_walls_but_never_into_one) {
     CHECK(air < 900 && !overlaps(a, w.fighters()[0].pos, .4f, true));
   }
 }
+TEST(rift, reaches_every_corner_of_the_map) {
+  ArenaDef a;
+  CharacterDef tack;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/knellwater.json", a, err) || !loadCharacter(VOR_ASSETS "/characters/tack.json", tack, err)) { CHECK(!"the game's own files don't load"); return; }
+  a.spawns[0] = freeSpot(Ground{a, nullptr}, -a.half + 1.5f, .5f);
+  World w(a, {tack, brawler()}, 7);
+  w.addFighter(0, 0, Brain::Human, a.spawns[0]), w.addFighter(1, 1, Brain::Dummy, a.spawns[1]);
+  while (w.phase() == Phase::Countdown) w.step({});
+  const Fighter& f = w.fighters()[0];
+  Input in;
+  in.aim = a.half - 1.5f, in.hold[Ult] = true;
+  for (int i = 0; i < 1200 && !f.gliding(); ++i) w.step(in);
+  const vec2 from = f.pos;
+  int air = 0;
+  float there = 0;
+  for (; f.aloft() && air < 1200; ++air) { w.step(in); if (there <= 0 && glm::distance(f.pos, in.aim) < 1) there = f.height; }
+  std::printf("  from corner to corner, %.0f m, with %.1f m of height left; %.1f s in the air\n", glm::distance(from, f.pos), there, air / 60.f);
+  CHECK(glm::distance(from, f.pos) > 60 && there > 1);
+}
 TEST(rift, ends_with_the_round_and_survives_saving) {
   Rig r = aloft();
   r.step(30);

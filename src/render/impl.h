@@ -50,7 +50,7 @@ enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, B
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
-  VkQueryPool clock = VK_NULL_HANDLE; bool timed = false;
+  VkQueryPool clock = VK_NULL_HANDLE; bool timed = false, passing = false;
   VkDescriptorSet set = VK_NULL_HANDLE; Buffer uniform, instances, joints, particles, decals, trails, ui;
 };
 struct Targets {
@@ -71,6 +71,7 @@ struct Renderer::Impl {
   int share = 0, slow = 0, quick = 0, patience = 240; float marks[MCount]{}, gpuMs = 0, buildMs = 0; void readClock(Frame&); void adapt(float ms);
   uint32_t drawn_ = 0, triangles = 0;                                       // of the last frame
   // The shadows of what never moves are kept, and only redrawn when the light's view moves on.
+  bool passing = false;                         // Camera::passing of the frame being built
   Image stillShadow; glm::mat4 stillView{0}; uint64_t stillKey = 0; bool stillFresh = false, glassMoves = false; std::vector<VkRect2D> touched, moving;
   VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; uint32_t shadowSize = 2048; std::atomic<VkDeviceSize> textureBytes{0}, geometryBytes{0};
   VkDescriptorSetLayout frameLayout{}, materialLayout{}, postSetLayout{}; VkPipelineLayout meshLayout{}, postLayout{};

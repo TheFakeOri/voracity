@@ -111,7 +111,7 @@ Tack's abilities:
 | Nail Bloom (1) | A nail grenade. Has to be found, up to four. |
 | Build (2) | Wall, window, doorway, floor, ramp or roof on a grid. Walls stop shots and sight until they are shot down, a window lets both through, a floor makes him faster and a ramp stronger while he stands on it, and a roof hides him below it. |
 | Pocket (3) | What he found of these: Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) and a Spring Pad that throws him ahead. Each use takes one. |
-| Rift (R) | He tears the ground open, steps through and comes out high above the map, hanging from his glider. WASD steers it, without them it flies towards the pointer, and holding the left mouse button dives. Nobody can hit him up there or be hidden from him, and walls don't stop him, but everybody sees him and a ring shows where he will land. Takes up to five seconds. |
+| Rift (R) | He tears the ground open, steps through and comes out 20 metres above the map, hanging from his glider. From up there the whole map is on the screen, and the view closes in on the way down. The glider flies to the place that was pointed at, from one corner of the map to the other if need be. WASD steers it by hand, and holding the left mouse button dives. Nobody can hit him up there or be hidden from him, and walls don't stop him, but everybody sees him and a ring shows where he will land. Takes up to eight seconds. |
 | Dodge roll (Space) | A quick roll. |
 
 Tack's chests:

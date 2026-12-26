@@ -12,7 +12,7 @@ public:
   static bool gone(const Fighter& f) { return f.rift > 0; }
   void clear() { riders_.clear(); }
   void update(float dt, const World&, const std::vector<Body>&, Effects&);
-  void emit(FrameScene&, const World&, const std::vector<Body>&, int me) const;
+  void emit(FrameScene&, const World&, const std::vector<Body>&, int me, const glm::vec2* goal) const;     // goal: where the player sends the glider
 private:
   // How far each of them is open, 0..1. from: where it went in, at and top: where it came out; last: the glider when it was let go.
   struct Rider { float ground = 0, sky = 0, glider = 0, age = 0; glm::vec2 from{0}, at{0}; float top = 0, yaw = 0; glm::mat4 last{1}; };
