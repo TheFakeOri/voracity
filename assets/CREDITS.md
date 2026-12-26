@@ -101,16 +101,17 @@ Modified: repainted, refitted, rigged again and reduced. The grenade, flash, mol
 
 ## Fighters made for this game
 
-`models/tack`, `models/hask` and `models/orsin`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells.
-Modelled, textured and animated for Voracity. The bodies of Tack, Hask and Orsin start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0.
+`models/tack`, `models/hask`, `models/orsin` and `models/maud`: Tack with his weapons, items, caches and build pieces, Hask and the Hush, Orsin Vale with his cards, monsters, traps and spells, Maud Tessary with her pieces.
+Modelled, textured and animated for Voracity. The bodies of Tack, Hask, Orsin and Maud start from the MakeHuman / MPFB2 base mesh (http://www.makehumancommunity.org), CC0 1.0.
 The names on the cards are set in IM Fell English SC by Igino Marini, the texts in Crimson Text by Sebastian Kosch, both SIL Open Font License 1.1. The fonts themselves are not part of the game.
 All cards, monsters, traps and spells are designs of this game.
-Their icons (`ui/tack`, `ui/hask`, `ui/orsin`) are pictures of these models.
+Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`) are pictures of these models.
 
 ## Sounds
 
 Every file in `sounds/` was cut, cleaned, layered and levelled for this project from the recordings below by `tools/make_sounds.py`.
 The exceptions are the sounds of the menus and the match (`menu_drone`, `menu_back`, `menu_lock`, `drum_far`, `drum_big`, `count`, `rise`, `hunger`): `tools/make_menu_sounds.py` calculates them, no recording is involved.
+The sounds of Maud and her pieces (`pawn_*`, `piece_*`, `square*`, `tower*`, `tempo_*`, `queen_*`) are calculated by `tools/make_maud_sounds.py`. Her voice (`maud_*`) is made from Orsin's with the same script.
 Licence for every recording: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
 
 ### Freesound

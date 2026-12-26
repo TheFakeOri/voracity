@@ -98,5 +98,18 @@
       "cards/solenne_card": {"texture": 737},
       "cards/vhal_card": {"texture": 737}
     }
+  },
+  "maud": {
+    "from": "maud/models",
+    "defaults": {"texture": 1024, "quality": 88},
+    "files": {
+      "maud": {"texture": 2048},
+      "pawn": {"texture": 256},
+      "pawn_promoted": {"texture": 256},
+      "confessor": {},
+      "tower": {},
+      "marshal": {},
+      "regnant": {}
+    }
   }
 }

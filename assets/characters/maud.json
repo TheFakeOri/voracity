@@ -1,0 +1,114 @@
+{
+  "id": "maud", "name": "Maud Tessary", "model": "models/maud/maud.glb", "health": 88, "speed": 5.0, "radius": 0.45, "color": [0.38, 0.80, 0.62],
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "fling", "cast": "set_piece", "dash": "step", "hit": "hit", "death": "death",
+    "raise": "raise", "ride": "ride", "shove": "shove", "split": "split", "crown": "crown"
+  },
+  "lasting": {
+    "check": { "name": "In check", "stacks": 3, "time": 5, "frail": 0.05, "icon": "ui/lasting/check.png" },
+    "pinned": { "name": "Pinned", "time": 0.9, "root": true, "icon": "ui/lasting/pinned.png" }
+  },
+  "things": {
+    "confessor": {
+      "name": "Confessor", "radius": 0.38, "health": 60, "arm": 0.25, "life": 3600, "limit": 2,
+      "orders": {
+        "range": 8, "speed": 17, "cooldown": 3.8, "rank": 0,
+        "pass": [ { "kind": "aid", "damage": 5, "slow": 0.3, "slowTime": 1.6, "knockback": 2, "fx": "piece_pass", "apply": [ { "what": "check" } ] } ]
+      },
+      "effects": [
+        {
+          "kind": "squares", "damage": 2.6, "lines": 4, "reach": 2, "size": 1.15, "fuse": 0.35, "step": 0.08, "open": 4, "fx": "squares_oblique",
+          "apply": [ { "what": "check" } ]
+        }
+      ]
+    },
+    "tower": {
+      "name": "Tower", "radius": 0.5, "health": 45, "arm": 0.12, "life": 5, "limit": 2,
+      "walls": [ { "center": [0, 0], "half": [0.46, 0.46], "circle": true, "height": 1.7 } ]
+    },
+    "regnant": {
+      "name": "The Regnant", "radius": 0.6, "health": 0, "arm": 0.65, "life": 13, "limit": 1,
+      "orders": { "range": 9, "speed": 17, "cooldown": 1.8, "most": 2, "rank": 1, "leaps": true },
+      "effects": [
+        {
+          "kind": "area_burst", "at": 0, "damage": 9, "knockback": 7, "radius": 2.1, "execute": 0.08, "mate": 0.04, "fx": "regnant_slam",
+          "apply": [ { "what": "check" } ]
+        },
+        {
+          "kind": "squares", "at": 0.1, "damage": 6, "stun": 0.6, "lines": 8, "reach": 4, "size": 1.25, "step": 0.08, "open": 0.3, "once": true,
+          "execute": 0.08, "mate": 0.04, "fx": "squares_all", "apply": [ { "what": "check" } ]
+        }
+      ]
+    }
+  },
+  "abilities": {
+    "attack": {
+      "id": "pawns", "name": "Pawns", "clip": "attack", "fx": "pawn_ready", "cooldown": 0.46, "castTime": 0.16, "recover": 0.2, "moveScale": 0.8,
+      "track": true, "icon": "ui/maud/pawns.png", "shells": 8, "reload": 1.8,
+      "effects": [
+        { "kind": "projectile", "at": 0.12, "damage": 3, "knockback": 1, "speed": 19, "range": 10, "radius": 0.17, "splash": 0.7, "fx": "pawn" }
+      ],
+      "last": [
+        {
+          "kind": "projectile", "at": 0.12, "damage": 8, "knockback": 5, "speed": 19, "range": 10, "radius": 0.24, "splash": 1.6, "fx": "pawn_promoted",
+          "apply": [ { "what": "check" } ]
+        }
+      ],
+      "about": "Fling carved pawns that burst where they land. The eighth and last one is promoted: a bigger burst that puts enemies in check."
+    },
+    "skill": {
+      "id": "confessor", "name": "Confessor", "clip": "cast", "cooldown": 7, "castTime": 0.46, "recover": 0.16, "moveScale": 0.5, "warmup": 1,
+      "icon": "ui/maud/confessor.png", "onRelease": true,
+      "effects": [ { "kind": "place", "at": 0.36, "range": 6, "what": "confessor", "fx": "piece_set" } ],
+      "about": "Set a piece on the board. It lights the diagonal squares around it, which hurt whoever steps on them. You can have two."
+    },
+    "skill2": [
+      {
+        "id": "marshal", "name": "Marshal", "clip": "raise", "cooldown": 11, "castTime": 0.24, "recover": 0.12, "moveScale": 0.8, "warmup": 2,
+        "icon": "ui/maud/marshal.png", "again": 4.5,
+        "effects": [ { "kind": "aid", "at": 0.12, "shield": 12, "shieldTime": 4.5, "haste": 0.15, "hasteTime": 4.5, "fx": "marshal_guard" } ],
+        "about": "A shield for a few seconds. Press again before it ends to ride the knight over walls and land on them. It shakes off every slow, stun and wound."
+      },
+      {
+        "id": "marshal_leap", "name": "Ride", "clip": "ride", "cooldown": 11, "castTime": 0.62, "recover": 0.18, "moveScale": 1, "from": "again",
+        "icon": "ui/maud/marshal_leap.png",
+        "effects": [
+          { "kind": "dash", "at": 0, "range": 7, "duration": 0.54, "radius": 0.45, "toAim": true, "over": true, "invulnerable": true, "cleanse": true, "fx": "marshal_leap" },
+          { "kind": "area_burst", "at": 0.57, "damage": 8, "knockback": 9, "radius": 1.9, "fx": "marshal_land", "apply": [ { "what": "check" } ] }
+        ],
+        "about": "Over walls and people, and down on whoever is there."
+      }
+    ],
+    "skill3": [
+      {
+        "id": "ramparts", "name": "Ramparts", "clip": "shove", "cooldown": 10, "castTime": 0.4, "recover": 0.2, "moveScale": 0.3, "warmup": 2,
+        "icon": "ui/maud/ramparts.png", "again": 1.9,
+        "effects": [
+          {
+            "kind": "projectile", "at": 0.32, "damage": 7, "speed": 9.5, "range": 8.5, "radius": 0.45, "pierce": true, "count": 2, "apart": 1.5,
+            "bounces": 3, "what": "tower", "fx": "rampart_roll", "apply": [ { "what": "pinned" }, { "what": "check" } ]
+          }
+        ],
+        "about": "Two towers roll out side by side, pin whoever they run over and bounce off walls. Press again to split them left and right. Where they stop they stand and block shots."
+      },
+      {
+        "id": "ramparts_split", "name": "Split", "clip": "split", "cooldown": 10, "castTime": 0.14, "recover": 0.08, "moveScale": 0.9, "from": "again",
+        "icon": "ui/maud/ramparts_split.png",
+        "effects": [ { "kind": "trigger", "at": 0.04, "what": "tower", "fx": "rampart_split" } ],
+        "about": "The towers turn off to the left and the right."
+      }
+    ],
+    "dash": {
+      "id": "tempo", "name": "Tempo", "clip": "dash", "cooldown": 3.6, "charges": 2, "castTime": 0.2, "recover": 0.08, "moveScale": 1,
+      "icon": "ui/maud/tempo.png",
+      "effects": [ { "kind": "dash", "at": 0, "range": 2.8, "duration": 0.2, "invulnerable": true, "tempo": 1, "fx": "tempo" } ],
+      "about": "A quick step in any direction, twice. Each one readies your pieces for their next order a second sooner."
+    },
+    "ult": {
+      "id": "regnant", "name": "The Regnant", "clip": "crown", "cooldown": 40, "castTime": 0.62, "recover": 0.3, "moveScale": 0.2, "warmup": 18,
+      "icon": "ui/maud/regnant.png", "onRelease": true,
+      "effects": [ { "kind": "place", "at": 0.5, "range": 8, "what": "regnant", "fx": "regnant_call" } ],
+      "about": "The queen drops from above and every line around her breaks open. Send her on twice more. She finishes enemies who are low, sooner the more they are in check."
+    }
+  }
+}

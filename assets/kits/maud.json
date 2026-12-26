@@ -1,0 +1,44 @@
+{
+  "folder": "models/maud/",
+  "upper": "spine_01",
+  "hand": "hand_r",
+  "torso": ["spine_01", "spine_02", "spine_03"],
+  "stances": {
+    "rod": { "idle": "idle", "run": "run", "strides": [2.35, 2.35, 2.35, 2.35] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "stunned",
+  "enter": { "clip": "enter" },
+  "win": { "clip": "victory" },
+  "order": { "clip": "order", "upper": true },
+  "weapons": [
+    {
+      "stance": "rod",
+      "fire": { "clip": "fling", "either": ["fling_back"], "strike": 0.23, "upper": true, "shot": "pawn", "lastShot": "pawn_promoted", "shotScale": 2.6, "shotSpin": 3 },
+      "reload": { "clip": "reload", "upper": true }
+    }
+  ],
+  "abilities": {
+    "confessor": { "clip": "set_piece", "strike": 0.36 },
+    "marshal": { "clip": "raise", "strike": 0.25, "upper": true },
+    "marshal_leap": {
+      "clip": "ride",
+      "hop": 0.2,
+      "hopFrom": 0.1,
+      "hopTo": 0.57,
+      "held": [
+        { "model": "marshal", "node": "mount", "clip": "leap", "until": 0.98 }
+      ]
+    },
+    "ramparts": { "clip": "shove", "strike": 0.33 },
+    "ramparts_split": { "clip": "split", "strike": 0.18, "upper": true },
+    "tempo": { "clip": "step" },
+    "regnant": { "clip": "crown", "strike": 0.52 }
+  },
+  "things": {
+    "confessor": { "model": "confessor", "arm": "arm", "idle": "idle", "strike": "strike", "expire": "expire", "glow": [0.1, 0.34, 0.2] },
+    "tower": { "model": "tower", "arm": "arm", "idle": "idle", "expire": "expire" },
+    "regnant": { "model": "regnant", "arm": "arm", "idle": "idle", "strike": "strike", "expire": "expire", "drop": 9, "glow": [0.22, 0.8, 0.48] }
+  }
+}

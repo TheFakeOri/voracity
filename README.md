@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, seven fighters, a training dummy, a bot, and online duels through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, eight fighters, a training dummy, a bot, and online duels through Steam.
 
 ## Play
 
@@ -46,6 +46,7 @@ A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each roun
 | Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
 | Hask | Night warden with a pistol and a searchlight. Whoever stands in his light gets lit, more and more. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
+| Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 
 Grudge's abilities:
 
@@ -159,6 +160,20 @@ Look away from a flash and it blinds you for a much shorter time.
 Tall walls, pillars and boulders block sight. You can't see an opponent, their attacks or their health bar behind one, and the bot can't see you either. Low walls and braziers don't hide anything.
 You can't hear an opponent you can't see either. Everything else comes from the left or right and gets quieter with distance.
 
+Maud plays the ground. Her pieces stay where they are set and light up squares around them, and she sends them on with the right button.
+
+| Ability | What it does |
+|---|---|
+| Pawns (left click) | Carved pawns that burst where they land. The eighth and last is promoted: a bigger burst that puts enemies in check. |
+| Order (right click) | Sends the ready piece closest to the pointer there, the queen before any other. It hurts and slows whoever is in its way and lights new squares where it stops. |
+| Confessor (1) | Sets a piece down, two at most. The diagonal squares around it hurt whoever steps on them, then go out. |
+| Marshal (2) | A shield and a little speed. Press again within 4.5 seconds to ride the knight over walls and land on somebody. The ride shakes off every slow, stun and wound. |
+| Ramparts (3) | Two towers roll out side by side, pin whoever they catch and bounce off walls. Press again to split them to the left and the right. Where they stop they stand for a while and block shots. |
+| Tempo (Space) | A quick step, two charges. Each one readies the pieces for their next order a second sooner. |
+| The Regnant (R) | The queen drops from above and breaks the ground open in eight directions. She takes two more orders and jumps over walls. She finishes whoever is low on health, sooner the more they are in check. |
+
+Being in check lasts 5 seconds and adds up to three times. Each one makes every hit count for 5% more.
+
 ## Items
 
 Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
@@ -269,7 +284,7 @@ Damage has a type. The effects of `attack` and `alt_attack` are `physical`, ever
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask and Orsin into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin and Maud into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
@@ -312,7 +327,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, which needs numpy, scipy and ffmpeg.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and her pieces by `tools/make_maud_sounds.py`. Both need numpy, scipy and ffmpeg.
 
 ## Guesses to confirm
 
@@ -332,7 +347,7 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. No music in the fight yet. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush and Orsin Vale were made for this game. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale and Maud Tessary were made for this game. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

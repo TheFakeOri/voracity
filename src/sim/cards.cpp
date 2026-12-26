@@ -224,7 +224,9 @@ void World::Ops::play(const Fighter& self, Input& in) {
     in.draft = self.marked != want || !m.drafted;
     in.turn = self.marked != want ? 1 : 0;
   }
-  if (!me.grow.exists() || self.stunned > 0 || m.target < 0) return;
+  if (self.stunned > 0 || m.target < 0) return;
+  if (m.visible && m.task < 0) direct(self, in);
+  if (!me.grow.exists()) return;
   const glm::vec2 to = m.seenPos - self.pos;
   const float dist = glm::length(to), health = self.health / w.most(self);
   if (self.perch > 0) {                          // throws from up there for a while, then comes down on somebody
