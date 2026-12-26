@@ -205,12 +205,10 @@ The stage behind the menus (`models/menu`) was made for the game by `tools/make_
 
 ## Item pictures
 
-The pictures of the items (`ui/items`) were made for the game by `tools/make_item_icons.py` out of shapes from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). The shapes were turned into lit metal, bone and glass on coloured tiles. Icons made by:
+The pictures of the items (`ui/items`) were made for the game by the scripts in `tools/item_icons`, which render a 3D model with Blender and redraw it as an ink drawing. Most of the models were built for the game by those scripts. These were downloaded, all of them CC0 (https://creativecommons.org/publicdomain/zero/1.0/):
 
-- Lorc (https://lorcblog.blogspot.com): sword-smithing, belt-buckles, barbed-nails, ringing-bell, meat-cleaver, bullets, nails, two-shadows, guillotine, circular-sawblade, bloody-sword, walking-boot, bandage-roll, ribcage, cauldron, heart-bottle, lantern-flame, tombstone, breastplate, floating-crystal, clockwork, candle-holder, crown-coin, evil-book, hourglass, round-bottom-flask, candle-skull, rune-stone, mirror-mirror, spiky-eclipse, stopwatch, sewing-needle, swap-bag, duality, target-shot, shield-echoes, hood, double-face-mask, wax-seal, leaf-swirl, double-ringed-orb, shieldcomb, snowflake-2, crown, supersonic-bullet, beams-aura, ink-swirl, spyglass, compass, echo-ripples, third-eye, expanded-rays
-- Delapouite (https://delapouite.com): hatchet, notebook, drum, animal-hide, tree-roots, greaves, pirate-coat, machine-gun-magazine, heavy-bullets, car-battery, silver-bullet, nest-eggs, ogre
-- Lucas (lucasms): cloak
-- Skoll: breaking-chain
+- From Poly Haven (https://polyhaven.com): wooden_axe_02 (Throwing Hatchet), ornate_medieval_dagger (Edge of Ruin), wooden_handle_saber (Duality), kite_shield (Escalating Resilience), Lantern_01 (Way Lantern), vintage_pocket_watch (Still Hour), chemistry_set (Frost Phial), vintage_binocular (Seeing Double), magnifying_glass_01 (Escalating Exposure), and the room studio_small_09 that lights them all
+- Human Skull by CDmir (https://opengameart.org/content/human-skull-0): Giant Killer, Endless Wick
 
 ## Libraries
 

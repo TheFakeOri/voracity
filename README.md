@@ -547,7 +547,7 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
 - `boons` at the top of the file are the lasting bonuses that come out of an egg, each with its `stats` and, if you like, its `odds`.
 - `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects`, `abilities`, `size` and `range` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
 - `trick` picks one of the twenty rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
-- The picture is `assets/ui/items/ID.png`. `tools/make_item_icons.py` draws it from a shape in `tools/item_shapes`; without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
+- The picture is `assets/ui/items/ID.png`, an ink drawing that `python tools/item_icons/make.py ID` makes from a 3D model: add a function below `@item("ID")` to `weapon.py`, `body.py` or `abilities.py` there. It needs `pip install bpy==5.3.1 scipy scikit-image shapely Pillow opencv-python-headless` (with the Python version bpy asks for) and, once, `python tools/item_icons/models.py`, which downloads the models that some pictures start from. `--size 360 --samples 10 --out FOLDER` gives a quick look. Any square picture will do instead, and without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
 ## Change the arena
 
