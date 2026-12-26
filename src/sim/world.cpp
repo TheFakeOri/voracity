@@ -116,6 +116,7 @@ bool World::clearSight(glm::vec2 a, glm::vec2 b) const {
 bool World::canSee(const Fighter& viewer, const Fighter& target) const {
   if (def(viewer.def).blind) return false;              // knows the others by their noise, see hears()
   if (target.shown > 0) return true;
+  if (viewer.height > Fighter::kHigh || target.height > Fighter::kHigh) return viewer.blinded <= kBlindSight;    // over the walls
   if (viewer.blinded > kBlindSight) return false;       // shapes come back shortly before the last glare is gone
   if (target.cover && target.castSlot < 0 && glm::distance(viewer.pos, target.pos) > kUnderRoof) return false;
   for (const Thing& t : things_)                        // smoke hides whatever is more than a step behind its edge, from both sides
@@ -350,6 +351,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
   wear(f);
   if (f.form > 0) f.form = std::max(kFormOver, f.form - (w.phase_ == Phase::Fighting ? kStep : 0.f));
   rage(f);
+  if (f.aloft()) return glide(f, in);
   if (in.turn != 0 && !in.draft) turn(f, in);
   cards(f, in);
   grow(f, in);
@@ -386,6 +388,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
     if (f.castSlot == Slot::Dash && a.hop.window > 0) hop(f, in, leapPressed);
     if (f.castSlot >= 0 && !f.dashing && f.castTime >= a.castTime + a.recover - kEps) f.castSlot = -1, f.castTime = 0, f.hops = 0;
   }
+  if (f.aloft()) return;
   if (w.ability(f, Slot::Attack).shells > 0) load(f);
   charge(f, in, canAct);
   if (canAct && w.phase_ == Phase::Fighting) {
@@ -624,6 +627,11 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     case EffectKind::Become: return become(f, e.index, e.lasts);
     case EffectKind::Squares: return squares(f.id, f.team, f.castSlot, f.pos, e);
     case EffectKind::Rays: return;               // only for things
+    case EffectKind::Rift:
+      f.rift = w.def(f.def).glide.inside, f.castSlot = -1, f.castTime = 0, f.vel = f.knock = {0, 0};
+      f.invulnerable = std::max(f.invulnerable, f.rift + kStep);
+      emit(EventKind::Rifted, f, f.castDir, Slot::Ult).fx = e.fx;
+      return;
     case EffectKind::Recall: case EffectKind::Beam: {
       Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
       ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.range;
@@ -1079,6 +1087,7 @@ void World::Ops::deaths() {
     f.charging = f.guard = f.ward = 0, f.chargeSlot = -1;
     f.shield = f.shielded = f.hearing = f.form = f.entering = f.air = 0;
     f.perch = f.foothold = 0, f.lift = 0;
+    f.height = f.rift = 0;
     std::fill(std::begin(f.again), std::end(f.again), 0.f);
     f.respawn = f.brain == Brain::Dummy ? kDummyRespawn : 0;
     emit(EventKind::Death, f, dirOf(f.facing)).other = w.memory_[size_t(f.id)].lastHitBy;

@@ -939,6 +939,12 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   };
   if (!mode.online && world.roundsToWin() == 0) below({{"PgUp", "Fighter"}, {"PgDn", "Opponent"}, {"Tab", mode.versus ? "Dummy" : "Bot"}}, 34), below({{"B", "Items"}, {"H", mode.moves ? "Hide abilities" : "Abilities"}});
   else if (!mode.moves && world.round() <= 1) below({{"H", "Abilities"}});
+  if (me.gliding() && mode.watching < 0) {
+    const std::vector<std::pair<std::string, std::string>> ways = controllerPrompts() ? std::vector<std::pair<std::string, std::string>>{{"WASD", "Steer"}, {"LMB", "Hold to dive"}} : std::vector<std::pair<std::string, std::string>>{{"W", ""}, {"A", ""}, {"S", ""}, {"D", "Steer"}, {"LMB", "Hold to dive"}};
+    const float wide = hintsWidth(ways), y = ui.room.y - 226;
+    ui.rect({{cx - wide / 2 - 18, y - 21}, {wide + 36, 42}}, {.03f, .03f, .04f, .62f}, 6);
+    hints(ui, {cx + wide / 2, y}, ways);
+  }
   if (mode.moves) {
     ui.layer();
     MoveList::draw(ui, listed, rows, -1, 0, true);

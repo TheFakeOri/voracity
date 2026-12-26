@@ -16,7 +16,7 @@ struct Use {
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
 // Moves that are more than a blow, and when they are good.
-enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot };
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Flight };
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
@@ -25,6 +25,7 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     const int thing = e.kind == EffectKind::Place || e.kind == EffectKind::Trigger || e.kind == EffectKind::Lob ? e.index : -1;
     if (e.kind == EffectKind::Summon) return {Purpose::Call, e.range, 0, -1};
     if (e.kind == EffectKind::Become) return {Purpose::Change, 0, 0, -1};
+    if (e.kind == EffectKind::Rift) return {Purpose::Flight, 0, 0, -1};
     if (e.kind == EffectKind::Trigger) return {Purpose::Flash, 0, 0, thing};
     if (thing >= 0) {
       const ThingDef& k = d.things[size_t(thing)];
@@ -257,6 +258,13 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
           break;
         }
         case Purpose::Mend: if (dist > 3 || !m.visible || a.again > 0) worth = p.heals ? (me.health - self.health > p.amount * .8f ? .9f : 0.f) : self.shield <= 0 ? .75f : 0.f; break;
+        case Purpose::Flight: {                  // away from a fight that is being lost, or to a chest that is far away
+          float chest = 99;
+          for (const Thing& t : w.things_) if (w.opens(self, t)) chest = std::min(chest, glm::distance(t.pos, self.pos));
+          if (health < .5f && m.visible && dist > 2 && dist < 9) worth = 1;
+          else if ((!m.visible || dist > 8 || self.pick[Slot::Attack] == 0) && chest > 6 && chest < 99) worth = .8f;
+          break;
+        }
         case Purpose::Listen: if (!m.visible) worth = .9f; break;
       }
       if (worth <= 0) continue;
@@ -287,6 +295,7 @@ Input World::Ops::think(const Fighter& self) {
   in.aim = self.pos + dirOf(self.facing);
   Memory& m = w.memory_[size_t(self.id)];
   if (self.act == Act::Dead || w.phase_ != Phase::Fighting) return in;
+  if (self.aloft()) return steer(self, in), in;
   const Habits& h = kHabits[size_t(m.level)];
   const CharacterDef& me = w.def(self.def);
 
@@ -572,7 +581,7 @@ Input World::Ops::think(const Fighter& self) {
     const glm::vec2 ahead = m.seenPos + m.seenVel * u.arrival(dist) * m.lead;
     in.aim = self.pos + turned(ahead - self.pos, m.aimError);
   };
-  const auto inReach = [&](const Use& u) { return m.visible && u.harms && dist - foeRadius < u.reach * .93f && (sight || !u.needsSight); };
+  const auto inReach = [&](const Use& u) { return m.visible && u.harms && foe->height < Fighter::kHigh && dist - foeRadius < u.reach * .93f && (sight || !u.needsSight); };
   aimWith(attack);
   if (self.pick[Slot::Attack] != m.arm && me.choices(Slot::Attack) > m.arm && self.castSlot < 0 && m.task < 0) {
     const int n = me.choices(Slot::Attack), up = (m.arm - self.pick[Slot::Attack] + n) % n;

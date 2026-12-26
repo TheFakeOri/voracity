@@ -9,14 +9,14 @@ constexpr float kPitch = 60.f * kPi / 180.f, kFov = 0.6f, kMargin = 1.4f, kFarMa
 Camera ViewCamera::steady() const {
   Camera c;
   c.fovY = kFov;
-  c.target = ground(focus_, 0.4f + .5f * (1 - reach()));
-  c.eye = c.target + glm::vec3(0, std::sin(kPitch), std::cos(kPitch)) * distance_;
+  c.target = ground(focus_, 0.4f + .5f * std::max(0.f, 1 - reach()) + .55f * high_);
+  c.eye = c.target + glm::vec3(0, std::sin(kPitch), std::cos(kPitch)) * distance();
   c.nearZ = 1.f;
   return c;
 }
 glm::vec2 ViewCamera::clamped(glm::vec2 f) const {
   // Ground footprint of the view relative to the focus point; the far edge is the widest.
-  float eyeY = std::sin(kPitch) * distance_, eyeZ = std::cos(kPitch) * distance_, h = kFov / 2;
+  float eyeY = std::sin(kPitch) * distance(), eyeZ = std::cos(kPitch) * distance(), h = kFov / 2;
   float top = eyeY / std::tan(kPitch - h) - eyeZ, bottom = eyeZ - eyeY / std::tan(kPitch + h);
   float farDepth = eyeY / std::sin(kPitch - h) * std::cos(h);
   float side = farDepth * std::tan(h) * aspect_;
@@ -26,16 +26,17 @@ glm::vec2 ViewCamera::clamped(glm::vec2 f) const {
 }
 glm::vec2 ViewCamera::keepInView(glm::vec2 f, glm::vec2 player) const {
   // Near the border the player matters more than hiding what lies outside.
-  float eyeY = std::sin(kPitch) * distance_, eyeZ = std::cos(kPitch) * distance_;
+  float eyeY = std::sin(kPitch) * distance(), eyeZ = std::cos(kPitch) * distance();
   float back = eyeZ - (player.y - f.y), depth = eyeY * std::sin(kPitch) + back * std::cos(kPitch);   // of the player along the view
   float room = std::max(1.f, depth * std::tan(kFov / 2) * aspect_ - kPlayerRoom);
   f.x = std::clamp(f.x, player.x - room, player.x + room);
   f.y = std::clamp(f.y, player.y - 2.6f, player.y + 4.f);
   return f;
 }
-void ViewCamera::snap(glm::vec2 player) { focus_ = keepInView(clamped(player + glm::vec2(0, kHudShift * reach())), player); trauma_ = 0; }
+void ViewCamera::snap(glm::vec2 player) { high_ = climb_; focus_ = keepInView(clamped(player + glm::vec2(0, kHudShift * reach())), player); trauma_ = 0; }
 void ViewCamera::update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointer) {
   time_ += dt;
+  high_ += (climb_ - high_) * damp(climb_ > high_ ? 5.f : 2.6f, dt);
   trauma_ = std::max(0.f, trauma_ - dt * 2.2f);
   // The offset uses the pointer's screen position, not the aimed world point, which would feed back into itself.
   pointer = glm::clamp(pointer, glm::vec2(-1), glm::vec2(1));

@@ -939,7 +939,6 @@ TEST(finds, chests_turn_up_where_one_can_walk) {
   if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
   const auto defs = shipped();
   std::set<std::pair<int, int>> places;
-  int called = 0;
   for (int seed = 1; seed <= 40; ++seed) {
     World w(ruins, defs, uint32_t(seed));
     w.addFighter(4, 0, Brain::Human, ruins.spawns[0]), w.addFighter(0, 1, Brain::Dummy, ruins.spawns[1]);
@@ -947,42 +946,138 @@ TEST(finds, chests_turn_up_where_one_can_walk) {
     in.aim = {0, 0};
     std::set<int> seen;
     for (int i = 0; i < 60 * 20; ++i) {
-      in.hold[Ult] = i > 60 * 11 && (i / 30) % 2;
       w.step(in);
       for (const Thing& t : w.things()) {
         if (w.kind(t).loot.empty() || !seen.insert(t.id).second) continue;
         CHECK(!overlaps(ruins, t.pos, .4f, true) && std::abs(t.pos.x) < ruins.half.x && std::abs(t.pos.y) < ruins.half.y);
         for (const Thing& o : w.things()) if (o.id != t.id && !w.kind(o).loot.empty()) CHECK(glm::distance(o.pos, t.pos) > 1.5f);
         places.insert({int(std::floor(t.pos.x / 4)), int(std::floor(t.pos.y / 4))});
-        called += w.kind(t).id == "grand_bloom";
       }
     }
-    CHECK(seen.size() == 6);                                     // five to begin with, and the one that was called
+    CHECK(seen.size() == 5);
   }
-  CHECK(called == 40 && places.size() > 25);                     // all over the arena
+  CHECK(places.size() > 25);                     // all over the arena
 }
-TEST(finds, a_called_chest_holds_the_best) {
+// ---- through a rift
+CharacterDef flier() {
+  CharacterDef c = brawler();
+  c.abilities[Ult] = once("rift", effect(EffectKind::Rift), 5);
+  c.abilities[Ult].castTime = .5f, c.abilities[Ult].effects[0].at = .5f;
+  c.glide.height = 12;
+  return c;
+}
+Rig aloft() {
+  Rig r(flat(), flier(), {-4, 0}, Brain::Dummy, {4, 0});
+  r.in.aim = r.me().pos;
+  r.tap(Ult);
+  for (int i = 0; i < 90 && !(r.me().height > 0); ++i) r.step();
+  CHECK(r.me().height > 11 && r.me().up());
+  return r;
+}
+TEST(rift, can_be_stopped_until_it_is_open) {
+  CharacterDef foe = brawler();
+  foe.abilities[Attack] = once("shove", effect(EffectKind::MeleeCone), 1);
+  foe.abilities[Attack].effects[0].stun = .3f;
+  World w(flat(), {flier(), foe}, 7);
+  w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(1, 1, Brain::Human, {.5f, 0});
+  while (w.phase() == Phase::Countdown) w.step({});
+  Input in[2];
+  in[0].hold[Ult] = true, in[0].aim = {4, 0}, in[1].aim = {-1, 0};
+  for (int i = 0; i < 20; ++i) w.step(in, 2);
+  CHECK(w.fighters()[0].castSlot == Ult && !w.fighters()[0].aloft() && w.fighters()[0].invulnerable == 0);
+  in[0].hold[Ult] = false, in[1].hold[Attack] = true;
+  for (int i = 0; i < 60; ++i) { w.step(in, 2); CHECK(!w.fighters()[0].aloft()); }
+  CHECK(w.wait(w.fighters()[0], Ult) == 0);      // and it isn't lost
+}
+TEST(rift, lands_where_the_pointer_is) {
+  Rig r = aloft();
+  const vec2 goal{5, -4};
+  r.in.aim = goal;
+  int air = 0, down = 0;
+  while (r.me().aloft() && air < 900) r.step(), ++air, down += count(r.w, EventKind::Alighted);
+  NEAR(glm::distance(r.me().pos, goal), 0, .3);
+  CHECK(down == 1 && air > 180 && air < 420 && r.me().height == 0 && !r.me().up() && r.me().air == 0);
+  r.tap(Attack), r.step(2);
+  CHECK(r.me().castSlot == Attack);              // and is ready to fight
+}
+TEST(rift, keys_steer_and_the_attack_dives) {
+  Rig slow = aloft(), fast = aloft();
+  slow.in.move = fast.in.move = {-1, 0}, fast.in.hold[Attack] = true;
+  int a = 0, b = 0, blows = 0;
+  while (slow.me().aloft() && a < 900) slow.step(), ++a;
+  while (fast.me().aloft() && b < 900) fast.step(), ++b;
+  CHECK(b * 2 < a && slow.me().pos.x < -4);
+  for (int i = 0; i < 40; ++i) { fast.step(); blows += count(fast.w, EventKind::CastStart, 0); }
+  CHECK(blows == 0);                             // the key was for diving, so it has to be pressed anew
+}
+TEST(rift, nothing_reaches_the_glider_up_high) {
+  CharacterDef shooter = brawler();
+  shooter.abilities[Attack] = once("shot", effect(EffectKind::Projectile), .1f);
+  shooter.abilities[Attack].effects[0].range = 14, shooter.abilities[Attack].effects[0].speed = 30;
+  World w(flat(), {flier(), shooter}, 7);
+  w.addFighter(0, 0, Brain::Human, {-4, 0}), w.addFighter(1, 1, Brain::Human, {4, 0});
+  while (w.phase() == Phase::Countdown) w.step({});
+  Input in[2];
+  in[0].hold[Ult] = true;
+  for (int i = 0; i < 300 && !w.fighters()[0].aloft(); ++i) w.step(in, 2);
+  const float before = w.fighters()[0].health;
+  in[1].hold[Attack] = true;
+  bool low = false;
+  for (int i = 0; i < 900 && w.fighters()[0].aloft(); ++i) {
+    in[0].aim = {-4, 0}, in[1].aim = w.fighters()[0].pos;
+    w.step(in, 2);
+    const Fighter& f = w.fighters()[0];
+    if (f.height > Fighter::kHigh) CHECK(f.health == before); else low |= f.health < before;
+  }
+  CHECK(low);                                    // but whoever comes down in front of a gun is shot at
+}
+TEST(rift, over_walls_but_never_into_one) {
+  ArenaDef a;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/ruins.json", a, err)) return;
+  for (size_t i = 0; i < a.walls.size(); ++i) {
+    World w(a, {flier(), brawler()}, uint32_t(i + 1));
+    w.addFighter(0, 0, Brain::Human, a.spawns[0]), w.addFighter(1, 1, Brain::Dummy, a.spawns[1]);
+    while (w.phase() == Phase::Countdown) w.step({});
+    Input in;
+    in.hold[Ult] = true;
+    for (int k = 0; k < 300 && !w.fighters()[0].aloft(); ++k) w.step(in);
+    in.aim = a.walls[i].center;
+    int air = 0;
+    while (w.fighters()[0].aloft() && air++ < 900) { w.step(in); const vec2 p = w.fighters()[0].pos; CHECK(std::abs(p.x) < a.half.x && std::abs(p.y) < a.half.y); }
+    CHECK(air < 900 && !overlaps(a, w.fighters()[0].pos, .4f, true));
+  }
+}
+TEST(rift, ends_with_the_round_and_survives_saving) {
+  Rig r = aloft();
+  r.step(30);
+  World other = r.w;
+  const auto saved = r.w.save();
+  r.step(200);
+  CHECK(other.load(saved));
+  Rig copy = r;
+  copy.w = other, copy.step(200);
+  CHECK(copy.w.checksum() == r.w.checksum());
+  Rig s = aloft();
+  s.w.restart(), s.step();
+  CHECK(!s.me().aloft() && !s.me().up());
+}
+TEST(rift, bots_fly_to_chests) {
   ArenaDef ruins;
   std::string err;
-  if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
-  auto defs = shipped();
-  int weapons[2][5]{};
-  double strength[2]{};
-  for (int seed = 1; seed <= 60; ++seed)
-    for (const bool ult : {false, true}) {
-      World w(ruins, defs, uint32_t(seed));
-      w.addFighter(4, 0, Brain::Human, ruins.spawns[0]), w.addFighter(0, 1, Brain::Dummy, ruins.spawns[1]);
-      Input in;
-      for (int i = 0; i < 60 * 14; ++i) in.hold[Ult] = ult && i > 60 * 11, w.step(in);
-      vec2 at{0};
-      for (const Thing& t : w.things()) if (!w.kind(t).loot.empty() && (w.kind(t).id == "grand_bloom") == ult) at = t.pos;
-      const_cast<Fighter&>(w.fighters()[0]).pos = at + vec2(.9f, 0);
-      for (int i = 0; i < 90; ++i) w.step(in);
-      for (const std::uint8_t r : w.fighters()[0].bag[Attack]) if (r > 0) ++weapons[ult][r], strength[ult] += w.def(4).finds.damage[r - 1];
+  if (!loadArena(VOR_ASSETS "/arena/knellwater.json", ruins, err)) return;
+  const auto defs = shipped();
+  int flights = 0, chests = 0;
+  for (int seed = 1; seed <= 12; ++seed) {
+    World w(ruins, defs, uint32_t(seed));
+    w.addFighter(4, 0, Brain::Bot, ruins.spawns[0]), w.addFighter(0, 1, Brain::Bot, ruins.spawns[1]);
+    for (int i = 0; i < 60 * 60 && w.phase() != Phase::RoundOver; ++i) {
+      w.step({});
+      for (const Event& e : w.events()) if (e.kind == EventKind::Alighted) { ++flights; for (const Thing& t : w.things()) if (glm::distance(t.pos, e.pos) < 2.5f) { ++chests; break; } }
     }
-  CHECK(weapons[1][Common] == 0 && weapons[1][Rare] == 0 && weapons[1][Epic] > 10 && weapons[1][Mythic] > 5);
-  CHECK(weapons[0][Common] > 10 && weapons[0][Rare] > 5);
-  std::printf("  found: chests of the map %d common, %d rare, %d epic, %d mythic; called ones %d epic, %d mythic\n", weapons[0][1], weapons[0][2], weapons[0][3], weapons[0][4], weapons[1][3], weapons[1][4]);
+  }
+  std::printf("  %d flights, %d of them to something to pick up\n", flights, chests);
+  CHECK(flights >= 6 && chests * 2 >= flights);
 }
 TEST(things, mirrors_send_shots_back) {
   CharacterDef c = brawler(), shooter = brawler();
@@ -3122,7 +3217,7 @@ void newcomer(int who, std::initializer_list<const char*> uses) {
   CHECK(wins > .35 && wins < .75);
   for (const char* id : uses) { const bool uses_it = used.contains(id); if (!uses_it) std::printf("  never used: %s\n", id); CHECK(uses_it); }
 }
-TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "stitcher", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "grand_bloom"}); }
+TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "stitcher", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "rift"}); }
 TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swipe", "trail_camera", "vivid_mode", "turn_hush", "hush_claws", "launch", "slip", "listen", "howl"}); }
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap", "card_hop", "high_leap", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "call_cathedral_stag", "call_inkhound", "call_candle_shepherd", "call_tollgate_ox",
   "jaw_of_debts", "hanging_verdict", "mirror_grave", "bramble_cellar", "widow_lantern", "ember_writ", "ninefold_blades", "borrowed_hour", "magpies_due", "wax_seal", "long_winter", "call_ossuary_regent", "call_solenne", "call_vhal"}); }

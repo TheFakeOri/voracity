@@ -67,7 +67,7 @@
         "attack": ["Weapons", "Starts with a maul. Six guns wait in chests, in four rarities: the rarer, the harder they hit."],
         "skill2": ["Build", "Hold to choose: wall, window, doorway, floor, ramp or roof. Walls stop shots and sight."],
         "skill3": ["Pocket", "What he found: a shield, bandages, smoke, floor traps, spring pads. Hold to choose."],
-        "ult": ["Grand Bloom", "Drops a great chest somewhere on the map, always with an epic or mythic weapon and steel for his walls."]
+        "ult": ["Rift", "Tears the ground open and falls out of the sky. Steer the glider, hold the attack to dive, and land wherever you like. Nothing reaches him up there."]
       },
       "note": "He opens a chest by walking into it. Marks at the edge of the screen show the way to the nearest ones."
     },

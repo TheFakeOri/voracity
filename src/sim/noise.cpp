@@ -62,7 +62,7 @@ void World::Ops::listen() {
     if (int(z.age / kCrackle) != int((z.age - kStep) / kCrackle)) noise(w.fighters_[size_t(z.owner)], z.pos, 14, .5f * z.radius, false);
   if (w.phase_ != Phase::Fighting) return;
   for (const Fighter& f : w.fighters_) {
-    if (f.act == Act::Dead || f.entering > 0) continue;
+    if (f.act == Act::Dead || f.entering > 0 || f.aloft()) continue;
     Memory& m = w.memory_[size_t(f.id)];
     const float speed = glm::length(f.vel);
     if (speed > .8f && !f.dashing && (m.stride += speed * kStep) >= kStepLength) {

@@ -12,7 +12,7 @@ class Reader {
 public:
   Reader(Renderer& r, ModelId body, const CharacterDef& def, Kit& kit) : r_(r), body_(body), def_(def), kit_(kit) {}
   void read(const Node& n) {
-    n.known({"folder", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source"});
+    n.known({"folder", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider"});
     n.get("folder", folder_);
     n.get("strafe", kit_.strafe);
     kit_.upperNode = node(n, "upper");
@@ -29,7 +29,7 @@ public:
       if (ClipRef c = clip(n, key)) { m->clips = {c}; m->length = c.duration; }
     kit_.hit.upper = true;
     jsonio::each(n, "weapons", [&](const Node& w) { readWeapon(w); });
-    for (auto [key, m] : {std::pair{"swap", &kit_.swap}, std::pair{"enter", &kit_.enter}, std::pair{"arrive", &kit_.arrive}, std::pair{"win", &kit_.win}, std::pair{"jump", &kit_.jump}, std::pair{"draw", &kit_.draw}, std::pair{"draft", &kit_.draft}, std::pair{"order", &kit_.order}, std::pair{"charge", &kit_.charge}})
+    for (auto [key, m] : {std::pair{"swap", &kit_.swap}, std::pair{"enter", &kit_.enter}, std::pair{"arrive", &kit_.arrive}, std::pair{"win", &kit_.win}, std::pair{"jump", &kit_.jump}, std::pair{"glide", &kit_.glide}, std::pair{"land", &kit_.land}, std::pair{"draw", &kit_.draw}, std::pair{"draft", &kit_.draft}, std::pair{"order", &kit_.order}, std::pair{"charge", &kit_.charge}})
       if (n.has(key)) *m = move(n.at(key));
     jsonio::each(n, "carried", [&](const Node& h) { readHeld(h, kit_.carried); });
     if (n.has("cards")) {                       // the model of each card is named after its ability
@@ -40,6 +40,7 @@ public:
       }
     }
     kit_.source = node(n, "source");
+    kit_.tear = model(n, "tear"), kit_.glider = model(n, "glider");
     if (n.has("edge")) {
       const Node edge = n.at("edge").object();
       edge.known({"model", "points"});
