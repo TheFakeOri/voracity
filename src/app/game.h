@@ -114,7 +114,7 @@ private:
   bool crowd() const { return fighting_ > 2; }                  // more than the two of a duel
   void watch(float dt);                       // chooses whom the camera follows
   void watchNext();
-  int nearestFoe(int fighter, bool seen) const;                 // -1 = none; seen: only those in view
+  int nearestFoe(int fighter) const;                            // -1 = none
   float nearness(glm::vec2 pos) const;        // 1 close to what the camera follows, 0 far away: how much of a blow shakes it
   std::string nameOf(int fighter) const;      // as the player knows them when there are more than two
   glm::vec4 toneOf(int fighter) const;        // for the display
