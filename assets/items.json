@@ -4,6 +4,8 @@
   "gold": {"start": 1000, "round": 1500, "more": 500, "most": 3000, "lost": 300, "back": 0.6},
   "prices": [500, 1250, 2500, 4500],
   "seconds": 40,
+  // The other way to get items: before each round everybody chooses one out of four of the same tier. A tier for each round, the last one also for all after it.
+  "draft": {"tiers": [1, 2, 3, 3, 4], "seconds": 25},
   "lasting": {
     "brand": {"name": "Branded", "icon": "ui/items/black_sun.png", "time": 5, "weak": {"magical": 0.18}},
     "momentum": {"name": "Momentum", "icon": "ui/items/hair_trigger.png", "good": true, "time": 2.5, "boost": 0.2}

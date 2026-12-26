@@ -11,6 +11,7 @@ struct Settings {
   bool numbers = true;                     // damage as numbers
   bool frames = false;                     // shows how long a frame takes
   int rounds = 3, level = 1;               // the last choice for a match against the bot
+  bool draft = false;                      // and how one gets items in it
   std::string fighter, rival;              // ids of the last ones chosen
   bool changed = false;                    // since the last load or save
   void load();                             // keeps the defaults for whatever is missing or damaged

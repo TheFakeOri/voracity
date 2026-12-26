@@ -26,6 +26,10 @@ public:
   void draw(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const std::string& opponent) const;
   bool left() const { return left_; }                                  // the player is through with it (only where it is always open)
 private:
+  // The draft, in draft.cpp: a few large cards instead of the shop.
+  void updateDraft(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, const World&, int me, float dt);
+  void drawDraft(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const std::string& opponent) const;
+  void drawOthers(Ui&, const Content&, const Roster&, const World&, int me, const std::string& opponent) const;     // who else is in the match, and what they own
   static Box slot(int place);
   static Box done();
   static std::vector<Box> layout(const ShopDef&);
@@ -37,5 +41,8 @@ private:
   bool left_ = false;
   float time_ = 0, denied_ = 0;                                        // denied: seconds since something could not be bought
   int refused_ = -1;
+  int taken_ = -1;                                                     // the card that was clicked, see kLinger in draft.cpp
+  float takenFor_ = 0;
+  bool sent_ = false;
 };
 }

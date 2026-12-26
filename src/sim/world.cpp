@@ -112,7 +112,7 @@ void World::step(const Input* byFighter, size_t count) {
   events_.swap(pending_);
   Ops ops{*this};
   phaseTime_ += kStep;
-  if (phase_ == Phase::Countdown && market_ == Market::Rounds && !shopped_ && phaseTime_ > -kEps) {
+  if (phase_ == Phase::Countdown && betweenRounds() && !shopped_ && phaseTime_ > -kEps) {
     ops.openShop();
   } else if (phase_ == Phase::Shop) {
     if ((shopTime() > 0 && phaseTime_ >= shopTime()) || std::all_of(fighters_.begin(), fighters_.end(), [](const Fighter& f) { return f.done || (f.brain != Brain::Human && f.brain != Brain::Bot); })) ops.closeShop();
@@ -124,7 +124,7 @@ void World::step(const Input* byFighter, size_t count) {
   } else if (phase_ == Phase::RoundOver && phaseTime_ >= kRoundOver - kEps && !matchOver()) {
     ++round_;
     ops.resetRound(events_);
-    if (toWin_ > 0 && market_ != Market::Rounds) phaseTime_ = -kBetween;
+    if (toWin_ > 0 && !betweenRounds()) phaseTime_ = -kBetween;
   }
 
   // Everyone decides on the same picture of the world, then everyone acts.

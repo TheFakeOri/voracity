@@ -580,7 +580,7 @@ PowerDef readPower(const Node& n, Trick trick) {
 }
 
 void readShop(const Node& n, ShopDef& s) {
-  n.known({"gold", "prices", "seconds", "lasting", "items"});
+  n.known({"gold", "prices", "seconds", "draft", "lasting", "items"});
   if (n.has("gold")) {
     const Node g = n.at("gold").object();
     g.known({"start", "round", "more", "most", "lost", "back"});
@@ -592,6 +592,16 @@ void readShop(const Node& n, ShopDef& s) {
     for (size_t i = 0; i < size_t(kTiers); ++i) s.price[i] = int(n.at("prices").at(i).number(0, 20000));
   }
   n.get("seconds", s.seconds, 1, 600);
+  if (n.has("draft")) {
+    const Node d = n.at("draft").object();
+    d.known({"tiers", "seconds"});
+    d.get("seconds", s.draftSeconds, 1, 600);
+    if (d.has("tiers")) {
+      s.draftTiers.clear();
+      for (size_t i = 0, count = d.at("tiers").array(); i < count; ++i) s.draftTiers.push_back(int(d.at("tiers").at(i).number(1, float(kTiers))));
+      if (s.draftTiers.empty()) d.at("tiers").fail("needs a tier for at least one round");
+    }
+  }
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) s.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
   each(n, "items", [&](const Node& one) {
     one.object().known({"id", "name", "icon", "about", "tier", "group", "from", "stats", "power", "trick"});
