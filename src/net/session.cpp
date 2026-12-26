@@ -4,7 +4,7 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 9;                       // raise it when messages change, or rules that no fight between two bots shows
+constexpr int kProtocol = 11;                       // raise it when messages change, or rules that no fight between two bots shows
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr double kSilenceOfMany = 5;               // in a match of three or more, who all have to wait for the one who is silent
 constexpr double kCount = 3, kPings = 1;           // seconds before a match once everybody is ready; between two reports of the pings
@@ -54,8 +54,10 @@ std::string versionOf(const std::string& files, const ArenaDef& arena, const std
   for (size_t i = 0; i < play.size() && arena.spawns.size() > 1; ++i) {
     World w(arena, defs, uint32_t(i + 1), shop);
     w.market(i ? Market::Rounds : Market::Draft); // both go shopping first
+    w.camps(i % 2 == 0);
     w.addFighter(play[i], 0, Brain::Bot, arena.spawns[0]);
     w.addFighter(play[(i + 1) % play.size()], 1, Brain::Bot, arena.spawns[1]);
+    w.seat();
     for (int s = 0; s < 600; ++s) w.step({});
     const uint32_t sum = w.checksum();
     h = hash(h, &sum, sizeof sum);
@@ -215,7 +217,7 @@ void Session::setRules(Rules r) {
   r.places = std::clamp(r.places, std::max(2, people()), kPlaces);
   if (shop_.items.empty()) r.market = Market::Closed;
   if (r == rules_) return;
-  const bool sides = r.teams && !rules_.teams, agreeAgain = r.rounds != rules_.rounds || r.teams != rules_.teams || r.market != rules_.market;
+  const bool sides = r.teams && !rules_.teams, agreeAgain = r.rounds != rules_.rounds || r.teams != rules_.teams || r.market != rules_.market || r.camps != rules_.camps;
   if (sides) for (size_t i = 0; i < seats_.size(); ++i) seats_[i].side = int(i % 2);
   if (r.places != rules_.places && !local_) steam::setSeats(r.places);
   rules_ = r;
@@ -277,7 +279,7 @@ void Session::tellAll() {
   for (const auto& l : links_) if (Seat* s = seatOf(l->id)) s->ping = int(std::lround(l->channel.roundTrip() * 1000));
   for (const auto& l : links_) {
     Writer w;
-    w.u8(LobbyIs).u8(uint8_t(l->id)).u8(uint8_t(l->echo)).u8(edition_).u8(rules_.teams).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.places)).u8(uint8_t(rules_.market)).u8(running_);
+    w.u8(LobbyIs).u8(uint8_t(l->id)).u8(uint8_t(l->echo)).u8(edition_).u8(rules_.teams).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.places)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(running_);
     w.u8(startsAt_ < 0 ? uint8_t(255) : uint8_t(std::clamp(int(startsIn() * 10), 0, 250))).u8(uint8_t(seats_.size()));
     for (const Seat& s : seats_)
       w.u8(uint8_t(s.id)).u8(uint8_t(s.bot | s.ready << 1 | s.playing << 2)).u8(uint8_t(s.character)).u8(uint8_t(s.side)).u8(uint8_t(s.level)).u16(uint16_t(std::clamp(s.ping, 0, 9999))).u8(uint8_t(s.wins)).text(s.name);
@@ -290,6 +292,7 @@ void Session::readLobby(Reader& r) {
   Rules rules;
   rules.teams = r.u8() != 0, rules.rounds = r.u8(), rules.places = r.u8();
   const uint8_t market = r.u8();
+  rules.camps = r.u8() != 0;
   const bool running = r.u8() != 0;
   const int starts = r.u8();
   std::vector<Seat> seats(r.u8());
@@ -320,6 +323,7 @@ void Session::tellSteam() {
   steam::setLobbyData("rounds", std::to_string(rules_.rounds));
   steam::setLobbyData("mode", rules_.teams ? "teams" : "alone");
   steam::setLobbyData("items", rules_.market == Market::Draft ? "draft" : "shop");
+  steam::setLobbyData("camps", rules_.camps ? "on" : "off");
   steam::setLobbyData("players", std::to_string(people()));
   steam::setLobbyData("places", std::to_string(rules_.places));
   steam::setLobbyData("state", running_ ? "playing" : "open");
@@ -462,6 +466,7 @@ void Session::read(Link& l, const Bytes& m) {
       Rules rules = rules_;
       rules.rounds = r.u8();
       const uint8_t market = r.u8();
+      rules.camps = r.u8() != 0;
       std::vector<Entry> list(r.u8());
       bool fits = list.size() >= 2 && list.size() <= size_t(kPlaces) && rules.rounds > 0 && market <= uint8_t(Market::Draft);
       bool there = false;
@@ -518,7 +523,7 @@ void Session::begin() {
   for (const Seat& s : seats_) list.push_back({s.id, s.bot, s.character, rules_.teams ? s.side : int(list.size()), s.level, s.name});
   ++matchId_;
   Writer w;
-  w.u8(Go).u8(matchId_).u32(seed).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.market)).u8(uint8_t(list.size()));
+  w.u8(Go).u8(matchId_).u32(seed).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(uint8_t(list.size()));
   for (const Entry& e : list) w.u8(uint8_t(e.seat)).u8(e.bot).u8(uint8_t(e.character)).u8(uint8_t(e.team)).u8(uint8_t(e.level)).text(e.name);
   for (auto& l : links_) l->channel.reliable(w.out);
   start(seed, list);
@@ -527,6 +532,7 @@ void Session::begin() {
 void Session::start(uint32_t seed, const std::vector<Entry>& list) {
   World w(arena_, defs_, seed, shop_);
   w.market(rules_.market);
+  w.camps(rules_.camps);
   std::vector<int> teams;
   for (const Entry& e : list) teams.push_back(e.team);
   const std::vector<glm::vec2> at = w.places(teams);

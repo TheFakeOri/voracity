@@ -92,7 +92,7 @@
       ]
     },
     "ult": {
-      "id": "way_out", "name": "Way Out", "clip": "flare", "cooldown": 32, "warmup": 12, "castTime": 0.6, "recover": 0.2, "moveScale": 0.6,
+      "id": "way_out", "name": "Way Out", "clip": "flare", "cooldown": 64, "warmup": 20, "castTime": 0.6, "recover": 0.2, "moveScale": 0.6,
       "icon": "ui/halden/way_out.png",
       "about": "Throws a green flare that marks his exit. Everybody sees it. If he gets there before it burns out, it heals him, shields him and loads all his guns.",
       "effects": [ { "kind": "place", "at": 0.46, "range": 10, "what": "exit", "fx": "flare_exit" } ]

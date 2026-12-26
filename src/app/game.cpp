@@ -8,6 +8,7 @@
 #include "look.h"
 #include "mathx.h"
 #include "platform.h"
+#include "shop.h"
 #include "sounds.h"
 namespace vor {
 namespace {
@@ -30,14 +31,14 @@ Game::Game(Content& content, const Roster& roster, bool versusBot, int level, ui
   opponent_ = content.playable(1) ? 1 : 0;
   newMatch();
 }
-glm::vec3 Game::teamColor(int team) const { return team == world_->fighters()[size_t(me_)].team ? glm::vec3(.13f, .30f, .48f) : glm::vec3(.48f, .11f, .065f); }
+glm::vec3 Game::teamColor(int team) const { return team == kWild ? glm::vec3(.24f, .19f, .12f) : team == world_->fighters()[size_t(me_)].team ? glm::vec3(.13f, .30f, .48f) : glm::vec3(.48f, .11f, .065f); }
 glm::vec3 Game::colorOf(const Fighter& f) const {
   const bool mine = f.id == me_ || (f.brain == Brain::Creature && f.owner == me_);
   return !mine && f.team == world_->fighters()[size_t(me_)].team ? glm::vec3(.09f, .37f, .29f) : teamColor(f.team);
 }
 glm::vec4 Game::toneOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
-  return id == me_ || (f.brain == Brain::Creature && f.owner == me_) ? tone::kOwn : f.team == world_->fighters()[size_t(me_)].team ? tone::kMate : tone::kFoe;
+  return id == me_ || (f.brain == Brain::Creature && f.owner == me_) ? tone::kOwn : f.team == world_->fighters()[size_t(me_)].team ? tone::kMate : f.wild() ? tone::kBrass : tone::kFoe;
 }
 std::string Game::nameOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
@@ -89,6 +90,7 @@ void Game::newMatch() {
   offline_->addFighter(character_, 0, Brain::Human, content_.arena.spawns[0]);
   offline_->addFighter(opponent_, 1, versusBot_ ? Brain::Bot : Brain::Dummy, content_.arena.spawns[1]);
   offline_->setLevel(1, BotLevel(level_));
+  offline_->camps(camps_ && rounds_ > 0);
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, World::kRoundLimit);
   if (!content_.shop.items.empty()) offline_->market(rounds_ == 0 ? Market::Open : draftMode_ ? Market::Draft : Market::Rounds);
@@ -109,7 +111,7 @@ void Game::start(const MatchPlan& plan, bool opening) {
   nextCharacter_ = nextOpponent_ = -1;
   character_ = plan.me, opponent_ = plan.rival;
   versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
-  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft;
+  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps;
   opens_ = opening && !plan.training;
   newMatch();
   opens_ = false;
@@ -436,7 +438,25 @@ void Game::remember() {
   shotsBefore_.clear();
   for (const Projectile& p : world_->projectiles()) shotsBefore_.push_back({p.id, p.pos});
 }
-void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); handle(e); } }
+void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); handle(e); } told(); }
+
+// What came out of an egg, all of it at once.
+void Game::told() {
+  const std::vector<Boon>& boons = world_->shop().boons;
+  std::vector<std::string> lines;
+  for (size_t b = 0; b < boons.size(); ++b) {
+    if (!hatched_[b]) continue;
+    Fighter one = world_->fighters()[size_t(me_)];
+    std::fill(std::begin(one.items), std::end(one.items), uint8_t(0)), std::fill(std::begin(one.boons), std::end(one.boons), uint16_t(0));
+    one.boons[b] = uint16_t(std::lround(float(hatched_[b]) * hatchedStrength_ * 4)), hatched_[b] = 0;
+    for (std::string& line : statLines(boonsOf(*world_, one))) lines.push_back(std::move(line));
+  }
+  for (size_t i = 0; i < lines.size(); i += 3) {               // three to a line, there is only room for a few
+    std::string text = lines[i];
+    for (size_t k = i + 1; k < std::min(lines.size(), i + 3); ++k) text += ", " + lines[k];
+    hud_.note(text, {.95f, .80f, .52f});
+  }
+}
 
 // The opponent did something else than expected, so the world is another one now. The picture glides over to it instead of jumping.
 void Game::catchUp() {
@@ -817,6 +837,14 @@ void Game::handle(const Event& e) {
       if (shown) effects_.burst(e.pos, 1.2f, styleFor("rift", EffectKind::Rift, def.color)), camera_.shake(.14f * nearness(e.pos));
       break;
     case EventKind::Alighted: if (inView(e.pos) || shown) effects_.thud(e.pos, .8f), camera_.shake(e.fighter == me_ ? .10f : 0.f); break;
+    case EventKind::Earned:
+      if (shown && e.amount > 0) effects_.coins(e.pos, int(std::sqrt(e.amount)));
+      if (e.fighter == me_ && e.amount > 0) hud_.earned(ground(e.pos, 1.2f), int(e.amount));
+      break;
+    case EventKind::Hatched:
+      if (shown) effects_.aura(e.pos, {1.f, .78f, .3f});
+      if (e.fighter == me_) ++hatched_[size_t(e.pick)], hatchedStrength_ = e.amount;
+      break;
     case EventKind::Perched: if (shown) camera_.shake(e.fighter == me_ ? .08f : 0.f); break;
     case EventKind::Expired: leave(e, int(e.amount), false); break;
     case EventKind::Summoned: {
@@ -1671,6 +1699,9 @@ void Game::carried(FrameScene& scene) const {
           scene.particles.push_back(flame);
           break;
         }
+        case Trick::Egg:
+          if (left > 0 && v.seen > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .30f, .10f}, glm::vec4(.86f, .66f, .26f, .9f * v.seen), 1 - left / d->trick.time});
+          break;
         case Trick::Thread: {
           if (left <= 0 || f.itemMate[k] <= 0) break;
           const FighterView& o = views_[size_t(f.itemMate[k] - 1)];
@@ -1918,7 +1949,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (eyes) {
     std::vector<glm::vec2> behind;
     for (size_t i = 0; i < fighters.size(); ++i)
-      if (const Fighter& f = fighters[i]; f.team != me().team && f.act != Act::Dead && !absent(f) && views_[i].seen > .5f && aside(views_[i].pos)) behind.push_back(safeDir(views_[i].pos - views_[size_t(me_)].pos, {0, 1}));
+      if (const Fighter& f = fighters[i]; f.team != me().team && !f.wild() && f.act != Act::Dead && !absent(f) && views_[i].seen > .5f && aside(views_[i].pos)) behind.push_back(safeDir(views_[i].pos - views_[size_t(me_)].pos, {0, 1}));
     eyes_.draw(scene, screen, *world_, me(), behind);
   }
   if (glm::vec2 at; !lens && !posed && scene.vision.dark > .05f && fighters[size_t(me_)].act != Act::Dead && projected(scene.camera, ground(aim_, .02f), screen, at)) {      // the ring on the ground is lost in the dark
@@ -1930,6 +1961,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   for (size_t i = 0; i < fighters.size() && !posed; ++i) {
     const Fighter& f = fighters[i];
     glm::vec2 at;
+    if (f.wild() && f.health >= world_->most(f) && f.lasting.empty()) continue;             // as long as nobody bothers them they are part of the place
     if (f.act == Act::Dead || f.entering > 0 || Rifts::gone(f) || (eyes && int(i) == me_) || (lens ? !world_->clearSight(lens->pos, views_[i].pos) : views_[i].seen < .5f)) continue;
     if (!projected(scene.camera, ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f + 2.6f * saturate(f.height)), screen, at)) continue;
     const glm::vec2 room = Hud::barRoom(screen, f);       // bars of fighters standing together stack instead of covering each other
@@ -1981,6 +2013,7 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Summoned: std::printf("%.2f summoned %s\n", t, name(e.fighter)); break;
     case EventKind::Expired: std::printf("%.2f gone again %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
     case EventKind::Tribute: std::printf("%.2f tribute %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
+    case EventKind::Earned: std::printf("%.2f %s earned %.0f\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::Drew: std::printf("%.2f drew %s %s, %.0f in hand\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str(), double(e.amount)); break;
     case EventKind::Discarded: std::printf("%.2f gave up %s %s\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str()); break;
     case EventKind::Offered: std::printf("%.2f new cards for %s\n", t, name(e.fighter)); break;
@@ -2010,6 +2043,7 @@ void Game::logEvent(const Event& e) const {
     case EventKind::ShopClosed: std::printf("%.2f shop closes\n", t); break;
     case EventKind::Bought: std::printf("%.2f bought %s %s for %.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
     case EventKind::Sold: std::printf("%.2f sold %s %s for %.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
+    case EventKind::Hatched: std::printf("%.2f hatched %s boon %d x%.2f\n", t, name(e.fighter), e.pick, double(e.amount)); break;
     case EventKind::ItemUsed: std::printf("%.2f used %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
     case EventKind::ItemSprung: std::printf("%.2f went off %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
     case EventKind::Death: std::printf("%.2f death %s by %s\n", t, name(e.fighter), name(e.other)); break;

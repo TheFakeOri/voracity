@@ -155,7 +155,7 @@ void World::Ops::beams() {
     const ChasedDef& c = w.def(f.def).chased;
     if (c.index < 0 || f.act == Act::Dead) continue;
     for (const Fighter& o : w.fighters_) {
-      if (o.team == f.team || o.act == Act::Dead || o.lit <= 0) continue;
+      if (o.team == f.team || o.act == Act::Dead || o.wild() || o.lit <= 0) continue;
       if (std::abs(std::remainder(angleOf(o.pos - f.pos) - f.facing, 2 * kPi)) < kPi - c.halfAngle) continue;
       inflict(f, c.index, 1, 0, 1, f.id, -1);
       break;

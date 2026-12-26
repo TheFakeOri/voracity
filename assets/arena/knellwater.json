@@ -1465,5 +1465,13 @@
     {"pos": [-5.063, 2.33, -20.29], "color": [6.2, 3.3, 1.35], "radius": 7.0, "flicker": false},
     {"pos": [-3.583, 2.33, 20.488], "color": [6.2, 3.3, 1.35], "radius": 7.0, "flicker": false}
   ],
+  "camps": [
+    {"at": [0, -8.9], "who": ["tollcrab", "tollcrab", "great_tollcrab"]},
+    {"at": [0, 8.9], "who": ["tollcrab", "tollcrab", "great_tollcrab"]},
+    {"at": [-14.2, -13.9], "who": ["tollcrab", "tollcrab", "tollcrab", "tollcrab"]},
+    {"at": [14.2, 13.9], "who": ["tollcrab", "tollcrab", "tollcrab", "tollcrab"]},
+    {"at": [8.8, -15.2], "who": ["tollcrab", "tollcrab", "tollcrab"]},
+    {"at": [-8.8, 15.2], "who": ["tollcrab", "tollcrab", "tollcrab"]}
+  ],
   "spawns": [[-13, 0], [13, 0]]
 }

@@ -481,7 +481,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("creature")) {
     const Node s = n.at("creature").object();
-    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls"});
+    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls", "gold"});
+    if (s.has("gold")) c.summon.gold = int(s.at("gold").number(0, 100000));
     c.summon.life = s.at("life").number(.1f, 3600);
     s.get("enter", c.summon.enter, 0, 30);
     s.get("boss", c.summon.boss);
@@ -648,6 +649,15 @@ void readArena(const Node& n, ArenaDef& a) {
     l.get("flicker", light.flicker);
     a.lights.push_back(light);
   });
+  each(n, "camps", [&](const Node& c) {
+    c.object().known({"at", "who"});
+    ArenaDef::Camp camp;
+    camp.pos = c.at("at").vec2(-kFar, kFar);
+    if (overlaps(a, camp.pos, .45f, true)) c.fail("lies inside a wall or outside the arena");
+    each(c, "who", [&](const Node& id) { camp.who.push_back(id.string()); });
+    if (camp.who.empty() || camp.who.size() > 8) c.fail("needs one to eight creatures in \"who\"");
+    a.camps.push_back(std::move(camp));
+  });
   const Node spawns = n.at("spawns");
   if (spawns.array() < 2) spawns.fail("must hold at least two points");
   each(n, "spawns", [&](const Node& s) {
@@ -657,23 +667,23 @@ void readArena(const Node& n, ArenaDef& a) {
   });
 }
 Stats readStats(const Node& n, bool gift = false) {
-  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend"});
+  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend", "monsters"});
   Stats s;
   n.get("health", s.health, -1000, 1000), n.get("regen", s.regen, 0, 1000);
   byType(n, "damage", s.damage, -.9f, 10), byType(n, "resist", s.resist, -1, .8f), byType(n, "leech", s.leech, 0, 1);
-  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}})
+  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}, {"monsters", &s.monsters}})
     n.get(key, *to, -.5f, 2);
   return s;
 }
 
 TrickDef readTrick(const Node& n) {
-  n.object().known({"kind", "amount", "time", "most", "range", "stats", "other", "apply"});
-  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal"};
+  n.object().known({"kind", "amount", "time", "most", "range", "start", "stats", "other", "apply"});
+  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "egg"};
   TrickDef t;
   const std::string kind = n.at("kind").string();
   for (size_t i = 1; i < std::size(names); ++i) if (kind == names[i]) t.kind = Trick(i);
   if (t.kind == Trick::None) n.at("kind").fail("is \"" + kind + "\", which is no trick; see enum Trick in src/sim/sim.h");
-  n.get("amount", t.amount, 0, 10), n.get("time", t.time, .05f, 60), n.get("most", t.most, 0, 1000), n.get("range", t.range, 0, 100);
+  n.get("amount", t.amount, 0, 10), n.get("time", t.time, .05f, 60), n.get("most", t.most, 0, 1000), n.get("range", t.range, 0, 100), n.get("start", t.start, 0, 1);
   if (n.has("stats")) t.stats = readStats(n.at("stats"));
   if (n.has("other")) t.other = readStats(n.at("other"));
   t.apply = readApply(n);
@@ -696,6 +706,7 @@ TrickDef readTrick(const Node& n) {
     case Trick::Double: need({"range"}); break;
     case Trick::Streak: need({"most", "stats"}); break;
     case Trick::Arsenal: need({"time", "amount", "stats"}); break;
+    case Trick::Egg: need({"start", "amount", "time", "most"}); if (t.most < 1) n.at("most").fail("must be at least 1"); break;
     case Trick::None: break;
   }
   return t;
@@ -739,7 +750,7 @@ PowerDef readPower(const Node& n, Trick trick) {
 }
 
 void readShop(const Node& n, ShopDef& s) {
-  n.known({"gold", "prices", "seconds", "draft", "lasting", "items"});
+  n.known({"gold", "prices", "seconds", "draft", "lasting", "boons", "items"});
   if (n.has("gold")) {
     const Node g = n.at("gold").object();
     g.known({"start", "round", "more", "most", "lost", "back"});
@@ -762,6 +773,14 @@ void readShop(const Node& n, ShopDef& s) {
     }
   }
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) s.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
+  each(n, "boons", [&](const Node& one) {
+    one.object().known({"stats", "odds"});
+    Boon b;
+    b.stats = readStats(one.at("stats"));
+    one.get("odds", b.odds, .01f, 100);
+    if (s.boons.size() >= size_t(kBoons)) n.at("boons").fail("must not hold more than " + std::to_string(kBoons));
+    s.boons.push_back(std::move(b));
+  });
   each(n, "items", [&](const Node& one) {
     one.object().known({"id", "name", "icon", "about", "tier", "group", "from", "stats", "power", "trick", "imbue"});
     ItemDef d;
@@ -777,7 +796,7 @@ void readShop(const Node& n, ShopDef& s) {
     if (one.has("trick")) d.trick = readTrick(one.at("trick"));
     if (one.has("power")) d.power = readPower(one.at("power"), d.trick.kind);
     const Trick t = d.trick.kind;
-    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
+    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
     if (t == Trick::Moths && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
     if (t == Trick::Arsenal) one.at("power");         // something has to set it off
     if (one.has("imbue")) {
