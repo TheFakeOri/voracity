@@ -351,7 +351,7 @@ void World::Ops::place(Fighter& f, const Effect& e) {
   if (e.index < 0) return;
   if (e.ring > 0) return ring(f, e);
   w.spot(f, e, f.castPoint, at);         // of the cast, not of what is in hand by now
-  if (e.anywhere) at.pos = anywhere(w.def(f.def).things[size_t(at.kind)].radius), at.angle = random(-.5f, .5f);   // its front to the camera
+  if (e.anywhere) at.pos = anywhere(w.def(f.def).things[size_t(at.kind)].radius, &f), at.angle = random(-.5f, .5f);   // its front to the camera
   if (at.kind != e.index) f.supply = std::max(0, f.supply - 1);
   if (f.supply == 0) f.material = 0;
   put(f, at.kind, at.pos, at.angle, f.castSlot);
@@ -466,8 +466,9 @@ int World::Ops::roll(const float* weights, int count) {
   return 0;
 }
 
-// Somewhere in the arena that can be walked to, not on top of anybody and not next to another chest.
-glm::vec2 World::Ops::anywhere(float radius) {
+// Somewhere that can be walked to, not on top of anybody and not next to another chest. On a large arena not too far from who it is for, if it is for anybody.
+constexpr float kWalk = 34;
+glm::vec2 World::Ops::anywhere(float radius, const Fighter* near) {
   const std::vector<glm::vec2>& open = w.fixed_->open;
   if (open.empty()) return freeSpot(w.ground(), {0, 0}, radius);
   glm::vec2 best = open.front();
@@ -477,7 +478,8 @@ glm::vec2 World::Ops::anywhere(float radius) {
     float room = 1;                                          // of what it should keep away from others; 1 = all of it
     for (const Thing& t : w.things_) if (!t.gone && !w.kind(t).loot.empty()) room = std::min(room, glm::distance(t.pos, p) / 5.f);
     for (const Fighter& f : w.fighters_) if (f.act != Act::Dead) room = std::min(room, glm::distance(f.pos, p) / 3.f);
-    if (overlaps(w.ground(), p, radius, true)) room = -1;
+    if (near && glm::distance(p, near->pos) > kWalk) room = std::min(room, 0.f) - .5f;
+    if (overlaps(w.ground(), p, radius, true)) room = -2;
     if (room > most) most = room, best = p;
     if (room >= 1) break;
   }
@@ -491,20 +493,30 @@ void World::Ops::stock() {
   if (!f || w.phase_ == Phase::RoundOver || f->def != f->self) return;
   Memory& m = w.memory_[size_t(f->id)];
   const FindsDef& d = w.def(f->def).finds;
-  int closed = 0;
-  for (const Thing& t : w.things_) closed += t.owner == f->id && t.slot < 0 && !w.kind(t).loot.empty() && t.uses == 0;
-  const auto one = [&] {
+  std::vector<const Fighter*> all;               // whoever they are for
+  for (const Fighter& each : w.fighters_) if (w.def(each.self).finds.exists() && each.act != Act::Dead && (each.brain == Brain::Human || each.brain == Brain::Bot)) all.push_back(&each);
+  if (all.empty()) all.push_back(f);
+  int closed = 0, everywhere = 0;                // those that were left far behind don't keep others from coming
+  for (const Thing& t : w.things_) {
+    if (t.owner != f->id || t.slot >= 0 || w.kind(t).loot.empty() || t.uses > 0) continue;
+    ++everywhere;
+    closed += std::any_of(all.begin(), all.end(), [&](const Fighter* o) { return glm::distance(o->pos, t.pos) < kWalk + 8; });
+  }
+  int placed = 0;
+  const auto one = [&](bool far = false) {
     std::vector<float> weights;
     for (const FindsDef::Chest& c : d.chests) weights.push_back(c.weight);
     const int kind = d.chests[size_t(roll(weights.data(), int(weights.size())))].index;
     if (kind < 0) return;
-    const glm::vec2 at = anywhere(w.def(f->def).things[size_t(kind)].radius);
-    put(*f, kind, at, random(-.5f, .5f), -1);
+    const glm::vec2 at = anywhere(w.def(f->def).things[size_t(kind)].radius, far ? nullptr : all[size_t(everywhere + placed) % all.size()]);
+    put(*f, kind, at, random(-.5f, .5f), -1), ++placed;
   };
   if (!m.stocked) {
     m.stocked = true, m.chest = d.every;
     for (int i = 0; i < d.start; ++i) one();
-  } else if (w.phase_ == Phase::Fighting && closed < d.most && (m.chest -= kStep) <= 0) {
+    constexpr float kMore = 1500;                // square metres for each one that is worth a long way
+    for (int i = 1; i < int(w.arena().half.x * w.arena().half.y * 4 / kMore) && i < d.most * 2; ++i) one(true);
+  } else if (w.phase_ == Phase::Fighting && closed < d.most && everywhere < 3 * d.most && (m.chest -= kStep) <= 0) {
     m.chest = d.every;
     one();
   }

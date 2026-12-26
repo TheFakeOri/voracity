@@ -97,7 +97,7 @@ struct World::Ops {
   void goOff(Thing&, const Effect&);
   bool useful(const Thing&, const Fighter&) const;
   void stock();                                     // the chests that turn up by themselves
-  glm::vec2 anywhere(float radius);
+  glm::vec2 anywhere(float radius, const Fighter* near = nullptr);
   int roll(const float* weights, int count);
   void strike(Thing&, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir);
   glm::vec2 nearest(const Thing&, glm::vec2 p) const;   // the point of it that is closest
