@@ -6,7 +6,7 @@ namespace vor {
 namespace {
 constexpr float kEps = 1e-4f;
 constexpr float kDrop = .7f, kFall = 5;        // seconds until the glider is open, and how much faster it goes down at first, in metres per second
-constexpr float kGrip = 26;                    // how quickly it changes direction, in metres per second and second
+constexpr float kGrip = 34;                    // how quickly it changes direction, in metres per second and second
 constexpr float kEase = 1.5f;                  // metres from the pointer where it begins to slow down
 }  // namespace
 
@@ -33,7 +33,7 @@ void World::Ops::glide(Fighter& f, const Input& in) {
   if (glm::length(want) < .1f) {
     const glm::vec2 to = in.aim - f.pos;
     const float far = glm::length(to);
-    want = far < .1f ? glm::vec2(0) : to / far * std::min(1.f, far / kEase);
+    want = far < .1f ? glm::vec2(0) : to / far * std::min({1.f, far / kEase, std::sqrt(1.7f * kGrip * far) / g.speed});      // no faster than it can still stop there
   }
   f.castTime += kStep;                           // seconds in the air
   const glm::vec2 way = want * g.speed - f.vel;
@@ -68,6 +68,7 @@ void World::Ops::steer(const Fighter& self, Input& in) {
   goal = freeSpot(w.ground(), glm::clamp(goal, -w.arena().half + 1.f, w.arena().half - 1.f), w.def(self.def).width());
   in.aim = goal;
   const GlideDef& g = w.def(self.def).glide;
-  in.hold[Slot::Attack] = glm::distance(goal, self.pos) / g.speed < std::max(.1f, self.height / g.dive - .15f);      // dives as soon as it will still get there
+  const float slow = std::max(0.f, g.speed - glm::dot(self.vel, norm(goal - self.pos, {0, 1}))), takes = glm::distance(goal, self.pos) / g.speed + slow * slow / (2 * kGrip * g.speed) + g.speed / (4 * kGrip);
+  in.hold[Slot::Attack] = takes < std::max(.1f, self.height / g.dive - .15f);      // dives as soon as it will still get there
 }
 }  // namespace vor
