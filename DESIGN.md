@@ -207,7 +207,7 @@ How it looks is in `assets/kits` and in `src/app`, and decides nothing:
 | `stances` | Idle and run clips per way of holding something. Four runs (forward, left, back, right) make a character strafe. `strides` are metres per loop, so feet don't slide at any speed. |
 | `upper`, `torso`, `hand` | Where the upper body starts, which joints turn to the aim, and the node that holds things. |
 | `weapons` | In the order of the choices of `attack`: model, stance, firing and reloading. |
-| `abilities` | The move for each ability id. `strike` is when it lands in the clip; the clip is shifted so that this meets the first effect. |
+| `abilities` | The move for each ability id. `strike` is when it lands in the clip; the clip is shifted so that this meets the first effect. `sweep` says which way a swing goes, 1 from the fighter's right to the left and -1 the other way, so that the light of the blade follows it (`either` clips go the opposite way). |
 | `things` | How each thing of the character looks: its model, clips for arming, waiting, triggering and ending, height, a glow. `rate` speeds the trigger clips up, `drop` lets it fall from that high while it arms, `strike` is the clip for a piece that comes to a stand, `icon` marks the way to it. |
 | `rings` | Four models for the ground under a found weapon: common, rare, epic, mythic. |
 | `props` | What moves can leave behind for show. |
