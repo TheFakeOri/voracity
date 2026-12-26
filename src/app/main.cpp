@@ -64,8 +64,15 @@ struct Window {
     return true;
   }
   static Window& of(GLFWwindow* g) { return *static_cast<Window*>(glfwGetWindowUserPointer(g)); }
-  void showCursor(bool aiming, bool hidden) const {
+  void showCursor(bool aiming, bool hidden, bool captured = false) {
     glfwSetCursor(handle, aiming ? aimCursor : nullptr);
+    input.jump();
+    if (captured) {                       // it never reaches an edge, and only tells how far it was moved
+      glfwSetInputMode(handle, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+      if (glfwRawMouseMotionSupported()) glfwSetInputMode(handle, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+      return;
+    }
+    if (glfwRawMouseMotionSupported()) glfwSetInputMode(handle, GLFW_RAW_MOUSE_MOTION, GLFW_FALSE);
     glfwSetInputMode(handle, GLFW_CURSOR, hidden ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_NORMAL);
   }
 
@@ -199,7 +206,7 @@ int run(const Options& options) {
     if (!scripted) for (const RosterEntry& r : roster.list) content.begin(r.def);      // the rest arrives while the player looks at the menu
   }
   window.showCursor(false, false);
-  bool aiming = false, cursorless = false, failed = false, hadCompany = false, hadToWait = false, wasPaused = false;
+  bool aiming = false, cursorless = false, captured = false, failed = false, hadCompany = false, hadToWait = false, wasPaused = false;
   int matchNumber = 0;
   float smoothMs = 0, accumulator = 0, waiting = 0;
   double last = glfwGetTime(), scriptTime = 0;
@@ -329,6 +336,8 @@ int run(const Options& options) {
         case MenuAction::Settings: case MenuAction::None: break;
       }
       if (!menu.open()) toFight();
+    } else if (game.shopping() && input.back() && game.shopBack()) {
+      input.releaseAll();
     } else if (game.training() && game.shopping() && (input.back() || input.keyPressed(GLFW_KEY_B))) {
       game.toggleShop(), sounds.menu("back"), input.releaseAll();
     } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (game.shopping() && input.back()) || (!online && (input.focusLost() || input.padLost() || minimised))) {
@@ -354,12 +363,13 @@ int run(const Options& options) {
     const bool staged = front.open() || lobby.open(), anyMenu = menu.open() || staged, paused = anyMenu && !game.online();      // an online match goes on behind the menu
     if (staged) stage.update(content, dt, input.padded() ? glm::vec2(0) : ndc), sounds.menuFrame(dt);
     setVolume();
-    game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp);
+    game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp), game.setLook(float(settings.look) / 100);
     const bool pointing = anyMenu || game.shopping();
-    if (aiming == pointing || cursorless != input.padded()) {
+    const bool capture = !pointing && window.live && game.looking();
+    if (aiming == pointing || cursorless != input.padded() || captured != capture) {
       if (aiming == pointing && !scripted) settings.save();
-      aiming = !pointing, cursorless = input.padded();
-      window.showCursor(aiming, cursorless);
+      aiming = !pointing, cursorless = input.padded(), captured = capture;
+      window.showCursor(aiming, cursorless, captured);
     }
     if (paused != wasPaused) { wasPaused = paused; audio.pause(paused); }
     const bool gone = !scripted && paused && (minimised || !glfwGetWindowAttrib(window.handle, GLFW_FOCUSED));

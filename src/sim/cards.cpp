@@ -22,7 +22,12 @@ bool World::pays(const Fighter& f, const std::vector<int>& needed, int keep, Pri
     return best != nullptr;
   };
   for (const int n : needed) if (n >= 0 && !give([](const World&, const Fighter& c, int d) { return c.def == d; }, n)) return false;   // the exact ones first
-  for (const int n : needed) if (n <= OfKind && !give([](const World& w, const Fighter& c, int d) { return w.def(c.def).summon.tribe == OfKind - d; }, n)) return false;
+  for (const int n : needed) if (n <= OfThing) {
+    const Thing* t = atHand(f, OfThing - n);
+    if (!t) return false;
+    p.things.push_back(t->id);
+  }
+  for (const int n : needed) if (n <= OfKind && n > OfThing && !give([](const World& w, const Fighter& c, int d) { return w.def(c.def).summon.tribe == OfKind - d; }, n)) return false;
   for (const int n : needed) {
     if (n == AnyCreature && !give([](const World&, const Fighter&, int) { return true; }, 0)) return false;
     if (n == OneTrap) {
@@ -59,7 +64,7 @@ bool World::fits(const Fighter& f, int code) const {
   const CharacterDef& d = def(f.def);
   if (std::count(f.library.begin(), f.library.end(), uint8_t(code)) >= d.deck.copies) return false;
   for (const int n : d.ability(code / kCarried, code % kCarried).needed) {
-    if (n < 0 && n > OfKind) continue;
+    if ((n < 0 && n > OfKind) || n <= OfThing) continue;
     const bool there = std::any_of(f.library.begin(), f.library.end(), [&](uint8_t c) {
       const std::vector<Effect>& e = d.ability(c / kCarried, c % kCarried).effects;
       return std::any_of(e.begin(), e.end(), [&](const Effect& each) { return each.kind == EffectKind::Summon && each.index >= 0 && (each.index == n || (n <= OfKind && def(each.index).summon.tribe == OfKind - n)); });
@@ -226,7 +231,7 @@ void World::Ops::play(const Fighter& self, Input& in) {
   }
   if (self.stunned > 0 || m.target < 0) return;
   if (m.task < 0) fence(self, in);
-  if (m.visible && m.task < 0) direct(self, in);
+  if (m.visible && m.task < 0) direct(self, in), scheme(self, in);
   if (!me.grow.exists()) return;
   const glm::vec2 to = m.seenPos - self.pos;
   const float dist = glm::length(to), health = self.health / w.most(self);

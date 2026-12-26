@@ -36,6 +36,7 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 
 - **Only what is shown is heard.** `Game::handle` passes every event on exactly once, online too. Never play a sound from `src/sim`, and
   never decide anything in the fight by a sound. Steps, reloads and loops come from the fighters' state in `Sounds::frame`.
+- **Things can hum.** The cue `lies.ID` plays for as long as a thing with that id lies there and can be seen.
 - **Fog of war counts.** An event of an opponent who can't be seen makes no sound, or it would give the place away.
 - **Loudness.** Files are levelled to -16 dB (gun shots and blasts -13, loops -24) and cue and sound volumes set the mix from there.
   A limiter keeps the sum below -1 dB. It should hardly work: `--sound-out` prints how far it had to go down.
@@ -133,6 +134,21 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   `Projectile::def` keeps the character it came from, so its look, sound and name stay the same; use that instead of the owner's. `heavy` ones can't be sent back.
 - **Lines.** `beam` lasts for `duration` and follows the aim by `turn`; `World::beam` is the one that is on and `World::ray` how far it gets. `rays` leave a thing in `lines` directions. `pull` of a thing drags opponents in and swallows shots. `web` on a dash pulls to the aimed point.
 - **Choices with a wait of their own.** `rest` counts for one choice, `cooldown` for the whole key. Ask `World::wait` with a pick.
+- **A sheath** (`sheath.cpp`, `CharacterDef::sheath`). `Fighter::sheathed` says whether the weapon is put away; rounds begin that way. `blade` of an effect ("in" or "out") changes it, and the choice that is `from` "sheathed" takes the place of the attack
+  while it is. The kit has a stance for each of the two.
+- **Calling in stacks.** A `reap` effect takes all stacks of the lasting effect in `what` off every opponent, whatever the distance: `damage` and `heal` for each stack, and `stun` if they had all of them. `World::due` is what it would do now; the health bars show that.
+- **Answers.** `answer` of an `aid` effect is how many seconds the next blow or shot does nothing (`Fighter::answer`, looked at first in `applyHits`). The choice that is `from` "answer" is then cast at whoever it came from, without a key and without a cooldown of its own.
+- **Boulders** (`boulders.cpp`). A thing with `roll` turns into that projectile when its owner's melee_cone with `bats` hits it, his dash runs into it, or another one of his `heavy` projectiles does (`Ops::knock`, `Ops::nudge`). With `what` it comes to rest as a thing again; `brittle` ones
+  break on whatever they hit instead. `Ops::knock` moves it clear of tall walls first. `ring` of a `place` effect puts `count` things in a circle around the aim. An ability can ask for one with `needs`; it has to lie within `kAtHand` (`World::atHand`).
+- **Carrying.** `carry` on a dash with hitOnPass pushes along whoever was hit (`Ops::haul`). A wall or a thing in the way ends the dash and does `slam` damage and `slamStun`. A boulder of his own breaks on them.
+- **First person** (`eyes.h`, `EyesDef`). A character with `eyes` (metres above the ground) is played from there; everybody else keeps the view from above, and the simulation is the same for all. `Eyes` in the app turns
+  the mouse into `Input::aim` and `Input::rise`, how steeply they look up, and shows the hands: a second kit, named after the character with `_arms`. Recoil moves the view, so it is felt and counts, but it is the app's; only what arrives in the `Input` decides.
+  `sights` of an attack says what looking down them does (`Input::sights`), and `Input::grow` reloads. `head` of a projectile multiplies the damage of a hit in the head.
+- **Height of shots.** Only shots of a fighter with eyes have one (`Projectile::level` is false, `height`, `climb`). They fly over what is lower, hit the ground, and can miss above a head. A wall with a slim `core` stops them with its foot up to 0.9 m and with the core above.
+  All other shots stay at no height in particular and hit whatever they pass.
+- **Shots through walls.** `bore` of an `aid` effect lasts that many seconds. A shot fired meanwhile goes through walls and has `boreLeft` of its damage left behind the first (`Projectile::bore`).
+- **Eyes elsewhere.** `sight` of a thing shows its owner everybody within that distance. With `piercing`, walls don't matter, and `World::canSee` counts them as seen; the app draws them through the stone.
+- **Loading at once.** `loads` of an `aid` effect fills the weapon in hand (1) or all of them (2).
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
   what its owner inflicts by chance more likely.
@@ -206,6 +222,7 @@ While he listens, an echo sweeps over the outlines. `Game::inView` is false ever
 - **Numbers.** `World::stats` adds up the `Stats` of the items a fighter carries, tricks included. Never read a character's `health`, `cooldown` or cast times directly when a fighter is meant: `most(f)`, `cooldown(f, slot, pick)` and `pace(f, slot)` include the items.
 - **Powers.** `trigger` is told what happened (`When`) and `release` does the effects through the same `fire` as abilities, but beside the cast that is going on (`perform`). Hits of items have slot -1, and nothing an item did sets off another one, so there are no loops. A `fatal` power is asked in `deaths`.
 - **Tricks** are the items with a rule of their own. What they remember is in `itemTally`, `itemTime`, `itemSpot` and `itemMate`, by place. A new one needs a word in `Trick`, its rule in `items.cpp`, a line in `press` if a bot has to use it, and, if it can be seen, something in `Game::carried`.
+- **Imbue items** (`ItemDef::imbue`) are bound to one ability, `Fighter::imbued` by place. `imbuing(place, slot)` is one more order; until it comes the item is bound to `bestFor`, and in a draft a player who took one is only `done` once it has come. `World::imbues` says which abilities fit, `World::gift` what an ability gains; `cooldown`, `applyHits` and the durations ask for it. A creature or a thing remembers the slot that made it (`Fighter::called`). `twice` repeats an ability through `late_` (`Ops::twice`), and `doubles` in `items.cpp` lists what is worth repeating: a new kind of effect needs a word there. The page for the choice is `src/app/imbue.cpp`.
 - **Bots** buy what suits a fighter with a taste of its own each match (`furnish`), and press keys in `press`.
 
 Bot fights with one item against none, over all pairs of fighters, gave the balance: about 53% for no item, then on average about 59, 66, 70 and 91% for the four tiers.

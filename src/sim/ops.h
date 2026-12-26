@@ -4,10 +4,13 @@
 // The rules of a step. Internal to vor_sim.
 namespace vor {
 struct World::Ops {
-  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false, exact = false; };   // bite: of a lasting effect, which nobody staggers from; exact: as much as it says, whoever deals and takes it
+  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false, exact = false, ground = false, head = false; };   // bite: of a lasting effect, which nobody staggers from; exact: as much as it says, whoever deals and takes it; ground: of whatever burns or lies there, which nobody can answer
   World& w;
   std::vector<PendingHit> hits{};
   int item = -1;                                 // whose effects are being done just now
+  std::vector<Projectile> rolls{};               // what was knocked away in this step
+  struct Shot { int owner, id; enum Ends { Missed, Struck, Hit } end; };      // for Trick::Streak. Struck: something that isn't an opponent, which neither counts nor ends it
+  std::vector<Shot> shots{};
   bool solid = false;                            // a wall has been finished in this step
 
   float random();                       // 0..1
@@ -22,7 +25,7 @@ struct World::Ops {
   void resetRound(std::vector<Event>& out);
 
   void control(Fighter&, const Input&);  // timers, buffer, casting, movement
-  void startCast(Fighter&, int slot, const Input&, int hops = 0);
+  void startCast(Fighter&, int slot, const Input&, int hops = 0, int pick = -1);   // pick: this choice, whatever the key would do
   void hop(Fighter&, const Input&, bool pressed);   // chaining leaps
   bool gives(const Fighter&, int slot) const;       // whether the move that is going on makes way for this one
   void breakOff(Fighter&);                          // ends a cast; what it cost comes back if nothing has come of it yet
@@ -65,18 +68,21 @@ struct World::Ops {
   void offer(Fighter&);                             // the choices of a draft
   int suited(const Fighter&);                       // among them, or -1 to keep what it has
   void items(Fighter&, const Input&, bool canAct);  // waits, health that comes back, keys
-  void trigger(Fighter&, When, int other = -1);
+  void trigger(Fighter&, When, int other = -1, int slot = -1);     // slot: of the ability that did it
   void release(Fighter&, int place, glm::vec2 aim, int other);     // the power of one of them
-  void perform(Fighter&, const Effect&, glm::vec2 aim);
+  void perform(Fighter&, const Effect&, glm::vec2 aim, int as = -1, uint8_t with = 0);     // as, with: the slot and the choice it counts for
   int trick(const Fighter&, Trick) const;           // the place of an item with this trick, or -1
   Fighter* mark(const Fighter&, glm::vec2 aim, float range);   // the opponent it can see that is closest to the aim
   void tricks(Fighter&, const Input&);              // what goes on in every step
   bool pull(Fighter&, int place, glm::vec2 aim);    // the key of a trick. False if there is nothing to do, and then it costs nothing
   void again(const Fighter&, const Effect&);        // remembers an attack for later
+  void twice(const Fighter&, const Effect&);        // and an ability
   void late();
+  void streaks();
   void won(int team);
   int saved(const Fighter&) const;                  // the place of an item that would keep it alive now, or -1
   void press(const Fighter&, Input&);               // the keys of a bot
+  void level(const Fighter&, Input&);               // a bot with eyes: how steeply it aims, and whether down the sights
   // Things
   void place(Fighter&, const Effect&);
   Thing* put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from = -1, int def = -1);   // def: whose kind of thing it is, if it isn't the owner's
@@ -105,6 +111,16 @@ struct World::Ops {
   const Effect* homing(int def) const;              // the way the weapon of this character comes back
   void burst(const Projectile&, int struck);
   void beams();
+  // The sheathed blade (sheath.cpp)
+  void reap(Fighter&, const Effect&);
+  void answer(Fighter&, const Fighter& to);         // strikes back at whoever ran into it
+  void scheme(const Fighter&, Input&);              // a bot's part in this, and in the boulders
+  // Boulders (boulders.cpp)
+  void knock(Thing&, int slot, glm::vec2 dir);      // sends it rolling
+  void bat(Fighter&, const Effect&);                // those in the way of a blow
+  bool nudge(Projectile&, Thing& with, glm::vec2 dir);   // a shot of its owner runs into it. True if the shot goes on
+  void ring(Fighter&, const Effect&);
+  void haul(Fighter&);                              // the way of a dash that carries
   // Pieces and squares
   void command(Fighter&, const Input&);             // orders for the pieces
   void ride(Thing&);
@@ -125,6 +141,7 @@ struct World::Ops {
   const Noise* heard(const Fighter& self, int owner, const Noise* before = nullptr) const;   // before: the one that came before that
   void separate();
   bool advance(Projectile&, float distance);  // false when it is spent
+  float struck(const Projectile&, const Fighter&, glm::vec2 from, glm::vec2 dir) const;   // of a shot with a height: 0 = it misses, 1, or 2 for the head
   bool fly(Lob&);
   bool burn(Zone&);
   bool retrace(Echo&);

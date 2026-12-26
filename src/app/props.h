@@ -18,6 +18,8 @@ public:
   float height(glm::vec2 pos) const;                           // the same for whatever hangs there
   // One that flies as a shot until it stands somewhere, see Effect::bounces.
   static Instance rolling(const ThingLook&, glm::vec2 pos, float yaw, float time);
+  static Instance tumbling(const ThingLook&, const Renderer&, glm::vec2 pos, glm::vec2 dir, float way);     // a round one, end over end
+  void wreck(const World&, const Content&, int def, int kind, int owner, glm::vec2 pos, float yaw);         // one that breaks on its way falls apart like one that stood
 private:
   struct Pose { int clip = -1; float time = 0; };
   struct ThingView {

@@ -23,7 +23,7 @@ std::string plain(float v) { char t[24]; std::snprintf(t, sizeof t, "%g", double
 
 const char* tierName(int tier) { constexpr const char* kNames[] = {"", "I", "II", "III", "IV"}; return kNames[std::clamp(tier, 0, kTiers)]; }
 
-std::vector<std::string> statLines(const Stats& s) {
+std::vector<std::string> statLines(const Stats& s, bool one) {
   std::vector<std::string> all;
   const auto more = [&](float v, const char* what) { if (v != 0) all.push_back((v > 0 ? "+" : "-") + percent(v) + " " + what); };
   const auto less = [&](float v, const char* what) { if (v != 0) all.push_back((v > 0 ? "-" : "+") + percent(v) + " " + what); };
@@ -32,6 +32,7 @@ std::vector<std::string> statLines(const Stats& s) {
     else tell(v[0], physical), tell(v[1], magical);
   };
   if (s.health != 0) all.push_back((s.health > 0 ? "+" : "-") + plain(s.health) + " health");
+  more(s.vigor, "max health");
   if (s.regen != 0) all.push_back("+" + plain(s.regen) + " health per second");
   typed(s.damage, more, "damage", "physical damage", "magical damage");
   more(s.rate, "attack speed");
@@ -39,15 +40,21 @@ std::vector<std::string> statLines(const Stats& s) {
   typed(s.resist, less, "damage taken", "physical damage taken", "magical damage taken");
   typed(s.leech, [&](float v, const char* what) { if (v > 0) all.push_back(percent(v) + " of " + what + " comes back as health"); }, "damage dealt", "physical damage dealt", "magical damage dealt");
   more(s.speed, "run speed");
-  less(s.cooldown, "ability cooldowns"), less(s.dash, "dash cooldown"), less(s.items, "item cooldowns");
-  more(s.effects, "duration of effects you cause");
-  more(s.abilities, "duration of shields, fire, traps, creatures and forms");
+  less(s.cooldown, one ? "cooldown" : "ability cooldowns"), less(s.dash, "dash cooldown"), less(s.items, "item cooldowns");
+  more(s.effects, one ? "duration of its effects" : "duration of effects you cause");
+  more(s.abilities, one ? "duration of what it makes" : "duration of shields, fire, traps, creatures and forms");
   less(s.tough, "duration of effects on you");
   more(s.mend, "healing received");
   return all;
 }
+std::vector<std::string> giftLines(const ItemDef& d) {
+  std::vector<std::string> all = statLines(d.gift, true);
+  if (d.twice) all.insert(all.begin(), "Goes off twice");
+  return all;
+}
 std::string powerLine(const ItemDef& d, float wait) {
   if (d.power.when == When::Key) return "Active, " + plain(wait) + " s cooldown";
+  if (d.imbue) return d.power.exists() && d.power.cooldown > 1 ? "Imbue, " + plain(wait) + " s cooldown" : "Imbue";
   if (d.trick.kind == Trick::Moths || !d.power.exists()) return "Passive";
   return d.power.when == When::Fatal ? "Passive, once a round" : "Passive, " + plain(wait) + " s cooldown";
 }
@@ -80,6 +87,15 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   FrameScene none;
   Ui ui(none, screen, menuScale(screen));
   ui.origin = (screen - glm::vec2(1600, 900) * ui.k) / 2.f;
+  if (binding_ >= 0) {
+    const int own = w.placeOf(f, binding_), to = updateImbue(in, pointer, ui, w, f, dt);
+    if (to <= 0) return;
+    const int place = own >= 0 ? own : w.placeFor(f, binding_);
+    if (own < 0 && w.deal(f, binding_) == Deal::Fine) orders_.push_back(buying(binding_));
+    if (place >= 0) orders_.push_back(imbuing(place, to));
+    binding_ = -1, sound_ = "press";
+    return;
+  }
   std::vector<Choice> list;
   const std::vector<Box> boxes = layout(w.shop());
   for (size_t i = 0; i < boxes.size(); ++i) list.push_back({int(i), pixels(ui, boxes[i].grown(4)), true});
@@ -95,7 +111,9 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   } else if (did.pressed >= kPlaces) {
     orders_.push_back(selling(did.pressed - kPlaces)), sound_ = "back";
   } else if (did.pressed >= 0 && orders_.empty()) {
-    if (w.deal(f, did.pressed) == Deal::Fine) orders_.push_back(buying(did.pressed)), sound_ = "press";
+    const Deal deal = w.deal(f, did.pressed);
+    if (w.shop().items[size_t(did.pressed)].imbue && (deal == Deal::Fine || deal == Deal::Owned)) choose(w, f, did.pressed), sound_ = "press";
+    else if (deal == Deal::Fine) orders_.push_back(buying(did.pressed)), sound_ = "press";
     else denied_ = 0, refused_ = did.pressed, sound_ = "back";
   }
 }
@@ -119,7 +137,9 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
                              "Some are built from a cheaper one. Then you only pay the difference, and it takes the place of the old one.",
                              "Choose one of your own to sell it. What you bought just now brings back all of its gold."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
     ui.sign(Sign::Slash, {x + 8, y + 9}, 8, kGlow);
-    ui.paragraph({x + 26, y}, wide - 26, "Twelve items have a rule of their own.", {16, kDim});
+    ui.paragraph({x + 26, y}, wide - 26, "These have a rule of their own.", {16, kDim}), y += 40;
+    ui.text({x, y}, "IMBUE", {14, kGlow, kNarrow, .06f});
+    ui.paragraph({x, y + 24}, wide, "These change one ability of yours. You choose which when you buy one, and can change it here before each round.", {16, kDim});
     return;
   }
   const ShopDef& s = w.shop();
@@ -133,7 +153,13 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   ui.text({x + 146, y + 16 + float(lines.size()) * 26}, kGroups[d.group], {17, kGroupColors[d.group], kNarrow, .05f});
   y += 104;
   for (const std::string& line : statLines(d.stats)) y += ui.paragraph({x, y}, wide, line, {17, kBone, kNarrow, .02f}, 1.3f) + 3;
-  if (!w.suits(f, item)) y += 6 + ui.paragraph({x, y + 6}, wide, w.def(f.self).name + " needs no ammo.", {16, kBad, kNarrow, .02f}, 1.3f);
+  if (d.imbue) {
+    const int own = w.placeOf(f, item);
+    const std::string which = own >= 0 && f.imbued[own] ? w.def(f.self).abilities[f.imbued[own]].name : "One ability of your choice";
+    ui.text({x, y + 8}, which, {17, kGlow, kNarrow, .04f}), y += 32;
+    for (const std::string& line : giftLines(d)) y += ui.paragraph({x + 12, y}, wide - 12, line, {17, kBone, kNarrow, .02f}, 1.3f) + 3;
+  }
+  if (!w.suits(f, item)) y += 6 + ui.paragraph({x, y + 6}, wide, w.def(f.self).name + (d.imbue ? " has no ability that gains from it." : " needs no ammo."), {16, kBad, kNarrow, .02f}, 1.3f);
   if (!d.about.empty()) {
     y += 8;
     ui.line({x, y - 4}, wide, with(kBrass, .6f));
@@ -161,12 +187,24 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   }
   const Deal deal = w.deal(f, item);
   const int price = w.price(f, item);
-  const char* why = deal == Deal::Owned ? "You have it" : deal == Deal::Keys ? "Only three items with a key" : deal == Deal::Full ? "No room, sell something first" : deal == Deal::Poor ? "Not enough gold" : deal == Deal::Closed ? "The shop is closed" : "Buy";
+  const char* why = deal == Deal::Useless ? "Nothing to imbue" : deal == Deal::Owned ? d.imbue ? "Change the ability" : "You have it" : deal == Deal::Keys ? "Only three items with a key" : deal == Deal::Full ? "No room, sell something first" : deal == Deal::Poor ? "Not enough gold" : deal == Deal::Closed ? "The shop is closed" : "Buy";
   const bool refused = refused_ == item && denied_ < .6f;
-  ui.text({x + (refused ? 5 * std::sin(denied_ * 50) * (1 - denied_ / .6f) : 0.f), foot}, why, {19, deal == Deal::Fine ? kGood : deal == Deal::Owned ? kDim : kBad, kNarrow, .03f});
+  ui.text({x + (refused ? 5 * std::sin(denied_ * 50) * (1 - denied_ / .6f) : 0.f), foot}, why, {19, deal == Deal::Fine || (deal == Deal::Owned && d.imbue) ? kGood : deal == Deal::Owned ? kDim : kBad, kNarrow, .03f});
   if (deal != Deal::Owned && w.market() != Market::Open) {
     ui.text({x + wide, foot}, gold(price), {24, price <= f.gold ? kGlow : kBad, kNarrow, .02f, 2});
     if (const int full = s.price[d.tier - 1]; price < full) ui.text({x + wide, foot + 24}, "instead of " + gold(full), {15, kDim, kNarrow, .03f, 2});
+  }
+}
+
+void ShopPage::drawOwn(Ui& ui, const Content& content, const World& w, const Fighter& f) const {
+  int key = 0;
+  for (int i = 0; i < kItems; ++i) {
+    const Box b = slot(i);
+    const ItemDef* d = w.item(f, i);
+    if (!d) { ui.rect(b, {.05f, .052f, .062f, .8f}, 4), ui.frame(b, with(kBone, .14f), 1, 4); continue; }
+    drawItem(ui, content, f.items[i] - 1, b, 1, focus_.on == kPlaces + i);
+    if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x + 4, b.bottom() - 14}, kItemKeyNames[key++], 21);
+    if (d->imbue && f.imbued[i]) ui.key({b.pos.x + 4, b.bottom() - 14}, keyOf(w.def(f.self), f.imbued[i]), 21);
   }
 }
 
@@ -216,27 +254,25 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
     drawItem(ui, content, int(i), b, deal == Deal::Fine || has ? 1.f : .38f, on == int(i));
     if (kin) ui.frame(b.grown(4), with(kGlow, .55f + .25f * std::sin(time_ * 6)), 2, 6);
     if (has) ui.rect({{b.right() - 20, b.pos.y - 5}, {25, 25}}, kInk, 12), ui.rect({{b.right() - 18, b.pos.y - 3}, {21, 21}}, kGood, 10), ui.sign(Sign::Check, {b.right() - 7.5f, b.pos.y + 7.5f}, 8, kInk);
-    if (d.power.when == When::Key) ui.rect({{b.pos.x + 3, b.bottom() - 17}, {38, 14}}, with(kInk, .85f), 2), ui.text({b.pos.x + 22, b.bottom() - 10}, "ACTIVE", {11, kGlow, kNarrow, .06f, 1, 0});
-    if (d.trick.kind != Trick::None) ui.sign(Sign::Slash, {b.right() - 10, b.bottom() - 10}, 8, kInk), ui.sign(Sign::Slash, {b.right() - 10, b.bottom() - 10}, 6, kGlow);
+    if (d.power.when == When::Key || d.imbue) ui.rect({{b.pos.x + 3, b.bottom() - 17}, {38, 14}}, with(kInk, .85f), 2), ui.text({b.pos.x + 22, b.bottom() - 10}, d.imbue ? "IMBUE" : "ACTIVE", {11, kGlow, kNarrow, .06f, 1, 0});
+    if (d.trick.kind != Trick::None) ui.sign(Sign::Slash, b.pos + glm::vec2(10), 8, kInk), ui.sign(Sign::Slash, b.pos + glm::vec2(10), 6, kGlow);
     Letters l{14.5f, deal == Deal::Fine || has ? kBone : kFaint, kNarrow, .0f, 1};
-    l.size *= std::min(1.f, (b.size.x + 3) / Ui::width(d.name, l));
-    ui.text({b.mid().x, b.bottom() + 14}, d.name, l);
+    const float room = b.size.x + 5;                 // the name in one line, or in two if it is long
+    const size_t gap = Ui::width(d.name, l) > room ? d.name.find(' ') : std::string::npos;
+    const std::string first = d.name.substr(0, gap), second = gap == std::string::npos ? "" : d.name.substr(gap + 1);
+    l.size *= std::min(1.f, room / std::max(Ui::width(first, l), Ui::width(second, l)));
+    ui.text({b.mid().x, b.bottom() + 13}, first, l);
+    if (!second.empty()) ui.text({b.mid().x, b.bottom() + 29}, second, l);
   }
   // One's own
   ui.text({kLeft, 716}, "YOURS", {16, kDim, kNarrow, .16f});
-  int key = 0;
-  for (int i = 0; i < kItems; ++i) {
-    const Box b = slot(i);
-    const ItemDef* d = w.item(f, i);
-    if (!d) { ui.rect(b, {.05f, .052f, .062f, .8f}, 4), ui.frame(b, with(kBone, .14f), 1, 4); continue; }
-    drawItem(ui, content, f.items[i] - 1, b, 1, on == kPlaces + i);
-    if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x + 4, b.bottom() - 14}, kItemKeyNames[key++], 21);
-  }
+  drawOwn(ui, content, w, f);
   drawOthers(ui, content, roster, w, me, names);
   details(ui, content, w, f, looked, on >= kPlaces && on < kPlaces + kItems ? on - kPlaces : -1);
   if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press B", on == kReady, focus_.lit, time_);
   else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
   else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
   hints(ui, {1540, 852}, {{controllerPrompts() ? "Enter" : "LMB", "Buy or sell"}, {"Esc", free ? "Close" : "Menu"}});
+  drawImbue(ui, content, roster, w, f);
 }
 }

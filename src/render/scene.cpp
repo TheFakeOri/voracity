@@ -72,9 +72,9 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
   if (in.model < 0 || size_t(in.model) >= models.size() || in.dissolve >= 1 || in.tint.a <= 0 || !finite(transform)) return;
   const GpuModel& g = *models[size_t(in.model)];
   const ModelData& m = g.data;
-  const bool ghost = in.tint.a < .999f, animated = poseInstance(m, in, pose);
+  const bool ghost = in.tint.a < .999f || in.throughWalls, animated = poseInstance(m, in, pose);
   const std::vector<glm::mat4>& globals = animated ? pose.globals : m.restGlobals;
-  const bool shadows = in.castShadow && !ghost && fd.sunColor.w > 0 && !(in.still && stillFresh);
+  const bool shadows = in.castShadow && !ghost && !in.inHand && fd.sunColor.w > 0 && !(in.still && stillFresh);
   const uint64_t modelKey = uint64_t(in.model) & 0xFFF;
 
   int lastSkin = -1;
@@ -105,7 +105,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
       box = p.bounds;
     }
     box = transformed(box, world);
-    const bool inView = visible(box, camPlanes, 6), inSun = shadows && visible(box, sunPlanes, 4);
+    const bool inView = !in.shadowOnly && visible(box, camPlanes, 6), inSun = shadows && visible(box, sunPlanes, 4);
     if (!inView && !inSun) continue;
     if (it.skinned && !paletteStored) {
       paletteStored = true;
@@ -134,7 +134,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform,
     }
     const glm::vec3 span = box.hi - box.lo;
     const bool small = std::max(span.x, span.z) < 2.8f;   // hidden by the fog of war as a whole, so its edge never cuts through a prop
-    it.rec.misc = {paletteRow, mask, (it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u) | (small ? 4u : 0u), glm::floatBitsToUint(std::max(in.glow, 0.f))};
+    it.rec.misc = {paletteRow, mask, (it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u) | (small ? 4u : 0u) | (in.inHand ? 8u : 0u) | (in.throughWalls ? 16u : 0u), glm::floatBitsToUint(std::max(in.glow, 0.f))};
     it.rec.near = glm::uvec4(0);
     if (inView) nearOccluders(box, {world[3].x, world[3].z}, small, mask, it.rec.near);
     it.key = uint64_t(it.dynamic) << 63 | uint64_t(it.masked) << 62 | uint64_t(it.skinned) << 61 | uint64_t(it.twoSided) << 60 | uint64_t(it.flipped) << 59

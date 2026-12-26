@@ -169,6 +169,13 @@ vec4 water(vec3 V, uint lightMask, uvec2 near) {
 }
 void main() {
   InstanceRec r = inst[vInst];
+  if (THROUGH(r)) {
+    float edge = 1.0 - abs(dot(normalize(vNormal), normalize(F.eyeTime.xyz - vWorld)));
+    float scan = 0.72 + 0.28 * sin(vWorld.y * 46.0 - F.eyeTime.w * 7.0);
+    float a = (0.10 + 0.75 * edge * edge) * scan * r.tint.a;
+    oColor = vec4(r.rimScale.rgb * a, a * 0.55);
+    return;
+  }
   vec4 base = texture(uBase, uvFor(0, vUv)) * M.baseColor * vColor * r.tint;
   float alpha = (M.flags.x == 2u || r.tint.a < 0.999) ? saturate(base.a) : 1.0;
   if (alpha < 0.002) discard;
@@ -235,7 +242,7 @@ void main() {
       lit += diffuse / PI * sun * (0.55 + 0.45 * saturate(abs(dot(Ng, L)))) * mix(vec3(1), vec3(1.25, 1.0, 0.55), saturate(-dot(Ng, L)));
     } else if (ndl > 0.0 && luma(F.sunColor.rgb) > 0.0) {
       float g = saturate(dot(Ng, L));
-      lit += brdf(N, V, L, diffuse, f0, a2, ndv, energy) * F.sunColor.rgb * sunShadow(vWorld, Ng, g) * canopyLight(vWorld) * smoothstep(0.0, 0.1, g);
+      lit += brdf(N, V, L, diffuse, f0, a2, ndv, energy) * F.sunColor.rgb * sunShadow(IN_HAND(r) ? vWorld + L * 0.9 : vWorld, Ng, g) * canopyLight(vWorld) * smoothstep(0.0, 0.1, g);   // past the body it belongs to
     }
     for (uint mask = r.misc.y; mask != 0u; mask &= mask - 1u) {
       Light P = F.lights[findLSB(mask)];
@@ -245,7 +252,7 @@ void main() {
       float w = 1.0 - (d2 * d2) / (rr * rr);
       lit += brdf(N, V, d * inversesqrt(max(d2, 1e-6)), diffuse, f0, a2, ndv, energy) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld, r.near.zw);
     }
-    float ssao = M.flags.x == 2u && alpha < 0.98 ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
+    float ssao = M.flags.x == 2u && alpha < 0.98 || IN_HAND(r) ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
     float ao = min(occ, ssao);
     float so = saturate(pow(ndv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao);
     // Bounced light keeps bright surfaces from going grey in the creases (Jimenez et al.).
@@ -255,13 +262,13 @@ void main() {
     vec3 spec = textureLod(uEnv, mix(R, N, a * 0.4), rough * F.envInfo.x).rgb;
     float horizon = saturate(1.0 + dot(R, Ng)); horizon *= horizon;
     if (F.cover.w > 0.5 && KIND(r) != 1u) { float open = mix(coverAt(vWorld.xz).a, 1.0, smoothstep(0.05, 1.6, vWorld.y)); aoc *= open; so *= open; }
-    lit += (irradiance(N) * diffuse * aoc + spec * (f0 * ab.x + ab.y) * energy * so * horizon) * F.sky.rgb * (F.params.x * (KIND(r) == 1u ? 2.0 : 1.0));   // fighters get extra fill so they read against the ground
+    lit += (irradiance(N) * diffuse * aoc + spec * (f0 * ab.x + ab.y) * energy * so * horizon) * F.sky.rgb * (F.params.x * (IN_HAND(r) ? 0.85 : KIND(r) == 1u ? 2.0 : 1.0));   // fighters get extra fill so they read against the ground
     color = lit * mix(1.0, ssao, 0.35) + emissive;
   }
   float grazing = 1.0 - saturate(dot(Ng, V));
   float broad = 1.0 - smoothstep(0.12, 0.7, length(fwidth(vNormal)));
-  if (KIND(r) == 1u) color += vec3(0.50, 0.66, 1.0) * (pow(grazing, 2.5) * saturate(dot(Ng, normalize(vec3(0.35, 0.7, -0.75)))) * broad * 1.3);  // cool light from behind
-  if (dot(r.rimScale.rgb, vec3(1)) > 0.0) {
+  if (KIND(r) == 1u && !IN_HAND(r)) color += vec3(0.50, 0.66, 1.0) * (pow(grazing, 2.5) * saturate(dot(Ng, normalize(vec3(0.35, 0.7, -0.75)))) * broad * 1.3);  // cool light from behind
+  if (dot(r.rimScale.rgb, vec3(1)) > 0.0 && !IN_HAND(r)) {
     // Only broad surfaces catch the rim. On armour made of many small plates every edge would light up and the fighter would look speckled.
     float t = smoothstep(0.42, 1.0, grazing) * broad;
     color += r.rimScale.rgb * (t * t * (0.75 + 0.25 * N.y) * 1.15);

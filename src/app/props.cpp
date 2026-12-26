@@ -18,6 +18,7 @@ void Props::event(const Event& e, const World& world) {
   for (ThingView& v : things_) {
     if (v.thing.id != e.other || v.ending >= 0) continue;
     if (e.kind == EventKind::Struck) v.flash = 1;
+    if (e.kind == EventKind::Rolled) v.why = 5, v.ending = 0;    // it is a shot from now on
     if (e.kind != EventKind::Gone) continue;
     v.why = std::max(1, int(e.amount)), v.ending = 0;
     if (e.slot >= 0 && size_t(e.slot) < world.fighters().size()) v.taker = world.fighters()[size_t(e.slot)].pos;
@@ -103,12 +104,13 @@ void Props::update(float dt, const World& world, const Content& content, const s
       for (const glm::vec3& p : v.kit->edge) along.push_back(glm::vec3(m * glm::vec4(p, 1)));
       effects.edge(v.thing.owner, along, styleFor("", EffectKind::MeleeCone, content.defs[size_t(v.thing.def)].color), .25f, dt);
     }
+    if (v.look->flare != glm::vec3(0) && v.ending < 0) effects.flare(ground(v.pos, .16f), v.look->flare, saturate(v.age / .3f) * saturate((v.def->life - v.age) / 1.5f), dt);
     if (v.def->smoke > 0 && v.age > v.def->arm) {
       const float left = v.ending >= 0 ? 0.f : v.def->life - v.age;
       for (v.debt += dt * 34 * saturate((left - .9f) * 2); v.debt >= 1; v.debt -= 1) effects.smoke(v.pos, v.def->smoke * saturate(v.age / .8f));
     }
   }
-  std::erase_if(things_, [](const ThingView& v) { return v.ending >= 0 && v.ending >= length(v) + (v.why == 3 ? 0.f : kDissolve); });
+  std::erase_if(things_, [](const ThingView& v) { return v.ending >= 0 && v.ending >= length(v) + (v.why == 3 || v.why == 5 ? 0.f : kDissolve); });
   for (Prop& p : props_) {
     const std::vector<PropStep>& steps = p.def().steps;
     p.time += dt;
@@ -145,6 +147,25 @@ Instance Props::rolling(const ThingLook& k, glm::vec2 pos, float yaw, float time
   i.transform = glm::rotate(i.transform, .09f, glm::vec3(1, 0, 0));
   return i;
 }
+Instance Props::tumbling(const ThingLook& k, const Renderer& r, glm::vec2 pos, glm::vec2 dir, float way) {
+  const float middle = r.info(k.model).boundsMax.y * .5f, size = middle * k.scale * k.tall;
+  Instance i;
+  i.model = k.model;
+  i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(pos, size)), way / std::max(.1f, size), glm::vec3(dir.y, 0, -dir.x));
+  i.transform = glm::translate(glm::scale(glm::rotate(i.transform, angleOf(dir) + k.yaw, glm::vec3(0, 1, 0)), glm::vec3(1, k.tall, 1) * k.scale), glm::vec3(0, -middle, 0));
+  if (k.idle) i.clipA = k.idle.clip;
+  return i;
+}
+void Props::wreck(const World& world, const Content& content, int def, int kind, int owner, glm::vec2 pos, float yaw) {
+  const Kit* kit = content.kits[size_t(def)].get();
+  if (!kit || size_t(kind) >= kit->things.size() || kit->things[size_t(kind)].model < 0 || !kit->things[size_t(kind)].destroyed) return;
+  Thing t;
+  t.id = -1, t.owner = owner, t.team = world.fighters()[size_t(owner)].team, t.def = int16_t(def), t.kind = int16_t(kind), t.pos = pos, t.angle = yaw;
+  ThingView v{t, &kit->things[size_t(kind)], &world.kind(t), kit};
+  v.pos = pos, v.age = v.def->arm + kAppear, v.why = 2, v.ending = 0;
+  v.now = pose(v), v.blend = 1;
+  things_.push_back(v);
+}
 float Props::height(int thing) const {
   for (const ThingView& v : things_) if (v.thing.id == thing && v.ending < 0) return v.top;
   return 0;
@@ -161,6 +182,7 @@ bool Props::shown(const World& world, const ThingView& v, int viewer) {
   const Fighter& eye = world.fighters()[size_t(viewer)];
   if (world.def(eye.def).blind && v.thing.team != eye.team) return !v.def->walls.empty();     // feels its way along walls and nothing else
   if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.litUp(eye.team, v.pos) || world.opens(eye, v.thing)) return true;
+  if (v.look->flare != glm::vec3(0)) return true;
   if (v.def->walls.empty()) return false;
   // A wall hides its own middle, so look at the side of it that is turned here.
   const glm::vec2 along = dirOf(v.thing.angle + kPi / 2), face = dirOf(v.thing.angle) * (glm::dot(dirOf(v.thing.angle), eye.pos - v.pos) < 0 ? -.35f : .35f);
@@ -180,7 +202,12 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     if (v.ending < 0) {
       // Whose it is, and how far it reaches.
       const bool works = v.age >= d.arm, trap = d.trigger > 0 && !d.own && !d.anyone;
-      const float reach = d.area > 0 ? d.area : trap ? d.trigger + .3f : 0.f;
+      const float reach = d.area > 0 ? d.area : trap ? d.trigger + .3f : d.own && d.trigger > 0 && k.flare != glm::vec3(0) ? d.trigger : 0.f;
+      if (d.piercing && works && v.thing.team == eye.team) {      // listens: a wave runs outwards, again and again
+        const float t = std::fmod((v.age - d.arm) / 1.6f, 1.f);
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.sight, .05f}, glm::vec4(team, .45f * there), 1});
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.sight * t, .10f + .10f * t}, glm::vec4(glm::mix(team, glm::vec3(.55f, .95f, .42f), .5f), .75f * there * (1 - t)), 1});
+      }
       if (reach > 0) {
         scene.decals.push_back({DecalShape::Ring, v.pos, 0, {reach, .05f}, glm::vec4(team, (works ? .8f : .4f) * there), 1});
         scene.decals.push_back({DecalShape::Disc, v.pos, 0, {reach, 0}, glm::vec4(team, .16f * there), saturate(v.age / std::max(.01f, d.arm))});

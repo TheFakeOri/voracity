@@ -128,11 +128,11 @@ void Hud::update(float dt, const World& world, int player) {
   }
 }
 
-void Hud::refuse(int slot, const char* why) { if (slot >= 0 && slot < SlotCount) refused_[slot] = 1, why_[slot] = why; }
+void Hud::refuse(int slot, std::string why) { if (slot >= 0 && slot < SlotCount) refused_[slot] = 1, why_[slot] = std::move(why); }
 void Hud::broken(int slot) { refuse(slot, "Interrupted"); }
 
 glm::vec2 Hud::barRoom(glm::vec2 screen, const Fighter& f) { return glm::vec2(122, f.lasting.empty() ? 38 : 70) * uiScale(screen); }
-void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World& world, const Content& content, const Fighter& f, const HealthView& view, const std::string& name, bool alarm) const {
+void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World& world, const Content& content, const Fighter& f, const HealthView& view, const std::string& name, bool alarm, float due) const {
   const CharacterDef& def = world.def(f.def);
   Ui ui(s, screen, uiScale(screen));
   const bool creature = f.brain == Brain::Creature;
@@ -145,6 +145,11 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
   if (ratio > 0) {
     ui.shade({p, {w * ratio, h}}, glm::mix(color, kBone, .18f), color * glm::vec4(.78f, .78f, .78f, 1), {0, 1}, 1);
     if (lost > .004f) ui.rect({p + glm::vec2(w * (ratio - lost), 0), {w * lost, h}}, {.10f, .06f, .07f, .62f});   // delayed damage that will still take this much
+    if (due > 0) {                               // what their open cuts would cost them, and a frame once that is all they have left
+      const float open = std::min(ratio, (due - f.shield) / most);
+      if (open > .004f) ui.rect({p + glm::vec2(w * (ratio - open), 0), {w * open, h}}, with(kBone, .62f));
+      if (open >= ratio) ui.frame(Box{p, {w, h}}.grown(3), with(kGlow, .65f + .35f * std::sin(time_ * 11)), 2, 2);
+    }
   }
   if (f.shield > 0) ui.rect({p - glm::vec2(0, 2), {w * saturate(f.shield / most), 4}}, kShield, 1);
   for (float tick = 25; !creature && tick < most - 1; tick += 25) ui.rect({p + glm::vec2(w * tick / most, h * .5f), {1, h * .5f}}, {0, 0, 0, .55f});
@@ -249,6 +254,7 @@ void Hud::state(Ui& ui, glm::vec2 centre, const Content& content, const World& w
   if (f.hasted <= 0 && f.ground > 0) list.push_back({"Faster", kGood, content.lasting[Haste]});
   if (f.boosted <= 0 && f.power > 0) list.push_back({"Stronger", kGood, content.lasting[Boost]});
   if (f.quick > 0) list.push_back({"Quicker cooldowns", kGood});
+  if (f.bore > 0) list.push_back({timed("Core Rounds", f.bore), kGood, content.looks[size_t(f.def)].icon[Skill3]});
   if (f.hearing > 0) list.push_back({timed("Listening", f.hearing), kGood, content.listening});
   if (f.cover) list.push_back({"Hidden", kGood});
   if (f.slowed <= 0 && f.mud > 0) list.push_back({"Slowed", kBad, content.lasting[Slow]});
@@ -275,7 +281,8 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   for (const auto& o : kOrder) if (shows(def, o.first)) total += (o.first == Ult ? kUlt + 6 : kBox) + kGap;
   const float base = ui.room.y - 44, cx = ui.room.x / 2;                       // the lower edge of the boxes
   bool named = def.finds.exists();          // abilities that change need their name above them
-  for (int s = 0; s < kInputSlots; ++s) named |= s != Attack && def.choices(s) > 1;
+  const auto several = [&](int s) { for (int i = 1; i < def.choices(s); ++i) if (def.ability(s, i).from != AbilityDef::From::Answer) return true; return false; };
+  for (int s = 0; s < kInputSlots; ++s) named |= s != Attack && several(s);
   ui.shade({{0, ui.room.y - 190}, {ui.room.x, 190}}, {0, 0, 0, 0}, {0, 0, 0, .50f}, {0, 1});
   // Own health, large enough to read without looking for the bar over the head.
   const Box hb{{cx - 220, base - kBox - (named ? 60 : 40)}, {440, 17}};
@@ -313,12 +320,13 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   }
   if (def.deck.exists()) cards(ui, world, f, look, mode, spots);
   else if (mode.held >= 0) choices(ui, {cx, over - 32}, world, f, look, mode.held, 1);
-  else if (turned_ > 0 && def.choices(Attack) > 1) choices(ui, {cx, over - 32}, world, f, look, Attack, saturate(turned_ * 4));
+  else if (turned_ > 0 && def.choices(Attack) > 1 && !def.eyes.exists()) choices(ui, {cx, over - 32}, world, f, look, Attack, saturate(turned_ * 4));
   items(ui, content, world, f, {std::min(cx - total / 2, hb.pos.x) - 24, base});
   float x = cx - total / 2;
   const float clear = hb.pos.y - 12;
-  for (const auto& [slot, key] : kOrder) {
+  for (const auto& [slot, usual] : kOrder) {
     if (!shows(def, slot)) continue;
+    const char* key = def.eyes.exists() && slot != kGrowing ? keyOf(def, slot) : usual;
     if (slot == kGrowing && commands(def)) {
       // The piece that is ready first, and how long it still has to wait.
       const Box b{{x, base - kBox}, glm::vec2(kBox)};
@@ -384,10 +392,14 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
     if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick)}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
+    if (f.def == f.self && f.owner < 0) {            // the items that are bound to it, small in the corner
+      float at = b.right() - 13;
+      for (int n = 0; n < kItems; ++n) if (const ItemDef* d = world.item(f, n); d && d->imbue && int(f.imbued[n]) == i) drawItem(ui, content, f.items[n] - 1, {{at, b.pos.y - 5}, {19, 19}}, f.act == Act::Dead ? .3f : 1.f), at -= 23;
+    }
     if (next) ui.soft(b, with(kBrass, .28f), 10, 3), ui.frame(b.grown(3), with(kGlow, .55f + .45f * std::sin(time_ * 16)), 2, 4);        // its turn comes in a moment
     if (vain > 0) {
       ui.rect(b, with(kBad, .38f * shake), 3), ui.frame(b, with(kBad, saturate(vain * 2)), 2, 3);
-      if (why_[i]) ui.text({b.mid().x, b.pos.y - (named ? 29.f : 11.f)}, why_[i], {17, with(kBad, saturate(vain * 3)), kNarrow, .04f, 1});
+      if (!why_[i].empty()) ui.text({b.mid().x, b.pos.y - (named ? 29.f : 11.f)}, why_[i], {17, with(kBad, saturate(vain * 3)), kNarrow, .04f, 1});
     }
     if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
     if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f)) {
@@ -434,7 +446,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     else if (have > 0 && i != Attack && !def.deck.exists()) ui.text({b.right() - 5, b.bottom() - 12}, "x" + std::to_string(have), {20, cooling ? kDim : kBone, kNarrow, 0, 2});
     if (locked && !cooling) ui.text(b.mid(), "RAGE", {19, {.95f, .60f, .40f, 1}, kNarrow, .10f, 1});
     ui.key({b.mid().x - Ui::keyWidth(key, 22) / 2, base + 19}, key, 22, cooling && slot != Attack ? .55f : 1.f);
-    if (slot < kInputSlots && def.choices(slot) > 1 && !empty && (slot != Attack || (def.finds.exists() && !other))) {        // which one it is, for cards at a glance and for choices as a reminder
+    if (slot < kInputSlots && several(slot) && !empty && (slot != Attack || (def.finds.exists() && !other))) {        // which one it is, for cards at a glance and for choices as a reminder
       Letters l{15, lacking ? kDim : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : kBone, kNarrow, .02f, 1};
       l.size *= std::min(1.f, (size + kGap - 14) / std::max(1.f, Ui::width(a.name, l)));
       ui.text({b.mid().x, b.pos.y - 11}, a.name, l);
@@ -443,6 +455,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   }
   if (def.deck.exists()) ammo(ui, world, f, {hb.right() + 24, hb.bottom()}, 84);       // the hand lies where it would be otherwise
   else ammo(ui, world, f, {x + 14, base}, 122);
+  if (def.eyes.exists() && def.choices(Attack) > 1) guns(ui, world, f, look, {ui.room.x - 24, base});
   if (const HopDef& h = def.abilities[Dash].hop; f.castSlot == Dash && f.hops > 0) {
     char line[48];
     std::snprintf(line, sizeof line, "HOP %d   +%d%% SPEED", f.hops, int(std::lround(h.gain * float(f.hops) * 100)));
@@ -450,6 +463,25 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   }
 }
 
+// All weapons of somebody who takes them in hand with the numbers, and what is left in each.
+void Hud::guns(Ui& ui, const World& world, const Fighter& f, const CharacterLook& look, glm::vec2 corner) const {
+  const CharacterDef& def = world.def(f.def);
+  const int n = def.choices(Attack), now = f.pick[Attack];
+  constexpr float kRow = 46, kWide = 178;
+  for (int i = 0; i < n; ++i) {
+    const bool on = i == now;
+    const float out = on ? 16.f : 0.f, tone = f.act == Act::Dead ? .3f : on ? 1.f : .6f;
+    const Box b{{corner.x - kWide - out, corner.y - kRow * float(n - i) + 4}, {kWide + out, kRow - 5}};
+    ui.shade(b, with(kInk, on ? .30f : .10f), with(kInk, on ? .88f : .66f), {1, 0}, 3);
+    if (on) ui.rect({{b.right() - 2, b.pos.y}, {2, b.size.y}}, kGlow);
+    const Box art{{b.right() - 48, b.pos.y + 2}, glm::vec2(b.size.y - 4)};
+    ui.picture(look.iconOf(Attack, i), art, {tone, tone, tone, 1}, 3);
+    const int most = world.ammo(f, i), left = on ? f.shells : f.magazine[i & 7];
+    ui.text({art.pos.x - 10, b.mid().y}, on && f.reload > 0 ? "..." : std::to_string(left), {on ? 25.f : 20.f, left * 4 <= most ? kBad : with(kBone, tone), kNarrow, 0, 2});
+    if (!controllerPrompts()) ui.key({b.pos.x + out + 8 - (on ? 6.f : 0.f), b.mid().y}, std::to_string(i + 1), 20, on ? 1.f : .6f);
+  }
+  if (controllerPrompts()) ui.knob({corner.x - kWide - 12, corner.y - kRow * float(n) * .5f}, Knob::Sideways, 26);
+}
 void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner, float wide) const {
   const CharacterDef& def = world.def(f.def);
   const int pick = f.pick[Attack], most = f.swapped ? def.abilities[Ult].effects.front().shots : world.ammo(f, pick), left = std::min(most, f.swapped ? f.shots : f.shells);
@@ -481,7 +513,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     const ItemDef* d = world.item(f, i);
     if (!d) { ui.rect(b, with(kInk, .45f), 4), ui.frame(b, with(kBone, .08f), 1, 4); continue; }
     const float left = f.itemWait[i], tally = f.itemTally[i];
-    const bool cooling = left > 0 && d->trick.kind != Trick::Moths, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Thread);
+    const bool cooling = left > 0 && d->trick.kind != Trick::Moths && d->trick.kind != Trick::Arsenal, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Arsenal || d->trick.kind == Trick::Thread);
     const bool rooted = d->trick.kind == Trick::Root && tally >= d->trick.time;
     drawItem(ui, content, f.items[i] - 1, b, f.act == Act::Dead ? .3f : cooling ? .45f : 1.f, on || rooted);
     if (cooling) {
@@ -497,8 +529,10 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
       case Trick::Kettle: if (!cooling) count = std::to_string(int(tally)); break;
       case Trick::Moths: count = std::to_string(int(tally)); break;
       case Trick::Coat: count = tally > 0 ? "Silk" : "Lead"; break;
-      case Trick::Lantern: case Trick::Thread: if (on) count = whole(f.itemTime[i]) + " s"; break;
+      case Trick::Lantern: case Trick::Thread: case Trick::Arsenal: if (on) count = whole(f.itemTime[i]) + " s"; break;
       case Trick::Ruin: count = "+" + std::to_string(int(std::lround(100 * d->trick.stats.damage[0] * saturate(1 - share(world, f))))) + "%"; break;
+      case Trick::Streak: if (tally > 0) count = "+" + std::to_string(int(std::lround(100 * d->trick.stats.damage[0] * std::min(tally, d->trick.most)))) + "%"; break;
+      case Trick::Scars: count = std::to_string(int(std::lround(100 * std::min(d->trick.most, saturate(1 - share(world, f)))))) + "%"; break;
       default: break;
     }
     if (!count.empty()) {
@@ -507,6 +541,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
       ui.rect({{b.right() - w, b.pos.y}, {w, 17}}, with(kInk, .82f), 3), ui.text({b.right() - 3.5f, b.pos.y + 8.5f}, count, l);
     }
     if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x - 4, b.bottom() - 7}, kItemKeyNames[key++], 19, cooling ? .55f : 1.f);
+    if (d->imbue && f.imbued[i]) ui.key({b.pos.x - 4, b.bottom() - 7}, keyOf(world.def(f.self), f.imbued[i]), 19, cooling ? .55f : 1.f);
   }
 }
 
@@ -539,7 +574,7 @@ void Hud::hovered(Ui& ui, const Content& content, const Roster& roster, const Wo
   const std::vector<LastingDef> kinds = lastingOf(content.defs, content.shop);
   AbilityInfo info = it->slot == kSpecial ? describeSpecial(content.defs, kinds, f.def, &world, &f) : describe(content.defs, kinds, f.def, it->slot, it->pick, &world, &f);
   if (it->slot == kSpecial) info.about = roster.of(f.self).special;
-  else if (const AbilityDef& a = world.def(f.def).ability(it->slot, it->pick); !a.needs.empty()) info.notes.insert(info.notes.begin(), "Asks for a sacrifice: " + price(world, a.needs));
+  else if (const AbilityDef& a = world.def(f.def).ability(it->slot, it->pick); !a.needs.empty() && a.needed.front() > OfThing) info.notes.insert(info.notes.begin(), "Asks for a sacrifice: " + price(world, a.needs));
   ui.alpha = in;
   drawAbility(ui, info, it->key, {it->box.mid().x, it->over});
   ui.alpha = 1;
@@ -975,7 +1010,7 @@ void Hud::monitor(Ui& ui, const HudMode& mode, float top) const {
   };
   std::vector<std::pair<std::string, std::string>> keys;
   if (mode.cameras > 1) keys.push_back({"Wheel", "Next"});
-  keys.push_back({"T", mode.through ? "Back" : "Full screen"});
+  keys.push_back({controllerPrompts() ? "G" : "T", mode.through ? "Back" : "Full screen"});
   if (mode.through) {
     const Box all{{34, 118}, {ui.room.x - 68, ui.room.y - 118 - 210}};
     constexpr float kArm = 46;
@@ -1006,7 +1041,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   if (world.phase() == Phase::Countdown && world.phaseTime() < 0 && world.round() == 1) { opening(ui, content, roster, world, player, mode); return; }
   if (mode.victor >= 0) { ending(ui, content, roster, world, player, mode); return; }
   if (!mode.through) numbers(ui, camera, screen, mode);
-  if (mode.cameras > 0) monitor(ui, mode, people(world).size() > 2 ? 122.f : 64.f);
+  if (mode.cameras > 0) monitor(ui, mode, people(world).size() > 2 ? 122.f : 98.f);
   const RosterEntry& listed = roster.of(me.self);
   const std::vector<Box> rows = mode.moves ? MoveList::layout(listed, {26, 118}, 390) : std::vector<Box>();
   const bool more = people(world).size() > 2;
@@ -1016,6 +1051,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     finds(ui, camera, screen, world, me, content.kits[size_t(me.def)].get(), rows.empty() ? Box{} : Box{rows.front().pos, {rows.front().size.x, rows.back().bottom() + 44 - rows.front().pos.y}});
     abilities(ui, content, world, me, mode, spots);
   }
+  const CharacterDef& own = world.def(me.def);
   const float cx = ui.room.x / 2;
   if (mode.versus && more) crowd(ui, content, roster, world, player, mode);
   else if (mode.versus) score(ui, content, roster, world, player, mode);
@@ -1028,8 +1064,10 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   const auto below = [&](const std::vector<std::pair<std::string, std::string>>& list, float up = 0) {          // in the corner that no hand of cards needs
     hints(ui, {world.def(me.def).deck.exists() ? 26 + hintsWidth(list) : ui.room.x - 26, ui.room.y - 28 - up}, list);
   };
-  if (!mode.online && world.roundsToWin() == 0) below({{"PgUp", "Fighter"}, {"PgDn", "Opponent"}, {"Tab", mode.versus ? "Dummy" : "Bot"}}, 34), below({{"B", "Items"}, {"H", mode.moves ? "Hide abilities" : "Abilities"}});
-  else if (!mode.moves && world.round() <= 1) below({{"H", "Abilities"}});
+  const float aside = own.eyes.exists() ? 226.f : 0.f;         // its weapons are in that corner
+  if (own.eyes.exists() && world.round() <= 1 && !mode.moves) below({{"Sights", "Sights"}, {controllerPrompts() ? "G" : "R", "Reload"}}, aside + (!mode.online && world.roundsToWin() == 0 ? 68.f : 34.f));
+  if (!mode.online && world.roundsToWin() == 0) below({{"PgUp", "Fighter"}, {"PgDn", "Opponent"}, {"Tab", mode.versus ? "Dummy" : "Bot"}}, 34 + aside), below({{"B", "Items"}, {"H", mode.moves ? "Hide abilities" : "Abilities"}}, aside);
+  else if (!mode.moves && world.round() <= 1) below({{"H", "Abilities"}}, own.eyes.exists() ? 226.f : 0.f);
   if (mode.moves) {
     ui.layer();
     MoveList::draw(ui, listed, rows, -1, 0, true);

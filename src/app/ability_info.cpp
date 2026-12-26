@@ -73,8 +73,21 @@ struct Teller {
     if (e.haste > 0) lasting(Haste, 1, e.hasteTime, e.haste, 1, true, e.type);
     if (e.boost > 0) lasting(Boost, 1, e.boostTime, e.boost, 1, true, e.type);
     if (e.hear > 0) note("You hear everybody through walls for " + seconds(e.hear * (1 + has.abilities)));
+    if (e.head > 1) note(percent(e.head - 1) + " more damage in the head");
+    if (e.loads > 0) note(e.loads > 1 ? "Loads all your guns" : "Loads the gun in your hands");
+    if (e.bore > 0) note("For " + seconds(e.bore * (1 + has.abilities)) + " your bullets go through walls, and keep " + percent(e.boreLeft) + " of their damage behind them");
     if (e.cleanse) note("Takes everything bad off you");
     if (e.guard >= 1) note("Sends shots back from every side for " + seconds(e.guard));
+    if (e.answer > 0) {
+      note("For " + seconds(e.answer) + " the first blow or shot does nothing to you, and you strike back at once");
+      const CharacterDef& d = defs[size_t(def)];
+      const std::string was = before;
+      for (const std::vector<AbilityDef>& more : d.more) for (const AbilityDef& a : more) if (a.from == AbilityDef::From::Answer) before = was + "Striking back: ", effects(a.effects, 1, false);
+      before = was;
+    }
+    if (e.blade == 1) note("Puts the sword away. While it is, you run " + percent(defs[size_t(def)].sheath.speed) + " faster and your next attack is a long, strong one");
+    if (e.carry) note("Whoever you hit is carried along. Against a wall or a boulder: " + amountText(e.slam * factor(e.type)) + " more damage and a stun of " + seconds(e.slamStun * (1 + has.effects)));
+    if (e.bats) note("Knocks your boulders away, towards the pointer");
     if (e.purge > 0) note("Wipes away " + percent(std::min(1.f, e.purge)) + " of the damage that has yet to arrive");
     if (e.cards > 0) note("Draws " + std::to_string(e.cards) + (e.cards > 1 ? " cards" : " card"));
     if (e.tempo > 0) note("Your pieces are ready " + seconds(e.tempo) + " sooner");
@@ -91,6 +104,7 @@ struct Teller {
   void effects(const std::vector<Effect>& list, float strength, bool weapon) {
     for (size_t i = 0; i < list.size(); ++i) {
       const Effect& e = list[i];
+      if (e.kind == EffectKind::Reap) { reap(e); continue; }
       size_t same = 1;
       while (i + same < list.size() && alike(e, list[i + same])) ++same;
       const int times = int(same) * (e.kind == EffectKind::Projectile ? e.count : 1);
@@ -117,7 +131,7 @@ struct Teller {
       rest(e, true);
       switch (e.kind) {
         case EffectKind::Place: thing(e.index, false); break;
-        case EffectKind::Projectile: if (e.wielded) thing(e.index, false); break;
+        case EffectKind::Projectile: if (e.wielded) thing(e.index, false); else if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends"); break;
         case EffectKind::Lob: if (!e.what.empty()) thing(e.index, false); break;
         case EffectKind::Trigger: thing(e.index, true); break;
         case EffectKind::Summon: summoned(e.index); break;
@@ -127,6 +141,18 @@ struct Teller {
       }
       i += same - 1;
     }
+  }
+  // So much for every stack that is out there.
+  void reap(const Effect& e) {
+    if (e.index < 0 || size_t(e.index) >= kinds.size()) return;
+    const LastingDef& k = kinds[size_t(e.index)];
+    damage(e.type, e.damage, 1, "for each " + k.name + " on every enemy, wherever they are, up to " + std::to_string(k.most) + " each");
+    if (e.heal > 0) out.lines.push_back({AbilityInfo::Gives::Health, e.type, e.heal * (1 + has.mend), e.heal, false, before + "for you, for each of them"});
+    if (e.stun > 0) note("All " + std::to_string(k.most) + " on somebody: also stuns for " + seconds(e.stun * (1 + has.effects)));
+    if (e.blade == 1) note("Puts the sword away. While it is, you run " + percent(defs[size_t(def)].sheath.speed) + " faster and your next attack is a long, strong one");
+    int now = 0;
+    if (f) for (const Fighter& t : w->fighters()) if (t.team != f->team) for (const Status& s : t.lasting) if (s.kind == e.index && s.by == f->id) now += s.stacks;
+    if (now > 0) note("Right now: " + std::to_string(now) + (now > 1 ? " cuts, " : " cut, ") + amountText(e.damage * factor(e.type) * float(now)) + " damage");
   }
   // What it puts into the world. now: it is there already and goes off.
   void thing(int kind, bool now) {
@@ -142,6 +168,7 @@ struct Teller {
     const bool itself = k.trigger > 0 || k.fuse > 0 || k.orders.exists();
     if (!now && !itself && !k.effects.empty()) before += "When it is set off: ";
     effects(k.effects, 1, false);
+    if (!now && !k.roll.empty()) before = was + "Knocked away by Cleave or Iron Charge: ", effects(k.roll, 1, false);
     before = was;
     if (k.glare.exists()) {
       if (now) note("Stays on until you use it again. Each camera shows what is in front of it, and every enemy there gets " + plain(k.glare.rate) + (k.glare.rate == 1 ? " stack" : " stacks") + " of light a second");
@@ -153,6 +180,8 @@ struct Teller {
     if (k.slow > 0) note("Slows whoever is on it by " + percent(k.slow));
     if (k.haste > 0) note("You run " + percent(k.haste) + " faster on it");
     if (k.boost > 0) note("You deal " + percent(k.boost) + " more damage on it");
+    if (k.sight > 0 && k.piercing) note("You see everybody within " + metres(k.sight) + " of it, walls or not");
+    if (k.own && k.trigger > 0 && k.arm > 1) note("Has to burn for " + seconds(k.arm) + " before you can use it");
     if (k.health <= 0 && (k.fuse > 0 || (k.trigger <= 0 && k.damage <= 0 && k.effects.empty() && k.area <= 0 && k.smoke <= 0))) return;      // over at once, or only there to be looked at
     const float stays = k.life * (1 + has.abilities);
     if (k.health > 0) note(k.life < 600 ? "Stays for " + seconds(stays) + " and breaks after " + amountText(k.health) + " damage" : "Stays until it has taken " + amountText(k.health) + " damage");
@@ -186,9 +215,30 @@ struct Teller {
       const ItemDef* d = w->item(*f, i);
       if (!d) continue;
       if (d->trick.kind == Trick::Count && f->itemTally[i] == d->trick.most - 1) all *= 1 + d->trick.amount, note(d->name + ": your next attack hits harder");
+      if (d->trick.kind == Trick::Arsenal && f->itemTime[i] > 0) note(d->name + ": " + amountText(d->trick.amount * factor(DamageType::Magical)) + " magical damage more with every shot");
       if (d->trick.kind == Trick::Late) note(d->name + " repeats it after " + seconds(d->trick.time) + " with " + percent(d->trick.amount) + " of the damage");
     }
     return all;
+  }
+  // Items that are bound to this ability, see ItemDef::imbue.
+  void sealed(int slot) {
+    const Stats more = w->gift(*f, slot);
+    for (int t = 0; t < kDamageTypes; ++t) has.damage[t] += more.damage[t], has.leech[t] += more.leech[t];
+    has.effects += more.effects, has.abilities += more.abilities;
+    for (int i = 0; i < kItems; ++i) {
+      const ItemDef* d = w->item(*f, i);
+      if (!d || !d->imbue || int(f->imbued[i]) != slot || f->owner >= 0) continue;
+      if (d->twice) note(d->name + ": goes off a second time right afterwards");
+      if (const float back = std::max(d->gift.leech[0], d->gift.leech[1]); back > 0) note(d->name + ": " + percent(back) + " of its damage comes back as health");
+      if (d->trick.kind == Trick::Arsenal) note(d->name + ": " + percent(d->trick.stats.rate) + " faster attacks and " + amountText(d->trick.amount * factor(DamageType::Magical)) + " more magical damage with every shot, for " + seconds(d->trick.time));
+      else if (d->power.exists()) {
+        const std::string was = before;
+        before = d->name + ": ";
+        for (const Effect& e : d->power.effects) rest(e, true);
+        if (d->power.strikes) damage(d->power.strike.type, d->power.strike.damage, 1, "with its hit"), rest(d->power.strike, false);
+        before = was;
+      } else if (!d->twice) note(d->name + " makes it stronger");
+    }
   }
   AbilityInfo done() {
     for (AbilityInfo::Line& l : out.lines) if (!l.how.empty()) l.how[0] = char(std::toupper(static_cast<unsigned char>(l.how[0])));
@@ -199,11 +249,13 @@ struct Teller {
     const AbilityDef& a = d.ability(slot, pick);
     const bool weapon = slot == Attack || slot == AltAttack, here = f && f->def == def, raging = here && f->enraged;
     out.name = a.name, out.about = a.about;
+    if (here) sealed(slot);
     const float strength = attack(slot, pick);
     if (here && slot == Attack && strength > 1 && pick < kCarried && a.found > 0 && f->bag[slot][pick] > Common) {
       constexpr const char* kNames[] = {"", "Common", "Rare", "Epic", "Mythic"};
       note(std::string(kNames[std::min(int(f->bag[slot][pick]), kRarities)]) + ": " + percent(w->strength(*f, slot, pick) - 1) + " more damage than a common one");
     }
+    for (const int n : a.needed) if (n <= OfThing) note("Uses up a " + d.things[size_t(OfThing - n)].name + " within " + metres(kAtHand) + " of you");
     const std::vector<Effect>& list = a.list(raging, false, a.charge.exists());
     effects(list, strength, weapon);
     if (a.charge.exists()) {
@@ -213,6 +265,7 @@ struct Teller {
       const float most = sooner.out.lines.empty() ? 0.f : sooner.out.lines.front().amount;
       if (most > 0) note("Let go sooner: " + amountText(most * a.charge.weak) + " to " + amountText(most) + " damage");
     }
+    if (a.sights.exists()) note((a.sights.scope ? "Through the scope: " : "Down the sights: ") + plain(a.sights.zoom) + " times closer, " + percent(1 - a.sights.steady) + " steadier, and you walk " + percent(1 - a.sights.move) + " slower");
     if (!a.last.empty()) before = "The last one: ", effects(a.last, strength, weapon), before.clear();
     if (a.free() && a.from == AbilityDef::From::OffCard && d.grow.stronger > 0) note(percent(d.grow.stronger) + " harder for every card above the first");
     if (!a.free() && slot < kInputSlots)         // what the same key does right afterwards, or from somewhere else

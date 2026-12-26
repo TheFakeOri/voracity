@@ -46,6 +46,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
       for (Effect& e : list) {
         for (Apply& a : e.apply) if ((a.index = lasts(a.what)) < 0) miss(a.what, "lasting effect");
         if (e.what.empty()) { e.index = -1; continue; }
+        if (e.kind == EffectKind::Reap) { if ((e.index = lasts(e.what)) < 0) miss(e.what, "lasting effect"); continue; }
         if (e.kind == EffectKind::Aid) {
           e.index = -1;
           for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < std::min(kCarried, c.choices(s)); ++i)
@@ -62,7 +63,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
       to.clear();
       for (const std::string& n : from) {
         const auto kind = std::find(kinds.begin(), kinds.end(), n);
-        to.push_back(n == "any" ? int(AnyCreature) : n == "trap" ? int(OneTrap) : n == "card" ? int(OneCard) : kind != kinds.end() ? int(OfKind) - int(kind - kinds.begin()) : character(n));
+        to.push_back(n == "any" ? int(AnyCreature) : n == "trap" ? int(OneTrap) : n == "card" ? int(OneCard) : kind != kinds.end() ? int(OfKind) - int(kind - kinds.begin()) : thing(n) >= 0 ? int(OfThing) - thing(n) : character(n));
         if (n != "any" && to.back() == -1) miss(n, "character");
       }
     };
@@ -72,7 +73,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) ability(a);
     if (c.grow.exists() && (c.grow.kind = thing(c.grow.thing)) < 0) miss(c.grow.thing, "thing");
     for (ThingDef& t : c.things) {
-      effects(t.effects), effects(t.orders.pass);
+      effects(t.effects), effects(t.orders.pass), effects(t.roll);
       for (ThingDef::Loot& l : t.loot) {
         l.index.clear();
         for (const std::string& each : l.things) { l.index.push_back(thing(each)); if (l.index.back() < 0) miss(each, "thing"); }
@@ -93,6 +94,10 @@ int World::choice(const Fighter& f, int slot) const {
   if (f.again[slot] > 0) {
     const std::vector<AbilityDef>& more = def(f.def).more[slot];
     for (size_t i = 0; i < more.size(); ++i) if (more[i].from == AbilityDef::From::Again) return int(i) + 1;
+  }
+  if (f.sheathed) {
+    const std::vector<AbilityDef>& more = def(f.def).more[slot];
+    for (size_t i = 0; i < more.size(); ++i) if (more[i].from == AbilityDef::From::Sheathed) return int(i) + 1;
   }
   if (def(f.def).more[slot].size() > 0 && away(f)) {
     const std::vector<AbilityDef>& more = def(f.def).more[slot];
@@ -212,6 +217,11 @@ void World::Ops::aid(Fighter& f, const Effect& e, int def, int rarity) {
   if (e.haste > 0) inflict(f, Haste, 1, e.hasteTime, e.haste, f.id, f.castSlot), tell("haste", e.haste);
   if (e.boost > 0) inflict(f, Boost, 1, e.boostTime, e.boost, f.id, f.castSlot), tell("boost", e.boost);
   for (const Apply& a : e.apply) if (a.self || e.kind == EffectKind::Aid) inflict(f, a, f.id, f.castSlot, e.type);
+  if (e.loads > 0 && own && w.ability(f, Slot::Attack).shells > 0) {
+    if (e.loads > 1) fill(f); else f.shells = w.ammo(f, f.pick[Slot::Attack]), f.reload = f.reloadFor = 0;
+    tell("loaded", float(f.shells));
+  }
+  if (e.bore > 0) f.bore = e.bore, f.boreLeft = e.boreLeft, tell("bore", e.bore);
   if (e.hear > 0) f.hearing = std::max(f.hearing, e.hear), tell("hear", e.hear);
   if (e.supply > 0 && own) f.material = e.material, f.supply = e.supply, tell("supply", float(e.supply));
 }
@@ -289,7 +299,7 @@ void World::Ops::summon(Fighter& f, const Effect& e) {
   const glm::vec2 at = f.castPoint - f.castDir * std::max(0.f, w.memory_[size_t(f.id)].castReach - e.range);
   if (seat->act != Act::Dead) emit(EventKind::Expired, *seat, dirOf(seat->facing)).amount = float(seat->def);
   Fighter c;
-  c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = e.index, c.home = f.home;
+  c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = e.index, c.home = f.home, c.called = int8_t(f.castSlot);
   c.pos = c.castPoint = d.summon.flies ? glm::clamp(at, -w.arena().half + d.radius, w.arena().half - d.radius) : freeSpot(w.ground(), at, d.width());
   c.castDir = f.castDir, c.facing = angleOf(f.castDir);
   c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter;
@@ -330,6 +340,7 @@ void World::spot(const Fighter& f, const Effect& e, glm::vec2 aim, Spot& out) co
     out.pos = glm::clamp(glm::round(out.pos / k.grid) * k.grid, -arena().half, arena().half);
     return;
   }
+  if (!k.walls.empty()) out.pos = f.pos + dir * std::max(glm::distance(out.pos, f.pos), std::min(e.range, d.width() + k.radius + .15f));   // not on the builder's own toes
   out.pos = f.pos + (out.pos - f.pos) * sweepCircle(ground(), f.pos, out.pos, .05f, false).t;   // not through a wall
   out.pos = freeSpot(ground(), out.pos, std::min(k.radius, .5f));
 }
@@ -337,6 +348,7 @@ void World::spot(const Fighter& f, const Effect& e, glm::vec2 aim, Spot& out) co
 void World::Ops::place(Fighter& f, const Effect& e) {
   Spot at;
   if (e.index < 0) return;
+  if (e.ring > 0) return ring(f, e);
   w.spot(f, e, f.castPoint, at);         // of the cast, not of what is in hand by now
   if (e.anywhere) at.pos = anywhere(w.def(f.def).things[size_t(at.kind)].radius), at.angle = random(-.5f, .5f);   // its front to the camera
   if (at.kind != e.index) f.supply = std::max(0, f.supply - 1);
@@ -415,7 +427,7 @@ void World::Ops::goOff(Thing& t, const Effect& e) {
       const glm::vec2 dir = norm(glm::length(by.vel) > .5f ? by.vel : dirOf(by.facing), dirOf(by.facing));
       by.castSlot = -1, by.castTime = 0;
       by.dashing = true, by.castDir = dir;
-      m.dash = e, m.dashLeft = e.duration, m.dashVel = dir * (e.range / e.duration), m.dashHits = 0, m.dashFrom = by.pos;
+      m.dash = e, m.dashLeft = e.duration, m.dashVel = dir * (e.range / e.duration), m.dashHits = 0, m.dashFrom = by.pos, m.dashSlot = int8_t(by.castSlot);
       by.air = e.duration;
       if (e.invulnerable) by.invulnerable = std::max(by.invulnerable, e.duration);
       emit(EventKind::DashStart, by, dir).fx = e.fx;
@@ -437,7 +449,7 @@ bool World::Ops::useful(const Thing& t, const Fighter& f) const {
       continue;
     }
     if (e.heal > 0 && f.health < w.most(f) - 1) return true;
-    if (e.shield > 0) return true;
+    if (e.shield > 0 || e.loads > 0) return true;
     if (e.supply > 0 && f.def == t.def && (e.material > f.material || (e.material == f.material && f.supply < e.supply))) return true;
   }
   return false;
@@ -612,10 +624,10 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
         if (tick && k.damage > 0) {
           Effect e;
           e.damage = k.damage * kTick, e.fx = k.id;
-          hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, {0, 1}), std::move(e)});
+          hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, {0, 1}), std::move(e), false, false, true});
         }
       }
-      if (!mine && k.sight > 0 && glm::distance(f.pos, t.pos) < k.sight && w.clearSight(t.pos, f.pos)) f.shown = std::max(f.shown, kReveal);
+      if (!mine && k.sight > 0 && glm::distance(f.pos, t.pos) < k.sight && (k.piercing || w.clearSight(t.pos, f.pos))) f.shown = std::max(f.shown, kReveal);
     }
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;
@@ -654,7 +666,7 @@ void World::rebuild() {
   builtBy_.clear();
   for (const Thing& t : things_) {
     const ThingDef& k = kind(t);
-    if (!armed(t, k)) continue;
+    if (t.gone || !armed(t, k)) continue;
     for (const Wall& each : k.walls) built_.push_back(placed(each, t.pos, t.angle)), builtBy_.push_back(t.id);
   }
 }

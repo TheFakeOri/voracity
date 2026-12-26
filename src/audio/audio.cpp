@@ -41,7 +41,7 @@ struct Audio::Impl {
   std::map<std::string, std::vector<Part>, std::less<>> cues;
   std::vector<std::thread> loaders; std::atomic<size_t> nextClip{0}; std::atomic<bool> quit{false}; std::atomic<int> broken{0};
   std::unordered_map<uint64_t, std::vector<Held>> held;
-  glm::vec2 ear{0}; double now = 0; uint32_t nextVoice = 1, rng = 2463534242u;
+  glm::vec2 ear{0}, right{1, 0}; double now = 0; uint32_t nextVoice = 1, rng = 2463534242u;
 
   float random() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return float(rng >> 8) * (1 / 16777216.f); }
 
@@ -123,7 +123,7 @@ struct Audio::Impl {
     const glm::vec2 d = p.pos - ear;
     const float far = glm::length(d), k = far / s.reach;
     volume /= 1 + k * k;
-    const float side = .6f * std::clamp(d.x / kWide, -1.f, 1.f), angle = (side + 1) * .78539816f;
+    const float side = .6f * std::clamp(glm::dot(d, right) / kWide, -1.f, 1.f), angle = (side + 1) * .78539816f;
     o.left = volume * 1.41421356f * std::cos(angle); o.right = volume * 1.41421356f * std::sin(angle);
     o.dull = std::clamp(1.05f - far / 34, .25f, 1.f);
   }
@@ -222,7 +222,7 @@ void Audio::hold(uint64_t key, std::string_view kind, std::string_view what, con
   }
 }
 void Audio::hush(int owner, float fade) { Order o; o.kind = Order::StopOwner; o.owner = owner; o.fade = fade; if (!impl_->silent) impl_->mixer.send(o); }
-void Audio::ear(glm::vec2 pos) { impl_->ear = pos; }
+void Audio::ear(glm::vec2 pos, glm::vec2 right) { impl_->ear = pos, impl_->right = right; }
 void Audio::update(float dt) {
   Impl& a = *impl_;
   a.now += double(dt);

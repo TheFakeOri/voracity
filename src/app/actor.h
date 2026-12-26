@@ -15,6 +15,7 @@ public:
   void swapTo(int weapon);                                    // the cue arrives when the hands reach the new weapon
   void cancel();                                              // lets go of the current move
   void hold(const Move&, bool repeat);                        // stays in this until something else begins
+  void sights(float up) { sights_ = up; }                     // 0..1, how far the weapon is up at the eye
   void update(const Drive&, int weapon, float dt, std::vector<Cue>& due);
 
   bool ready() const { return kit_ != nullptr; }
@@ -41,6 +42,7 @@ private:
   ClipRef own_;
   float facing_ = 0, turn_ = 0, lock_ = 0, moving_ = 0, phase_ = 0, idle_ = 0, fadeStance_ = 1, dir_[4]{1, 0, 0, 0};
   int stance_ = 0, oldStance_ = 0, weapon_ = 0, nextWeapon_ = -1, uses_ = 0;
+  float sights_ = 0;
   uint32_t fired_ = 0;                                         // cues of the move that are done, one bit each
 };
 }

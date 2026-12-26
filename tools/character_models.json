@@ -127,5 +127,23 @@
       "lacestar": {},
       "loom": {}
     }
+  },
+  "halden": {
+    "from": "halden/models",
+    "defaults": {"texture": 1024, "quality": 88},
+    "files": {
+      "halden": {"texture": 2048},
+      "halden_arms": {"texture": 2048},
+      "levy": {"texture": 2048},
+      "cutpurse": {"texture": 2048},
+      "doorman": {"texture": 2048},
+      "last_word": {"texture": 2048},
+      "stake": {},
+      "flare": {},
+      "needle_red": {"texture": 512},
+      "needle_wire": {"texture": 512},
+      "needle_dead": {"texture": 512},
+      "core": {"texture": 512}
+    }
   }
 }

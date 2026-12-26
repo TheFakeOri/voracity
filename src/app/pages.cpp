@@ -5,9 +5,9 @@
 namespace vor {
 using namespace tone;
 namespace {
-enum Row { RowVolume, RowQuality, RowShake, RowNumbers, RowFullscreen, RowFrames, RowHelp, RowBack };
-constexpr float kRow = 60, kStart = 0;
-Box rowBox(glm::vec2 at, int i) { return i == RowBack ? Box{at + glm::vec2(0, kStart + kRow * float(RowBack) + 34), {200, 48}} : Box{at + glm::vec2(0, kStart + kRow * float(i)), {SettingsPage::kSize.x, kRow - 8}}; }
+enum Row { RowVolume, RowQuality, RowShake, RowNumbers, RowFullscreen, RowFrames, RowHelp, RowLook, RowBack };
+constexpr float kRow = 54, kStart = 0;
+Box rowBox(glm::vec2 at, int i) { return i == RowBack ? Box{at + glm::vec2(0, kStart + kRow * float(RowBack) + 34), {200, 48}} : Box{at + glm::vec2(0, kStart + kRow * float(i)), {SettingsPage::kSize.x, kRow - 7}}; }
 Box control(const Box& row) { return {{row.right() - 270, row.pos.y}, {250, row.size.y}}; }
 }
 
@@ -42,6 +42,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
     case RowFullscreen: set.fullscreen = !set.fullscreen; break;
     case RowFrames: set.frames = !set.frames; break;
     case RowHelp: set.aimHelp = !set.aimHelp; break;
+    case RowLook: set.look = turn ? std::clamp(set.look + 10 * turn, 20, 300) : set.look >= 300 ? 20 : set.look + 10; break;
     default: return true;
   }
   set.changed = true;
@@ -51,7 +52,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
 
 void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
   constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Picture quality", "Lower is faster. Textures follow after a restart"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
-                                                           {"Fullscreen", "F11 does the same"}, {"Frame time", "Top left, or F3"}, {"Aim help", "Controller only: bends your aim to an opponent close to its line"}};
+                                                           {"Fullscreen", "F11 does the same"}, {"Frame time", "Top left, or F3"}, {"Aim help", "Controller only: bends your aim to an opponent close to its line"}, {"Look speed", "Halden Roe only: how fast his view turns"}};
   const int volume = set.muted ? 0 : set.volume;
   for (int i = 0; i < RowBack; ++i) {
     const Box b = rowBox(at, i), c = control(b);
@@ -71,7 +72,7 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
       continue;
     }
     constexpr const char* kQuality[] = {"Auto", "Low", "Medium", "High"};
-    const std::string word = i == RowQuality ? kQuality[set.quality + 1] : i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : i == RowFrames ? set.frames : set.aimHelp) ? "On" : "Off";
+    const std::string word = i == RowLook ? std::to_string(set.look) + "%" : i == RowQuality ? kQuality[set.quality + 1] : i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : i == RowFrames ? set.frames : set.aimHelp) ? "On" : "Off";
     ui.sign(Sign::Left, {c.right() - 116, y}, 7, on ? kGlow : kFaint);
     ui.sign(Sign::Right, {c.right() - 4, y}, 7, on ? kGlow : kFaint);
     ui.text({c.right() - 60, y}, word, {22, word == "Off" ? kDim : kBone, kNarrow, .04f, 1, 0});
@@ -217,7 +218,7 @@ void drawControls(Ui& ui, glm::vec2 at, float width) {
   if (controllerPrompts()) {
     const std::pair<std::vector<Knob>, const char*> kRows[] = {{{Knob::LeftStick}, "Move"}, {{Knob::RightStick}, "Aim. Tilt it less to aim closer"}, {{Knob::RT}, "Attack"}, {{Knob::RB, Knob::LB, Knob::LT}, "Skills"}, {{Knob::Y}, "Ultimate"},
                                                                {{Knob::A, Knob::LeftPress}, "Dash or leap"}, {{Knob::X}, "Grow a card, order a piece, or skill 1"}, {{Knob::Sideways}, "Change weapon, or choose for a held skill"}, {{Knob::Up, Knob::Down, Knob::RightPress}, "Use items"},
-                                                               {{Knob::B}, "Orsin Vale: pick a new card. Hask: camera view"}, {{Knob::View}, "Show the abilities during a fight"}, {{Knob::Menu}, "Menu"}};
+                                                               {{Knob::B}, "Orsin Vale: pick a new card. Hask: camera view"}, {{Knob::LT, Knob::B}, "Halden Roe only: look down the sights, reload"}, {{Knob::View}, "Show the abilities during a fight"}, {{Knob::Menu}, "Menu"}};
     for (const auto& [knobs, what] : kRows) {
       float x = at.x;
       for (const Knob k : knobs) x += ui.knob({x, at.y}, k, 28) + 6;
@@ -228,7 +229,7 @@ void drawControls(Ui& ui, glm::vec2 at, float width) {
     return;
   }
   constexpr const char* kKeys[][5] = {{"W", "A", "S", "D", "Move"}, {"LMB", nullptr, nullptr, nullptr, "Attack, towards the pointer"}, {"1", "2", "3", nullptr, "Skills. Also RMB, E and F"}, {"R", nullptr, nullptr, nullptr, "Ultimate"},
-                                      {"Space", nullptr, nullptr, nullptr, "Dash or leap"}, {"Wheel", nullptr, nullptr, nullptr, "Change weapon, or choose while a skill's key is held"}, {"Z", "X", "C", nullptr, "Use items"}, {"G", nullptr, nullptr, nullptr, "Orsin Vale only: hold to pick a new card"}, {"T", nullptr, nullptr, nullptr, "Hask only: a camera's picture on the whole screen"}, {"H", nullptr, nullptr, nullptr, "Show the abilities during a fight"}, {"Esc", nullptr, nullptr, nullptr, "Menu"}};
+                                      {"Space", nullptr, nullptr, nullptr, "Dash or leap"}, {"Wheel", nullptr, nullptr, nullptr, "Change weapon, or choose while a skill's key is held"}, {"Z", "X", "C", nullptr, "Use items"}, {"G", nullptr, nullptr, nullptr, "Orsin Vale only: hold to pick a new card"}, {"T", nullptr, nullptr, nullptr, "Hask only: a camera's picture on the whole screen"}, {"RMB", "R", "T", nullptr, "Halden Roe only: sights, reload, ultimate. 1 to 4 are his guns"}, {"H", nullptr, nullptr, nullptr, "Show the abilities during a fight"}, {"Esc", nullptr, nullptr, nullptr, "Menu"}};
   for (const auto& row : kKeys) {
     float x = at.x;
     for (int i = 0; i < 4 && row[i]; ++i) x += ui.key({x, at.y}, row[i], 28) + 5;

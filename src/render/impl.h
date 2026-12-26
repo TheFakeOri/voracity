@@ -115,7 +115,7 @@ struct Renderer::Impl {
   bool nodeWorld(const Instance&, int node, PoseScratch&, glm::mat4& out) const;
   void buildEffects(const FrameScene&); void makeBatches(std::vector<DrawItem>&, bool byKey, std::vector<Batch>&);
   // text.cpp
-  static constexpr uint32_t kIconCell = 128, kIconColumns = 8, kIconRows = 44;
+  static constexpr uint32_t kIconCell = 128, kIconColumns = 8, kIconRows = 56;
   static constexpr int kFirstPicture = 64;   // ids below are the shapes ui.frag draws by itself
   std::vector<uint8_t> iconPixels; std::vector<glm::vec4> pictures; std::unordered_map<std::string, int> pictureByPath; std::vector<bool> cellTaken; bool iconsChanged = false;
   int addPicture(const std::string& rel, uint32_t wide, uint32_t high, std::string& error); bool uploadIcons();

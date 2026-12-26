@@ -44,9 +44,10 @@ void ViewCamera::update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 po
 }
 void ViewCamera::shake(float amount) { trauma_ = std::min(1.f, trauma_ + amount); }
 Camera ViewCamera::camera() const {
-  Camera c = steady();
+  Camera c = used_ ? eyes_ : steady();
   float s = trauma_ * trauma_ * 0.32f * strength_, t = time_ * 38.f;
   glm::vec3 off(wobble(t, 1.f) * s, 0, wobble(t, 5.f) * s);
+  if (used_) { c.target += glm::vec3(off.x, .6f * wobble(t, 9.f) * s, off.z) * 2.2f * std::tan(c.fovY / 2); return c; }      // turns instead of moving
   c.eye += off; c.target += off;
   return c;
 }

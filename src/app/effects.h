@@ -21,9 +21,10 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
 class Effects {
 public:
   void reset(const ArenaDef&, const FxArt&);
+  void near(float size) { near_ = size; }                                   // how large everything comes out from now on, for what happens right in front of the camera
   void slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, float halfAngle, const FxStyle&);
   void muzzle(glm::vec2 pos, glm::vec2 dir, glm::vec2 gun, const FxStyle&);
-  void wallHit(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
+  void wallHit(glm::vec2 pos, glm::vec2 dir, const FxStyle&, float height = 0);      // 0 = at no height in particular
   void burst(glm::vec2 pos, float radius, const FxStyle&);
   void spread(glm::vec2 pos, float reach, const FxStyle&);                  // the squares of a board open around it
   void shatter(glm::vec2 pos, const FxStyle&);                              // one of them goes out under somebody
@@ -42,6 +43,7 @@ public:
   void charge(glm::vec2 pos, const FxStyle&, float dt);                     // while winding up
   void footstep(glm::vec2 pos, glm::vec2 vel);
   void smoke(glm::vec2 pos, float spread);                                  // one puff of a cloud this wide
+  void flare(glm::vec3 pos, glm::vec3 color, float strength, float dt);     // a light that burns with sparks and coloured smoke: every frame
   void aura(glm::vec2 pos, glm::vec3 color);                                // something good happens to a fighter
   void thud(glm::vec2 pos, float radius);                                   // something is put down: a little dust around it
   void rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color); // a wall or a chest falls to pieces
@@ -49,7 +51,7 @@ public:
   void update(float dt);                                                    // once per frame, before the calls below
   // Every frame for things that exist; what is not mentioned fades out.
   void anchor(int fighter, glm::vec2 pos);
-  void projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, float height, const FxStyle&, float dt, bool model = false);   // model: a thing flies, so it needs no light of its own
+  void projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, float height, const FxStyle&, float dt, bool model = false, float climb = 0);   // model: a thing flies, so it needs no light of its own; climb: metres a second upwards
   void thrown(int id, glm::vec3 pos, bool burning, bool inAir, float dt);
   void fire(glm::vec2 pos, float radius, float strength, float dt);         // burning ground
   void rage(glm::vec2 pos, float strength, float dt);                       // embers around somebody at full rage
@@ -65,6 +67,7 @@ public:
   void sendBack(glm::vec2 pos, glm::vec2 dir, const FxStyle&);              // a shot bounces off a blade
   void ready(glm::vec3 pos, const FxStyle&);                                // a short bright ring
   void collapse(glm::vec2 pos, float radius, const FxStyle&);               // a hole snaps shut
+  void cuts(glm::vec2 pos, int count, const FxStyle&);                      // old wounds open, one after the other
   void emit(FrameScene&) const;
 private:
   struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true; };   // life 0 = only for this frame
@@ -73,6 +76,7 @@ private:
   struct Spark { glm::vec3 pos, vel, color; float size0, size1, life, lift, drag, stretch, age = 0; };
   struct Glow { glm::vec3 pos, color; float radius, life, age = 0; };
   struct Mark { DecalShape shape; glm::vec2 pos; float angle; glm::vec2 from, to; glm::vec4 color; float life, age = 0; };
+  float near_ = 1;
   struct Slash { int fighter; glm::vec2 pos; float angle, range, half, side; FxStyle style; float life, age = 0; };
   struct Ribbon { int key; std::vector<glm::vec3> points; std::vector<float> ages; glm::vec3 color; float width, keep; bool alive = true, fed = true; };
   struct Shot { glm::vec3 pos, vel; float radius; FxStyle style; };

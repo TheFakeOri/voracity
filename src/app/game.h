@@ -6,6 +6,7 @@
 #include "animator.h"
 #include "content.h"
 #include "effects.h"
+#include "eyes.h"
 #include "hud.h"
 #include "match_stats.h"
 #include "net/rollback.h"
@@ -56,12 +57,15 @@ public:
   const World& world() const { return *world_; }
   const Fighter& me() const { return world_->fighters()[size_t(me_)]; }
   bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
+  bool shopBack() { return page_.back(); }                                 // closes only what lies over the shop
   void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
   bool step();                                                  // one fixed simulation step; false = somebody's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
   void setTaste(float shake, bool numbers, bool aimHelp) { camera_.setShake(shake); mode_.numbers = numbers; aimHelp_ = aimHelp; }
   void toggleMoves() { moves_ = !moves_; }
+  bool looking() const { return inEyes() && !shopping(); }      // the mouse turns the view: the pointer belongs to the game
+  void setLook(float speed) { look_ = speed; }
   void setAspect(float aspect) { camera_.setAspect(aspect); }
   void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
   void build(FrameScene&, glm::vec2 screen, bool showHud) const;
@@ -98,6 +102,12 @@ private:
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
   Camera openingCamera() const;
+  bool inEyes() const;                        // the player looks out of the eyes of its fighter
+  void lookAround(const InputLayer&, float dt);                 // input for that
+  void see(float dt);                         // and the picture
+  void emitEyes(FrameScene&) const;
+  float risen(size_t index) const;            // metres its feet are above the ground
+  bool aside(glm::vec2 pos) const;            // not in the picture of somebody with eyes
   bool crowd() const { return fighting_ > 2; }                  // more than the two of a duel
   void watch(float dt);                       // chooses whom the camera follows
   void watchNext();
@@ -134,6 +144,7 @@ private:
   const Effect* effectOf(const Event&, int* from = nullptr) const;      // by its fx id; null if nobody has it. from: the character it belongs to, which isn't the fighter's for a shot that was sent back
   void threads(size_t index, float dt);                 // burning edges, beams and lines
   bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
+  void crumble(const Event&, int kind);
   void leave(const Event&, int def, bool tribute);      // a creature goes
   void hearing(FrameScene&) const;            // the lights of what the player hears
   static float passes(FighterView&, float dt);  // how much time passes for a body, with the moment a blow holds it
@@ -179,6 +190,8 @@ private:
   Sounds* sounds_ = nullptr;
   Input input_;
   PadAim padAim_;
+  Eyes eyes_;
+  float out_ = 1, look_ = 1, placing_ = 0;    // out: 0 in the eyes, 1 above the arena; placing: seconds the aim stays on the ground after a key that puts something down
   bool padded_ = false, aimHelp_ = true;      // padded_: the player holds a controller
   float used_[kItemKeys]{};                   // for the keys of items: seconds a press still counts as held
   float latched_[SlotCount]{};                // seconds a press still counts as held, so one between two steps is not lost

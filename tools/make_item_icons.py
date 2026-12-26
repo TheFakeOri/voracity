@@ -25,6 +25,10 @@ ITEMS = {
     "grim_primer": ("evil-book", RUST, ABILITIES), "tide_glass": ("hourglass", ICE, ABILITIES), "frost_phial": ("round-bottom-flask", ICE, ABILITIES), "moth_jar": ("moth", BONE, ABILITIES),
     "endless_wick": ("candle-skull", BONE, ABILITIES), "rift_stone": ("rune-stone", VIOLET, ABILITIES), "trading_mirror": ("mirror-mirror", STEEL, ABILITIES),
     "black_sun": ("spiky-eclipse", EMBER, ABILITIES), "still_hour": ("stopwatch", STEEL, ABILITIES), "red_thread": ("sewing-needle", BLOOD, ABILITIES),
+    "duality": ("duality", BONE, WEAPON), "marksman": ("target-shot", BRASS, WEAPON), "magical_arsenal": ("supersonic-bullet", VIOLET, WEAPON), "escalating_resilience": ("shield-echoes", RUST, BODY), "effect_veiler": ("hood", INK, BODY),
+    "seeing_double": ("double-face-mask", VIOLET, ABILITIES),
+    "ember_seal": ("wax-seal", EMBER, ABILITIES), "moss_seal": ("leaf-swirl", MOSS, BODY), "hollow_seal": ("double-ringed-orb", INK, ABILITIES), "warding_seal": ("shieldcomb", STEEL, BODY),
+    "winter_seal": ("snowflake-2", ICE, ABILITIES), "car_battery": ("car-battery", IRON, ABILITIES), "crown_seal": ("crown", BRASS, ABILITIES),
     "fx_moth": ("moth", WAX, ABILITIES),
 }
 

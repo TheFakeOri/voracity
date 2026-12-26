@@ -40,7 +40,7 @@ public:
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
   void word(glm::vec3 pos, const char* text);          // rises like a number
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
-  void refuse(int slot, const char* why);              // the key of this ability can do nothing now
+  void refuse(int slot, std::string why);              // the key of this ability can do nothing now
   void broken(int slot);                               // its cast was interrupted
   void fell(const std::string& by, glm::vec4 byColor, const std::string& who, glm::vec4 whoColor);      // a line at the side for a while; by: "" = nobody
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
@@ -49,7 +49,7 @@ public:
   void update(float dt, const World&, int player);
 
   static glm::vec2 barRoom(glm::vec2 screen, const Fighter&);    // pixels a bar needs
-  void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World&, const Content&, const Fighter&, const HealthView&, const std::string& name, bool alarm) const;   // over a head; alarm: the name is something that has happened to them
+  void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World&, const Content&, const Fighter&, const HealthView&, const std::string& name, bool alarm, float due = 0) const;   // over a head; alarm: the name is something that has happened to them; due: the damage that the player could call in from them
   void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, int player, const HudMode&) const;
 private:
   struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield
@@ -60,6 +60,7 @@ private:
   void hovered(Ui&, const Content&, const Roster&, const World&, const Fighter&, const std::vector<Spot>&, glm::vec2 pointer) const;
   void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one
   void ammo(Ui&, const World&, const Fighter&, glm::vec2 corner, float wide) const;         // what is left in the weapon in hand and the most it holds; corner: the lower left one
+  void guns(Ui&, const World&, const Fighter&, const CharacterLook&, glm::vec2 corner) const;      // corner: the lower right one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
@@ -82,7 +83,7 @@ private:
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{};      // refused_: 1 when the key was pressed in vain, then falls
-  const char* why_[SlotCount]{};
+  std::string why_[SlotCount];
   int wasPick_[SlotCount]{};
   float itemReady_[kItems]{}, itemSprung_[kItems]{}, itemWaited_[kItems]{};    // flashes: it can be used again, it has just gone off
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up

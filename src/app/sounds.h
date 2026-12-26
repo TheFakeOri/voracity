@@ -16,24 +16,27 @@ public:
   void newMatch(const World&);
   void event(const World&, const Event&, int me, bool heard);           // each event once. heard: false for what the fog of war hides
   void menu(const char* what);                                         // "move", "press", "back", "lock", "victory", "defeat" or null for nothing
+  void struck(bool head);                                              // the player's own shot has hit somebody
   void refused();                                                      // a key that can do nothing now
   void menuFrame(float dt);                                            // instead of frame() while no fight is on
   void step(const World&, int fighter, glm::vec2 pos, bool heard);      // a foot touches the ground
-  // Once per frame: loops and the listener. inView: whether the player can see a place.
-  template <class InView> void frame(const World& w, int me, glm::vec2 ear, float dt, InView&& inView) {
-    begin(ear);
+  // Once per frame: loops and the listener. right: which way its right ear points; inView: whether the player can see a place.
+  template <class InView> void frame(const World& w, int me, glm::vec2 ear, glm::vec2 right, float dt, InView&& inView) {
+    begin(ear, right);
     for (const Zone& z : w.zones()) if (z.owner == me || inView(z.pos)) zone(z);
     for (const Projectile& p : w.projectiles()) if (p.owner == me || inView(p.pos)) flying(p.id, p.pos, p.effect.fx);
     for (const Lob& l : w.lobs()) if (!l.landed() && (l.owner == me || inView(l.pos()))) flying(l.id, l.pos(), l.effect.fx);
     for (const Fighter& f : w.fighters()) if (f.id == me || inView(f.pos)) fighter(w, f);
     for (const Thing& t : w.things()) if (!t.gone && w.kind(t).pull > 0 && t.age >= w.kind(t).arm && (t.owner == me || inView(t.pos))) pulling(w, t);
+    for (const Thing& t : w.things()) if (!t.gone && (t.owner == me || inView(t.pos))) lying(w, t);
     end(w, dt);
   }
 private:
-  void begin(glm::vec2 ear);
+  void begin(glm::vec2 ear, glm::vec2 right);
   void zone(const Zone&);
   void flying(int id, glm::vec2 pos, const std::string& fx);
   void pulling(const World&, const Thing&);
+  void lying(const World&, const Thing&);
   void fighter(const World&, const Fighter&);
   void end(const World&, float dt);
   Audio& audio_;
