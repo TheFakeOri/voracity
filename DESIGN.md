@@ -133,6 +133,13 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   `Projectile::def` keeps the character it came from, so its look, sound and name stay the same; use that instead of the owner's. `heavy` ones can't be sent back.
 - **Lines.** `beam` lasts for `duration` and follows the aim by `turn`; `World::beam` is the one that is on and `World::ray` how far it gets. `rays` leave a thing in `lines` directions. `pull` of a thing drags opponents in and swallows shots. `web` on a dash pulls to the aimed point.
 - **Choices with a wait of their own.** `rest` counts for one choice, `cooldown` for the whole key. Ask `World::wait` with a pick.
+- **A sheath** (`sheath.cpp`, `CharacterDef::sheath`). `Fighter::sheathed` says whether the weapon is put away; rounds begin that way. `blade` of an effect ("in" or "out") changes it, and the choice that is `from` "sheathed" takes the place of the attack
+  while it is. The kit has a stance for each of the two.
+- **Calling in stacks.** A `reap` effect takes all stacks of the lasting effect in `what` off every opponent, whatever the distance: `damage` and `heal` for each stack, and `stun` if they had all of them. `World::due` is what it would do now; the health bars show that.
+- **Answers.** `answer` of an `aid` effect is how many seconds the next blow or shot does nothing (`Fighter::answer`, looked at first in `applyHits`). The choice that is `from` "answer" is then cast at whoever it came from, without a key and without a cooldown of its own.
+- **Boulders** (`boulders.cpp`). A thing with `roll` turns into that projectile when its owner's melee_cone with `bats` hits it, his dash runs into it, or another one of his `heavy` projectiles does (`Ops::knock`, `Ops::nudge`). With `what` it comes to rest as a thing again; `brittle` ones
+  break on whatever they hit instead. `Ops::knock` moves it clear of tall walls first. `ring` of a `place` effect puts `count` things in a circle around the aim. An ability can ask for one with `needs`; it has to lie within `kAtHand` (`World::atHand`).
+- **Carrying.** `carry` on a dash with hitOnPass pushes along whoever was hit (`Ops::haul`). A wall or a thing in the way ends the dash and does `slam` damage and `slamStun`. A boulder of his own breaks on them.
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
   what its owner inflicts by chance more likely.

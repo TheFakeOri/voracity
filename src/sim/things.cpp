@@ -46,6 +46,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
       for (Effect& e : list) {
         for (Apply& a : e.apply) if ((a.index = lasts(a.what)) < 0) miss(a.what, "lasting effect");
         if (e.what.empty()) { e.index = -1; continue; }
+        if (e.kind == EffectKind::Reap) { if ((e.index = lasts(e.what)) < 0) miss(e.what, "lasting effect"); continue; }
         if (e.kind == EffectKind::Aid) {
           e.index = -1;
           for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < std::min(kCarried, c.choices(s)); ++i)
@@ -62,7 +63,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
       to.clear();
       for (const std::string& n : from) {
         const auto kind = std::find(kinds.begin(), kinds.end(), n);
-        to.push_back(n == "any" ? int(AnyCreature) : n == "trap" ? int(OneTrap) : n == "card" ? int(OneCard) : kind != kinds.end() ? int(OfKind) - int(kind - kinds.begin()) : character(n));
+        to.push_back(n == "any" ? int(AnyCreature) : n == "trap" ? int(OneTrap) : n == "card" ? int(OneCard) : kind != kinds.end() ? int(OfKind) - int(kind - kinds.begin()) : thing(n) >= 0 ? int(OfThing) - thing(n) : character(n));
         if (n != "any" && to.back() == -1) miss(n, "character");
       }
     };
@@ -72,7 +73,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) ability(a);
     if (c.grow.exists() && (c.grow.kind = thing(c.grow.thing)) < 0) miss(c.grow.thing, "thing");
     for (ThingDef& t : c.things) {
-      effects(t.effects), effects(t.orders.pass);
+      effects(t.effects), effects(t.orders.pass), effects(t.roll);
       for (ThingDef::Loot& l : t.loot) {
         l.index.clear();
         for (const std::string& each : l.things) { l.index.push_back(thing(each)); if (l.index.back() < 0) miss(each, "thing"); }
@@ -92,6 +93,10 @@ int World::choice(const Fighter& f, int slot) const {
   if (f.again[slot] > 0) {
     const std::vector<AbilityDef>& more = def(f.def).more[slot];
     for (size_t i = 0; i < more.size(); ++i) if (more[i].from == AbilityDef::From::Again) return int(i) + 1;
+  }
+  if (f.sheathed) {
+    const std::vector<AbilityDef>& more = def(f.def).more[slot];
+    for (size_t i = 0; i < more.size(); ++i) if (more[i].from == AbilityDef::From::Sheathed) return int(i) + 1;
   }
   if (def(f.def).more[slot].size() > 0 && away(f)) {
     const std::vector<AbilityDef>& more = def(f.def).more[slot];
@@ -329,6 +334,7 @@ void World::spot(const Fighter& f, const Effect& e, glm::vec2 aim, Spot& out) co
     out.pos = glm::clamp(glm::round(out.pos / k.grid) * k.grid, -arena().half, arena().half);
     return;
   }
+  if (!k.walls.empty()) out.pos = f.pos + dir * std::max(glm::distance(out.pos, f.pos), std::min(e.range, d.width() + k.radius + .15f));   // not on the builder's own toes
   out.pos = f.pos + (out.pos - f.pos) * sweepCircle(ground(), f.pos, out.pos, .05f, false).t;   // not through a wall
   out.pos = freeSpot(ground(), out.pos, std::min(k.radius, .5f));
 }
@@ -336,6 +342,7 @@ void World::spot(const Fighter& f, const Effect& e, glm::vec2 aim, Spot& out) co
 void World::Ops::place(Fighter& f, const Effect& e) {
   Spot at;
   if (e.index < 0) return;
+  if (e.ring > 0) return ring(f, e);
   w.spot(f, e, f.castPoint, at);         // of the cast, not of what is in hand by now
   if (e.anywhere) at.pos = anywhere(w.def(f.def).things[size_t(at.kind)].radius), at.angle = random(-.5f, .5f);   // its front to the camera
   if (at.kind != e.index) f.supply = std::max(0, f.supply - 1);
@@ -602,7 +609,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
         if (tick && k.damage > 0) {
           Effect e;
           e.damage = k.damage * kTick, e.fx = k.id;
-          hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, {0, 1}), std::move(e)});
+          hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, {0, 1}), std::move(e), false, false, true});
         }
       }
       if (!mine && k.sight > 0 && glm::distance(f.pos, t.pos) < k.sight && w.clearSight(t.pos, f.pos)) f.shown = std::max(f.shown, kReveal);
@@ -644,7 +651,7 @@ void World::rebuild() {
   builtBy_.clear();
   for (const Thing& t : things_) {
     const ThingDef& k = kind(t);
-    if (!armed(t, k)) continue;
+    if (t.gone || !armed(t, k)) continue;
     for (const Wall& each : k.walls) built_.push_back(placed(each, t.pos, t.angle)), builtBy_.push_back(t.id);
   }
 }

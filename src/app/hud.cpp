@@ -128,11 +128,11 @@ void Hud::update(float dt, const World& world, int player) {
   }
 }
 
-void Hud::refuse(int slot, const char* why) { if (slot >= 0 && slot < SlotCount) refused_[slot] = 1, why_[slot] = why; }
+void Hud::refuse(int slot, std::string why) { if (slot >= 0 && slot < SlotCount) refused_[slot] = 1, why_[slot] = std::move(why); }
 void Hud::broken(int slot) { refuse(slot, "Interrupted"); }
 
 glm::vec2 Hud::barRoom(glm::vec2 screen, const Fighter& f) { return glm::vec2(122, f.lasting.empty() ? 38 : 70) * uiScale(screen); }
-void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World& world, const Content& content, const Fighter& f, const HealthView& view, const std::string& name, bool alarm) const {
+void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World& world, const Content& content, const Fighter& f, const HealthView& view, const std::string& name, bool alarm, float due) const {
   const CharacterDef& def = world.def(f.def);
   Ui ui(s, screen, uiScale(screen));
   const bool creature = f.brain == Brain::Creature;
@@ -145,6 +145,11 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
   if (ratio > 0) {
     ui.shade({p, {w * ratio, h}}, glm::mix(color, kBone, .18f), color * glm::vec4(.78f, .78f, .78f, 1), {0, 1}, 1);
     if (lost > .004f) ui.rect({p + glm::vec2(w * (ratio - lost), 0), {w * lost, h}}, {.10f, .06f, .07f, .62f});   // delayed damage that will still take this much
+    if (due > 0) {                               // what their open cuts would cost them, and a frame once that is all they have left
+      const float open = std::min(ratio, (due - f.shield) / most);
+      if (open > .004f) ui.rect({p + glm::vec2(w * (ratio - open), 0), {w * open, h}}, with(kBone, .62f));
+      if (open >= ratio) ui.frame(Box{p, {w, h}}.grown(3), with(kGlow, .65f + .35f * std::sin(time_ * 11)), 2, 2);
+    }
   }
   if (f.shield > 0) ui.rect({p - glm::vec2(0, 2), {w * saturate(f.shield / most), 4}}, kShield, 1);
   for (float tick = 25; !creature && tick < most - 1; tick += 25) ui.rect({p + glm::vec2(w * tick / most, h * .5f), {1, h * .5f}}, {0, 0, 0, .55f});
@@ -275,7 +280,8 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   for (const auto& o : kOrder) if (shows(def, o.first)) total += (o.first == Ult ? kUlt + 6 : kBox) + kGap;
   const float base = ui.room.y - 44, cx = ui.room.x / 2;                       // the lower edge of the boxes
   bool named = def.finds.exists();          // abilities that change need their name above them
-  for (int s = 0; s < kInputSlots; ++s) named |= s != Attack && def.choices(s) > 1;
+  const auto several = [&](int s) { for (int i = 1; i < def.choices(s); ++i) if (def.ability(s, i).from != AbilityDef::From::Answer) return true; return false; };
+  for (int s = 0; s < kInputSlots; ++s) named |= s != Attack && several(s);
   ui.shade({{0, ui.room.y - 190}, {ui.room.x, 190}}, {0, 0, 0, 0}, {0, 0, 0, .50f}, {0, 1});
   // Own health, large enough to read without looking for the bar over the head.
   const Box hb{{cx - 220, base - kBox - (named ? 60 : 40)}, {440, 17}};
@@ -390,7 +396,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     if (next) ui.soft(b, with(kBrass, .28f), 10, 3), ui.frame(b.grown(3), with(kGlow, .55f + .45f * std::sin(time_ * 16)), 2, 4);        // its turn comes in a moment
     if (vain > 0) {
       ui.rect(b, with(kBad, .38f * shake), 3), ui.frame(b, with(kBad, saturate(vain * 2)), 2, 3);
-      if (why_[i]) ui.text({b.mid().x, b.pos.y - (named ? 29.f : 11.f)}, why_[i], {17, with(kBad, saturate(vain * 3)), kNarrow, .04f, 1});
+      if (!why_[i].empty()) ui.text({b.mid().x, b.pos.y - (named ? 29.f : 11.f)}, why_[i], {17, with(kBad, saturate(vain * 3)), kNarrow, .04f, 1});
     }
     if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
     if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f)) {
@@ -433,7 +439,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     else if (have > 0 && i != Attack && !def.deck.exists()) ui.text({b.right() - 5, b.bottom() - 12}, "x" + std::to_string(have), {20, cooling ? kDim : kBone, kNarrow, 0, 2});
     if (locked && !cooling) ui.text(b.mid(), "RAGE", {19, {.95f, .60f, .40f, 1}, kNarrow, .10f, 1});
     ui.key({b.mid().x - Ui::keyWidth(key, 22) / 2, base + 19}, key, 22, cooling && slot != Attack ? .55f : 1.f);
-    if (slot < kInputSlots && def.choices(slot) > 1 && !empty && (slot != Attack || (def.finds.exists() && !other))) {        // which one it is, for cards at a glance and for choices as a reminder
+    if (slot < kInputSlots && several(slot) && !empty && (slot != Attack || (def.finds.exists() && !other))) {        // which one it is, for cards at a glance and for choices as a reminder
       Letters l{15, lacking ? kDim : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : kBone, kNarrow, .02f, 1};
       l.size *= std::min(1.f, (size + kGap - 14) / std::max(1.f, Ui::width(a.name, l)));
       ui.text({b.mid().x, b.pos.y - 11}, a.name, l);
@@ -541,7 +547,7 @@ void Hud::hovered(Ui& ui, const Content& content, const Roster& roster, const Wo
   const std::vector<LastingDef> kinds = lastingOf(content.defs, content.shop);
   AbilityInfo info = it->slot == kSpecial ? describeSpecial(content.defs, kinds, f.def, &world, &f) : describe(content.defs, kinds, f.def, it->slot, it->pick, &world, &f);
   if (it->slot == kSpecial) info.about = roster.of(f.self).special;
-  else if (const AbilityDef& a = world.def(f.def).ability(it->slot, it->pick); !a.needs.empty()) info.notes.insert(info.notes.begin(), "Asks for a sacrifice: " + price(world, a.needs));
+  else if (const AbilityDef& a = world.def(f.def).ability(it->slot, it->pick); !a.needs.empty() && a.needed.front() > OfThing) info.notes.insert(info.notes.begin(), "Asks for a sacrifice: " + price(world, a.needs));
   ui.alpha = in;
   drawAbility(ui, info, it->key, {it->box.mid().x, it->over});
   ui.alpha = 1;

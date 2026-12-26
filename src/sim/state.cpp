@@ -67,7 +67,7 @@ template <class A> void fields(A& a, Effect& e) {
        e.angle, e.splash, e.heal, e.shield, e.shieldTime, e.haste, e.hasteTime, e.hear, e.light, e.boost, e.boostTime, e.supply, e.material,
        e.what, e.index, e.amount, e.anywhere, e.lasts, e.tribute, e.over, e.cards, e.pack, e.wounded,
        e.lines, e.reach, e.size, e.step, e.open, e.once, e.apart, e.bounces, e.cleanse, e.mate, e.tempo,
-       e.guard, e.guardReach, e.guardAngle, e.web, e.wielded, e.heavy, e.turn);
+       e.guard, e.guardReach, e.guardAngle, e.web, e.wielded, e.heavy, e.turn, e.blade, e.answer, e.bats, e.brittle, e.ring, e.carry, e.slam, e.slamStun);
 }
 template <class A> void fields(A& a, Fighter& f) {
   each(a, f.id, f.def, f.team, f.brain, f.pos, f.vel, f.knock, f.facing, f.health, f.lasting, f.stunned, f.slowed, f.slowAmount, f.invulnerable, f.act, f.actTime, f.castSlot, f.castTime, f.castDir,
@@ -75,7 +75,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.shells, f.reload, f.reloadFor, f.wound);
   each(a, f.owner, f.life, f.entering, f.self, f.form, f.rest, f.pick, f.castPick, f.magazine, f.bag, f.stock, f.shield, f.shielded, f.haste, f.hasted, f.boost, f.boosted, f.frail,
        f.hearing, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
-  each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted,
+  each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted, f.sheathed, f.answer,
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
        f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.worth, f.gold, f.done, f.choices);
 }
@@ -140,7 +140,7 @@ bool World::load(const std::vector<uint8_t>& data) {
 bool World::sane() const {
   const auto someone = [&](int id) { return id >= 0 && size_t(id) < fighters_.size(); };
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
-  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Recall && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
+  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Reap && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
   const int characters = int(fixed_->defs.size());
   if (phase_ > Phase::Shop || market_ > Market::Draft || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ >= kTeams || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
   for (const int n : made_) if (n < 0) return false;

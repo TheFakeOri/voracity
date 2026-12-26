@@ -8,23 +8,33 @@
       "face": [-0.02, 1.635, 0.56],
       "title": "The Hollow Blade", "role": "Duelist",
       "about": "He sold his heart for a sword that never dulls. Now he walks from fight to fight, looking for anything that fills the gap.",
-      "weight": 3, "reach": 3, "speed": 5, "trick": 1,
+      "weight": 3, "reach": 3, "speed": 5, "trick": 4,
       "moves": {
-        "rend": "Quick cuts in a wide arc. Hold to keep swinging.",
-        "marrow_lance": "A lance of cold light that goes through everybody in its way.",
-        "famished_rush": "A dash that wounds and can't be hit while it lasts."
-      }
+        "rend": "Quick cuts in a wide arc. Hold to keep swinging. Each one leaves a Hollow Cut.",
+        "quick_draw": "The first blow out of the sheath: long, wide and strong. Leaves three Hollow Cuts.",
+        "marrow_lance": "A lance of bone that goes through everybody in its way, slows them and leaves two Hollow Cuts.",
+        "still_water": "Hand on the hilt, he waits. The first blow or shot does nothing, and he strikes back at once.",
+        "ripple": "He is already behind the blow.",
+        "nothing_left": "He puts the sword away, and every Hollow Cut opens at once, wherever they are.",
+        "famished_rush": "A dash that cuts whoever he passes and can't be hit while it lasts.",
+        "last_stroke": "One step through everybody in his way. Then he slowly puts the sword away, and every cut opens deeper."
+      },
+      "note": "Hollow Cuts do nothing until he puts his sword away. Then all of them open at once, and the next blow out of the sheath is his best."
     },
     "holgrun": {
       "face": [-0.155, 1.77, 0.52],
       "title": "The Quarry King", "role": "Bruiser",
       "about": "Forty years under the mountain left him deaf, patient and very hard to move. The axe was his foreman's.",
-      "weight": 5, "reach": 2, "speed": 2, "trick": 1,
+      "weight": 5, "reach": 3, "speed": 2, "trick": 3,
       "moves": {
-        "cleave": "Slow, heavy chops that throw opponents back.",
-        "fault_line": "Splits the ground: a slam around him and a shockwave ahead. Stuns.",
-        "iron_charge": "Lowers his shoulder and runs somebody over. Stuns."
-      }
+        "cleave": "Slow, heavy chops that throw opponents back. Hit a boulder and it rolls to where you point.",
+        "fault_line": "Splits the ground: a slam and a shockwave ahead that stuns. A boulder rises where it ends.",
+        "hew": "Rips a boulder out of the ground. It blocks the way and shots, until somebody breaks it or he knocks it away.",
+        "stone_supper": "Eats a boulder next to him. Heals him and turns his skin to stone for a while.",
+        "iron_charge": "Lowers his shoulder and carries somebody along. Into a wall or a boulder it hurts twice.",
+        "the_pit": "Brings down the ground: a ring of stones shuts everybody in, him too. Every one of them can be knocked inwards."
+      },
+      "note": "Boulders are his ammunition, his cover and his dinner. One that rolls into another passes the push on."
     },
     "strafe": {
       "face": [-0.108, 1.61, 0.44],

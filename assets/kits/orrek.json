@@ -1,0 +1,24 @@
+{
+  "folder": "models/",
+  "upper": "waist",
+  "hand": "hand.R",
+  "torso": ["waist", "spine", "chest"],
+  "stances": {
+    "out": { "idle": "idle", "run": "run", "strides": [3.1, 3.1, 3.1, 3.1] },
+    "in": { "idle": "idle_in", "run": "run_in", "strides": [3.1, 3.1, 3.1, 3.1] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "weapons": [
+    { "stance": "out", "fire": { "clip": "attack", "strike": 0.33 } },
+    { "stance": "in", "fire": { "clip": "draw", "strike": 0.17 } }
+  ],
+  "abilities": {
+    "marrow_lance": { "clip": "cast", "strike": 0.42 },
+    "still_water": { "clip": "still" },
+    "ripple": { "clip": "draw", "strike": 0.17 },
+    "nothing_left": { "clip": "sheathe", "strike": 0.42 },
+    "famished_rush": { "clip": "dash" },
+    "last_stroke": { "clip": "last", "strike": 0.4 }
+  }
+}

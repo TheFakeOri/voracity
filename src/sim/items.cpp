@@ -30,7 +30,7 @@ bool harms(const CharacterDef& c, const Effect& e) {
   if (e.kind != EffectKind::Place && e.kind != EffectKind::Lob && e.kind != EffectKind::Trigger && e.kind != EffectKind::Projectile) return false;
   if (e.index < 0 || size_t(e.index) >= c.things.size()) return false;
   const ThingDef& k = c.things[size_t(e.index)];
-  return k.damage > 0 || std::any_of(k.effects.begin(), k.effects.end(), [](const Effect& x) { return x.damage > 0 || x.burn > 0 || x.bleed > 0; });
+  return k.damage > 0 || (!k.roll.empty() && k.roll[0].damage > 0) || std::any_of(k.effects.begin(), k.effects.end(), [](const Effect& x) { return x.damage > 0 || x.burn > 0 || x.bleed > 0; });
 }
 // Whether doing it twice does more than doing it once. Shields and haste only start anew, and there is one of whoever turns into something.
 bool doubles(const CharacterDef& c, const Effect& e) {

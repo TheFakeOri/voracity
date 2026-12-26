@@ -18,6 +18,7 @@ void Props::event(const Event& e, const World& world) {
   for (ThingView& v : things_) {
     if (v.thing.id != e.other || v.ending >= 0) continue;
     if (e.kind == EventKind::Struck) v.flash = 1;
+    if (e.kind == EventKind::Rolled) v.why = 5, v.ending = 0;    // it is a shot from now on
     if (e.kind != EventKind::Gone) continue;
     v.why = std::max(1, int(e.amount)), v.ending = 0;
     if (e.slot >= 0 && size_t(e.slot) < world.fighters().size()) v.taker = world.fighters()[size_t(e.slot)].pos;
@@ -101,7 +102,7 @@ void Props::update(float dt, const World& world, const Content& content, const s
       for (v.debt += dt * 34 * saturate((left - .9f) * 2); v.debt >= 1; v.debt -= 1) effects.smoke(v.pos, v.def->smoke * saturate(v.age / .8f));
     }
   }
-  std::erase_if(things_, [](const ThingView& v) { return v.ending >= 0 && v.ending >= length(v) + (v.why == 3 ? 0.f : kDissolve); });
+  std::erase_if(things_, [](const ThingView& v) { return v.ending >= 0 && v.ending >= length(v) + (v.why == 3 || v.why == 5 ? 0.f : kDissolve); });
   for (Prop& p : props_) {
     const std::vector<PropStep>& steps = p.def().steps;
     p.time += dt;
@@ -137,6 +138,25 @@ Instance Props::rolling(const ThingLook& k, glm::vec2 pos, float yaw, float time
   if (k.idle) i.clipA = k.idle.clip;
   i.transform = glm::rotate(i.transform, .09f, glm::vec3(1, 0, 0));
   return i;
+}
+Instance Props::tumbling(const ThingLook& k, const Renderer& r, glm::vec2 pos, glm::vec2 dir, float way) {
+  const float middle = r.info(k.model).boundsMax.y * .5f, size = middle * k.scale * k.tall;
+  Instance i;
+  i.model = k.model;
+  i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(pos, size)), way / std::max(.1f, size), glm::vec3(dir.y, 0, -dir.x));
+  i.transform = glm::translate(glm::scale(glm::rotate(i.transform, angleOf(dir) + k.yaw, glm::vec3(0, 1, 0)), glm::vec3(1, k.tall, 1) * k.scale), glm::vec3(0, -middle, 0));
+  if (k.idle) i.clipA = k.idle.clip;
+  return i;
+}
+void Props::wreck(const World& world, const Content& content, int def, int kind, int owner, glm::vec2 pos, float yaw) {
+  const Kit* kit = content.kits[size_t(def)].get();
+  if (!kit || size_t(kind) >= kit->things.size() || kit->things[size_t(kind)].model < 0 || !kit->things[size_t(kind)].destroyed) return;
+  Thing t;
+  t.id = -1, t.owner = owner, t.team = world.fighters()[size_t(owner)].team, t.def = int16_t(def), t.kind = int16_t(kind), t.pos = pos, t.angle = yaw;
+  ThingView v{t, &kit->things[size_t(kind)], &world.kind(t), kit};
+  v.pos = pos, v.age = v.def->arm + kAppear, v.why = 2, v.ending = 0;
+  v.now = pose(v), v.blend = 1;
+  things_.push_back(v);
 }
 float Props::height(int thing) const {
   for (const ThingView& v : things_) if (v.thing.id == thing && v.ending < 0) return v.top;

@@ -2882,8 +2882,9 @@ TEST(bots, hero_against_rival) {
     const Tally t = tournament(arena, 0, 1, kSeeds);
     report(name, t, kSeeds);
     CHECK(t.unfinished == 0 && t.stuck == 0);
-    CHECK(t.wins[0] > kSeeds * .35 && t.wins[0] < kSeeds * .65);
-    CHECK(t.time / kSeeds > 12 && t.time / kSeeds < 28);
+    const double off = name == std::string("flat") ? .3 : .15;       // without a single wall Holgrun has nothing to charge anybody into
+    CHECK(std::abs(double(t.wins[0]) / kSeeds - .5) < off);
+    CHECK(t.time / kSeeds > 10 && t.time / kSeeds < 28);
   }
 }
 // ---- Strafe: throws, weapon swap and chained leaps, on the frozen kit in tests/data
@@ -3288,6 +3289,233 @@ TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap"
   "jaw_of_debts", "hanging_verdict", "mirror_grave", "bramble_cellar", "widow_lantern", "ember_writ", "ninefold_blades", "borrowed_hour", "magpies_due", "wax_seal", "long_winter", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
 TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
 TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "full_loom"}); }
+// ---- the first two: a blade that does its work when it is put away, and boulders
+std::vector<CharacterDef> first(const char* who) {
+  std::vector<CharacterDef> c(2);
+  std::string err;
+  CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + who + ".json", c[0], err));
+  c[1] = brawler();
+  c[1].health = 1000;
+  CHECK(link(c, err));
+  if (!err.empty()) std::printf("  %s\n", err.c_str());
+  for (AbilityDef& a : c[0].abilities) a.warmup = 0;
+  return c;
+}
+int cuts(const Rig& r) { return r.w.stacks(r.foe(), SharedCount); }
+float lost(const Rig& r) { return 1000 - r.foe().health; }
+const Effect& first(const Rig& r, int slot, int pick = 0) { return r.w.def(0).ability(slot, pick).effects.front(); }
+float perCut(const Rig& r) { return first(r, Skill3).damage; }
+TEST(sheath, begins_with_the_long_draw) {
+  Rig r(flat(), first("hero"), 1, {0, 0}, Brain::Dummy, {3, 0});
+  CHECK(r.me().sheathed && r.w.ability(r.me(), Attack).id == "quick_draw");
+  r.tap(Attack), r.step(30);
+  CHECK(!r.me().sheathed && r.w.ability(r.me(), Attack).id == "rend");
+  CHECK(cuts(r) == 3);
+  NEAR(lost(r), first(r, Attack, 1).damage, .01);
+  r.step(60);
+  r.in.hold[Attack] = true;
+  for (int i = 0; i < 150; ++i) r.in.aim = r.foe().pos, r.in.move = glm::distance(r.foe().pos, r.me().pos) > 1.5f ? norm(r.foe().pos - r.me().pos, {1, 0}) : vec2(0), r.step();
+  r.in.hold[Attack] = false;
+  CHECK(cuts(r) > 5);
+}
+TEST(sheath, cuts_open_when_it_goes_back) {
+  Rig r(flat(), first("hero"), 1, {0, 0}, Brain::Dummy, {3, 0});
+  r.tap(Attack), r.step(40);
+  const float before = lost(r);
+  r.in.aim = {-5, 0}, r.in.move = {-1, 0};       // from anywhere, whatever stands in between
+  r.step(60);
+  r.tap(Skill3);
+  CHECK(until(r, EventKind::Reaped, 30));
+  NEAR(lost(r) - before, 3 * perCut(r), .01);
+  CHECK(cuts(r) == 0 && r.me().sheathed && r.foe().stunned <= 0);
+  r.step(400);
+  CHECK(r.me().sheathed && r.w.ready(r.me(), Skill3));
+  r.tap(Skill3), r.step(30);
+  CHECK(!count(r.w, EventKind::Reaped));
+  NEAR(lost(r) - before, 3 * perCut(r), .01);
+}
+TEST(sheath, all_eight_stun_and_heal) {
+  Rig r(flat(), first("hero"), 1, {0, 0}, Brain::Dummy, {1.4f, 0});
+  for (int i = 0; i < 400 && cuts(r) < 8; ++i) r.in.aim = r.foe().pos, r.in.move = glm::distance(r.foe().pos, r.me().pos) > 1.5f ? norm(r.foe().pos - r.me().pos, {1, 0}) : vec2(0), r.in.hold[Attack] = true, r.step();
+  r.in.hold[Attack] = false, r.in.move = {0, 0};
+  CHECK(cuts(r) == 8);
+  r.step(30);
+  r.tap(Skill3);
+  CHECK(until(r, EventKind::Reaped, 40) && r.foe().stunned > .5f);
+}
+TEST(sheath, the_cuts_close_by_themselves) {
+  Rig r(flat(), first("hero"), 1, {0, 0}, Brain::Dummy, {3, 0});
+  r.tap(Attack), r.step(60);
+  CHECK(cuts(r) == 3);
+  r.step(60 * 7);
+  CHECK(cuts(r) == 0);
+}
+TEST(sheath, still_water_answers) {
+  std::vector<CharacterDef> c = first("hero");
+  for (const bool shot : {false, true}) {
+    World w(flat(), c, 5);
+    w.addFighter(0, 0, Brain::Human, {0, 0}), w.addFighter(1, 1, Brain::Human, {shot ? 5.f : 1.5f, 0});
+    Input in[2];
+    in[0].aim = {-5, 0}, in[1].aim = {0, 0};
+    while (w.phase() == Phase::Countdown) w.step(in, 2);
+    in[0].hold[Skill2] = true;
+    w.step(in, 2);
+    in[1].hold[shot ? int(Skill) : int(Attack)] = true;
+    int answered = 0;
+    for (int i = 0; i < 90; ++i) {
+      w.step(in, 2), answered += count(w, EventKind::Answered, 0);
+      in[0].hold[Skill2] = in[1].hold[Skill] = in[1].hold[Attack] = false;
+    }
+    CHECK(answered == 1);
+    CHECK(w.fighters()[0].health == c[0].health);
+    NEAR(w.fighters()[1].health, 1000 - c[0].ability(Skill2, 1).effects.back().damage, .01);
+    CHECK(w.stacks(w.fighters()[1], SharedCount) == 3 && !w.fighters()[0].sheathed);
+    if (shot) CHECK(w.fighters()[0].pos.x > 3);
+  }
+}
+TEST(sheath, still_water_alone_only_costs_time) {
+  Rig r(flat(), first("hero"), 1, {0, 0}, Brain::Dummy, {3, 0});
+  r.tap(Attack), r.step(60);
+  r.tap(Skill2), r.step(60);
+  CHECK(r.me().sheathed && r.me().answer <= 0 && r.me().castSlot < 0 && r.me().cooldown[Skill2] > 7 && cuts(r) == 3);
+}
+TEST(sheath, the_last_stroke) {
+  Rig r(flat(), first("hero"), 1, {-3, 0}, Brain::Dummy, {1, 0});
+  r.tap(Ult);
+  r.step(50);
+  CHECK(r.me().pos.x > 4 && cuts(r) == 3 && r.foe().stunned > 0 && !r.me().sheathed);
+  r.step(60);
+  CHECK(cuts(r) == 0 && r.me().sheathed);
+  NEAR(lost(r), first(r, Ult).damage + 3 * r.w.def(0).ability(Ult, 0).effects.back().damage, .01);
+}
+const Thing* stone(const Rig& r) { return r.w.things().empty() ? nullptr : &r.w.things()[0]; }
+TEST(boulders, one_is_pulled_up_and_knocked_away) {
+  Rig r(flat(), first("rival"), 1, {-4, 0}, Brain::Dummy, {4, 0});
+  r.tap(Skill2), r.step(60);
+  CHECK(stone(r) && r.w.built().size() == 1);
+  if (!stone(r)) return;
+  NEAR(stone(r)->pos.x, -1.8, .1);
+  r.tap(Attack);
+  CHECK(until(r, EventKind::Rolled, 30));
+  CHECK(r.w.things().empty() && r.w.built().empty());
+  r.step(2);
+  CHECK(r.w.projectiles().size() == 1);
+  CHECK(until(r, EventKind::Hit, 60));
+  NEAR(lost(r), r.w.def(0).things[0].roll[0].damage, .01);
+  CHECK(r.foe().stunned > .3f && r.w.projectiles().empty());
+}
+TEST(boulders, it_comes_to_rest_or_breaks) {
+  Rig r(flat(), first("rival"), 1, {-10, 5}, Brain::Dummy, {10, -8});
+  r.in.aim = {10, 5};
+  r.tap(Skill2), r.step(60), r.tap(Attack);
+  r.step(80);
+  CHECK(stone(r) && r.w.projectiles().empty());
+  if (stone(r)) NEAR(stone(r)->pos.x, 3.2, .3);
+  Rig b(flat(), first("rival"), 1, {10, 5}, Brain::Dummy, {-10, -8});
+  b.in.aim = {14, 5};
+  b.tap(Skill2), b.step(40), b.tap(Attack);
+  int bounced = 0;
+  for (int i = 0; i < 90; ++i) b.step(), bounced += count(b.w, EventKind::Bounced);
+  CHECK(bounced == 1);                           // comes back off the first wall
+}
+TEST(boulders, one_passes_its_push_to_the_next) {
+  std::vector<CharacterDef> c = first("rival");
+  c[0].abilities[Skill2].cooldown = .1f, c[0].abilities[Skill2].castTime = .3f;
+  Rig r(flat(), c, 1, {-8, 0}, Brain::Dummy, {8, 0});
+  r.in.aim = {-5, 0}, r.tap(Skill2), r.step(60), r.tap(Attack), r.step(90);
+  r.in.aim = {8, 0};
+  r.tap(Skill2), r.step(60);
+  CHECK(r.w.things().size() == 2);
+  r.tap(Attack);
+  int rolled = 0;
+  for (int i = 0; i < 100; ++i) r.step(), rolled += count(r.w, EventKind::Rolled);
+  CHECK(rolled == 2 && r.w.things().size() == 1);
+  NEAR(lost(r), r.w.def(0).things[0].roll[0].damage, .01);
+}
+TEST(boulders, the_wave_leaves_one) {
+  Rig r(flat(), first("rival"), 1, {-4, 0}, Brain::Dummy, {6, 6});
+  r.in.aim = {8, 0};
+  r.tap(Skill), r.step(90);
+  CHECK(stone(r));
+  if (stone(r)) NEAR(stone(r)->pos.x, 3.5, .5);
+}
+TEST(boulders, stone_supper_needs_one_close_by) {
+  Rig r(flat(), first("rival"), 1, {-4, 0}, Brain::Dummy, {4, 0});
+  CHECK(!r.w.ready(r.me(), Skill3));
+  r.tap(Skill3), r.step(40);
+  CHECK(r.casts == 0);
+  r.tap(Skill2), r.step(60);
+  CHECK(r.w.ready(r.me(), Skill3));
+  r.tap(Skill3), r.step(40);
+  CHECK(r.w.things().empty() && r.me().shield > 20 && r.me().cooldown[Skill3] > 7);
+}
+TEST(boulders, the_charge_carries_into_walls) {
+  ArenaDef a = flat();
+  a.walls = {{{3, 0}, {.5f, 2}, 0, false, false}};
+  Rig r(a, first("rival"), 1, {-1.5f, 0}, Brain::Dummy, {0, 0});
+  r.in.move = {1, 0};
+  r.tap(Dash);
+  CHECK(until(r, EventKind::Slammed, 30));
+  r.in.move = {0, 0};
+  r.step(1);
+  NEAR(lost(r), first(r, Dash).damage + first(r, Dash).slam, .01);
+  CHECK(r.foe().stunned > .7f && !r.me().dashing);
+  Rig f(flat(), first("rival"), 1, {-1.5f, 0}, Brain::Dummy, {0, 0});
+  f.in.move = {1, 0};
+  f.tap(Dash), f.in.move = {0, 0}, f.step(20);
+  NEAR(lost(f), first(f, Dash).damage, .01);
+  CHECK(f.foe().pos.x > 3 && f.foe().pos.x > f.me().pos.x);
+}
+TEST(boulders, the_charge_and_a_boulder) {
+  Rig r(flat(), first("rival"), 1, {-4, 0}, Brain::Dummy, {4, 0});
+  r.tap(Skill2), r.step(60);
+  r.in.move = {1, 0};
+  r.tap(Dash);
+  CHECK(until(r, EventKind::Rolled, 20));
+  r.in.move = {0, 0};
+  r.step(60);
+  CHECK(lost(r) >= r.w.def(0).things[0].roll[0].damage && r.me().pos.x > .5f);    // it went ahead, and nothing held the charge up
+}
+TEST(boulders, the_pit_locks_in) {
+  Rig r(flat(), first("rival"), 1, {-3, 0}, Brain::Bot, {1, 0});
+  r.tap(Ult), r.step(70);
+  CHECK(r.w.things().size() == 11);
+  const vec2 centre{1, 0};
+  for (const Thing& t : r.w.things()) NEAR(glm::distance(t.pos, centre), 3.8, .2);
+  World w = r.w;
+  Input in[2];
+  in[1].move = {1, .2f};
+  CHECK(glm::distance(r.foe().pos, centre) < 3.5f);
+  r.step(60 * 7);
+  CHECK(r.w.things().size() < 11);
+}
+TEST(boulders, others_can_break_them) {
+  std::vector<CharacterDef> c = first("rival");
+  c[0].abilities[Skill2].cooldown = 60;
+  World w(flat(), c, 5);
+  w.addFighter(0, 0, Brain::Human, {-4, 0}), w.addFighter(1, 1, Brain::Human, {0, 0});
+  Input in[2];
+  in[0].aim = {4, 0}, in[1].aim = {-4, 0};
+  while (w.phase() == Phase::Countdown) w.step(in, 2);
+  in[0].hold[Skill2] = true, w.step(in, 2), in[0].hold[Skill2] = false;
+  in[1].hold[Attack] = true;
+  int gone = 0;
+  for (int i = 0; i < 60 * 5; ++i) { w.step(in, 2); for (const Event& e : w.events()) gone += e.kind == EventKind::Gone && e.amount == 2; }
+  CHECK(gone == 1 && w.things().empty());
+}
+TEST(boulders, saved_and_loaded_in_the_middle_of_it) {
+  for (const char* who : {"hero", "rival"}) {
+    World w(flat(), first(who), 5);
+    w.addFighter(0, 0, Brain::Bot, {-4, 0}), w.addFighter(0, 1, Brain::Bot, {4, 0});
+    World other = w;
+    for (int i = 0; i < 60 * 40; ++i) {
+      w.step({});
+      if (i % 97 == 0) { CHECK(other.load(w.save())); CHECK(other.checksum() == w.checksum()); }
+      else if (i % 97 < 60 && i > 97) { other.step({}); CHECK(other.checksum() == w.checksum()); }
+      else other = w;
+    }
+  }
+}
 // The main map
 ArenaDef knellwater() {
   ArenaDef a;

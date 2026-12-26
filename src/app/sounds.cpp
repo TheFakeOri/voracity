@@ -79,7 +79,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Rays: p.owner = -1; p.seconds = 0; if (rays_ != e.other) audio_.cue("rays", e.fx, p); rays_ = e.other; break;     // once for all that leave together
     case EventKind::Returned: p.seconds = 0; audio_.cue("returned", def.id, p); break;
     case EventKind::Swallowed: p.owner = -1; p.seconds = 0; audio_.cue("swallowed", e.fx, p); break;
-    case EventKind::Gone: p.owner = -1; p.seconds = 0; audio_.cue(e.amount == 3 ? "taken" : e.amount == 2 ? "broken" : "gone", e.fx, p); break;
+    case EventKind::Gone: if (e.amount == 4) break; p.owner = -1; p.seconds = 0; audio_.cue(e.amount == 3 ? "taken" : e.amount == 2 ? "broken" : "gone", e.fx, p); break;
     case EventKind::Summoned: p.seconds = 0; audio_.cue("summoned", def.id, p); break;
     case EventKind::Expired: p.owner = -1; p.seconds = 0; audio_.cue("expired", def.id, p); break;
     case EventKind::Tribute: p.owner = -1; p.seconds = 0; audio_.cue("tribute", def.id, p); break;
@@ -93,6 +93,10 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Grown: p.owner = -1; p.seconds = 0; p.pitch = 1 - .06f * (e.amount - 1); audio_.cue("grown", def.id, p); break;     // the higher, the deeper
     case EventKind::Bought: case EventKind::Sold: if (e.fighter == me) audio_.cue("shop", e.kind == EventKind::Bought ? "bought" : "sold", flat); break;
     case EventKind::ItemUsed: case EventKind::ItemSprung: p.seconds = 0; audio_.cue("item", e.fx, p); break;
+    case EventKind::Answered: p.seconds = 0; audio_.cue("answered", def.id, p); break;
+    case EventKind::Reaped: p.owner = -1; p.seconds = 0; p.volume *= .75f + .25f * std::min(1.f, e.amount / 5); audio_.cue("reaped", e.fx, p); break;     // the more, the louder
+    case EventKind::Rolled: p.owner = -1; p.seconds = 0; audio_.cue("rolled", e.fx, p); break;
+    case EventKind::Slammed: p.owner = -1; p.seconds = 0; audio_.cue("slammed", e.fx, p); break;
     case EventKind::Perched: p.seconds = 0; audio_.cue("perched", def.id, p); break;
     case EventKind::Executed: p.owner = -1; audio_.cue("executed", e.fx, p); break;
     case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); break;

@@ -2,35 +2,70 @@
   "id": "holgrun",
   "name": "Holgrun",
   "model": "models/rival.glb",
-  "health": 208,
-  "speed": 5.1,
+  "health": 145,
+  "speed": 4.9,
   "radius": 0.5,
   "color": [0.9, 0.68, 0.48],
   "clips": {
     "idle": "idle", "run": "run", "attack": "attack", "dash": "dash", "cast": "cast", "hit": "hit", "death": "death",
     "attack.strike": "0.32", "cast.strike": "0.6"
   },
+  "things": {
+    "boulder": {
+      "name": "Boulder", "radius": 0.72, "health": 36, "arm": 0.25, "life": 16, "limit": 4,
+      "walls": [{ "center": [0, 0], "half": [0.72, 0.72], "circle": true, "height": 1.4 }],
+      "roll": { "kind": "projectile", "damage": 16, "knockback": 9, "stun": 0.45, "speed": 15, "range": 11, "radius": 0.6, "bounces": 1, "heavy": true, "brittle": true, "what": "boulder", "fx": "boulder" }
+    },
+    "pit_stone": {
+      "name": "Pit Stone", "radius": 0.72, "health": 40, "arm": 0.3, "life": 7, "limit": 24, "group": "pit",
+      "walls": [{ "center": [0, 0], "half": [0.72, 0.72], "circle": true, "height": 1.4 }],
+      "roll": { "kind": "projectile", "damage": 16, "knockback": 9, "stun": 0.45, "speed": 15, "range": 11, "radius": 0.6, "bounces": 1, "heavy": true, "brittle": true, "what": "boulder", "fx": "boulder" }
+    }
+  },
   "abilities": {
     "attack": {
-      "id": "cleave", "name": "Cleave", "clip": "attack", "fx": "heavy_windup",
+      "id": "cleave", "name": "Cleave", "clip": "attack", "fx": "heavy_windup", "icon": "ui/holgrun/cleave.png",
       "cooldown": 0.9, "castTime": 0.26, "recover": 0.24, "moveScale": 0.55,
       "effects": [
-        { "kind": "melee_cone", "at": 0.2, "damage": 13, "knockback": 4, "range": 2.4, "halfAngle": 62, "fx": "heavy_cleave" }
+        { "kind": "melee_cone", "at": 0.2, "damage": 9.5, "knockback": 4, "range": 2.4, "halfAngle": 62, "bats": true, "fx": "heavy_cleave" }
       ]
     },
     "skill": {
-      "id": "fault_line", "name": "Fault Line", "clip": "cast", "fx": "quake_windup",
-      "cooldown": 6, "castTime": 0.46, "recover": 0.22, "moveScale": 0.2,
+      "id": "fault_line", "name": "Fault Line", "clip": "cast", "fx": "quake_windup", "icon": "ui/holgrun/fault_line.png",
+      "cooldown": 7, "castTime": 0.46, "recover": 0.22, "moveScale": 0.2,
       "effects": [
-        { "kind": "area_burst", "at": 0.4, "damage": 7, "knockback": 3, "range": 1.3, "radius": 1.4, "fx": "quake_slam" },
-        { "kind": "projectile", "at": 0.42, "damage": 14, "knockback": 3, "stun": 0.35, "speed": 13, "range": 7.5, "radius": 0.45, "pierce": true, "heavy": true, "fx": "quake_wave" }
+        { "kind": "area_burst", "at": 0.4, "damage": 6, "knockback": 3, "range": 1.3, "radius": 1.4, "fx": "quake_slam" },
+        { "kind": "projectile", "at": 0.42, "damage": 12, "knockback": 3, "stun": 0.35, "speed": 13, "range": 7.5, "radius": 0.45, "pierce": true, "heavy": true, "what": "boulder", "fx": "quake_wave" }
+      ]
+    },
+    "skill2": {
+      "id": "hew", "name": "Hew", "clip": "cast", "fx": "hew_windup", "icon": "ui/holgrun/hew.png",
+      "cooldown": 7, "charges": 2, "castTime": 0.3, "recover": 0.16, "moveScale": 0.4,
+      "effects": [
+        { "kind": "area_burst", "at": 0.24, "damage": 5, "knockback": 7, "range": 2.2, "radius": 1.1, "fx": "hew" },
+        { "kind": "place", "at": 0.25, "what": "boulder", "range": 2.2 }
+      ]
+    },
+    "skill3": {
+      "id": "stone_supper", "name": "Stone Supper", "clip": "cast", "fx": "supper_windup", "icon": "ui/holgrun/stone_supper.png", "needs": ["boulder"],
+      "cooldown": 9, "castTime": 0.42, "recover": 0.14, "moveScale": 0.35,
+      "effects": [
+        { "kind": "aid", "at": 0.36, "heal": 10, "shield": 28, "shieldTime": 5, "fx": "stone_supper" }
       ]
     },
     "dash": {
-      "id": "iron_charge", "name": "Iron Charge", "clip": "dash", "fx": "charge_start",
-      "cooldown": 4.5, "castTime": 0.26, "recover": 0.1, "moveScale": 1,
+      "id": "iron_charge", "name": "Iron Charge", "clip": "dash", "fx": "charge_start", "icon": "ui/holgrun/iron_charge.png",
+      "cooldown": 5, "castTime": 0.34, "recover": 0.1, "moveScale": 1,
       "effects": [
-        { "kind": "dash", "at": 0, "damage": 8, "knockback": 6, "stun": 0.2, "range": 4, "duration": 0.26, "radius": 0.7, "hitOnPass": true, "fx": "heavy_charge" }
+        { "kind": "dash", "at": 0, "damage": 7, "stun": 0.35, "range": 5, "duration": 0.34, "radius": 0.7, "hitOnPass": true, "carry": true, "slam": 10, "slamStun": 0.8, "fx": "heavy_charge" }
+      ]
+    },
+    "ult": {
+      "id": "the_pit", "name": "The Pit", "clip": "cast", "fx": "pit_windup", "icon": "ui/holgrun/the_pit.png",
+      "cooldown": 42, "warmup": 15, "castTime": 0.64, "recover": 0.24, "moveScale": 0.15,
+      "effects": [
+        { "kind": "area_burst", "at": 0.56, "damage": 14, "knockback": -5, "slow": 0.4, "slowTime": 1.5, "range": 4, "radius": 3.9, "fx": "pit_slam" },
+        { "kind": "place", "at": 0.57, "what": "pit_stone", "range": 4, "ring": 3.8, "count": 11 }
       ]
     }
   }

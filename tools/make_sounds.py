@@ -107,6 +107,49 @@ def rush_orrek():                           # a hungry breath, robes and air
     return out
 
 
+# ---- Orrek's scabbard and his cuts -------------------------------------------------------------------------------------------------
+DRAWN = SW + 'R26-24'                       # a sword drawn from its sheath and put back
+def rings(at, length=.8, by=1.0): return level(air(hp(pitch(cut(SW + 'R26-33', at, length, end=length * .7), by), 500), -12))
+@recipe
+def draw_blade():                           # out in one breath: the edge passes 0.10 s in
+    out = []
+    for i, (t, w) in enumerate(((.47, 2.8), (3.98, 8.05), (10.2, 5.45), (16.6, 10.0))):
+        scrape = shape(air(hp(pitch(cut(DRAWN, t, .5, start=.004, end=.3), 1.45), 900), -9), .07, .5)
+        out.append(yard(mix((level(whoosh('R26-27', w, .88, .10, .5, -6)), 0), (level(scrape), -4), (rings((5.07, .74, 14.26, 18.58)[i], .7, 1.25), -17, .05)), -21))
+    return out
+@recipe
+def sheathe():                              # in, slowly, and the guard clicks shut 0.30 s in
+    out = []
+    for t, k in ((6.78, 15.8), (13.6, 19.5), (19.42, 12.69)):
+        slide = air(hp(cut(DRAWN, t, .29, start=.06, end=.05), 800), -12)
+        shut = mix((level(bite(hp(cut('SSE_Library_MECHANICAL/MECHClik', k, .16), 300), 5)), 0), (level(lp(cut('Red_Library_Foley_Props_1/R15-80', first('Red_Library_Foley_Props_1/R15-80') / RATE, .15), 1800)), -5))
+        out.append(yard(mix((level(slide), -7), (shut, 0, .295)), -21))
+    return out
+@recipe
+def still_water():                          # he holds his breath and one low note stands in the air
+    out = []
+    for g, by in ((.27, .62), (.27, .55)):
+        note = fade(hp(lp(pitch(source('Red_Library_Music/R05-02')[n(g + .2):n(g + 1.6)], by), 1500), 110)[:n(.95)], .2, .6)
+        cloth = lp(peak_at(F3 + 'R26-10', 2.2, .5, .12), 1800)
+        out.append(yard(mix((level(note), 0), (level(cloth), -8), (rings(23.42, .9, .8), -14, .08)), -16, 1.1))
+    return out
+@recipe
+def blade_answers():                        # steel catches the blow and throws it back
+    out = []
+    for a, b in ((.74, .7), (5.07, 3.44), (27.47, 6.27)):
+        clang = bite(air(hp(cut(SW + 'R26-33', a, 1.0, end=.7), 250), -10), 5)
+        out.append(yard(mix((level(clang), 0), (level(bite(sizzle(cut(SW + 'R26-32', b, .3), -12), 5)), -3), (level(lp(cut(FT + 'R15-20', 3.04, .3), 900)), -7), (rings(a, 1.1, 1.5), -12, .02)), -17, 1.0))
+    return out
+@recipe
+def cuts_open():                            # every cut he left opens at once: many small tears and one deep breath of a blow
+    out = []
+    for i, tears in enumerate(((3.85, 14.2, 7.55, 21.0), (9.65, 16.5, 5.55, 18.85), (11.95, 21.0, 3.85, 14.2))):
+        deep = bite(bell(lp(cut(FT + 'R15-20', (3.04, 4.93, 5.74)[i], .4), 1500), 70, 6), 6)
+        wet = [(level(sizzle(hp(pitch(cut(SW + 'R26-30', t, .32), 1.1 - .07 * k), 320), -11)), 1 - 1.5 * k, .015 + .055 * k) for k, t in enumerate(tears)]
+        out.append(yard(drive(mix((level(deep), 0), *wet, (smack(i), -4), (level(lp(cut(SW + 'R27-07', (35.1, 43.3, 54.0)[i], .5), 3500)), -6, .10)), 1.4), -19))
+    return out
+
+
 # ---- Holgrun ---------------------------------------------------------------------------------------------------------------------
 def orc(name, at, length, by=.86):
     x = pitch(cut(name, at, length, start=.02), by)
@@ -152,6 +195,59 @@ def charge():                               # armour, wind and heavy feet
 def charge_hit():                           # a wall of iron arrives
     return [yard(drive(mix((level(bite(bell(lp(cut(FT + 'R15-20', a, .4), 2600), 70, 6), 7, .02)), 0), (level(air(cut(ME + 'METLImpt_Metal hits', b, .4), -14)), -5), (level(bite(cut(FT + 'R19-27', c, .4), 5)), -2), (smack(int(a)), -4)), 1.7), -20)
             for a, b, c in ((3.04, .58, .78), (4.93, 5.15, 3.10), (6.83, 12.82, 5.50))]
+
+
+# ---- Holgrun's boulders ------------------------------------------------------------------------------------------------------------
+STONE, DEBRIS, DRAG = RK + 'ROCK', 'SSE_Library_DIRT_SAND/DIRTMvmt', 'Red_Library_Foley_Props_1/R10-52'
+def rock(at, by=.75, length=.6, top=3500): return level(bite(bell(lp(pitch(cut(STONE, at, length), by), top), 75, 5), 5, .02))
+@recipe
+def boulder_rises():                        # torn out of the ground: earth opens, the stone settles 0.24 s in
+    out = []
+    for a, d, g in ((2.64, .77, 4.0), (6.66, 5.92, 12.0), (4.54, 10.36, 21.0)):
+        earth = sizzle(cut(DEBRIS, d, 1.0, start=.01, end=.6), -12)
+        out.append(yard(drive(mix((level(sizzle(part(DRAG, g, .35, .03, .15), -12)), -2), (level(earth), -4, .03), (rock(a), 0, .20), (level(lp(cut(FT + 'R15-20', 4.93, .4), 700)), -3)), 1.5), -18))
+    return out
+@recipe
+def boulder_knock():                        # the axe sends it off: iron on stone
+    out = []
+    for i, (a, b) in enumerate(((4.54, .58), (6.66, 5.15), (2.64, 12.82))):
+        iron = bite(air(hp(cut(ME + 'METLImpt_Metal hits', b, .4), 300), -13), 5)
+        out.append(yard(drive(mix((rock(a, .9, .5, 5000), 0), (level(iron), -5), (smack(i), -5), (level(sizzle(cut(DEBRIS, (5.92, 23.73, 24.77)[i], .5, end=.35), -10)), -10, .04)), 1.6), -19))
+    return out
+@recipe
+def boulder_roll():                         # loop
+    x = part(ND + 'NATDAval_Boulders fall', 20.0, 3.2); t = np.arange(len(x)) / RATE
+    y = sizzle(part(DRAG, 8.0, 3.2), -12)
+    turns = .72 + .28 * np.cos(2 * np.pi * t / .2)          # it isn't quite round
+    return [loop(mix((level(bell(lp(x, 2200), 80, 5)) * turns, 0), (level(hp(y, 200)), -7)), .6)]
+@recipe
+def boulder_breaks():
+    out = []
+    for i, (a, c, d) in enumerate(((2.64, 3.61, 5.92), (4.54, 11.4, 10.36), (6.66, 7.5, .77))):
+        crack_ = bite(sizzle(cut(F4 + 'R26-22', c, .6), -9), 6)
+        out.append(yard(drive(mix((rock(a, .8), 0), (level(crack_), -2), (level(sizzle(cut(DEBRIS, d, 1.3, end=.8), -10)), -7, .08), (rock((6.66, 2.64, 4.54)[i], 1.25, .4), -8, .17)), 1.5), -18))
+    return out
+@recipe
+def stone_crunch():                         # teeth that go through stone: two bites and a swallow
+    out = []
+    for i, (a, b) in enumerate(((3.61, 11.4), (7.5, 24.03))):
+        def bitten(at, by, s): return mix((level(bite(sizzle(pitch(cut(F4 + 'R26-22', at, .3), by), -9), 5)), 0), (level(lp(snap(s, 'R27-08', .3, .7), 4500)), -2, .01), (level(hp(cut(DEBRIS, 5.92, .3, end=.2), 400)), -9, .04))
+        gulp = orc(CR + 'CREAMnstr_Monster Growls', (42.80, 24.43)[i], .5, .8)
+        out.append(yard(mix((bitten(a, 1.0, 9.68), 0), (bitten(b, 1.15, 12.91), -4, .24), (level(gulp), -7, .42)), -23))
+    return out
+@recipe
+def wall_slam():                            # a body between him and the wall
+    out = []
+    for i, (a, b) in enumerate(((3.04, 2.64), (5.74, 6.66))):
+        body = bite(bell(lp(cut(FT + 'R15-20', a, .45), 2200), 65, 7), 7, .02)
+        out.append(yard(drive(mix((level(body), 0), (rock(b, .7, .7), -1, .008), (level(bite(cut(FT + 'R19-27', (.78, 5.50)[i], .4), 5)), -4), (level(sizzle(cut(DEBRIS, (10.36, 23.73)[i], 1.0, end=.6), -10)), -11, .09)), 1.7), -17, .9))
+    return out
+@recipe
+def pit_opens():                            # the ground sinks and a ring of stones comes up. Stereo
+    boom = shape(lp(cut(XP + 'EXPLReal_Dynamite', .06, 1.8, start=.001, end=1.2), 700), .15, 2.2)
+    slide = fade(part(ND + 'NATDAval_Landslide', 13.0, 2.2), .02, 1.4)
+    stones = [(rock(a, .7, .6), -5 - k, .06 + .07 * k) for k, a in enumerate((2.64, 4.54, 6.66, 2.64, 4.54))]
+    return [yard(drive(mix((level(boom), 0), (level(sizzle(slide, -11)), -5), *stones), 1.6), -14, 1.4, .5, True)]
 
 
 # ---- guns ------------------------------------------------------------------------------------------------------------------------
@@ -1164,8 +1260,8 @@ def menu_press(): return [mix(click('SSE_Library_MECHANICAL/MECHClik', a, .16, -
 
 
 STRIKES = {'awp_fire': 2, 'shotgun': 2, 'shotgun_rage': 2, 'boom_grenade': 3, 'boom_flash': 1, 'slam': 3, 'execute': 2, 'molotov_break': 1, 'landing': 1, 'lance_wall': 1,
-           'hit_blade': 1, 'hit_axe': 2, 'hit_knife': 1, 'hit_bullet': 1, 'hit_awp': 2, 'hit_buckshot': 1, 'wrecker_fire': 2, 'build_steel': 0, 'break_timber': 1, 'break_stone': 1, 'break_steel': 1, 'spikes_up': 1, 'hit_claw': 1, 'wolf_land': 2, 'giant_card': 2, 'boss_card': 2, 'card_grows': 1, 'gate_slam': 2, 'cellar_opens': 1, 'jaw_snap': 2, 'verdict': 2, 'mirror_break': 1, 'fire_gust': 1, 'card_hit': 1, 'bell_hit': 2, 'horns_hit': 1, 'jaws': 2, 'bones_hit': 1, 'briar_burst': 1, 'dawn_burst': 2, 'sun_hit': 1, 'quake_hit': 2, 'charge_hit': 2, 'lance_hit': 1}      # dB by which the first moment stands out
-LOOPS = {'quake_roll', 'fire_big', 'rage_pulse', 'wind', 'fire_small'}
+           'hit_blade': 1, 'hit_axe': 2, 'hit_knife': 1, 'hit_bullet': 1, 'hit_awp': 2, 'hit_buckshot': 1, 'wrecker_fire': 2, 'build_steel': 0, 'break_timber': 1, 'break_stone': 1, 'break_steel': 1, 'spikes_up': 1, 'hit_claw': 1, 'wolf_land': 2, 'giant_card': 2, 'boss_card': 2, 'card_grows': 1, 'gate_slam': 2, 'cellar_opens': 1, 'jaw_snap': 2, 'verdict': 2, 'mirror_break': 1, 'fire_gust': 1, 'card_hit': 1, 'bell_hit': 2, 'horns_hit': 1, 'jaws': 2, 'bones_hit': 1, 'briar_burst': 1, 'dawn_burst': 2, 'sun_hit': 1, 'quake_hit': 2, 'charge_hit': 2, 'lance_hit': 1, 'blade_answers': 1, 'cuts_open': 1, 'boulder_knock': 2, 'boulder_breaks': 1, 'wall_slam': 2, 'pit_opens': 2}      # dB by which the first moment stands out
+LOOPS = {'quake_roll', 'boulder_roll', 'fire_big', 'rage_pulse', 'wind', 'fire_small'}
 PEAKY = {'ak_shot', 'brad_shot', 'longspan_shot', 'stitcher_shot', 'wrecker_fire', 'struck_timber', 'struck_steel', 'tool_pick', 'mag_out', 'mag_in', 'night_shot', 'shutter', 'remote', 'card_wall', 'slide_back', 'awp_fire', 'shotgun', 'shotgun_rage', 'boom_grenade', 'boom_flash', 'slam', 'execute', 'shell_drop', 'clink', 'menu_move', 'menu_press', 'pin', 'reload_shell', 'reload_open', 'reload_close'}
 
 

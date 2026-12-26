@@ -65,7 +65,7 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   }
   if (k.stun && stacks > 0) {
     endDash(f);
-    f.guard = f.charging = 0;
+    f.guard = f.charging = f.answer = 0;
     breakOff(f);
   }
   if (now <= before) return;

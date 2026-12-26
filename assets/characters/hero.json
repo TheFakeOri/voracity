@@ -2,36 +2,82 @@
   "id": "orrek",
   "name": "Orrek",
   "model": "models/hero.glb",
-  "health": 180,
-  "speed": 5.6,
+  "health": 135,
+  "speed": 5.4,
   "radius": 0.45,
   "color": [0.78, 0.86, 0.72],
   "clips": {
     "idle": "idle", "run": "run", "attack": "attack", "dash": "dash", "cast": "cast", "hit": "hit", "death": "death",
     "attack.strike": "0.33", "cast.strike": "0.42"
   },
+  "sheath": { "speed": 0.1 },
+  "lasting": {
+    "hollow_cut": { "name": "Hollow Cut", "icon": "ui/lasting/hollow_cut.png", "stacks": 8, "time": 7 }
+  },
   "abilities": {
-    "attack": {
-      "id": "rend", "name": "Rend", "clip": "attack", "fx": "rend_windup",
-      "cooldown": 0.6, "castTime": 0.16, "recover": 0.22, "moveScale": 0.65,
-      "effects": [
-        { "kind": "melee_cone", "at": 0.12, "damage": 10, "knockback": 2.5, "range": 2.1, "halfAngle": 55, "fx": "rend_slash" }
-      ]
-    },
+    "attack": [
+      {
+        "id": "rend", "name": "Rend", "clip": "attack", "fx": "rend_windup", "icon": "ui/orrek/rend.png",
+        "cooldown": 0.6, "castTime": 0.16, "recover": 0.22, "moveScale": 0.65,
+        "effects": [
+          { "kind": "melee_cone", "at": 0.12, "damage": 5, "knockback": 2.5, "range": 2.1, "halfAngle": 55, "apply": [{ "what": "hollow_cut" }], "fx": "rend_slash" }
+        ]
+      },
+      {
+        "id": "quick_draw", "name": "Quick Draw", "clip": "attack", "fx": "draw_windup", "icon": "ui/orrek/quick_draw.png", "from": "sheathed",
+        "cooldown": 0.6, "castTime": 0.18, "recover": 0.24, "moveScale": 0.8,
+        "effects": [
+          { "kind": "melee_cone", "at": 0.1, "damage": 10, "knockback": 4, "range": 3.3, "halfAngle": 70, "blade": "out", "apply": [{ "what": "hollow_cut", "stacks": 3 }], "fx": "draw_slash" }
+        ]
+      }
+    ],
     "skill": {
-      "id": "marrow_lance", "name": "Marrow Lance", "clip": "cast", "fx": "lance_windup",
+      "id": "marrow_lance", "name": "Marrow Lance", "clip": "cast", "fx": "lance_windup", "icon": "ui/orrek/marrow_lance.png",
       "cooldown": 5, "castTime": 0.3, "recover": 0.18, "moveScale": 0.35,
       "effects": [
-        { "kind": "projectile", "at": 0.26, "damage": 15, "knockback": 4, "slow": 0.35, "slowTime": 1.2,
+        { "kind": "projectile", "at": 0.26, "damage": 10, "knockback": 4, "slow": 0.35, "slowTime": 1.2, "apply": [{ "what": "hollow_cut", "stacks": 2 }],
           "speed": 18, "range": 8.5, "radius": 0.3, "pierce": true, "fx": "marrow_lance" }
       ]
     },
-    "dash": {
-      "id": "famished_rush", "name": "Famished Rush", "clip": "dash", "fx": "rush_start",
-      "cooldown": 3.5, "castTime": 0.2, "recover": 0.06, "moveScale": 1,
+    "skill2": [
+      {
+        "id": "still_water", "name": "Still Water", "clip": "cast", "fx": "still_windup", "icon": "ui/orrek/still_water.png",
+        "cooldown": 9, "castTime": 0.75, "recover": 0.1, "moveScale": 0.25, "track": true,
+        "effects": [
+          { "kind": "aid", "at": 0.05, "answer": 0.7, "blade": "in", "fx": "still_water" }
+        ]
+      },
+      {
+        "id": "ripple", "name": "Ripple", "clip": "attack", "fx": "ripple_start", "icon": "ui/orrek/ripple.png", "from": "answer",
+        "cooldown": 9, "castTime": 0.24, "recover": 0.2, "moveScale": 0.4,
+        "effects": [
+          { "kind": "dash", "at": 0, "range": 4.5, "duration": 0.1, "toAim": true, "invulnerable": true, "fx": "ripple_step" },
+          { "kind": "melee_cone", "at": 0.13, "damage": 11, "knockback": 3, "range": 2.6, "halfAngle": 80, "blade": "out", "apply": [{ "what": "hollow_cut", "stacks": 3 }], "fx": "ripple_slash" }
+        ]
+      }
+    ],
+    "skill3": {
+      "id": "nothing_left", "name": "Nothing Left", "clip": "cast", "fx": "sheathe_windup", "icon": "ui/orrek/nothing_left.png",
+      "cooldown": 6, "castTime": 0.36, "recover": 0.12, "moveScale": 0.55,
       "effects": [
-        { "kind": "dash", "at": 0, "damage": 8, "knockback": 5, "range": 4.2, "duration": 0.2, "radius": 0.6,
-          "invulnerable": true, "hitOnPass": true, "fx": "famished_rush" }
+        { "kind": "reap", "at": 0.3, "what": "hollow_cut", "damage": 4, "heal": 1, "stun": 0.6, "blade": "in", "fx": "hollow_burst" }
+      ]
+    },
+    "dash": {
+      "id": "famished_rush", "name": "Famished Rush", "clip": "dash", "fx": "rush_start", "icon": "ui/orrek/famished_rush.png",
+      "cooldown": 4, "castTime": 0.2, "recover": 0.06, "moveScale": 1,
+      "effects": [
+        { "kind": "dash", "at": 0, "damage": 6, "knockback": 4, "range": 4.2, "duration": 0.2, "radius": 0.6,
+          "invulnerable": true, "hitOnPass": true, "apply": [{ "what": "hollow_cut", "stacks": 2 }], "fx": "famished_rush" }
+      ]
+    },
+    "ult": {
+      "id": "last_stroke", "name": "The Last Stroke", "clip": "dash", "fx": "last_windup", "icon": "ui/orrek/last_stroke.png",
+      "cooldown": 40, "warmup": 15, "castTime": 1.5, "recover": 0.15, "moveScale": 0.15,
+      "effects": [
+        { "kind": "dash", "at": 0.4, "damage": 10, "stun": 0.9, "range": 8.5, "duration": 0.2, "radius": 0.8, "invulnerable": true, "hitOnPass": true,
+          "blade": "out", "apply": [{ "what": "hollow_cut", "stacks": 3 }], "fx": "last_stroke" },
+        { "kind": "reap", "at": 1.4, "what": "hollow_cut", "damage": 6, "heal": 1, "stun": 0.6, "blade": "in", "fx": "last_burst" }
       ]
     }
   }

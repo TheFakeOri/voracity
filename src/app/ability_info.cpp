@@ -75,6 +75,16 @@ struct Teller {
     if (e.hear > 0) note("You hear everybody through walls for " + seconds(e.hear * (1 + has.abilities)));
     if (e.cleanse) note("Takes everything bad off you");
     if (e.guard >= 1) note("Sends shots back from every side for " + seconds(e.guard));
+    if (e.answer > 0) {
+      note("For " + seconds(e.answer) + " the first blow or shot does nothing to you, and you strike back at once");
+      const CharacterDef& d = defs[size_t(def)];
+      const std::string was = before;
+      for (const std::vector<AbilityDef>& more : d.more) for (const AbilityDef& a : more) if (a.from == AbilityDef::From::Answer) before = was + "Striking back: ", effects(a.effects, 1, false);
+      before = was;
+    }
+    if (e.blade == 1) note("Puts the sword away. While it is, you run " + percent(defs[size_t(def)].sheath.speed) + " faster and your next attack is a long, strong one");
+    if (e.carry) note("Whoever you hit is carried along. Against a wall or a boulder: " + amountText(e.slam * factor(e.type)) + " more damage and a stun of " + seconds(e.slamStun * (1 + has.effects)));
+    if (e.bats) note("Knocks your boulders away, towards the pointer");
     if (e.purge > 0) note("Wipes away " + percent(std::min(1.f, e.purge)) + " of the damage that has yet to arrive");
     if (e.cards > 0) note("Draws " + std::to_string(e.cards) + (e.cards > 1 ? " cards" : " card"));
     if (e.tempo > 0) note("Your pieces are ready " + seconds(e.tempo) + " sooner");
@@ -91,6 +101,7 @@ struct Teller {
   void effects(const std::vector<Effect>& list, float strength, bool weapon) {
     for (size_t i = 0; i < list.size(); ++i) {
       const Effect& e = list[i];
+      if (e.kind == EffectKind::Reap) { reap(e); continue; }
       size_t same = 1;
       while (i + same < list.size() && alike(e, list[i + same])) ++same;
       const int times = int(same) * (e.kind == EffectKind::Projectile ? e.count : 1);
@@ -117,7 +128,7 @@ struct Teller {
       rest(e, true);
       switch (e.kind) {
         case EffectKind::Place: thing(e.index, false); break;
-        case EffectKind::Projectile: if (e.wielded) thing(e.index, false); break;
+        case EffectKind::Projectile: if (e.wielded) thing(e.index, false); else if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends"); break;
         case EffectKind::Lob: if (!e.what.empty()) thing(e.index, false); break;
         case EffectKind::Trigger: thing(e.index, true); break;
         case EffectKind::Summon: summoned(e.index); break;
@@ -127,6 +138,18 @@ struct Teller {
       }
       i += same - 1;
     }
+  }
+  // So much for every stack that is out there.
+  void reap(const Effect& e) {
+    if (e.index < 0 || size_t(e.index) >= kinds.size()) return;
+    const LastingDef& k = kinds[size_t(e.index)];
+    damage(e.type, e.damage, 1, "for each " + k.name + " on every enemy, wherever they are, up to " + std::to_string(k.most) + " each");
+    if (e.heal > 0) out.lines.push_back({AbilityInfo::Gives::Health, e.type, e.heal * (1 + has.mend), e.heal, false, before + "for you, for each of them"});
+    if (e.stun > 0) note("All " + std::to_string(k.most) + " on somebody: also stuns for " + seconds(e.stun * (1 + has.effects)));
+    if (e.blade == 1) note("Puts the sword away. While it is, you run " + percent(defs[size_t(def)].sheath.speed) + " faster and your next attack is a long, strong one");
+    int now = 0;
+    if (f) for (const Fighter& t : w->fighters()) if (t.team != f->team) for (const Status& s : t.lasting) if (s.kind == e.index && s.by == f->id) now += s.stacks;
+    if (now > 0) note("Right now: " + std::to_string(now) + (now > 1 ? " cuts, " : " cut, ") + amountText(e.damage * factor(e.type) * float(now)) + " damage");
   }
   // What it puts into the world. now: it is there already and goes off.
   void thing(int kind, bool now) {
@@ -142,6 +165,7 @@ struct Teller {
     const bool itself = k.trigger > 0 || k.fuse > 0 || k.orders.exists();
     if (!now && !itself && !k.effects.empty()) before += "When it is set off: ";
     effects(k.effects, 1, false);
+    if (!now && !k.roll.empty()) before = was + "Knocked away by Cleave or Iron Charge: ", effects(k.roll, 1, false);
     before = was;
     if (now) return;
     damage(DamageType::Magical, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.wielded ? "to every enemy close to where it lands, for up to " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
@@ -222,6 +246,7 @@ struct Teller {
       constexpr const char* kNames[] = {"", "Common", "Rare", "Epic", "Mythic"};
       note(std::string(kNames[std::min(int(f->bag[slot][pick]), kRarities)]) + ": " + percent(w->strength(*f, slot, pick) - 1) + " more damage than a common one");
     }
+    for (const int n : a.needed) if (n <= OfThing) note("Uses up a " + d.things[size_t(OfThing - n)].name + " within " + metres(kAtHand) + " of you");
     const std::vector<Effect>& list = a.list(raging, false, a.charge.exists());
     effects(list, strength, weapon);
     if (a.charge.exists()) {

@@ -114,6 +114,19 @@ void the_blade_and_the_tools() {
       if (std::abs(told - done) > (c.burns > 0 ? told * .08f : .02f) || !typed || told <= 0) ++failures, std::printf("  ismene, %s%s: tells %g, does %g%s\n", info.name.c_str(), items ? " with items" : "", double(told), double(done), typed ? "" : ", of another type");
     }
 }
+// Orrek's cuts: told for one, and all of them together while they are there.
+void the_cuts_are_counted() {
+  Trial t("orrek", 1.4f);
+  bool typed = true;
+  t.use(Attack, .59f, typed, DamageType::Physical);
+  const AbilityInfo info = t.info(Skill3);
+  CHECK(info.lines.size() == 2 && info.lines[1].gives == AbilityInfo::Gives::Health);
+  if (info.lines.empty()) return;
+  const bool counted = std::any_of(info.notes.begin(), info.notes.end(), [](const std::string& n) { return n.starts_with("Right now: 3 cuts"); });
+  CHECK(counted);
+  const float done = t.use(Skill3, 1, typed, DamageType::Magical);
+  CHECK(std::abs(done - 3 * info.lines[0].amount) < .02f);
+}
 void what_an_item_counts() {
   Trial t("orrek", 1.4f);
   t.give("whetstone");
@@ -122,10 +135,12 @@ void what_an_item_counts() {
   t.give(counter);
   bool typed = true;
   int stronger = 0;
+  t.use(Attack, .59f, typed, DamageType::Physical);          // the sword comes out
   for (int i = 0; i < 9; ++i) {                  // every so many attacks one is stronger, and it is told before it comes
-    const float told = total(t.info(Attack)), done = t.use(Attack, .59f, typed, DamageType::Physical);
-    CHECK(std::abs(told - done) < .02f);
-    stronger += told > 15;
+    const AbilityInfo info = t.info(Attack);
+    const float told = total(info), done = t.use(Attack, .59f, typed, DamageType::Physical);
+    CHECK(info.name == "Rend" && std::abs(told - done) < .02f);
+    stronger += told > info.lines.front().usual * 1.3f;
   }
   CHECK(stronger == 1);
 }
@@ -176,7 +191,7 @@ void everything_is_told() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"counting", what_an_item_counts}, {"imbued", what_an_imbued_ability_gains}, {"everything", everything_is_told}};
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"counting", what_an_item_counts}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"everything", everything_is_told}};
   int ran = 0;
   for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
   std::printf("%d failures\n", failures);

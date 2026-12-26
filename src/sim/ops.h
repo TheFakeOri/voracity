@@ -4,10 +4,11 @@
 // The rules of a step. Internal to vor_sim.
 namespace vor {
 struct World::Ops {
-  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false, exact = false; };   // bite: of a lasting effect, which nobody staggers from; exact: as much as it says, whoever deals and takes it
+  struct PendingHit { int attacker, victim, slot; glm::vec2 dir; Effect effect; bool bite = false, exact = false, ground = false; };   // bite: of a lasting effect, which nobody staggers from; exact: as much as it says, whoever deals and takes it; ground: of whatever burns or lies there, which nobody can answer
   World& w;
   std::vector<PendingHit> hits{};
   int item = -1;                                 // whose effects are being done just now
+  std::vector<Projectile> rolls{};               // what was knocked away in this step
   struct Shot { int owner, id; enum Ends { Missed, Struck, Hit } end; };      // for Trick::Streak. Struck: something that isn't an opponent, which neither counts nor ends it
   std::vector<Shot> shots{};
   bool solid = false;                            // a wall has been finished in this step
@@ -24,7 +25,7 @@ struct World::Ops {
   void resetRound(std::vector<Event>& out);
 
   void control(Fighter&, const Input&);  // timers, buffer, casting, movement
-  void startCast(Fighter&, int slot, const Input&, int hops = 0);
+  void startCast(Fighter&, int slot, const Input&, int hops = 0, int pick = -1);   // pick: this choice, whatever the key would do
   void hop(Fighter&, const Input&, bool pressed);   // chaining leaps
   bool gives(const Fighter&, int slot) const;       // whether the move that is going on makes way for this one
   void breakOff(Fighter&);                          // ends a cast; what it cost comes back if nothing has come of it yet
@@ -109,6 +110,16 @@ struct World::Ops {
   const Effect* homing(int def) const;              // the way the weapon of this character comes back
   void burst(const Projectile&, int struck);
   void beams();
+  // The sheathed blade (sheath.cpp)
+  void reap(Fighter&, const Effect&);
+  void answer(Fighter&, const Fighter& to);         // strikes back at whoever ran into it
+  void scheme(const Fighter&, Input&);              // a bot's part in this, and in the boulders
+  // Boulders (boulders.cpp)
+  void knock(Thing&, int slot, glm::vec2 dir);      // sends it rolling
+  void bat(Fighter&, const Effect&);                // those in the way of a blow
+  bool nudge(Projectile&, Thing& with, glm::vec2 dir);   // a shot of its owner runs into it. True if the shot goes on
+  void ring(Fighter&, const Effect&);
+  void haul(Fighter&);                              // the way of a dash that carries
   // Pieces and squares
   void command(Fighter&, const Input&);             // orders for the pieces
   void ride(Thing&);

@@ -83,8 +83,8 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 
 | Fighter | Plays like |
 |---|---|
-| Orrek | Quick sword fighter with a piercing lance and a dash that can't be hit. |
-| Holgrun | Slow, tough axe fighter whose slam and charge stun. |
+| Orrek | Quick sword fighter. His blows leave Hollow Cuts that do nothing until he puts the sword away: then all of them open at once, wherever the opponent is. With the sword in its sheath he runs faster, and the next blow is a long, strong quick draw. |
+| Holgrun | Slow, tough axe fighter who makes his own battlefield. He pulls boulders out of the ground, hides behind them, bats them at people with his axe, carries people into them, and eats them. |
 | Strafe | Shooter with an AK-47 that holds 30 rounds, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
 | Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
@@ -92,6 +92,33 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 | Ismene Quarl | Blade weaver, half woman, half loom. A burning blade she can charge, throw and pull back, five odd tools, and a line that pulls her wherever she aims. Her blade sends shots back. |
+
+Orrek's abilities:
+
+| Ability | What it does |
+|---|---|
+| Rend (left click) | A sword blow that leaves one Hollow Cut. Up to eight fit on an opponent, and they close by themselves after seven seconds without a new one. |
+| Quick Draw (left click, sword in its sheath) | A longer, wider and stronger blow that leaves three. He starts every round with the sword in its sheath. |
+| Marrow Lance (1) | A lance of bone that goes through everybody, slows and leaves two cuts. |
+| Still Water (2) | Puts the sword away and waits. The first blow or shot within 0.7 seconds does nothing to him; he steps to whoever it came from and strikes back. |
+| Nothing Left (3) | Puts the sword away, and every cut on every opponent opens. Each one hurts them and heals him a little. All eight on one opponent also stun. |
+| Famished Rush (Space) | A dash that can't be hit and leaves two cuts on whoever he passes. |
+| The Last Stroke (R) | One long step through everybody in his way. Then he slowly puts the sword away, and all cuts open deeper. |
+
+The marks on an opponent's health bar show how much of it the open cuts would take.
+
+Holgrun's abilities:
+
+| Ability | What it does |
+|---|---|
+| Cleave (left click) | A slow, heavy chop. A boulder that it hits rolls to where he points, hurts and stuns whoever it meets, and comes to rest there or breaks. |
+| Fault Line (1) | A slam and a shockwave that stuns. A boulder rises where it ends. |
+| Hew (2) | Pulls a boulder out of the ground. It stops people and shots until it is broken or 16 seconds are over. Two charges, and four boulders at most. |
+| Stone Supper (3) | Eats a boulder next to him: some health, and a shield for five seconds. |
+| Iron Charge (Space) | Carries along whoever he hits. If a wall or a boulder is in the way, they are hurt again and stunned for longer. A boulder in front of him rolls ahead. |
+| The Pit (R) | Leaps and slams down. A ring of stones shuts in everybody near him, himself too, and each of the stones can be batted inwards. |
+
+A boulder that hits another passes its push on to it. Opponents can break boulders, but not bat them.
 
 Grudge's abilities:
 
@@ -388,7 +415,7 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
 
 Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less.
 
-A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `DESIGN.md` explains all of it.
+A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `DESIGN.md` explains all of it.
 
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud and Ismene into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 

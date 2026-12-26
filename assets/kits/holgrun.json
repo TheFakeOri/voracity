@@ -1,0 +1,25 @@
+{
+  "folder": "models/holgrun/",
+  "upper": "waist",
+  "hand": "hand.R",
+  "torso": ["waist", "spine", "chest"],
+  "stances": {
+    "axe": { "idle": "idle", "run": "run", "strides": [2.9, 2.9, 2.9, 2.9] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "weapons": [
+    { "stance": "axe", "fire": { "clip": "attack", "strike": 0.32 } }
+  ],
+  "abilities": {
+    "fault_line": { "clip": "cast", "strike": 0.6 },
+    "hew": { "clip": "hew", "strike": 0.3 },
+    "stone_supper": { "clip": "eat", "strike": 0.5, "held": [ { "model": "morsel", "node": "hand.L", "offset": [0, -0.1, 0.08], "from": 0.12, "until": 0.5 }, { "model": "morsel", "node": "hand.L", "offset": [0, -0.1, 0.08], "scale": 0.6, "from": 0.5, "until": 0.92 } ] },
+    "iron_charge": { "clip": "dash" },
+    "the_pit": { "clip": "cast", "strike": 0.6, "hop": 0.8, "hopFrom": 0.1, "hopTo": 0.58 }
+  },
+  "things": {
+    "boulder": { "model": "boulder", "arm": "arm", "idle": "idle", "expire": "expire", "destroyed": "destroyed" },
+    "pit_stone": { "model": "pit_stone", "arm": "arm", "idle": "idle", "expire": "expire", "destroyed": "destroyed" }
+  }
+}
