@@ -3,7 +3,6 @@
 #include <cctype>
 #include <cmath>
 #include <GLFW/glfw3.h>
-#include "input.h"
 #include "mathx.h"
 namespace vor {
 using namespace tone;
@@ -81,16 +80,81 @@ std::string Ui::fit(std::string t, float most, const Letters& l) {
 namespace {
 bool mouse(const std::string& name) { return name == "LMB" || name == "RMB" || name == "Wheel"; }
 Letters capLetters(float h) { return {h * .56f, kBone, kNarrow, .04f, 1, 0}; }
+// Where a controller has what the keyboard has here. Esc is only ever shown in menus, and W always next to S.
+Knob knobOf(const std::string& key) {
+  static const std::pair<const char*, Knob> kSame[] = {{"LMB", Knob::RT}, {"RMB", Knob::X}, {"1", Knob::RB}, {"2", Knob::LB}, {"3", Knob::LT}, {"R", Knob::Y}, {"Space", Knob::A}, {"Wheel", Knob::Sideways}, {"G", Knob::B}, {"H", Knob::View},
+                                                       {"Esc", Knob::B}, {"Enter", Knob::A}, {"S", Knob::Upright}, {"Z", Knob::Up}, {"X", Knob::Down}, {"C", Knob::RightPress}, {"J", Knob::View}};
+  for (const auto& [name, knob] : kSame) if (key == name) return knob;
+  return Knob::None;
 }
-float Ui::keyWidth(const std::string& name, float h) { return mouse(name) ? h * .86f : std::max(h, width(upper(name), capLetters(h)) + h * .56f); }
+bool inHand = false;                             // a controller
+PadKind printed = PadKind::Letters;
+const char* nameOf(Knob k) {
+  constexpr const char* kNames[][int(Knob::None)] = {
+    {"A", "B", "X", "Y", "LB", "RB", "View", "Menu", "", "LS", "RS", "", "", "", "", "LT", "RT", "L", "R", "", "", ""},
+    {"", "", "", "", "L1", "R1", "Create", "Options", "", "L3", "R3", "", "", "", "", "L2", "R2", "L", "R", "", "", ""},
+    {"", "", "", "", "L", "R", "-", "+", "", "LS", "RS", "", "", "", "", "ZL", "ZR", "L", "R", "", "", ""}};
+  return k == Knob::None ? "" : kNames[int(printed)][int(k)];
+}
+bool roundKnob(Knob k) { return int(k) <= int(Knob::Y) || k == Knob::LeftPress || k == Knob::RightPress || k == Knob::LeftStick || k == Knob::RightStick; }
+bool crossKnob(Knob k) { return (int(k) >= int(Knob::Up) && int(k) <= int(Knob::Left)) || k == Knob::Cross || k == Knob::Sideways || k == Knob::Upright; }
+constexpr glm::vec4 kCap(.055f, .057f, .066f, .92f), kEdge(.62f, .60f, .55f, .55f);
+}
+void prompts(bool controller, PadKind kind) { inHand = controller, printed = kind; }
+bool controllerPrompts() { return inHand; }
+std::string promptName(const std::string& key) { return inHand ? nameOf(knobOf(key)) : key; }
+float Ui::knobWidth(Knob k, float h) {
+  if (k == Knob::None) return 0;
+  return roundKnob(k) || crossKnob(k) ? h * 1.08f : std::max(h * 1.25f, width(upper(nameOf(k)), capLetters(h)) + h * .60f);
+}
+float Ui::knob(glm::vec2 left, Knob k, float h, float strength) {
+  if (k == Knob::None) return 0;
+  const float w = knobWidth(k, h), before = alpha;
+  const glm::vec2 c = left + glm::vec2(w / 2, 0);
+  const auto disc = [&](glm::vec2 at, float r, glm::vec4 color) { rect({at - r, glm::vec2(2 * r)}, color, r); };
+  const auto ring = [&](glm::vec2 at, float r, glm::vec4 color, float thick) { frame({at - r, glm::vec2(2 * r)}, color, thick, r); };
+  const std::string name = upper(nameOf(k));
+  alpha *= strength;
+  if (int(k) <= int(Knob::Y)) {
+    const float r = h * .54f;
+    disc(c, r, kCap), ring(c, r, with(kBone, .70f), 1.2f);
+    if (!name.empty()) text(c, name, {h * .62f, kBone, kNarrow, 0, 1, 0});
+    else                                           // by its place among the four, which is the same whatever is printed on them
+      for (const auto& [which, way] : {std::pair{Knob::A, glm::vec2(0, 1)}, std::pair{Knob::B, glm::vec2(1, 0)}, std::pair{Knob::X, glm::vec2(-1, 0)}, std::pair{Knob::Y, glm::vec2(0, -1)}}) disc(c + way * (h * .27f), h * (which == k ? .145f : .075f), which == k ? kGlow : with(kBone, .42f));
+  } else if (roundKnob(k)) {
+    const bool press = k == Knob::LeftPress || k == Knob::RightPress;
+    const float r = h * .54f;
+    ring(c, r, with(kBone, .45f), 1.2f);
+    disc(c, r * .70f, press ? kBone : kCap), ring(c, r * .70f, with(kBone, .75f), 1.2f);
+    text(c, name.substr(0, 1), {h * .46f, press ? kInk : kBone, kNarrow, 0, 1, 0});
+  } else if (crossKnob(k)) {
+    const float arm = h * .34f, r = h * .54f;
+    rect({c - glm::vec2(r, arm / 2), {2 * r, arm}}, with(kBone, .30f), h * .08f), rect({c - glm::vec2(arm / 2, r), {arm, 2 * r}}, with(kBone, .30f), h * .08f);
+    const auto lit = [&](glm::vec2 way) { const glm::vec2 at = c + way * ((r + arm / 2) / 2), half = glm::mix(glm::vec2(arm / 2), glm::vec2((r - arm / 2) / 2), glm::abs(way)); rect({at - half, 2.f * half}, kGlow, h * .08f); };
+    if (k == Knob::Up || k == Knob::Cross || k == Knob::Upright) lit({0, -1});
+    if (k == Knob::Down || k == Knob::Cross || k == Knob::Upright) lit({0, 1});
+    if (k == Knob::Left || k == Knob::Cross || k == Knob::Sideways) lit({-1, 0});
+    if (k == Knob::Right || k == Knob::Cross || k == Knob::Sideways) lit({1, 0});
+  } else {                                         // shoulders and triggers, and the small ones in the middle
+    const bool trigger = k == Knob::LT || k == Knob::RT, small = k == Knob::View || k == Knob::Menu;
+    const Box b{left - glm::vec2(0, h / 2), {w, h}};
+    rect(b, kCap, h * (small ? .5f : trigger ? .36f : .24f));
+    frame(b, with(kBone, .60f), 1.2f, h * (small ? .5f : trigger ? .36f : .24f));
+    text(b.mid(), name, capLetters(h));
+  }
+  alpha = before;
+  return w;
+}
+float Ui::keyWidth(const std::string& name, float h) { if (inHand) return knobWidth(knobOf(name), h); return mouse(name) ? h * .86f : std::max(h, width(upper(name), capLetters(h)) + h * .56f); }
 float Ui::key(glm::vec2 left, const std::string& name, float h, float strength) {
+  if (inHand) return knob(left, knobOf(name), h, strength);
   const float w = keyWidth(name, h), a = alpha;
   alpha *= strength;
   if (mouse(name)) sign(name == "LMB" ? Sign::MouseLeft : name == "RMB" ? Sign::MouseRight : Sign::MouseWheel, left + glm::vec2(w / 2, 0), h * .5f, kBone);
   else {
     const Box b{left - glm::vec2(0, h / 2), {w, h}};
-    rect(b, {.055f, .057f, .066f, .92f}, h * .2f);
-    frame(b, {.62f, .60f, .55f, .55f}, 1, h * .2f);
+    rect(b, kCap, h * .2f);
+    frame(b, kEdge, 1, h * .2f);
     shade({{b.pos.x + h * .2f, b.bottom() - 2}, {w - h * .4f, 1}}, {.62f, .60f, .55f, .8f}, {.62f, .60f, .55f, .8f}, {0, 0});
     text(b.mid(), upper(name), capLetters(h));
   }
@@ -104,11 +168,7 @@ Focus::Did Focus::update(const InputLayer& in, glm::vec2 pointer, const std::vec
   for (const Choice& c : list) if (c.id == on && c.enabled) now = &c;
   if (!now) for (const Choice& c : list) if (c.enabled) { now = &c; break; }
   const int before = on;
-  glm::vec2 go(0);
-  if (in.keyPressed(GLFW_KEY_UP) || in.keyPressed(GLFW_KEY_W)) go.y -= 1;
-  if (in.keyPressed(GLFW_KEY_DOWN) || in.keyPressed(GLFW_KEY_S)) go.y += 1;
-  if (in.keyPressed(GLFW_KEY_LEFT) || in.keyPressed(GLFW_KEY_A)) go.x -= 1;
-  if (in.keyPressed(GLFW_KEY_RIGHT) || in.keyPressed(GLFW_KEY_D)) go.x += 1;
+  const glm::vec2 go(in.way());
   if (now && go != glm::vec2(0)) {              // to the nearest one that way
     const Choice* best = nullptr;
     float least = 1e9f;
@@ -122,7 +182,7 @@ Focus::Did Focus::update(const InputLayer& in, glm::vec2 pointer, const std::vec
     if (best) now = best;
     else if (go.x != 0) did.turned = go.x > 0 ? 1 : -1;
   }
-  bool chosen = in.keyPressed(GLFW_KEY_ENTER) || in.keyPressed(GLFW_KEY_KP_ENTER) || in.keyPressed(GLFW_KEY_SPACE);
+  bool chosen = in.confirmed();
   for (const Choice& c : list) {
     if (!c.enabled || !c.box.has(pointer)) continue;
     if (in.mouseMoved()) now = &c;              // a resting pointer does not fight the keys
@@ -184,11 +244,17 @@ void heading(Ui& ui, glm::vec2 pos, const std::string& what, const std::string& 
 void hints(Ui& ui, glm::vec2 right, const std::vector<std::pair<std::string, std::string>>& list) {
   const Letters small{17, kDim, kNarrow, .05f};
   for (size_t i = list.size(); i-- > 0;) {
+    if (inHand && knobOf(list[i].first) == Knob::None) continue;
     right.x -= Ui::width(list[i].second, small);
     ui.text(right, list[i].second, small);
     right.x -= (list[i].second.empty() ? -20 : 9) + Ui::keyWidth(list[i].first, 25);
     ui.key(right, list[i].first, 25);
     right.x -= 26;
   }
+}
+float hintsWidth(const std::vector<std::pair<std::string, std::string>>& list) {
+  float w = -26;
+  for (const auto& [key, what] : list) if (!inHand || knobOf(key) != Knob::None) w += Ui::width(what, {17, kDim, kNarrow, .05f}) + (what.empty() ? -20 : 9) + Ui::keyWidth(key, 25) + 26;
+  return std::max(0.f, w);
 }
 }

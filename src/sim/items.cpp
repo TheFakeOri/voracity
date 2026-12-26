@@ -79,6 +79,7 @@ float World::cooldown(const Fighter& f, int slot, int pick) const {
   const Stats s = stats(f);
   return slot == Slot::Attack || slot == Slot::AltAttack ? usual / (1 + s.rate) : cut(usual, slot == Slot::Dash ? s.dash : s.cooldown);
 }
+float World::rest(const Fighter& f, int slot, int pick) const { return cut(def(f.def).ability(slot, pick).rest, stats(f).cooldown); }
 
 // ---- the shop
 float World::shopTime() const {
@@ -441,7 +442,8 @@ void World::Ops::perform(Fighter& f, const Effect& e, glm::vec2 aim) {
   if (e.kind == EffectKind::Dash) {
     endDash(f);
     if (e.toAim) reach *= sweepCircle(w.ground(), f.pos, f.pos + dir * reach, w.def(f.def).width(), true).t;
-    f.castSlot = -1, f.castTime = 0, f.hops = 0, f.perch = 0, f.lift = 0;
+    breakOff(f);                                       // what it had not done yet costs nothing
+    f.charging = 0, f.chargeSlot = -1, f.perch = 0, f.lift = 0;
     f.dashing = true, f.castDir = dir;
     m.dash = e, m.dashLeft = e.duration, m.dashVel = dir * ((e.toAim ? reach : e.range) / e.duration), m.dashHits = 0, m.dashFrom = f.pos;
     if (e.invulnerable) f.invulnerable = std::max(f.invulnerable, e.duration);

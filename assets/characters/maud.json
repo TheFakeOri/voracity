@@ -85,7 +85,7 @@
         "icon": "ui/maud/ramparts.png", "again": 1.9,
         "effects": [
           {
-            "kind": "projectile", "at": 0.32, "damage": 7, "speed": 9.5, "range": 8.5, "radius": 0.45, "pierce": true, "count": 2, "apart": 1.5,
+            "kind": "projectile", "at": 0.32, "damage": 7, "speed": 9.5, "range": 8.5, "radius": 0.45, "pierce": true, "heavy": true, "count": 2, "apart": 1.5,
             "bounces": 3, "what": "tower", "fx": "rampart_roll", "apply": [ { "what": "pinned" }, { "what": "check" } ]
           }
         ],

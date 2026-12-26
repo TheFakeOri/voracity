@@ -5,20 +5,36 @@
 #include "mathx.h"
 namespace vor {
 namespace {
-constexpr float kFadeIn = .07f, kFadeOut = .16f, kTurnRate = 15.f, kMaxCycles = 3.6f, kMaxTwist = 1.75f, kAim = kPi / 2;
+constexpr float kFadeIn = .07f, kFadeOut = .2f, kLoosen = .12f, kFollow = .55f, kTurnRate = 15.f, kMaxCycles = 3.6f, kMaxTwist = 1.75f, kAim = kPi / 2;
 }
 
 void Actor::reset(const Kit* kit, float facing) { *this = {}; kit_ = kit; facing_ = lock_ = facing; }
 
-void Actor::begin(const Move& m, float facing, float pace, ClipRef own, bool ability) {
+// A roll, a leap or a change of shape needs the whole body. Everything else goes on in the upper body while the legs run.
+bool Actor::loosens(const Move& m) const { return kit_->upperNode >= 0 && !m.fit && !m.away && m.hop <= 0 && m.drop <= 0; }
+
+void Actor::begin(const Move& m, float facing, float pace, ClipRef own, bool ability, float late) {
   if (!kit_ || m.clips.empty()) return;
-  if (top_.move && top_.weight > .3f) below_ = top_;
+  if (top_.move && top_.weight > .02f) {
+    if (below_.size() == kBelow) {                             // the one that shows the least has to go
+      size_t least = 0;
+      float shows = 2, through = 1 - top_.weight;
+      for (size_t i = below_.size(); i-- > 0; through *= 1 - below_[i].weight) if (const float s = below_[i].weight * through; s < shows) shows = s, least = i;
+      below_.erase(below_.begin() + std::ptrdiff_t(least));
+    }
+    below_.push_back(top_);
+    below_.back().leaving = true;
+  }
   top_ = {};
   top_.move = &m;
   top_.first = m.clips.front();
   if (!m.either.empty() && uses_++ % 2) top_.first = m.either[size_t(uses_ / 2 - 1) % m.either.size()];
   top_.pace = pace > 0 ? pace : 1;
   top_.time = pace > 0 ? 0 : m.strike;                         // the blow lands at once: start in the strike
+  if (late > 0) {
+    const float before = std::min(late, m.strike > top_.time ? (m.strike - top_.time) / top_.pace : 0.f);      // on the way to its strike it plays at its pace
+    top_.time += m.fit ? late * top_.pace : before * top_.pace + (late - before);
+  }
   top_.ability = ability;
   own_ = own;
   lock_ = facing;
@@ -57,13 +73,21 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
   if (!kit_) return;
   const float speed = glm::length(in.vel), heading = angleOf(in.vel);
   const bool moving = speed > .4f;
-  if (top_.move && !top_.move->upper && !(top_.ability && in.casting) && !top_.stay && moving && top_.time > .15f) top_.leaving = true;
+  // Once the ability is over the rest of its move is only a follow-through: it ends in the upper body while the legs already run.
+  const bool casting = top_.ability && in.casting, whole = top_.move && !top_.move->upper && !top_.stay;
+  top_.over = casting ? 0 : top_.over + dt;
+  if (whole) {
+    const bool splits = top_.ability && loosens(*top_.move);
+    top_.loose = approach(top_.loose, splits && moving ? 1.f : 0.f, dt / kLoosen);
+    if (!casting && moving && (splits ? top_.over > kFollow : top_.time > .15f)) top_.leaving = true;
+  }
   const Move* now = busy() ? top_.move : nullptr;
+  const bool legs = !now || now->upper || top_.loose > .5f;    // are free to run
 
   // Where to look.
   bool backwards = false;
   float want = in.aim;
-  if (now && !now->upper) want = lock_;
+  if (!legs) want = lock_;
   else if (moving && kit_->strafe) {
     if (!kit_->torso.empty()) {                                // the hips meet the run halfway
       const float off = wrapAngle(heading - in.aim);
@@ -74,7 +98,7 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
     want = backwards ? heading + kPi : heading;
   }
   facing_ = wrapAngle(lerpAngle(facing_, want, damp(kTurnRate, dt)));
-  const float twist = moving && !kit_->torso.empty() && (!now || now->upper) ? std::clamp(wrapAngle(in.aim - facing_), -kMaxTwist, kMaxTwist) : 0.f;
+  const float twist = moving && !kit_->torso.empty() && legs ? std::clamp(wrapAngle(in.aim - facing_), -kMaxTwist, kMaxTwist) : 0.f;
   turn_ += (twist - turn_) * damp(kTurnRate, dt);
 
   // How the legs go.
@@ -99,7 +123,8 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
 
   // The move on top, and what is due in it.
   fade(top_, dt);
-  if (below_.move) { fade(below_, dt); if (!top_.move || top_.weight >= 1 || below_.weight <= 0) below_ = {}; }
+  for (Track& t : below_) fade(t, dt);
+  std::erase_if(below_, [](const Track& t) { return t.weight <= 0; });
   if (top_.move && !(top_.leaving && top_.time < top_.move->length * .6f)) {
     const Move& m = *top_.move;
     uint32_t bit = 1;
@@ -118,9 +143,12 @@ void Actor::addTrack(const Track& t, std::vector<ClipLayer>& out) const {
   for (size_t i = 1; i < t.move->clips.size() && time > c.duration; ++i) { time -= c.duration; c = t.move->clips[i]; }
   time = std::min(time, c.duration * .999f);
   const float w = t.weight * t.weight * (3 - 2 * t.weight);
-  if (!t.move->upper || kit_->upperNode < 0) { out.push_back({c.clip, time, w, -1}); return; }
-  if (moving_ < 1) out.push_back({c.clip, time, w * (1 - moving_), -1});   // standing still, the whole body joins in
-  out.push_back({c.clip, time, w, kit_->upperNode});
+  // Standing still, the whole body joins in, and a move for the whole body has its legs until the fighter runs.
+  const float legs = t.move->upper ? 1 - moving_ : 1 - t.loose;
+  if (kit_->upperNode < 0 || legs >= 1) { out.push_back({c.clip, time, w, -1}); return; }
+  const float all = w * std::max(0.f, legs);
+  if (all > 0) out.push_back({c.clip, time, all, -1});
+  if (all < 1) out.push_back({c.clip, time, (w - all) / (1 - all), kit_->upperNode});     // both together weigh w
 }
 
 void Actor::pose(Instance& in) const {
@@ -137,7 +165,7 @@ void Actor::pose(Instance& in) const {
   };
   if (fadeStance_ < 1) ground(kit_->stances[size_t(oldStance_)], 1 - fadeStance_);
   ground(kit_->stances[size_t(stance_)], fadeStance_);
-  addTrack(below_, in.layers);
+  for (const Track& t : below_) addTrack(t, in.layers);
   addTrack(top_, in.layers);
   if (std::abs(turn_) > .01f) for (int n : kit_->torso) if (n >= 0) in.turns.push_back({n, turn_ / float(kit_->torso.size())});
   for (int n : kit_->hidden) if (!top_.move || top_.time < top_.move->shownFrom || std::find(top_.move->shown.begin(), top_.move->shown.end(), n) == top_.move->shown.end()) in.hidden.push_back(n);

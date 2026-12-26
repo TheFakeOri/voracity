@@ -62,7 +62,7 @@ struct PoseScratch { std::vector<Trs> a, b; std::vector<uint8_t> masked; std::ve
 // The part of a pose that sets the legs apart from the upper body.
 struct LowerBody { int clip = -1; float time = 0, weight = 0, twist = 0; };   // twist: radians the upper body turns about the vertical axis
 // Fills scratch.globals with model-space node matrices. Clip -1 is the bind pose.
-void evaluatePose(const ModelData&, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch&, const LowerBody& legs = {});
+void evaluatePose(const ModelData&, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch&, const LowerBody& legs = {}, const ClipLayer& old = {});   // old: mixed into A by its weight
 void evaluateLayers(const ModelData&, const std::vector<ClipLayer>&, const std::vector<NodeTurn>&, PoseScratch&);
 bool poseInstance(const ModelData&, const Instance&, PoseScratch&);  // false when the instance shows the bind pose, see ModelData::restGlobals
 }

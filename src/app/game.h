@@ -9,6 +9,7 @@
 #include "hud.h"
 #include "match_stats.h"
 #include "net/rollback.h"
+#include "pad_aim.h"
 #include "props.h"
 #include "shop.h"
 #include "view_camera.h"
@@ -49,14 +50,14 @@ public:
   void setLine(int ping, float waiting, const std::string& whom) { mode_.ping = ping, mode_.waiting = waiting, mode_.whom = whom; }     // for the display: milliseconds, seconds without a word, from whom
   void tell(const std::string& what) { hud_.note(what, {.80f, .78f, .72f}); }
 
-  void collectInput(const InputLayer&, glm::vec2 pointerNdc);   // once per frame, before the steps
+  void collectInput(const InputLayer&, glm::vec2 pointerNdc, float dt);   // once per frame, before the steps
   void idle();                                                  // instead of it while a menu is open: hands off the controls
   bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
   void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
   bool step();                                                  // one fixed simulation step; false = somebody's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
-  void setTaste(float shake, bool numbers) { camera_.setShake(shake); mode_.numbers = numbers; }
+  void setTaste(float shake, bool numbers, bool aimHelp) { camera_.setShake(shake); mode_.numbers = numbers; aimHelp_ = aimHelp; }
   void toggleMoves() { moves_ = !moves_; }
   void setAspect(float aspect) { camera_.setAspect(aspect); }
   void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
@@ -73,7 +74,7 @@ private:
     int castKey = 0;                          // changes with every cast so repeated attacks restart their clip
     float castShown = 0, castFor = 0;         // visual cast clock and the length of the cast it follows
     int castSlot = -1;
-    float stop = 0, flash = 0, dead = -1, appear = 1, hitAnim = 0, step = 0, streak = 0;
+    float stop = 0, owed = 0, flash = 0, dead = -1, appear = 1, hitAnim = 0, step = 0, streak = 0;
     int hitKey = 0, fired = 0;
     float landed = 0;                         // touching down after a leap
     float roar = 0, glow = 0, cycle = 0;      // seconds of the roar left, how much the rage shows, length of the run clip in use
@@ -114,11 +115,17 @@ private:
   void perform(size_t index, const Actor::Cue&);
   void enter(size_t index);                   // puts on the kit of its character
   const Kit* kit(size_t index) const { return content_.kits[size_t(world_->fighters()[index].def)].get(); }
-  const Move* shotOf(const Projectile&) const;          // if a model flies instead of a tracer
-  const Effect* effectOf(const Event&) const;           // by its fx id; null if none of the character's has it
+  struct ShotLook { const Move* move = nullptr; ModelId model = -1; const Kit* kit = nullptr; explicit operator bool() const { return model >= 0; } };
+  ShotLook shotOf(const Projectile&) const;             // if a model flies instead of a tracer
+  glm::mat4 shotPlace(const Projectile&, const ShotLook&) const;
+  const Effect* effectOf(const Event&, int* from = nullptr) const;      // by its fx id; null if nobody has it. from: the character it belongs to, which isn't the fighter's for a shot that was sent back
+  void threads(size_t index, float dt);                 // burning edges, beams and lines
   bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
   void leave(const Event&, int def, bool tribute);      // a creature goes
   void hearing(FrameScene&) const;            // the lights of what the player hears
+  static float passes(FighterView&, float dt);  // how much time passes for a body, with the moment a blow holds it
+  void refuse(int slot);                      // tells the player why a key does nothing
+  glm::vec2 stickPoint(const InputLayer&, float dt);     // where the right stick of a controller aims
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   void itemEvent(const Event&, bool shown);   // an item was used, or went off by itself
@@ -158,8 +165,10 @@ private:
   bool browsing_ = false;
   Sounds* sounds_ = nullptr;
   Input input_;
-  float used_[kItemKeys]{};                   // the same as below for the keys of items
-  float latched_[SlotCount]{};                // seconds a press still counts as held, so a tap during a swing is not lost
+  PadAim padAim_;
+  bool padded_ = false, aimHelp_ = true;      // padded_: the player holds a controller
+  float used_[kItemKeys]{};                   // for the keys of items: seconds a press still counts as held
+  float latched_[SlotCount]{};                // seconds a press still counts as held, so one between two steps is not lost
   float grow_ = 0, draft_ = 0;                // the same for these two keys
   float wheel_ = 0; int turns_ = 0;           // steps of the wheel that were not used yet
   int character_ = 0, opponent_ = 1;

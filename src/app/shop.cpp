@@ -114,9 +114,9 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   if (item < 0) {
     ui.text({x, y + 8}, "Your items", {24, kBone, kNarrow, .04f});
     y += 42;
-    for (const char* each : {"Click an item to buy it. You can carry six, and up to three of them active, on the keys Z, X and C.",
+    for (const char* each : {"Choose an item to buy it. You can carry six, and up to three of them active, each with a key of its own.",
                              "Some are built from a cheaper one. Then you only pay the difference, and it takes the place of the old one.",
-                             "Click one of your own to sell it. What you bought just now brings back all of its gold."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
+                             "Choose one of your own to sell it. What you bought just now brings back all of its gold."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
     ui.sign(Sign::Slash, {x + 8, y + 9}, 8, kGlow);
     ui.paragraph({x + 26, y}, wide - 26, "Twelve items have a rule of their own.", {16, kDim});
     return;
@@ -153,13 +153,13 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   const float foot = sheet.bottom() - 44;
   ui.line({x, foot - 26}, wide, with(kBone, .2f));
   if (place >= 0) {
-    ui.text({x, foot}, "Click to sell", {19, kBone, kNarrow, .03f});
+    ui.text({x, foot}, "Sell", {19, kBone, kNarrow, .03f});
     if (w.market() != Market::Open) ui.text({x + wide, foot}, "+" + gold(f.worth[place]), {24, kGlow, kNarrow, .02f, 2});
     return;
   }
   const Deal deal = w.deal(f, item);
   const int price = w.price(f, item);
-  const char* why = deal == Deal::Owned ? "You have it" : deal == Deal::Keys ? "Only three items with a key" : deal == Deal::Full ? "No room, sell something first" : deal == Deal::Poor ? "Not enough gold" : deal == Deal::Closed ? "The shop is closed" : "Click to buy";
+  const char* why = deal == Deal::Owned ? "You have it" : deal == Deal::Keys ? "Only three items with a key" : deal == Deal::Full ? "No room, sell something first" : deal == Deal::Poor ? "Not enough gold" : deal == Deal::Closed ? "The shop is closed" : "Buy";
   const bool refused = refused_ == item && denied_ < .6f;
   ui.text({x + (refused ? 5 * std::sin(denied_ * 50) * (1 - denied_ / .6f) : 0.f), foot}, why, {19, deal == Deal::Fine ? kGood : deal == Deal::Owned ? kDim : kBad, kNarrow, .03f});
   if (deal != Deal::Owned && w.market() != Market::Open) {
@@ -232,9 +232,9 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   }
   drawOthers(ui, content, roster, w, me, names);
   details(ui, content, w, f, looked, on >= kPlaces && on < kPlaces + kItems ? on - kPlaces : -1);
-  if (free) primary(ui, done(), "Close", "or press B", on == kReady, focus_.lit, time_);
+  if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press B", on == kReady, focus_.lit, time_);
   else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
   else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
-  hints(ui, {1540, 852}, {{"LMB", "Buy or sell"}, {"Esc", free ? "Close" : "Menu"}});
+  hints(ui, {1540, 852}, {{controllerPrompts() ? "Enter" : "LMB", "Buy or sell"}, {"Esc", free ? "Close" : "Menu"}});
 }
 }

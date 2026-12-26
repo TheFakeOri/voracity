@@ -2,33 +2,63 @@
 #include <array>
 #include <glm/glm.hpp>
 namespace vor {
-// One place where key, button and pointer events arrive, whether from the OS or from a script.
+// What there is to press on a controller, named after where an Xbox controller has it. The first ones are numbered like GLFW_GAMEPAD_BUTTON_*; the triggers count as buttons too.
+enum class Pad : int { A, B, X, Y, LB, RB, View, Menu, Guide, LeftStick, RightStick, Up, Right, Down, Left, LT, RT, Count };
+enum class PadKind { Letters, Shapes, Nintendo };          // what is printed on the controller, for the prompts
+struct PadState {                                          // as the controller reports it. Sticks: right and down are positive
+  std::array<bool, 15> buttons{};
+  glm::vec2 left{0}, right{0};
+  float lt = 0, rt = 0;                                    // 0..1
+  PadKind kind = PadKind::Letters;
+  bool active() const;                                     // somebody is doing something with it, more than a worn stick does by itself
+};
+// One place where key, button, pointer and controller events arrive, whether from the OS or from a script.
 class InputLayer {
 public:
   void key(int key, bool down);
   void button(int button, bool down);
-  void mouse(glm::vec2 windowPos) { mouse_ = windowPos; mouseMoved_ = true; }
-  void wheel(float steps) { wheel_ += steps; }         // up is positive
+  void mouse(glm::vec2 windowPos);
+  void wheel(float steps) { wheel_ += steps; padded_ = false; }                       // up is positive
   void focus(bool gained);
+  void pad(const PadState&, float dt);                 // once per frame, while there is a controller
+  void padGone();                                      // it was unplugged, or its battery is empty
 
   bool keyDown(int key) const { return valid(key) && keyDown_[size_t(key)]; }
   bool keyPressed(int key) const { return valid(key) && keyPressed_[size_t(key)]; }   // since the last endFrame
-  bool anyPressed() const;                             // any key
+  bool anyPressed() const;                             // any key, or any button of a controller
   bool buttonDown(int b) const { return b >= 0 && b < kButtons && buttonDown_[size_t(b)]; }
   bool buttonPressed(int b) const { return b >= 0 && b < kButtons && buttonPressed_[size_t(b)]; }
   glm::vec2 mousePos() const { return mouse_; }        // window coordinates
   bool mouseMoved() const { return mouseMoved_; }
   float wheelSteps() const { return wheel_; }          // since the last endFrame
   bool focusLost() const { return focusLost_; }
-  void releaseAll();                                   // also forgets presses, so a menu click never becomes an attack
+
+  bool padDown(Pad b) const { return padDown_[size_t(b)]; }
+  bool padPressed(Pad b) const { return padPressed_[size_t(b)]; }
+  glm::vec2 leftStick() const { return left_; }        // length 0..1, without the dead zone in the middle
+  glm::vec2 rightStick() const { return right_; }
+  bool padded() const { return padded_; }              // the controller was used last, not the keyboard or the mouse
+  PadKind padKind() const { return kind_; }
+  bool padLost() const { return padLost_; }            // the controller in use has gone since the last endFrame
+
+  // What the menus understand, from whichever device it comes.
+  bool confirmed() const;                              // Enter, Space or A
+  bool back() const;                                   // Esc or B
+  glm::ivec2 way() const;                              // arrow keys, WASD, the D-pad and the left stick, which repeat while they are held
+
+  void releaseAll();                                   // also forgets presses, so a menu click never becomes an attack. What is held counts again once it was let go
   void endFrame();
 private:
   static constexpr int kKeys = 349, kButtons = 8;      // GLFW_KEY_LAST + 1
+  static constexpr size_t kPads = size_t(Pad::Count);
   static bool valid(int k) { return k >= 0 && k < kKeys; }
   std::array<bool, kKeys> keyDown_{}, keyPressed_{};
   std::array<bool, kButtons> buttonDown_{}, buttonPressed_{};
-  glm::vec2 mouse_{0};
-  float wheel_ = 0;
-  bool mouseMoved_ = false, focusLost_ = false;
+  std::array<bool, kPads> padRaw_{}, padDown_{}, padPressed_{};
+  glm::vec2 mouse_{0}, rested_{0}, left_{0}, right_{0};    // rested_: where the mouse was left when the controller took over
+  glm::ivec2 pushed_{0}, steps_{0};                    // the way the D-pad or the stick points, and the step it makes in this frame
+  float wheel_ = 0, held_ = 0, sincePad_ = 10;         // held_: seconds until the next step
+  PadKind kind_ = PadKind::Letters;
+  bool mouseMoved_ = false, focusLost_ = false, padded_ = false, padLost_ = false;
 };
 }

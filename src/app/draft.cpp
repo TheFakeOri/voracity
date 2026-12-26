@@ -153,6 +153,6 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
   if (chosen) {
     if (const std::string whom = waitsFor(w, me, names); !whom.empty()) ui.text({1540, kFoot + 35}, Ui::fit("Waiting for " + whom, 330, {21, kDim, kNarrow, .05f}), {21, kDim, kNarrow, .05f, 2});
   } else if (full(f)) button(ui, keep(), "Keep what you have", focus_.on == kKeep, true, focus_.lit);
-  hints(ui, {1540, 852}, {{"LMB", "Choose"}, {"Esc", "Menu"}});
+  hints(ui, {1540, 852}, {{controllerPrompts() ? "Enter" : "LMB", "Choose"}, {"Esc", "Menu"}});
 }
 }

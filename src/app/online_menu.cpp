@@ -239,7 +239,7 @@ OnlineMenu::Went OnlineMenu::update(const InputLayer& in, glm::vec2 pointer, glm
   setStage(screen);
   const float left = inLobby() ? session_.startsIn() : -1;
   if (const int n = left < 0 ? -1 : int(std::ceil(left)); n != counted_) counted_ = n, sound_ = n > 0 ? "move" : nullptr;
-  if (in.keyPressed(GLFW_KEY_ESCAPE)) {       // never leaves a lobby by accident
+  if (in.back()) {       // never leaves a lobby by accident
     sound_ = "back";
     if (waiting()) session_.leave();
     else if (friendsOpen()) friendsOpen_ = false;
@@ -461,7 +461,7 @@ bool OnlineMenu::updateInvitation(const InputLayer& in) {
   const auto& i = session_.invitation();
   if (!i || session_.stage() == net::Session::Stage::Match) return false;
   if (in.keyPressed(GLFW_KEY_N)) { session_.dismiss(); return false; }
-  if (!in.keyPressed(GLFW_KEY_J)) return false;
+  if (!in.keyPressed(GLFW_KEY_J) && !in.padPressed(Pad::View)) return false;
   session_.joinSteam(i->lobby);
   focus_.on = idOf({{}, Do::Leave, "", ""});
   return true;

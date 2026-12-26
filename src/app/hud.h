@@ -23,6 +23,7 @@ struct HudMode {
   int victor = -1;                                     // the camera shows this fighter, who has won
   int watching = -1;                                   // the player has fallen and the camera follows this fighter
   bool numbers = true;                                 // damage as numbers
+  bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
 };
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
@@ -35,6 +36,8 @@ public:
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
   void word(glm::vec3 pos, const char* text);          // rises like a number
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
+  void refuse(int slot, const char* why);              // the key of this ability can do nothing now
+  void broken(int slot);                               // its cast was interrupted
   void fell(const std::string& by, glm::vec4 byColor, const std::string& who, glm::vec4 whoColor);      // a line at the side for a while; by: "" = nobody
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
@@ -69,7 +72,9 @@ private:
   std::vector<Note> notes_;
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
-  float ready_[SlotCount]{}, wasCooling_[SlotCount]{};
+  float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{};      // refused_: 1 when the key was pressed in vain, then falls
+  const char* why_[SlotCount]{};
+  int wasPick_[SlotCount]{};
   float itemReady_[kItems]{}, itemSprung_[kItems]{}, itemWaited_[kItems]{};    // flashes: it can be used again, it has just gone off
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;

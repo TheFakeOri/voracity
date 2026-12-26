@@ -54,8 +54,22 @@ public:
   void fire(glm::vec2 pos, float radius, float strength, float dt);         // burning ground
   void rage(glm::vec2 pos, float strength, float dt);                       // embers around somebody at full rage
   void dashStreak(int fighter, glm::vec2 pos, glm::vec2 dir, const FxStyle&, float dt);
+  // Burning thread. `key` tells one owner from another; `up` lifts it with a fighter who stands higher.
+  void edge(int key, const std::vector<glm::vec3>& along, const FxStyle&, float heat, float dt);      // the edge of a weapon: sparks that never stop, and trails when it moves. heat 0..1
+  void thread(glm::vec3 from, glm::vec3 to, const FxStyle&, float width, float slack, float strength);  // a line that hangs `slack` metres through
+  void beam(glm::vec3 from, glm::vec3 to, const FxStyle&, float width, float strength, float dt);
+  void drawIn(glm::vec2 pos, float radius, const FxStyle&, float dt);       // everything around is pulled there
+  void ward(glm::vec2 pos, float radius, const FxStyle&, float dt);         // threads that circle somebody
+  void gather(glm::vec3 pos, const FxStyle&, float full, float dt);         // strength that is being held back
+  void ray(glm::vec3 from, glm::vec3 to, const FxStyle&);                   // the same as a beam, but over at once
+  void sendBack(glm::vec2 pos, glm::vec2 dir, const FxStyle&);              // a shot bounces off a blade
+  void ready(glm::vec3 pos, const FxStyle&);                                // a short bright ring
+  void collapse(glm::vec2 pos, float radius, const FxStyle&);               // a hole snaps shut
   void emit(FrameScene&) const;
 private:
+  struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true; };   // life 0 = only for this frame
+  std::vector<Strand> strands_;
+  std::vector<Trail> wires_;                       // burning edges, only for this frame
   struct Spark { glm::vec3 pos, vel, color; float size0, size1, life, lift, drag, stretch, age = 0; };
   struct Glow { glm::vec3 pos, color; float radius, life, age = 0; };
   struct Mark { DecalShape shape; glm::vec2 pos; float angle; glm::vec2 from, to; glm::vec4 color; float life, age = 0; };

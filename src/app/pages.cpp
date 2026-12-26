@@ -1,12 +1,11 @@
 #include "pages.h"
 #include <algorithm>
 #include <GLFW/glfw3.h>
-#include "input.h"
 #include "mathx.h"
 namespace vor {
 using namespace tone;
 namespace {
-enum Row { RowVolume, RowQuality, RowShake, RowNumbers, RowFullscreen, RowFrames, RowBack };
+enum Row { RowVolume, RowQuality, RowShake, RowNumbers, RowFullscreen, RowFrames, RowHelp, RowBack };
 constexpr float kRow = 60, kStart = 0;
 Box rowBox(glm::vec2 at, int i) { return i == RowBack ? Box{at + glm::vec2(0, kStart + kRow * float(RowBack) + 34), {200, 48}} : Box{at + glm::vec2(0, kStart + kRow * float(i)), {SettingsPage::kSize.x, kRow - 8}}; }
 Box control(const Box& row) { return {{row.right() - 270, row.pos.y}, {250, row.size.y}}; }
@@ -14,7 +13,7 @@ Box control(const Box& row) { return {{row.right() - 270, row.pos.y}, {250, row.
 
 bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, glm::vec2 at, Settings& set, float dt) {
   sound_ = nullptr;
-  if (in.keyPressed(GLFW_KEY_ESCAPE)) { sound_ = "back"; return false; }
+  if (in.back()) { sound_ = "back"; return false; }
   const float k = menuScale(screen);
   std::vector<Choice> list;
   for (int i = 0; i <= RowBack; ++i) { const Box b = rowBox(at, i); list.push_back({i, {b.pos * k, b.size * k}}); }
@@ -42,6 +41,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
     case RowNumbers: set.numbers = !set.numbers; break;
     case RowFullscreen: set.fullscreen = !set.fullscreen; break;
     case RowFrames: set.frames = !set.frames; break;
+    case RowHelp: set.aimHelp = !set.aimHelp; break;
     default: return true;
   }
   set.changed = true;
@@ -51,7 +51,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
 
 void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
   constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Picture quality", "Lower is faster. Textures follow after a restart"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
-                                                           {"Fullscreen", "F11 does the same"}, {"Frame time", "Top left, or F3"}};
+                                                           {"Fullscreen", "F11 does the same"}, {"Frame time", "Top left, or F3"}, {"Aim help", "Controller only: bends your aim to an opponent close to its line"}};
   const int volume = set.muted ? 0 : set.volume;
   for (int i = 0; i < RowBack; ++i) {
     const Box b = rowBox(at, i), c = control(b);
@@ -71,7 +71,7 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
       continue;
     }
     constexpr const char* kQuality[] = {"Auto", "Low", "Medium", "High"};
-    const std::string word = i == RowQuality ? kQuality[set.quality + 1] : i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : set.frames) ? "On" : "Off";
+    const std::string word = i == RowQuality ? kQuality[set.quality + 1] : i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : i == RowFrames ? set.frames : set.aimHelp) ? "On" : "Off";
     ui.sign(Sign::Left, {c.right() - 116, y}, 7, on ? kGlow : kFaint);
     ui.sign(Sign::Right, {c.right() - 4, y}, 7, on ? kGlow : kFaint);
     ui.text({c.right() - 60, y}, word, {22, word == "Off" ? kDim : kBone, kNarrow, .04f, 1, 0});
@@ -110,6 +110,19 @@ void MoveList::draw(Ui& ui, const RosterEntry& r, const std::vector<Box>& boxes,
 }
 
 void drawControls(Ui& ui, glm::vec2 at, float width) {
+  if (controllerPrompts()) {
+    const std::pair<std::vector<Knob>, const char*> kRows[] = {{{Knob::LeftStick}, "Move"}, {{Knob::RightStick}, "Aim. Tilt it less to aim closer"}, {{Knob::RT}, "Attack"}, {{Knob::RB, Knob::LB, Knob::LT}, "Skills"}, {{Knob::Y}, "Ultimate"},
+                                                               {{Knob::A, Knob::LeftPress}, "Dash or leap"}, {{Knob::X}, "Grow a card, order a piece, or skill 1"}, {{Knob::Sideways}, "Change weapon, or choose for a held skill"}, {{Knob::Up, Knob::Down, Knob::RightPress}, "Use items"},
+                                                               {{Knob::B}, "Orsin Vale only: hold to pick a new card"}, {{Knob::View}, "Show the abilities during a fight"}, {{Knob::Menu}, "Menu"}};
+    for (const auto& [knobs, what] : kRows) {
+      float x = at.x;
+      for (const Knob k : knobs) x += ui.knob({x, at.y}, k, 28) + 6;
+      ui.text({at.x + 150, at.y}, what, {19, kDim, kNarrow, .03f, 0, .5f});
+      ui.rect({{at.x, at.y + 22}, {width, 1}}, with(kBone, .06f));
+      at.y += 45;
+    }
+    return;
+  }
   constexpr const char* kKeys[][5] = {{"W", "A", "S", "D", "Move"}, {"LMB", nullptr, nullptr, nullptr, "Attack, towards the pointer"}, {"1", "2", "3", nullptr, "Skills. Also RMB, E and F"}, {"R", nullptr, nullptr, nullptr, "Ultimate"},
                                       {"Space", nullptr, nullptr, nullptr, "Dash or leap"}, {"Wheel", nullptr, nullptr, nullptr, "Change weapon, or choose while a skill's key is held"}, {"Z", "X", "C", nullptr, "Use items"}, {"G", nullptr, nullptr, nullptr, "Orsin Vale only: hold to pick a new card"}, {"H", nullptr, nullptr, nullptr, "Show the abilities during a fight"}, {"Esc", nullptr, nullptr, nullptr, "Menu"}};
   for (const auto& row : kKeys) {

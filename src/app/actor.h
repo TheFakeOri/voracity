@@ -10,7 +10,8 @@ public:
 
   void reset(const Kit*, float facing);
   // `pace` stretches the move until its strike and then runs on at normal speed. A null `own` leaves the weapon still.
-  void begin(const Move&, float facing, float pace = 1, ClipRef own = {}, bool ability = false);
+  // late: seconds since it really began, for a move that is only heard of afterwards.
+  void begin(const Move&, float facing, float pace = 1, ClipRef own = {}, bool ability = false, float late = 0);
   void swapTo(int weapon);                                    // the cue arrives when the hands reach the new weapon
   void cancel();                                              // lets go of the current move
   void hold(const Move&, bool repeat);                        // stays in this until something else begins
@@ -23,15 +24,20 @@ public:
   float facing() const { return facing_; }
   float looking() const { return facing_ + turn_; }           // where its upper body faces
   bool emptyHanded() const { return top_.move && top_.move->away && !top_.leaving; }      // what it always carries is put away
+  bool bare() const { return top_.move && (top_.move->bare || top_.move->away) && !top_.leaving; }      // the weapon is put away
   float height() const;                                       // metres above the ground
   void pose(Instance&) const;
   void holding(std::vector<Instance>& scene, int body, const std::vector<uint8_t>& cards) const; // adds what it holds, on the hand of the instance `body`; cards: Fighter::hand
 private:
-  struct Track { const Move* move = nullptr; ClipRef first; float time = 0, pace = 1, weight = 0; bool leaving = false, repeat = false, stay = false, ability = false; };
+  // loose: 0..1, how far a move for the whole body has let go of the legs, because the fighter runs meanwhile
+  struct Track { const Move* move = nullptr; ClipRef first; float time = 0, pace = 1, weight = 0, loose = 0, over = 0; bool leaving = false, repeat = false, stay = false, ability = false; };
+  static constexpr size_t kBelow = 6;
+  bool loosens(const Move&) const;                             // whether its legs can run on their own
   void fade(Track&, float dt) const;
   void addTrack(const Track&, std::vector<ClipLayer>&) const;
   const Kit* kit_ = nullptr;
-  Track top_, below_;                                          // the move, and the one it replaces
+  Track top_;                                                  // the move
+  std::vector<Track> below_;                                   // those it has replaced, oldest first, until they have faded
   ClipRef own_;
   float facing_ = 0, turn_ = 0, lock_ = 0, moving_ = 0, phase_ = 0, idle_ = 0, fadeStance_ = 1, dir_[4]{1, 0, 0, 0};
   int stance_ = 0, oldStance_ = 0, weapon_ = 0, nextWeapon_ = -1, uses_ = 0;

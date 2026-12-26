@@ -10,6 +10,7 @@ struct Settings {
   int shake = 100;                         // percent of the camera's shaking: 0, 50 or 100
   bool numbers = true;                     // damage as numbers
   bool frames = false;                     // shows how long a frame takes
+  bool aimHelp = true;                     // a controller's aim bends towards an opponent close to it
   int rounds = 3, level = 1;               // the last choice for a match against the bot
   bool draft = false;                      // and how one gets items in it
   std::string fighter, rival;              // ids of the last ones chosen

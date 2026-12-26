@@ -22,7 +22,10 @@ EffectKind kindOf(const Node& n) {
   if (key == "summon") return EffectKind::Summon;
   if (key == "become") return EffectKind::Become;
   if (key == "squares") return EffectKind::Squares;
-  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become or squares");
+  if (key == "beam") return EffectKind::Beam;
+  if (key == "rays") return EffectKind::Rays;
+  if (key == "recall") return EffectKind::Recall;
+  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays or recall");
 }
 
 DamageType readType(const Node& n) {
@@ -36,7 +39,8 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "count", "fan", "bleed", "bleedTime", "apply", "execute", "toAim", "echo", "purge",
                     "angle", "splash", "heal", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
-                    "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo"});
+                    "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
+                    "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
@@ -110,7 +114,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   if (n.has("cards")) e.cards = int(n.at("cards").number(0, 9));
   n.get("pack", e.pack);
   n.get("wounded", e.wounded, 0, 10);
-  if (n.has("lines")) { e.lines = int(n.at("lines").number(4, 8)); if (e.lines != 4 && e.lines != 8) n.at("lines").fail("must be 4 (the diagonals) or 8 (all of them)"); }
+  if (n.has("lines")) { e.lines = int(n.at("lines").number(e.kind == EffectKind::Rays ? 1 : 4, 8)); if (e.kind != EffectKind::Rays && e.lines != 4 && e.lines != 8) n.at("lines").fail("must be 4 (the diagonals) or 8 (all of them)"); }
   if (n.has("reach")) e.reach = int(n.at("reach").number(1, Board::kReach));
   n.get("size", e.size, .2f, 10);
   n.get("step", e.step, 0, 5);
@@ -122,7 +126,18 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.get("cleanse", e.cleanse);
   n.get("mate", e.mate, 0, 1);
   n.get("tempo", e.tempo, 0, 60);
-  if ((e.toAim || e.echo > 0) && e.kind != EffectKind::Dash) n.at(e.toAim ? "toAim" : "echo").fail("only works for a dash");
+  if (e.toAim && e.kind != EffectKind::Dash && e.kind != EffectKind::Projectile) n.at("toAim").fail("only works for a dash or a projectile");
+  if (e.echo > 0 && e.kind != EffectKind::Dash) n.at("echo").fail("only works for a dash");
+  n.get("guard", e.guard, 0, 60);
+  n.get("guardReach", e.guardReach, .2f, 10);
+  n.get("guardAngle", e.guardAngle, 1, 180, kDeg);
+  n.get("web", e.web);
+  if (e.web && (e.kind != EffectKind::Dash || !e.toAim || e.over)) n.at("web").fail("only works for a dash with toAim and without over");
+  n.get("wielded", e.wielded);
+  if (e.wielded && (e.kind != EffectKind::Projectile || e.count > 1)) n.at("wielded").fail("only works for a single projectile");
+  if (e.wielded) n.at("what").string();
+  n.get("heavy", e.heavy);
+  n.get("turn", e.turn, 0, 3600, kDeg);
   if (e.echo > 0 && !e.hitOnPass) n.at("echo").fail("needs hitOnPass");
   const auto need = [&](const char* key, float v) { if (!(v > 0)) n.at(key).fail("must be above zero for this kind of effect"); };
   switch (e.kind) {
@@ -131,6 +146,9 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Dash: need("range", e.range); need("duration", e.duration); break;
     case EffectKind::AreaBurst: need("radius", e.radius); break;
     case EffectKind::Lob: need("range", e.range); need("speed", e.speed); need("radius", e.radius); if (e.burn > 0) need("burnDamage", e.burnDamage); break;
+    case EffectKind::Beam: need("range", e.range); need("radius", e.radius); need("duration", e.duration); break;
+    case EffectKind::Rays: need("range", e.range); need("radius", e.radius); break;
+    case EffectKind::Recall: need("speed", e.speed); need("radius", e.radius); break;
     case EffectKind::Place: case EffectKind::Trigger: case EffectKind::Summon: case EffectKind::Become: n.at("what").string(); break;
     case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: break;
   }
@@ -141,7 +159,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -178,9 +196,9 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   each(n, "early", [&](const Node& one) { a.early.push_back(one.string()); });
   if (n.has("from")) {
     const std::string from = n.at("from").string();
-    if (from != "to_card" && from != "off_card" && from != "again") n.at("from").fail("must be \"to_card\", \"off_card\" or \"again\"");
-    if (from != "again" && !c.grow.exists()) n.at("from").fail("needs a character with \"grow\"");
-    a.from = from == "to_card" ? AbilityDef::From::ToCard : from == "off_card" ? AbilityDef::From::OffCard : AbilityDef::From::Again;
+    if (from != "to_card" && from != "off_card" && from != "again" && from != "away") n.at("from").fail("must be \"to_card\", \"off_card\", \"again\" or \"away\"");
+    if (from != "again" && from != "away" && !c.grow.exists()) n.at("from").fail("needs a character with \"grow\"");
+    a.from = from == "to_card" ? AbilityDef::From::ToCard : from == "off_card" ? AbilityDef::From::OffCard : from == "away" ? AbilityDef::From::Away : AbilityDef::From::Again;
   }
   if (n.has("found")) a.found = int(n.at("found").number(1, 99));
   if (n.has("charges")) a.charges = int(n.at("charges").number(1, 20));
@@ -193,6 +211,20 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   if (n.has("last")) read(n.at("last"), a.last);
   if (!a.last.empty() && a.shells <= 0) n.at("last").fail("needs \"shells\"");
   n.get("again", a.again, 0, 60);
+  n.get("wields", a.wields);
+  n.get("rest", a.rest, 0, 600);
+  if (n.has("charge")) {
+    const Node h = n.at("charge").object();
+    h.known({"full", "most", "weak", "move", "guardReach", "guardAngle", "peak"});
+    a.charge.full = h.at("full").number(.1f, 10);
+    a.charge.most = h.at("most").number(a.charge.full, 30);
+    h.get("weak", a.charge.weak, 0, 1);
+    h.get("move", a.charge.move, 0, 2);
+    h.get("guardReach", a.charge.guardReach, 0, 10);
+    h.get("guardAngle", a.charge.guardAngle, 0, 180, kDeg);
+    if (h.has("peak")) read(h.at("peak"), a.charge.peak);
+    if (a.onRelease || a.charges > 1) n.at("charge").fail("can't be combined with onRelease or charges");
+  }
   if (!c.rage.exists() && (a.needsRage || !a.raged.empty())) n.at(a.needsRage ? "needsRage" : "raged").fail("needs a character with \"rage\"");
   return a;
 }
@@ -221,7 +253,7 @@ Wall readWall(const Node& w) {
 
 ThingDef readThing(const Node& n, const std::string& id) {
   n.object().known({"name", "radius", "health", "arm", "life", "trigger", "own", "anyone", "fuse", "uses", "rearm", "effects", "group", "limit", "walls", "grid", "half", "area",
-                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders"});
+                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "wielded"});
   ThingDef t;
   t.id = t.name = t.group = id;
   n.get("name", t.name);
@@ -250,6 +282,9 @@ ThingDef readThing(const Node& n, const std::string& id) {
   n.get("sight", t.sight, 0, 200);
   n.get("mirror", t.mirror, 0, 60);
   n.get("follows", t.follows);
+  n.get("pull", t.pull, 0, 30);
+  n.get("wielded", t.wielded);
+  if (t.pull > 0 && t.area <= 0) n.at("area").fail("must be above zero for something that pulls");
   n.get("pickup", t.pickup);
   if (n.has("effects")) for (size_t i = 0, count = n.at("effects").array(); i < count; ++i) t.effects.push_back(readEffect(n.at("effects").at(i), 60, DamageType::Magical));
   if (n.has("walls")) for (size_t i = 0, count = n.at("walls").array(); i < count; ++i) t.walls.push_back(readWall(n.at("walls").at(i)));
@@ -427,6 +462,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
       for (size_t i = 1; i < one.array(); ++i) c.more[s].push_back(readAbility(one.at(i), c, type));
       for (const AbilityDef& a : c.more[s]) if (a.onRelease != c.abilities[s].onRelease || a.charges != c.abilities[s].charges) one.fail("holds choices that differ in onRelease or charges");
       if (s == Attack && one.array() > 8) one.fail("can hold at most 8 weapons");
+      for (size_t i = size_t(kCarried) - 1; i < c.more[s].size(); ++i) if (c.more[s][i].rest > 0) one.at(i + 1).at("rest").fail("only works for the first eight choices");
       for (size_t i = size_t(kCarried) - 1; i < c.more[s].size(); ++i) if (c.more[s][i].found > 0) one.at(i + 1).at("found").fail("only works for the first eight choices");
       if (s == Attack && c.abilities[s].found > 0) one.at(size_t(0)).at("found").fail("can't be used for the first weapon; everybody starts with that one");
       continue;

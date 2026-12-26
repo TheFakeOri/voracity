@@ -90,6 +90,12 @@ void Props::update(float dt, const World& world, const Content& content, const s
     if (p.clip != v.now.clip) v.before = v.now, v.blend = v.now.clip < 0 ? 1.f : 0.f;
     v.now = p;
     v.blend = std::min(1.f, v.blend + dt / kBlend);
+    if (v.look->model >= 0 && v.kit->edged == v.look->model && v.ending < 0) {      // a weapon that sticks in the ground goes on burning
+      const glm::mat4 m = place(*v.look, ground(v.pos), v.thing.angle);
+      std::vector<glm::vec3> along;
+      for (const glm::vec3& p : v.kit->edge) along.push_back(glm::vec3(m * glm::vec4(p, 1)));
+      effects.edge(v.thing.owner, along, styleFor("", EffectKind::MeleeCone, content.defs[size_t(v.thing.def)].color), .25f, dt);
+    }
     if (v.def->smoke > 0 && v.age > v.def->arm) {
       const float left = v.ending >= 0 ? 0.f : v.def->life - v.age;
       for (v.debt += dt * 34 * saturate((left - .9f) * 2); v.debt >= 1; v.debt -= 1) effects.smoke(v.pos, v.def->smoke * saturate(v.age / .8f));
@@ -142,7 +148,7 @@ float Props::height(glm::vec2 pos) const {
 }
 
 glm::mat4 Props::place(const ThingLook& k, glm::vec3 pos, float yaw, float size) {
-  return glm::scale(glm::rotate(glm::translate(glm::mat4(1), pos + glm::vec3(0, k.lift, 0)), yaw + k.yaw, glm::vec3(0, 1, 0)), glm::vec3(1, k.tall, 1) * (k.scale * size));
+  return glm::scale(glm::rotate(glm::translate(glm::mat4(1), pos + glm::vec3(0, k.lift, 0)), yaw + k.yaw, glm::vec3(0, 1, 0)) * glm::rotate(glm::mat4(1), k.tilt, glm::vec3(1, 0, 0)), glm::vec3(1, k.tall, 1) * (k.scale * size));
 }
 bool Props::shown(const World& world, const ThingView& v, int viewer) {
   const Fighter& eye = world.fighters()[size_t(viewer)];

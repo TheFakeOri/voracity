@@ -595,7 +595,7 @@ void toGlobals(const ModelData& m, bool posed, PoseScratch& s, const std::vector
 }
 }  // namespace
 
-void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch& s, const LowerBody& legs) {
+void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float timeB, float blend, PoseScratch& s, const LowerBody& legs, const ClipLayer& old) {
   const auto valid = [&](int c) { return c >= 0 && size_t(c) < m.clips.size(); };
   const int a = valid(clipA) ? clipA : -1, b = valid(clipB) ? clipB : -1;
   blend = std::isfinite(blend) ? glm::clamp(blend, 0.f, 1.f) : 0.f;
@@ -603,16 +603,18 @@ void evaluatePose(const ModelData& m, int clipA, float timeA, int clipB, float t
   if (posed) {
     if (blend >= 1) samplePose(m, b, timeB, s.a);
     else samplePose(m, a, timeA, s.a);
-    if (blend > 0 && blend < 1) {
-      samplePose(m, b, timeB, s.b);
+    const auto mixIn = [&](int clip, float time, float share) {
+      samplePose(m, clip, time, s.b);
       for (size_t i = 0; i < s.a.size(); ++i) {
-        s.a[i].t = glm::mix(s.a[i].t, s.b[i].t, blend);
-        s.a[i].r = glm::normalize(glm::slerp(s.a[i].r, s.b[i].r, blend));  // glm takes the short way round
+        s.a[i].t = glm::mix(s.a[i].t, s.b[i].t, share);
+        s.a[i].r = glm::normalize(glm::slerp(s.a[i].r, s.b[i].r, share));  // glm takes the short way round
         const float sizeA = glm::length(s.a[i].s), sizeB = glm::length(s.b[i].s);
-        if (std::min(sizeA, sizeB) < .1f * std::max(sizeA, sizeB)) s.a[i].s = blend < .5f ? s.a[i].s : s.b[i].s;   // shown or hidden by its scale: switch at once
-        else s.a[i].s = glm::mix(s.a[i].s, s.b[i].s, blend);
+        if (std::min(sizeA, sizeB) < .1f * std::max(sizeA, sizeB)) s.a[i].s = share < .5f ? s.a[i].s : s.b[i].s;   // shown or hidden by its scale: switch at once
+        else s.a[i].s = glm::mix(s.a[i].s, s.b[i].s, share);
       }
-    }
+    };
+    if (blend < 1 && valid(old.clip) && old.weight > 0) mixIn(old.clip, old.time, std::min(old.weight, 1.f));
+    if (blend > 0 && blend < 1) mixIn(b, timeB, blend);
   }
   toGlobals(m, posed, s);
   if (posed && !m.spine.empty() && valid(legs.clip) && legs.weight > 0) {
@@ -668,7 +670,7 @@ bool poseInstance(const ModelData& m, const Instance& in, PoseScratch& s) {
   if (m.clips.empty()) return false;
   if (!in.layers.empty()) { evaluateLayers(m, in.layers, in.turns, s); return true; }
   if (in.clipA < 0 && in.clipB < 0) return false;
-  evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, s, {in.clipLegs, in.timeLegs, in.legs, in.twist});
+  evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, s, {in.clipLegs, in.timeLegs, in.legs, in.twist}, {in.clipOld, in.timeOld, in.old});
   return true;
 }
 }  // namespace vor

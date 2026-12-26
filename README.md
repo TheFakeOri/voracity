@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, eight fighters, a training dummy, a bot, and online matches for up to six through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, nine fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -21,9 +21,32 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | Esc / F11 / F3 | Menu / fullscreen / frame time |
 | Page Up / Page Down | In training: next character / next opponent |
 | B | In training: open or close the shop |
+| Any ability during another move | Waits for its turn and starts as soon as the move is over. Its box glows meanwhile. Abilities start right after the blow of an attack |
 | Tab | In training: switch between the dummy and the bot |
 | Backspace | In training: restart |
 | M | Sound on or off. The volume is in the menu |
+
+### With a controller
+
+Xbox, PlayStation, Switch Pro and most other controllers work as soon as they are plugged in. The game shows the buttons of whatever was used last, controller or mouse and keyboard, so you can change at any time. On a PlayStation controller A, B, X and Y are cross, circle, square and triangle, and LB, RB, LT and RT are L1, R1, L2 and R2.
+
+| Control | Action |
+|---|---|
+| Left stick | Move |
+| Right stick | Aim. The farther you tilt it, the farther away you aim. Left alone, the fighter looks where they run |
+| RT | Basic attack |
+| RB, LB, LT | First, second and third skill |
+| Y | Ultimate |
+| A, or press the left stick | Dash or leap |
+| X | Grow a card (Orsin), order a piece (Maud), for everybody else the first skill |
+| D-pad left and right | Next weapon (Tack). While you hold a skill with several choices, go through them; let go to use it |
+| B | Orsin: hold to choose a new card for the deck |
+| View / Menu | What the abilities do / menu |
+| D-pad up, D-pad down, press the right stick | Use the active items |
+
+In training, the menu has the shop, the opponent and the choice of fighters.
+
+In the menus, the left stick or the D-pad moves, A selects and B goes back. The right stick turns the fighter you are choosing. Aim help, in the settings, bends the aim a little towards an opponent you can see close to its line. It never does so for walls, traps and other things you put down. If the controller goes away during a fight against the bot, the game pauses.
 
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
@@ -47,6 +70,7 @@ A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each roun
 | Hask | Night warden with a pistol and a searchlight. Whoever stands in his light gets lit, more and more. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
+| Ismene Quarl | Blade weaver, half woman, half loom. A burning blade she can charge, throw and pull back, five odd tools, and a line that pulls her wherever she aims. Her blade sends shots back. |
 
 Grudge's abilities:
 
@@ -174,6 +198,27 @@ Maud plays the ground. Her pieces stay where they are set and light up squares a
 
 Being in check lasts 5 seconds and adds up to three times. Each one makes every hit count for 5% more.
 
+Ismene fights with a blade of burning thread, and most of what she does turns on where it is. While it is away she can only kick, and nothing is sent back.
+
+| Ability | What it does |
+|---|---|
+| The Selvage (left click) | A wide cut. Shots that meet the swing fly back at whoever fired them, with half their damage. |
+| Draw Taut (1) | Hold to charge, let go to lunge and cut. A full charge cuts wider, harder and slows. Shots from the front bounce off while she holds it. |
+| Cast Off (2) | Throws the blade through everybody on its way to the pointer, where it sticks in the ground. Press again to pull it back through walls and people. It comes back by itself after a while. |
+| Work basket (3) | Five tools, each with its own cooldown. Hold the key and turn the wheel to choose, let go to use. |
+| Long Stitch (Space) | A line to the pointer that pulls her there, over water and low walls. Two charges. |
+| Full Loom (R) | Five seconds in a ring of threads that sends all shots back, cuts whoever is close and makes everything ready twice as fast. |
+
+| Tool | What it does |
+|---|---|
+| Moth Hole | Drags opponents in, swallows their shots, then snaps shut. |
+| Distaff | A steady beam that follows the pointer slowly. |
+| Thimble Cannon | A shell that bursts and throws everybody back. |
+| Snag | A trap that hurts and holds whoever comes close. Two at a time. |
+| Lacestar | Hangs in the air and fires five rays at once, three times. Lines on the ground show where. It can be shot down. |
+
+What rolls along the ground, such as Maud's towers and Holgrun's fault line, is too heavy to be sent back.
+
 ## Items
 
 Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
@@ -250,7 +295,7 @@ Up to six play together, through Steam lobbies: everyone alone, or in two teams.
 
 1. Start Steam, sign in, then start the game. `steam_api64.dll` has to be next to `voracity.exe`.
 2. Choose "Online" in the main menu.
-3. "Quick match" joins an open game, or opens one if there is none. You can also host a game for everyone or only for friends, or join one from the list. Everybody in a lobby can invite friends who are online. They see the invitation in the game and accept it with J.
+3. "Quick match" joins an open game, or opens one if there is none. You can also host a game for everyone or only for friends, or join one from the list. Everybody in a lobby can invite friends who are online. They see the invitation in the game and accept it with J, or View on a controller.
 4. In the lobby, choose your fighter and press "Ready up". The match starts a few seconds after everybody is ready.
 
 The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, and whether there is a shop or a draft before each round. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
@@ -297,7 +342,7 @@ Damage has a type. The effects of `attack` and `alt_attack` are `physical`, ever
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin and Maud into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud and Ismene into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
@@ -340,7 +385,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and her pieces by `tools/make_maud_sounds.py`. Both need numpy, scipy and ffmpeg.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and Ismene by `tools/make_maud_sounds.py` and `tools/make_ismene_sounds.py`. All three need numpy, scipy and ffmpeg.
 
 ## Guesses to confirm
 
@@ -349,7 +394,7 @@ Nobody has decided these yet. Each one is a guess.
 | Guess | Chosen for now |
 |---|---|
 | Online | Up to six in one match, everyone alone or in two teams, as the host likes. Bots take over for whoever leaves. |
-| Platform | Windows PC first, with mouse and keyboard. No gamepad. |
+| Platform | Windows PC first, with mouse and keyboard or a controller. |
 | Match format | First to 3 rounds, a round ends when one side is left, no lanes, minions or shrinking zone. Against the bot it is one against one. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
@@ -360,7 +405,7 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. No music in the fight yet. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale and Maud Tessary were made for this game. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary and Ismene Quarl were made for this game. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

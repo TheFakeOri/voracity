@@ -225,6 +225,7 @@ void World::Ops::play(const Fighter& self, Input& in) {
     in.turn = self.marked != want ? 1 : 0;
   }
   if (self.stunned > 0 || m.target < 0) return;
+  if (m.task < 0) fence(self, in);
   if (m.visible && m.task < 0) direct(self, in);
   if (!me.grow.exists()) return;
   const glm::vec2 to = m.seenPos - self.pos;

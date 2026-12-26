@@ -167,6 +167,7 @@ void Game::begin() {
   input_ = {};
   const int foe = nearestFoe(me_, false);
   input_.aim = aim_ = foe >= 0 ? world_->fighters()[size_t(foe)].pos : views_[size_t(me_)].pos + glm::vec2(0, 3);
+  padAim_.reset(aim_ - world_->fighters()[size_t(me_)].pos);
 }
 void Game::choose(int character, int opponent) {
   if (!content_.playable(character) || !content_.playable(opponent) || match_) return;
@@ -197,46 +198,85 @@ void Game::enter(size_t i) {
 }
 void Game::setVersusBot(bool on) { if (on != versusBot_) { versusBot_ = on; newMatch(); } }
 
-void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc) {
+// An ability whose button is held is aimed with its own reach, so that the whole way of the stick is of use.
+glm::vec2 Game::stickPoint(const InputLayer& in, float dt) {
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  PadAim::Want want{in.rightStick(), input_.move, 0, false, aimHelp_};
+  for (const int s : {int(Skill), int(Skill2), int(Skill3), int(Ult), int(Attack)}) {
+    if (!input_.hold[s] && latched_[s] <= 0) continue;
+    for (const Effect& e : world_->ability(me, s).effects)
+      if (e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.kind == EffectKind::AreaBurst || e.toAim) want.reach = std::max(want.reach, e.range);
+    if (want.reach <= 0) continue;
+    World::Spot unused;
+    want.exact = world_->spot(me, s, aim_, unused);
+    break;
+  }
+  std::vector<PadAim::Foe> foes;                // only those the player can see
+  if (!blind())
+    for (size_t i = 0; i < views_.size(); ++i) {
+      const Fighter& f = world_->fighters()[i];
+      if (f.team != me.team && f.act != Act::Dead && !absent(f) && views_[i].seen > .5f) foes.push_back({f.pos, world_->def(f.def).radius});
+    }
+  return padAim_.update(me.pos, want, foes, dt);
+}
+void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   glm::vec2 m(0);
   if (in.keyDown(GLFW_KEY_W) || in.keyDown(GLFW_KEY_UP)) m.y -= 1;
   if (in.keyDown(GLFW_KEY_S) || in.keyDown(GLFW_KEY_DOWN)) m.y += 1;
   if (in.keyDown(GLFW_KEY_A) || in.keyDown(GLFW_KEY_LEFT)) m.x -= 1;
   if (in.keyDown(GLFW_KEY_D) || in.keyDown(GLFW_KEY_RIGHT)) m.x += 1;
   input_.move = m == glm::vec2(0) ? m : glm::normalize(m);
-  if (eye_ != me_ && in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT)) watchNext();
-  aim_ = input_.aim = camera_.groundPoint(pointerNdc);
-  // A leap is all about timing, so its presses reach the simulation as they are.
-  // Neither must one that waits for the key to come up again be held any longer than it is.
+  if (eye_ != me_ && (in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) || in.padPressed(Pad::RT))) watchNext();
+  padded_ = in.padded();
+  if (padded_ && m == glm::vec2(0)) input_.move = in.leftStick();
+  // A press between two steps reaches the next one. How long it waits for its turn is up to the simulation, which tells both players the same.
   const Fighter& me = world_->fighters()[size_t(me_)];
-  const auto exact = [&](int s) { const AbilityDef& a = world_->ability(me, s); return s == Attack || a.onRelease || (s == Dash && a.hop.window > 0); };
-  auto slot = [&](int s, bool held, bool pressed) { if (pressed) latched_[s] = exact(s) ? World::kStep : .25f; input_.hold[s] = held; };
-  auto keys = [&](int s, std::initializer_list<int> list, int button = -1) {
+  auto slot = [&](int s, bool held, bool pressed) { if (pressed) latched_[s] = World::kStep, refuse(s); input_.hold[s] = held; };
+  auto keys = [&](int s, std::initializer_list<int> list, std::initializer_list<Pad> pads, int button = -1) {
     bool held = button >= 0 && in.buttonDown(button), pressed = button >= 0 && in.buttonPressed(button);
+    for (Pad p : pads) held |= in.padDown(p), pressed |= in.padPressed(p);
     for (int k : list) held |= in.keyDown(k), pressed |= in.keyPressed(k);
     slot(s, held, pressed);
   };
-  slot(Attack, in.buttonDown(GLFW_MOUSE_BUTTON_LEFT), in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT));
+  keys(Attack, {}, {Pad::RT}, GLFW_MOUSE_BUTTON_LEFT);
   const bool grows = world_->def(me.def).grow.exists() || world_->commands(me.def);      // then the right button belongs to that
-  keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, grows ? -1 : GLFW_MOUSE_BUTTON_RIGHT);
-  input_.grow = grows && in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT);
-  if (grows && in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT)) grow_ = World::kStep;
-  input_.draft = me.offered() && in.keyDown(GLFW_KEY_G);
-  if (me.offered() && in.keyPressed(GLFW_KEY_G)) draft_ = World::kStep;
-  keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E});
-  keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F});
-  keys(Ult, {GLFW_KEY_4, GLFW_KEY_R});
-  keys(Dash, {GLFW_KEY_SPACE, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT});
+  if (grows) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB});
+  else keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB, Pad::X}, GLFW_MOUSE_BUTTON_RIGHT);
+  input_.grow = grows && (in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || in.padDown(Pad::X));
+  if (grows && (in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT) || in.padPressed(Pad::X))) grow_ = World::kStep;
+  input_.draft = me.offered() && (in.keyDown(GLFW_KEY_G) || in.padDown(Pad::B));
+  if (me.offered() && (in.keyPressed(GLFW_KEY_G) || in.padPressed(Pad::B))) draft_ = World::kStep;
+  keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E}, {Pad::LB});
+  keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F}, {Pad::LT});
+  keys(Ult, {GLFW_KEY_4, GLFW_KEY_R}, {Pad::Y});
+  keys(Dash, {GLFW_KEY_SPACE, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT}, {Pad::A, Pad::LeftStick});
   constexpr int kItemKeyCodes[kItemKeys] = {GLFW_KEY_Z, GLFW_KEY_X, GLFW_KEY_C};
+  constexpr Pad kItemPads[kItemKeys] = {Pad::Up, Pad::Down, Pad::RightStick};
   for (int k = 0; k < kItemKeys; ++k) {
-    input_.use[k] = in.keyDown(kItemKeyCodes[k]);
-    if (in.keyPressed(kItemKeyCodes[k])) used_[k] = .25f;
+    input_.use[k] = in.keyDown(kItemKeyCodes[k]) || in.padDown(kItemPads[k]);
+    if (in.keyPressed(kItemKeyCodes[k]) || in.padPressed(kItemPads[k])) used_[k] = .25f;
   }
   // The wheel and V go through the weapons, or through the choices of the ability whose key is held.
   wheel_ -= in.wheelSteps();
   const int steps = int(std::trunc(wheel_));
   wheel_ -= float(steps);
-  turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)), -4, 4);
+  turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)) + int(in.padPressed(Pad::Right)) - int(in.padPressed(Pad::Left)), -4, 4);
+  aim_ = input_.aim = padded_ ? stickPoint(in, dt) : camera_.groundPoint(pointerNdc);      // last, as it depends on what is held
+}
+
+// Says why nothing happens. A press that comes a little early is not refused, because it counts once the ability is ready.
+void Game::refuse(int slot) {
+  const Fighter& f = world_->fighters()[size_t(me_)];
+  if (f.act == Act::Dead || world_->phase() != Phase::Fighting || slot == Attack) return;
+  const AbilityDef& a = world_->ability(f, slot);
+  if (!a.exists() || (f.again[slot] > 0) || (slot == Ult && f.swapped)) return;
+  if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing
+  const float left = world_->wait(f, slot);
+  const char* why = !world_->owns(f, slot) ? (world_->def(f.def).deck.exists() ? "No card" : "None left") : a.needsRage && !f.enraged ? "Needs rage"
+      : !world_->affords(f, slot, world_->choice(f, slot)) ? "Needs a sacrifice" : a.wields && world_->away(f) ? "Out of hand" : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
+  if (!why) return;
+  hud_.refuse(slot, why);
+  if (sounds_) sounds_->refused();
 }
 
 void Game::idle() {
@@ -310,23 +350,28 @@ bool Game::step() {
   return true;
 }
 
-const Effect* Game::effectOf(const Event& e) const {
+const Effect* Game::effectOf(const Event& e, int* from) const {
   if (e.fighter < 0 || e.fx.empty()) return nullptr;
   const Fighter& f = world_->fighters()[size_t(e.fighter)];
   const auto in = [&](const std::vector<Effect>& list) -> const Effect* { for (const Effect& x : list) if (x.fx == e.fx) return &x; return nullptr; };
+  if (from) *from = f.def;
   if (e.item >= 0) {
     const PowerDef& p = world_->shop().items[size_t(e.item)].power;
     if (p.strikes && p.strike.fx == e.fx) return &p.strike;
     if (const Effect* x = in(p.effects)) return x;                 // if not, it repeats one of the fighter's own attacks
   }
-  for (int d : {e.def, f.def, f.self}) {       // it may have changed its form since then
+  std::vector<int> all{e.def, f.def, f.self};  // it may have changed its form since then
+  for (const Fighter& o : world_->fighters()) all.push_back(o.def), all.push_back(o.self);       // or sent back what somebody else threw
+  for (int d : all) {
     if (d < 0) continue;
+    if (from) *from = d;
     const CharacterDef& def = world_->def(d);
     for (int s = 0; s < SlotCount; ++s) for (int i = 0; i < def.choices(s); ++i)
-      for (const auto* list : {&def.ability(s, i).effects, &def.ability(s, i).raged, &def.ability(s, i).last}) if (const Effect* x = in(*list)) return x;
+      for (const auto* list : {&def.ability(s, i).effects, &def.ability(s, i).raged, &def.ability(s, i).last, &def.ability(s, i).charge.peak}) if (const Effect* x = in(*list)) return x;
     for (const ThingDef& t : def.things) for (const auto* list : {&t.effects, &t.orders.pass}) if (const Effect* x = in(*list)) return x;
   }
-  for (int i = 0; i < kItems; ++i) if (const ItemDef* d = world_->item(f, i)) {       // a hit doesn't tell where it comes from
+  if (from) *from = f.def;
+  for (const Fighter& o : world_->fighters()) for (int i = 0; i < kItems; ++i) if (const ItemDef* d = world_->item(o, i)) {       // a hit doesn't tell where it comes from
     if (d->power.strikes && d->power.strike.fx == e.fx) return &d->power.strike;
     if (const Effect* x = in(d->power.effects)) return x;
   }
@@ -334,8 +379,9 @@ const Effect* Game::effectOf(const Event& e) const {
 }
 FxStyle Game::eventStyle(const Event& e) const {
   if (e.fighter < 0) return {};
-  const Effect* x = effectOf(e);
-  return styleFor(e.fx, x ? x->kind : EffectKind::MeleeCone, world_->def(world_->fighters()[size_t(e.fighter)].def).color);
+  int from = -1;
+  const Effect* x = effectOf(e, &from);
+  return styleFor(e.fx, x ? x->kind : EffectKind::MeleeCone, world_->def(x ? from : world_->fighters()[size_t(e.fighter)].def).color);
 }
 
 bool Game::blind() const { return fog_ >= .5f && world_->def(world_->fighters()[size_t(me_)].def).blind; }
@@ -380,7 +426,7 @@ void Game::handle(const Event& e) {
       v.castSlot = e.slot; v.castShown = 0; v.fired = 0; ++v.castKey;
       const float quick = std::max(.05f, world_->pace(f, e.slot));       // items speed attacks up
       v.castFor = a.castTime + a.recover;
-      for (const Effect& x : a.list(f.castRaged, f.castLast)) v.castFor = std::max(v.castFor, x.at + (x.kind == EffectKind::Dash ? x.duration : 0));
+      for (const Effect& x : a.list(f.castRaged, f.castLast, f.charged >= 1)) v.castFor = std::max(v.castFor, x.at + (x.kind == EffectKind::Dash ? x.duration : 0));
       v.jump.on = false;
       if (a.free() && a.from != AbilityDef::From::Again) {      // up onto a card, or down from it
         const float length = std::max(.1f, a.effects.front().duration);
@@ -392,21 +438,23 @@ void Game::handle(const Event& e) {
       const Weapon* weapon = e.slot == Attack && size_t(e.pick) < k->weapons.size() ? &k->weapons[size_t(e.pick)] : nullptr;
       if (e.slot == Attack) v.held = e.pick;
       if (const Move* m = weapon ? &weapon->fire : k->ability(a.id)) {
-        const float at = a.effects.empty() ? 0 : a.effects.front().at / quick;
+        const float at = a.effects.empty() ? 0 : a.effects[std::min(size_t(m->lands), a.effects.size() - 1)].at / quick;
         const float pace = m->fit ? m->length / std::max(.05f, v.castFor) : m->strike <= 0 ? quick : at < .02f ? 0.f : m->strike / at;
-        v.actor.begin(*m, angleOf(e.dir), pace, weapon ? weapon->ownFire : ClipRef{}, true);
+        const float late = f.castSlot == e.slot && f.castTime > 2.5f * World::kStep ? f.castTime : 0.f;           // online it may have begun a while ago
+        v.actor.begin(*m, angleOf(e.dir), pace, weapon ? weapon->ownFire : ClipRef{}, true, late);
       }
       break;
     }
     case EventKind::EffectFired: {
       // Which effect of the ability this is: the next one in order that carries the same fx id.
-      const std::vector<Effect>& list = def.ability(std::max(0, e.slot), e.pick).list(f.castRaged, f.castLast);
+      const std::vector<Effect>& list = def.ability(std::max(0, e.slot), e.pick).list(f.castRaged, f.castLast, f.charged >= 1);
       const Effect* effect = e.item >= 0 ? effectOf(e) : nullptr;
       if (e.item < 0) for (size_t i = size_t(v.fired); i < list.size() && !effect; ++i)
         if (list[i].kind != EffectKind::Dash && list[i].fx == e.fx) { effect = &list[i]; v.fired = int(i) + 1; }
       if (!effect || !shown) break;
       if (effect->kind == EffectKind::MeleeCone) effects_.slash(e.fighter, e.pos, e.dir, e.amount, effect->halfAngle, style);
       else if (effect->kind == EffectKind::Projectile) {
+        if (effect->wielded) { effects_.slash(e.fighter, e.pos - e.dir * .6f, e.dir, 1.7f, 1.2f, style); break; }
         effects_.muzzle(style.gun ? f.pos : e.pos, e.dir, muzzleOf(e.fighter), style);   // a gun is measured from the body
         if (style.gun && e.fighter == me_) camera_.shake(style.gun == 2 ? .28f : style.gun == 3 ? .16f : .05f);
         if (effect->splash > 0) camera_.shake(.12f * nearness(e.pos));
@@ -416,6 +464,10 @@ void Game::handle(const Event& e) {
       }
       break;
     }
+    case EventKind::Broken:
+      if (v.actor.ready() && f.stunned <= 0) v.actor.cancel();
+      if (e.fighter == me_) hud_.broken(e.slot), hud_.word(ground(e.pos, content_.looks[size_t(f.def)].height + 1.1f), "Interrupted");
+      break;
     case EventKind::Hit: {
       if (!valid(e.other)) break;
       FighterView& t = views_[size_t(e.other)];
@@ -495,6 +547,7 @@ void Game::handle(const Event& e) {
         camera_.shake((queen ? .8f : e.fx == "pawn" ? .06f : .26f) * near);
         break;
       }
+      if (e.fx.starts_with("hole_close")) { effects_.collapse(e.pos, e.amount, style); camera_.shake(.5f * near); break; }
       if (x->blind > 0) { effects_.flash(e.pos); camera_.shake(.2f * near); }
       else if (x->burn > 0) { effects_.ignite(e.pos, e.amount); camera_.shake(.15f * near); }
       else if (x->light > 0) effects_.snapshot(e.pos, e.amount);
@@ -523,7 +576,21 @@ void Game::handle(const Event& e) {
     case EventKind::Stepped: if (inView(e.pos)) effects_.shatter(e.pos, style); break;
     case EventKind::Bounced: if (inView(e.pos)) effects_.wallHit(e.pos, -e.dir, styleFor("dust", EffectKind::Projectile, {1, 1, 1})), effects_.thud(e.pos, .5f), camera_.shake(.05f); break;
     case EventKind::Struck: if (inView(e.pos)) effects_.wallHit(e.pos, e.dir, styleFor("bullet", EffectKind::Projectile, {1, 1, 1})); break;
-    case EventKind::Reflected: if (inView(e.pos)) effects_.wallHit(e.pos, -e.dir, styleFor("steel", EffectKind::MeleeCone, {1, 1, 1})); break;
+    case EventKind::Reflected:
+      if (!inView(e.pos) && e.fighter != me_) break;
+      if (e.other < 0) {                           // off the blade
+        effects_.sendBack(e.pos, e.dir, styleFor("", EffectKind::MeleeCone, def.color));
+        v.stop = std::max(v.stop, .045f);
+        camera_.shake(e.fighter == me_ ? .24f : .10f);
+      } else effects_.wallHit(e.pos, -e.dir, styleFor("steel", EffectKind::MeleeCone, {1, 1, 1})); break;
+    case EventKind::Charged:
+      if (shown && e.amount >= 1) effects_.ready(ground(v.pos + dirOf(v.facing) * .5f, 1.25f), styleFor("", EffectKind::MeleeCone, def.color)), camera_.shake(e.fighter == me_ ? .10f : 0.f);
+      break;
+    case EventKind::Rays:
+      if (inView(e.pos) || shown) effects_.ray(ground(e.pos, .95f), ground(e.pos + e.dir * e.amount, .95f), style), camera_.shake(.05f);
+      break;
+    case EventKind::Returned: if (shown) effects_.ready(ground(v.pos + dirOf(v.facing) * .4f, 1.2f), styleFor("", EffectKind::MeleeCone, def.color)); break;
+    case EventKind::Swallowed: if (inView(e.pos) || e.fighter == me_) effects_.shatter(e.pos, styleFor("", EffectKind::AreaBurst, def.color)); break;
     case EventKind::Gone: {
       if (e.amount != 2) break;
       for (const CharacterDef* d : {&def, &world_->def(f.self)}) for (const ThingDef& t : d->things)
@@ -608,6 +675,16 @@ void Game::handle(const Event& e) {
   }
 }
 
+// A blow that lands holds the pose for a moment. What that costs is caught up with right after, so the next blow still lands on time.
+float Game::passes(FighterView& v, float dt) {
+  constexpr float kHold = .05f, kHurry = .6f;
+  v.stop = std::max(0.f, v.stop - dt);
+  if (v.stop > 0) { v.owed += dt * (1 - kHold); return dt * kHold; }
+  const float extra = std::min(v.owed, dt * kHurry);
+  v.owed -= extra;
+  return dt + extra;
+}
+
 void Game::animate(size_t index, float dt) {
   const Fighter& f = world_->fighters()[index];
   const CharacterLook& look = content_.looks[size_t(f.def)];
@@ -617,8 +694,7 @@ void Game::animate(size_t index, float dt) {
   FighterView& v = views_[index];
   auto duration = [&](int clip) { return clip >= 0 && size_t(clip) < look.info.size() ? look.info[size_t(clip)].duration : 0.f; };
   // Hit-stop holds the pose; the cast clock then catches up with the simulation, which never waits.
-  v.stop = std::max(0.f, v.stop - dt);
-  const float adt = v.stop > 0 ? dt * .05f : dt;
+  const float adt = passes(v, dt);
   v.hitAnim = std::max(0.f, v.hitAnim - dt);
   v.landed = std::max(0.f, v.landed - dt);
   // The legs run where the fighter goes while the body looks where it aims; past a quarter turn they run backwards.
@@ -644,6 +720,8 @@ void Game::animate(size_t index, float dt) {
   }
   v.legs += (wanted - v.legs) * damp(16, dt);
   float rate = 1;
+  constexpr float kStrikeFade = .06f, kSettle = .17f;      // a move starts at once and dies away softly
+  const float settle = v.anim.key() >= PoseHit ? kSettle : Animator::kFade;
   if (f.act == Act::Dead) {
     v.anim.play(clips.death >= 0 ? clips.death : clips.idle, PoseDead, duration(clips.death), clips.death < 0);
     v.dead = std::max(0.f, v.dead) + dt;
@@ -658,12 +736,12 @@ void Game::animate(size_t index, float dt) {
     const std::vector<Effect>& list = world_->castEffects(f);
     const float target = std::max(0.f, f.castTime - (1 - alpha_) * World::kStep);
     if (v.stop <= 0) v.castShown = target - v.castShown < 2 * World::kStep ? target : std::min(target, v.castShown + dt * 3);
-    v.anim.play(action.clip, PoseCast + v.castKey, action.duration, false);
+    v.anim.play(action.clip, PoseCast + v.castKey, action.duration, false, 0, kStrikeFade);
     if (leaping) v.anim.setTime(std::min(.999f, v.castShown / std::max(.05f, list.front().duration)) * action.duration);
     else v.anim.setTime(strikeWarp(v.castShown, list.empty() ? 0 : list.front().at, v.castFor, action.strike, action.duration));
     rate = 0;
   } else if (f.stunned > 0 || v.hitAnim > 0) {
-    v.anim.play(clips.hit, PoseHit + v.hitKey, duration(clips.hit), false);
+    v.anim.play(clips.hit, PoseHit + v.hitKey, duration(clips.hit), false, 0, kStrikeFade);
     rate = 1.4f;
     if (f.stunned > .15f && v.anim.time() > duration(clips.hit) * .5f) rate = .05f;   // hang in the reeling pose until it wears off
   } else if (v.roar > 0 && clips.roar.clip >= 0) {
@@ -674,11 +752,11 @@ void Game::animate(size_t index, float dt) {
     v.anim.setTime((1 - saturate((f.reload + (1 - alpha_) * World::kStep) / std::max(.05f, f.reloadFor))) * clips.reload.duration);
     rate = 0;
   } else if (moving) {
-    v.anim.play(clips.run, PoseRun, cycle, true);
+    v.anim.play(clips.run, PoseRun, cycle, true, 0, settle);
     v.anim.setTime(v.stride);
     rate = 0;
   } else {
-    v.anim.play(clips.idle, PoseIdle, duration(clips.idle), true);
+    v.anim.play(clips.idle, PoseIdle, duration(clips.idle), true, 0, settle);
   }
   v.anim.advance(adt, rate);
   v.running += ((moving ? saturate(speed / 2.5f) : 0.f) - v.running) * damp(18, dt);
@@ -689,7 +767,7 @@ void Game::animateActor(size_t index, float dt) {
   const Fighter& f = world_->fighters()[index];
   const Kit& k = *kit(index);
   FighterView& v = views_[index];
-  v.stop = std::max(0.f, v.stop - dt);
+  const float adt = passes(v, dt);
   if (v.castSlot >= 0) {
     v.castShown += dt;
     // A cast that ended before anything came of it was broken off, or online it never happened.
@@ -698,10 +776,16 @@ void Game::animateActor(size_t index, float dt) {
   if (f.act == Act::Dead) { v.actor.hold(k.death, false); v.dead = std::max(0.f, v.dead) + dt; }
   else if (f.stunned > 0) v.actor.hold(k.stunned.length > 0 ? k.stunned : k.hit, true);
   else if (v.actor.doing(k.stunned) || v.actor.doing(k.death)) v.actor.cancel();
-  if (const int want = f.pick[Attack]; v.held != want && size_t(want) < k.weapons.size() && f.act != Act::Dead) {
+  if (f.charging > 0 && f.act != Act::Dead && f.stunned <= 0) v.actor.hold(k.charge, true);
+  else if (v.actor.doing(k.charge)) v.actor.cancel();
+  if (const int want = world_->away(f) ? world_->choice(f, Attack) : f.pick[Attack]; v.held != want && size_t(want) < k.weapons.size() && f.act != Act::Dead) {
     if (k.swap.clips.empty()) v.held = want;
     else if (!(v.actor.busy() && v.actor.nextWeapon() == want) && f.castSlot < 0) v.actor.swapTo(want);
   }
+  // A move may have got in the way of reloading. The hands go back to it where they left off.
+  if (f.reload > 0 && f.castSlot < 0 && f.stunned <= 0 && f.act != Act::Dead && !v.actor.busy() && size_t(f.pick[Attack]) < k.weapons.size() && v.held == f.pick[Attack])
+    if (const Weapon& w = k.weapons[size_t(v.held)]; !w.reload.clips.empty())
+      v.actor.begin(w.reload, v.actor.facing(), w.reload.length / std::max(.1f, f.reloadFor), w.ownReload, false, f.reloadFor - f.reload);
   const float speed = glm::length(f.vel), stride = k.stances.front().stride[0];
   if (speed > .4f && f.act != Act::Dead && !f.dashing) {
     v.step += speed * dt;
@@ -712,7 +796,7 @@ void Game::animateActor(size_t index, float dt) {
     }
   }
   cues_.clear();
-  v.actor.update({f.act == Act::Dead ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0}, v.held, v.stop > 0 ? dt * .05f : dt, cues_);
+  v.actor.update({f.act == Act::Dead ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0}, v.held, adt, cues_);
   for (const Actor::Cue& c : cues_) perform(index, c);
 }
 void Game::perform(size_t index, const Actor::Cue& c) {
@@ -797,6 +881,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
       v.streak += dt;
       if (v.streak > .045f && v.dashStyle.stuff != FxStyle::Dust) { v.streak = 0; addGhost(i); }
     }
+    threads(i, dt);
     if (f.castSlot >= 0 && f.castSlot != Dash && v.seen > .5f) {
       const AbilityDef& a = world_->casting(f);
       const EffectKind kind = a.effects.front().kind;
@@ -816,17 +901,29 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   for (Remains& r : remains_) r.age += dt, r.instance.timeA = std::min(r.age, r.length * .999f), r.instance.dissolve = saturate((r.age - r.length) / kDissolve);
   std::erase_if(remains_, [](const Remains& r) { return r.age >= r.length + kDissolve; });
   for (const Projectile& p : world_->projectiles()) {
-    const glm::vec3 color = world_->def(fighters[size_t(p.owner)].def).color;
+    const glm::vec3 color = world_->def(p.def >= 0 ? p.def : fighters[size_t(p.owner)].def).color;
     if (p.owner != me_ && !inView(p.pos)) continue;
     const FxStyle style = styleFor(p.effect.fx, EffectKind::Projectile, color);
-    const glm::vec2 gun = muzzleOf(p.owner) + glm::vec2(0, views_[size_t(p.owner)].up);     // from up there it comes down on its way
+    const ShotLook shot = shotOf(p);
+    if (shot && shot.kit->edged == shot.model) {
+      const glm::mat4 at = shotPlace(p, shot);
+      std::vector<glm::vec3> along;
+      for (const glm::vec3& q : shot.kit->edge) along.push_back(glm::vec3(at * glm::vec4(q, 1)));
+      effects_.edge(p.owner, along, style, .75f, dt);
+    }
+    const glm::vec2 gun = p.sent ? glm::vec2(0, 1.15f) : muzzleOf(p.owner) + glm::vec2(0, views_[size_t(p.owner)].up);     // from up there it comes down on its way
     if (style.gun && p.travelled < gun.x) continue;      // still inside the barrel
-    effects_.projectile(p.id, shotPos(p), p.vel, p.radius, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 5.f)), style, dt, !p.effect.model.empty() || shotOf(p));
+    effects_.projectile(p.id, shotPos(p), p.vel, p.radius, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 5.f)), style, dt, !p.effect.model.empty() || shot);
   }
   for (const Lob& l : world_->lobs())
     if (l.owner == me_ || inView(l.pos())) effects_.thrown(l.id, lobPos(l), l.effect.burn > 0, !l.landed(), dt);
   for (const Zone& z : world_->zones())
     if (z.owner == me_ || inView(z.pos)) effects_.fire(z.pos, z.radius, saturate((z.life - z.age) / .7f), dt);
+  for (const Thing& t : world_->things()) {
+    const ThingDef& d = world_->kind(t);
+    if (t.gone || t.age < d.arm || (t.owner != me_ && !inView(t.pos))) continue;
+    if (d.pull > 0) effects_.drawIn(t.pos, d.area, styleFor("", EffectKind::AreaBurst, world_->def(t.def).color), dt);
+  }
   for (const Echo& x : world_->echoes()) effects_.anchor(kEchoKey + x.id, x.pos());
   for (Ghost& g : ghosts_) g.age += dt;
   std::erase_if(ghosts_, [](const Ghost& g) { return g.age >= kGhostLife; });
@@ -850,7 +947,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     posed_ = true;
     if (const Kit* k = kit(size_t(v))) views_[size_t(v)].actor.begin(k->enter, views_[size_t(v)].facing);
   }
-  camera_.update(dt, eye, lean, eye_ == me_ ? pointerNdc : pointerNdc * .3f);
+  camera_.update(dt, eye, lean, (padded_ ? padAim_.look() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   hud_.update(dt, *world_, me_);
   if (sounds_) sounds_->frame(*world_, me_, eye, dt, [&](glm::vec2 p) { return inView(p); });
 }
@@ -861,17 +958,62 @@ glm::vec2 Game::muzzleOf(int fighter) const {
     if (const ModelId gun = k->weapons[size_t(views_[size_t(fighter)].held)].model; gun >= 0) return {.7f + content_.renderer->info(gun).boundsMax.z, 1.35f};
   return clipsOf(f).muzzle;
 }
-const Move* Game::shotOf(const Projectile& p) const {
+Game::ShotLook Game::shotOf(const Projectile& p) const {
   for (const Fighter& f : world_->fighters()) {        // whoever sent it: a mirror may have made it somebody else's
     const Kit* k = content_.kits[size_t(f.self)].get();
     if (!k) continue;
     const CharacterDef& d = world_->def(f.self);
     for (size_t i = 0; i < k->weapons.size() && int(i) < d.choices(Attack); ++i)
-      if (k->weapons[i].fire.shot >= 0 && d.ability(Attack, int(i)).effects.front().fx == p.effect.fx) return &k->weapons[i].fire;
+      if (k->weapons[i].fire.shot >= 0 && d.ability(Attack, int(i)).effects.front().fx == p.effect.fx) return {&k->weapons[i].fire, k->weapons[i].fire.shot, k};
     for (size_t i = 0; i < k->weapons.size() && int(i) < d.choices(Attack); ++i)
-      if (const auto& last = d.ability(Attack, int(i)).last; k->weapons[i].fire.lastShot >= 0 && !last.empty() && last.front().fx == p.effect.fx) return &k->weapons[i].fire;
+      if (const auto& last = d.ability(Attack, int(i)).last; k->weapons[i].fire.lastShot >= 0 && !last.empty() && last.front().fx == p.effect.fx) return {&k->weapons[i].fire, k->weapons[i].fire.lastShot, k};
+    for (int s = Skill; s < kInputSlots; ++s) for (int i = 0; i < d.choices(s); ++i) {
+      const AbilityDef& a = d.ability(s, i);
+      if (const Move* m = k->ability(a.id); m && m->shot >= 0 && std::any_of(a.effects.begin(), a.effects.end(), [&](const Effect& e) { return e.fx == p.effect.fx; })) return {m, m->shot, k};
+    }
   }
-  return nullptr;
+  return {};
+}
+glm::mat4 Game::shotPlace(const Projectile& p, const ShotLook& look) const {
+  const float up = p.sent || p.home ? 0.f : views_[size_t(p.owner)].up * (1 - saturate(p.travelled / 5.f));
+  const float spin = look.move->shotSpin * (p.travelled - (1 - alpha_) * World::kStep * glm::length(p.vel));      // as smooth as its way
+  const glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1), ground(shotPos(p), 1.1f + up)), angleOf(p.vel) + spin, glm::vec3(0, 1, 0));
+  return glm::scale(m, glm::vec3(look.move->shotScale)) * look.move->shotPose;
+}
+// What burns on a fighter: the edge of the blade in the hand, the beam that is on, the line it pulls itself along, and the strength it holds back.
+void Game::threads(size_t index, float dt) {
+  const Fighter& f = world_->fighters()[index];
+  const FighterView& v = views_[index];
+  const Kit* k = kit(index);
+  if (!k || v.seen <= .5f || f.act == Act::Dead) return;
+  const FxStyle style = styleFor("", EffectKind::MeleeCone, world_->def(f.def).color);
+  const bool blade = k->edged >= 0 && size_t(v.held) < k->weapons.size() && k->weapons[size_t(v.held)].model == k->edged && !v.actor.bare();
+  const Effect* beam = world_->beam(f);
+  const Effect* web = nullptr;
+  if (f.castSlot == Dash) for (const Effect& e : world_->castEffects(f)) if (e.web) web = &e;
+  if (!blade && !beam && !web && f.ward <= 0) return;
+  const Instance body = fighterInstance(index);
+  const auto from = [&](int node, glm::vec3 at) { glm::mat4 m; return node >= 0 && content_.renderer->nodeTransform(body, node, m) ? glm::vec3(m * glm::vec4(at, 1)) : ground(v.pos + dirOf(v.facing) * .6f, 1.2f); };
+  const float full = f.charging > 0 && f.chargeSlot >= 0 ? saturate(f.charging / std::max(.01f, world_->ability(f, f.chargeSlot).charge.full)) : 0.f;
+  if (blade) {
+    std::vector<glm::vec3> along;
+    for (const glm::vec3& q : k->edge) along.push_back(from(k->handNode, q + k->weapons[size_t(v.held)].offset));
+    effects_.edge(f.id, along, style, std::max(full, f.guard > 0 ? .6f : 0.f), dt);
+    if (full > 0) effects_.gather(along[along.size() / 2], style, full, dt);
+  }
+  if (beam) {
+    const float since = f.castTime - beam->at, strength = saturate(since / .12f + .2f) * saturate((beam->duration - since) / .1f);
+    const float angle = angleOf(f.castDir), far = world_->ray(f.pos, f.castDir, beam->range, beam->radius, f.team);
+    const glm::vec3 at = from(k->source, glm::vec3(0, .5f, 0));
+    effects_.beam(at, ground(v.pos + dirOf(angle) * std::max(.8f, far), .95f), style, beam->radius * .62f, strength, dt);
+    if (f.id == me_) camera_.shake(.025f);
+  }
+  if (web) {
+    const glm::vec3 to = ground(f.castPoint, .25f), at = from(k->source, glm::vec3(0));
+    const float shot = saturate((f.castTime + .02f) / .06f), slack = f.dashing ? 0.f : .12f;
+    for (const float off : {-.13f, 0.f, .13f}) effects_.thread(at, glm::mix(at, to + glm::vec3(off * 2, std::abs(off) * -1.2f, off), shot), style, off == 0 ? .045f : .02f, slack + std::abs(off), .9f);
+  }
+  if (f.ward > 0) effects_.ward(v.pos, f.wardReach, style, dt);
 }
 const ClipSet& Game::clipsOf(const Fighter& f) const {
   const CharacterLook& look = content_.looks[size_t(f.def)];
@@ -1009,17 +1151,17 @@ void Game::squares(FrameScene& scene) const {
 void Game::throws(FrameScene& scene) const {
   const auto& fighters = world_->fighters();
   for (const Projectile& p : world_->projectiles()) {
-    if (const Move* m = shotOf(p); m && (p.owner == me_ || inView(p.pos))) {
+    if (const ShotLook shot = shotOf(p); shot && (p.owner == me_ || inView(p.pos))) {
       Instance i;
-      i.model = m->lastShot >= 0 && world_->def(fighters[size_t(p.owner)].self).ability(Attack, 0).effects.front().fx != p.effect.fx ? m->lastShot : m->shot;
-      i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(shotPos(p), 1.1f + views_[size_t(p.owner)].up * (1 - saturate(p.travelled / 5.f)))), angleOf(p.vel) + m->shotSpin * p.travelled, glm::vec3(0, 1, 0));
-      i.transform = glm::scale(i.transform, glm::vec3(m->shotScale));
+      i.model = shot.model;
+      i.transform = shotPlace(p, shot);
+      if (p.sent > 0 || p.effect.wielded) i.rim = teamColor(p.team) * .4f;
+      if (p.effect.wielded) scene.decals.push_back({DecalShape::Ring, shotPos(p), 0, {p.radius + .35f, .05f}, glm::vec4(teamColor(p.team), .7f), 1});
       scene.instances.push_back(i);
       continue;
     }
     if (p.effect.index >= 0) {                  // a thing on its way to where it will stand
-      const Fighter& f = fighters[size_t(p.owner)];
-      const Kit* k = content_.kits[size_t(f.self)].get();
+      const Kit* k = content_.kits[size_t(p.def >= 0 ? p.def : fighters[size_t(p.owner)].self)].get();
       if (!k || size_t(p.effect.index) >= k->things.size() || (p.owner != me_ && !inView(p.pos))) continue;
       const glm::vec2 at = shotPos(p);
       scene.instances.push_back(Props::rolling(k->things[size_t(p.effect.index)], at, angleOf(p.vel), p.travelled / std::max(1.f, glm::length(p.vel))));
@@ -1098,6 +1240,7 @@ void Game::telegraphs(FrameScene& scene, const Fighter& f, const FighterView& v)
       case EffectKind::Dash:
         if (e.toAim) continue;                          // where it comes down says more
         d.shape = DecalShape::Arrow; d.size = {e.range, def.radius * 1.6f}; break;
+      case EffectKind::Beam: d.shape = DecalShape::Line; d.size = {world_->ray(v.pos, dir, e.range, e.radius, f.team), .10f}; break;
       case EffectKind::Place: case EffectKind::Summon:
         if (e.range <= 0) continue;
         d.shape = DecalShape::Ring; d.pos = f.castPoint;
@@ -1142,6 +1285,13 @@ void Game::preview(FrameScene& scene) const {
       const glm::vec2 to = aim_ - me.pos, at = me.pos + safeDir(to, dirOf(me.facing)) * std::min(e.range, glm::length(to));
       const glm::vec4 color(ready ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f), .8f);
       scene.decals.push_back({DecalShape::Ring, e.tribute && !price.creatures.empty() ? views_[size_t(price.creatures.front())].pos : at, 0, {world_->def(e.index).radius + .2f, .06f}, color, 1});
+    }
+    for (const Effect& e : a.effects) if (e.kind == EffectKind::Beam || (e.kind == EffectKind::Projectile && e.splash > 0)) {
+      const glm::vec2 dir = safeDir(aim_ - me.pos, dirOf(me.facing));
+      const glm::vec4 color(ready ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f), .8f);
+      const float far = clearDistance(me.pos, dir, e.range, e.radius);
+      scene.decals.push_back({DecalShape::Line, me.pos + dir * .8f, angleOf(dir), {std::max(.1f, far - .8f), e.radius}, color, 1});
+      if (e.splash > 0) scene.decals.push_back({DecalShape::Ring, me.pos + dir * far, 0, {e.splash, .05f}, color, 1});
     }
     if (World::Spot at; world_->spot(me, s, aim_, at)) { props_.ghost(scene, content_, at, ready); return; }
     for (const Effect& e : a.effects) if (e.kind == EffectKind::Lob) {
@@ -1362,7 +1512,30 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
     }
     if (int(i) == me_ && f.foothold > 0)          // the card a jump would lead to
       for (const Thing& t : world_->things()) if (t.id == f.foothold) scene.decals.push_back({DecalShape::Ring, t.pos, 0, {1.15f, .08f}, glm::vec4(.72f, .54f, .24f, .85f), 1});
+    if (f.charging > 0 && f.chargeSlot >= 0) {      // how far the charge is, and which way it sends shots back
+      const AbilityDef::Charge& c = world_->ability(f, f.chargeSlot).charge;
+      const float full = saturate((f.charging + (alpha_ - 1) * World::kStep) / std::max(.01f, c.full));
+      const glm::vec3 light = glm::mix(team, world_->def(f.def).color, .5f) * (full >= 1 ? 1.5f + .3f * std::sin(time_ * 18) : .9f);
+      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .22f, .10f}, glm::vec4(light, .95f * v.seen), full});
+      if (c.guardReach > 0) scene.decals.push_back({DecalShape::Cone, v.pos, v.facing, {c.guardReach + .3f, c.guardAngle}, glm::vec4(light, .22f * v.seen), 1});
+    }
     telegraphs(scene, f, v);
+  }
+  // Where the rays of a thing will go, before they do.
+  for (const Thing& t : world_->things()) {
+    const ThingDef& d = world_->kind(t);
+    if (t.gone || (t.team != fighters[size_t(me_)].team && !inView(t.pos))) continue;
+    const float age = t.age + (alpha_ - 1) * World::kStep, since = t.uses > 0 ? t.since + (alpha_ - 1) * World::kStep : age - d.arm - d.fuse;
+    for (size_t n = 0; n < d.effects.size(); ++n) {
+      const Effect& e = d.effects[n];
+      if (e.kind != EffectKind::Rays || since >= e.at) continue;
+      const float wait = n == 0 ? d.arm + d.fuse : e.at - d.effects[n - 1].at, warn = saturate(1 - (e.at - since) / std::max(.05f, wait));
+      for (int l = 0; l < e.lines; ++l) {
+        const float angle = t.angle + e.angle + 2 * kPi * float(l) / float(e.lines);
+        scene.decals.push_back({DecalShape::Line, t.pos, angle, {clearDistance(t.pos, dirOf(angle), e.range, .05f), e.radius * (.5f + warn)}, glm::vec4(teamColor(t.team), .25f + .55f * warn), 1});
+      }
+      break;
+    }
   }
   props_.emit(scene, *world_, me_, fog_ < .5f, teamColor(fighters[size_t(me_)].team), teamColor(-1));
   if (!posed) carried(scene);
@@ -1398,7 +1571,8 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   }
   HudMode mode = mode_;
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
-  for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->def(fighters[size_t(me_)].def).choices(s) > 1) mode.held = s;
+  for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->chosen(fighters[size_t(me_)].def, s) > 1) mode.held = s;
+  for (int s = 0; s < kInputSlots; ++s) mode.queued[s] = s != Attack && world_->queued(fighters[size_t(me_)], s);
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
 }
@@ -1425,6 +1599,9 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Placed: std::printf("%.2f placed %s %s at %.1f %.1f\n", t, name(e.fighter), e.fx.c_str(), double(e.pos.x), double(e.pos.y)); break;
     case EventKind::Sprung: std::printf("%.2f sprung %s\n", t, e.fx.c_str()); break;
     case EventKind::Gone: std::printf("%.2f %s %s\n", t, e.amount == 2 ? "destroyed" : e.amount == 3 ? "taken" : "over", e.fx.c_str()); break;
+    case EventKind::Charged: std::printf("%.2f %s %s\n", t, e.amount >= 1 ? "fully charged" : "charging", name(e.fighter)); break;
+    case EventKind::Returned: std::printf("%.2f has the weapon back %s\n", t, name(e.fighter)); break;
+    case EventKind::Swallowed: std::printf("%.2f swallowed a shot %s\n", t, e.fx.c_str()); break;
     case EventKind::Reflected: std::printf("%.2f reflected by %s\n", t, e.fx.c_str()); break;
     case EventKind::Summoned: std::printf("%.2f summoned %s\n", t, name(e.fighter)); break;
     case EventKind::Expired: std::printf("%.2f gone again %s\n", t, world_->def(int(e.amount)).name.c_str()); break;

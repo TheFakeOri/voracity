@@ -2,7 +2,7 @@
 // face: what the portrait shows, metres to the side, height and size (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.635, 0.56],
@@ -64,9 +64,9 @@
         "dodge_roll": "A quick roll out of trouble."
       },
       "keys": {
-        "attack": ["Weapons", "Starts with a maul. Six guns wait in chests, in four rarities: the rarer, the harder they hit. The wheel or V changes them."],
-        "skill2": ["Build", "Hold and turn the wheel: wall, window, doorway, floor, ramp or roof. Walls stop shots and sight."],
-        "skill3": ["Pocket", "What he found: a shield, bandages, smoke, floor traps, spring pads. Hold and turn the wheel."],
+        "attack": ["Weapons", "Starts with a maul. Six guns wait in chests, in four rarities: the rarer, the harder they hit."],
+        "skill2": ["Build", "Hold to choose: wall, window, doorway, floor, ramp or roof. Walls stop shots and sight."],
+        "skill3": ["Pocket", "What he found: a shield, bandages, smoke, floor traps, spring pads. Hold to choose."],
         "ult": ["Grand Bloom", "Drops a great chest somewhere on the map, always with an epic or mythic weapon and steel for his walls."]
       },
       "note": "He opens a chest by walking into it. Marks at the edge of the screen show the way to the nearest ones."
@@ -97,12 +97,12 @@
         "coat_leap": "A leap. Near a floating card he jumps onto it, and off it onto somebody's head."
       },
       "keys": {
-        "skill": ["Monster", "Calls a monster from his hand. Hold and turn the wheel to choose. The strongest ask for a sacrifice."],
+        "skill": ["Monster", "Calls a monster from his hand. Hold to choose. The strongest ask for a sacrifice."],
         "skill2": ["Trap", "Lays a trap from his hand on the ground."],
         "skill3": ["Spell", "Uses a spell from his hand."],
         "ult": ["Legend", "The Ossuary Regent, Solenne or Vhal fights at his side. Sooner, if he sacrifices the right monsters."]
       },
-      "note": "He holds up to five cards and draws one every five seconds. Now and then he may add a new one to his deck: hold G to choose."
+      "note": "He holds up to five cards and draws one every five seconds. Now and then he may add a new one to his deck."
     },
     "maud": {
       "face": [0.03, 1.615, 0.46],
@@ -121,6 +121,23 @@
         "skill3": ["Ramparts", "Two towers roll out, bounce and pin. Press again to split them left and right."]
       },
       "note": "Being in check makes every hit count for more and adds up to three times. Set the board first, then drive them across it."
+    },
+    "ismene": {
+      "face": [0.03, 1.60, 0.54],
+      "title": "The Unpicked", "role": "Blade weaver",
+      "about": "She wove the deaths of a whole city into one tapestry, and found her own in the last row. She cut that thread. The loom she was sitting at kept the half of her it already had.",
+      "weight": 3, "reach": 4, "speed": 4, "trick": 5,
+      "moves": {
+        "selvage": "A bow of bone strung with burning thread. A swing in time sends shots back.",
+        "draw_taut": "Hold to charge, let go to lunge and cut. Shots from the front bounce off while you hold.",
+        "long_stitch": "Fire a line where you aim and pull yourself there, over water and low walls. Twice.",
+        "full_loom": "Threads circle you: all shots go back, whoever is close is cut, and your tools ready twice as fast."
+      },
+      "keys": {
+        "skill2": ["Cast Off", "Throw the blade. Press again to pull it back to your hand, through whoever is in between."],
+        "skill3": ["Work Basket", "Hold to choose: a hole that swallows, a steady beam, a shell that bursts, a trap, a star that fires rays."]
+      },
+      "note": "Throw the blade past them, then stand so that it has to come back through them. Without it in hand you send nothing back."
     }
   }
 }
