@@ -139,6 +139,7 @@ The rules are in `World::Ops::control` and count for every fighter, so both play
 
 - **A press is not lost.** During another move or a stun it waits for its turn, up to `kPatience`. An ability that is nearly ready takes a press up to `kBuffer` early.
   `World::queued` tells the ability bar. An `onRelease` ability goes where the pointer was when the key came up (`Memory::wish`).
+  Several go in the order they were pressed, except that a dash goes first.
   Only the press waits. A key still down from the last blow repeats an attack once that is over, but never counts as a second click.
 - **Before the blow nothing gives way.** Up to `castTime` a move ends only by a stun. So whatever must not be cut short belongs before `castTime`, and `recover` is only the follow-through.
 - **After it, moves flow** (`Ops::gives`). `recover` holds up the same key and further attacks. Any other ability starts at once, and an attack comes right out of a dash.

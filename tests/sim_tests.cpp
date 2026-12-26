@@ -618,6 +618,23 @@ TEST(cast, abilities_flow_out_of_an_attack) {
   while (r.me().castSlot != Attack && waited < 60) r.step(), ++waited;
   CHECK(waited >= 28);                           // an attack waits for the end of the ability
 }
+TEST(cast, presses_go_in_their_order) {
+  for (const bool backwards : {false, true}) {
+    CharacterDef c = brawler();
+    c.abilities[Skill2] = c.abilities[Skill];
+    Rig r(flat(), c, {0, 0}, Brain::Dummy, {8, 8});
+    r.tap(Attack);
+    r.tap(backwards ? Skill2 : Skill);
+    r.step(2);
+    r.tap(backwards ? Skill : Skill2);
+    std::vector<int> cast;
+    for (int i = 0; i < 90; ++i) {
+      r.step();
+      for (const Event& e : r.w.events()) if (e.kind == EventKind::CastStart && e.fighter == 0) cast.push_back(e.slot);
+    }
+    CHECK(cast.size() == 2 && cast[0] == (backwards ? Skill2 : Skill));
+  }
+}
 TEST(cast, what_a_stun_breaks_off_is_not_lost) {
   CharacterDef c = brawler();
   c.abilities[Skill].castTime = .6f, c.abilities[Skill].effects[0].at = .5f, c.abilities[Skill].cooldown = 9;

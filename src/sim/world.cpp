@@ -1,5 +1,6 @@
 #include "ops.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 namespace vor {
 namespace {
@@ -322,7 +323,11 @@ void World::Ops::control(Fighter& f, const Input& in) {
   if (canAct && w.phase_ == Phase::Fighting) {
     if (f.swapped && f.shots <= 0 && f.castSlot < 0) startCast(f, Slot::SwapBack, in);
     if (f.form == kFormOver && f.castSlot < 0) { if (w.def(f.def).abilities[Slot::Ult].exists()) startCast(f, Slot::Ult, in); else become(f, f.self, 0); }
-    for (const int pressed : {int(Slot::Dash), int(Slot::Ult), int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3), int(Slot::Attack)}) {
+    // A dash is an escape and goes first. The rest follows in the order it was pressed, and keys that are merely still down come last.
+    std::array<int, 6> order{Slot::Dash, Slot::Ult, Slot::Skill, Slot::Skill2, Slot::Skill3, Slot::Attack};
+    const auto waits = [&](int slot) { return m.queue[slot] > 0 ? m.queue[slot] : 2 * kPatience; };
+    std::stable_sort(order.begin() + 1, order.end(), [&](int x, int y) { return waits(x) < waits(y); });
+    for (const int pressed : order) {
       const int s = pressed == Slot::Attack && f.swapped ? int(Slot::AltAttack) : pressed;
       const AbilityDef& a = w.ability(f, s);
       if (m.buffer[pressed] <= 0 || !a.exists() || a.charge.exists() || !w.ready(f, s) || (f.charging > 0 && pressed == Slot::Attack)) continue;
