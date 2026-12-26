@@ -208,6 +208,16 @@ void abilities_reach_farther() {
     }
   }
   CHECK(grown >= 16);
+  // A thing remembers how large it was made, also in a saved world.
+  Trial t("holgrun", 8, all);
+  t.give("boundless_eye");
+  for (int i = 0; i < 1500 && t.w.wait(t.me(), Ult) > 0; ++i) t.step();
+  t.in[0].aim = {6, 0}, t.in[0].hold[Ult] = true, t.step(), t.in[0].hold[Ult] = false, t.step(70);
+  CHECK(!t.w.things().empty() && std::all_of(t.w.things().begin(), t.w.things().end(), [](const Thing& x) { return std::abs(x.extent.size - 1.5f) < 1e-4f; }));
+  World copy(t.w);
+  CHECK(copy.load(t.w.save()) && copy.checksum() == t.w.checksum());
+  for (int i = 0; i < 120; ++i) copy.step(t.in, 2), t.step();
+  CHECK(copy.checksum() == t.w.checksum());
 }
 void everything_is_told() {
   const std::vector<CharacterDef> all = cast();
