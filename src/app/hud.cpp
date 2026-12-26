@@ -417,7 +417,8 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     }
     x += size + kGap;
   }
-  ammo(ui, world, f, {x + 14, base});
+  if (def.deck.exists()) ammo(ui, world, f, {hb.right() + 24, hb.bottom()}, 84);       // the hand lies where it would be otherwise
+  else ammo(ui, world, f, {x + 14, base}, 122);
   if (const HopDef& h = def.abilities[Dash].hop; f.castSlot == Dash && f.hops > 0) {
     char line[48];
     std::snprintf(line, sizeof line, "HOP %d   +%d%% SPEED", f.hops, int(std::lround(h.gain * float(f.hops) * 100)));
@@ -425,26 +426,25 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   }
 }
 
-void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner) const {
+void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner, float wide) const {
   const CharacterDef& def = world.def(f.def);
   const int pick = f.pick[Attack], most = f.swapped ? def.abilities[Ult].effects.front().shots : world.ammo(f, pick), left = std::min(most, f.swapped ? f.shots : f.shells);
   if (most <= 0) return;                         // a sword
   const bool loading = !f.swapped && f.reload > 0, dead = f.act == Act::Dead, low = !dead && left * 4 <= most;
   const float beat = .5f + .5f * std::sin(time_ * 9), x = corner.x;
-  constexpr float kWide = 122;
   const std::string now = std::to_string(left), all = std::to_string(most);
   const Letters large{50, dead ? kFaint : glm::mix(low ? glm::mix(kBad, kBone, left ? 0.f : .35f * beat) : loading ? kDim : kBone, kGlow, loaded_), kNarrow, 0};
   const Letters small{24, !f.swapped && most > def.ability(Attack, pick).shells ? kGood : kDim, kNarrow, 0};      // green once items have added to it
-  ui.shade({{x - 10, corner.y - 72}, {kWide + 36, 76}}, with(kInk, .62f), with(kInk, 0), {1, 0}, 4);          // the ground may be bright
-  ui.text({x, corner.y - 58}, Ui::fit(loading ? "Reloading" : (f.swapped ? def.abilities[AltAttack] : def.ability(Attack, pick)).name, kWide + 20, {16, kBone, kNarrow, .04f}), {16, loading ? kGlow : kDim, kNarrow, .04f});
+  ui.shade({{x - 10, corner.y - 72}, {wide + 30, 76}}, with(kInk, .62f), with(kInk, 0), {1, 0}, 4);          // the ground may be bright
+  ui.text({x, corner.y - 58}, Ui::fit(loading ? "Reloading" : (f.swapped ? def.abilities[AltAttack] : def.ability(Attack, pick)).name, wide + 20, {16, kBone, kNarrow, .04f}), {16, loading ? kGlow : kDim, kNarrow, .04f});
   ui.text({x, corner.y - 26}, now, large);
   const float after = x + Ui::width(now, large) + 7;
   ui.text({after, corner.y - 20}, "/", {24, kFaint, kNarrow, 0});
   ui.text({after + 13, corner.y - 20}, all, small);
-  const Box bar{{x, corner.y - 3}, {kWide, 4}};
+  const Box bar{{x, corner.y - 3}, {wide, 4}};
   ui.rect(bar.grown(1), with(kInk, .8f), 1);
   const float full = loading ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : float(left) / float(most);
-  if (full > 0) ui.rect({bar.pos, {kWide * full, 4}}, loading ? kBrass : low ? kBad : glm::mix(kBone, kGlow, .5f), 1);
+  if (full > 0) ui.rect({bar.pos, {wide * full, 4}}, loading ? kBrass : low ? kBad : glm::mix(kBone, kGlow, .5f), 1);
 }
 
 // What the fighter carries, those with a key first to be seen: how long they have to wait, and what those with a rule of their own have counted.

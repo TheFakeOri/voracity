@@ -53,7 +53,7 @@ private:
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&, std::vector<Spot>&) const;
   void hovered(Ui&, const Content&, const Roster&, const World&, const Fighter&, const std::vector<Spot>&, glm::vec2 pointer) const;
   void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one
-  void ammo(Ui&, const World&, const Fighter&, glm::vec2 corner) const;         // what is left in the weapon in hand and the most it holds; corner: the lower left one
+  void ammo(Ui&, const World&, const Fighter&, glm::vec2 corner, float wide) const;         // what is left in the weapon in hand and the most it holds; corner: the lower left one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of

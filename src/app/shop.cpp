@@ -219,7 +219,7 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
     if (d.power.when == When::Key) ui.rect({{b.pos.x + 3, b.bottom() - 17}, {38, 14}}, with(kInk, .85f), 2), ui.text({b.pos.x + 22, b.bottom() - 10}, "ACTIVE", {11, kGlow, kNarrow, .06f, 1, 0});
     if (d.trick.kind != Trick::None) ui.sign(Sign::Slash, {b.right() - 10, b.bottom() - 10}, 8, kInk), ui.sign(Sign::Slash, {b.right() - 10, b.bottom() - 10}, 6, kGlow);
     Letters l{14.5f, deal == Deal::Fine || has ? kBone : kFaint, kNarrow, .0f, 1};
-    l.size *= std::min(1.f, (b.size.x + 8) / Ui::width(d.name, l));
+    l.size *= std::min(1.f, (b.size.x + 3) / Ui::width(d.name, l));
     ui.text({b.mid().x, b.bottom() + 14}, d.name, l);
   }
   // One's own

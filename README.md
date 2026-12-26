@@ -36,13 +36,33 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
+## Ammo
+
+Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo.
+
+| Weapon | Max ammo | Reload |
+|---|---|---|
+| Strafe, AK-47 | 30 | 1.6 s |
+| Grudge, Sawed-off | 2 | 0.95 s |
+| Tack, Brad pistol | 12 | 1.1 s |
+| Tack, Longspan rifle | 24 | 1.7 s |
+| Tack, Stitcher SMG | 30 | 1.5 s |
+| Tack, Twin Joist shotgun | 2 | 1.6 s |
+| Tack, Plumbline sniper | 4 | 1.9 s |
+| Tack, Wrecker launcher | 2 | 2.2 s |
+| Hask, Pistol | 8 | 1.5 s |
+| Orsin, Card throw | 10 | 1.4 s |
+| Maud, Pawns | 8 | 1.8 s |
+
+Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless Belt (120%). The most is then shown in green.
+
 ## The fighters
 
 | Fighter | Plays like |
 |---|---|
 | Orrek | Quick sword fighter with a piercing lance and a dash that can't be hit. |
 | Holgrun | Slow, tough axe fighter whose slam and charge stun. |
-| Strafe | Shooter with an AK-47, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
+| Strafe | Shooter with an AK-47 that holds 30 rounds, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
 | Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
 | Hask | Night warden with a pistol and a searchlight. Whoever stands in his light gets lit, more and more. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
@@ -105,7 +125,7 @@ Orsin plays with a deck. It is put together at random when the match starts: six
 
 | Ability | What it does |
 |---|---|
-| Card throw (left click) | A spinning card. One in three leaves a paper cut, which bleeds and stacks up to three times. This never uses up cards from his hand. |
+| Card throw (left click) | A spinning card. One in three leaves a paper cut, which bleeds and stacks up to three times. After ten he shuffles for 1.4 seconds. This never uses up cards from his hand. |
 | Grow (right click) | The card in flight grows and stays in the air for as long as nobody breaks it. It shoves everybody away. Grow another one over it to stack them, up to three high. |
 | Monster (1) | Calls a monster from his hand, up to three at a time. |
 | Trap (2) | Lays a trap from his hand on the ground. |
@@ -282,7 +302,7 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 
 ## Add a character
 
-Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
+Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
 
 Any effect of an ability can also leave lasting effects, in stacks if you like:
 
@@ -314,7 +334,7 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
      "stats": {"damage": {"physical": 0.15}}, "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"slow": 0.3, "slowTime": 1, "fx": "steel_nail"}}}
 
 - `group` is `weapon`, `body` or `abilities`. `from` names the cheaper item it is built from. `about` describes the power; the shop writes the lines about `stats` by itself.
-- `stats`: `health` and `regen` in points; as fractions `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner) and `mend` (healing received). Several items add up.
+- `stats`: `health` and `regen` in points; as fractions `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner) and `mend` (healing received). Several items add up.
 - `power` is what it does now and then. `when` is `key` for an active item, or what sets a passive one off: `hit`, `weapon_hit`, `ability_hit`, `hurt`, `low` (below `share` of the health), `fatal` (a blow that would kill leaves `share` of the health), `cast`, `dash` or `start`. `cooldown` is in seconds. `effects` are done by the owner and are written like those of an ability. `strike` is one effect for whoever was hit, or who hit the owner; with a `radius` it also reaches everybody around them. `stunned` lets the key work during a stun. `bot` says when a bot presses it: `near`, `far`, `hurt` or `held`, with a `range`.
 - `lasting` at the top of the file defines new lasting effects, as in a character.
 - `trick` picks one of the twelve rules written in C++ (`enum class Trick` in `src/sim/sim.h`).

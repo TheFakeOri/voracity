@@ -93,6 +93,9 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Choices.** An ability in the JSON may be a list. The wheel turns through the choices of the slot whose key is held, or through the weapons.
   `onRelease` abilities start when the key is let go, so that the player can aim them (`World::spot`).
   A cast keeps the choice it began with (`castPick`), whatever is in hand by then. `charges` saves up uses, `shells` is a magazine per weapon.
+- **Ammo.** `shells` in the JSON is the plain number; `World::ammo` is the most a fighter's weapon holds with items (`Stats::ammo`, rounded up, at most `kMostAmmo`) and `World::reloadTime` how long filling it takes. Always ask those two, never `shells` itself.
+  A cast costs one shell. With `perShot` every projectile of the cast costs one, and the burst ends where the magazine does. `load()` in `world.cpp` reloads by itself, and stands still while another weapon is in hand (`swapped`). When items change the number, `Ops::fill` fills up.
+  `World::suits` keeps items with `ammo` away from the draft and the bots of fighters without a gun; the shop sells them anyway, with a note. `Hud::ammo` draws the counter, for Orsin above his cards. A clip for the magazine needs a bone of its own, such as `weapon_ak_mag`.
 - **Things** (`ThingDef`, `Thing`, `things.cpp`): walls, traps, cameras, chests, loot, smoke, spells that stay. A thing arms, waits for its trigger, fires its
   effects, can be shot to pieces and wears off. A thing with `loot` throws other things out: after arming, or, if it has a `trigger`, once somebody who
   looks for such things has opened it (`World::opens`). An entry of `loot` may be a list, of which one is picked. Walls of things are in `World::built()`; ask `World::ground()` for the arena with them.
