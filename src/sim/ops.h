@@ -133,6 +133,8 @@ struct World::Ops {
   // Portals and the like (warp.cpp)
   void bring(Fighter&, glm::vec2 to, int by, int slot, const std::string& fx, bool on);   // on: it goes on with what it was doing
   void portals();
+  bool leaving(int through, glm::vec2 pos, float more) const;
+  glm::vec2 exit(const Fighter&, const Thing& in, const Thing& out) const;
   float portalAhead(const Projectile&, float distance) const;
   void passPortal(Projectile&);
   bool loose(const Thing&) const;

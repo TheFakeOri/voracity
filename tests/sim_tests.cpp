@@ -2012,7 +2012,7 @@ TEST(damage, weapons_are_physical_and_abilities_magical) {
     };
     for (int s = 0; s < SlotCount; ++s)
       for (int i = 0; i < c.choices(s); ++i) {
-        const DamageType type = (s == Attack || s == AltAttack) && c.summon.life <= 0 ? DamageType::Physical : DamageType::Magical;
+        const DamageType type = (s == Attack || s == AltAttack) && c.summon.life <= 0 && !(s == Attack && c.id == "phase") ? DamageType::Physical : DamageType::Magical;     // Phase shoots radiation
         all(c.ability(s, i).effects, type), all(c.ability(s, i).raged, type);
       }
     for (const ThingDef& t : c.things) all(t.effects, DamageType::Magical);
@@ -3520,7 +3520,7 @@ TEST(warp, the_weapon_goes_through_walls_and_leaves_a_cloud) {
   const float after = r.foe().health;
   r.step(120);
   CHECK(r.foe().health < after - 10);                    // the cloud goes on hurting
-  r.step(300);
+  r.step(300 + 600);
   CHECK(standing(r.w, "cloud") == 0);
 }
 TEST(warp, clouds_hang_at_the_edge_and_only_so_many) {
@@ -3530,7 +3530,13 @@ TEST(warp, clouds_hang_at_the_edge_and_only_so_many) {
   CHECK(standing(r.w, "cloud") == 1);
   for (const Thing& t : r.w.things()) CHECK(std::abs(t.pos.x) <= 14);
   r.in.hold[Attack] = true;
-  for (int i = 0; i < 900; ++i) { r.step(); CHECK(standing(r.w, "cloud") <= 5); }
+  int most = 0;
+  for (int i = 0; i < 1500; ++i) { r.step(); most = std::max(most, standing(r.w, "cloud")); }
+  CHECK(most > 12 && most <= 15);                         // so none of them goes long before its time
+  r.in.hold[Attack] = false, r.step(60);
+  const int left = standing(r.w, "cloud");
+  r.step(12 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
+  r.step(4 * 60); CHECK(standing(r.w, "cloud") == 0);
 }
 TEST(warp, displacement_gathers_everybody) {
   std::vector<CharacterDef> c = phased("hero");
@@ -3575,15 +3581,61 @@ TEST(warp, portals_carry_people_and_shots) {
   open(r, {4, 3});
   CHECK(standing(r.w, "portal") == 2);
   CHECK(r.w.mate(r.w.things()[0]) == &r.w.things()[1]);
-  const vec2 step = r.w.things()[1].pos - r.w.things()[0].pos;
-  const_cast<Fighter&>(r.me()).pos = {-3, -1.5f};
+  const_cast<Fighter&>(r.me()).pos = {-3, -4};
   r.in.move = {0, 1};
   int moved = 0;
   vec2 from{0}, to{0};
   for (int i = 0; i < 40; ++i) { r.step(); for (const Event& e : r.w.events()) if (e.kind == EventKind::Moved) ++moved, from = e.pos, to = r.me().pos; }
   CHECK(moved == 1);                                     // comes out once and isn't sent back
-  NEAR(to.x - from.x, step.x, .05); NEAR(to.y - from.y, step.y, .05);
-  CHECK(r.me().pos.x > 3 && r.me().pos.y > 3);
+  CHECK(from.y < -1.8f && to.y > 3.4f && std::abs(to.x - 4) < .3f);        // in on one side, out on the other
+  CHECK(r.me().pos.x > 3 && r.me().pos.y > to.y);
+}
+// The whole oval that is seen from above counts, from every side, and nobody is left standing in it.
+TEST(warp, a_portal_works_wherever_it_is_touched) {
+  const float half = 1.32f, back = half - .5f;       // see middle() in warp.cpp
+  for (int way = 0; way < 16; ++way)
+    for (const float off : {-.8f, -.4f, 0.f, .4f, .8f}) {
+      Rig r(flat(), phased(), 0, {-6, 0}, Brain::Dummy, {13, 13});
+      open(r, {-5, 0}), r.step(500);
+      const_cast<Fighter&>(r.me()).pos = {4, 0};
+      open(r, {7, 3});
+      const vec2 a = r.w.things()[0].pos - vec2(0, back), b = r.w.things()[1].pos - vec2(0, back), dir = dirOf(float(way) / 16 * 6.2831853f);
+      const_cast<Fighter&>(r.me()).pos = a - dir * 3.f + vec2(dir.y, -dir.x) * off;
+      r.in.move = dir;
+      int moved = 0;
+      float inside = 9;
+      for (int i = 0; i < 75; ++i) {
+        r.step(), moved += count(r.w, EventKind::Moved);
+        for (const vec2 m : {a, b}) inside = std::min(inside, glm::length((r.me().pos - m) / vec2(1.15f, half + .2f)));
+      }
+      CHECK(moved == 1 && inside >= 1);
+      CHECK(glm::dot(r.me().pos - b, dir) > .9f);
+      r.in.move = -dir;                              // and straight back again
+      moved = 0;
+      for (int i = 0; i < 75; ++i) r.step(), moved += count(r.w, EventKind::Moved);
+      CHECK(moved == 1 && glm::dot(r.me().pos - a, dir) < -.9f);
+    }
+}
+TEST(warp, portals_close_together_do_not_play_ball) {
+  Rig r(flat(), phased(), 0, {-6, 0}, Brain::Dummy, {13, 13});
+  open(r, {-3, 0}), r.step(500);
+  open(r, {-1.6f, .4f});
+  const_cast<Fighter&>(r.me()).pos = {-3, -5};
+  r.in.move = {0, 1};
+  int moved = 0;
+  for (int i = 0; i < 180; ++i) r.step(), moved += count(r.w, EventKind::Moved);
+  CHECK(moved == 1 && r.me().pos.y > 2);
+}
+TEST(warp, nobody_comes_out_behind_the_wall) {
+  Rig r(walled(), phased(), 0, {-9, 4}, Brain::Dummy, {13, 13});
+  open(r, {-9, 0}), r.step(500);
+  const_cast<Fighter&>(r.me()).pos = {-4, 0};
+  open(r, {-1.2f, 0});                                  // right at the wall
+  const_cast<Fighter&>(r.me()).pos = {-13, -.8f};
+  r.in.move = {1, 0};
+  int moved = 0;
+  for (int i = 0; i < 100; ++i) r.step(), moved += count(r.w, EventKind::Moved);
+  CHECK(moved >= 1 && r.me().pos.x < -.5f && r.me().pos.x > -8);
 }
 TEST(warp, the_orb_hits_twice_as_hard_after_a_portal) {
   float lost[2]{};

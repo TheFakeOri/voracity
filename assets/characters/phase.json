@@ -19,7 +19,7 @@
       "effects": [
         {
           "kind": "projectile", "at": 0.06, "damage": 7, "knockback": 1, "speed": 19, "range": 9, "radius": 0.24, "pierce": true, "through": true,
-          "what": "cloud", "fx": "canister"
+          "type": "magical", "what": "cloud", "fx": "canister"
         }
       ]
     },
@@ -72,7 +72,7 @@
     }
   },
   "things": {
-    "cloud": { "name": "Radiation cloud", "radius": 0.3, "arm": 0.15, "life": 5, "limit": 5, "area": 1.6, "damage": 7 },
-    "portal": { "name": "Portal", "radius": 0.5, "arm": 0.35, "life": 30, "limit": 2, "half": [0.95, 0.35], "portal": true }
+    "cloud": { "name": "Radiation cloud", "radius": 0.3, "arm": 0.15, "life": 15, "limit": 15, "area": 1.6, "damage": 7 },
+    "portal": { "name": "Portal", "radius": 0.5, "arm": 0.35, "life": 30, "limit": 2, "half": [0.95, 1.32], "portal": true }
   }
 }

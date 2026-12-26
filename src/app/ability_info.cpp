@@ -141,7 +141,7 @@ struct Teller {
       switch (e.kind) {
         case EffectKind::Place: thing(e.index, false); break;
         case EffectKind::Projectile: if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends");
-          else if (e.index >= 0 && !e.what.empty() && defs[size_t(def)].things[size_t(e.index)].damage > 0) note("Leaves a " + lower(defs[size_t(def)].things[size_t(e.index)].name) + " where it ends"), thing(e.index, false, e.type);
+          else if (e.index >= 0 && !e.what.empty() && defs[size_t(def)].things[size_t(e.index)].damage > 0) note("Leaves a " + lower(defs[size_t(def)].things[size_t(e.index)].name) + " where it ends"), thing(e.index, false);
           break;
         case EffectKind::Lob: if (!e.what.empty()) thing(e.index, false); break;
         case EffectKind::Trigger: thing(e.index, true); break;
@@ -167,7 +167,7 @@ struct Teller {
     if (now > 0) note("Right now: " + std::to_string(now) + (now > 1 ? " cuts, " : " cut, ") + amountText(e.damage * factor(e.type) * float(now)) + " damage");
   }
   // What it puts into the world. now: it is there already and goes off.
-  void thing(int kind, bool now, DamageType type = DamageType::Magical) {
+  void thing(int kind, bool now) {
     const CharacterDef& d = defs[size_t(def)];
     if (kind < 0 || size_t(kind) >= d.things.size()) return;
     if (f && !now && f->supply > 0 && f->material > 0) if (const int better = d.things[size_t(kind)].upgrade[(f->material - 1) & 1]; better >= 0) kind = better;
@@ -191,7 +191,7 @@ struct Teller {
       note("The second one is the other end. Anybody who steps into one comes out of the other, friend or enemy, and so does every shot");
       note("A third one takes the place of the oldest");
     }
-    damage(type, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
+    damage(k.type, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
     if (k.pull > 0) note("Drags enemies within " + metres(k.area * extent.size) + " towards it and swallows their shots");
     if (k.slow > 0) note("Slows whoever is on it by " + percent(k.slow));
     if (k.haste > 0) note("You run " + percent(k.haste) + " faster on it");

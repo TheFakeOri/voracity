@@ -209,6 +209,7 @@ struct ThingDef { std::string id, name;
   glm::vec2 half{0}; float area = 0;           // who counts as inside: a box, or a circle of `area`
   float haste = 0, boost = 0, quick = 0;       // for its own side inside: faster, more damage, cooldowns run this much faster
   float slow = 0, damage = 0;                  // for opponents inside; damage per second
+  DamageType type = DamageType::Magical;       // of that damage. What a weapon leaves behind has the type of the shot, see link()
   bool hides = false;                          // nobody outside sees its own side inside
   float smoke = 0, sight = 0, mirror = 0;      // smoke: nobody sees through it. sight: shows opponents this close. mirror: seconds it sends shots back after going off
   bool piercing = false;                       // its sight goes through walls
