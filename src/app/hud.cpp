@@ -1133,6 +1133,17 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
 }
 
 void drawSoundOff(FrameScene& s, glm::vec2 screen) { Ui ui(s, screen, uiScale(screen)); ui.text({ui.room.x - 14, 38}, controllerPrompts() ? "Sound off" : "Sound off (M)", {15, kDim, kNarrow, .03f, 2}); }
+void drawNote(FrameScene& s, glm::vec2 screen, const std::string& line) {
+  if (line.empty()) return;
+  s.layer();
+  Ui ui(s, screen, uiScale(screen));
+  const Letters l{17, kBone, kNarrow, .04f, 0, 0};
+  const Box b{{(ui.room.x - Ui::width(line, l) - 48) / 2, 104}, {Ui::width(line, l) + 48, 36}};
+  ui.rect(b, with(kInk, .86f), 2);
+  ui.frame(b, with(kBone, .15f), 1, 2);
+  ui.sign(Sign::Fang, {b.pos.x + 18, b.mid().y}, 7, kBrass);
+  ui.text({b.pos.x + 34, b.mid().y}, line, l);
+}
 void drawStats(FrameScene& s, glm::vec2 screen, float ms, const std::string& device) {
   Ui ui(s, screen, uiScale(screen));
   char line[64];

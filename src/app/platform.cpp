@@ -2,6 +2,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <mutex>
 #include <vector>
 #ifdef _WIN32
 #include <windows.h>
@@ -52,7 +54,13 @@ static fs::path executablePath() {
 #endif
 }
 #endif
-void logLine(const std::string& message) { std::fprintf(stderr, "voracity: %s\n", message.c_str()); std::fflush(stderr); }
+static std::ofstream logFile;
+void logLine(const std::string& message) {
+  static std::mutex one;
+  const std::lock_guard<std::mutex> lock(one);
+  std::fprintf(stderr, "voracity: %s\n", message.c_str()); std::fflush(stderr);
+  if (logFile.is_open()) logFile << message << std::endl;
+}
 
 static std::string narrow(const fs::path& p) { auto u = p.generic_u8string(); return std::string(u.begin(), u.end()); }
 std::string settingsFolder() {
@@ -68,6 +76,7 @@ std::string settingsFolder() {
   fs::create_directories(base / "voracity", ec);
   return ec ? std::string() : narrow(base / "voracity");
 }
+void openLog() { if (const std::string folder = settingsFolder(); !folder.empty()) logFile.open(fs::path(folder) / "voracity.log"); }
 std::string findAssets(const std::string& override, std::string& error) {
   std::error_code ec;
   if (!override.empty()) {
