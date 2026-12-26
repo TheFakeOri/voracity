@@ -863,7 +863,7 @@
     "step.maud": [{"play": "step_orsin", "pitch": 1.08}],
     "hurt.maud": ["maud_hurt"],
     "death.maud": ["maud_death", {"play": "body_fall", "at": 0.75}],
-    "cast.selvage": [{"play": "thread_swing", "at": 0.09, "volume": 2, "pitch": 0.84}, {"play": "swing_heavy", "at": 0.1, "volume": -7, "pitch": 1.1}],
+    "cast.selvage": [{"play": "thread_swing", "at": 0.05, "volume": 2, "pitch": 0.88}, {"play": "swing_heavy", "at": 0.06, "volume": -7, "pitch": 1.1}],
     "hit.thread_cut": [{"play": "thread_hit", "volume": 2, "pitch": 0.88}],
     "cast.spur": [{"play": "swing_knife", "volume": -2, "pitch": 0.85}, {"play": "needle_step", "volume": 6}],
     "hit.spur": [{"play": "hit_knife", "volume": -3, "pitch": 0.9}],

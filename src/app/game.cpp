@@ -15,6 +15,7 @@ namespace {
 constexpr float kMostTwist = 1.25f;       // radians between legs and upper body
 constexpr float kDissolve = 0.65f, kAppear = 0.4f, kGhostLife = 0.26f;
 constexpr size_t kMaxGhosts = 8;
+constexpr float kSteers = .25f, kOrders = 14;         // with a controller: seconds a button is held until the stick moves its goal, and how far away an opponent may be for a piece to be sent there
 constexpr float kSprung = 1.5f;           // metres up in the middle of a jump from a spring pad
 constexpr float kRoarSkip = .25f, kEchoWait = .22f;   // the roar starts a little into its clip; how long before it runs a shadow can be seen
 bool projected(const Camera& c, glm::vec3 world, glm::vec2 screen, glm::vec2& out) {        // pixels, top-left origin
@@ -179,7 +180,7 @@ void Game::begin() {
   for (float& l : latched_) l = 0;
   for (float& u : used_) u = 0;
   page_.reset(), browsing_ = false;
-  grow_ = draft_ = 0;
+  grow_ = draft_ = 0, ordering_ = -1;
   input_ = {};
   const int foe = nearestFoe(me_);
   input_.aim = aim_ = foe >= 0 ? world_->fighters()[size_t(foe)].pos : views_[size_t(me_)].pos + glm::vec2(0, 3);
@@ -215,26 +216,108 @@ void Game::enter(size_t i) {
 }
 void Game::setVersusBot(bool on) { if (on != versusBot_) { versusBot_ = on; newMatch(); } }
 
+// Whom the aim of a controller may go for: only those the player can see.
+std::vector<PadAim::Foe> Game::padFoes() const {
+  std::vector<PadAim::Foe> foes;
+  if (blind()) return foes;
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  for (size_t i = 0; i < views_.size(); ++i) {
+    const Fighter& f = world_->fighters()[i];
+    if (f.team != me.team && f.act != Act::Dead && !absent(f) && views_[i].seen > .5f) foes.push_back({f.pos, world_->def(f.def).radius, {}, f.vel});
+  }
+  return foes;
+}
 // An ability whose button is held is aimed with its own reach, so that the whole way of the stick is of use.
 glm::vec2 Game::stickPoint(const InputLayer& in, float dt) {
   const Fighter& me = world_->fighters()[size_t(me_)];
   PadAim::Want want{in.rightStick(), input_.move, 0, false, aimHelp_};
-  for (const int s : {int(Skill), int(Skill2), int(Skill3), int(Ult), int(Attack)}) {
+  std::vector<PadAim::Foe> foes = padFoes();
+  crowned_ = in.padDown(Pad::Y) ? crowned_ + dt : 0;
+  for (const int s : {int(Skill), int(Skill2), int(Skill3), int(Ult), int(Dash), int(Attack)}) {
     if (!input_.hold[s] && latched_[s] <= 0) continue;
-    for (const Effect& e : world_->ability(me, s).effects)
-      if (e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.kind == EffectKind::AreaBurst || e.toAim) want.reach = std::max(want.reach, e.range);
+    const AbilityDef& a = world_->ability(me, s);
+    bool places = false, leaps = false, wall = false, hurts = false;
+    for (const Effect& e : a.effects) {
+      if (e.kind != EffectKind::Lob && e.kind != EffectKind::Place && e.kind != EffectKind::Summon && e.kind != EffectKind::AreaBurst && !e.toAim) continue;
+      want.reach = std::max(want.reach, e.range);
+      leaps |= e.toAim, places |= e.kind == EffectKind::Place;
+      if (e.kind != EffectKind::Place || e.index < 0) continue;
+      const ThingDef& k = world_->def(me.def).things[size_t(e.index)];
+      wall |= !k.walls.empty();
+      for (const Effect& does : k.effects) if (does.kind == EffectKind::Squares && does.lines == 4) for (PadAim::Foe& f : foes) f.off = besideSquare(me.pos, f.pos, does);
+    }
     if (want.reach <= 0) continue;
-    World::Spot unused;
-    want.exact = world_->spot(me, s, aim_, unused);
+    for (const Effect& e : a.effects) hurts |= e.damage > 0;
+    want.id = s, want.held = a.onRelease, want.lands = !leaps || (hurts && s != Dash);
+    want.exact = places && want.reach < PadAim::kFar;
+    if (s != Attack) want.way = leaps ? PadAim::Way::Leap : wall ? PadAim::Way::Wall : PadAim::Way::Spot;
+    // The thumb that holds this button can't push the stick next to it, so the other one does it, and the fighter stands still for so long.
+    if (s == Ult && a.onRelease && crowned_ > kSteers && want.stick == glm::vec2(0)) want.stick = in.leftStick(), input_.move = {0, 0};
     break;
   }
-  std::vector<PadAim::Foe> foes;                // only those the player can see
-  if (!blind())
-    for (size_t i = 0; i < views_.size(); ++i) {
-      const Fighter& f = world_->fighters()[i];
-      if (f.team != me.team && f.act != Act::Dead && !absent(f) && views_[i].seen > .5f) foes.push_back({f.pos, world_->def(f.def).radius});
-    }
+  // An item that takes the fighter along goes all the way as well.
+  for (int k = 0; k < kItemKeys && want.reach <= 0; ++k) {
+    const int place = used_[k] > 0 ? world_->keyed(me, k) : -1;
+    if (place < 0) continue;
+    for (const Effect& e : world_->item(me, place)->power.effects) if (e.toAim) want.reach = e.range, want.way = PadAim::Way::Leap, want.lands = false, want.id = SlotCount + k;
+  }
   return padAim_.update(me.pos, want, foes, dt);
+}
+// Only the diagonals around such a piece are dangerous. This is the square next to somebody, on the near side, that has them on one.
+glm::vec2 Game::besideSquare(glm::vec2 from, glm::vec2 foe, const Effect& squares) const {
+  const glm::vec2 way = safeDir(from - foe, {0, 1});
+  return glm::vec2(way.x < 0 ? -1 : 1, way.y < 0 ? -1 : 1) * squares.size;
+}
+// An order of a controller: without a pointer the game proposes where the next piece goes, through the opponent who is meant or ahead of the
+// fighter. A tap sends it there. While the button is held, a stick moves the goal.
+glm::vec2 Game::proposal() const {
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  const std::vector<PadAim::Foe> foes = padFoes();
+  const PadAim::Foe* foe = aimHelp_ ? padAim_.meant(me.pos, foes, kOrders) : nullptr;
+  glm::vec2 goal = me.pos + padAim_.dir() * 6.f, target = goal;
+  const Thing* t = world_->piece(me, foe ? foe->pos : goal);
+  if (!t) return goal;
+  const ThingDef::Orders& o = world_->kind(*t).orders;
+  if (foe) {
+    target = foe->pos + foe->vel * std::min(.5f, glm::distance(t->pos, foe->pos) / o.speed);
+    goal = o.leaps ? target : target + safeDir(target - t->pos, {0, 1}) * 1.3f;      // through, and out on the other side
+  }
+  if (o.leaps) return goal;
+  // Nobody sees what stands in the way of a piece as well as the game does: past a statue or a corner it goes to the side that brings it closest.
+  glm::vec2 best = goal;
+  float least = 1e9f;
+  for (const float turn : {0.f, .25f, -.25f, .5f, -.5f, .8f, -.8f, 1.1f, -1.1f}) {
+    const glm::vec2 way = goal - t->pos, to = t->pos + dirOf(angleOf(way) + turn) * std::max(3.f, glm::length(way)), end = world_->bound(*t, turn == 0 ? goal : to), went = end - t->pos;
+    const float along = glm::dot(went, went) > 0 ? saturate(glm::dot(target - t->pos, went) / glm::dot(went, went)) : 0;
+    const float cost = glm::distance(t->pos + went * along, target) + .8f * std::abs(turn) + (glm::length(went) < 1 ? 6 : 0);
+    if (cost < least - .01f) least = cost, best = turn == 0 ? goal : to;
+  }
+  return best;
+}
+glm::vec2 Game::padLook() const {
+  if (ordering_ < kSteers) return padAim_.look();
+  const glm::vec2 to = (orderAt_ - me().pos) / 9.f;
+  return to / std::max(1.f, glm::length(to));
+}
+void Game::padOrder(const InputLayer& in, float dt) {
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  const bool down = in.padDown(Pad::X);
+  if (in.padPressed(Pad::X)) ordering_ = 0, orderAt_ = proposal();
+  if (ordering_ < 0) { orderAt_ = proposal(); return; }
+  const Thing* t = world_->piece(me, orderAt_);
+  if (down) {
+    ordering_ += dt;
+    if (ordering_ < kSteers) { orderAt_ = proposal(); return; }
+    const glm::vec2 stick = in.rightStick() != glm::vec2(0) ? in.rightStick() : in.leftStick();
+    if (stick == in.leftStick()) input_.move = {0, 0};
+    if (!t) return;
+    bool slow = false;
+    for (const PadAim::Foe& f : padFoes()) slow |= aimHelp_ && glm::distance(f.pos, orderAt_) < 1;
+    orderAt_ = t->pos + PadAim::slide(orderAt_ - t->pos, stick, world_->kind(*t).orders.range, slow, dt);
+    return;
+  }
+  ordering_ = -1;
+  if (t) grow_ = World::kStep, sent_ = true;
 }
 void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   glm::vec2 m(0);
@@ -266,8 +349,9 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   if (eyes) {}
   else if (grows) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB});
   else keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB, Pad::X}, GLFW_MOUSE_BUTTON_RIGHT);
-  input_.grow = eyes ? in.keyDown(GLFW_KEY_R) || in.padDown(Pad::B) : grows && (in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || in.padDown(Pad::X));
-  if (eyes ? in.keyPressed(GLFW_KEY_R) || in.padPressed(Pad::B) : grows && (in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT) || in.padPressed(Pad::X))) grow_ = World::kStep;
+  const bool orders = !eyes && !world_->def(me.def).grow.exists() && world_->commands(me.def);       // a controller has its own way for those
+  input_.grow = eyes ? in.keyDown(GLFW_KEY_R) || in.padDown(Pad::B) : grows && (in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padDown(Pad::X)));
+  if (eyes ? in.keyPressed(GLFW_KEY_R) || in.padPressed(Pad::B) : grows && (in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padPressed(Pad::X)))) grow_ = World::kStep, sent_ = false;
   input_.draft = me.offered() && (in.keyDown(GLFW_KEY_G) || in.padDown(Pad::B));
   if (me.offered() && (in.keyPressed(GLFW_KEY_G) || in.padPressed(Pad::B))) draft_ = World::kStep;
   if (!eyes) keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E}, {Pad::LB}), keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F}, {Pad::LT}), keys(Ult, {GLFW_KEY_4, GLFW_KEY_R}, {Pad::Y});
@@ -302,6 +386,7 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   }
   if (fired_ && !input_.hold[Attack]) fired_ = false;        // the shot that ended it would have gone anywhere
   if (fired_) input_.hold[Attack] = false, latched_[Attack] = 0;
+  if (padded_ && orders) padOrder(in, dt); else ordering_ = -1;
   aim_ = input_.aim = padded_ ? stickPoint(in, dt) : camera_.groundPoint(pointerNdc);      // last, as it depends on what is held
   // The view closes in during a glide. The place that was pointed at stays the goal until the pointer moves.
   const Fighter& f = world_->fighters()[size_t(me_)];
@@ -488,6 +573,7 @@ bool Game::step() {
   for (int k = 0; k < kItemKeys; ++k) in.use[k] = in.use[k] || used_[k] > 0, used_[k] = std::max(0.f, used_[k] - World::kStep);
   for (int s = 0; s < SlotCount; ++s) { in.hold[s] = in.hold[s] || latched_[s] > 0; latched_[s] = std::max(0.f, latched_[s] - World::kStep); }
   in.grow = in.grow || grow_ > 0, in.draft = in.draft || draft_ > 0;
+  if (grow_ > 0 && sent_) in.aim = orderAt_;
   grow_ = std::max(0.f, grow_ - World::kStep), draft_ = std::max(0.f, draft_ - World::kStep);
   in.turn = (turns_ > 0) - (turns_ < 0);
   turns_ -= in.turn;
@@ -660,7 +746,7 @@ void Game::handle(const Event& e) {
       const bool bleeding = style.stuff == FxStyle::Blood;
       t.flash = std::max(t.flash, bleeding ? .3f : light ? .55f : 1.f); t.health.hold = .45f;
       if (!bleeding) t.jolt = e.dir * (light ? .04f : .1f + .16f * heavy);
-      if (!bleeding) t.sway += e.dir * (light ? .7f : 2.4f + 4.6f * heavy);
+      if (!bleeding) t.sway += e.dir * (light ? .7f : (2.4f + 4.6f * heavy) * (fighters[size_t(e.other)].castSlot >= 0 ? 1.f : .3f));      // whoever is free reels in a clip of its own, which leans far enough
       if (style.gun == 3) {                  // one pellet is nothing, a chest full of them is
         const float before = t.pelted;
         t.pelted += e.amount;
@@ -1246,7 +1332,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   const Fighter& followed = fighters[size_t(eye_)];
   const float top = world_->def(followed.def).glide.height, high = followed.rift > 0 ? top : followed.gliding() ? views_[size_t(eye_)].up : 0.f;
   camera_.climb(high, top > 0 ? smooth((high / top - .1f) / .6f) : 0.f);        // all of the arena from up there, and closer and closer on the way down
-  camera_.update(dt, eye, lean, (padded_ ? padAim_.look() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
+  camera_.update(dt, eye, lean, (padded_ ? padLook() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   see(dt);
   hud_.update(dt, *world_, me_);
   if (sounds_) sounds_->frame(*world_, me_, eye, out_ < .5f ? eyes_.right() : glm::vec2(1, 0), dt, [&](glm::vec2 p) { return inView(p); });
@@ -1500,13 +1586,14 @@ void Game::squares(FrameScene& scene) const {
   }
   const Fighter& me = fighters[size_t(me_)];
   if (me.act == Act::Dead || !world_->commands(me.def)) return;
-  if (const Thing* t = world_->piece(me, aim_)) {
+  const glm::vec2 goal = padded_ ? orderAt_ : aim_;
+  if (const Thing* t = world_->piece(me, goal)) {
     const ThingDef& d = world_->kind(*t);
-    const glm::vec2 to = world_->bound(*t, aim_), way = to - t->pos;
+    const glm::vec2 to = world_->bound(*t, goal), way = to - t->pos;
     const glm::vec3 color(.42f, .62f, .52f);
     if (const float far = glm::length(way); far > d.radius + .5f) scene.decals.push_back({DecalShape::Line, t->pos + way / far * (d.radius + .2f), angleOf(way), {far - d.radius - .2f, .05f}, glm::vec4(color, .32f), 1});
     scene.decals.push_back({DecalShape::Ring, to, 0, {d.radius + .1f, .05f}, glm::vec4(color, .55f), 1});
-    if (input_.grow || input_.hold[Skill])
+    if (input_.grow || input_.hold[Skill] || ordering_ >= 0)
       for (const Effect& e : d.effects) if (e.kind == EffectKind::Squares) {
         const Board b{0, me_, me.team, -1, to, 0, e, 0, 0};
         for (int n = 0; n < Board::kCells; ++n) if (n / Board::kReach < e.lines && b.ring(n) <= e.reach) slab(b.cell(n), e.size * .95f, color, .35f, 0);

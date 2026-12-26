@@ -4384,7 +4384,6 @@
     {"at": [60.6, -26.8], "who": ["tollcrab", "tollcrab", "tollcrab"]},
     {"at": [-60.6, 26.8], "who": ["tollcrab", "tollcrab", "tollcrab"]}
   ],
-  "knell": 25,
   "stride": 0.35,
   "limit": 120,
   "spawns": [[-41, 0], [41, 0]]

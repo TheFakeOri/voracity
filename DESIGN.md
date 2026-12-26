@@ -49,7 +49,8 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 - **Prompts.** Always give `Ui::key` and `hints` the name of the key ("LMB", "1", "Wheel"). While a controller is in use they draw its button instead, see `knobOf` in `ui.cpp`.
   In texts for the player leave out keys, "click" and "wheel". The signs are our own drawings; don't add the ones of a console maker.
 - **Aim.** `PadAim` turns the right stick into the point on the ground that the mouse would give. The simulation doesn't know which device it comes from. The aim help only
-  gets opponents the player can see, and it is off for whatever puts something down.
+  gets opponents the player can see. An ability with a place of its own starts at a sensible spot (`PadAim::start`), so that a tap is enough, and while its button is held the stick moves
+  that spot. The same goes for orders (`Game::proposal`). Buttons under the right thumb hand the left stick over once they are held, see `kSteers`. The mouse has no part in any of this.
 - **Checks.** Scripts know `pad rt down`, `stick right 1 0` and `prints shapes`, see `script.h`. The `app_input` test covers presses, dead zones, devices and the aim.
 
 ## Online play
@@ -248,7 +249,7 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 
 - **Walls.** `WallMap` (`sim.h`, `collide.cpp`) sorts the walls of an arena into squares of 4 m once. Every question about walls goes through `nearby()`, which looks only at the squares it crosses and gives the same answers in the same order as looking at all of them. The test `the_map_of_walls_changes_nothing` compares the two. Things that were built are few and still looked at one by one.
 - **Bots.** The grid for `A*` has 128 squares along the longer side at most. A bot that loses sight of its opponent searches around the place where it saw them last.
-- **Finding each other.** `ArenaDef::knell`: `Ops::knell` sets everybody's `Fighter::shown` and tells bots where their target is; the event `Knell` rings the bell. `ArenaDef::stride`: `Ops::strides` makes whoever is alone run faster, after 2.5 s without a blow and with no opponent in view within 15 m. `Hud::trails` points to opponents beyond the edge of the screen; what the fog hides is on neither map nor marks.
+- **Finding each other.** Players get no hint where opponents are: a rule of the game. `ArenaDef::knell` is off in Knellwater for that reason; where a file sets it, `Ops::knell` sets everybody's `Fighter::shown` and tells bots where their target is; the event `Knell` rings the bell. `ArenaDef::stride`: `Ops::strides` makes whoever is alone run faster, after 2.5 s without a blow and with no opponent in view within 15 m. `Hud::chart` shows teammates, never opponents.
 - **Chests.** `Ops::stock` keeps the usual number within reach of whoever looks for them, and adds some far off at the start of a round, more on a larger arena.
 - **Time.** `ArenaDef::limit` replaces the usual 90 s.
 

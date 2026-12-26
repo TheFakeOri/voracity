@@ -36,12 +36,12 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | Control | Action |
 |---|---|
 | Left stick | Move |
-| Right stick | Aim. The farther you tilt it, the farther away you aim. Left alone, the fighter looks where they run |
+| Right stick | Aim. The farther you tilt it, the farther away you aim. Left alone, the fighter looks where they run. While you hold a skill that puts something down farther away, it moves the spot instead, and the spot stays when you let go |
 | RT | Basic attack |
 | RB, LB, LT | First, second and third skill |
-| Y | Ultimate |
+| Y | Ultimate. If it is put down somewhere, such as Maud's queen, a tap puts it at the opponent; hold Y and use the left stick to choose the spot |
 | A, or press the left stick | Dash or leap |
-| X | Grow a card (Orsin), order a piece (Maud), for everybody else the first skill |
+| X | Grow a card (Orsin), order a piece (Maud), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
 | D-pad left and right | Next weapon (Tack). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask) |
 | B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back |
 | View / Menu | What the abilities do / menu |
@@ -49,7 +49,7 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 
 In training, the menu has the shop, the opponent and the choice of fighters.
 
-In the menus, the left stick or the D-pad moves, A selects and B goes back. The right stick turns the fighter you are choosing. Aim help, in the settings, bends the aim a little towards an opponent you can see close to its line. It never does so for walls, traps and other things you put down. If the controller goes away during a fight against the bot, the game pauses.
+In the menus, the left stick or the D-pad moves, A selects and B goes back. The right stick turns the fighter you are choosing. Aim help, in the settings, bends the aim a little towards an opponent you can see close to its line. With it, what you put down starts at that opponent, walls go up between the two of you, and Maud's pieces go around statues and corners to reach somebody. Without it, everything starts straight ahead. If the controller goes away during a fight against the bot, the game pauses.
 
 The game says so when it finds a controller, and the settings name the one that is connected. If yours does nothing, press F3: the last lines on the left list every controller the game sees. The same is in `%APPDATA%\voracity\voracity.log`. On Windows a second `voracity.exe` runs beside the game and reads the controllers, because Steam keeps them from a game that has no Steam page of its own. It ends with the game.
 
@@ -69,9 +69,9 @@ A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each roun
 
 ### Finding each other
 
-The map is large. The small map in the lower left corner shows you, your team, the places where creatures live and, for Tack, the chests. An opponent is on it while you see them, and for a few seconds after. A portrait at the edge of the screen points to an opponent in view who is further away than the screen reaches.
+The map is large. The small map in the lower left corner shows you, your team, the places where creatures live and, for Tack, the chests. It never shows where opponents are; you have to find them.
 
-Every 25 seconds of a round the bell in the middle tolls, and for three seconds everybody sees where all the others are. Whoever has not fought for a moment and has no opponent close by runs up to a third faster.
+Whoever has not fought for a moment and has no opponent close by runs up to a third faster.
 
 ### Tollcrabs
 

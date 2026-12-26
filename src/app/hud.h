@@ -67,7 +67,6 @@ private:
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
   void chart(Ui&, const Content&, const World&, const Fighter&) const;                       // the whole map in the lower left corner
-  void trails(Ui&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, const Fighter&) const;  // the way to opponents who are in view or shown, but beyond the edge of the screen
   bool aside(const Ui&, const ViewCamera&, glm::vec2 screen, glm::vec2 pos, glm::vec2 from, glm::vec2& at) const;     // whether that place is off the screen. at: where it is on it, or where a mark for it goes at the edge
   void cards(Ui&, const World&, const Fighter&, const CharacterLook&, const HudMode&, std::vector<Spot>&) const;
   void card(Ui&, glm::vec2 pos, float width, int picture, float tone, glm::vec4 edge, float border) const;
@@ -97,7 +96,7 @@ private:
   float purse_ = 0;                                    // since gold was earned, 1 -> 0
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
   float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since it began; knell_: since the bell, and its strokes so far
-  struct Known { float health = 1, chip = 1, seen = 1; glm::vec2 pos{0}; float since = 99; };      // health: when last seen; seen: how clearly it is in view; pos: where it was seen or shown last, `since` that many seconds
+  struct Known { float health = 1, chip = 1, seen = 1;};      // health: when last seen; seen: how clearly it is in view
   std::vector<Known> known_;                           // by fighter
   struct Fallen { std::string by, who; glm::vec4 byColor, whoColor; float age = 0; };
   std::vector<Fallen> fallen_;
