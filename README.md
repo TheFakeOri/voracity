@@ -368,7 +368,7 @@ Thirty-five regular items:
 | I | Body | Thick Hide | Passive | +20 health. |
 | I | Body | Worn Boots | Passive | +6% run speed. |
 | I | Body | Field Dressing | Passive | +1 health per second, +15% healing received. |
-| I | Abilities | Chipped Focus | Passive | +14% magical damage. |
+| I | Abilities | Chipped Focus | Passive | +10% magical damage. |
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
 | II | Weapon | Drum Magazine (from Spare Pouch) | Passive | +8% attack speed, +60% max ammo. |
@@ -394,7 +394,7 @@ Thirty-five regular items:
 | IV | Weapon | Iron Storm (from Hair Trigger) | Passive, 3.5 s | +12% physical damage, +32% attack speed, +6% run speed. Your next weapon hit tears at everybody around them for 13 damage. |
 | IV | Body | Grave Refusal (from Last Flask) | Passive, once a round | +20 health, +1.5 health per second, +20% healing received. A blow that would kill you leaves you with 30% health and shoves everybody away. |
 | IV | Body | Colossus Plate (from Iron Ribs) | Passive, 6 s | +45 health, -15% damage taken. Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds. |
-| IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +50% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
+| IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +35% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
 
 Nineteen items with a rule of their own, marked with a small golden claw in the shop:
@@ -438,13 +438,13 @@ Eight imbue items. Each is bound to one ability of yours, and changes only that 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
 | I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 7. |
-| I | Abilities | Ember Seal | Imbue | The imbued ability: +30% damage. |
+| I | Abilities | Ember Seal | Imbue | The imbued ability: +20% damage. |
 | II | Abilities | Hollow Seal (from Clockwork Charm) | Imbue | The imbued ability: -40% cooldown. -8% ability cooldowns. |
 | III | Weapon | Magical Arsenal | Imbue, 0.5 s | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
 | III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +20 health. Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds. |
-| III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +60% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
+| III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +30% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
 | III | Abilities | Car Battery | Imbue | The imbued ability goes off twice, +50% cooldown, +15% magical damage. When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that. |
-| IV | Abilities | Crown Seal (from Hollow Seal) | Imbue | The imbued ability: +90% damage, 35% of damage dealt back as health, -40% cooldown. +35 health, +10% damage. |
+| IV | Abilities | Crown Seal (from Hollow Seal) | Imbue | The imbued ability: +50% damage, 35% of damage dealt back as health, -40% cooldown. +35 health, +10% damage. |
 
 - When you buy or draft one, you choose the ability: any but the basic attack that gains something from it. Each card shows its damage and cooldown before and after.
 - To move it to another ability later, click the item on the shelf while the shop is open.

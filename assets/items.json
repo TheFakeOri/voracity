@@ -75,7 +75,7 @@
      "stats": {"health": 45, "resist": {"physical": 0.15, "magical": 0.15}}, "power": {"when": "hurt", "cooldown": 6, "strike": {"damage": 10, "type": "physical", "slow": 0.35, "slowTime": 1.5, "fx": "steel_thorns"}}},
 
     // ---- abilities
-    {"id": "chipped_focus", "name": "Chipped Focus", "tier": 1, "group": "abilities", "stats": {"damage": {"magical": 0.14}}},
+    {"id": "chipped_focus", "name": "Chipped Focus", "tier": 1, "group": "abilities", "stats": {"damage": {"magical": 0.1}}},
     {"id": "clockwork_charm", "name": "Clockwork Charm", "tier": 1, "group": "abilities", "stats": {"cooldown": 0.1}},
     {"id": "long_candle", "name": "Long Candle", "tier": 1, "group": "abilities", "stats": {"effects": 0.15, "abilities": 0.15}},
 
@@ -92,7 +92,7 @@
       "effects": [{"kind": "dash", "range": 5.5, "duration": 0.12, "invulnerable": true, "toAim": true, "fx": "shadow_rift"}]}},
 
     {"id": "black_sun", "name": "Black Sun", "tier": 4, "group": "abilities", "from": "grim_primer", "about": "Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds.",
-     "stats": {"damage": {"magical": 0.5}, "leech": {"magical": 0.18}}, "power": {"when": "ability_hit", "cooldown": 8, "strike": {"damage": 22, "radius": 3, "apply": [{"what": "brand"}], "fx": "hex_sun_nova"}}},
+     "stats": {"damage": {"magical": 0.35}, "leech": {"magical": 0.18}}, "power": {"when": "ability_hit", "cooldown": 8, "strike": {"damage": 22, "radius": 3, "apply": [{"what": "brand"}], "fx": "hex_sun_nova"}}},
     {"id": "still_hour", "name": "Still Hour", "tier": 4, "group": "abilities", "from": "tide_glass", "about": "Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres.",
      "stats": {"cooldown": 0.3, "dash": 0.18, "items": 0.2, "effects": 0.2, "health": 15}, "power": {"when": "key", "cooldown": 35, "bot": {"when": "near", "range": 4},
       "effects": [{"kind": "area_burst", "radius": 5, "damage": 20, "stun": 1.2, "fx": "hollow_hour_nova"}]}},
@@ -149,18 +149,18 @@
      "power": {"when": "key", "cooldown": 20, "bot": {"when": "near", "range": 7}, "strike": {"damage": 10, "fx": "blood_thread"}}},
 
     // ---- Items that are bound to one ability of their owner ("imbue")
-    {"id": "ember_seal", "name": "Ember Seal", "tier": 1, "group": "abilities", "imbue": {"damage": {"physical": 0.3, "magical": 0.3}}},
+    {"id": "ember_seal", "name": "Ember Seal", "tier": 1, "group": "abilities", "imbue": {"damage": {"physical": 0.2, "magical": 0.2}}},
     {"id": "moss_seal", "name": "Moss Seal", "tier": 1, "group": "body", "about": "Using the imbued ability heals you for 7.",
      "imbue": {}, "power": {"when": "cast", "cooldown": 5, "effects": [{"kind": "aid", "heal": 7, "fx": "moss_seal"}]}},
     {"id": "hollow_seal", "name": "Hollow Seal", "tier": 2, "group": "abilities", "from": "clockwork_charm", "stats": {"cooldown": 0.08}, "imbue": {"cooldown": 0.4}},
     {"id": "warding_seal", "name": "Warding Seal", "tier": 3, "group": "body", "from": "moss_seal", "about": "Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds.",
      "stats": {"health": 20}, "imbue": {}, "power": {"when": "cast", "cooldown": 7, "effects": [{"kind": "aid", "shield": 24, "shieldTime": 3, "haste": 0.2, "hasteTime": 2, "fx": "steel_ward"}]}},
     {"id": "winter_seal", "name": "Winter Seal", "tier": 3, "group": "abilities", "from": "ember_seal", "about": "A hit with the imbued ability slows by 45% for 2 seconds.",
-     "stats": {"health": 15}, "imbue": {"damage": {"physical": 0.6, "magical": 0.6}}, "power": {"when": "ability_hit", "cooldown": 3, "strike": {"slow": 0.45, "slowTime": 2, "fx": "frost_seal"}}},
+     "stats": {"health": 15}, "imbue": {"damage": {"physical": 0.3, "magical": 0.3}}, "power": {"when": "ability_hit", "cooldown": 3, "strike": {"slow": 0.45, "slowTime": 2, "fx": "frost_seal"}}},
     {"id": "car_battery", "name": "Car Battery", "tier": 3, "group": "abilities", "about": "When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that.",
      "imbue": {"twice": true, "cooldown": -0.5, "damage": {"magical": 0.15}}},
     {"id": "magical_arsenal", "name": "Magical Arsenal", "tier": 3, "group": "weapon", "about": "After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage.",
      "stats": {"ammo": 0.1}, "imbue": {}, "trick": {"kind": "arsenal", "time": 4, "amount": 1, "stats": {"rate": 0.4}}, "power": {"when": "cast", "cooldown": 0.5}},
-    {"id": "crown_seal", "name": "Crown Seal", "tier": 4, "group": "abilities", "from": "hollow_seal", "stats": {"health": 35, "damage": {"physical": 0.1, "magical": 0.1}}, "imbue": {"damage": {"physical": 0.9, "magical": 0.9}, "cooldown": 0.4, "leech": {"physical": 0.35, "magical": 0.35}}}
+    {"id": "crown_seal", "name": "Crown Seal", "tier": 4, "group": "abilities", "from": "hollow_seal", "stats": {"health": 35, "damage": {"physical": 0.1, "magical": 0.1}}, "imbue": {"damage": {"physical": 0.5, "magical": 0.5}, "cooldown": 0.4, "leech": {"physical": 0.35, "magical": 0.35}}}
   ]
 }

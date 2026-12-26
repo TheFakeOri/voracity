@@ -175,7 +175,7 @@ void what_an_imbued_ability_gains() {
   const float plain = total(t.info(Skill)), fire = total(t.info(Skill3));
   bound(t, "ember_seal", Skill);
   const float told = total(t.info(Skill));
-  CHECK(std::abs(told - plain * 1.3f) < .02f && says(t.info(Skill), "Ember Seal") && std::abs(told - t.use(Skill, 2.5f, typed, DamageType::Magical)) < .02f);
+  CHECK(std::abs(told - plain * 1.2f) < .02f && says(t.info(Skill), "Ember Seal") && std::abs(told - t.use(Skill, 2.5f, typed, DamageType::Magical)) < .02f);
   CHECK(std::abs(total(t.info(Skill3)) - fire) < .001f && !says(t.info(Skill3), "Ember Seal"));
   Trial u("strafe", 3);
   bound(u, "car_battery", Skill);

@@ -2519,14 +2519,14 @@ TEST(items, bound_to_one_ability) {
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "ember_seal"), item = b.w.shop().find("ember_seal");
     CHECK(b.at(0).imbued[i] == Skill2);                                      // until the player has chosen
     CHECK(b.w.imbues(b.at(0), item, Skill) && !b.w.imbues(b.at(0), item, Skill3) && !b.w.imbues(b.at(0), item, Attack) && !b.w.imbues(b.at(0), item, Ult));
-    NEAR(b.blow(0, Skill), 10, .01); NEAR(b.blow(0, Skill2), 13, .01); NEAR(b.blow(0, Attack), 10, .01);
-    b.order(0, imbuing(i, Skill)); NEAR(b.blow(0, Skill), 13, .01); b.step(400); NEAR(b.blow(0, Skill2), 10, .01);
+    NEAR(b.blow(0, Skill), 10, .01); NEAR(b.blow(0, Skill2), 12, .01); NEAR(b.blow(0, Attack), 10, .01);
+    b.order(0, imbuing(i, Skill)); NEAR(b.blow(0, Skill), 12, .01); b.step(400); NEAR(b.blow(0, Skill2), 10, .01);
     b.order(0, imbuing(i, Skill3)), b.order(0, imbuing(i, Attack + 5)), b.order(0, imbuing(i + 1, Skill2)); CHECK(b.at(0).imbued[i] == Skill && b.at(0).imbued[i + 1] == 0);
     b.order(0, selling(i)); CHECK(b.at(0).imbued[i] == 0); NEAR(b.blow(0, Skill), 10, .01); }
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "hollow_seal"); b.order(0, imbuing(i, Skill3)); NEAR(b.w.cooldown(b.at(0), Skill3, 0), 5 * .92f * .6f, 1e-3); NEAR(b.w.cooldown(b.at(0), Skill2, 0), 6 * .92f, 1e-3); b.order(0, imbuing(i, Dash)); NEAR(b.w.cooldown(b.at(0), Dash, 0), .6f, 1e-3); }
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "moss_seal"); b.order(0, imbuing(i, Dash)); b.blow(1, Attack), b.blow(1, Attack); const float hurt = b.at(0).health; b.tap(0, Skill, 5); b.tap(0, Attack, 60); CHECK(b.at(0).health == hurt); b.tap(0, Dash, 20); NEAR(b.at(0).health - hurt, 7, .01); }
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "winter_seal"); b.order(0, imbuing(i, Skill)); b.tap(0, Skill2, 30); CHECK(b.at(1).slowed <= 0); b.step(60); b.tap(0, Skill, 30); CHECK(b.at(1).slowed > 0); }
-  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "crown_seal"); b.order(0, imbuing(i, Skill)); b.blow(1, Attack), b.blow(1, Attack); const float hurt = b.at(0).health; NEAR(b.blow(0, Skill), 20, .01); NEAR(b.at(0).health - hurt, 7, .02); }
+  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "crown_seal"); b.order(0, imbuing(i, Skill)); b.blow(1, Attack), b.blow(1, Attack); const float hurt = b.at(0).health; NEAR(b.blow(0, Skill), 16, .01); NEAR(b.at(0).health - hurt, 5.6f, .02); }
   // The battery: twice in a row, for longer, and only where that is of use
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "car_battery"), item = b.w.shop().find("car_battery");
     CHECK(b.w.imbues(b.at(0), item, Skill) && b.w.imbues(b.at(0), item, Dash) && !b.w.imbues(b.at(0), item, Skill3));
