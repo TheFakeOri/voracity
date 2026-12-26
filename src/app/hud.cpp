@@ -396,7 +396,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       continue;
     }
     if (slot == Ult) x += 6;
-    const bool other = slot == Attack && f.swapped, armed = slot == Ult && f.swapped;      // the attack box shows the weapon in hand
+    const bool other = slot == Attack && f.swapped, armed = slot == def.swap.slot && f.swapped;      // the attack box shows the weapon in hand
     const int i = other ? int(AltAttack) : slot, pick = world.choice(f, i);
     const AbilityDef& a = def.ability(i, pick);
     const float left = world.wait(f, i), size = slot == Ult ? kUlt : kBox;
@@ -446,7 +446,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
         if (const float p = part(m); !full(m) && p > .02f) ui.rect({one.pos, {one.size.x * std::min(1.f, p), 4}}, with(kBrass, .8f));
       }
     };
-    if (other) marks(def.abilities[Ult].effects.front().shots, [&](int m) { return m < f.shots; }, [](int) { return 0.f; });       // every shot that is left
+    if (other) marks(def.abilities[def.swap.slot].effects.front().shots, [&](int m) { return m < f.shots; }, [](int) { return 0.f; });       // every shot that is left
     if (const int shells = i == Attack ? world.ammo(f, pick) : 0; shells > 0) {      // the shells in the gun, or how far the reload is. The numbers are next to the boxes, see ammo()
       const float loaded = f.reload > 0 ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : 0.f;
       if (shells > 8) {                             // too many to count
@@ -507,7 +507,7 @@ void Hud::guns(Ui& ui, const World& world, const Fighter& f, const CharacterLook
 }
 void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner, float wide) const {
   const CharacterDef& def = world.def(f.def);
-  const int pick = f.pick[Attack], most = f.swapped ? def.abilities[Ult].effects.front().shots : world.ammo(f, pick), left = std::min(most, f.swapped ? f.shots : f.shells);
+  const int pick = f.pick[Attack], most = f.swapped ? def.abilities[def.swap.slot].effects.front().shots : world.ammo(f, pick), left = std::min(most, f.swapped ? f.shots : f.shells);
   if (most <= 0) return;                         // a sword
   const bool loading = !f.swapped && f.reload > 0, dead = f.act == Act::Dead, low = !dead && left * 4 <= most;
   const float beat = .5f + .5f * std::sin(time_ * 9), x = corner.x;

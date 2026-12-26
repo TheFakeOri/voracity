@@ -41,7 +41,7 @@ bool calls(const CharacterDef& c) {
 bool doubles(const CharacterDef& c, const Effect& e) {
   if (e.wielded || e.over || e.web) return false;
   switch (e.kind) {
-    case EffectKind::MeleeCone: case EffectKind::AreaBurst: case EffectKind::Projectile: case EffectKind::Lob: case EffectKind::Squares: return e.damage > 0 || e.burn > 0 || e.purge > 0;
+    case EffectKind::MeleeCone: case EffectKind::AreaBurst: case EffectKind::Projectile: case EffectKind::Lob: case EffectKind::Squares: return e.damage > 0 || e.burn > 0 || e.purge > 0 || e.gather > 0;
     case EffectKind::Dash: return true;
     case EffectKind::Aid: return e.heal > 0 || e.cards > 0 || e.purge > 0;
     case EffectKind::Summon: case EffectKind::Feed: return true;
@@ -71,7 +71,7 @@ bool grows(const CharacterDef& c, const Effect& e, bool size) {
 
 Effect scaled(Effect e, const Extent& by) {
   if (by.usual()) return e;
-  e.radius *= by.size, e.splash *= by.size, e.ring *= by.size, e.size *= by.size;
+  e.radius *= by.size, e.splash *= by.size, e.gather *= by.size, e.ring *= by.size, e.size *= by.size;
   if (e.kind == EffectKind::MeleeCone) e.halfAngle = std::min(3.1415927f, e.halfAngle * by.size);
   if (e.range < kEndless) e.range *= by.range, e.drop.from *= by.range, e.drop.to *= by.range;
   return e;
@@ -530,10 +530,7 @@ bool World::Ops::pull(Fighter& f, int place, glm::vec2 aim) {
     case Trick::Mirror: {
       Fighter* o = mark(f, aim, t.range);
       if (!o) return false;
-      endDash(f), endDash(*o);
-      const glm::vec2 here = f.pos;
-      f.pos = freeSpot(w.ground(), o->pos, w.def(f.def).width()), o->pos = freeSpot(w.ground(), here, w.def(o->def).width());
-      f.vel = f.knock = o->vel = o->knock = {0, 0}, f.perch = o->perch = 0, f.lift = o->lift = 0;
+      change(f, *o, -1, d.id);
       other = o->id;
       break;
     }

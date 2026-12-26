@@ -2,7 +2,7 @@
 // face: what the portrait shows, metres to the side, height and size (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.635, 0.56],
@@ -193,6 +193,22 @@
         "unresolved": "The great organ rises for the piece he never finished. Sixteen beats, and one last chord."
       },
       "note": "Listen to the beat and press with it, never hold. Notes in a row make everything hit harder, up to a fifth more. One wrong key costs a stage of that."
+    },
+    "phase": {
+      "face": [-0.02, 1.62, 0.62],
+      "title": "The Wrong Side of the Door", "role": "Portal fighter",
+      "about": "The test was meant to send a coin across a room. It sent the whole laboratory, and only Phase came back out. The suit is sealed for everybody else's sake.",
+      "weight": 2, "reach": 4, "speed": 4, "trick": 5,
+      "moves": {
+        "fallout": "Canisters that fly through walls and people and leave a radiation cloud at the end.",
+        "displacement": "Goes off at your pointer. Everybody around it is suddenly right there.",
+        "portal": "Two ends of one door. See, walk and shoot through it. So can everybody else.",
+        "switcharoo": "Draws a pistol with one shot. You and whoever it hits change places.",
+        "switch_pistol": "One shot. You and whoever it hits change places.",
+        "blink_step": "Half a step out of the world, and back in a little further on.",
+        "singularity": "A slow ball of ruin. Through a portal it does twice the damage."
+      },
+      "note": "Clouds don't care about walls and the orb gets worse in a portal. Set the doors first, then move people to where it hurts."
     }
   }
 }

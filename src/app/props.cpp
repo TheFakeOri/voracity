@@ -6,6 +6,11 @@ namespace vor {
 namespace {
 constexpr float kDissolve = .4f, kAppear = .2f, kFlight = .4f, kTaken = .18f, kBlend = .12f;
 constexpr size_t kMaxProps = 24;
+// A pair of doorways has two colours, so that nobody mixes them up.
+glm::vec3 doorColor(int tone) { return tone ? glm::vec3(.02f, .78f, .95f) : glm::vec3(.60f, .13f, 1.f); }
+glm::vec3 doorCore(int tone) { return tone ? glm::vec3(.62f, 1.f, 1.f) : glm::vec3(1.f, .62f, 1.f); }
+FxStyle doorStyle(int tone) { FxStyle s; s.color = doorColor(tone), s.core = doorCore(tone); return s; }
+glm::vec2 doorHalf(const ThingDef& d, float size) { return glm::vec2(d.half.x, 1.32f) * size; }
 glm::vec3 arc(glm::vec3 a, glm::vec3 b, float t) { return glm::mix(a, b, t) + glm::vec3(0, 4 * t * (1 - t) * (.5f + .16f * glm::distance(a, b)), 0); }
 }
 
@@ -64,6 +69,10 @@ void Props::update(float dt, const World& world, const Content& content, const s
       ThingView v{t, &kit->things[size_t(t.kind)], &world.kind(t), kit};
       v.age = t.age;
       if (t.from >= 0) for (const ThingView& o : things_) if (o.thing.id == t.from) v.from = o.pos, v.thrown = true;
+      if (v.def->portal) {
+        for (const ThingView& o : things_) if (o.def == v.def && o.ending < 0 && o.thing.owner == t.owner) v.tone = 1 - o.tone;
+        if (t.age < .3f) effects.doorOpens(ground(t.pos), doorHalf(*v.def, t.extent.size), doorStyle(v.tone));
+      }
       things_.push_back(v);
       it = things_.end() - 1;
     }
@@ -105,6 +114,12 @@ void Props::update(float dt, const World& world, const Content& content, const s
       effects.edge(v.thing.owner, along, styleFor("", EffectKind::MeleeCone, content.defs[size_t(v.thing.def)].color), .25f, dt);
     }
     if (v.look->flare != glm::vec3(0) && v.ending < 0) effects.flare(ground(v.pos, .16f), v.look->flare, saturate(v.age / .3f) * saturate((v.def->life - v.age) / 1.5f), dt);
+    if (v.def->portal) {
+      const bool pair = v.ending < 0 && world.mate(v.thing);
+      v.linked = approach(v.linked, pair ? 1.f : 0.f, dt / (pair ? .45f : .15f));
+      if (v.ending < 0) effects.doorway(ground(v.pos), doorHalf(*v.def, v.thing.extent.size), v.thing.angle, doorStyle(v.tone), saturate(v.age / std::max(.01f, v.def->arm)), pair, dt);
+    }
+    if (v.look->radiant && v.ending < 0) effects.radiation(v.pos, v.def->area * v.thing.extent.size, styleFor(v.def->id, EffectKind::AreaBurst, {1, 1, 1}), saturate(v.age / .3f) * saturate((v.def->life - v.age) / .5f + .3f), dt);
     if (v.def->smoke > 0 && v.age > v.def->arm) {
       const float left = v.ending >= 0 ? 0.f : v.def->life - v.age;
       for (v.debt += dt * 34 * saturate((left - .9f) * 2); v.debt >= 1; v.debt -= 1) effects.smoke(v.pos, v.def->smoke * v.thing.extent.size * saturate(v.age / .8f));
@@ -211,8 +226,23 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
       if (reach > 0) {
         scene.decals.push_back({DecalShape::Ring, v.pos, 0, {reach, .05f}, glm::vec4(team, (works ? .8f : .4f) * there), 1});
         scene.decals.push_back({DecalShape::Disc, v.pos, 0, {reach, 0}, glm::vec4(team, .16f * there), saturate(v.age / std::max(.01f, d.arm))});
-      } else if (!d.pickup && d.walls.empty() && d.half.x <= 0 && d.radius < 1 && d.loot.empty() && k.model >= 0)
+      } else if (d.portal) scene.decals.push_back({DecalShape::Line, v.pos - glm::vec2(d.half.x * wide, 0) + dirOf(v.thing.angle) * .12f, v.thing.angle + kPi / 2, {2 * d.half.x * wide, .07f}, glm::vec4(team, .8f * there), 1});
+      else if (!d.pickup && d.walls.empty() && d.half.x <= 0 && d.radius < 1 && d.loot.empty() && k.model >= 0)
         scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.radius + .18f, .05f}, glm::vec4(team, .8f * there), 1});
+    }
+    if (d.portal) {
+      const float t = saturate(v.age / std::max(.05f, d.arm)), back = t - 1;
+      Energy e;
+      e.kind = Energy::Doorway, e.pos = ground(v.pos, .03f), e.half = doorHalf(d, v.thing.extent.size), e.angle = v.thing.angle;
+      e.amount = (1 + 2.2f * back * back * back + 1.2f * back * back) * (1 - over * over), e.seed = float(v.thing.id % 23), e.special = v.linked, e.id = v.thing.id;
+      e.color = glm::vec4(doorColor(v.tone) * 1.3f, 1), e.core = doorCore(v.tone) * 1.5f;
+      scene.energies.push_back(e);
+    } else if (k.radiant) {
+      const float r = d.area * v.thing.extent.size, grow = saturate(v.age / .45f);
+      Energy e;
+      e.kind = Energy::Vapour, e.pos = ground(v.pos, .5f), e.half = {r * 1.34f * (.55f + .45f * std::sqrt(grow)), 1.1f}, e.seed = float(v.thing.id % 23) * 1.7f;
+      e.amount = there * (.35f + .65f * grow), e.color = glm::vec4(.16f, .52f, .04f, 1), e.core = {.62f, 1.6f, .16f};
+      scene.energies.push_back(e);
     }
     if (k.model < 0) continue;
     Instance i;

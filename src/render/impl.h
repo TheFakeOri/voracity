@@ -28,6 +28,7 @@ struct FrameData {
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
 struct GpuDecal { glm::vec4 posDir, size, color, bounds, uv; glm::uvec4 shape; };
+struct GpuEnergy { glm::vec4 posKind, shape, color, core, beyond, more; glm::mat4 through; };
 struct TrailVertex { glm::vec4 posAcross, color, cut; };
 struct UiItem { glm::vec4 rect, color, uv, p, color2{0}, q{0}; };
 struct GpuMaterial { glm::vec4 base, emissive, mr; glm::uvec4 flags; struct { glm::vec4 m, o; } tex[5]; };
@@ -51,12 +52,12 @@ struct Batch { const GpuModel* model; uint32_t prim, indices, from, first, count
 // One part of the scenery, ready to be drawn, and the squares it is sorted into.
 struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; };   // cutOut: masked even where nothing thins out
 struct Square { Box box; uint32_t first = 0, count = 0; };
-enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BCount };
+enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BCount };
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
   VkQueryPool clock = VK_NULL_HANDLE; bool timed = false, passing = false;
-  VkDescriptorSet set = VK_NULL_HANDLE; Buffer uniform, instances, joints, particles, decals, trails, ui;
+  VkDescriptorSet set = VK_NULL_HANDLE; Buffer uniform, instances, joints, particles, decals, trails, ui, energies;
 };
 struct Targets {
   VkExtent2D size{}, window{}; Image ms, depthMs, hdr, depth, aoRaw, ao, air, ldr; std::vector<Image> bloom;
@@ -84,13 +85,17 @@ struct Renderer::Impl {
   struct Pipes {
     // [skinned]
     VkPipeline shadow[2]{}, shadowMasked[2]{}, depth[2]{}, depthMasked[2]{}, solid[2]{}, equal[2]{}, blend[2]{}, glass[2]{};
-    VkPipeline sky{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, ui{}, prefilter{}, probe{}, brdf{};
+    VkPipeline sky{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, energy{}, ui{}, prefilter{}, probe{}, brdf{};
   } pipes;
   VkFormat presentFormat = VK_FORMAT_UNDEFINED;
   VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};
   Frame frames[kFrames]; Targets rt;
   // The inset: targets and buffers of its own, and no shadows from the sun. While it is put together, `rt` are its targets.
   static constexpr VkExtent2D kInsetSize{512, 288}; Frame insets[kFrames]; Targets insetTargets; bool insetThere = false, insetNow = false; bool drawInset(const FrameScene&, Frame& f, Frame& own);
+  // What is seen through doorways is made the same way, but only as far as the lit scene, and with the shadows that the last picture left behind.
+  struct View { Frame frames[kFrames]; Targets targets; bool there = false; glm::mat4 through{1}; } doors[kViews];
+  static constexpr VkExtent2D kDoorSize{448, 448}; bool doorNow = false; bool drawDoor(const FrameScene&, Frame& f, View&);
+  struct { glm::mat4 vp{1}, mat{1}; float texel = 0, on = 0; } lastShade;
   Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple; Environment3d env;
   std::unordered_map<std::string, Image> shared;                            // textures that several models use, by name
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
@@ -103,7 +108,7 @@ struct Renderer::Impl {
   FrameData fd{}; PoseScratch pose; mutable PoseScratch query; std::vector<DrawItem> solidItems, blendItems, shadowItems, stillItems, glassItems;
   std::vector<uint32_t> order; std::vector<Batch> solidBatches, blendBatches, shadowBatches, stillBatches, glassBatches;
   std::vector<InstanceRec> recs; std::vector<glm::vec4> joints; std::vector<GpuParticle> particles; std::vector<GpuDecal> decals;
-  std::vector<TrailVertex> trailVerts; std::vector<glm::vec4> trailPoints; std::vector<UiItem> ui; std::vector<PointLight> lightList; std::vector<Occluder> occluderList;
+  std::vector<TrailVertex> trailVerts; std::vector<GpuEnergy> energies; std::vector<int> energyViews; std::vector<glm::vec4> trailPoints; std::vector<UiItem> ui; std::vector<PointLight> lightList; std::vector<Occluder> occluderList;
   std::vector<glm::mat4> palette; float shadowRadius = 0;
 
   // pipelines.cpp
@@ -135,7 +140,7 @@ struct Renderer::Impl {
   bool init(const RendererConfig&, std::string&); void destroy(); bool createTargets(VkExtent2D window, VkExtent2D scene); void destroyTargets();
   bool fit(Buffer&, VkDeviceSize, VkBufferUsageFlags); bool uploadFrame(Frame&); void writeFrameSet(Frame&); void destroyTargets(Targets&);
   void record(VkCommandBuffer, Frame&, uint32_t swapImage); void drawMeshes(VkCommandBuffer, const std::vector<Batch>&, int pass, int only);
-  bool draw(const FrameScene&, std::string&, const FrameScene* inset); bool screenshot(const std::string&);
+  bool draw(const FrameScene&, std::string&, const FrameScene* inset, const std::vector<FrameScene>* views); bool screenshot(const std::string&);
   std::filesystem::path assetPath(const std::string&) const;
 };
 }

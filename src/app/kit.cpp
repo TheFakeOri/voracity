@@ -132,11 +132,11 @@ private:
     });
   }
   void readThing(const Node& n, ThingLook& t) {
-    n.object().known({"model", "under", "scale", "yaw", "lift", "spin", "tall", "rise", "glow", "fade", "arm", "idle", "strike", "trigger", "expire", "destroyed", "rate", "drop", "icon", "storey", "hidden", "tilt", "flare", "front"});
+    n.object().known({"model", "under", "scale", "yaw", "lift", "spin", "tall", "rise", "glow", "fade", "arm", "idle", "strike", "trigger", "expire", "destroyed", "rate", "drop", "icon", "storey", "hidden", "tilt", "flare", "front", "radiant"});
     t.model = model(n, "model"); t.under = model(n, "under");
     n.get("scale", t.scale, .001f, 100); n.get("yaw", t.yaw, -360, 360, kDeg); n.get("lift", t.lift, -5, 20); n.get("spin", t.spin, -20, 20); n.get("tall", t.tall, .01f, 10); n.get("rise", t.rise, 0, 5); n.get("storey", t.storey, 0, 5);
     jsonio::each(n, "hidden", [&](const Node& h) { if (const int i = r_.node(t.model, h.string()); i >= 0) t.hidden.push_back(i); });
-    n.get("fade", t.fade); n.get("front", t.front);
+    n.get("fade", t.fade); n.get("front", t.front); n.get("radiant", t.radiant);
     if (n.has("glow")) t.glow = n.at("glow").vec3(0, 100);
     if (n.has("flare")) t.flare = n.at("flare").vec3(0, 100);
     t.arm = clip(n, "arm", t.model); t.idle = clip(n, "idle", t.model); t.strike = clip(n, "strike", t.model); t.expire = clip(n, "expire", t.model); t.destroyed = clip(n, "destroyed", t.model);

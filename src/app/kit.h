@@ -29,6 +29,7 @@ struct ThingLook {
   glm::vec3 glow{0};                   // light it gives off
   glm::vec3 flare{0};                  // burns with sparks and smoke of this colour, and everybody sees it from anywhere
   bool front = false;                  // always turned to the camera, whichever way it was put down
+  bool radiant = false;                // a heap of glowing vapour as wide as its area
   bool fade = false;                   // appears softly, for want of a clip that shows it
   ClipRef arm, idle, expire, destroyed;
   ClipRef strike;                      // a piece that lands or sets off its squares; for that long instead of idle

@@ -73,6 +73,7 @@ public:
   void setBeat(int milliseconds) { beat_ = milliseconds; }       // how much earlier notes are shown and heard, see Settings::beat
   void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
   void build(FrameScene&, glm::vec2 screen, bool showHud) const;
+  const std::vector<FrameScene>& views(FrameScene&, glm::vec2 screen);      // what is seen through the doorways of this scene, see Renderer::draw
   bool inset(FrameScene&);                // the picture of the camera at the side of the screen; false = there is none, or the last one is still good
 private:
   struct FighterView {
@@ -137,7 +138,11 @@ private:
   void lookThrough(bool on);
   void turnToCamera(int steps);
   static Camera lensOf(const Thing&);
-  void compose(FrameScene&, glm::vec2 screen, bool showHud, const Thing* lens) const;     // lens: seen through this camera instead of from above
+  void compose(FrameScene&, glm::vec2 screen, bool showHud, const Thing* lens, const Thing* door = nullptr) const;     // lens: seen through this camera instead of from above. door: what somebody sees who looks out of this doorway; the caller has set the camera
+  std::vector<FrameScene> beyond_;
+  int weaponIn(const Fighter&) const;         // which weapon of its kit is in its hands: the one that a swap brings out comes after the choices for the attack
+  bool warping(const Projectile&, const FxStyle&, float height, float dt);     // draws a shot of Phase; false = it isn't one
+  uint64_t wild_ = 0;                         // one bit per fighter whose orb has been through a doorway
   float shining(const Thing&) const;                 // 0..1, how bright the light of a camera is
   void lamps(FrameScene&) const;              // the light that shows things in the dark, and the areas that cameras light up
   bool blind() const;                         // the player's character is, and the round is on

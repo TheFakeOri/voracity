@@ -10,6 +10,8 @@
 #include "spv/decal_vert.h"
 #include "spv/depth_frag.h"
 #include "spv/depth_resolve_frag.h"
+#include "spv/energy_frag.h"
+#include "spv/energy_vert.h"
 #include "spv/forward_frag.h"
 #include "spv/fullscreen_vert.h"
 #include "spv/glass_frag.h"
@@ -100,7 +102,7 @@ bool Renderer::Impl::createLayouts() {
     return vkCreateDescriptorSetLayout(gpu.device, &ci, nullptr, &out) == VK_SUCCESS;
   };
   constexpr auto U = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, S = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, T = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
+  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T, T, S}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
   const VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
   const auto pipeLayout = [&](VkDescriptorSetLayout second, VkPipelineLayout& out) {
     const VkDescriptorSetLayout sets[] = {frameLayout, second};
@@ -154,6 +156,7 @@ bool Renderer::Impl::createPipelines() {
   { Desc d = fx; d.vs = code(spv_decal_vert); d.fs = code(spv_decal_frag); d.samples = samples; d.blend = Blend::Premultiplied; d.depth = true; d.compare = VK_COMPARE_OP_ALWAYS; make(pipes.decal, d); }
   { Desc d = fx; d.vs = code(spv_particle_vert); d.fs = code(spv_particle_frag); d.blend = Blend::Premultiplied; make(pipes.particle, d); }
   { Desc d = fx; d.vs = code(spv_trail_vert); d.fs = code(spv_trail_frag); d.blend = Blend::Premultiplied; d.strip = false; make(pipes.trail, d); }
+  { Desc d = fx; d.vs = code(spv_energy_vert); d.fs = code(spv_energy_frag); d.blend = Blend::Premultiplied; d.level = uint32_t(quality); make(pipes.energy, d); }
   { Desc d = fx; d.vs = code(spv_ui_vert); d.fs = code(spv_ui_frag); d.color = kLdr; d.blend = Blend::Premultiplied; make(pipes.ui, d); }
   return ok;
 }
@@ -168,7 +171,7 @@ bool Renderer::Impl::createPresentPipeline() {  // depends on the window's forma
 
 void Renderer::Impl::destroyPipelinesOnly() {
   for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.blend, pipes.glass}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
-  for (VkPipeline p : {pipes.sky, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.ui, pipes.prefilter, pipes.probe, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
+  for (VkPipeline p : {pipes.sky, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.energy, pipes.ui, pipes.prefilter, pipes.probe, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
   pipes = {};
 }
 void Renderer::Impl::destroyPipelines() {

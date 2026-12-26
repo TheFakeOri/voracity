@@ -310,7 +310,7 @@ bool Content::prepareOne(int index, std::string& error) {
   if (!fs::exists(file, ec)) return true;
   auto kit = std::make_unique<Kit>();
   if (!loadKit(*renderer, narrow(file), look.model, def, *kit, problem)) { logLine("playing " + def.name + " without a kit: " + problem); return true; }
-  if (int(kit->weapons.size()) != def.choices(Attack) && !kit->weapons.empty()) logLine(def.name + " has a different number of weapons in its kit and in its choices for the attack");
+  if (int(kit->weapons.size()) != def.choices(Attack) && !kit->weapons.empty() && !(def.abilities[AltAttack].exists() && int(kit->weapons.size()) == def.choices(Attack) + 1)) logLine(def.name + " has a different number of weapons in its kit and in its choices for the attack");
   kits[size_t(index)] = std::move(kit);
   if (!def.eyes.exists()) return true;
   auto own = std::make_unique<Hands>();         // <model>_arms.glb and <id>_arms.json

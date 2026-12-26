@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, nine fighters, a training dummy, a bot, and online matches for up to six through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, eleven fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -123,6 +123,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Halden Roe | Salvager with four guns. Whoever plays him sees the fight through his eyes, in first person, while everybody else sees it from above. A sensor in the ground shows him opponents through walls, and for a few seconds his bullets go through them too. |
 | Vorago | A huge serpent that never stops crawling. Whoever touches its body gets hurt, and only its head can be hurt. It grows by eating small lights that nobody else can see, and gives up its size to sprint. |
 | Ambrose Pell | Rhythm fighter with a church organ on his back. Everything he does is judged against a beat that never stops. His skills are songs whose notes you play on three keys, in time; each note you hit is an attack. |
+| Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
 
 Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
@@ -322,6 +323,19 @@ Vorago always crawls on. It turns towards the pointer, or to where the move keys
 Small orbs lie all over the arena and come back after a while. Only somebody who plays Vorago sees them. The yellow bar above the health shows the size. When a Vorago dies, its body turns into orbs, and every round starts small again. It has no ultimate.
 
 With a controller: left stick to steer, RB for Windfall, LB for Undertow, and hold A or RT to sprint.
+
+### Phase
+
+| Ability | What it does |
+|---|---|
+| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 5 seconds. Up to five clouds at a time, six canisters before a reload. |
+| Displacement (1) | A charge that goes off at the pointer, or against the first thing it hits. Everybody within 3.2 metres is moved to that spot at once and slowed for a moment. That includes friends, and Phase when close enough. |
+| Portal (2) | Puts up one end of a portal, then the other. Each shows what is on the other side. Anybody who steps into one comes out of the other with the same speed, and so does every shot. They stay for 30 seconds, and a third one replaces the oldest. |
+| Switcharoo (3) | Draws a pistol with one shot. Phase and whoever it hits change places. Friends are not hurt by it. |
+| Slipstep (Space) | A short, quick dash. |
+| Critical mass (R) | A slow orb that bursts. Once it has gone through a portal it does twice the damage. |
+
+Opponents can use the portals as well. Clouds and what is left on the ground stay where they are when somebody is moved.
 
 ### Halden Roe in first person
 
@@ -546,9 +560,9 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
 
 Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less.
 
-A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `DESIGN.md` explains all of it.
+A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `phase.json` shows portals, a weapon that leaves clouds and a pistol that is only drawn for one shot. `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago and Pell into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago and Pell into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
@@ -570,7 +584,7 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
 - `boons` at the top of the file are the lasting bonuses that come out of an egg, each with its `stats` and, if you like, its `odds`.
 - `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects`, `abilities`, `size` and `range` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
 - `trick` picks one of the twenty rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
-- The picture is `assets/ui/items/ID.png`. `tools/make_item_icons.py` draws it from a shape in `tools/item_shapes`; without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
+- The picture is `assets/ui/items/ID.png`, an ink drawing that `python tools/item_icons/make.py ID` makes from a 3D model: add a function below `@item("ID")` to `weapon.py`, `body.py` or `abilities.py` there. It needs `pip install bpy==5.3.1 scipy scikit-image shapely Pillow opencv-python-headless` (with the Python version bpy asks for) and, once, `python tools/item_icons/models.py`, which downloads the models that some pictures start from. `--size 360 --samples 10 --out FOLDER` gives a quick look. Any square picture will do instead, and without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
 ## Change the arena
 
@@ -600,7 +614,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene and Vorago by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py` and `tools/make_vorago_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the songs of Ambrose Pell from the notes in `assets/characters/pell.json`: run it again after changing one of them. All of them need numpy, scipy and ffmpeg.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene and Vorago by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py` and `tools/make_vorago_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the songs of Ambrose Pell from the notes in `assets/characters/pell.json`: run it again after changing one of them. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
 
 ## Guesses to confirm
 
@@ -622,7 +636,8 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. No music in the fight, except what Ambrose Pell plays. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago and Ambrose Pell were made for this game. Pell's songs are new too. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell and Phase were made for this game. Pell's songs are new too. |
+| Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

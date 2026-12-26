@@ -106,6 +106,7 @@ Modelled, textured and animated for Voracity. The bodies of Tack, Hask, Orsin, M
 The names on the cards are set in IM Fell English SC by Igino Marini, the texts in Crimson Text by Sebastian Kosch, both SIL Open Font License 1.1. The fonts themselves are not part of the game.
 All cards, monsters, traps and spells are designs of this game.
 Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halden`, `ui/vorago`, `ui/pell`) are pictures of these models.
+`models/phase` and `ui/phase`: Phase, the launcher, the pistol and the displacer were modelled and painted for Voracity by the scripts in `tools/phase`. The skeleton and the moves are Halden's.
 
 ## Creatures of the arena
 
@@ -120,6 +121,7 @@ The sounds of Ismene and her tools (`thread_*`, `taut_*`, `blade_*`, `hole_*`, `
 The sounds of Halden, his guns and devices are made by `tools/make_halden_sounds.py` out of the finished sounds in this folder, so they come from the same recordings.
 The sounds of Vorago (`orb_*`, `scale_*`, `glowrun_*`, `vorago_*`, `slither_*`, `windfall_out`, `undertow_pull`) are calculated by `tools/make_vorago_sounds.py`, no recording is involved.
 The songs and sounds of Ambrose Pell (`pell_*`) are composed for this game and calculated by `tools/make_pell_sounds.py`, his voice is made from one of the others there.
+The sounds of Phase, the weapons, clouds and portals are calculated by `tools/make_phase_sounds.py`. The voice (`phase_hurt_*`, `phase_death_*`) is made from Halden's there.
 The sounds of Tack's rift and glider (`rift_*`, `glider_*`) are calculated by `tools/make_rift_sounds.py`.
 Licence for every recording: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
 
@@ -205,12 +207,10 @@ The stage behind the menus (`models/menu`) was made for the game by `tools/make_
 
 ## Item pictures
 
-The pictures of the items (`ui/items`) were made for the game by `tools/make_item_icons.py` out of shapes from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). The shapes were turned into lit metal, bone and glass on coloured tiles. Icons made by:
+The pictures of the items (`ui/items`) were made for the game by the scripts in `tools/item_icons`, which render a 3D model with Blender and redraw it as an ink drawing. Most of the models were built for the game by those scripts. These were downloaded, all of them CC0 (https://creativecommons.org/publicdomain/zero/1.0/):
 
-- Lorc (https://lorcblog.blogspot.com): sword-smithing, belt-buckles, barbed-nails, ringing-bell, meat-cleaver, bullets, nails, two-shadows, guillotine, circular-sawblade, bloody-sword, walking-boot, bandage-roll, ribcage, cauldron, heart-bottle, lantern-flame, tombstone, breastplate, floating-crystal, clockwork, candle-holder, crown-coin, evil-book, hourglass, round-bottom-flask, candle-skull, rune-stone, mirror-mirror, spiky-eclipse, stopwatch, sewing-needle, swap-bag, duality, target-shot, shield-echoes, hood, double-face-mask, wax-seal, leaf-swirl, double-ringed-orb, shieldcomb, snowflake-2, crown, supersonic-bullet, beams-aura, ink-swirl, spyglass, compass, echo-ripples, third-eye, expanded-rays
-- Delapouite (https://delapouite.com): hatchet, notebook, drum, animal-hide, tree-roots, greaves, pirate-coat, machine-gun-magazine, heavy-bullets, car-battery, silver-bullet, nest-eggs, ogre
-- Lucas (lucasms): cloak
-- Skoll: breaking-chain
+- From Poly Haven (https://polyhaven.com): wooden_axe_02 (Throwing Hatchet), ornate_medieval_dagger (Edge of Ruin), wooden_handle_saber (Duality), kite_shield (Escalating Resilience), Lantern_01 (Way Lantern), vintage_pocket_watch (Still Hour), chemistry_set (Frost Phial), vintage_binocular (Seeing Double), magnifying_glass_01 (Escalating Exposure), and the room studio_small_09 that lights them all
+- Human Skull by CDmir (https://opengameart.org/content/human-skull-0): Giant Killer, Endless Wick
 
 ## Libraries
 

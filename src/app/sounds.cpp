@@ -110,6 +110,9 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Rifted: p.seconds = 0; audio_.cue(e.amount > 0 ? "rifted" : "rift", def.id, p); break;
     case EventKind::Alighted: p.seconds = 0; audio_.cue("alighted", def.id, p); break;
     case EventKind::Perched: p.seconds = 0; audio_.cue("perched", def.id, p); break;
+    case EventKind::Moved: p.owner = -1; p.seconds = 0; audio_.cue("moved", e.fx, p); break;
+    case EventKind::Passed: p.owner = -1; p.seconds = 0; audio_.cue("passed", e.fx, p); break;
+    case EventKind::Gathered: p.owner = -1; p.seconds = 0; audio_.cue("gathered", e.fx, p); break;
     case EventKind::Executed: p.owner = -1; audio_.cue("executed", e.fx, p); break;
     case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); if (e.other == me && e.fighter != me && !f.wild()) audio_.cue("felled", {}, flat); break;
     case EventKind::Noted:

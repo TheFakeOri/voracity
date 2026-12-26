@@ -3721,12 +3721,202 @@ TEST(music, bad_songs_are_refused) {
   swap("\"near\": 6", "\"near\": 14", "near");
 }
 
+// ---- Phase: portals, gathering, changing places, and a weapon that no wall stops
+std::vector<CharacterDef> phased(const char* other = nullptr) {
+  std::vector<CharacterDef> c;
+  std::string err;
+  for (const char* id : {"phase", other}) if (id) { c.emplace_back(); CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + id + ".json", c.back(), err)); }
+  if (!err.empty()) std::printf("  %s\n", err.c_str());
+  for (int s = 0; s < SlotCount; ++s) c[0].abilities[s].warmup = 0;
+  CHECK(link(c, err));
+  return c;
+}
+int standing(const World& w, const char* id) { int n = 0; for (const Thing& t : w.things()) n += !t.gone && w.kind(t).id == id; return n; }
+void open(Rig& r, vec2 at) { r.in.aim = at; r.in.hold[Skill2] = true, r.step(2), r.in.hold[Skill2] = false, r.step(60); }
+ArenaDef walled() { ArenaDef a = flat(); a.walls.push_back({{0, 0}, {.5f, 4}, 0}); return a; }
+
+TEST(warp, the_weapon_goes_through_walls_and_leaves_a_cloud) {
+  Rig r(walled(), phased(), 0, {-4, 0}, Brain::Dummy, {4, 0});
+  const float before = r.foe().health;
+  r.in.aim = {8, 0};
+  r.tap(Attack), r.step(50);
+  CHECK(r.hits >= 1 && r.foe().health < before);
+  CHECK(standing(r.w, "cloud") == 1);
+  for (const Thing& t : r.w.things()) CHECK(glm::distance(t.pos, vec2(5, 0)) < .35f);        // at the end of its range, wall or not
+  const float after = r.foe().health;
+  r.step(120);
+  CHECK(r.foe().health < after - 10);                    // the cloud goes on hurting
+  r.step(300);
+  CHECK(standing(r.w, "cloud") == 0);
+}
+TEST(warp, clouds_hang_at_the_edge_and_only_so_many) {
+  Rig r(flat(), phased(), 0, {-12, 0}, Brain::Dummy, {8, 8});
+  r.in.aim = {-20, 0};
+  r.tap(Attack), r.step(40);
+  CHECK(standing(r.w, "cloud") == 1);
+  for (const Thing& t : r.w.things()) CHECK(std::abs(t.pos.x) <= 14);
+  r.in.hold[Attack] = true;
+  for (int i = 0; i < 900; ++i) { r.step(); CHECK(standing(r.w, "cloud") <= 5); }
+}
+TEST(warp, displacement_gathers_everybody) {
+  std::vector<CharacterDef> c = phased("hero");
+  World w(flat(), c, 5);
+  w.addFighter(0, 0, Brain::Human, {-5, 0});
+  w.addFighter(1, 1, Brain::Dummy, {2, 2});
+  w.addFighter(1, 0, Brain::Dummy, {2, -2.2f});
+  w.addFighter(1, 1, Brain::Dummy, {9, 0});              // too far away
+  std::vector<Input> in(4);
+  while (w.phase() == Phase::Countdown) w.step(in.data(), 4);
+  in[0].aim = {2, 0}, in[0].hold[Skill] = true;
+  int moved = 0, gathered = 0;
+  const float foe = w.fighters()[1].health, friendly = w.fighters()[2].health;
+  for (int i = 0; i < 90; ++i) {
+    w.step(in.data(), 4), in[0].hold[Skill] = false;
+    moved += count(w, EventKind::Moved), gathered += count(w, EventKind::Gathered);
+    if (moved == 2) break;                               // dummies walk home again
+  }
+  CHECK(moved == 2 && gathered == 1);
+  for (int i : {1, 2}) CHECK(glm::distance(w.fighters()[size_t(i)].pos, vec2(2, 0)) < 1.1f);
+  CHECK(glm::distance(w.fighters()[1].pos, w.fighters()[2].pos) > .7f);
+  NEAR(w.fighters()[3].pos.x, 9, .01);
+  for (int i = 0; i < 5; ++i) w.step(in.data(), 4);
+  CHECK(w.fighters()[1].health < foe && w.fighters()[2].health == friendly);
+}
+TEST(warp, displacement_moves_its_own_clouds) {
+  Rig r(flat(), phased(), 0, {-6, 0}, Brain::Dummy, {12, 8});
+  r.in.aim = {8, 0};
+  r.tap(Attack), r.step(45);
+  r.in.aim = {3, 2.4f};
+  r.tap(Skill), r.step(60);
+  CHECK(standing(r.w, "cloud") == 1);
+  for (const Thing& t : r.w.things()) CHECK(glm::distance(t.pos, vec2(3, 2.4f)) < .4f);
+}
+TEST(warp, portals_carry_people_and_shots) {
+  Rig r(walled(), phased(), 0, {-6, 0}, Brain::Dummy, {9, 0});
+  open(r, {-3, 0});
+  CHECK(standing(r.w, "portal") == 1);
+  CHECK(r.w.mate(r.w.things()[0]) == nullptr);
+  const_cast<Fighter&>(r.me()).pos = {2, 7};              // the other one behind the wall
+  r.step(500);
+  open(r, {4, 3});
+  CHECK(standing(r.w, "portal") == 2);
+  CHECK(r.w.mate(r.w.things()[0]) == &r.w.things()[1]);
+  const vec2 step = r.w.things()[1].pos - r.w.things()[0].pos;
+  const_cast<Fighter&>(r.me()).pos = {-3, -1.5f};
+  r.in.move = {0, 1};
+  int moved = 0;
+  vec2 from{0}, to{0};
+  for (int i = 0; i < 40; ++i) { r.step(); for (const Event& e : r.w.events()) if (e.kind == EventKind::Moved) ++moved, from = e.pos, to = r.me().pos; }
+  CHECK(moved == 1);                                     // comes out once and isn't sent back
+  NEAR(to.x - from.x, step.x, .05); NEAR(to.y - from.y, step.y, .05);
+  CHECK(r.me().pos.x > 3 && r.me().pos.y > 3);
+}
+TEST(warp, the_orb_hits_twice_as_hard_after_a_portal) {
+  float lost[2]{};
+  for (const bool through : {false, true}) {
+    std::vector<CharacterDef> c = phased("hero");
+    c[1].resist[0] = c[1].resist[1] = 0;
+    Rig r(flat(), c, 1, {-8, 0}, Brain::Dummy, {8, 0});
+    if (through) {
+      open(r, {-5, 0});
+      r.step(500);
+      const_cast<Fighter&>(r.me()).pos = {0, 0};
+      open(r, {4, 0});
+      const_cast<Fighter&>(r.me()).pos = {-8, 0};
+    } else const_cast<Fighter&>(r.me()).pos = {0, 0};
+    r.in.aim = {8, 0};
+    const float before = r.foe().health;
+    int passed = 0;
+    r.tap(Ult);
+    for (int i = 0; i < 400 && r.foe().health == before; ++i) r.step(), passed += count(r.w, EventKind::Passed);
+    lost[through] = before - r.foe().health;
+    CHECK(passed == int(through));
+  }
+  CHECK(lost[0] > 20);
+  NEAR(lost[1], lost[0] * 2, .5);
+}
+TEST(warp, the_pistol_changes_places_once) {
+  Rig r(flat(), phased("hero"), 1, {-6, 1}, Brain::Dummy, {5, -2});
+  r.in.aim = r.foe().pos;
+  r.tap(Skill3), r.step(30);
+  CHECK(r.me().swapped && r.me().shots == 1);
+  const vec2 me = r.me().pos, foe = r.foe().pos;
+  r.tap(Attack);
+  for (int i = 0; i < 60 && !count(r.w, EventKind::Moved); ++i) r.step();
+  NEAR(glm::distance(r.me().pos, foe), 0, .1); NEAR(glm::distance(r.foe().pos, me), 0, .1);
+  r.step(60);
+  CHECK(!r.me().swapped);
+  CHECK(r.w.wait(r.me(), Skill3) > 5);
+}
+TEST(warp, one_click_fires_only_the_pistol) {
+  Rig r(flat(), phased(), 0, {-6, 1}, Brain::Dummy, {5, -2});
+  r.in.aim = {-6, 9};
+  r.tap(Skill3), r.step(30);
+  r.in.hold[Attack] = true, r.step(4), r.in.hold[Attack] = false;
+  int canisters = 0, bolts = 0;
+  for (int i = 0; i < 90; ++i) { r.step(); for (const Event& e : r.w.events()) if (e.kind == EventKind::EffectFired) canisters += e.fx == "canister", bolts += e.fx == "switch_bolt"; }
+  CHECK(!r.me().swapped && canisters == 0 && bolts <= 1);
+  r.tap(Attack), r.step(20);
+  CHECK(r.me().shells < r.w.ammo(r.me(), 0));            // the next click is the launcher's again
+}
+TEST(warp, the_pistol_works_on_friends_without_harm) {
+  std::vector<CharacterDef> c = phased("hero");
+  World w(flat(), c, 5);
+  w.addFighter(0, 0, Brain::Human, {-5, 0});
+  w.addFighter(1, 1, Brain::Dummy, {9, 9});
+  w.addFighter(1, 0, Brain::Dummy, {3, 0});
+  std::vector<Input> in(3);
+  in[0].aim = {3, 0};
+  while (w.phase() == Phase::Countdown) w.step(in.data(), 3);
+  const float health = w.fighters()[2].health;
+  for (int slot : {int(Skill3), int(Attack)}) { in[0].hold[slot] = true, w.step(in.data(), 3), in[0].hold[slot] = false; for (int i = 0; i < 45 && !count(w, EventKind::Moved); ++i) w.step(in.data(), 3); }
+  NEAR(w.fighters()[0].pos.x, 3, .1); NEAR(w.fighters()[2].pos.x, -5, .1);
+  CHECK(w.fighters()[2].health == health);
+}
+TEST(warp, the_ultimate_goes_on_while_the_pistol_is_out) {
+  Rig r(flat(), phased(), 0, {-6, 0}, Brain::Dummy, {8, 8});
+  r.in.aim = {0, -8};
+  r.tap(Skill3), r.step(30);
+  CHECK(r.me().swapped);
+  int orbs = 0;
+  r.in.hold[Ult] = true;
+  for (int i = 0; i < 90; ++i) { r.step(); r.in.hold[Ult] = false; for (const Projectile& p : r.w.projectiles()) orbs = std::max(orbs, int(p.effect.warped > 0)); }
+  CHECK(orbs == 1 && r.me().swapped);
+}
+TEST(warp, portals_are_part_of_a_saved_world) {
+  Rig a(walled(), phased(), 0, {-6, 0}, Brain::Bot, {6, 3}), b(walled(), phased(), 0, {-6, 0}, Brain::Bot, {6, 3});
+  open(a, {-3, 0}), a.step(300), open(a, {-6, 5});
+  a.in.aim = {-3, 0}, a.in.move = {1, 0}, a.tap(Ult);
+  for (int part = 0; part < 12; ++part) {
+    a.step(23);
+    CHECK(b.w.load(a.w.save()));
+    b.in = a.in;
+    CHECK(a.w.checksum() == b.w.checksum());
+    a.step(40), b.step(40);
+    CHECK(a.w.checksum() == b.w.checksum());
+  }
+}
+TEST(warp, bad_files_of_phase) {
+  const std::string good = slurp(VOR_ASSETS "/characters/phase.json");
+  const auto swap = [&](const std::string& from, const std::string& to, const char* mention) {
+    std::string s = good;
+    const size_t at = s.find(from);
+    CHECK(at != std::string::npos);
+    if (at != std::string::npos) rejects(true, s.replace(at, from.size(), to), mention);
+  };
+  swap("\"limit\": 2", "\"limit\": 3", "portal");
+  swap("\"gather\": 3.2", "\"gather\": -1", "gather");
+  swap("\"trade\": true", "\"trade\": true, \"pierce\": true", "trade");
+  swap("\"kind\": \"dash\", \"at\": 0,", "\"kind\": \"dash\", \"at\": 0, \"warped\": 1,", "warped");
+  swap("\"shots\": 1", "\"shots\": 0", "swap");
+}
+
 // ---- whole fights
 std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -4239,6 +4429,7 @@ TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "dra
 TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "doorman", "last_word", "sounding_stake", "red_draw", "quickwire", "deadhand", "core_rounds", "slide", "way_out"}); }
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow"}); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
+TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);

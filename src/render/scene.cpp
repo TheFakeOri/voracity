@@ -68,6 +68,7 @@ void Renderer::Impl::buildShadow(const FrameScene& s) {
   fd.vp[1] = ortho * look;
   fd.shadowMat = glm::translate(glm::mat4(1), glm::vec3(.5f, .5f, 0)) * glm::scale(glm::mat4(1), glm::vec3(.5f, .5f, 1)) * fd.vp[1];
   fd.sunDir.w = texel;
+  if (doorNow) fd.vp[1] = lastShade.vp, fd.shadowMat = lastShade.mat, fd.sunDir.w = lastShade.texel, fd.sunColor.w = lastShade.on;       // the map still holds what the last picture drew
 }
 
 // Everything about a part that doesn't depend on the camera. `it.skinned` is set by the caller. True if some of it is cut out.
@@ -138,7 +139,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform)
   if (in.reach > 0 && glm::length(glm::vec3(transform[3]) - views.eye) > in.reach) return;
   const bool ghost = in.tint.a < .999f || in.throughWalls, animated = poseInstance(m, in, pose);
   const std::vector<glm::mat4>& globals = animated ? pose.globals : m.restGlobals;
-  const bool shadows = in.castShadow && !ghost && !in.inHand && fd.sunColor.w > 0 && !(in.still && stillFresh);
+  const bool shadows = in.castShadow && !ghost && !in.inHand && !doorNow && fd.sunColor.w > 0 && !(in.still && stillFresh);
 
   int lastSkin = -1;
   uint32_t paletteRow = 0;
@@ -340,6 +341,17 @@ void Renderer::Impl::buildEffects(const FrameScene& s) {
     }
   }
 
+  // The farthest first, because the near ones cover them.
+  std::vector<const Energy*> lit;
+  for (const Energy& e : s.energies) if (e.amount > .01f && e.half.x > 0 && e.color.a > 0) lit.push_back(&e);
+  std::stable_sort(lit.begin(), lit.end(), [&](const Energy* a, const Energy* b) { return glm::distance(a->pos, s.camera.eye) > glm::distance(b->pos, s.camera.eye); });
+  for (const Energy* e : lit) {
+    const bool view = !doorNow && !insetNow && e->view >= 0 && e->view < kViews && doors[e->view].there;
+    energies.push_back({glm::vec4(e->pos, float(e->kind)), {e->half, e->angle, e->amount}, e->color, glm::vec4(e->core, e->seed), glm::vec4(e->beyond, std::max(e->wide, .1f)),
+                        {e->special, view ? 1.f : 0.f, 0, 0}, view ? doors[e->view].through : glm::mat4(1)});
+    energyViews.push_back(view ? e->view : -1);
+  }
+
   size_t rect = 0, text = 0;
   const auto until = [&](size_t rects, size_t texts) {
     for (; rect < std::min(rects, s.rects.size()); ++rect) addRect(s.rects[rect]);
@@ -359,7 +371,7 @@ void Renderer::Impl::addRect(const UiRect& r) {
 }
 
 void Renderer::Impl::buildScene(const FrameScene& s) {
-  recs.clear(); joints.clear(); particles.clear(); decals.clear(); trailVerts.clear(); ui.clear();
+  recs.clear(); joints.clear(); particles.clear(); decals.clear(); trailVerts.clear(); energies.clear(); energyViews.clear(); ui.clear();
   solidItems.clear(); blendItems.clear(); shadowItems.clear(); stillItems.clear(); moving.clear(); lightList.clear();
 
   const Camera& cam = s.camera;
@@ -386,7 +398,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   const auto mix = [&](const void* data, size_t n) { for (const auto* b = static_cast<const unsigned char*>(data); n >= 4; b += 4, n -= 4) { uint32_t w; std::memcpy(&w, b, 4); key = (key ^ w) * 1099511628211ull; } };
   for (const Instance& in : s.instances) if (in.still) { mix(&in.model, 4); mix(&in.transform[0], 16); mix(&in.transform[3], 16); }
   if (s.scenery) { const uint32_t shown[] = {sceneryNumber, s.sceneryThins}; mix(shown, 8); }
-  stillFresh = stillKey == key && stillView == fd.vp[1] && !glassMoves;
+  stillFresh = doorNow || (stillKey == key && stillView == fd.vp[1] && !glassMoves);
   if (!stillFresh) glassItems.clear(), glassMoves = false;
   stillKey = key; stillView = fd.vp[1];
 

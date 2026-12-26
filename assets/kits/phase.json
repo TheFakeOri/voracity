@@ -1,0 +1,148 @@
+{
+  "folder": "models/phase/",
+  "strafe": true,
+  "upper": "spine_01",
+  "hand": "weapon",
+  "stances": {
+    "rifle": {
+      "idle": "Rifle_Idle",
+      "run": [
+        "Rifle_Run_F",
+        "Rifle_Run_L",
+        "Rifle_Run_B",
+        "Rifle_Run_R"
+      ],
+      "strides": [
+        2.63,
+        1.19,
+        1.33,
+        1.19
+      ]
+    },
+    "smg": {
+      "idle": "Smg_Idle",
+      "run": [
+        "Smg_Run_F",
+        "Smg_Run_L",
+        "Smg_Run_B",
+        "Smg_Run_R"
+      ],
+      "strides": [
+        2.63,
+        1.19,
+        1.33,
+        1.19
+      ]
+    }
+  },
+  "hit": "Hit",
+  "death": "Death",
+  "stunned": "Stunned",
+  "enter": {
+    "clip": "Enter",
+    "strike": 0.3,
+    "drop": 5
+  },
+  "win": {
+    "clip": "Victory"
+  },
+  "jump": {
+    "clip": "Jump"
+  },
+  "weapons": [
+    {
+      "model": "fallout",
+      "stance": "rifle",
+      "muzzle": [
+        0,
+        0.088,
+        0.585
+      ],
+      "fire": {
+        "clip": "Rifle_Fire",
+        "upper": true
+      },
+      "ownFire": "Fire",
+      "reload": {
+        "clip": "Rifle_Reload",
+        "upper": true
+      },
+      "ownReload": "Reload"
+    },
+    {
+      "model": "switch",
+      "stance": "smg",
+      "muzzle": [
+        0,
+        0.075,
+        0.25
+      ],
+      "fire": {
+        "clip": "Smg_Fire",
+        "upper": true
+      }
+    }
+  ],
+  "abilities": {
+    "displacement": {
+      "clip": "Flare",
+      "strike": 0.46,
+      "upper": true,
+      "glowAt": 0.46,
+      "glow": [
+        0.62,
+        0.2,
+        1
+      ],
+      "held": [
+        {
+          "model": "displacer",
+          "node": "item",
+          "until": 0.46
+        }
+      ]
+    },
+    "portal": {
+      "clip": "Needle",
+      "strike": 0.42,
+      "upper": true,
+      "glowAt": 0.42,
+      "glow": [
+        0.62,
+        0.2,
+        1
+      ]
+    },
+    "switcharoo": {
+      "clip": "Weapon_Swap",
+      "strike": 0.2,
+      "upper": true
+    },
+    "switch_away": {
+      "clip": "Weapon_Swap",
+      "strike": 0.2,
+      "upper": true
+    },
+    "blink_step": {
+      "clip": "Slide",
+      "fit": true
+    },
+    "singularity": {
+      "clip": "Core_Rounds",
+      "strike": 0.5,
+      "upper": true,
+      "glowAt": 0.5,
+      "glow": [
+        0.34,
+        1,
+        0.1
+      ]
+    }
+  },
+  "things": {
+    "cloud": {
+      "radiant": true
+    },
+    "portal": {}
+  }
+}

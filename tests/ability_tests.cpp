@@ -87,7 +87,7 @@ void numbers_are_those_of_the_fight() {
   struct Case { const char* who; int slot; float away, watch, burns; };
   for (const Case& c : {Case{"orrek", Attack, 1.4f, 1, 0}, {"orrek", Skill, 3, 1.5f, 0}, {"orrek", Dash, 2, 1, 0}, {"holgrun", Attack, 1.4f, 1, 0}, {"holgrun", Skill, 1.6f, 1.5f, 0}, {"holgrun", Dash, 2, 1, 0},
                         {"strafe", Attack, 1.2f, .39f, 0}, {"strafe", Skill, 3, 2.5f, 0}, {"strafe", Skill3, 3, 6, 4}, {"grudge", Attack, 1, .45f, 0}, {"grudge", Skill, 2, 10, 0}, {"grudge", Skill2, 1.3f, 1, 0}, {"grudge", Dash, 2, 1, 0},
-                        {"tack", Attack, 1.4f, 1, 0}, {"hask", Attack, 3, .35f, 0}, {"hask", Skill, 1.5f, 1, 0}, {"hush", Attack, 1.4f, 1, 0}, {"hush", Skill3, 2, 1.5f, 0}, {"maud", Skill2, 1, 1, 0}})
+                        {"tack", Attack, 1.4f, 1, 0}, {"hask", Attack, 3, .35f, 0}, {"hask", Skill, 1.5f, 1, 0}, {"hush", Attack, 1.4f, 1, 0}, {"hush", Skill3, 2, 1.5f, 0}, {"phase", Skill, 4, 1.5f, 0}, {"phase", Ult, 5, 3, 0}, {"maud", Skill2, 1, 1, 0}})
     for (const bool items : {false, true}) {
       Trial t(c.who, c.away);
       if (items) t.give("whetstone"), t.give("chipped_focus");
@@ -163,6 +163,25 @@ void the_cuts_are_counted() {
   CHECK(counted);
   const float done = t.use(Skill3, 1, typed, DamageType::Magical);
   CHECK(std::abs(done - 3 * info.lines[0].amount) < .02f);
+}
+// Phase's cloud hurts as long and as much as it says, and belongs to the weapon. The pistol is told with the key that draws it.
+void the_clouds_are_told() {
+  for (const bool items : {false, true}) {
+    Trial t("phase", 9);                          // where the canister ends
+    if (items) t.give("whetstone"), t.give("chipped_focus");
+    const AbilityInfo info = t.info(Attack);
+    CHECK(info.lines.size() == 2 && info.lines[1].perSecond && info.lines[1].type == DamageType::Physical);
+    if (info.lines.size() != 2) return;
+    bool typed = true;
+    const float life = t.defs[size_t(t.me().def)].things[size_t(t.defs[size_t(t.me().def)].abilities[Attack].effects[0].index)].life, done = t.use(Attack, 8, typed, DamageType::Physical);
+    const float told = info.lines[0].amount + info.lines[1].amount * life;
+    if (std::abs(told - done) > told * .08f || !typed) ++failures, std::printf("  phase, cloud%s: tells %g, does %g%s\n", items ? " with items" : "", double(told), double(done), typed ? "" : ", of another type");
+  }
+  Trial t("phase", 4);
+  const AbilityInfo swap = t.info(Skill3), gate = t.info(Skill2), orb = t.info(Ult);
+  CHECK(swap.lines.size() == 1 && swap.lines[0].type == DamageType::Physical);
+  CHECK(std::any_of(swap.notes.begin(), swap.notes.end(), [](const std::string& n) { return n.find("change places") != std::string::npos; }));
+  CHECK(gate.lines.empty() && gate.notes.size() >= 3 && std::any_of(orb.notes.begin(), orb.notes.end(), [](const std::string& n) { return n.starts_with("100% more damage"); }));
 }
 void what_an_item_counts() {
   Trial t("orrek", 1.4f);
@@ -264,7 +283,7 @@ void everything_is_told() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"songs", the_songs_are_told}, {"counting", what_an_item_counts}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"everything", everything_is_told}};
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"songs", the_songs_are_told}, {"counting", what_an_item_counts}, {"clouds", the_clouds_are_told}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"everything", everything_is_told}};
   int ran = 0;
   for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
   std::printf("%d failures\n", failures);

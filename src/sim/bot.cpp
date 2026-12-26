@@ -15,7 +15,7 @@ struct Use {
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
 // Moves that are more than a blow, and when they are good.
-enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own, Flight };   // Own: has a moment of its own, see Ops::scheme
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own, Flight, Gate, Switch };   // Own: has a moment of its own, see Ops::scheme; Gate: a portal; Switch: takes out another weapon
 // How far a bot thinks an effect gets. A shot that only gets weaker is good until it has lost half of what it can lose.
 float goodFor(const Effect& e) { return e.drop.exists() ? std::min(e.range, (e.drop.from + e.drop.to) * .5f) : e.range; }
 // What counts of an ability: of a song that is what its keys do, not how it begins.
@@ -41,10 +41,12 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     if (e.kind == EffectKind::Summon) return {Purpose::Call, e.range, 0, -1};
     if (e.kind == EffectKind::Become) return {Purpose::Change, 0, 0, -1};
     if (e.kind == EffectKind::Rift) return {Purpose::Flight, 0, 0, -1};
+    if (e.kind == EffectKind::SwapWeapon && &a != &d.abilities[Slot::Ult]) return {Purpose::Switch, 0, 0, -1};
     if (e.kind == EffectKind::Trigger) return {Purpose::Flash, 0, 0, thing};
     if (thing >= 0) {
       const ThingDef& k = d.things[size_t(thing)];
       if (!k.roll.empty()) return {Purpose::Own, e.range, 0, thing};
+      if (k.portal) return {Purpose::Gate, e.range, 0, thing};
       if (k.orders.exists()) return {Purpose::Piece, e.range, 0, thing};
       if (k.smoke > 0) return {Purpose::Hide, e.range, 0, thing};
       if (!k.walls.empty()) return {Purpose::Wall, e.range, 0, thing};
@@ -79,7 +81,7 @@ Use useOf(const AbilityDef& a, bool enraged = false, const Extent& by = {}) {
     if (e.kind == EffectKind::Dash && !e.hitOnPass) continue;
     if (u.harms && reach <= u.reach) continue;
     const bool flies = e.kind == EffectKind::Projectile || e.kind == EffectKind::Lob;
-    u = {reach, e.at + e.fuse, flies ? e.speed : 0.f, e.kind != EffectKind::AreaBurst || e.range <= 0, true};
+    u = {reach, e.at + e.fuse, flies ? e.speed : 0.f, (e.kind != EffectKind::AreaBurst || e.range <= 0) && !e.through, true};
   }
   return u;
 }
@@ -315,6 +317,17 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
           else if ((!m.visible || dist > 8 || self.pick[Slot::Attack] == 0) && chest > 6 && chest < 99) worth = .8f;
           break;
         }
+        case Purpose::Gate: {                    // one in front of it and one close to the opponent, for the shot that gains from the way through
+          const bool gains = std::any_of(me.abilities[Slot::Ult].effects.begin(), me.abilities[Slot::Ult].effects.end(), [](const Effect& e) { return e.warped > 0; });
+          if (!gains || !m.visible || !sight || dist < 5 || dist > p.range + 2 || self.cooldown[Slot::Ult] > (self.stock[s] >= 2 ? .1f : 1.5f)) break;
+          const Thing* first = nullptr;
+          int standing = 0;
+          for (const Thing& t : w.things_) if (!t.gone && t.owner == self.id && t.def == self.def && t.kind == p.thing && t.age < 4) first = &t, ++standing;
+          if (standing >= 2 || (standing == 0 && self.stock[s] < 2)) break;
+          worth = 1.3f, aim = self.pos + dir * (first ? dist - 2.4f : 1.9f);
+          break;
+        }
+        case Purpose::Switch: if (m.visible && sight && !self.swapped && dist > 4 && dist < 11) worth = health < .45f || dist > 8 ? .75f : .5f; break;
         case Purpose::Listen: if (!m.visible) worth = .9f; break;
       }
       if (worth <= 0) continue;
@@ -689,7 +702,7 @@ Input World::Ops::think(const Fighter& self) {
     in.hold[Slot::Dash] = true;
     in.move = dir;
     m.dashIn = false;
-  } else if (m.skill && m.visible && last.exists() && !last.needsRage && specialOf(me, last).purpose == Purpose::Blow && !self.swapped && self.cooldown[Slot::Ult] <= 0 && self.castSlot < 0 && dist > 3.5f) {
+  } else if (m.skill && m.visible && last.exists() && !last.needsRage && specialOf(me, last).purpose == Purpose::Blow && (!self.swapped || me.swap.slot != Slot::Ult) && self.cooldown[Slot::Ult] <= 0 && self.castSlot < 0 && dist > 3.5f) {
     in.hold[Slot::Ult] = true;
   } else if (last.needsRage && self.enraged && self.cooldown[Slot::Ult] <= 0 && self.castSlot < 0 && inReach(finisher) &&
              (foe->health < w.most(*foe) * .32f || (m.skill && self.rage < .3f))) {   // saved for the kill, or used before the rage is gone

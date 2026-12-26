@@ -1,0 +1,78 @@
+{
+  "id": "phase",
+  "name": "Phase",
+  "model": "models/phase/phase.glb",
+  "health": 115,
+  "speed": 5.1,
+  "radius": 0.45,
+  "color": [0.62, 0.45, 1.0],
+  "swapped": { "name": "Switcharoo", "speed": 1 },
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "attack", "cast": "throw_grenade", "dash": "leap", "hit": "hit", "death": "death",
+    "portal": "throw_flash", "draw": "ult", "stow": "ult_end", "ult": "throw_molotov",
+    "muzzle.forward": "0.95", "muzzle.height": "1.2"
+  },
+  "abilities": {
+    "attack": {
+      "id": "fallout", "name": "Fallout", "clip": "attack", "fx": "canister_ready", "icon": "ui/phase/fallout.png",
+      "cooldown": 0.62, "castTime": 0.14, "recover": 0.26, "moveScale": 0.7, "track": true, "shells": 6, "reload": 1.5,
+      "effects": [
+        {
+          "kind": "projectile", "at": 0.06, "damage": 7, "knockback": 1, "speed": 19, "range": 9, "radius": 0.24, "pierce": true, "through": true,
+          "what": "cloud", "fx": "canister"
+        }
+      ]
+    },
+    "skill": {
+      "id": "displacement", "name": "Displacement", "clip": "cast", "icon": "ui/phase/displacement.png",
+      "cooldown": 9, "castTime": 0.34, "recover": 0.2, "moveScale": 0.6, "onRelease": true,
+      "effects": [
+        {
+          "kind": "projectile", "at": 0.26, "damage": 14, "speed": 17, "range": 11, "radius": 0.25, "toAim": true, "gather": 3.2, "slow": 0.3, "slowTime": 0.8,
+          "fx": "displacer"
+        }
+      ]
+    },
+    "skill2": {
+      "id": "portal", "name": "Portal", "clip": "portal", "icon": "ui/phase/portal.png",
+      "cooldown": 7, "castTime": 0.3, "recover": 0.12, "moveScale": 0.7, "onRelease": true, "charges": 2,
+      "effects": [ { "kind": "place", "at": 0.22, "range": 9, "what": "portal", "fx": "portal_open" } ]
+    },
+    "skill3": {
+      "id": "switcharoo", "name": "Switcharoo", "clip": "draw", "icon": "ui/phase/switcharoo.png",
+      "cooldown": 10, "castTime": 0.26, "recover": 0.08, "moveScale": 0.9,
+      "effects": [ { "kind": "swap_weapon", "at": 0.2, "shots": 1, "fx": "switch_draw" } ]
+    },
+    "dash": {
+      "id": "blink_step", "name": "Slipstep", "clip": "dash", "icon": "ui/phase/slipstep.png",
+      "cooldown": 3.2, "castTime": 0.26, "recover": 0.06, "moveScale": 1,
+      "effects": [ { "kind": "dash", "at": 0, "range": 4.2, "duration": 0.22, "radius": 0.45, "invulnerable": true, "fx": "slipstep" } ]
+    },
+    "ult": {
+      "id": "singularity", "name": "Critical mass", "clip": "ult", "icon": "ui/phase/critical_mass.png",
+      "cooldown": 42, "warmup": 20, "castTime": 0.7, "recover": 0.35, "moveScale": 0.3,
+      "effects": [
+        {
+          "kind": "projectile", "at": 0.6, "damage": 38, "knockback": 9, "speed": 5, "range": 24, "radius": 0.44, "splash": 2.6, "heavy": true, "warped": 1,
+          "fx": "critical_mass"
+        }
+      ]
+    },
+    "alt_attack": {
+      "id": "switch_pistol", "name": "Switch pistol", "clip": "attack", "fx": "switch_ready", "icon": "ui/phase/switch_pistol.png",
+      "cooldown": 0.5, "castTime": 0.16, "recover": 0.24, "moveScale": 0.7, "track": true,
+      "effects": [
+        { "kind": "projectile", "at": 0.06, "damage": 16, "speed": 38, "range": 15, "radius": 0.18, "trade": true, "fx": "switch_bolt" }
+      ]
+    },
+    "swap_back": {
+      "id": "switch_away", "name": "Fallout", "clip": "stow", "fx": "switch_stow",
+      "cooldown": 0.1, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9,
+      "effects": [ { "kind": "swap_weapon", "at": 0.18, "shots": 0, "fx": "switch_stow" } ]
+    }
+  },
+  "things": {
+    "cloud": { "name": "Radiation cloud", "radius": 0.3, "arm": 0.15, "life": 5, "limit": 5, "area": 1.6, "damage": 7 },
+    "portal": { "name": "Portal", "radius": 0.5, "arm": 0.35, "life": 30, "limit": 2, "half": [0.95, 0.35], "portal": true }
+  }
+}

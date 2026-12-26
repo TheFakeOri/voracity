@@ -12,6 +12,7 @@ public:
   void climb(float height, float wide) { climb_ = height, open_ = wide; }
   void setZoom(float zoom) { distance_ = 19.5f / zoom; }         // above 1 looks closer; for inspecting characters
   void snap(glm::vec2 player);
+  void carry(glm::vec2 by, glm::vec2 player);                    // it went through a doorway: the view goes along without a cut
   void update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointerNdc);  // pointer -1..1, y up
   void use(const Camera& c) { eyes_ = c, used_ = true; }         // looks out of somebody's eyes instead, until release()
   void release() { used_ = false; }

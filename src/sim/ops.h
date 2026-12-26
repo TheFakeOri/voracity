@@ -148,6 +148,15 @@ struct World::Ops {
   void drop(glm::vec2 pos, float worth);            // an orb
   void orbs();
   void slither(const Fighter& self, const Fighter& foe, Input&);     // a bot with such a body
+  // Portals and the like (warp.cpp)
+  void bring(Fighter&, glm::vec2 to, int by, int slot, const std::string& fx, bool on);   // on: it goes on with what it was doing
+  void portals();
+  float portalAhead(const Projectile&, float distance) const;
+  void passPortal(Projectile&);
+  bool loose(const Thing&) const;
+  void collect(const Projectile&);
+  void change(Fighter&, Fighter&, int slot, const std::string& fx);
+  void change(Fighter&, Thing&, int slot, const std::string& fx);
   // Pieces and squares
   void command(Fighter&, const Input&);             // orders for the pieces
   void ride(Thing&);
