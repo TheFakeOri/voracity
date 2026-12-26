@@ -746,7 +746,7 @@ void Game::handle(const Event& e) {
       const bool bleeding = style.stuff == FxStyle::Blood;
       t.flash = std::max(t.flash, bleeding ? .3f : light ? .55f : 1.f); t.health.hold = .45f;
       if (!bleeding) t.jolt = e.dir * (light ? .04f : .1f + .16f * heavy);
-      if (!bleeding) t.sway += e.dir * (light ? .7f : 2.4f + 4.6f * heavy);
+      if (!bleeding) t.sway += e.dir * (light ? .7f : (2.4f + 4.6f * heavy) * (fighters[size_t(e.other)].castSlot >= 0 ? 1.f : .3f));      // whoever is free reels in a clip of its own, which leans far enough
       if (style.gun == 3) {                  // one pellet is nothing, a chest full of them is
         const float before = t.pelted;
         t.pelted += e.amount;
