@@ -17,6 +17,7 @@ Camera ViewCamera::steady() const {
   c.passing = true;
   const Camera all = whole();
   const float near = distance(), far = glm::distance(all.eye, all.target), now = near * std::pow(far / near, wide_);     // so that it grows evenly
+  c.farZ = std::max(c.farZ, now * 2.2f);
   c.target = glm::mix(c.target, all.target, far > near ? (now - near) / (far - near) : wide_);
   c.eye = c.target + glm::vec3(0, std::sin(kPitch), std::cos(kPitch)) * now;
   return c;

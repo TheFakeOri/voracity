@@ -4,7 +4,7 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 12;                       // raise it when messages change, or rules that no fight between two bots shows
+constexpr int kProtocol = 13;                       // raise it when messages change, or rules that no fight between two bots shows
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr double kSilenceOfMany = 5;               // in a match of three or more, who all have to wait for the one who is silent
 constexpr double kCount = 3, kPings = 1;           // seconds before a match once everybody is ready; between two reports of the pings
@@ -552,7 +552,7 @@ void Session::start(uint32_t seed, const std::vector<Entry>& list) {
     l->theirLead = 0, l->lead = 0;
   }
   w.seat();
-  w.playTo(rules_.rounds, World::kRoundLimit);
+  w.playTo(rules_.rounds, w.arena().limit);
   w.opening(World::kOpening);
   match_ = std::make_unique<Rollback>(std::move(w), mine);
   entries_ = list;

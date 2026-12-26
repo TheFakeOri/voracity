@@ -63,6 +63,22 @@ glm::vec2 clampToBorder(const ArenaDef& arena, glm::vec2 p, float r) {
 }
 }  // namespace
 
+void WallMap::build(const ArenaDef& a) {
+  *this = {};
+  if (a.walls.empty() || a.walls.size() > kMost) return;
+  corner = -a.half, across = std::max(1, int(std::ceil(2 * a.half.x / kCell))), down = std::max(1, int(std::ceil(2 * a.half.y / kCell)));
+  std::vector<std::vector<uint16_t>> squares(size_t(across) * size_t(down));
+  for (size_t i = 0; i < a.walls.size(); ++i) {
+    const Wall& w = a.walls[i];
+    const glm::vec2 x = glm::abs(axisX(w.angle)), z = glm::abs(dirOf(w.angle)), size = (w.circle ? glm::vec2(w.half.x) : x * w.half.x + z * w.half.y) + .02f;
+    const glm::vec2 lo = (w.center - size - corner) / kCell, hi = (w.center + size - corner) / kCell;
+    for (int py = std::clamp(int(std::floor(lo.y)), 0, down - 1); py <= std::clamp(int(std::floor(hi.y)), 0, down - 1); ++py)
+      for (int px = std::clamp(int(std::floor(lo.x)), 0, across - 1); px <= std::clamp(int(std::floor(hi.x)), 0, across - 1); ++px) squares[size_t(py * across + px)].push_back(uint16_t(i));
+  }
+  for (const std::vector<uint16_t>& s : squares) from.push_back(uint32_t(list.size())), list.insert(list.end(), s.begin(), s.end());
+  from.push_back(uint32_t(list.size()));
+}
+
 bool cutsSight(const Wall& w, glm::vec2 a, glm::vec2 b) {
   if (!w.tall()) return false;
   const glm::vec2 h = w.half * w.core, d = b - a;
@@ -104,9 +120,7 @@ float penetration(const Wall& w, glm::vec2 p, float r, glm::vec2& normal) {
 bool overlaps(const Ground& ground, glm::vec2 p, float r, bool includeLow) {
   if (p != clampToBorder(ground.arena, p, r)) return true;
   glm::vec2 n;
-  for (size_t i = 0; i < ground.size(); ++i)
-    if ((includeLow || !ground[i].low) && penetration(ground[i], p, r, n) > 0) return true;
-  return false;
+  return nearby(ground, p, p, r, [&](const Wall& w, size_t) { return (includeLow || !w.low) && penetration(w, p, r, n) > 0; });
 }
 
 Sweep sweepBorder(const ArenaDef& arena, glm::vec2 a, glm::vec2 b, float r) {
@@ -127,8 +141,10 @@ Sweep sweepCircle(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, bool 
   Sweep out = sweepBorder(arena, a, b, r);
   float t = 0;
   glm::vec2 n;
-  for (size_t i = 0; i < ground.size(); ++i)
-    if ((includeLow || !ground[i].low) && sweepWall(ground[i], a, b, r, t, n) && (!out.hit || t < out.t)) out = {true, t, n, int(i) - int(arena.walls.size())};
+  nearby(ground, a, b, r, [&](const Wall& w, size_t i) {
+    if ((includeLow || !w.low) && sweepWall(w, a, b, r, t, n) && (!out.hit || t < out.t)) out = {true, t, n, int(i) - int(arena.walls.size())};
+    return false;
+  });
   out.built = std::max(out.built, -1);
   return out;
 }
@@ -145,8 +161,7 @@ Sweep sweepOver(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, float f
     }
     if (!out.hit || t < out.t) out = {true, t, n, which};
   };
-  for (size_t i = 0; i < ground.size(); ++i) {
-    Wall w = ground[i];
+  nearby(ground, a, b, r, [&](Wall w, size_t i) {
     const int which = int(i) - int(ground.arena.walls.size());
     if (w.core < 1) {                                                  // a plinth, and what stands on it
       Wall foot = w;
@@ -155,7 +170,8 @@ Sweep sweepOver(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, float f
       w.half *= w.core;
     }
     meet(w, which);
-  }
+    return false;
+  });
   out.built = std::max(out.built, -1);
   return out;
 }
@@ -184,14 +200,15 @@ void slide(const Ground& ground, glm::vec2& p, glm::vec2 delta, float r, glm::ve
           stop(n);
         }
       p = inside;
-      for (size_t w = 0; w < ground.size(); ++w) {
+      nearby(ground, p, p, 2 * r + .5f, [&](const Wall& w, size_t) {       // a bit farther, as it moves on the way
         glm::vec2 n;
-        const float depth = penetration(ground[w], p, r, n);
-        if (depth <= 0) continue;
+        const float depth = penetration(w, p, r, n);
+        if (depth <= 0) return false;
         p += n * (depth + 1e-5f);
         stop(n);
         if (depth > kSkin) clear = false;
-      }
+        return false;
+      });
       p = clampToBorder(arena, p, r);
     }
     if (!clear && overlaps(ground, p, r - 2 * kSkin, true)) {  // wedged in a tight corner: stay put

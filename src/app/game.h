@@ -148,6 +148,7 @@ private:
   ShotLook shotOf(const Projectile&) const;             // if a model flies instead of a tracer
   glm::mat4 shotPlace(const Projectile&, const ShotLook&) const;
   const Effect* effectOf(const Event&, int* from = nullptr) const;      // by its fx id; null if nobody has it. from: the character it belongs to, which isn't the fighter's for a shot that was sent back
+  glm::vec3 tipOf(size_t index) const;
   void threads(size_t index, float dt);                 // burning edges, beams and lines
   bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
   void crumble(const Event&, int kind);
@@ -221,6 +222,7 @@ private:
   uint32_t seed_;
   int matches_ = 0;
   uint64_t steps_ = 0;
+  std::pair<int, uint64_t> flared_{-1, 0};                  // the thing whose rays flared up last, and when
   float fog_ = 1;                             // fog of war lifts between rounds
   float hearing_ = 0, echo_ = 1e3f;           // how far seeing by ear has faded in, time since the last echo
   float alpha_ = 1, time_ = 0, hurt_ = 0;

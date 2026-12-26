@@ -8,8 +8,10 @@ from shapely.ops import split, unary_union
 from shapely import STRtree, contains_xy, prepare
 from mesh import Mesh, stone_tint, unit
 
-HALF = (30.0, 21.0)
-EDGE = (30.9, 21.9)            # where the platform ends and the lake begins
+HALF = (66.0, 46.0)
+EDGE = (66.9, 46.9)            # where the land ends and the lake begins
+ABBEY = (31.75, 22.7)          # the old abbey in the middle, up to its moat
+MOAT = (34.55, 25.5)           # and the other side of the moat
 LAKE = -.35
 
 
@@ -126,14 +128,14 @@ def cracked(p, g):
 
 class Chunks:
     """Ground split into tiles, so that only the ones in view are drawn."""
-    def __init__(self, nx=5, nz=4): self.n = (nx, nz); self.m = [[Mesh() for _ in range(nx)] for _ in range(nz)]
+    def __init__(self, nx=11, nz=9): self.n = (nx, nz); self.m = [[Mesh() for _ in range(nx)] for _ in range(nz)]
     def at(self, x, z):
         i = [int(np.clip((v + e) / (2 * e) * k, 0, k - 1)) for v, e, k in zip((x, z), EDGE, self.n)]
         return self.m[i[1]][i[0]]
     def all(self): return [m for r in self.m for m in r if m.parts]
 
 
-def earth(chunks, height, colour, lines_x, lines_z, step=.34):
+def earth(chunks, height, colour, lines_x, lines_z, step=.42):
     """The ground between and below the stones, as a height field whose grid keeps to the edges of the water."""
     def lines(e, extra):
         v = np.sort(np.concatenate([np.linspace(-e, e, int(2 * e / step)), extra]))

@@ -60,6 +60,8 @@ struct World::Ops {
   void perch(Fighter&);                             // stands on one, for as long as it is there
   void become(Fighter&, int def, float lasts);
   void summon(Fighter&, const Effect&);
+  void summon(Fighter&, const Effect&, int nth);
+  const Fighter* quarry(const Fighter& self, const Fighter& owner);
   void dismiss(Fighter&, bool given = false);        // a creature leaves; given: up for something else
   // Items
   void trade(Fighter&, uint8_t order);
@@ -97,7 +99,7 @@ struct World::Ops {
   void goOff(Thing&, const Effect&);
   bool useful(const Thing&, const Fighter&) const;
   void stock();                                     // the chests that turn up by themselves
-  glm::vec2 anywhere(float radius);
+  glm::vec2 anywhere(float radius, const Fighter* near = nullptr);
   int roll(const float* weights, int count);
   bool strike(Thing&, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir);   // false if there was nothing to hurt
   glm::vec2 nearest(const Thing&, glm::vec2 p) const;   // the point of it that is closest
@@ -109,7 +111,8 @@ struct World::Ops {
   bool parry(Lob&);
   const Fighter* guarding(glm::vec2 p, glm::vec2 way, int team) const;   // whoever would send back a shot that is there
   bool drag(Projectile&);                           // bent by what pulls. True if it was swallowed
-  void recall(Fighter&, const Effect&);
+  void recall(Fighter&);
+  bool roam(Projectile&, float distance);           // the thrown weapon on its way out and around; false when it is gone
   void returning(Projectile&);
   void beam(Fighter&, const Input&);
   void rays(const Thing&, const Effect&);
@@ -156,6 +159,8 @@ struct World::Ops {
   void deaths();
   void hunger();                                    // once a round has taken too long
   void rounds();
+  void knell();
+  float strides(Fighter&);
   void animate(Fighter&, float dt);
 
   static void buildGrid(Fixed&);

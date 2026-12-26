@@ -20,6 +20,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   auto known = [&](int id) { return id >= 0 && size_t(id) < fighters.size(); };
   Play flat; flat.placed = false;
   if (e.kind == EventKind::Hunger) { audio_.cue("round", "hunger", flat); return; }
+  if (e.kind == EventKind::Knell) { audio_.cue("round", "knell", flat); return; }
   if (e.kind == EventKind::RoundStart) { audio_.cue("round", "start", flat); return; }
   if (e.kind == EventKind::RoundWon) { audio_.cue(w.matchOver() ? "match" : "round", e.fighter < 0 ? "draw" : int(e.amount) == fighters[size_t(me)].team ? "won" : "lost", flat); return; }
   if (e.kind == EventKind::ShopOpened) { audio_.cue("shop", "opened", flat); return; }

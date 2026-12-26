@@ -172,7 +172,7 @@
       "effects": [ { "kind": "rift", "at": 0.75, "fx": "rift" } ]
     }
   },
-  "glide": { "height": 20, "inside": 0.5, "sink": 2.5, "dive": 13, "speed": 11 },
+  "glide": { "height": 22, "inside": 0.5, "sink": 2.2, "dive": 14, "speed": 20 },
   "finds": { "start": 5, "most": 5, "every": 8, "chests": {"nail_tin": 3, "bloom_cache": 1}, "damage": [1, 1.2, 1.45, 1.75] },
   "things": {
     "timber_wall": {

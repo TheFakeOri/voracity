@@ -170,7 +170,7 @@ def hewn(mesh, mat, points, bevel=.02, g=None, chips=0, tint=(1, 1, 1), settle=1
     for i in range(k):
         if sides[i] is not None:
             for v in sides[i]: normals.setdefault(v, []).append(main[i][:3])
-    tile = tile or TILE[mat]
+    tile = tile or TILE.get(mat, 1.0)
     off = g.random(2) * 7
     flip = g.integers(4)
     pos, nor, uv, tri = [], [], [], []
@@ -246,7 +246,7 @@ def lathe(mesh, mat, profile, around=24, tint=(1, 1, 1), settle=1.0, sharp=35, w
     y = np.repeat(prof[:, 1:], around + 1, 1)
     if wobble is not None: r = r * wobble(a[None], y)
     grid = np.stack([r * np.sin(a), y, r * np.cos(a)], -1)
-    tile = tile or TILE[mat]
+    tile = tile or TILE.get(mat, 1.0)
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))])
     big = np.max(prof[:, 0]) * np.radians(sweep)
     turns = max(1, round(big / tile)) if sweep >= 360 else big / tile
@@ -268,7 +268,7 @@ def tube(mesh, mat, path, radius, around=8, tint=(1, 1, 1), settle=1.0, caps=Tru
         up = np.cross(d[i], side)
         a = np.linspace(0, 2 * np.pi, around + 1)
         rings.append(path[i] + rad[i] * (np.cos(a)[:, None] * side + np.sin(a)[:, None] * up))
-    tile = tile or TILE[mat]
+    tile = tile or TILE.get(mat, 1.0)
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
     turns = max(1, round(2 * np.pi * rad.max() / tile * 2)) / 1
     uv = np.stack([np.broadcast_to(np.linspace(0, turns, around + 1), (n, around + 1)), np.repeat(along[:, None] / tile, around + 1, 1)], -1)

@@ -125,7 +125,7 @@ void World::Ops::scheme(const Fighter& self, Input& in) {
     if (t.gone || t.owner != self.id || k.roll.empty()) continue;
     const glm::vec2 way = m.seenPos - t.pos;
     const float far = glm::distance(t.pos, self.pos);
-    if (glm::length(way) > k.roll[0].range * .8f || sweepCircle(Ground{w.arena(), nullptr}, t.pos, m.seenPos, k.roll[0].radius * .9f, false).hit) continue;
+    if (glm::length(way) > k.roll[0].range * .8f || sweepCircle(Ground{w.arena(), nullptr, &w.fixed_->walls}, t.pos, m.seenPos, k.roll[0].radius * .9f, false).hit) continue;
     if (far < closest && glm::dot(way, t.pos - self.pos) > -.2f * glm::length(way) * far) best = &t, closest = far;
   }
   for (const int s : {int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3), int(Slot::Ult)}) {

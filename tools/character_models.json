@@ -125,7 +125,7 @@
       "thimble_shell": {"texture": 256},
       "snag": {},
       "lacestar": {},
-      "loom": {}
+      "pinwasp": {"texture": 1024}
     }
   },
   "halden": {

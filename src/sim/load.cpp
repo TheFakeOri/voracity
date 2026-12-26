@@ -144,9 +144,9 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   if (e.web && (e.kind != EffectKind::Dash || !e.toAim || e.over)) n.at("web").fail("only works for a dash with toAim and without over");
   n.get("wielded", e.wielded);
   if (e.wielded && (e.kind != EffectKind::Projectile || e.count > 1)) n.at("wielded").fail("only works for a single projectile");
-  if (e.wielded) n.at("what").string();
   n.get("heavy", e.heavy);
   n.get("turn", e.turn, 0, 3600, kDeg);
+  if (e.wielded && e.turn <= 0) n.at("turn").fail("must be above zero for a weapon that is thrown, or it never comes round");
   n.get("head", e.head, 1, 10);
   if (e.head > 0 && e.kind != EffectKind::Projectile) n.at("head").fail("only works for a projectile");
   if (n.has("drop")) {
@@ -254,19 +254,17 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.get("wields", a.wields);
   n.get("rest", a.rest, 0, 600);
   if (n.has("missed")) {
-    a.missed = n.at("missed").number(.1f, 60);
+    a.missed = n.at("missed").number(0, 60);
     if (a.rest > 0) n.at("missed").fail("can't be combined with rest");
     if (std::none_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::MeleeCone; })) n.at("missed").fail("needs a melee_cone");
   }
   if (n.has("charge")) {
     const Node h = n.at("charge").object();
-    h.known({"full", "most", "weak", "move", "guardReach", "guardAngle", "peak"});
+    h.known({"full", "most", "weak", "move", "peak"});
     a.charge.full = h.at("full").number(.1f, 10);
     a.charge.most = h.at("most").number(a.charge.full, 30);
     h.get("weak", a.charge.weak, 0, 1);
     h.get("move", a.charge.move, 0, 2);
-    h.get("guardReach", a.charge.guardReach, 0, 10);
-    h.get("guardAngle", a.charge.guardAngle, 0, 180, kDeg);
     if (h.has("peak")) read(h.at("peak"), a.charge.peak);
     if (a.onRelease || a.charges > 1) n.at("charge").fail("can't be combined with onRelease or charges");
   }
@@ -308,7 +306,7 @@ Wall readWall(const Node& w) {
 
 ThingDef readThing(const Node& n, const std::string& id) {
   n.object().known({"name", "radius", "health", "arm", "life", "trigger", "own", "anyone", "fuse", "uses", "rearm", "effects", "group", "limit", "walls", "grid", "half", "area",
-                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "wielded", "roll", "glare"});
+                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "roll", "glare"});
   ThingDef t;
   t.id = t.name = t.group = id;
   n.get("name", t.name);
@@ -339,7 +337,6 @@ ThingDef readThing(const Node& n, const std::string& id) {
   n.get("mirror", t.mirror, 0, 60);
   n.get("follows", t.follows);
   n.get("pull", t.pull, 0, 30);
-  n.get("wielded", t.wielded);
   if (n.has("glare")) {
     const Node g = n.at("glare").object();
     g.known({"length", "halfAngle", "rate"});
@@ -494,7 +491,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("creature")) {
     const Node s = n.at("creature").object();
-    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls", "gold"});
+    s.known({"life", "enter", "boss", "flies", "kind", "cuts", "falls", "gold", "hover"});
     if (s.has("gold")) c.summon.gold = int(s.at("gold").number(0, 100000));
     c.summon.life = s.at("life").number(.1f, 3600);
     s.get("enter", c.summon.enter, 0, 30);
@@ -502,6 +499,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     s.get("flies", c.summon.flies);
     s.get("kind", c.summon.kind);
     s.get("cuts", c.summon.cuts, 0, 1);
+    s.get("hover", c.summon.hover, 0, 8);
     if (s.has("falls")) for (size_t i = 0, count = s.at("falls").array(); i < count; ++i) {
       c.summon.falls.push_back(readEffect(s.at("falls").at(i), 60, DamageType::Magical));
       if (c.summon.falls.back().kind != EffectKind::AreaBurst) s.at("falls").at(i).fail("must be an area_burst");
@@ -640,11 +638,12 @@ void readArena(const Node& n, ArenaDef& a) {
     }
     p.get("shadow", prop.shadow);
     p.get("thin", prop.thin);
+    p.get("reach", prop.reach, 0, kFar);
     a.props.push_back(std::move(prop));
   });
   if (n.has("look")) {
     const Node l = n.at("look").object();
-    l.known({"sunDir", "sunColor", "ambient", "skyTint", "canopy", "fogColor", "fogDensity", "exposure", "mist", "shafts", "lake", "cover", "coverHalf"});
+    l.known({"sunDir", "sunColor", "ambient", "skyTint", "canopy", "fogColor", "fogDensity", "exposure", "mist", "shafts", "lake", "cover", "coverHalf", "chart"});
     LookDef& k = a.look;
     if (l.has("sunDir")) k.sunDir = l.at("sunDir").vec3(-1, 1);
     if (l.has("sunColor")) k.sunColor = l.at("sunColor").vec3(0, 100);
@@ -652,7 +651,7 @@ void readArena(const Node& n, ArenaDef& a) {
     if (l.has("fogColor")) k.fogColor = l.at("fogColor").vec3(0, 10);
     l.get("ambient", k.ambient, 0, 10); l.get("canopy", k.canopy, 0, 1); l.get("fogDensity", k.fogDensity, 0, 1); l.get("exposure", k.exposure, .05f, 10);
     l.get("mist", k.mist, 0, 10); l.get("shafts", k.shafts, 0, 10); l.get("lake", k.lake, -kFar, 0);
-    l.get("cover", k.cover);
+    l.get("cover", k.cover); l.get("chart", k.chart);
     if (l.has("coverHalf")) k.coverHalf = l.at("coverHalf").vec2(1, kFar);
   }
   each(n, "lights", [&](const Node& l) {
@@ -664,6 +663,7 @@ void readArena(const Node& n, ArenaDef& a) {
     l.get("flicker", light.flicker);
     a.lights.push_back(light);
   });
+  n.get("knell", a.knell, 0, 600), n.get("stride", a.stride, 0, 2), n.get("limit", a.limit, 10, 3600);
   each(n, "camps", [&](const Node& c) {
     c.object().known({"at", "who"});
     ArenaDef::Camp camp;
