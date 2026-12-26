@@ -92,7 +92,8 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Discarded: p.seconds = 0; audio_.cue("discarded", ability ? ability->id : std::string(), p); break;
     case EventKind::Grown: p.owner = -1; p.seconds = 0; p.pitch = 1 - .06f * (e.amount - 1); audio_.cue("grown", def.id, p); break;     // the higher, the deeper
     case EventKind::Bought: case EventKind::Sold: if (e.fighter == me) audio_.cue("shop", e.kind == EventKind::Bought ? "bought" : "sold", flat); break;
-    case EventKind::Earned: if (e.fighter == me) audio_.cue("earned", {}, flat); break;
+    case EventKind::Earned: if (e.fighter == me && e.amount > 0) audio_.cue("earned", {}, flat); break;
+    case EventKind::Hatched: if (e.other == 0) p.seconds = 0, audio_.cue("hatched", {}, p); break;
     case EventKind::ItemUsed: case EventKind::ItemSprung: p.seconds = 0; audio_.cue("item", e.fx, p); break;
     case EventKind::Answered: p.seconds = 0; audio_.cue("answered", def.id, p); break;
     case EventKind::Reaped: p.owner = -1; p.seconds = 0; p.volume *= .75f + .25f * std::min(1.f, e.amount / 5); audio_.cue("reaped", e.fx, p); break;     // the more, the louder

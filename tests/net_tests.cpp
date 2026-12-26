@@ -554,7 +554,7 @@ TEST(session, many_with_bots_and_teams) {
   CHECK(fifth.stage() == Stage::Off && fifth.status().find("took you out") != std::string::npos && host.people() == 4);
   host.addBot(), host.addBot();
   Session::Rules r = host.rules();
-  r.teams = true, r.rounds = 1, r.places = 5, r.market = Market::Draft;
+  r.teams = true, r.rounds = 1, r.places = 5, r.market = Market::Draft, r.camps = false;
   host.setRules(r);
   p.run(.3);
   CHECK(p[1].rules() == r && p[1].seats().size() == 5);
@@ -567,6 +567,7 @@ TEST(session, many_with_bots_and_teams) {
   for (int i = 0; i < 4; ++i) CHECK(p[i].stage() == Stage::Match);
   if (!host.match()) return;
   const World& w = host.match()->world();
+  CHECK(!w.camps() && !p[3].match()->world().camps());
   CHECK(w.market() == Market::Draft && w.sides() == 2 && w.fighters()[1].team == 0 && w.fighters()[2].team == 1 && w.fighters()[4].brain == Brain::Bot && p[3].names()[4] == "Brutal bot");
   p.run(12);
   CHECK(host.match()->steps() > 600);

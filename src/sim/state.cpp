@@ -77,7 +77,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.hearing, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
   each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted, f.sheathed, f.answer,
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
-       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices);
+       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons);
 }
 template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent); }
@@ -159,6 +159,7 @@ bool World::sane() const {
     for (const int i : f.itemMate) if (i < 0 || size_t(i) > fighters_.size()) return false;
     for (const int v : f.worth) if (v < 0 || v > 1000000) return false;
     if (f.gold < 0 || f.gold > 1000000) return false;
+    for (const uint16_t b : f.boons) if (b > 4000) return false;
     if (f.swapped && (!def(f.def).abilities[Slot::AltAttack].exists() || !def(f.def).abilities[Slot::SwapBack].exists())) return false;
     for (const Status& s : f.lasting)
       if (s.kind < 0 || size_t(s.kind) >= fixed_->lasting.size() || s.stacks < 1 || s.stacks > lasting(s.kind).most || !someone(s.by) || !slot(s.slot) || s.type > DamageType::Magical) return false;

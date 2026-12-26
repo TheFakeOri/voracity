@@ -98,12 +98,6 @@ void World::Ops::bounty(const Fighter& f) {
   e.kind = EffectKind::Aid, e.heal = float(gold) * kBalm;
   aid(who, e);
 }
-void World::Ops::earn(Fighter& f, int gold, glm::vec2 where) {
-  if (gold <= 0) return;
-  f.gold = std::min(1000000, f.gold + gold);
-  Event& e = emit(EventKind::Earned, f, dirOf(f.facing));
-  e.pos = where, e.amount = float(gold);
-}
 
 // Early in the round gold is worth a walk. Nobody turns their back on an opponent for it, and it is no reason to keep away from the others for long.
 float World::Ops::worthwhile(const Fighter& bot, const Fighter& wild) const {

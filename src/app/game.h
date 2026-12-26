@@ -110,6 +110,7 @@ private:
   void begin();                               // a new world: everything seen until now is gone
   void remember();                            // positions before a step
   void show(const std::vector<Event>&);
+  void told();
   void handle(const Event&);
   bool blind() const;                         // the player's character is, and the round is on
   bool inView(glm::vec2 pos) const;           // for the player
@@ -134,6 +135,7 @@ private:
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   void itemEvent(const Event&, bool shown);   // an item was used, or went off by itself
+  int hatched_[kBoons]{}; float hatchedStrength_ = 1;    // what came out of the player's egg in the events shown just now
   void carried(float dt);                     // what the items of the fighters do around them: every frame
   void carried(FrameScene&) const;
   Instance fighterInstance(size_t index) const;

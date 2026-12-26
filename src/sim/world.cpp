@@ -259,7 +259,8 @@ void World::Ops::toHome(Fighter& f) {
   if (f.wild()) fresh.respawn = .8f + .15f * float(f.id % 7);      // one after the other, once the fight is on
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth), std::copy(std::begin(f.imbued), std::end(f.imbued), fresh.imbued);
   fresh.gold = f.gold;
-  for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) fresh.itemTally[i] = d->trick.kind == Trick::Ledger ? f.itemTally[i] : d->trick.kind == Trick::Moths ? d->trick.most : 0.f;
+  std::copy(std::begin(f.boons), std::end(f.boons), fresh.boons);
+  for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) fresh.itemTally[i] = d->trick.kind == Trick::Ledger || d->trick.kind == Trick::Egg ? f.itemTally[i] : d->trick.kind == Trick::Moths ? d->trick.most : 0.f;
   if (f.brain != Brain::Creature) fresh.health = w.most(fresh);
   if (f.def == f.self) std::copy(std::begin(f.pick), std::end(f.pick), fresh.pick);   // the player's choices outlast the round
   fresh.library = std::move(f.library);                                               // and so does the deck
@@ -1065,7 +1066,7 @@ void World::Ops::applyHits() {
     Fighter& gains = w.fighters_[size_t(by.owner >= 0 ? by.owner : by.id)];      // whoever carries the items
     const int with = by.owner >= 0 ? by.called : h.slot;                         // the ability it comes from
     const Stats gift = w.gift(gains, with);
-    const float damage = h.exact ? e.damage : e.damage * (1 + by.boost + by.power + t.frail + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type) + gift.damage[size_t(e.type)]) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
+    const float damage = h.exact ? e.damage : e.damage * (1 + by.boost + by.power + t.frail + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type) + gift.damage[size_t(e.type)] + (t.monster() ? w.stats(gains).monsters : 0.f)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
     if (t.shield > 0 && damage > 0) {
       t.shield = std::max(0.f, t.shield - damage);
       if (t.shield <= 0) t.shielded = 0, emit(EventKind::ShieldBroke, t, h.dir, h.slot);

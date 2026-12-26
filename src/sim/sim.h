@@ -245,7 +245,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
 // ---- Items. Bought in the shop before a round, kept for the match. An item changes numbers (Stats) and may have one power: either the player
 // sets it off with a key (When::Key), or something that happens does. Every power has a cooldown.
 constexpr int kMostAmmo = 250;                   // fits Fighter::magazine
-constexpr int kItems = 6, kItemKeys = 3, kTiers = 4, kItemGroups = 3, kChoices = 4;     // an owner can carry this many, and this many of them with a key; a draft offers kChoices
+constexpr int kItems = 6, kItemKeys = 3, kTiers = 4, kItemGroups = 3, kChoices = 4, kBoons = 12;     // an owner can carry this many, and this many of them with a key; a draft offers kChoices
 struct Stats { float health = 0, regen = 0;    // health points, and points per second
   float vigor = 0;                             // a fraction more of the full health, with `health` counted in
   // All others are fractions: .1 = a tenth more, or less of what is bad.
@@ -257,6 +257,7 @@ struct Stats { float health = 0, regen = 0;    // health points, and points per 
   float abilities = 0;                         // what its abilities leave behind lasts longer: things, fire, creatures, forms, shields
   float tough = 0;                             // lasting effects of opponents end sooner
   float mend = 0;                              // heals for more
+  float monsters = 0;                          // more damage to monsters, see Fighter::monster
   float bound[kDamageTypes]{.8f, .8f};         // the most that `resist` can come to. Not from a file, and not added up
 };
 // Some items have a rule of their own, written in items.cpp. What TrickDef's numbers mean depends on it; Fighter::itemTally and the others next to it are what it remembers.
@@ -277,8 +278,10 @@ enum class Trick : uint8_t { None,
   Scars,       // the share of health that is missing counts as resistance to magical damage, up to `most`
   Double,      // the key doubles the stacks of every harmful effect on the opponent closest to the aim, within `range`. No effect gets more than it can have
   Streak,     // its `stats` count once for each shot in a row that hit an opponent, up to `most` times. For weapons that need ammo
-  Arsenal };   // each time its power goes off its `stats` count for `time` seconds, and every shot of the weapon does `amount` more, as magical damage
-struct TrickDef { Trick kind = Trick::None; float amount = 0, time = 0, most = 0, range = 0; Stats stats, other; std::vector<Apply> apply; };
+  Arsenal,     // each time its power goes off its `stats` count for `time` seconds, and every shot of the weapon does `amount` more, as magical damage
+  Egg };       // worth `start` of its price, and `amount` gold more for each second of a round. Hatching it, with the key within `time` seconds or by selling it, pays that and
+               // gives one of ShopDef::boons for every `most` gold it has gained. It is used up by that. Nothing for a draft, where there is no gold
+struct TrickDef { Trick kind = Trick::None; float amount = 0, time = 0, most = 0, range = 0, start = 0; Stats stats, other; std::vector<Apply> apply; };
 // What sets a power off. Hit: any blow lands, Blow: one of the weapon, Spell: one of an ability or a creature. Hurt: takes a blow. Low: falls
 // below `share` of its health. Fatal: would have died, and stands with `share` of its health instead. Cast: uses a skill or the ultimate. Start: of a round.
 enum class When : uint8_t { Never, Key, Hit, Blow, Spell, Hurt, Low, Fatal, Cast, Dash, Start, Own };   // Own: the trick of the item does
@@ -296,7 +299,9 @@ struct ItemDef { std::string id, name, icon, about; int tier = 1, group = 0;    
   // and a power that goes off with "cast" or "ability_hit" only does so with it.
   bool imbue = false; Stats gift;
   bool twice = false; };                         // the ability it is bound to is done once more right afterwards. Only for those that gain something from that
+struct Boon { Stats stats; float odds = 1; };      // what somebody gets for the rest of the match; how likely, compared to the others
 struct ShopDef { int price[kTiers]{500, 1250, 2500, 4500};
+  std::vector<Boon> boons;                     // what may hatch from an egg
   int start = 1000, round = 1500, more = 500, most = 3000, lost = 300;   // gold for the first round; for the second, so much more for each after it, and never more than that; for whoever lost the last one
   float back = .6f, seconds = 40;              // what an old item sells for; how long the shop stays open between two players, before the first round half as long again
   // The draft, for matches without gold: before each round everybody gets kChoices items of the same tier to choose one from.
@@ -380,6 +385,8 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float itemTally[kItems]{}, itemTime[kItems]{}; glm::vec2 itemSpot[kItems]{}; int itemMate[kItems]{};   // for tricks: something counted, seconds left, a place, a fighter + 1
   uint8_t imbued[kItems]{};                                // the Slot of the ability that an item with ItemDef::imbue is bound to, 0 = none
   int8_t called = -1;                                      // creatures: the Slot of the ability that called them
+  uint16_t boons[kBoons]{};                                // how much of each of ShopDef::boons it has for good, in quarters
+  bool monster() const { return brain == Brain::Creature; }  // called by somebody, or at home here: nobody who plays
   int worth[kItems]{}, gold = 0; bool done = false;        // what each sells for; done: has finished shopping
   uint8_t choices[kChoices]{};                             // in a draft: what there is to choose from in this round, as in `items`
   float ground = 0, power = 0, quick = 0, mud = 0; bool cover = false; };  // from the things it stands on: faster, stronger, quicker cooldowns, slower, out of sight
@@ -467,15 +474,16 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Rolled      fighter, slot, other = the thing that begins to roll, pos, dir, fx = its id
 //  Slammed     fighter, slot, other = who was run into a wall, pos, dir, fx
 //  Broken      fighter, slot, def, pick: its cast ended before anything came of it, so what it cost is given back
-//  Earned      fighter, pos = where, amount = gold
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
+//  Earned      fighter, pos = where it came from, amount = gold
+//  Hatched     fighter, item, pick = the place in ShopDef::boons of what it got, amount = how much of it, other = how many came before it. One for each
 //  ItemUsed    fighter, item, pos, dir, fx = its id, amount = seconds until it is ready again. ItemSprung: the same for one that went off by itself, other = who was struck
 // item: also with whatever an item's effects cause at once.
 // def and pick belong to CastStart, EffectFired and Reload: the character and the choice at that moment.
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Earned };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Earned, Hatched };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
@@ -545,6 +553,9 @@ public:
   bool suits(const Fighter& f, int item) const;              // whether it is of any use to it: more ammo is nothing for a sword
   bool imbues(const Fighter& f, int item, int slot) const;   // whether this item can be bound to the ability in this slot
   int bestFor(const Fighter& f, int item) const;             // the Slot that a bot would choose, and that it is bound to until the player has chosen. 0 = none
+  bool prey(const Fighter& f) const;                         // whether there are monsters it could hunt
+  int laid(const Fighter& f, int place) const;               // what the egg in this place is worth now
+  int brood(const Fighter& f, int place) const;              // and how many boons are in it
   bool drafted(const Fighter& f) const;                      // has taken one of its choices
   int twice(const Fighter& f, int slot) const;               // the place of an item that repeats this ability, or -1
   Stats gift(const Fighter& f, int slot) const;              // of all items that are bound to this ability
@@ -604,6 +615,7 @@ public:
   int bestOf(int but) const { int best = 0; for (int t = 0; t < kTeams; ++t) if (t != but) best = std::max(best, score_[t]); return best; }     // the highest score of all other teams
   int sides() const;                                         // how many teams have somebody who really fights
   int roundsToWin() const { return toWin_; }
+  bool deciding() const { return toWin_ > 0 && std::any_of(std::begin(score_), std::end(score_), [&](int s) { return s >= toWin_ - 1; }); }   // the next round may be the last
   int round() const { return round_; }                        // the first one is 1
   float roundLimit() const { return limit_; }
   bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }

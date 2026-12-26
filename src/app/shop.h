@@ -7,6 +7,7 @@
 #include "sim/sim.h"
 namespace vor {
 // What an item does, in words for the player.
+Stats boonsOf(const World&, const Fighter&);                       // everything that hatched
 std::vector<std::string> statLines(const Stats&, bool one = false);     // one: they count for a single ability
 std::vector<std::string> giftLines(const ItemDef&);                    // what the ability it is bound to gains, see ItemDef::imbue
 std::string powerLine(const ItemDef&, float wait);                     // "Passive, every 7 s"; wait: its cooldown for whoever reads it
