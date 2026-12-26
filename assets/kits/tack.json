@@ -14,7 +14,7 @@
   "glide": { "clip": "Glide", "bare": true }, "land": { "clip": "Drop_In", "strike": 0.4, "bare": true }, "tear": "tear", "glider": "glider",
   "swap": { "clip": "Weapon_Swap", "strike": 0.32, "upper": true },
   "weapons": [
-    { "model": "wpn_tool_splitter", "stance": "tool", "fire": {"clip": "Harvest_Swing", "strike": 0.375, "upper": true} },
+    { "model": "wpn_tool_splitter", "stance": "tool", "fire": {"clip": "Harvest_Swing", "strike": 0.375, "sweep": 1, "upper": true} },
     {
       "model": "wpn_pistol_brad", "stance": "pistol",
       "fire": { "clip": "Pistol_Fire", "upper": true },

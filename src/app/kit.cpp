@@ -175,7 +175,7 @@ private:
     if (t.model >= 0 && t.node >= 0) to.push_back(t);
   }
   Move move(const Node& n) {
-    n.object().known({"clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "show", "showFrom", "shot", "lastShot", "shotScale", "shotSpin", "glow", "glowAt", "drop", "hop", "hopFrom", "hopTo", "lands", "shotOffset", "shotTurn"});
+    n.object().known({"clip", "clips", "either", "upper", "strike", "fit", "bare", "away", "held", "spawn", "show", "showFrom", "shot", "lastShot", "shotScale", "shotSpin", "glow", "glowAt", "drop", "hop", "hopFrom", "hopTo", "lands", "shotOffset", "shotTurn", "sweep"});
     Move m;
     if (ClipRef c = clip(n, "clip")) m.clips.push_back(c);
     jsonio::each(n, "clips", [&](const Node& c) { if (ClipRef r = clipOf(body_, c.string())) m.clips.push_back(r); });
@@ -195,6 +195,7 @@ private:
     m.shot = model(n, "shot"); m.lastShot = model(n, "lastShot");
     n.get("shotScale", m.shotScale, .01f, 100); n.get("shotSpin", m.shotSpin, -100, 100);
     m.shotPose = placed(n, "shotOffset", "shotTurn");
+    if (n.has("sweep")) m.sweep = int(n.at("sweep").number(-1, 1));
     if (n.has("lands")) m.lands = int(n.at("lands").number(0, 16));
     if (n.has("glow")) m.glow = n.at("glow").vec3(0, 100);
     n.get("glowAt", m.glowAt, 0, 60);

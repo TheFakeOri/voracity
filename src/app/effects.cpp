@@ -124,8 +124,8 @@ void Effects::mark(DecalShape shape, glm::vec2 pos, float angle, glm::vec2 from,
   if (marks_.size() < kMaxMarks) marks_.push_back({shape, pos, angle, from, to, glm::vec4(held(glm::vec3(color)), color.a * .7f), life});
 }
 
-void Effects::slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, float halfAngle, const FxStyle& s) {
-  side_ = -side_;
+void Effects::slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, float halfAngle, const FxStyle& s, float side) {
+  side_ = side ? side : -side_;
   if (slashes_.size() < kMaxSlashes) slashes_.push_back({fighter, pos, angleOf(dir), range, std::max(halfAngle, .2f), side_, s, .24f + .05f * s.weight});
   const float base = angleOf(dir);
   for (int i = 0; i < int(12 * s.weight); ++i) {           // they leave the edge the way it moves
@@ -138,6 +138,10 @@ void Effects::slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, floa
 }
 void Effects::muzzle(glm::vec2 pos, glm::vec2 dir, glm::vec2 gun, const FxStyle& s) {
   if (s.stuff == FxStyle::Steel) return;     // a knife leaves the hand without a sound
+  if (s.stuff == FxStyle::Dust || s.stuff == FxStyle::Rubble) {
+    for (int i = 0; i < 6; ++i) dust(pos, dirOf(angleOf(dir) + rng_.range(-.7f, .7f)) * rng_.range(1.f, 4.5f), rng_.range(.4f, .8f), .5f);
+    return;
+  }
   if (s.gun == 3) {
     // Two short barrels: a wide, ragged burst of fire and a cloud of powder smoke.
     const glm::vec3 at = ground(pos + dir * gun.x, gun.y);

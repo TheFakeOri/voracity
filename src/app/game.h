@@ -90,6 +90,7 @@ private:
     float answer = 0;                         // how long it still answered a blow when last looked at
     float pelted = 0;                         // damage of the last moment by pellets, which only stagger together
     glm::vec2 lean{0}, jolt{0}, dashDir{0, 1};
+    glm::vec2 tilt{0}, sway{0};               // a blow, a shot or its own swing tips the body over (radians), and a spring rights it again
     FxStyle dashStyle;
     HealthView health;
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view

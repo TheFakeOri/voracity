@@ -24,7 +24,7 @@ public:
   void reset(const ArenaDef&, const FxArt&);
   void detail(float share) { detail_ = share; }                             // how many of the small sparks are made, for weak machines
   void near(float size) { near_ = size; }                                   // how large everything comes out from now on, for what happens right in front of the camera
-  void slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, float halfAngle, const FxStyle&);
+  void slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, float halfAngle, const FxStyle&, float side = 0);     // side: 1 from its right to its left, -1 the other way, 0 takes turns
   void muzzle(glm::vec2 pos, glm::vec2 dir, glm::vec2 gun, const FxStyle&);
   void wallHit(glm::vec2 pos, glm::vec2 dir, const FxStyle&, float height = 0);      // 0 = at no height in particular
   void burst(glm::vec2 pos, float radius, const FxStyle&);
