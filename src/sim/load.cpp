@@ -254,7 +254,7 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.get("wields", a.wields);
   n.get("rest", a.rest, 0, 600);
   if (n.has("missed")) {
-    a.missed = n.at("missed").number(.1f, 60);
+    a.missed = n.at("missed").number(0, 60);
     if (a.rest > 0) n.at("missed").fail("can't be combined with rest");
     if (std::none_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::MeleeCone; })) n.at("missed").fail("needs a melee_cone");
   }
