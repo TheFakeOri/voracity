@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <map>
 #include <set>
 #include <sstream>
 using namespace vor;
@@ -126,7 +127,7 @@ TEST(load, shipped_characters_with_kits) {
   const bool linked = link(all, err);
   if (!linked) std::printf("  %s\n", err.c_str());
   CHECK(linked);
-  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
   all[0].abilities[Skill].effects.push_back({});
   all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
   CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
@@ -3495,12 +3496,237 @@ TEST(blade, bad_files) {
   swap("\"onRelease\": true, \"warmup\": 1", "\"onRelease\": true, \"missed\": 1", "missed");
 }
 
+// ---- music: blows on the beat, and songs that are played key by key
+struct Stage : Rig {
+  static std::vector<CharacterDef> cast(int stages = 3) {
+    std::vector<CharacterDef> c(2);
+    std::string err;
+    CHECK(loadCharacter(VOR_ASSETS "/characters/pell.json", c[0], err));
+    c[1] = brawler(), c[1].health = 100000;
+    c[0].music.stages.resize(size_t(stages));
+    for (AbilityDef& a : c[0].abilities) a.warmup = 0;
+    CHECK(link(c, err));
+    return c;
+  }
+  std::map<int, int> verdicts;
+  int missed = 0, wrong = 0;
+  float sung = -1;
+  std::vector<float> dealt;
+  Stage(vec2 foe = {5, 0}, int stages = 3) : Rig(flat(), cast(stages), 1, {0, 0}, Brain::Dummy, foe) {}
+  const MusicDef& music() const { return w.def(0).music; }
+  void go(int n = 1) {
+    while (n-- > 0) {
+      step();
+      for (const Event& e : w.events()) {
+        if (e.fighter != 0) continue;
+        if (e.kind == EventKind::Noted) ++verdicts[int(e.amount)];
+        if (e.kind == EventKind::Missed) ++missed;
+        if (e.kind == EventKind::Sung) sung = e.amount, wrong = e.note;
+        if (e.kind == EventKind::Hit) dealt.push_back(e.amount);
+      }
+    }
+  }
+  void to(int off) { while ((me().pulse + 1 - off) % music().beat != 0) go(); }      // the next step is `off` steps after a beat
+  void tapAt(int slot, int off) { to(off), in.hold[slot] = true, go(), in.hold[slot] = false; }
+  void open(int slot) { in.hold[slot] = true, go(), in.hold[slot] = false; for (int i = 0; i < 90 && !me().playing(); ++i) go(); CHECK(me().playing()); }
+  // Plays what is left of the song, `off` steps beside each note; held notes for their whole length.
+  void perform(int off = 0, int skip = -1) {
+    constexpr int keys[3] = {Skill, Skill2, Skill3};
+    while (me().playing()) {
+      const SongDef::Verse v = w.verse(me());
+      for (int k : keys) in.hold[k] = false;
+      for (size_t i = 0; i < v.notes.size(); ++i) {
+        const int at = me().songAt + 1 - v.notes[i].at - off;
+        if (int(i) != skip && at >= 0 && at <= v.notes[i].held) in.hold[keys[v.notes[i].key]] = true;
+      }
+      go();
+    }
+    for (int k : keys) in.hold[k] = false;
+  }
+};
+TEST(music, a_blow_is_judged_to_the_step) {
+  for (int off = -13; off <= 13; ++off) {
+    Stage s;
+    s.tapAt(Attack, off);
+    s.go(40);
+    const MusicDef& m = s.music();
+    const int by = off > 0 ? std::max(0, off - m.late) : -off;
+    const int want = by <= m.sharp ? Sharp : by <= m.near ? Near : Off;
+    CHECK(s.verdicts.size() == 1 && s.verdicts[want] == 1);
+    CHECK(s.dealt.size() == size_t(want == Sharp || want == Near || s.w.def(0).abilities[Attack].effects[0].range > 4));
+    if (!s.dealt.empty()) NEAR(s.dealt[0], s.w.def(0).abilities[Attack].list(false, false, false, uint8_t(want))[0].damage, .01);
+  }
+}
+TEST(music, holding_the_key_never_finds_the_beat) {
+  Stage s;
+  s.to(5), s.in.hold[Attack] = true, s.go(400);
+  CHECK(s.dealt.size() >= 8 && s.verdicts[Sharp] == 0 && s.me().run <= 1);
+  for (size_t i = 1; i < s.dealt.size(); ++i) NEAR(s.dealt[i], 3, .01);
+}
+TEST(music, hammering_is_worth_less_than_the_beat) {
+  Stage timed, wild;
+  for (int i = 0; i < 12; ++i) timed.tapAt(Attack, 0), timed.go();
+  while (wild.me().pulse < timed.me().pulse) wild.in.hold[Attack] = !wild.in.hold[Attack], wild.go();
+  float a = 0, b = 0;
+  for (float d : timed.dealt) a += d;
+  for (float d : wild.dealt) b += d;
+  std::printf("  %.0f in time, %.0f without\n", a, b);
+  CHECK(a > b * 1.6f);
+}
+TEST(music, every_verse_can_be_played_without_a_mistake) {
+  for (int slot : {Skill, Skill2, Skill3, Ult})
+    for (int off : {-3, 0, 4}) {
+      Stage s;
+      const SongDef song = s.w.def(0).abilities[slot].song;
+      for (size_t n = 0; n < song.verses.size() + 1; ++n) {            // and then from the first one again
+        while (s.w.wait(s.me(), slot) > 0) s.go();
+        s.verdicts.clear(), s.sung = -1, s.wrong = -1;
+        s.open(slot);
+        CHECK(s.me().songVerse == n % song.verses.size() && s.me().songAt <= -song.lead + 1 && s.me().songAt > -song.lead - s.music().beat);
+        CHECK((s.me().pulse - s.me().songAt) % s.music().beat == 0);                       // the song begins on a beat
+        const SongDef::Verse v = s.w.verse(s.me());
+        s.perform(off);
+        CHECK(s.verdicts[Sharp] == int(v.notes.size()) && s.verdicts[Near] == 0 && s.verdicts[Off] == 0 && s.missed == 0 && s.wrong == 0);
+        NEAR(s.sung, 1, 1e-5);
+        const float full = s.w.def(0).abilities[slot].cooldown;
+        CHECK(s.me().cooldown[slot] < full * (1 - song.encore));                          // an encore comes sooner
+      }
+    }
+}
+TEST(music, close_notes_do_less_and_wrong_ones_stick) {
+  Stage close({3, 0}, 0), exact({3, 0}, 0);
+  close.open(Skill), exact.open(Skill), close.perform(-6), exact.perform(0);
+  NEAR(close.sung, World::kNearly, 1e-4);
+  CHECK(close.verdicts[Sharp] == 0 && !exact.dealt.empty());
+  if (!close.dealt.empty()) NEAR(close.dealt[0], exact.dealt[0] * World::kNearly, .01);
+
+  Stage s;
+  s.open(Skill);                                                     // begins with the first key: the third one is a wrong note
+  while (s.me().songAt != -1) s.go();
+  s.in.hold[Skill3] = true, s.go(), s.in.hold[Skill3] = false;
+  CHECK(s.verdicts[Off] == 1 && s.me().jammed[2] == s.music().jam && s.me().run == 0);
+  s.go(2), s.in.hold[Skill3] = true, s.go(), s.in.hold[Skill3] = false;
+  CHECK(s.verdicts[Off] == 1);                                       // it sticks, and says nothing more
+}
+TEST(music, a_mistake_costs_one_stage) {
+  Stage s;
+  CHECK(s.music().stages.size() == 3);
+  const std::vector<MusicDef::Stage> st = s.music().stages;
+  while (s.me().run < st[1].run + 2) s.tapAt(Attack, 0), s.go();
+  NEAR(s.dealt.back(), s.w.def(0).abilities[Attack].sharp[0].damage * (1 + st[1].boost), .01);                 // and a run makes everything stronger
+  s.tapAt(Attack, 12);
+  CHECK(s.me().run == 0 || s.me().run == st[0].run || s.me().run == st[1].run + 2);       // judged once the blow begins
+  s.go(20);
+  CHECK(s.me().run == st[0].run);
+  s.go(int(60 * (s.music().calm + 3)));
+  CHECK(s.me().run == 0);                                            // silence ends it
+}
+TEST(music, a_note_that_goes_by_is_missed_once) {
+  Stage s;
+  s.open(Skill), s.perform(0, 2);
+  CHECK(s.missed == 1 && s.wrong == 1 && s.sung < 1 && s.sung > .85f);
+  Stage silent;
+  silent.open(Skill3);
+  const int notes = int(silent.w.verse(silent.me()).notes.size());
+  while (silent.me().playing()) silent.go();
+  CHECK(silent.missed == notes && silent.sung == 0 && silent.dealt.empty());
+}
+TEST(music, long_notes_sound_as_long_as_they_are_held) {
+  const auto hits = [](int hold) {
+    Stage s({1.5f, 0});
+    s.open(Skill2);
+    CHECK(s.w.verse(s.me()).notes[0].held > 30);
+    while (s.me().songAt != -1) s.go();
+    s.in.hold[Skill2] = true, s.go(hold), s.in.hold[Skill2] = false, s.go(40 - hold);
+    return s.dealt.size();
+  };
+  CHECK(hits(1) == 1 && hits(16) == 2 && hits(30) == 3);
+}
+TEST(music, the_keys_play_the_song_and_open_no_other) {
+  Stage s;
+  s.open(Skill);
+  s.in.hold[Attack] = true;
+  s.perform(0);
+  s.in.hold[Attack] = false;
+  CHECK(s.verdicts[Off] == 0 && s.me().songSlot == -1 && s.me().hush > 0);
+  s.in.hold[Skill3] = true, s.go(), s.in.hold[Skill3] = false, s.go(30);      // one press too many at the end
+  CHECK(!s.me().playing() && s.me().cooldown[Skill3] <= 0);
+  s.open(Skill3);
+  s.go(20), s.tapAt(Dash, 0), s.go(5);                               // a step doesn't end a song
+  CHECK(s.me().playing());
+}
+TEST(music, a_stun_silences_the_keys_but_not_the_song) {
+  Stage s;
+  s.open(Skill);
+  Fighter& f = const_cast<Fighter&>(s.me());
+  while (s.me().songAt != -1) s.go();
+  Status stun;
+  while (!s.w.lasting(stun.kind).stun) ++stun.kind;
+  stun.stacks = 1, stun.left = stun.lasts = .5f;
+  f.lasting.push_back(stun);
+  s.go(), s.in.hold[Skill] = true, s.go(), s.in.hold[Skill] = false;
+  CHECK(s.me().stunned > .3f && s.verdicts.empty() && s.me().playing());
+  s.go(34);
+  CHECK(s.missed == 1 && s.me().playing());
+}
+TEST(music, a_saved_song_goes_on_the_same) {
+  std::vector<CharacterDef> defs = Stage::cast();
+  World a(flat(), {defs[0]}, 5);
+  a.addFighter(0, 0, Brain::Bot, {-3, 0}), a.addFighter(0, 1, Brain::Bot, {3, 0});
+  int sung = 0;
+  for (int i = 0; i < 60 * 40; ++i) {
+    if (i % 97 == 0) {
+      World b(flat(), {defs[0]}, 9);
+      b.addFighter(0, 0, Brain::Bot, {-3, 0}), b.addFighter(0, 1, Brain::Bot, {3, 0});
+      CHECK(b.load(a.save()) && a.checksum() == b.checksum());
+      World c(a);
+      for (int k = 0; k < 90; ++k) b.step({}), c.step({});
+      CHECK(b.checksum() == c.checksum());
+    }
+    a.step({}), sung += count(a, EventKind::Sung);
+  }
+  CHECK(sung > 3);
+}
+TEST(music, better_bots_play_better) {
+  float last = 0;
+  for (int level = 0; level < 4; ++level) {
+    World w(flat(), Stage::cast(), 3);
+    w.addFighter(0, 0, Brain::Bot, {-2, 0}), w.addFighter(1, 1, Brain::Dummy, {2, 0});
+    w.setLevel(0, BotLevel(level));
+    float good = 0, all = 0;
+    for (int i = 0; i < 60 * 90; ++i) {
+      w.step({});
+      for (const Event& e : w.events()) if (e.kind == EventKind::Noted || e.kind == EventKind::Missed) ++all, good += e.kind == EventKind::Noted && int(e.amount) == Sharp;
+    }
+    std::printf("  %d: %.0f of %.0f right on the beat\n", level, good, all);
+    CHECK(all > 60 && good / all > last + .03f);
+    last = good / all;
+  }
+  CHECK(last > .93f);
+}
+TEST(music, bad_songs_are_refused) {
+  const std::string text = slurp(VOR_ASSETS "/characters/pell.json");
+  const auto swap = [&](const std::string& from, const std::string& to, const char* word) {
+    const size_t at = text.find(from);
+    CHECK(at != std::string::npos);
+    std::string bad = text;
+    if (at != std::string::npos) rejects(true, bad.replace(at, from.size(), to), word);
+  };
+  swap("[1, 2, \"f4\"]", "[1, 4, \"f4\"]", "verses");
+  swap("[1, 2, \"f4\"]", "[1, 2]", "beat, key, tone");
+  swap("[1.5, 3, \"a4\"], [2, 3, \"a4\"]", "[2, 3, \"a4\"], [1.5, 3, \"a4\"]", "comes before");
+  swap("[1.5, 3, \"a4\"], [2, 3, \"a4\"]", "[1.8, 3, \"a4\"], [2, 3, \"a4\"]", "too soon");
+  swap("[7, 3, \"a4\"]", "[7.9, 3, \"a4\"]", "before the verse does");
+  swap("\"music\": {", "\"musik\": {", "musik");
+  swap("\"near\": 6", "\"near\": 14", "near");
+}
+
 // ---- whole fights
 std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "pell"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -4011,6 +4237,7 @@ TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap"
 TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
 TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
 TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "doorman", "last_word", "sounding_stake", "red_draw", "quickwire", "deadhand", "core_rounds", "slide", "way_out"}); }
+TEST(newcomers, pell_against_everyone) { newcomer(23, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);

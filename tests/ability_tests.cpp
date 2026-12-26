@@ -132,6 +132,25 @@ void the_wasps_are_told() {
     CHECK(std::any_of(info.notes.begin(), info.notes.end(), [](const std::string& n) { return n.starts_with("Calls 5"); }));
   }
 }
+// A song is told by its notes, and a blow by how close to the beat it came.
+void the_songs_are_told() {
+  Trial t("pell", 3);
+  const AbilityInfo blow = t.info(Attack);
+  CHECK(blow.lines.size() == 1);
+  const AbilityDef& def = t.w.def(t.me().def).abilities[Attack];
+  const int beat = t.w.def(t.me().def).music.beat;
+  const struct { int late; float damage; } blows[] = {{0, blow.lines[0].amount}, {5, def.near[0].damage}, {13, def.effects[0].damage}};      // right on the beat, close to it, and off it
+  for (const auto& b : blows) {
+    bool typed = true;
+    for (int k = 0; k < 60 || (t.me().pulse + 1 - b.late) % beat != 0; ++k) t.step();
+    CHECK(std::abs(t.use(Attack, .3f, typed, blow.lines[0].type) - b.damage) < .02f && typed);
+  }
+  const auto says = [](const AbilityInfo& info, const char* what) { return std::any_of(info.notes.begin(), info.notes.end(), [&](const std::string& n) { return n.find(what) != std::string::npos; }); };
+  for (int slot : {Skill, Skill2, Skill3, Ult}) {
+    const AbilityInfo info = t.info(slot);
+    CHECK(info.lines.size() >= 2 && says(info, "beat"));
+  }
+}
 // Orrek's cuts: told for one, and all of them together while they are there.
 void the_cuts_are_counted() {
   Trial t("orrek", 1.4f);
@@ -245,7 +264,7 @@ void everything_is_told() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"counting", what_an_item_counts}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"everything", everything_is_told}};
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"songs", the_songs_are_told}, {"counting", what_an_item_counts}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"everything", everything_is_told}};
   int ran = 0;
   for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
   std::printf("%d failures\n", failures);

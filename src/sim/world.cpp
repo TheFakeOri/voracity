@@ -434,8 +434,11 @@ void World::Ops::control(Fighter& f, const Input& in) {
     if (!in.hold[s]) m.spent[s] = false;
     const bool pressed = in.hold[s] && !m.held[s];
     if (d.music.exists()) {
-      if (pressed) m.beat[s] = uint8_t(w.judged(f, w.toBeat(f)));
       const int key = s == Slot::Skill ? 0 : s == Slot::Skill2 ? 1 : s == Slot::Skill3 ? 2 : -1;
+      if (pressed && !f.playing()) {             // of several presses for one blow the worst counts, or hammering would find the beat by itself
+        const uint8_t now = uint8_t(w.judged(f, w.toBeat(f)));
+        m.beat[s] = m.beat[s] != Unheard && m.buffer[s] > 0 ? std::min(m.beat[s], now) : now;
+      }
       if ((f.playing() && (key >= 0 || s == Slot::Attack)) || (f.hush > 0 && key >= 0)) {       // both hands are on the keys
         if (f.playing() && key >= 0 && !waiting) playKey(f, key, pressed, in);
         m.buffer[s] = m.queue[s] = 0, m.held[s] = in.hold[s], m.spent[s] = key >= 0 && in.hold[s];

@@ -109,14 +109,16 @@ struct Teller {
       if (e.kind == EffectKind::Reap) { reap(e); continue; }
       size_t same = 1;
       while (i + same < list.size() && alike(list[i], list[i + same])) ++same;
-      const int times = int(same) * (e.kind == EffectKind::Projectile ? e.count : 1);
+      const int shots = int(same) * (e.kind == EffectKind::Projectile ? e.count : 1);
+      const bool wide = e.kind == EffectKind::Projectile && shots > 1 && e.pierce && (e.apart > 0 || e.fan > 2);      // a wall or a ring of them: nobody can be hit by all
+      const int times = wide ? 1 : shots;
       if (e.damage > 0 && (e.kind != EffectKind::Dash || e.hitOnPass)) {
         std::string how;
         const std::string each = std::to_string(times) + (e.kind == EffectKind::Projectile ? " shots" : " hits") + " of " + amountText(e.damage * strength * factor(e.type)) + ", if all of them land";
         switch (e.kind) {
           case EffectKind::MeleeCone: how = times > 1 ? each : creature ? "to every enemy in front of it" : "to every enemy in front of you"; break;
           case EffectKind::Projectile:
-            how = times > 1 ? each : e.wielded ? "to every enemy in its way, each time it comes by" : e.pierce ? "to every enemy in its way" : "to whoever it hits";
+            how = times > 1 ? each : wide ? "for each of the " + std::to_string(shots) + " shots " + (e.apart > 0 ? "side by side" : "to all sides") : e.wielded ? "to every enemy in its way, each time it comes by" : e.pierce ? "to every enemy in its way" : "to whoever it hits";
             if (e.splash > 0) how = times > 1 ? each + ", " + metres(e.splash) + " around each" : "to every enemy within " + metres(e.splash) + " of where it lands";
             break;
           case EffectKind::Dash: how = "to every enemy you pass"; break;

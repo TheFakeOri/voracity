@@ -148,7 +148,7 @@ void World::Ops::playKey(Fighter& f, int key, bool pressed, const Input& in) {
 void World::Ops::accompany(const Fighter& self, Input& in) {
   const MusicDef& music = w.def(self.def).music;
   if (!music.exists() || self.act == Act::Dead || w.phase_ != Phase::Fighting) return;
-  constexpr float kLoose[4] = {7.f, 4.6f, 3.f, 1.6f}, kForgets[4] = {.20f, .09f, .03f, .0f};    // by BotLevel: steps it is off, and how often it leaves a note out
+  constexpr float kLoose[4] = {9.5f, 7.f, 4.2f, 1.8f}, kForgets[4] = {.22f, .11f, .04f, .0f};    // by BotLevel: steps it is off, and how often it leaves a note out
   Memory& m = w.memory_[size_t(self.id)];
   const auto off = [&](uint32_t seed) {                    // between -1.5 and 1.5, mostly close to 0
     const auto part = [&](unsigned shift) { return float(seed >> shift & 255) / 255.f - .5f; };

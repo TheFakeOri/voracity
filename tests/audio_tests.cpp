@@ -172,6 +172,32 @@ TEST(mix, loops_end_when_nobody_holds_them) {
   listen(a, .5f);
   CHECK(listen(a, .5f).peak < 1e-4f);
 }
+// Music has to be where the beat is, also after the game has jumped.
+TEST(mix, music_stays_with_the_clock) {
+  constexpr double step = 1 / 60.;
+  const auto record = [&](double from, int jumpAt, double jump) {
+    Audio a;
+    a.init(VOR_ASSETS, false), a.finishLoading();
+    a.ear({0, 0});
+    std::vector<float> out(size_t(kStep) * 2 * 120);
+    double now = from;
+    for (int i = 0; i < 120; ++i) {
+      if (i == jumpAt) now += jump;
+      a.follow(5, "song", "drowned_march_1", flat(), now), now += step;
+      a.update(float(step)), a.render(out.data() + size_t(i) * kStep * 2, kStep);
+    }
+    return out;
+  };
+  const auto apart = [](const std::vector<float>& a, const std::vector<float>& b) {                 // over the last half second, against how loud it is
+    double off = 0, all = 0;
+    for (size_t i = a.size() * 3 / 4; i < a.size(); ++i) off += double(a[i] - b[i]) * double(a[i] - b[i]), all += double(a[i]) * double(a[i]);
+    CHECK(all > 1e-3);
+    return off / all;
+  };
+  const std::vector<float> straight = record(.5, -1, 0);
+  CHECK(apart(straight, record(.1, 40, .4)) < .02);          // the beat jumped, and the music after it
+  CHECK(apart(straight, record(.1, -1, 0)) > .3);
+}
 TEST(mix, hush_pause_and_volume) {
   Audio& a = shipped();
   Play p = at(0, 0, 3);
