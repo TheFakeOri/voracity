@@ -6,7 +6,7 @@
 namespace vor {
 using namespace tone;
 namespace {
-enum Id { IdFight = 1000, IdOnline, IdTraining, IdSettings, IdQuit, IdRounds, IdForward, IdBot, IdRematch, IdChange, IdMenu, IdLobby, IdLevel = 1100, IdMove = 2000 };
+enum Id { IdFight = 1000, IdOnline, IdTraining, IdSettings, IdQuit, IdRounds, IdForward, IdBot, IdRematch, IdChange, IdMenu, IdLobby, IdItems, IdLevel = 1100, IdMove = 2000 };
 constexpr float kEdge = 88;                      // from the sides of the screen
 constexpr float kVersus = 3.1f;                  // seconds the two are shown at least
 std::string clock(float seconds) { char t[24]; const int s = int(seconds + .5f); std::snprintf(t, sizeof t, "%d:%02d", s / 60, s % 60); return t; }
@@ -23,7 +23,7 @@ void drawWordmark(Ui& ui, glm::vec2 c, float size, float in) {
 
 Front::Front(Content& c, const Roster& r, Settings& s, Stage& stage) : content_(c), roster_(r), settings_(s), stage_(stage),
   random_(uint32_t(std::chrono::steady_clock::now().time_since_epoch().count())) {
-  plan.rounds = settings_.rounds, plan.level = settings_.level;
+  plan.rounds = settings_.rounds, plan.level = settings_.level, plan.draft = settings_.draft;
   if (const int i = c.find(settings_.fighter); c.playable(i)) plan.me = i;
   if (const int i = c.find(settings_.rival); c.playable(i)) plan.rival = i;
   shown_ = roster_.at(plan.me);
@@ -121,6 +121,7 @@ std::vector<Front::Button> Front::buttons(const Ui& ui) const {
     const float y = strip(ui).front().pos.y - 76;
     for (int i = 0; i < 4; ++i) out.push_back({IdLevel + i, {{kEdge + 96 + 96 * float(i), y}, {90, 44}}, kLevels[i].name, {}});
     out.push_back({IdRounds, {{kEdge + 96 + 4 * 96 + 16, y}, {216, 44}}, "First to " + std::to_string(plan.rounds) + (plan.rounds == 1 ? " round" : " rounds"), {}});
+    if (!content_.shop.items.empty()) out.push_back({IdItems, {{kEdge + 96 + 4 * 96 + 16 + 224, y}, {180, 44}}, plan.draft ? "Items: Draft" : "Items: Shop", {}});
   }
   if (screen_ == Screen::Results) {
     float y = ui.room.y - 128;
@@ -144,6 +145,7 @@ Front::Ask Front::press(int id) {
       plan.rounds = kRounds[(at + 1) % n];
       break;
     }
+    case IdItems: plan.draft = !plan.draft, settings_.draft = plan.draft, settings_.changed = true; break;
     case IdForward: return confirm();
     case IdBot: plan.level = (plan.level + 1) % 4, settings_.level = plan.level, settings_.changed = true; break;
     case IdLevel: case IdLevel + 1: case IdLevel + 2: case IdLevel + 3: plan.level = id - IdLevel, settings_.level = plan.level, settings_.changed = true; break;
@@ -229,6 +231,7 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
       plan.rounds = kRounds[std::clamp(at + did.turned, 0, int(std::size(kRounds)) - 1)];
       sound_ = "press";
     }
+    if (focus_.on == IdItems && did.turned) press(IdItems);
     // Dragging anywhere else turns the fighter around.
     const bool free = std::none_of(list.begin(), list.end(), [&](const Choice& c) { return c.box.has(pointer); });
     if (in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) && free) dragging_ = true;
@@ -389,7 +392,8 @@ void Front::drawChoice(Ui& ui) const {
   }
   hints(ui, {ui.room.x - kEdge, ui.room.y - 32}, {{"Enter", rival ? "Start" : "Next"}, {"Esc", "Back"}});
   const int level = focus_.on >= IdLevel && focus_.on < IdLevel + 4 ? focus_.on - IdLevel : plan.level;
-  if (rival && !plan.training) ui.text({kEdge, ui.room.y - 32}, std::string(kLevels[level].name) + " bot: " + kLevels[level].note, {17, kDim, kNarrow, .04f});
+  if (rival && !plan.training && focus_.on == IdItems) ui.text({kEdge, ui.room.y - 32}, plan.draft ? "Draft: before each round you choose one of four items" : "Shop: before each round you get gold to buy items with", {17, kDim, kNarrow, .04f});
+  else if (rival && !plan.training) ui.text({kEdge, ui.room.y - 32}, std::string(kLevels[level].name) + " bot: " + kLevels[level].note, {17, kDim, kNarrow, .04f});
   else ui.text({kEdge, ui.room.y - 32}, "Drag the fighter to turn them", {16, kFaint, kNarrow, .04f});
 }
 
@@ -413,7 +417,7 @@ void Front::drawVersus(Ui& ui) const {
   ui.alpha = in(.6f, .5f);
   ui.sign(Sign::Fang, {cx, y - 4}, 34, kBrass);
   ui.sign(Sign::Fang, {cx, y - 14}, 20, {.05f, .045f, .04f, 1});
-  if (!plan.training) ui.text({cx, y + 80}, "First to " + std::to_string(plan.rounds), {21, kBone, kNarrow, .10f, 1});
+  if (!plan.training) ui.text({cx, y + 80}, "First to " + std::to_string(plan.rounds) + (plan.draft ? ", draft" : ""), {21, kBone, kNarrow, .10f, 1});
   ui.text({cx, 62}, upper(content_.arena.title), {21, kDim, kNarrow, .30f, 1});
   ui.alpha = 1;
   if (const int lost = failed(); lost >= 0) {

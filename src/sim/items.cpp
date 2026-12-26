@@ -82,32 +82,49 @@ float World::cooldown(const Fighter& f, int slot, int pick) const {
 
 // ---- the shop
 float World::shopTime() const {
-  return std::count_if(fighters_.begin(), fighters_.end(), [](const Fighter& f) { return f.brain == Brain::Human; }) > 1 ? shop().seconds * (round_ <= 1 ? 1.5f : 1.f) : 0.f;   // nobody waits for you but a bot
+  const float seconds = market_ == Market::Draft ? shop().draftSeconds : shop().seconds;
+  return std::count_if(fighters_.begin(), fighters_.end(), [](const Fighter& f) { return f.brain == Brain::Human; }) > 1 ? seconds * (round_ <= 1 ? 1.5f : 1.f) : 0.f;   // nobody waits for you but a bot
 }
 int World::price(const Fighter& f, int item) const {
-  if (market_ == Market::Open) return 0;
+  if (market_ == Market::Open || market_ == Market::Draft) return 0;
   const ItemDef& d = shop().items[size_t(item)];
   const int part = d.part >= 0 ? placeOf(f, d.part) : -1;
   return std::max(0, shop().price[d.tier - 1] - (part >= 0 ? shop().price[shop().items[size_t(d.part)].tier - 1] : 0));
 }
 Deal World::deal(const Fighter& f, int item) const {
   if (!trading() || item < 0 || size_t(item) >= shop().items.size() || f.brain == Brain::Creature) return Deal::Closed;
-  const ItemDef& d = shop().items[size_t(item)];
-  if (placeOf(f, item) >= 0) return Deal::Owned;
-  const int part = d.part >= 0 ? placeOf(f, d.part) : -1;
-  int keys = 0, room = 0;
-  for (int i = 0; i < kItems; ++i) {
-    const ItemDef* has = this->item(f, i);
-    room += !has || i == part;
-    keys += has && i != part && has->power.when == When::Key;
-  }
-  if (d.power.when == When::Key && keys >= kItemKeys) return Deal::Keys;
-  if (room == 0) return Deal::Full;
+  if (market_ == Market::Draft && (f.done || std::find(std::begin(f.choices), std::end(f.choices), uint8_t(item + 1)) == std::end(f.choices))) return placeOf(f, item) >= 0 ? Deal::Owned : Deal::Closed;
+  if (const Deal d = takes(f, item); d != Deal::Fine) return d;
   return price(f, item) > f.gold ? Deal::Poor : Deal::Fine;
+}
+Deal World::takes(const Fighter& f, int item) const {
+  if (placeOf(f, item) >= 0) return Deal::Owned;
+  const int place = placeFor(f, item);
+  int keys = 0;
+  for (int i = 0; i < kItems; ++i) if (const ItemDef* has = this->item(f, i); has && i != place) keys += has->power.when == When::Key;
+  if (shop().items[size_t(item)].power.when == When::Key && keys >= kItemKeys) return Deal::Keys;
+  return place < 0 ? Deal::Full : Deal::Fine;
+}
+int World::placeFor(const Fighter& f, int item) const {
+  const bool draft = market_ == Market::Draft;
+  const int part = shop().items[size_t(item)].part;          // in a draft nothing is built from anything, one keeps both
+  if (const int place = part >= 0 && !draft ? placeOf(f, part) : -1; place >= 0) return place;
+  int weakest = -1;
+  for (int i = 0; i < kItems; ++i) {
+    if (!f.items[i]) return i;
+    if (weakest < 0 || this->item(f, i)->tier < this->item(f, weakest)->tier) weakest = i;
+  }
+  return draft ? weakest : -1;
 }
 
 void World::Ops::trade(Fighter& f, uint8_t order) {
   if (!w.trading() || order == 0) return;
+  if (w.market_ == Market::Draft && order >= kSell) {      // nothing is sold. Whoever doesn't choose gets what suits it, or keeps what it has once there is no room
+    const int best = order == kDone && !f.done ? suited(f) : -1;
+    f.done |= order == kDone || (order == kNotDone && f.items[kItems - 1]);
+    if (best < 0) return;
+    f.done = false, order = buying(best);
+  }
   if (order == kDone || order == kNotDone) { f.done = order == kDone && w.phase_ == Phase::Shop; return; }
   const float before = w.most(f);
   const auto forget = [&](int place) { f.itemWait[place] = f.itemFor[place] = f.itemTally[place] = f.itemTime[place] = 0, f.itemMate[place] = 0; };
@@ -123,13 +140,13 @@ void World::Ops::trade(Fighter& f, uint8_t order) {
   } else {
     const int item = int(order) - 1;
     if (w.deal(f, item) != Deal::Fine) return;
-    const int price = w.price(f, item), part = w.shop().items[size_t(item)].part;
-    int place = part >= 0 ? w.placeOf(f, part) : -1;
-    if (place < 0) place = int(std::find(std::begin(f.items), std::end(f.items), uint8_t(0)) - std::begin(f.items)), f.worth[place] = 0;
+    const int price = w.price(f, item), place = w.placeFor(f, item);
+    if (!f.items[place] || w.market_ == Market::Draft) f.worth[place] = 0;
     f.items[place] = uint8_t(item + 1);
     f.gold -= price, f.worth[place] += price;          // the whole price comes back for as long as the shop stays open
     forget(place);
     tell(EventKind::Bought, item, price);
+    f.done |= w.market_ == Market::Draft;
   }
   if (f.act == Act::Dead) return;
   const float now = w.most(f);
@@ -145,6 +162,11 @@ void World::Ops::openShop() {
   for (Fighter& f : w.fighters_) {
     f.done = false;
     if (f.brain != Brain::Human && f.brain != Brain::Bot) continue;
+    if (w.market_ == Market::Draft) {
+      offer(f);
+      if (f.brain == Brain::Bot || !f.choices[0]) trade(f, kDone);
+      continue;
+    }
     f.gold += w.round_ <= 1 ? s.start : std::min(s.most, s.round + (w.round_ - 2) * s.more) + (w.lastWinner_ >= 0 && w.lastWinner_ != f.team ? s.lost : 0);
     if (f.brain == Brain::Bot) furnish(f), f.done = true;
   }
@@ -152,10 +174,12 @@ void World::Ops::openShop() {
 
 void World::Ops::closeShop() {
   const ShopDef& s = w.shop();
+  if (w.market_ == Market::Draft) for (Fighter& f : w.fighters_) if (!f.done && (f.brain == Brain::Human || f.brain == Brain::Bot)) trade(f, kDone);   // out of time
   w.phase_ = Phase::Countdown;
   w.phaseTime_ = w.round_ > 1 && w.toWin_ > 0 ? -kBetween : 0.f;
   for (Fighter& f : w.fighters_) {
     f.done = false;
+    std::fill(std::begin(f.choices), std::end(f.choices), uint8_t(0));
     for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) f.worth[i] = int(s.back * float(s.price[d->tier - 1]));
   }
   Event e;
@@ -163,15 +187,53 @@ void World::Ops::closeShop() {
   w.events_.push_back(e);
 }
 
-// The best things it can pay for, with a taste of its own. Somebody who fights with a weapon wants other things than somebody who lives off abilities.
-void World::Ops::furnish(Fighter& f) {
+// One for the weapon, one for the body, one for the abilities and one of any kind, all of the tier of this round. Only if there aren't enough
+// of those that the fighter could carry, weaker ones fill the gaps.
+void World::Ops::offer(Fighter& f) {
   const std::vector<ItemDef>& all = w.shop().items;
+  std::fill(std::begin(f.choices), std::end(f.choices), uint8_t(0));
+  int n = 0;
+  const auto add = [&](int tier, int group) {
+    std::vector<int> some;
+    for (int i = 0; i < int(all.size()); ++i)
+      if (all[size_t(i)].tier == tier && (group < 0 || all[size_t(i)].group == group) && w.takes(f, i) == Deal::Fine && std::find(f.choices, f.choices + n, uint8_t(i + 1)) == f.choices + n) some.push_back(i);
+    if (some.empty()) return false;
+    f.choices[n++] = uint8_t(some[std::min(some.size() - 1, size_t(random() * float(some.size())))] + 1);
+    return true;
+  };
+  const int tier = w.draftTier();
+  for (int g = 0; g < kItemGroups && n < kChoices; ++g) add(tier, g);
+  for (int t = tier; t >= 1; --t) while (n < kChoices && add(t, -1)) {}
+}
+int World::Ops::suited(const Fighter& f) {
+  const std::vector<float> liked = taste(f);
+  int best = -1;
+  float most = 0;
+  for (const uint8_t c : f.choices) {
+    if (!c) continue;
+    const ItemDef& d = w.shop().items[size_t(c - 1)];
+    const ItemDef* old = w.item(f, w.placeFor(f, c - 1));    // what would have to go for it
+    const float worth = liked[size_t(c - 1)] * float(w.shop().price[d.tier - 1]);
+    if ((!old || old->tier < d.tier) && w.deal(f, c - 1) == Deal::Fine && worth > most) most = worth, best = c - 1;
+  }
+  return best;
+}
+
+// Somebody who fights with a weapon wants other things than somebody who lives off abilities. And everybody has a taste of their own.
+std::vector<float> World::Ops::taste(const Fighter& f) {
   const float weapon = armed(w.def(f.self));
   std::vector<float> liked;
-  for (const ItemDef& d : all) {
+  for (const ItemDef& d : w.shop().items) {
     const float fits = d.group == 0 ? .35f + 1.3f * weapon : d.group == 2 ? .35f + 1.3f * (1 - weapon) : 1.3f;
     liked.push_back(fits * random(.6f, 1.4f));
   }
+  return liked;
+}
+
+// The best things it can pay for.
+void World::Ops::furnish(Fighter& f) {
+  const std::vector<ItemDef>& all = w.shop().items;
+  const std::vector<float> liked = taste(f);
   for (int tries = 0; tries < 12; ++tries) {
     int best = -1;
     float most = 0;

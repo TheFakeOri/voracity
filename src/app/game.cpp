@@ -37,7 +37,7 @@ void Game::newMatch() {
   offline_->setLevel(1, BotLevel(level_));
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, World::kRoundLimit);
-  if (!content_.shop.items.empty()) offline_->market(rounds_ > 0 ? Market::Rounds : Market::Open);
+  if (!content_.shop.items.empty()) offline_->market(rounds_ == 0 ? Market::Open : draftMode_ ? Market::Draft : Market::Rounds);
   if (opens_) offline_->opening(World::kOpening);
   world_ = offline_.get();
   me_ = 0;
@@ -52,7 +52,7 @@ void Game::start(const MatchPlan& plan, bool opening) {
   nextCharacter_ = nextOpponent_ = -1;
   character_ = plan.me, opponent_ = plan.rival;
   versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
-  rounds_ = plan.training ? 0 : plan.rounds;
+  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft;
   opens_ = opening && !plan.training;
   newMatch();
   opens_ = false;
@@ -1298,7 +1298,13 @@ void Game::logEvent(const Event& e) const {
       if (e.fx == "found") std::printf("%.2f found %s %s %d\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).id.c_str(), int(e.amount));
       else std::printf("%.2f aided %s %s %.1f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount));
       break;
-    case EventKind::ShopOpened: std::printf("%.2f shop opens, gold %d and %d\n", t, world_->fighters()[0].gold, world_->fighters()[1].gold); break;
+    case EventKind::ShopOpened: 
+      if (world_->market() == Market::Draft) for (const Fighter& f : world_->fighters()) {
+        std::string all;
+        for (const uint8_t i : f.choices) if (i) all += " " + world_->shop().items[size_t(i - 1)].id;
+        if (!all.empty()) std::printf("%.2f draft for %s:%s\n", t, name(f.id), all.c_str());
+      } else std::printf("%.2f shop opens, gold %d and %d\n", t, world_->fighters()[0].gold, world_->fighters()[1].gold);
+      break;
     case EventKind::ShopClosed: std::printf("%.2f shop closes\n", t); break;
     case EventKind::Bought: std::printf("%.2f bought %s %s for %.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
     case EventKind::Sold: std::printf("%.2f sold %s %s for %.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;

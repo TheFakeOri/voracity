@@ -57,6 +57,9 @@ struct World::Ops {
   void openShop();
   void closeShop();
   void furnish(Fighter&);                           // a bot goes shopping
+  std::vector<float> taste(const Fighter&);         // how much it likes each item
+  void offer(Fighter&);                             // the choices of a draft
+  int suited(const Fighter&);                       // among them, or -1 to keep what it has
   void items(Fighter&, const Input&, bool canAct);  // waits, health that comes back, keys
   void trigger(Fighter&, When, int other = -1);
   void release(Fighter&, int place, glm::vec2 aim, int other);     // the power of one of them

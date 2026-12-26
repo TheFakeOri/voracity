@@ -97,6 +97,12 @@ void World::leaveTo(int fighter, BotLevel level) {
   fighters_[size_t(fighter)].brain = Brain::Bot;
   Memory& m = memory_[size_t(fighter)];
   m.level = level, m.target = -1;
+  if (phase_ != Phase::Shop || fighters_[size_t(fighter)].done) return;
+  Ops ops{*this};                                // nobody has to wait for its shopping
+  Fighter& f = fighters_[size_t(fighter)];
+  if (market_ == Market::Draft) ops.trade(f, kDone);
+  else ops.furnish(f);
+  f.done = true;
 }
 
 Ground World::ground() const { return {arena(), &built_}; }
@@ -145,7 +151,7 @@ void World::step(const Input* byFighter, size_t count) {
   events_.swap(pending_);
   Ops ops{*this};
   phaseTime_ += kStep;
-  if (phase_ == Phase::Countdown && market_ == Market::Rounds && !shopped_ && phaseTime_ > -kEps) {
+  if (phase_ == Phase::Countdown && betweenRounds() && !shopped_ && phaseTime_ > -kEps) {
     ops.openShop();
   } else if (phase_ == Phase::Shop) {
     if ((shopTime() > 0 && phaseTime_ >= shopTime()) || std::all_of(fighters_.begin(), fighters_.end(), [](const Fighter& f) { return f.done || (f.brain != Brain::Human && f.brain != Brain::Bot); })) ops.closeShop();
@@ -157,7 +163,7 @@ void World::step(const Input* byFighter, size_t count) {
   } else if (phase_ == Phase::RoundOver && phaseTime_ >= kRoundOver - kEps && !matchOver()) {
     ++round_;
     ops.resetRound(events_);
-    if (toWin_ > 0 && market_ != Market::Rounds) phaseTime_ = -kBetween;
+    if (toWin_ > 0 && !betweenRounds()) phaseTime_ = -kBetween;
   }
 
   // Everyone decides on the same picture of the world, then everyone acts.

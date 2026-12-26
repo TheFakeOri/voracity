@@ -73,6 +73,7 @@ std::vector<Box> ShopPage::layout(const ShopDef& s) {
 }
 
 void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, const World& w, int me, float dt) {
+  if (w.market() == Market::Draft) return updateDraft(in, pointer, screen, w, me, dt);
   const Fighter& f = w.fighters()[size_t(me)];
   time_ += dt, denied_ += dt;
   FrameScene none;
@@ -168,7 +169,8 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
 }
 
 void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content, const Roster& roster, const World& w, int me, const std::string& opponent) const {
-  const Fighter &f = w.fighters()[size_t(me)], &foe = w.fighters()[size_t(1 - me)];
+  if (w.market() == Market::Draft) return drawDraft(scene, screen, content, roster, w, me, opponent);
+  const Fighter& f = w.fighters()[size_t(me)];
   const ShopDef& s = w.shop();
   const bool free = w.market() == Market::Open;
   Ui ui(scene, screen, menuScale(screen));
@@ -228,17 +230,7 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
     drawItem(ui, content, f.items[i] - 1, b, 1, on == kPlaces + i);
     if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x + 4, b.bottom() - 14}, kItemKeyNames[key++], 21);
   }
-  // The other one's
-  const float left = kLeft + 6 * 84 + 46;
-  drawPortrait(ui, content, roster.of(foe.self), {{left, 734}, {70, 70}}, .85f);
-  ui.frame({{left, 734}, {70, 70}}, kFoe, 1.5f, 2);
-  ui.text({left, 716}, upper(Ui::fit(opponent, 260, {16})), {16, kFoe, kNarrow, .12f});
-  if (!free && foe.done) ui.text({left + 6 * 54 + 78, 716}, "Ready", {17, kGood, kNarrow, .05f, 2});
-  for (int i = 0; i < kItems; ++i) {
-    const Box b{{left + 84 + float(i) * 54, 746}, {46, 46}};
-    if (foe.items[i]) drawItem(ui, content, foe.items[i] - 1, b, .9f);
-    else ui.frame(b, with(kBone, .10f), 1, 4);
-  }
+  drawOthers(ui, content, roster, w, me, opponent);
   details(ui, content, w, f, looked, on >= kPlaces && on < kPlaces + kItems ? on - kPlaces : -1);
   if (free) primary(ui, done(), "Close", "or press B", on == kReady, focus_.lit, time_);
   else if (f.done) button(ui, done(), "Waiting for " + opponent, on == kReady, true, focus_.lit);
