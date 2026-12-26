@@ -65,7 +65,13 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After 90 seconds the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+
+### Finding each other
+
+The map is large. The small map in the lower left corner shows you, your team, the places where creatures live and, for Tack, the chests. An opponent is on it while you see them, and for a few seconds after. A portrait at the edge of the screen points to an opponent in view who is further away than the screen reaches.
+
+Every 25 seconds of a round the bell in the middle tolls, and for three seconds everybody sees where all the others are. Whoever has not fought for a moment and has no opponent close by runs up to a third faster.
 
 ### Tollcrabs
 
@@ -112,7 +118,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Hask | Night warden with a pistol and a strong searchlight, who sees nothing outside its beam. Whoever stands in his light gets lit, more and more. He watches the rest of the arena through his trail cameras. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
 | Orsin Vale | Card duelist. Fights with thrown cards while the monsters, traps and spells that his deck deals him do the rest. His ultimate calls a legend. |
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
-| Ismene Quarl | Blade weaver, half woman, half loom. A burning blade she can charge, throw and pull back, five odd tools, and a line that pulls her wherever she aims. Her blade sends shots back. |
+| Ismene Quarl | Blade weaver, half woman, half loom. A slow, heavy blade she can charge, and throw like a boomerang that flies on until she calls it, five odd tools, a line that pulls her wherever she aims, and five wasps for the end. A well-timed blow sends shots back. |
 | Halden Roe | Salvager with four guns. Whoever plays him sees the fight through his eyes, in first person, while everybody else sees it from above. A sensor in the ground shows him opponents through walls, and for a few seconds his bullets go through them too. |
 
 Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
@@ -282,20 +288,20 @@ Ismene fights with a blade of burning thread, and most of what she does turns on
 
 | Ability | What it does |
 |---|---|
-| The Selvage (left click) | A wide cut. Shots that meet the swing fly back at whoever fired them, with half their damage. A swing that meets nothing, neither an opponent nor something that can be broken nor a shot, can't be repeated for 3.5 seconds. |
-| Draw Taut (1) | Hold to charge, let go to lunge and cut. A full charge cuts wider, harder and slows. Shots from the front bounce off while she holds it. |
-| Cast Off (2) | Throws the blade through everybody on its way to the pointer, where it sticks in the ground. Press again to pull it back through walls and people. It comes back by itself after a while. |
+| The Selvage (left click) | A slow, heavy cut. A shot that meets the blade within about a tenth of a second of the blow flies back at whoever fired it, with 80% of its damage. Earlier or later it simply hits. |
+| Draw Taut (1) | Hold to charge, let go to lunge and cut. A full charge cuts wider, harder and slows. Holding it stops nothing; only the cut itself sends shots back. |
+| Cast Off (2) | Throws the blade like a boomerang. It never stops or sticks: it cuts through people, glances off walls and comes round in wide bends for as long as you like. Press again to pull it back through walls and people. |
 | Work basket (3) | Five tools, each with its own cooldown. Hold the key and turn the wheel to choose, let go to use. |
 | Long Stitch (Space) | A line to the pointer that pulls her there, over water and low walls. Two charges. |
-| Full Loom (R) | Five seconds in a ring of threads that sends all shots back, cuts whoever is close and makes everything ready twice as fast. |
+| Loose Ends (R) | Five Pinwasps with short blades tear loose and hunt for ten seconds. They fly and look over walls, share opponents out, circle them and dart in. One solid hit brings a wasp down, a dart can be sidestepped, and a dash leaves them behind for a while. |
 
 | Tool | What it does |
 |---|---|
 | Moth Hole | Drags opponents in, swallows their shots, then snaps shut. |
-| Distaff | A steady beam that follows the pointer slowly. |
-| Thimble Cannon | A shell that bursts and throws everybody back. |
+| Distaff | Winds up for half a second, then burns across 22 metres. The beam follows the pointer slowly. |
+| Thimble Cannon | A shell that bursts wide and throws everybody back. |
 | Snag | A trap that hurts and holds whoever comes close. Two at a time. |
-| Lacestar | Hangs in the air and fires five rays at once, three times. Lines on the ground show where. It can be shot down. |
+| Lacestar | Hangs in the air and fires six rays at once, three times. Lines on the ground show where. It can be shot down. |
 
 What rolls along the ground, such as Maud's towers and Holgrun's fault line, is too heavy to be sent back.
 
@@ -519,18 +525,21 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
 
 The fights take place in Knellwater, an abbey that sank into its lake. Its bell lies cracked where the tower dropped it, in the middle of the map.
 Around it are a chapel without a roof (north-west), a cloister with a pool (north-east), a boat quay (south-west) and a graveyard (south-east).
+A moat with bridges closes the abbey in. Outside it are a village (west), a foundry (east), a wood with standing stones (north), a market (south), the tombs of the abbots (north-west), a light tower (south-east), a fallen stone giant (north-east) and a boatyard (south-west). All of it measures 132 by 92 metres.
 Every wall has a twin on the other side of the bell, so both players start with the same map. Canals stop fighters but not shots.
 
-Scripts make the whole map from nothing: textures, models, ground, sky and layout. The plan is in `tools/knellwater/build.py`. To change it:
+Scripts make the whole map from nothing: textures, models, ground, sky and layout. The plan of the abbey is in `tools/knellwater/build.py`, that of everything outside the moat in `outskirts.py`. `kit.py` and `town.py` make the single pieces, `ground.py` the ground. To change it:
 
     pip install numpy scipy pillow shapely trimesh embreex
     python tools/knellwater/textures.py assets/models/tex      # about a minute, only after a change to the textures
     python tools/knellwater/sky.py assets/env/knellwater.hdr   # only after a change to the sky
-    python tools/knellwater/build.py .                         # half a minute
+    python tools/knellwater/build.py .                         # a minute
 
 `map_view`, built next to the game, takes pictures of chosen places without playing.
 
-`assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`. The game falls back to it if Knellwater is missing.
+`assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`.
+
+Large arenas may also have `knell` (every so many seconds a bell shows everybody where the others are), `stride` (how much faster somebody runs who is alone, 0.35 = 35%), `limit` (seconds until the hunger comes) and `look.chart` (the picture for the map in the corner). A prop with `reach` is left out of the picture further than that many metres from the camera; small things on the ground have it. `ruins.json` has none of these. The game falls back to it if Knellwater is missing.
 
 `camps` in the arena's file says where groups of creatures live: `{"at": [0, -8.9], "who": ["tollcrab", "great_tollcrab"]}`. Up to eight fit in a group, and a match has room for 64 fighters and creatures in all. For Knellwater the list is in `tools/knellwater/build.py`. A creature for a camp is a file in `assets/characters` like any other, with `"creature": {"life": 3600, "enter": 1.1, "kind": "wild", "gold": 50}`. `tools/make_tollcrabs.py` makes the models of the tollcrabs with Blender's Python module (`pip install bpy`).
 
@@ -553,7 +562,7 @@ Nobody has decided these yet. Each one is a guess.
 | Match format | First to 3 rounds, a round ends when one side is left, no lanes or shrinking zone. Against the bot it is one against one. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
-| Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
+| Round clock | After `limit` seconds (in the file of the arena, 120 for Knellwater, 90 if it says nothing) both fighters lose health until one falls. The numbers are in `Ops::hunger`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
 | Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |

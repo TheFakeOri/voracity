@@ -471,13 +471,14 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     }
     if (it->second < 0) continue;
     ++placed;
-    Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin; i.still = true;
+    Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin; i.still = true; i.reach = prop.reach;
     i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), prop.pos), prop.yaw, glm::vec3(0, 1, 0)), prop.scale);
     c.scenery.push_back(i);
   }
   if (!placed) buildPlainScenery(renderer, assetDir, c);
   renderer.setScenery(c.scenery);
   if (!a.look.cover.empty() && !(c.covered = renderer.loadCover(a.look.cover, problem))) logLine("the ground stays bare: " + problem);
+  if (!a.look.chart.empty() && (c.chart = renderer.loadPicture(a.look.chart, problem, 4, 3)) < 0) logLine("there is no map in the corner: " + problem);
   if (!a.environment.empty() && !renderer.loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
   return true;
 }

@@ -57,7 +57,8 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"thimble"})) { s.color = {1.f, .56f, .20f}; s.weight = 1.2f; s.lift = -4; }
   if (has({"snag"})) { s.stuff = FxStyle::Steel; s.weight = 1.1f; s.lift = -12; }
   if (has({"spur"})) { s.stuff = FxStyle::Steel; s.color = {.84f, .77f, .66f}; s.weight = .7f; s.lift = -12; }
-  if (has({"taut_full", "hole_close"})) s.weight = 1.5f;
+  if (has({"taut_full", "hole_close"})) s.weight = 1.6f;
+  if (has({"thread_cut", "taut_cut"})) s.weight = 1.35f;
   if (has({"stake"})) { s.stuff = FxStyle::Dust; s.color = {.62f, .55f, .46f}; s.weight = .8f; }
   if (has({"flare"})) { s.color = {.36f, 1.f, .30f}; s.lift = 2.5f; s.weight = 1.2f; }
   if (has({"needle_red"})) s.color = {1.f, .30f, .24f};

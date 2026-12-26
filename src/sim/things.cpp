@@ -291,19 +291,24 @@ void World::Ops::become(Fighter& f, int index, float lasts) {
 }
 
 void World::Ops::summon(Fighter& f, const Effect& e) {
-  if (e.index < 0) return;
+  // Several at once come out all around the caster, one after the other.
+  for (int i = 0; e.index >= 0 && i < e.count; ++i) summon(f, e, i);
+}
+void World::Ops::summon(Fighter& f, const Effect& e, int nth) {
+  constexpr float kTurns = .11f;                 // seconds between two of a group
   const CharacterDef& d = w.def(e.index);
   Fighter* seat = nullptr;                       // a free one, or the one whose time is over first
   const auto left = [](const Fighter& o) { return o.act == Act::Dead ? -1.f : o.life; };
   for (Fighter& o : w.fighters_) if (o.owner == f.id && w.def(o.def).summon.boss == d.summon.boss && (!seat || left(o) < left(*seat))) seat = &o;
   if (!seat) return;
-  const glm::vec2 at = f.castPoint - f.castDir * std::max(0.f, w.memory_[size_t(f.id)].castReach - e.range);
+  const glm::vec2 out = e.count > 1 ? dirOf(angleOf(f.castDir) + 2 * kPi * float(nth) / float(e.count)) : f.castDir;
+  const glm::vec2 at = e.count > 1 ? f.pos + out * e.range : f.castPoint - f.castDir * std::max(0.f, w.memory_[size_t(f.id)].castReach - e.range);
   if (seat->act != Act::Dead) emit(EventKind::Expired, *seat, dirOf(seat->facing)).amount = float(seat->def);
   Fighter c;
   c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = e.index, c.home = f.home, c.called = int8_t(f.castSlot);
   c.pos = c.castPoint = d.summon.flies ? glm::clamp(at, -w.arena().half + d.radius, w.arena().half - d.radius) : freeSpot(w.ground(), at, d.width());
-  c.castDir = f.castDir, c.facing = angleOf(f.castDir);
-  c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter;
+  c.castDir = out, c.facing = angleOf(out);
+  c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter + kTurns * float(nth);
   *seat = c;
   Memory& m = w.memory_[size_t(c.id)];
   m = Memory{};
@@ -351,7 +356,7 @@ void World::Ops::place(Fighter& f, const Effect& e) {
   if (e.index < 0) return;
   if (e.ring > 0) return ring(f, e);
   w.spot(f, e, f.castPoint, at);         // of the cast, not of what is in hand by now
-  if (e.anywhere) at.pos = anywhere(w.def(f.def).things[size_t(at.kind)].radius), at.angle = random(-.5f, .5f);   // its front to the camera
+  if (e.anywhere) at.pos = anywhere(w.def(f.def).things[size_t(at.kind)].radius, &f), at.angle = random(-.5f, .5f);   // its front to the camera
   if (at.kind != e.index) f.supply = std::max(0, f.supply - 1);
   if (f.supply == 0) f.material = 0;
   put(f, at.kind, at.pos, at.angle, f.castSlot);
@@ -374,7 +379,7 @@ Thing* World::Ops::put(const Fighter& owner, int kind, glm::vec2 pos, float angl
   Thing t;
   t.id = w.newId(owner.id), t.owner = owner.id, t.team = owner.team, t.slot = slot, t.def = int16_t(def), t.kind = int16_t(kind);
   t.pos = pos, t.angle = angle, t.health = k.health, t.from = from;
-  if (slot >= 0 && k.loot.empty() && !k.wielded) t.longer = 1 + w.stats(owner).abilities;
+  if (slot >= 0 && k.loot.empty()) t.longer = 1 + w.stats(owner).abilities;
   w.things_.push_back(t);
   Event& ev = emit(EventKind::Placed, owner, dirOf(angle), slot);
   ev.other = t.id, ev.pos = pos, ev.fx = k.id;
@@ -466,8 +471,9 @@ int World::Ops::roll(const float* weights, int count) {
   return 0;
 }
 
-// Somewhere in the arena that can be walked to, not on top of anybody and not next to another chest.
-glm::vec2 World::Ops::anywhere(float radius) {
+// Somewhere that can be walked to, not on top of anybody and not next to another chest. On a large arena not too far from who it is for, if it is for anybody.
+constexpr float kWalk = 34;
+glm::vec2 World::Ops::anywhere(float radius, const Fighter* near) {
   const std::vector<glm::vec2>& open = w.fixed_->open;
   if (open.empty()) return freeSpot(w.ground(), {0, 0}, radius);
   glm::vec2 best = open.front();
@@ -477,7 +483,8 @@ glm::vec2 World::Ops::anywhere(float radius) {
     float room = 1;                                          // of what it should keep away from others; 1 = all of it
     for (const Thing& t : w.things_) if (!t.gone && !w.kind(t).loot.empty()) room = std::min(room, glm::distance(t.pos, p) / 5.f);
     for (const Fighter& f : w.fighters_) if (f.act != Act::Dead) room = std::min(room, glm::distance(f.pos, p) / 3.f);
-    if (overlaps(w.ground(), p, radius, true)) room = -1;
+    if (near && glm::distance(p, near->pos) > kWalk) room = std::min(room, 0.f) - .5f;
+    if (overlaps(w.ground(), p, radius, true)) room = -2;
     if (room > most) most = room, best = p;
     if (room >= 1) break;
   }
@@ -491,20 +498,30 @@ void World::Ops::stock() {
   if (!f || w.phase_ == Phase::RoundOver || f->def != f->self) return;
   Memory& m = w.memory_[size_t(f->id)];
   const FindsDef& d = w.def(f->def).finds;
-  int closed = 0;
-  for (const Thing& t : w.things_) closed += t.owner == f->id && t.slot < 0 && !w.kind(t).loot.empty() && t.uses == 0;
-  const auto one = [&] {
+  std::vector<const Fighter*> all;               // whoever they are for
+  for (const Fighter& each : w.fighters_) if (w.def(each.self).finds.exists() && each.act != Act::Dead && (each.brain == Brain::Human || each.brain == Brain::Bot)) all.push_back(&each);
+  if (all.empty()) all.push_back(f);
+  int closed = 0, everywhere = 0;                // those that were left far behind don't keep others from coming
+  for (const Thing& t : w.things_) {
+    if (t.owner != f->id || t.slot >= 0 || w.kind(t).loot.empty() || t.uses > 0) continue;
+    ++everywhere;
+    closed += std::any_of(all.begin(), all.end(), [&](const Fighter* o) { return glm::distance(o->pos, t.pos) < kWalk + 8; });
+  }
+  int placed = 0;
+  const auto one = [&](bool far = false) {
     std::vector<float> weights;
     for (const FindsDef::Chest& c : d.chests) weights.push_back(c.weight);
     const int kind = d.chests[size_t(roll(weights.data(), int(weights.size())))].index;
     if (kind < 0) return;
-    const glm::vec2 at = anywhere(w.def(f->def).things[size_t(kind)].radius);
-    put(*f, kind, at, random(-.5f, .5f), -1);
+    const glm::vec2 at = anywhere(w.def(f->def).things[size_t(kind)].radius, far ? nullptr : all[size_t(everywhere + placed) % all.size()]);
+    put(*f, kind, at, random(-.5f, .5f), -1), ++placed;
   };
   if (!m.stocked) {
     m.stocked = true, m.chest = d.every;
     for (int i = 0; i < d.start; ++i) one();
-  } else if (w.phase_ == Phase::Fighting && closed < d.most && (m.chest -= kStep) <= 0) {
+    constexpr float kMore = 1500;                // square metres for each one that is worth a long way
+    for (int i = 1; i < int(w.arena().half.x * w.arena().half.y * 4 / kMore) && i < d.most * 2; ++i) one(true);
+  } else if (w.phase_ == Phase::Fighting && closed < d.most && everywhere < 3 * d.most && (m.chest -= kStep) <= 0) {
     m.chest = d.every;
     one();
   }
@@ -561,7 +578,6 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const bool before = armed(t, k), fighting = w.phase_ == Phase::Fighting;
   t.age += kStep;
   t.since += kStep;
-  if (k.wielded && owner.act == Act::Dead) { t.gone = 1; return; }
   if (k.follows) {
     if (owner.act == Act::Dead) { t.gone = 1; return; }
     t.pos = owner.pos;
@@ -635,7 +651,6 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;
   if (done || (t.age >= k.life * t.longer && t.since > rest && t.ride <= 0)) {
-    if (const Effect* e = k.wielded ? homing(t.def) : nullptr) recall(w.fighters_[size_t(t.owner)], *e);
     t.gone = 1;
   }
 }
