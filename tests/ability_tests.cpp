@@ -102,7 +102,7 @@ void numbers_are_those_of_the_fight() {
 // Ismene's blade and tools: charged to the full, held on a beam, and set down.
 void the_blade_and_the_tools() {
   struct Case { int slot, pick; float away, hold, watch, burns; };
-  for (const Case& c : {Case{Attack, 0, 1.4f, 0, .4f, 0}, {Skill, 0, 2.5f, 1.2f, 2, 0}, {Skill3, 1, 3, 0, 3, 1.45f}, {Skill3, 2, 3, 0, 2, 0}, {Skill3, 3, 2, 0, 3, 0}, {Skill3, 4, 2, 0, 4, 0}, {Ult, 0, 1.4f, 0, 7, 5}})
+  for (const Case& c : {Case{Attack, 0, 1.4f, 0, .6f, 0}, {Skill, 0, 2.5f, 1.3f, 2.2f, 0}, {Skill3, 1, 3, 0, 3, 1.6f}, {Skill3, 2, 3, 0, 2, 0}, {Skill3, 3, 2, 0, 3, 0}, {Skill3, 4, 2, 0, 4, 0}, {Ult, 0, 1.4f, 0, 7, 5}})
     for (const bool items : {false, true}) {
       Trial t("ismene", c.away);
       if (items) t.give("whetstone"), t.give("chipped_focus");

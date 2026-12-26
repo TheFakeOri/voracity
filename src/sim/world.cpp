@@ -687,7 +687,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     case EffectKind::Recall: case EffectKind::Beam: {
       Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
       ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.range;
-      if (e.kind == EffectKind::Recall) recall(f, e);
+      if (e.kind == EffectKind::Recall) recall(f);
       return;
     }
     default: break;
@@ -835,9 +835,10 @@ bool World::Ops::advance(Projectile& p, float distance) {
     emit(EventKind::Returned, owner, norm(p.vel, {0, 1}), p.slot);
     return false;
   }
-  distance = std::min(distance, p.effect.range - p.travelled);
   mirror(p);
   if (p.home) return true;
+  if (p.effect.wielded) return roam(p, distance);
+  distance = std::min(distance, p.effect.range - p.travelled);
   if (drag(p)) { if (p.shot) shots.push_back({p.owner, p.shot, Shot::Missed}); return false; }
   const glm::vec2 dir = norm(p.vel, {0, 1}), from = p.pos, to = from + dir * distance;
   if (w.phase_ == Phase::Fighting) {

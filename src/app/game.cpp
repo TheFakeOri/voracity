@@ -1833,12 +1833,11 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
     if (int(i) == me_ && f.foothold > 0)          // the card a jump would lead to
       for (const Thing& t : world_->things()) if (t.id == f.foothold) scene.decals.push_back({DecalShape::Ring, t.pos, 0, {1.15f, .08f}, glm::vec4(.72f, .54f, .24f, .85f), 1});
-    if (f.charging > 0 && f.chargeSlot >= 0) {      // how far the charge is, and which way it sends shots back
+    if (f.charging > 0 && f.chargeSlot >= 0) {      // how far the charge is
       const AbilityDef::Charge& c = world_->ability(f, f.chargeSlot).charge;
       const float full = saturate((f.charging + (alpha_ - 1) * World::kStep) / std::max(.01f, c.full));
       const glm::vec3 light = glm::mix(team, world_->def(f.def).color, .5f) * (full >= 1 ? 1.5f + .3f * std::sin(time_ * 18) : .9f);
       scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .22f, .10f}, glm::vec4(light, .95f * v.seen), full});
-      if (c.guardReach > 0) scene.decals.push_back({DecalShape::Cone, v.pos, v.facing, {c.guardReach + .3f, c.guardAngle}, glm::vec4(light, .22f * v.seen), 1});
     }
     telegraphs(scene, f, v);
   }

@@ -77,6 +77,7 @@ struct Teller {
     if (e.loads > 0) note(e.loads > 1 ? "Loads all your guns" : "Loads the gun in your hands");
     if (e.bore > 0) note("For " + seconds(e.bore * (1 + has.abilities)) + " your bullets go through walls, and keep " + percent(e.boreLeft) + " of their damage behind them");
     if (e.cleanse) note("Takes everything bad off you");
+    if (e.guard > 0 && e.guard < 1) note("A shot that meets the blade within " + seconds(e.guard) + " of the blow is sent back");
     if (e.guard >= 1) note("Sends shots back from every side for " + seconds(e.guard));
     if (e.answer > 0) {
       note("For " + seconds(e.answer) + " the first blow or shot does nothing to you, and you strike back at once");
@@ -114,7 +115,7 @@ struct Teller {
         switch (e.kind) {
           case EffectKind::MeleeCone: how = times > 1 ? each : creature ? "to every enemy in front of it" : "to every enemy in front of you"; break;
           case EffectKind::Projectile:
-            how = times > 1 ? each : e.pierce ? "to every enemy in its way" : "to whoever it hits";
+            how = times > 1 ? each : e.wielded ? "to every enemy in its way, each time it comes by" : e.pierce ? "to every enemy in its way" : "to whoever it hits";
             if (e.splash > 0) how = times > 1 ? each + ", " + metres(e.splash) + " around each" : "to every enemy within " + metres(e.splash) + " of where it lands";
             break;
           case EffectKind::Dash: how = "to every enemy you pass"; break;
@@ -131,7 +132,7 @@ struct Teller {
       rest(e, true);
       switch (e.kind) {
         case EffectKind::Place: thing(e.index, false); break;
-        case EffectKind::Projectile: if (e.wielded) thing(e.index, false); else if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends"); break;
+        case EffectKind::Projectile: if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends"); break;
         case EffectKind::Lob: if (!e.what.empty()) thing(e.index, false); break;
         case EffectKind::Trigger: thing(e.index, true); break;
         case EffectKind::Summon: summoned(e.index); break;
@@ -175,7 +176,7 @@ struct Teller {
       else note("You see its picture");
     }
     if (now) return;
-    damage(DamageType::Magical, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.wielded ? "to every enemy close to where it lands, for up to " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
+    damage(DamageType::Magical, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
     if (k.pull > 0) note("Drags enemies within " + metres(k.area) + " towards it and swallows their shots");
     if (k.slow > 0) note("Slows whoever is on it by " + percent(k.slow));
     if (k.haste > 0) note("You run " + percent(k.haste) + " faster on it");

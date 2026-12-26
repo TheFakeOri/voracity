@@ -2674,21 +2674,21 @@ TEST(blade, a_longer_charge_strikes_harder) {
     Rig r(flat(), weaver(), 0, {-2.4f, 0}, Brain::Dummy, {1, 0});
     r.in.hold[Skill] = true;
     r.step(held);
-    CHECK(held > 144 ? r.me().charging == 0 : r.hits == 0 && r.me().charging > 0);
+    CHECK(held > 156 ? r.me().charging == 0 : r.hits == 0 && r.me().charging > 0);
     r.in.hold[Skill] = false;
     r.step(40);
     return 300 - r.foe().health;
   };
-  const float tap = strike(4), half = strike(30), full = strike(62), late = strike(400);
+  const float tap = strike(4), half = strike(30), full = strike(72), late = strike(400);
   CHECK(tap > 4 && half > tap + 2 && full > half + 2);
   NEAR(late, full, .01);                         // the arm gives way, and it strikes all the same
-  NEAR(full, 22, .01);
+  NEAR(full, 34, .01);
 }
 TEST(blade, being_stunned_or_leaving_ends_a_charge) {
   Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
   r.in.hold[Skill] = true;
   r.step(30);
-  CHECK(r.me().charging > .4f && r.me().guard > 0);
+  CHECK(r.me().charging > .4f);
   r.in.aim = {-3, 3};
   r.tap(Dash);
   r.step(4);
@@ -2697,52 +2697,90 @@ TEST(blade, being_stunned_or_leaving_ends_a_charge) {
   r.step(60);
   CHECK(r.me().cooldown[Skill] == 0);            // nothing was spent
 }
-TEST(blade, throws_it_and_pulls_it_back) {
+TEST(blade, a_thrown_blade_flies_on_until_it_is_called) {
   ArenaDef a = flat();
   a.walls = {{{-4, 3}, {.4f, 1}, 0, false, false}};
   Rig r(a, weaver(), 0, {-6, 0}, Brain::Dummy, {-2, 0});
   r.in.aim = {1, 0};
   r.tap(Skill2);
-  r.step(50);
-  CHECK(r.hits >= 1 && r.w.away(r.me()));
-  CHECK(r.w.things().size() == 1);
-  if (r.w.things().size() != 1) return;
-  NEAR(r.w.things()[0].pos.x, 1, .3);            // where it was aimed
+  r.step(30);
+  CHECK(r.hits == 1 && r.w.away(r.me()) && r.w.projectiles().size() == 1);
   CHECK(r.w.ability(r.me(), Attack).id == "spur" && !r.w.ready(r.me(), Skill));
   CHECK(r.w.ability(r.me(), Skill2).id == "take_up" && r.w.ready(r.me(), Skill2));
-  const float before = r.foe().health;
+  // It never stops, never leaves for good, and passes her again and again.
+  float slowest = 99, furthest = 0, nearest = 99;
+  int bends = 0;
+  for (int i = 0; i < 900; ++i) {
+    const vec2 was = r.w.projectiles().empty() ? vec2(0) : r.w.projectiles()[0].pos;
+    r.step();
+    if (r.w.projectiles().size() != 1) break;
+    const Projectile& p = r.w.projectiles()[0];
+    bends += p.side != 0;
+    if (!count(r.w, EventKind::Bounced)) slowest = std::min(slowest, glm::distance(was, p.pos) * 60);
+    furthest = std::max(furthest, glm::distance(p.pos, r.me().pos)), nearest = std::min(nearest, glm::distance(p.pos, r.me().pos));
+  }
+  CHECK(r.w.away(r.me()) && r.w.ability(r.me(), Skill2).id == "take_up");
+  CHECK(slowest > 12 && furthest < 18 && nearest < 2 && bends > 30);
+  CHECK(r.hits >= 2 && r.hits < 24);             // whoever stands in its way is struck once each time it comes by
   r.tap(Skill2);
   CHECK(until(r, EventKind::Returned, 90));
-  CHECK(!r.w.away(r.me()) && r.w.things().empty() && r.foe().health < before);
+  CHECK(!r.w.away(r.me()));
   CHECK(r.w.ability(r.me(), Attack).id == "selvage" && r.w.ability(r.me(), Skill2).id == "cast_off");
-  // Nobody calls it: it comes home by itself, and walls don't stop it.
-  r.in.move = {0, 1};
-  r.step(35);
-  r.in.move = {0, 0};
-  r.step(300);
-  r.in.aim = {-2, r.me().pos.y};
-  r.tap(Skill2);
-  r.step(40);
-  CHECK(r.w.away(r.me()));
-  CHECK(until(r, EventKind::Returned, 60 * 6));
 }
-TEST(blade, a_swing_sends_shots_home) {
-  Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
-  // Hask fires at her, and she swings when the shot is close.
-  bool back = false;
-  std::vector<Input> both(2);
-  both[0].aim = {3, 0}, both[1].aim = {-3, 0};
-  float hurt = 0;
-  for (int i = 0; i < 120; ++i) {
-    both[1].hold[Attack] = i < 3;
-    both[0].hold[Attack] = false;
-    for (const Projectile& p : r.w.projectiles()) both[0].hold[Attack] |= p.team == 1 && p.pos.x < 1.2f;
-    r.w.step(both.data(), 2);
-    back |= count(r.w, EventKind::Reflected) > 0;
-    for (const Event& e : r.w.events()) if (e.kind == EventKind::Hit && e.fighter == 0) hurt += e.amount;
+TEST(blade, a_thrown_blade_is_never_lost) {      // in every corner of a narrow place, thrown in all directions
+  ArenaDef a = flat();
+  a.walls = {{{0, 1.6f}, {3, .3f}, 0, false, false}, {{0, -1.6f}, {3, .3f}, 0, false, false}, {{3, 0}, {.3f, 1.6f}, 0, false, false}, {{-1, 0}, {.4f, .4f}, .6f, true, false}};
+  for (int way = 0; way < 24; ++way) {
+    Rig r(a, weaver(), 0, {1.2f, 0}, Brain::Dummy, {9, 6});
+    r.in.aim = r.me().pos + dirOf(float(way) * .2618f) * 5.f;
+    r.tap(Skill2);
+    for (int i = 0; i < 400; ++i) {
+      r.step();
+      for (const Projectile& p : r.w.projectiles()) CHECK(p.home || !overlaps(a, p.pos, .2f, false));
+    }
+    if (r.w.away(r.me())) { r.tap(Skill2); CHECK(until(r, EventKind::Returned, 90)); }
+    CHECK(r.w.ready(r.me(), Attack));
   }
-  CHECK(back && r.me().health == 300);
-  CHECK(r.foe().health < 300 && hurt < 8);       // less than it would have done to her
+}
+// Hask fires at her, and she strikes so that the blow comes this many steps before the bullet would hit her.
+struct Met { bool back = false; float lost = 0, hurt = 0; };
+Met meets(int early) {
+  Met out;
+  int hits = -1;
+  for (const bool swings : {false, true}) {
+    Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
+    std::vector<Input> both(2);
+    both[0].aim = {3, 0}, both[1].aim = {-3, 0};
+    const int blow = int(std::lround(r.w.def(0).abilities[Attack].effects[0].at * 60));
+    for (int i = 0; i < 120; ++i) {
+      both[1].hold[Attack] = i >= 30 && i < 33;
+      both[0].hold[Attack] = swings && i == hits - early - blow;
+      r.w.step(both.data(), 2);
+      out.back |= count(r.w, EventKind::Reflected) > 0;
+      for (const Event& e : r.w.events()) if (e.kind == EventKind::Hit) { if (e.fighter == 1 && !swings) hits = i; if (e.fighter == 0 && swings && !out.hurt && e.slot == Attack) out.hurt = e.amount; }
+    }
+    if (swings) out.lost = 300 - r.me().health;
+  }
+  CHECK(hits > 0);
+  return out;
+}
+TEST(blade, only_a_well_timed_swing_sends_a_shot_home) {
+  const Met well = meets(3), early = meets(16), late = meets(-4);
+  CHECK(well.back && well.lost == 0 && well.hurt > 4);
+  CHECK(!early.back && early.lost > 0);
+  CHECK(!late.back && late.lost > 0);
+  int window = 0;
+  for (int i = -4; i < 20; ++i) window += meets(i).back;
+  std::printf("  a bullet can be met for %d steps\n", window);
+  CHECK(window >= 5 && window <= 9);             // about a tenth of a second
+}
+TEST(blade, holding_a_charge_sends_nothing_back) {
+  Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
+  std::vector<Input> both(2);
+  both[0].aim = {3, 0}, both[1].aim = {-3, 0}, both[0].hold[Skill] = true;
+  bool back = false;
+  for (int i = 0; i < 90; ++i) both[1].hold[Attack] = i > 10, r.w.step(both.data(), 2), back |= count(r.w, EventKind::Reflected) > 0;
+  CHECK(!back && r.me().health < 300 && r.me().charging > 0);
 }
 // Everything that anybody shoots or throws, sent back by a ward, at every speed: it returns, it is weaker, it can be dodged, and nothing breaks.
 TEST(blade, every_shot_can_be_sent_back_fairly) {
@@ -2863,7 +2901,7 @@ TEST(blade, five_tools_with_a_clock_each) {
     CHECK(r.w.wait(r.me(), Skill3, 1) > 10 && r.w.wait(r.me(), Skill3, 0) <= 1);      // only this one is used up
     r.step(130);
     const float damage = 300 - r.foe().health;
-    CHECK(damage > 13 && damage < 20);
+    CHECK(damage > 30 && damage < 38);
     ArenaDef a = flat();
     a.walls = {{{-1, 0}, {.3f, 2}, 0, false, false}};
     Rig q(a, weaver(), 0, {-4, 0}, Brain::Dummy, {2, 0});
@@ -2874,7 +2912,7 @@ TEST(blade, five_tools_with_a_clock_each) {
   {                                              // the shell bursts
     Rig r(flat(), weaver(), 0, {-4, 0}, Brain::Dummy, {2, 0});
     choose(r, Skill3, 2);
-    r.step(60);
+    r.step(70);
     CHECK(r.hits == 1 && r.foe().health < 285);
   }
   {                                              // the snag waits, then holds
@@ -2888,12 +2926,12 @@ TEST(blade, five_tools_with_a_clock_each) {
     for (int i = 0; i < 60; ++i) r.w.step(both.data(), 2), held = std::max(held, r.foe().rooted);
     CHECK(held > .8f && r.foe().health < 290 && r.w.things().empty());
   }
-  {                                              // the star: three times five rays
+  {                                              // the star: three times six rays
     Rig r(flat(), weaver(), 0, {-4, 0}, Brain::Dummy, {3, 0});
     r.in.aim = {0, 0};
     choose(r, Skill3, 4);
     const int rays = seen(r, EventKind::Rays, 260);
-    CHECK(rays == 15 && r.w.things().empty());
+    CHECK(rays == 18 && r.w.things().empty());
   }
 }
 TEST(blade, bad_files) {
@@ -2904,10 +2942,11 @@ TEST(blade, bad_files) {
     CHECK(at != std::string::npos);
     if (at != std::string::npos) rejects(true, s.replace(at, from.size(), to), mention);
   };
-  swap("\"most\": 2.4", "\"most\": 0.4", "charge.most");
+  swap("\"most\": 2.6", "\"most\": 0.4", "charge.most");
   swap("\"toAim\": true, \"web\": true", "\"web\": true", "web");
-  swap("\"pull\": 3.4,", "\"pull\": 300,", "pull");
-  swap("\"kind\": \"beam\", \"at\": 0.3, \"duration\": 1.45", "\"kind\": \"beam\", \"at\": 0.3", "duration");
+  swap("\"pull\": 4,", "\"pull\": 300,", "pull");
+  swap("\"kind\": \"beam\", \"at\": 0.5, \"duration\": 1.6", "\"kind\": \"beam\", \"at\": 0.5", "duration");
+  swap("\"turn\": 290, ", "", "turn");
   swap("\"from\": \"away\"", "\"from\": \"afar\"", "from");
 }
 

@@ -373,7 +373,7 @@ Thing* World::Ops::put(const Fighter& owner, int kind, glm::vec2 pos, float angl
   Thing t;
   t.id = w.newId(owner.id), t.owner = owner.id, t.team = owner.team, t.slot = slot, t.def = int16_t(def), t.kind = int16_t(kind);
   t.pos = pos, t.angle = angle, t.health = k.health, t.from = from;
-  if (slot >= 0 && k.loot.empty() && !k.wielded) t.longer = 1 + w.stats(owner).abilities;
+  if (slot >= 0 && k.loot.empty()) t.longer = 1 + w.stats(owner).abilities;
   w.things_.push_back(t);
   Event& ev = emit(EventKind::Placed, owner, dirOf(angle), slot);
   ev.other = t.id, ev.pos = pos, ev.fx = k.id;
@@ -558,7 +558,6 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const bool before = armed(t, k), fighting = w.phase_ == Phase::Fighting;
   t.age += kStep;
   t.since += kStep;
-  if (k.wielded && owner.act == Act::Dead) { t.gone = 1; return; }
   if (k.follows) {
     if (owner.act == Act::Dead) { t.gone = 1; return; }
     t.pos = owner.pos;
@@ -632,7 +631,6 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;
   if (done || (t.age >= k.life * t.longer && t.since > rest && t.ride <= 0)) {
-    if (const Effect* e = k.wielded ? homing(t.def) : nullptr) recall(w.fighters_[size_t(t.owner)], *e);
     t.gone = 1;
   }
 }

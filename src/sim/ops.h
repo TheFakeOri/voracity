@@ -104,7 +104,8 @@ struct World::Ops {
   bool parry(Lob&);
   const Fighter* guarding(glm::vec2 p, glm::vec2 way, int team) const;   // whoever would send back a shot that is there
   bool drag(Projectile&);                           // bent by what pulls. True if it was swallowed
-  void recall(Fighter&, const Effect&);
+  void recall(Fighter&);
+  bool roam(Projectile&, float distance);           // the thrown weapon on its way out and around; false when it is gone
   void returning(Projectile&);
   void beam(Fighter&, const Input&);
   void rays(const Thing&, const Effect&);
