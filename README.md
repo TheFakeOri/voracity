@@ -414,11 +414,11 @@ Nineteen items with a rule of their own, marked with a small golden claw in the 
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
 | III | Weapon | Giant Killer | Passive | +10% physical damage. Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most. |
 | III | Body | Way Lantern | Active, 22 s | +25 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 60% of the health you lost since. |
-| III | Abilities | Escalating Exposure | Passive | +35% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, up to 50. For each one they take 1% more magical damage. All stacks go once no new one came for 10 seconds. |
 | III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds. |
 | IV | Weapon | Edge of Ruin | Passive | +15% damage, 8% of damage dealt back as health. The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed. |
 | IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. |
 | IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +20% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. |
+| IV | Abilities | Escalating Exposure | Passive | +20% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, up to 50. For each one they take 1% more magical damage. All stacks go once no new one came for 10 seconds. |
 | IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
 
 Two that depend on numbers:

@@ -2120,7 +2120,7 @@ TEST(items, the_shipped_ones) {
   }
   CHECK(s.items.size() == 62 && tricks == 20 && kinds.size() == 20);
   CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 22);
-  CHECK(tiers[0] == 16 && tiers[1] == 18 && tiers[2] == 17 && tiers[3] == 11);
+  CHECK(tiers[0] == 16 && tiers[1] == 18 && tiers[2] == 16 && tiers[3] == 12);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 8);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
@@ -2473,8 +2473,8 @@ TEST(items, magic_leaves_them_exposed) {
   const auto stacks = [](const World& w, int who, const char* id) { for (const Status& s : w.fighters()[size_t(who)].lasting) if (w.lasting(s.kind).id == id) return s.stacks; return 0; };
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "escalating_exposure");
     b.blow(0, Attack); CHECK(stacks(b.w, 1, "exposure") == 0);                 // that was no magic
-    NEAR(b.blow(0, Skill), 13.5f, .01); CHECK(stacks(b.w, 1, "exposure") == 1 && stacks(b.w, 0, "exposure") == 0);
-    NEAR(b.blow(0, Skill), 13.5f * 1.01f, .01); CHECK(stacks(b.w, 1, "exposure") == 2); NEAR(b.at(0).itemFor[i], .9f, 1e-4);
+    NEAR(b.blow(0, Skill), 12, .01); CHECK(stacks(b.w, 1, "exposure") == 1 && stacks(b.w, 0, "exposure") == 0);
+    NEAR(b.blow(0, Skill), 12 * 1.01f, .01); CHECK(stacks(b.w, 1, "exposure") == 2); NEAR(b.at(0).itemFor[i], .9f, 1e-4);
     b.step(10 * 60); CHECK(stacks(b.w, 1, "exposure") == 0); }
   { CharacterDef a = c; a.abilities[Skill].effects[0].burn = 0, a.abilities[Skill].effects[0].bleed = 1, a.abilities[Skill].effects[0].bleedTime = 60;       // hurts for a long time, and leaves one every 0.9 seconds at most
     Bench b({-3.5f, 0}, a); b.give(0, "escalating_exposure"); b.tap(0, Skill, 0); while (!stacks(b.w, 1, "exposure")) b.step();
