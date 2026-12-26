@@ -3,6 +3,7 @@
 #define MAX_LIGHTS 32
 #define MAX_OCCLUDERS 64
 #define MAX_SOUNDS 24
+#define MAX_LAMPS 8
 #define SHAPE_DISC 0u
 #define SHAPE_RING 1u
 #define SHAPE_CONE 2u
@@ -13,6 +14,7 @@
 
 struct Occluder { vec4 shape; vec4 more; };   // xy centre, z half x or radius, w half z or -1 for a circle; more: sin, cos, height, blocks sight
 struct Light { vec4 posRadius; vec4 color; };
+struct Lamp { vec4 at; vec4 reach; uvec4 walls; };   // xy where, zw which way; length, half its angle, strength, 1 = shows what is behind walls too; walls: xy one bit per occluder that can stand in its light, z how much brighter it makes things, as a float
 layout(set = 0, binding = 0, std140) uniform Frame {
   mat4 vp[2];          // 0 camera, 1 sun shadow
   mat4 view;
@@ -39,6 +41,9 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 window;         // w, h, 1/w, 1/h of the finished picture; the scene in it is drawn at the size in `screen`
   uvec4 sight;         // xy the occluders that block sight, one bit each
   vec4 detail;         // x effort for sun shadows 0..2, y steps through the air, z directions and w steps of the ambient occlusion
+  Lamp lamps[MAX_LAMPS];
+  vec4 dark;           // x how dark it is where no lamp shines, y this close around the eye it isn't, z lamp count, w unused
+  vec4 lens;           // the picture of a camera: x how much of its look, y its light is on, z disturbance, w unused
 } F;
 
 struct InstanceRec {
@@ -141,6 +146,19 @@ float cutBy(Occluder o, vec2 a, vec2 b, float soft, float spread, out float at) 
   return smoothstep(-s, s, wide - side) * smoothstep(-0.25, 0.0, len - t - deep);
 }
 
+// 0..1, how much of the light of a lamp arrives at this spot.
+float lampLight(int i, vec2 p) {
+  Lamp l = F.lamps[i];
+  vec2 to = p - l.at.xy;
+  float d = length(to);
+  if (d > l.reach.x * 1.05) return 0.0;
+  float off = d > 0.05 ? acos(clamp(dot(to, l.at.zw) / d, -1.0, 1.0)) : 0.0;
+  float light = l.reach.z * (1.0 - smoothstep(l.reach.x * 0.78, l.reach.x * 1.05, d)) * (1.0 - smoothstep(l.reach.y - 0.09, l.reach.y + 0.05, off));
+  if (light <= 0.0) return 0.0;
+  float at;
+  for (int word = 0; word < 2; ++word) for (uint mask = l.walls[word]; mask != 0u; mask &= mask - 1u) light *= 1.0 - cutBy(F.occluders[word * 32 + findLSB(mask)], l.at.xy, p, 0.04, 0.03, at);
+  return light;
+}
 // 1 where a tall wall stands between the player and this point. `edge` is how much the point lies on the open border of the hidden area.
 // `near` has the bits of the occluders that can matter; F.sight has all of them.
 // Whatever stands within `own` times the size of a pillar is taken as part of it and stays clear with it.
@@ -159,6 +177,7 @@ float hiddenFromPlayer(vec3 p, float own, uvec2 near, out float edge) {
   // Nobody can walk outside the arena, so there is nothing to hide there.
   float inside = F.stage.x > 0.0 ? 1.0 - smoothstep(0.2, p.y > 0.08 ? 0.6 : 1.6, length(max(abs(p.xz) - F.stage.xy, vec2(0)))) : 1.0;
   float hidden = (1.0 - seen) * inside;
+  if (hidden > 0.0) for (int i = 0; i < int(F.dark.z); ++i) if (F.lamps[i].reach.w > 0.5) hidden *= 1.0 - lampLight(i, p.xz);
   edge = hidden * (1.0 - hidden) * 4.0 * clear * inside * F.vision.z;
   return hidden * F.vision.z;
 }

@@ -54,7 +54,11 @@ def widows_mark(p):                # a lantern under a veil
 def snagged(p):                    # a hook that has caught a thread
     p.line([(20, 40), (108, 40)], 8); p.line([(76, 16), (76, 78)], 13); p.arc(55, 78, 21, 0, 180, 13); p.poly([(20, 84), (34, 52), (50, 82)])
 
-ICONS = {snagged: (190, 142, 226), paper_cut: (214, 96, 78), widows_mark: (186, 160, 204), bleed: (198, 74, 66), slow: (122, 160, 190), haste: (140, 184, 122), stun: (222, 190, 112), lit: (232, 184, 98), blind: (196, 196, 190), boost: (214, 142, 92), listen: (150, 178, 190)}
+def cold_neck(p):                  # eyes in the dark behind, and away from them
+    for x, k in ((38, 1), (90, -1)): p.poly([(x - 22, 30 - 7 * k), (x + 22, 30 + 7 * k), (x + 10 * k, 46), (x - 12 * k, 42)])
+    chevron(p, 47, 86, 14, 13, 22); chevron(p, 79, 86, 14, 13, 22)
+
+ICONS = {cold_neck: (226, 190, 124), snagged: (190, 142, 226), paper_cut: (214, 96, 78), widows_mark: (186, 160, 204), bleed: (198, 74, 66), slow: (122, 160, 190), haste: (140, 184, 122), stun: (222, 190, 112), lit: (232, 184, 98), blind: (196, 196, 190), boost: (214, 142, 92), listen: (150, 178, 190)}
 
 def make(draw, color):
     pen = Pen(); draw(pen)

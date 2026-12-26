@@ -40,7 +40,7 @@ void Ui::sign(Sign which, glm::vec2 c, float half, glm::vec4 color, float soft) 
 }
 void Ui::picture(int icon, Box b, glm::vec4 color, float radius, glm::vec4 part) {
   UiRect r; r.icon = icon; r.color = color; r.radius = radius * k; r.part = part;
-  if (icon < 64) b = {b.pos + b.size * .2f, b.size * .6f};     // painted pictures fill their box, plain shapes don't
+  if (icon < 64 && icon != kInset) b = {b.pos + b.size * .2f, b.size * .6f};     // painted pictures fill their box, plain shapes don't
   put(r, b);
 }
 void Ui::wedge(Box b, glm::vec4 color, float share, float radius) { UiRect r; r.color = color; r.radial = saturate(share); r.radius = radius * k; put(r, b); }
@@ -82,7 +82,7 @@ bool mouse(const std::string& name) { return name == "LMB" || name == "RMB" || n
 Letters capLetters(float h) { return {h * .56f, kBone, kNarrow, .04f, 1, 0}; }
 // Where a controller has what the keyboard has here. Esc is only ever shown in menus, and W always next to S.
 Knob knobOf(const std::string& key) {
-  static const std::pair<const char*, Knob> kSame[] = {{"LMB", Knob::RT}, {"RMB", Knob::X}, {"1", Knob::RB}, {"2", Knob::LB}, {"3", Knob::LT}, {"R", Knob::Y}, {"Space", Knob::A}, {"Wheel", Knob::Sideways}, {"G", Knob::B}, {"H", Knob::View},
+  static const std::pair<const char*, Knob> kSame[] = {{"LMB", Knob::RT}, {"RMB", Knob::X}, {"1", Knob::RB}, {"2", Knob::LB}, {"3", Knob::LT}, {"R", Knob::Y}, {"Space", Knob::A}, {"Wheel", Knob::Sideways}, {"G", Knob::B}, {"T", Knob::B}, {"H", Knob::View},
                                                        {"Esc", Knob::B}, {"Enter", Knob::A}, {"S", Knob::Upright}, {"Z", Knob::Up}, {"X", Knob::Down}, {"C", Knob::RightPress}, {"J", Knob::View}};
   for (const auto& [name, knob] : kSame) if (key == name) return knob;
   return Knob::None;

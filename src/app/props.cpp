@@ -35,6 +35,13 @@ Props::Pose Props::pose(const ThingView& v) {
   const ThingLook& k = *v.look;
   const auto held = [](ClipRef c, float t, float rate = 1) { return Pose{c.clip, std::clamp(t, 0.f, c.duration * .999f) * rate}; };
   if (v.ending >= 0 && v.why == 2 && k.destroyed) return held(k.destroyed, v.ending);
+  if (v.def->glare.exists() && v.thing.uses > 0 && k.trigger.size() > 1 && v.ending < 0) {      // its shutter stays open for as long as the light is on
+    const ClipRef &open = k.trigger.front(), &shut = k.trigger.back();
+    const float on = v.def->glare.time * v.thing.longer;
+    if (v.since < on) return held(open, v.since, k.rate);
+    if (v.since < on + shut.duration) return held(shut, v.since - on, k.rate);
+    return k.idle ? Pose{k.idle.clip, std::fmod(v.age, std::max(.01f, k.idle.duration))} : held(shut, 1e9f);
+  }
   if (v.thing.uses > 0 && !k.trigger.empty()) {
     float t = v.since;
     for (const ClipRef& c : k.trigger) { if (t < c.duration) return held(c, t, k.rate); t -= c.duration; }
@@ -153,7 +160,7 @@ glm::mat4 Props::place(const ThingLook& k, glm::vec3 pos, float yaw, float size)
 bool Props::shown(const World& world, const ThingView& v, int viewer) {
   const Fighter& eye = world.fighters()[size_t(viewer)];
   if (world.def(eye.def).blind && v.thing.team != eye.team) return !v.def->walls.empty();     // feels its way along walls and nothing else
-  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.opens(eye, v.thing)) return true;
+  if (v.thing.team == eye.team || world.clearSight(eye.pos, v.pos) || world.litUp(eye.team, v.pos) || world.opens(eye, v.thing)) return true;
   if (v.def->walls.empty()) return false;
   // A wall hides its own middle, so look at the side of it that is turned here.
   const glm::vec2 along = dirOf(v.thing.angle + kPi / 2), face = dirOf(v.thing.angle) * (glm::dot(dirOf(v.thing.angle), eye.pos - v.pos) < 0 ? -.35f : .35f);
@@ -249,6 +256,7 @@ void Props::ghost(FrameScene& scene, const Content& content, const World::Spot& 
   const glm::vec3 color = fits ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f);
   const float reach = d.area > 0 ? d.area : d.sight > 0 ? d.sight : d.trigger > 0 ? d.trigger + .3f : 0.f;
   if (reach > 0) scene.decals.push_back({DecalShape::Ring, spot.pos, 0, {reach, .05f}, glm::vec4(color, .7f), 1});
+  if (d.glare.exists()) scene.decals.push_back({DecalShape::Cone, spot.pos, spot.angle, {d.glare.length, d.glare.halfAngle}, glm::vec4(color, .30f), 1});      // what it will see
   if (d.grid <= 0) scene.decals.push_back({DecalShape::Ring, spot.pos, 0, {std::max(.35f, d.half.x > 0 ? d.half.x : d.radius), .05f}, glm::vec4(color, .8f), 1});
   for (const Wall& w : d.walls) {
     const glm::vec2 z = dirOf(spot.angle), x(z.y, -z.x), middle = spot.pos + x * w.center.x + z * w.center.y;

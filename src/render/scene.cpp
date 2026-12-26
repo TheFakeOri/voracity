@@ -335,11 +335,24 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   const uint32_t occluders = uint32_t(occluderList.size());
   fd.stage = {glm::max(e.stage, 0.f), float(occluders), 0};
   fd.vision = {s.vision.eye, glm::clamp(s.vision.strength, 0.f, 1.f), 0};
+  const size_t lamps = std::min<size_t>(s.vision.lamps.size(), kMaxLamps);
+  fd.dark = {glm::clamp(s.vision.dark, 0.f, 1.f), std::max(s.vision.near, .01f), float(lamps), 0};
+  fd.lens = {glm::clamp(s.lens.strength, 0.f, 1.f), glm::clamp(s.lens.light, 0.f, 1.f), glm::clamp(s.lens.disturbed, 0.f, 1.f), 0};
   fd.sight = glm::uvec4(0);
   for (uint32_t i = 0; i < occluders; ++i) {
     const Occluder& o = occluderList[i];
     fd.occluders[i] = {{o.center, o.half.x, o.circle ? -1.f : o.half.y}, {facing(o.angle), o.height, o.sight ? 1.f : 0.f}};
     if (o.sight) fd.sight[int(i >> 5)] |= 1u << (i & 31);
+  }
+
+  for (size_t n = 0; n < lamps; ++n) {
+    const Lamp& l = s.vision.lamps[n];
+    glm::uvec4 walls(0);
+    for (uint32_t i = 0; i < occluders; ++i) {
+      const Occluder& o = occluderList[i];
+      if (o.sight && glm::distance(o.center, l.pos) < l.length + (o.circle ? o.half.x : glm::length(o.half))) walls[int(i >> 5)] |= 1u << (i & 31);
+    }
+    fd.lamps[n] = {{l.pos, facing(l.angle)}, {l.length, l.halfAngle, glm::clamp(l.strength, 0.f, 1.f), l.beyond ? 1.f : 0.f}, glm::uvec4(walls.x, walls.y, glm::floatBitsToUint(std::max(l.glow, 0.f)), 0)};
   }
 
   fd.cover = {.5f / glm::max(e.coverHalf, 1.f), e.lake, e.cover && cover.view ? 1.f : 0.f};

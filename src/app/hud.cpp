@@ -391,9 +391,12 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
     if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f)) {
       char text[16];
-      if (left >= 1) std::snprintf(text, sizeof text, "%d", int(std::ceil(left)));
+      const float pace = i == Ult ? world.charging(f) : 1.f;
+      if (i == Ult && def.beam.charge > 0) std::snprintf(text, sizeof text, "%d%%", int(100 * (1 - saturate(left / std::max(.01f, world.cooldown(f, i, pick))))));      // light charges it, so seconds would mean nothing
+      else if (left >= 1) std::snprintf(text, sizeof text, "%d", int(std::ceil(left)));
       else std::snprintf(text, sizeof text, "%.1f", double(left));
-      ui.text(b.mid(), text, {size * .46f, kBone, kNarrow, 0, 1});
+      ui.text(b.mid(), text, {size * (i == Ult && def.beam.charge > 0 ? .36f : .46f), pace > 1 ? kGlow : kBone, kNarrow, 0, 1});
+      if (pace > 1) ui.soft(b, with(kGlow, .16f + .07f * std::sin(time_ * 5)), 12, 3);       // somebody is lit
     }
     if (armed) ui.text(b.mid(), std::to_string(f.shots), {size * .46f, kBone, kNarrow, 0, 1});
     // Shots, shells and charges as marks along the foot of the box
@@ -957,12 +960,54 @@ void Hud::banners(Ui& ui, const Content& content, const Roster& roster, const Wo
   ui.alpha = 1;
 }
 
+// The screen on his chest: at the side, or as large as it gets.
+void Hud::monitor(Ui& ui, const HudMode& mode, float top) const {
+  const std::string name = "CAMERA " + std::to_string(mode.camera) + (mode.cameras > 1 ? " / " + std::to_string(mode.cameras) : "");
+  const bool blink = std::fmod(time_, 1.2f) < .75f;
+  const glm::vec4 tint = mode.vivid > 0 ? kGlow : kBone;
+  const auto labels = [&](const Box& b, float size) {
+    const float edge = size * .8f;
+    if (blink) ui.sign(Sign::Disc, {b.pos.x + edge, b.pos.y + edge}, size * .24f, kBad);
+    ui.text({b.pos.x + edge + size * .55f, b.pos.y + edge}, name, {size, tint, kNarrow, .08f});
+    if (mode.vivid > 0) {
+      ui.text({b.right() - edge * .7f, b.pos.y + edge}, "VIVID", {size, kGlow, kNarrow, .08f, 2});
+      ui.rect({{b.pos.x, b.bottom() - 4}, {b.size.x, 4}}, with(kInk, .8f)), ui.rect({{b.pos.x, b.bottom() - 4}, {b.size.x * mode.vivid, 4}}, kGlow);
+    }
+  };
+  std::vector<std::pair<std::string, std::string>> keys;
+  if (mode.cameras > 1) keys.push_back({"Wheel", "Next"});
+  keys.push_back({"T", mode.through ? "Back" : "Full screen"});
+  if (mode.through) {
+    const Box all{{34, 118}, {ui.room.x - 68, ui.room.y - 118 - 210}};
+    constexpr float kArm = 46;
+    for (int i = 0; i < 4; ++i) {                        // the corners of a viewfinder
+      const float x = i & 1 ? all.right() : all.pos.x, y = i & 2 ? all.bottom() : all.pos.y, dx = i & 1 ? -kArm : 0.f, dy = i & 2 ? -kArm : 0.f;
+      ui.rect({{x + dx, y - (i & 2 ? 2.f : 0.f)}, {kArm, 2}}, with(tint, .7f)), ui.rect({{x - (i & 1 ? 2.f : 0.f), y + dy}, {2, kArm}}, with(tint, .7f));
+    }
+    labels({all.pos + 6.f, all.size - 12.f}, 24);
+    const float w = hintsWidth(keys) + 44;
+    ui.rect({{ui.room.x / 2 - w / 2, all.pos.y}, {w, 42}}, with(kInk, .72f), 3);
+    hints(ui, {ui.room.x / 2 + w / 2 - 22, all.pos.y + 21}, keys);
+    return;
+  }
+  const Box b{{ui.room.x - 26 - 384, top}, {384, 216}};
+  ui.layer();                                            // over the bars of whoever is up there
+  const Box plate{b.pos - 5.f, {b.size.x + 10, b.size.y + 48}};
+  ui.soft(plate, with(kInk, .8f), 14, 6);
+  ui.rect(plate, with(kInk, .94f), 5);
+  ui.picture(kInset, b, glm::vec4(1), 3);
+  labels(b, 17);
+  ui.frame(b.grown(1), mode.vivid > 0 ? with(kGlow, .85f) : with(kBone, .30f), mode.vivid > 0 ? 2.f : 1.f, 4);
+  hints(ui, {b.right() - 6, b.bottom() + 23}, keys);
+}
+
 void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const Content& content, const Roster& roster, const World& world, int player, const HudMode& mode) const {
   Ui ui(s, screen, uiScale(screen));
   const Fighter& me = world.fighters()[size_t(player)];
   if (world.phase() == Phase::Countdown && world.phaseTime() < 0 && world.round() == 1) { opening(ui, content, roster, world, player, mode); return; }
   if (mode.victor >= 0) { ending(ui, content, roster, world, player, mode); return; }
-  numbers(ui, camera, screen, mode);
+  if (!mode.through) numbers(ui, camera, screen, mode);
+  if (mode.cameras > 0) monitor(ui, mode, people(world).size() > 2 ? 122.f : 64.f);
   const RosterEntry& listed = roster.of(me.self);
   const std::vector<Box> rows = mode.moves ? MoveList::layout(listed, {26, 118}, 390) : std::vector<Box>();
   const bool more = people(world).size() > 2;

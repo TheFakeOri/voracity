@@ -24,6 +24,9 @@ struct HudMode {
   glm::vec2 pointer{-1};                               // in pixels, for what lies under it. Negative = nothing does
   int watching = -1;                                   // the player has fallen and the camera follows this fighter
   bool numbers = true;                                 // damage as numbers
+  int cameras = 0, camera = 0;                         // how many this fighter has set up, and which of them is shown, from 1. 0 = none
+  bool through = false;                                // the whole screen shows its picture
+  float vivid = 0;                                     // 1..0, how much longer its light is on
   bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
 };
@@ -72,6 +75,7 @@ private:
   void opening(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void ending(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void banners(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
+  void monitor(Ui&, const HudMode&, float top) const;       // the picture of a camera; top: where the side of the screen is free
   std::vector<Number> numbers_;
   struct Note { std::string text; glm::vec3 color; float age = 0; };
   std::vector<Note> notes_;

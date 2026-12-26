@@ -16,6 +16,12 @@ constexpr float kDissolve = 0.65f, kAppear = 0.4f, kGhostLife = 0.26f;
 constexpr size_t kMaxGhosts = 8;
 constexpr float kSprung = 1.5f;           // metres up in the middle of a jump from a spring pad
 constexpr float kRoarSkip = .25f, kEchoWait = .22f;   // the roar starts a little into its clip; how long before it runs a shadow can be seen
+bool projected(const Camera& c, glm::vec3 world, glm::vec2 screen, glm::vec2& out) {        // pixels, top-left origin
+  const glm::vec4 p = glm::perspective(c.fovY, screen.x / screen.y, c.nearZ, c.farZ) * glm::lookAt(c.eye, c.target, glm::vec3(0, 1, 0)) * glm::vec4(world, 1);
+  if (p.w <= .01f) return false;
+  out = {(p.x / p.w * .5f + .5f) * screen.x, (.5f - p.y / p.w * .5f) * screen.y};
+  return true;
+}
 constexpr int kEchoKey = 1000, kThingKey = 900;          // slashes of shadows and of things, apart from those of the fighters
 enum Pose { PoseIdle = 1, PoseRun, PoseDead, PoseLand, PoseReload, PoseRoar, PoseEnter, PoseHit = 1000, PoseCast = 100000 };
 }
@@ -150,6 +156,7 @@ void Game::begin() {
   }
   shotsBefore_.clear(); ghosts_.clear(); remains_.clear(); props_.clear();
   hearing_ = 0; echo_ = 1e3f; wheel_ = 0; turns_ = 0;
+  watched_ = newest_ = 0; through_ = walked_ = fired_ = false; torn_ = 0; insetAge_ = 1; dark_ = 0; hand_ = 1;
   effects_.reset(content_.arena, content_.art);
   camera_.setBounds(content_.arena.half);
   camera_.snap(views_[me_].pos);
@@ -261,7 +268,69 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   const int steps = int(std::trunc(wheel_));
   wheel_ -= float(steps);
   turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)) + int(in.padPressed(Pad::Right)) - int(in.padPressed(Pad::Left)), -4, 4);
+  if (!cameras().empty()) {                      // the wheel goes through the cameras then
+    if (const int by = turns_; by != 0) turnToCamera(by), turns_ = 0;
+    if (in.keyPressed(GLFW_KEY_T) || in.buttonPressed(GLFW_MOUSE_BUTTON_MIDDLE) || (in.padPressed(Pad::B) && !me.offered())) {
+      lookThrough(!through_);
+      walked_ = through_ && input_.move != glm::vec2(0);
+    }
+  }
+  if (through_) {
+    // Whoever looks through a camera stands still. Any key that does something brings back the usual view, only its light can be set off from here.
+    if (input_.move == glm::vec2(0)) walked_ = false;
+    bool leaves = input_.move != glm::vec2(0) && !walked_;
+    for (const int s : {int(Attack), int(Skill), int(Skill2), int(Ult), int(Dash)}) leaves |= latched_[s] > 0;
+    for (const float u : used_) leaves |= u > 0;
+    if (leaves) lookThrough(false), fired_ = latched_[Attack] > 0;
+    else { input_.move = {0, 0}; for (const int s : {int(Attack), int(Skill), int(Skill2), int(Ult), int(Dash)}) input_.hold[s] = false; return; }
+  }
+  if (fired_ && !input_.hold[Attack]) fired_ = false;        // the shot that ended it would have gone anywhere
+  if (fired_) input_.hold[Attack] = false, latched_[Attack] = 0;
   aim_ = input_.aim = padded_ ? stickPoint(in, dt) : camera_.groundPoint(pointerNdc);      // last, as it depends on what is held
+}
+
+std::vector<const Thing*> Game::cameras() const {
+  std::vector<const Thing*> out;
+  if (blind() || world_->fighters()[size_t(me_)].act == Act::Dead) return out;
+  for (const Thing& t : world_->things()) if (t.owner == me_ && !t.gone && world_->kind(t).glare.exists() && t.age >= world_->kind(t).arm) out.push_back(&t);
+  return out;
+}
+const Thing* Game::watched() const {
+  const auto all = cameras();
+  for (const Thing* t : all) if (t->id == watched_) return t;
+  return all.empty() ? nullptr : all.back();
+}
+void Game::turnToCamera(int steps) {
+  const auto all = cameras();
+  const int n = int(all.size());
+  if (n < 2) return;
+  const Thing* now = watched();
+  const int at = int(std::find(all.begin(), all.end(), now) - all.begin());
+  watched_ = all[size_t(((at + steps) % n + n) % n)]->id;
+  torn_ = 1, insetAge_ = 1;
+  if (sounds_) sounds_->menu("move");
+}
+void Game::lookThrough(bool on) {
+  if (through_ == on) return;
+  through_ = on, torn_ = 1, insetAge_ = 1;
+  if (sounds_) sounds_->menu(on ? "press" : "back");
+}
+// From the front of the housing, a little above the grass, over the ground ahead.
+Camera Game::lensOf(const Thing& t) {
+  const glm::vec2 dir = dirOf(t.angle);
+  Camera c;
+  c.eye = ground(t.pos + dir * .22f, .78f), c.target = ground(t.pos + dir * 5.f, .86f);
+  c.fovY = .98f, c.nearZ = .1f, c.farZ = 90;
+  return c;
+}
+bool Game::inset(FrameScene& scene) {
+  constexpr float kEvery = 1.f / 16;             // a cheap camera, and a second picture costs time
+  const Thing* t = watched();
+  if (!t || through_ || opening() || victor() >= 0 || insetAge_ < kEvery) return false;
+  insetAge_ = 0;
+  scene = {};
+  compose(scene, {1, 1}, false, t);
+  return true;
 }
 
 // Says why nothing happens. A press that comes a little early is not refused, because it counts once the ability is ready.
@@ -385,7 +454,10 @@ FxStyle Game::eventStyle(const Event& e) const {
 }
 
 bool Game::blind() const { return fog_ >= .5f && world_->def(world_->fighters()[size_t(me_)].def).blind; }
-bool Game::inView(glm::vec2 pos) const { return fog_ < .5f || (!blind() && world_->clearSight(world_->fighters()[size_t(me_)].pos, pos)); }
+bool Game::inView(glm::vec2 pos) const {      // a camera that lights up its surroundings shows them, too
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  return fog_ < .5f || (!blind() && (world_->clearSight(me.pos, pos) || world_->litUp(me.team, pos)));
+}
 bool Game::audible(glm::vec2 pos) const {
   const Fighter& me = world_->fighters()[size_t(me_)];
   if (me.hearing > 0 || inView(pos)) return true;
@@ -494,7 +566,7 @@ void Game::handle(const Event& e) {
       if (shown || e.other == me_) hud_.damage(ground(e.pos, content_.looks[size_t(fighters[size_t(e.other)].def)].height + .6f), e.amount, e.type, e.other == me_,
                   fighters[size_t(e.other)].pos.x < fighters[size_t(e.fighter)].pos.x ? -1.f : 1.f);   // on the side away from the attacker
       if (e.amount >= 13) camera_.shake((.22f + .4f * heavy) * nearness(e.pos));
-      if (e.other == me_) { hurt_ = std::min(1.f, hurt_ + (light ? .12f : .35f) + .5f * heavy); if (!bleeding) camera_.shake(light ? .05f : .18f); }
+      if (e.other == me_) { lookThrough(false); hurt_ = std::min(1.f, hurt_ + (light ? .12f : .35f) + .5f * heavy); if (!bleeding) camera_.shake(light ? .05f : .18f); }
       break;
     }
     case EventKind::WallHit: if (inView(e.pos)) effects_.wallHit(e.pos, e.dir, style); break;
@@ -900,6 +972,15 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   if (fighters[size_t(me_)].hearing > 0 && echo_ > 3.2f) echo_ = 0;
   for (Remains& r : remains_) r.age += dt, r.instance.timeA = std::min(r.age, r.length * .999f), r.instance.dissolve = saturate((r.age - r.length) / kDissolve);
   std::erase_if(remains_, [](const Remains& r) { return r.age >= r.length + kDissolve; });
+  dark_ = approach(dark_, !blind() && world_->def(fighters[size_t(me_)].def).beam.dark ? 1.f : 0.f, dt / .5f);
+  hand_ = approach(hand_, fighters[size_t(me_)].stunned > 0 || fighters[size_t(me_)].act == Act::Dead ? 0.f : 1.f, dt / .12f);
+  torn_ = std::max(0.f, torn_ - dt * 4.5f);
+  insetAge_ += dt;
+  if (const Thing* t = watched(); !t) watched_ = 0, through_ = false;
+  else {
+    if (const int last = cameras().back()->id; last > newest_) watched_ = newest_ = last, torn_ = 1, insetAge_ = 1;       // the one that has just been set up
+    else if (t->id != watched_) watched_ = t->id, torn_ = 1, insetAge_ = 1;                                               // the one before is gone
+  }
   for (const Projectile& p : world_->projectiles()) {
     const glm::vec3 color = world_->def(p.def >= 0 ? p.def : fighters[size_t(p.owner)].def).color;
     if (p.owner != me_ && !inView(p.pos)) continue;
@@ -1444,7 +1525,28 @@ Camera Game::openingCamera() const {
   return c;
 }
 
-void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
+// The light that shows this player anything at all, if the character is one for the dark. The areas that cameras light up are for the whole team to
+// see, and their light is there for everybody.
+void Game::lamps(FrameScene& scene) const {
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  const FighterView& v = views_[size_t(me_)];
+  if (const BeamDef& b = world_->def(me.def).beam; b.dark) {
+    scene.vision.dark = dark_ * fog_, scene.vision.near = b.near;
+    scene.vision.lamps.push_back({v.pos, v.facing, b.length, b.halfAngle, hand_, .25f, false});
+  }
+  for (const Thing& t : world_->things()) {
+    const ThingDef::Glare& g = world_->kind(t).glare;
+    if (t.vivid <= 0 || t.gone || blind() || (t.team != me.team && !inView(t.pos))) continue;
+    const float left = t.vivid - (1 - alpha_) * World::kStep, k = saturate((world_->shines(t) - left) * 6) * saturate(left * 3) * (.94f + .06f * std::sin(time_ * 21 + float(t.id)));
+    scene.vision.lamps.push_back({t.pos, t.angle, g.length, g.halfAngle, k, .85f, t.team == me.team});
+    const glm::vec2 dir = dirOf(t.angle);
+    scene.lights.push_back({ground(t.pos + dir * .35f, .7f), 1.9f, glm::vec3(1.5f, 1.12f, .62f) * k});
+    scene.particles.push_back({ground(t.pos + dir * .16f, .42f), .26f, glm::vec4(2.6f, 1.9f, .95f, .7f * k)});
+  }
+}
+
+void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const { compose(scene, screen, showHud, through_ && !opening() && victor() < 0 ? watched() : nullptr); }
+void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thing* lens) const {
   scene.time = time_;
   const int winner = victor();
   const bool posed = winner >= 0 || opening();
@@ -1455,14 +1557,28 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   const float playerHealth = fighters[me_].health / std::max(1.f, world_->most(fighters[me_]));
   const float low = !posed && playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
   scene.env = placeLight(content_.arena, content_.covered);
-  scene.vision = {views_[me_].pos, fog_};
+  scene.vision = {}, scene.vision.eye = views_[size_t(me_)].pos, scene.vision.strength = fog_;
+  scene.lens = {};
+  if (lens) {
+    // Its own lamp is one that nobody notices: the picture gets dark a few steps ahead, where that ends.
+    const ThingDef::Glare& g = world_->kind(*lens).glare;
+    const float vivid = saturate(lens->vivid * 3);
+    scene.camera = lensOf(*lens);
+    scene.env.sunColor = {0, 0, 0}, scene.env.iblIntensity *= 1.5f, scene.env.vignette = 0;
+    scene.lens = {1, vivid, torn_};
+    scene.vision = {lens->pos, 0, 1, .6f, {{lens->pos, lens->angle, g.length * 1.35f, 1.1f, 1, 0, false}}};
+    scene.lights.push_back({scene.camera.eye, g.length * 1.2f, glm::mix(glm::vec3(2.2f), glm::vec3(5.2f, 4.1f, 2.5f), vivid)});
+    scene.lights.push_back({ground(lens->pos + dirOf(lens->angle) * (g.length * .5f), 1.6f), g.length * .7f, glm::mix(glm::vec3(.8f), glm::vec3(2.4f, 1.8f, 1.1f), vivid)});
+  } else lamps(scene);
   for (const Wall& w : content_.arena.walls) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
   scene.env.hurt = posed ? 0.f : std::max(hurt_ * .3f, low);
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
-    const FighterView& v = views_[i];
     if (absent(f)) continue;
+    FighterView shown;
+    if (lens && f.act != Act::Dead) shown = views_[i], shown.seen = f.cover && f.castSlot < 0 && f.team != fighters[size_t(me_)].team ? 0.f : 1.f;     // a camera sees for itself
+    const FighterView& v = lens && f.act != Act::Dead ? shown : views_[i];
     const glm::vec3 team = colorOf(f);
     Instance body = fighterInstance(i);
     body.rim = glm::vec3(.05f) + team * .12f;
@@ -1487,17 +1603,17 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
     const bool creature = f.brain == Brain::Creature;
     if (f.lit > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .2f, .06f}, glm::vec4(.95f, .72f, .36f, .9f * v.seen), float(f.lit) / float(world_->lasting(Lit).most)});
     if (f.shield > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .09f, .05f}, glm::vec4(.55f, .66f, .74f, .85f * v.seen), 1});
-    if (const BeamDef& b = world_->def(f.def).beam; b.length > 0 && kit(i) && kit(i)->beam != glm::vec3(0) && !v.actor.emptyHanded() && f.stunned <= 0) {
+    if (const BeamDef& b = world_->def(f.def).beam; b.length > 0 && kit(i) && kit(i)->beam != glm::vec3(0) && (b.dark || !v.actor.emptyHanded()) && f.stunned <= 0) {
       // A hand light: a soft beam on the ground and a few soft lights along it.
       const glm::vec3 beam = kit(i)->beam;
-      const float angle = v.actor.looking(), far = clearDistance(v.pos, dirOf(angle), b.length, .1f);
+      const float angle = b.dark ? v.facing : v.actor.looking(), far = clearDistance(v.pos, dirOf(angle), b.length, .1f);
       scene.decals.push_back({DecalShape::Beam, v.pos, angle, {far, b.halfAngle}, glm::vec4(beam, .22f * v.seen), 1});
       for (float at : {.3f, .6f, .9f}) scene.lights.push_back({ground(v.pos + dirOf(angle) * far * at, 1.1f), 1.2f + far * at * .42f, beam * v.seen});
     }
     scene.decals.push_back({DecalShape::Disc, v.pos, 0, {r * 1.45f, 0}, glm::vec4(team * .6f, .26f * v.seen), 1});
     scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f, .075f}, glm::vec4(team, .9f * v.seen), 1});
     if (creature && f.entering > 0) continue;
-    if (int(i) == me_) {
+    if (int(i) == me_ && !lens) {
       const glm::vec2 to = aim_ - v.pos, dir = safeDir(to, dirOf(v.facing));
       const float reach = std::min(glm::length(to), 3.2f);
       scene.decals.push_back({DecalShape::Cone, v.pos + dir * (r * 1.5f + .52f), angleOf(-dir), {.4f, .62f}, glm::vec4(team, .85f), 1});
@@ -1537,14 +1653,14 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
       break;
     }
   }
-  props_.emit(scene, *world_, me_, fog_ < .5f, teamColor(fighters[size_t(me_)].team), teamColor(-1));
+  props_.emit(scene, *world_, me_, fog_ < .5f || lens, teamColor(fighters[size_t(me_)].team), teamColor(-1));
   if (!posed) carried(scene);
-  preview(scene);
+  if (!lens) preview(scene);
   for (const Remains& r : remains_) if (r.team == fighters[size_t(me_)].team || inView(r.pos)) scene.instances.push_back(r.instance);
   squares(scene);
   throws(scene);
   echoes(scene);
-  hearing(scene);
+  if (!lens) hearing(scene);
   for (const Ghost& g : ghosts_) {
     if (g.age < .045f) continue;          // still inside its owner
     Instance i = g.instance;
@@ -1552,17 +1668,24 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
     scene.instances.push_back(i);
   }
   effects_.emit(scene);
+  if (lens) for (Instance& i : scene.instances) i.seeThrough = false;
   if (const Fighter& me = fighters[me_]; me.blinded > 0 && me.act != Act::Dead) {
     UiRect glare; glare.pos = {0, 0}; glare.size = screen; glare.color = {.93f, .94f, .95f, saturate(me.blinded / .95f)};
     scene.rects.push_back(glare);
   }
   if (!showHud) return;
   if (shopping()) { page_.draw(scene, screen, content_, roster_, *world_, me_, mode_.names); return; }
+  if (glm::vec2 at; !lens && !posed && scene.vision.dark > .05f && fighters[size_t(me_)].act != Act::Dead && projected(scene.camera, ground(aim_, .02f), screen, at)) {      // the ring on the ground is lost in the dark
+    const float r = screen.y * .0085f;
+    UiRect ring; ring.pos = at - r, ring.size = glm::vec2(2 * r), ring.radius = r, ring.border = std::max(1.5f, r * .2f), ring.color = {.92f, .86f, .72f, .62f * scene.vision.dark};
+    scene.rects.push_back(ring);
+  }
   std::vector<glm::vec3> placed;                          // z: how far it reaches up
   for (size_t i = 0; i < fighters.size() && !posed; ++i) {
     const Fighter& f = fighters[i];
     glm::vec2 at;
-    if (f.act == Act::Dead || f.entering > 0 || views_[i].seen < .5f || !camera_.project(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f), screen, at)) continue;
+    if (f.act == Act::Dead || f.entering > 0 || (lens ? !world_->clearSight(lens->pos, views_[i].pos) : views_[i].seen < .5f)) continue;
+    if (!projected(scene.camera, ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f), screen, at)) continue;
     const glm::vec2 room = Hud::barRoom(screen, f);       // bars of fighters standing together stack instead of covering each other
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
@@ -1573,6 +1696,11 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
   for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->chosen(fighters[size_t(me_)].def, s) > 1) mode.held = s;
   for (int s = 0; s < kInputSlots; ++s) mode.queued[s] = s != Attack && world_->queued(fighters[size_t(me_)], s);
+  if (const auto all = cameras(); !all.empty()) {
+    const Thing* t = watched();
+    mode.cameras = int(all.size()), mode.camera = 1 + int(std::find(all.begin(), all.end(), t) - all.begin()), mode.through = lens != nullptr;
+    mode.vivid = t->vivid / std::max(.01f, world_->shines(*t));
+  }
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack]) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);

@@ -80,6 +80,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
       for (int i = 0; i < 2; ++i) if (!t.better[i].empty() && (t.upgrade[i] = thing(t.better[i])) < 0) miss(t.better[i], "thing");
     }
     for (FindsDef::Chest& f : c.finds.chests) if ((f.index = thing(f.thing)) < 0) miss(f.thing, "thing");
+    if (!c.chased.what.empty() && (c.chased.index = lasts(c.chased.what)) < 0) miss(c.chased.what, "lasting effect");
     for (LastingDef& k : c.lasting) if (!k.full.empty() && ((k.fullIndex = lasts(k.full)) < 0 || k.full == k.id)) k.fullIndex = -1, miss(k.full, "lasting effect");
     own += int(c.lasting.size());
   }
@@ -382,6 +383,7 @@ void World::Ops::prompt(Fighter& f, const Effect& e) {
 void World::Ops::spring(Thing& t, int by) {
   ++t.uses;
   t.since = 0, t.next = 0, t.by = by;
+  t.vivid = w.shines(t);
   Event& ev = emit(EventKind::Sprung, w.fighters_[size_t(t.owner)], dirOf(t.angle), -1);
   ev.other = t.id, ev.pos = t.pos, ev.fx = w.kind(t).id;
 }
@@ -536,6 +538,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const bool before = armed(t, k), fighting = w.phase_ == Phase::Fighting;
   t.age += kStep;
   t.since += kStep;
+  t.vivid = std::max(0.f, t.vivid - kStep);
   if (k.wielded && owner.act == Act::Dead) { t.gone = 1; return; }
   if (k.follows) {
     if (owner.act == Act::Dead) { t.gone = 1; return; }
