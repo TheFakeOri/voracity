@@ -586,6 +586,9 @@ void Game::handle(const Event& e) {
       v.castFor = a.castTime + a.recover;
       for (const Effect& x : a.list(f.castRaged, f.castLast, f.charged >= 1)) v.castFor = std::max(v.castFor, x.at + (x.kind == EffectKind::Dash ? x.duration : 0));
       v.jump.on = false;
+      if (e.fighter == me_ && !a.effects.empty() && a.effects.front().kind == EffectKind::Reap &&
+          std::none_of(fighters.begin(), fighters.end(), [&](const Fighter& t) { return std::any_of(t.lasting.begin(), t.lasting.end(), [&](const Status& s) { return s.by == f.id && s.kind == a.effects.front().index; }); }))
+        hud_.word(ground(e.pos, content_.looks[size_t(f.def)].height + 1.1f), "No open cuts");
       if (a.from == AbilityDef::From::ToCard || a.from == AbilityDef::From::OffCard) {      // up onto a card, or down from it
         const float length = std::max(.1f, a.effects.front().duration);
         v.jump = a.from == AbilityDef::From::ToCard ? FighterView::Jump{true, v.up, props_.height(f.castPoint), .75f, length} : FighterView::Jump{true, v.up, 0, .9f + .35f * v.up, length};
@@ -616,7 +619,7 @@ void Game::handle(const Event& e) {
       if (e.item < 0) for (size_t i = size_t(v.fired); i < list.size() && !effect; ++i)
         if (list[i].kind != EffectKind::Dash && list[i].fx == e.fx) { effect = &list[i]; v.fired = int(i) + 1; }
       if (!effect || !shown) break;
-      if (effect->kind == EffectKind::MeleeCone) effects_.slash(e.fighter, e.pos, e.dir, e.amount, effect->halfAngle, style);
+      if (effect->kind == EffectKind::MeleeCone) effects_.slash(e.fighter, e.pos, e.dir, e.amount, effect->halfAngle, style, v.actor.ready() ? v.actor.sweep() : -1.f), v.sway += e.dir * 1.7f;
       else if (effect->kind == EffectKind::Projectile) {
         if (effect->wielded) { effects_.slash(e.fighter, e.pos - e.dir * .6f, e.dir, 1.7f, 1.2f, style); break; }
         if (glm::vec3 at; e.fighter == me_ && inEyes() && style.gun) {
@@ -624,6 +627,7 @@ void Game::handle(const Event& e) {
           if (eyes_.muzzle(*content_.renderer, at)) effects_.near(eyes_.zoom() > 2 ? .16f : .34f), effects_.muzzle({at.x, at.z}, e.dir, {.03f, at.y}, style), effects_.near(1);
           break;
         }
+        if (style.gun) v.sway -= e.dir * (style.gun == 2 ? 3.4f : style.gun == 3 ? .5f : .55f);        // every pellet pushes
         effects_.muzzle(style.gun ? f.pos : e.pos, e.dir, muzzleOf(e.fighter), style);   // a gun is measured from the body
         if (style.gun && e.fighter == me_) camera_.shake(style.gun == 2 ? .28f : style.gun == 3 ? .16f : .05f);
         if (effect->splash > 0) camera_.shake(.12f * nearness(e.pos));
@@ -652,6 +656,7 @@ void Game::handle(const Event& e) {
       const bool bleeding = style.stuff == FxStyle::Blood;
       t.flash = std::max(t.flash, bleeding ? .3f : light ? .55f : 1.f); t.health.hold = .45f;
       if (!bleeding) t.jolt = e.dir * (light ? .04f : .1f + .16f * heavy);
+      if (!bleeding) t.sway += e.dir * (light ? .7f : 2.4f + 4.6f * heavy);
       if (style.gun == 3) {                  // one pellet is nothing, a chest full of them is
         const float before = t.pelted;
         t.pelted += e.amount;
@@ -733,7 +738,7 @@ void Game::handle(const Event& e) {
     }
     case EventKind::Executed:
       if (!valid(e.other)) break;
-      hud_.word(ground(e.pos, content_.looks[size_t(fighters[size_t(e.other)].def)].height + 1.1f), "Executed");
+      hud_.word(ground(e.pos, content_.looks[size_t(fighters[size_t(e.other)].def)].height + 1.7f), "Executed");
       camera_.shake(.5f * nearness(e.pos));
       break;
     case EventKind::DashEnd:
@@ -868,6 +873,8 @@ void Game::handle(const Event& e) {
       v.dead = std::max(v.dead, 0.f); v.castSlot = -1; v.hitAnim = 0;     // online the body may have fallen already
       effects_.death(e.pos, styleFor("", EffectKind::AreaBurst, def.color));
       camera_.shake(.6f * nearness(e.pos));
+      v.stop = std::max(v.stop, .11f);                 // the last blow is held a little longer than any other
+      if (valid(e.other) && e.other != e.fighter) views_[size_t(e.other)].stop = std::max(views_[size_t(e.other)].stop, .09f);
       if (int by = e.other; crowd()) {
         if (valid(by) && fighters[size_t(by)].brain == Brain::Creature) by = fighters[size_t(by)].owner;
         if (!valid(by) || by == e.fighter) by = -1;
@@ -1068,6 +1075,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   time_ += dt;
   alpha_ = alpha;
   hurt_ = std::max(0.f, hurt_ - dt * 2.4f);
+  effects_.detail(content_.renderer->quality() == Quality::Low ? .6f : 1.f);
   effects_.update(dt);
   const auto& fighters = world_->fighters();
   const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
@@ -1099,6 +1107,11 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const glm::vec2 lean = f.act == Act::Dead ? glm::vec2(0) : f.vel / std::max(speed, 1.f) * (f.dashing ? .3f : std::min(speed, 6.f) * .016f);
     v.lean += (lean - v.lean) * damp(14, dt);
     v.jolt *= std::exp(-16.f * dt);
+    for (int k = 0; k < 4; ++k) {
+      const float step = std::min(dt, .1f) / 4;
+      v.sway += (v.tilt * -240.f - v.sway * 21.f) * step, v.tilt += v.sway * step;
+    }
+    if (const float far = glm::length(v.tilt); far > .3f) v.tilt *= .3f / far;
     v.flash = std::max(0.f, v.flash - dt * 7);
     v.pelted = std::max(0.f, v.pelted - dt * 60);
     const float rage = f.act == Act::Dead ? 0.f : f.enraged ? .8f + .12f * std::sin(time_ * 5.5f) : f.rage * f.rage * .3f;
@@ -1109,9 +1122,13 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const float ratio = f.health / std::max(1.f, world_->most(f));
     if (v.health.chip < ratio) v.health.chip = ratio;
     else if (v.health.hold <= 0) v.health.chip = std::max(ratio, v.health.chip - dt * .9f);
+    const float lying = v.dead;
     if (v.actor.ready()) animateActor(i, dt);
     else animate(i, dt);
+    if (constexpr float kFalls = .72f; lying < kFalls && v.dead >= kFalls && v.seen > .5f && f.brain != Brain::Creature) effects_.thud(v.pos, .55f);
     effects_.anchor(f.id, v.pos);
+    if (f.answer > v.answer && v.seen > .5f) effects_.glint(ground(v.pos + dirOf(v.facing) * .35f, 1.05f));      // the sword goes home
+    v.answer = f.answer;
     if (f.dashing && v.seen > .5f && (f.hops > 0 || f.air <= 0)) {
       effects_.dashStreak(f.id, v.pos, v.dashDir, v.dashStyle, dt);
       v.streak += dt;
@@ -1337,7 +1354,8 @@ Instance Game::fighterInstance(size_t index) const {
   float up = risen(index);
   if (v.actor.ready()) up += v.actor.height();
   glm::mat4 m = glm::translate(glm::mat4(1), ground(v.pos + v.jolt, up));
-  if (float l = glm::length(v.lean); l > 1e-3f) m = glm::rotate(m, l, glm::vec3(v.lean.y / l, 0, -v.lean.x / l));
+  const glm::vec2 over = v.lean + v.tilt;
+  if (float l = glm::length(over); l > 1e-3f) m = glm::rotate(m, l, glm::vec3(over.y / l, 0, -over.x / l));
   if (v.actor.ready()) {
     i.transform = glm::scale(glm::rotate(m, v.actor.facing() + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
     v.actor.pose(i);
@@ -1868,7 +1886,14 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
         scene.decals.push_back({DecalShape::Line, v.pos + dirOf(a) * (r * 1.5f + .10f), a + .35f, {.38f, full ? .13f : .10f}, glm::vec4(full ? glm::vec3(.72f, .20f, .12f) : glm::vec3(.40f, .09f, .06f), beat * v.seen), 1});
       }
     }
-    if (f.answer > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .24f, .11f}, glm::vec4(.78f, .82f, .86f, .95f * v.seen), saturate(f.answer / .7f)});
+    if (f.answer > 0) {                                // still water: the ring runs out, and circles draw together in it
+      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .26f, .05f}, glm::vec4(.86f, .90f, .94f, .95f * v.seen), saturate(f.answer / .7f)});
+      scene.decals.push_back({DecalShape::Disc, v.pos, 0, {r * 1.5f + .26f, 0}, glm::vec4(.42f, .56f, .62f, .30f * v.seen), 1});
+      for (int n = 0; n < 2; ++n) {
+        const float k = glm::fract(time_ * 2.2f + float(n) * .5f);
+        scene.decals.push_back({DecalShape::Ring, v.pos, 0, {glm::mix(r * 1.5f + 1.1f, r * 1.1f, k), .02f + .02f * k}, glm::vec4(.80f, .88f, .92f, .8f * std::sin(k * kPi) * v.seen), 1});
+      }
+    }
     if (f.shield > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .09f, .05f}, glm::vec4(.55f, .66f, .74f, .85f * v.seen), 1});
     if (const BeamDef& b = world_->def(f.def).beam; b.length > 0 && kit(i) && kit(i)->beam != glm::vec3(0) && (b.dark || !v.actor.emptyHanded()) && f.stunned <= 0) {
       // A hand light: a soft beam on the ground and a few soft lights along it.

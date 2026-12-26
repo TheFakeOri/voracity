@@ -8,6 +8,7 @@
 namespace vor {
 struct FxStyle {
   glm::vec3 color{1}, core{1};   // linear, roughly 0..1; brightness is added where it is drawn
+  glm::vec3 tint{1};             // the body of a swing behind its bright edge: what tells one fighter's steel from another's
   float weight = 1;              // 0.7 light and quick .. 1.6 heavy
   int gun = 0;                   // 1 rifle, 2 sniper, 3 shotgun: tracers and muzzle flashes instead of magic
   enum Stuff { Light, Steel, Blood, Dust, Rubble } stuff = Light;   // what flies about; Rubble is dust that leaves a crater
@@ -21,8 +22,9 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
 class Effects {
 public:
   void reset(const ArenaDef&, const FxArt&);
+  void detail(float share) { detail_ = share; }                             // how many of the small sparks are made, for weak machines
   void near(float size) { near_ = size; }                                   // how large everything comes out from now on, for what happens right in front of the camera
-  void slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, float halfAngle, const FxStyle&);
+  void slash(int fighter, glm::vec2 pos, glm::vec2 dir, float range, float halfAngle, const FxStyle&, float side = 0);     // side: 1 from its right to its left, -1 the other way, 0 takes turns
   void muzzle(glm::vec2 pos, glm::vec2 dir, glm::vec2 gun, const FxStyle&);
   void wallHit(glm::vec2 pos, glm::vec2 dir, const FxStyle&, float height = 0);      // 0 = at no height in particular
   void burst(glm::vec2 pos, float radius, const FxStyle&);
@@ -66,18 +68,19 @@ public:
   void gather(glm::vec3 pos, const FxStyle&, float full, float dt);         // strength that is being held back
   void ray(glm::vec3 from, glm::vec3 to, const FxStyle&);                   // the same as a beam, but over at once
   void sendBack(glm::vec2 pos, glm::vec2 dir, const FxStyle&);              // a shot bounces off a blade
+  void glint(glm::vec3 pos);                                                // light runs along a blade that is put away
   void ready(glm::vec3 pos, const FxStyle&);                                // a short bright ring
   void collapse(glm::vec2 pos, float radius, const FxStyle&);               // a hole snaps shut
   void cuts(glm::vec2 pos, int count, const FxStyle&);                      // old wounds open, one after the other
   void emit(FrameScene&) const;
 private:
-  struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true; };   // life 0 = only for this frame
+  struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true, plain = false; };   // life 0 = only for this frame
   std::vector<Strand> strands_;
   std::vector<Trail> wires_;                       // burning edges, only for this frame
   struct Spark { glm::vec3 pos, vel, color; float size0, size1, life, lift, drag, stretch, age = 0; };
   struct Glow { glm::vec3 pos, color; float radius, life, age = 0; };
   struct Mark { DecalShape shape; glm::vec2 pos; float angle; glm::vec2 from, to; glm::vec4 color; float life, age = 0; };
-  float near_ = 1;
+  float near_ = 1, detail_ = 1, spared_ = 0;
   struct Slash { int fighter; glm::vec2 pos; float angle, range, half, side; FxStyle style; float life, age = 0; };
   struct Ribbon { int key; std::vector<glm::vec3> points; std::vector<float> ages; glm::vec3 color; float width, keep; bool alive = true, fed = true; };
   struct Shot { glm::vec3 pos, vel; float radius; FxStyle style; };
@@ -86,6 +89,8 @@ private:
   struct Stain { int picture; glm::vec2 pos; float angle, size; glm::vec3 hot, cold; float opacity, cooling, life, age = 0; };      // stays on the ground for a while
   void puff(glm::vec3 pos, glm::vec3 vel, glm::vec3 color, float opacity, float s0, float s1, float life, float lift = 0, float drag = 2);
   void drops(glm::vec3 pos, glm::vec2 dir, int count);
+  void dust(glm::vec2 pos, glm::vec2 vel, float size, float opacity = .55f);      // one low cloud of it
+  void cut(glm::vec2 pos, glm::vec2 along, float length, float width, glm::vec3 color, float life);      // the line a blade leaves in the air, through somebody
   void stain(int picture, glm::vec2 pos, float size, glm::vec3 hot, glm::vec3 cold, float opacity, float cooling, float life);
   std::vector<Puff> puffs_; std::vector<Stain> stains_; FxArt art_;
   void spark(glm::vec3 pos, glm::vec3 vel, glm::vec3 color, float s0, float s1, float life, float lift = 0, float drag = 2, float stretch = 0);

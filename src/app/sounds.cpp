@@ -5,6 +5,7 @@ namespace vor {
 namespace {
 enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
+constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
 }
 void Sounds::newMatch(const World& w) {
@@ -56,6 +57,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       p.owner = -1; p.seconds = 0;
       if (e.other == me) p.volume = 1.12f;                        // what hurts me matters more
       audio_.cue("hit", e.fx, p);
+      if (e.amount >= kWeighs) audio_.cue("weight", {}, p);         // whatever struck, a heavy blow has a body
       float& pain = pain_[size_t(e.other)];
       pain += e.amount;
       if (pain < (fighters[size_t(e.other)].wild() ? kCry / 4 : kCry) || fighters[size_t(e.other)].health <= 0) break;
@@ -104,7 +106,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Alighted: p.seconds = 0; audio_.cue("alighted", def.id, p); break;
     case EventKind::Perched: p.seconds = 0; audio_.cue("perched", def.id, p); break;
     case EventKind::Executed: p.owner = -1; audio_.cue("executed", e.fx, p); break;
-    case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); break;
+    case EventKind::Death: p.owner = -1; p.seconds = 0; audio_.cue("death", def.id, p); if (e.other == me && e.fighter != me && !f.wild()) audio_.cue("felled", {}, flat); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
     default: break;
   }

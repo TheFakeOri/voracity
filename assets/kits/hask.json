@@ -8,7 +8,7 @@
   "beam": [1.5, 1.2, 0.8],
   "weapons": [ { "model": "pistol", "stance": "night", "fire": {"clip": "fire", "upper": true}, "reload": {"clip": "reload", "upper": true} } ],
   "abilities": {
-    "claw_swipe": { "clip": "claw_swipe", "strike": 0.36, "upper": true, "bare": true, "show": ["ClawArm", "ClawArmFur"] },
+    "claw_swipe": { "clip": "claw_swipe", "strike": 0.36, "sweep": 1, "upper": true, "bare": true, "show": ["ClawArm", "ClawArmFur"] },
     "night_dodge": { "clip": "dodge", "fit": true },
     "trail_camera": { "clip": "place_camera", "strike": 0.72, "bare": true, "held": [{"model": "trail_camera", "from": 0.2, "until": 0.72}] },
     "vivid_mode": { "clip": "vivid_mode", "strike": 0.58, "upper": true, "bare": true },

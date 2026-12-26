@@ -479,6 +479,8 @@
     "death.strafe": ["strafe_death", {"play": "body_fall", "at": 0.75}, {"play": "weapon_drop", "at": 0.5, "volume": -3, "pitch": 0.9}],
     "death.grudge": ["grudge_death", {"play": "body_fall", "at": 0.7}, {"play": "weapon_drop", "at": 0.55, "volume": -3, "pitch": 0.9}],
     "death": [{"play": "body_fall", "at": 0.5}],
+    "weight": [{"play": "quake_hit", "volume": -6, "pitch": 0.72}],
+    "felled": [{"play": "bell_low", "volume": -9, "pitch": 1.5}, {"play": "quake_hit", "volume": -3, "pitch": 0.6}],
     "round.start": ["gong"],
     "round.won": [{"play": "horn", "at": 0.7}],
     "round.lost": [{"play": "bell_low", "at": 0.7}],

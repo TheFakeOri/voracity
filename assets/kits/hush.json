@@ -5,7 +5,7 @@
   "enter": { "clip": "emerge" },
   "arrive": { "clip": "emerge" },
   "win": { "clip": "howl" },
-  "weapons": [ { "stance": "wolf", "fire": {"clip": "claw_left", "either": ["claw_right"], "strike": 0.18, "upper": true} } ],
+  "weapons": [ { "stance": "wolf", "fire": {"clip": "claw_left", "either": ["claw_right"], "strike": 0.18, "sweep": -1, "upper": true} } ],
   "abilities": {
     "launch": { "clips": ["launch_windup", "launch_air", "launch_land"], "hop": 1.1, "hopFrom": 0.33, "hopTo": 0.78, "strike": 0.33 },
     "slip": { "clip": "launch_air", "hop": 0.35, "hopTo": 0.3, "fit": true },
