@@ -100,7 +100,7 @@ template <class A> bool World::all(A& a, World& w) {
   if (n != w.memory_.size()) return false;
   for (Memory& m : w.memory_) {
     uint64_t next = m.nextEffect;
-    each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy,
+    each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy, m.vain, m.vainPick,
          m.dashFrom, m.sinceShot, m.calm, m.woundRate, m.inLight, m.stride, m.breath, m.stocked, m.chest,
          m.grow, m.grew, m.drafted, m.goal, m.leapt, m.early, m.perched, m.order, m.used);
     each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,
@@ -172,6 +172,7 @@ bool World::sane() const {
     for (const uint8_t c : f.offer) { if (c != kNoCard && !card(c)) return false; offered += c != kNoCard; }
     if (offered && (f.marked >= offered || f.offer[0] == kNoCard)) return false;
     if (m.dashSlot < -1 || m.dashSlot >= SlotCount) return false;
+    if (int(m.vainPick) >= kCarried) return false;
     if (m.lastHitBy != -1 && !someone(m.lastHitBy)) return false;
     if (m.target < -1 || m.target >= int(fighters_.size()) || m.task < -1 || m.task >= kInputSlots || m.taskPick < 0 || m.arm < 0 || m.level > BotLevel::Brutal) return false;
   }

@@ -702,13 +702,26 @@ void World::Ops::fence(const Fighter& self, Input& in) {
   }
   const AbilityDef& swing = w.ability(self, Slot::Attack);
   const Effect& cut = swing.effects.front();
+  const float until = cut.at / w.pace(self, Slot::Attack);         // from the press to the blow
+  if (in.hold[Slot::Attack] && swing.missed > 0) {                  // a blow into the air would cost it the next ones
+    const Fighter* foe = m.visible && m.target >= 0 ? &w.fighters_[size_t(m.target)] : nullptr;
+    const glm::vec2 there = m.seenPos + m.seenVel * (until + kDt) - self.pos, look = norm(in.aim - self.pos, dirOf(self.facing));
+    const auto within = [&](glm::vec2 way, float radius) {
+      const float far = glm::length(way);
+      return far - radius < cut.range - .15f && (far < .3f + radius || std::abs(std::remainder(angleOf(way) - angleOf(look), 6.2831853f)) < cut.halfAngle);
+    };
+    bool meets = foe && !foe->dashing && !foe->up() && foe->invulnerable <= until && within(there, w.def(foe->def).radius) && sees(self.pos, m.seenPos);
+    for (const Thing& t : w.things_) meets |= t.team != self.team && !t.gone && w.kind(t).health > 0 && within(nearest(t, self.pos) - self.pos, 0);
+    in.hold[Slot::Attack] = meets;
+  }
   if (!wields || !swing.wields || cut.guard <= 0 || self.castSlot >= 0 || w.wait(self, Slot::Attack) > 0 || self.stunned > 0 || m.task >= 0) return;
   for (const Projectile& p : w.projectiles_) {
     if (p.team == self.team || p.home || p.effect.heavy || p.travelled < p.effect.speed * h.notice) continue;
     if (float(uint32_t(p.id) * 2654435761u >> 16 & 255) / 255.f > h.shot * .75f) continue;      // this one isn't seen coming
     const glm::vec2 v = norm(p.vel, {0, 1}), rel = self.pos - p.pos;
     const float along = glm::dot(rel, v), off = std::abs(rel.x * v.y - rel.y * v.x);
-    if (along < 0 || off > p.radius + me.radius + .15f || along - cut.guardReach > p.effect.speed * (cut.at + .05f) || !w.clearSight(self.pos, p.pos)) continue;
+    if (along < 0 || off > p.radius + me.radius + .15f || along - cut.guardReach > p.effect.speed * (until + .05f) || !w.clearSight(self.pos, p.pos)) continue;
+    if (swing.missed > 0 && (along - me.radius < p.effect.speed * (until + kDt) || p.effect.range - p.travelled < along - cut.guardReach + .3f)) continue;   // it is here before the blade, or never comes
     for (bool& key : in.hold) key = false;
     in.hold[Slot::Attack] = true, in.aim = p.pos;
     return;

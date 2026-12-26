@@ -276,7 +276,7 @@ Ismene fights with a blade of burning thread, and most of what she does turns on
 
 | Ability | What it does |
 |---|---|
-| The Selvage (left click) | A wide cut. Shots that meet the swing fly back at whoever fired them, with half their damage. |
+| The Selvage (left click) | A wide cut. Shots that meet the swing fly back at whoever fired them, with half their damage. A swing that meets nothing, neither an opponent nor something that can be broken nor a shot, can't be repeated for 3.5 seconds. |
 | Draw Taut (1) | Hold to charge, let go to lunge and cut. A full charge cuts wider, harder and slows. Shots from the front bounce off while she holds it. |
 | Cast Off (2) | Throws the blade through everybody on its way to the pointer, where it sticks in the ground. Press again to pull it back through walls and people. It comes back by itself after a while. |
 | Work basket (3) | Five tools, each with its own cooldown. Hold the key and turn the wheel to choose, let go to use. |

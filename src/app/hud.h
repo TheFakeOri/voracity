@@ -83,7 +83,7 @@ private:
   std::vector<Note> notes_;
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
-  float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{};      // refused_: 1 when the key was pressed in vain, then falls
+  float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{}, missed_ = 0;      // missed_: what is left of the wait after a blow that met nothing; refused_: 1 when the key was pressed in vain, then falls
   std::string why_[SlotCount];
   int wasPick_[SlotCount]{};
   float itemReady_[kItems]{}, itemSprung_[kItems]{}, itemWaited_[kItems]{};    // flashes: it can be used again, it has just gone off

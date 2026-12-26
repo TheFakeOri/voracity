@@ -188,7 +188,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -245,6 +245,11 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.get("again", a.again, 0, 60);
   n.get("wields", a.wields);
   n.get("rest", a.rest, 0, 600);
+  if (n.has("missed")) {
+    a.missed = n.at("missed").number(.1f, 60);
+    if (a.rest > 0) n.at("missed").fail("can't be combined with rest");
+    if (std::none_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::MeleeCone; })) n.at("missed").fail("needs a melee_cone");
+  }
   if (n.has("charge")) {
     const Node h = n.at("charge").object();
     h.known({"full", "most", "weak", "move", "guardReach", "guardAngle", "peak"});
@@ -547,6 +552,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
       c.abilities[s] = readAbility(one.at(size_t(0)), c, type);
       for (size_t i = 1; i < one.array(); ++i) c.more[s].push_back(readAbility(one.at(i), c, type));
       for (const AbilityDef& a : c.more[s]) if (a.onRelease != c.abilities[s].onRelease || a.charges != c.abilities[s].charges) one.fail("holds choices that differ in onRelease or charges");
+      for (int i = 0; i < c.choices(s); ++i) if (s != Attack && c.ability(s, i).missed > 0) one.at(size_t(i)).at("missed").fail("only works for \"attack\"");
       if (s == Attack && one.array() > 8) one.fail("can hold at most 8 weapons");
       for (size_t i = size_t(kCarried) - 1; i < c.more[s].size(); ++i) if (c.more[s][i].rest > 0) one.at(i + 1).at("rest").fail("only works for the first eight choices");
       for (int i = 0; i < c.choices(s); ++i) if (c.ability(s, i).perShot) one.at(size_t(i)).at("perShot").fail("only works for a character with a single weapon");
@@ -555,6 +561,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
       continue;
     }
     c.abilities[s] = readAbility(one, c, type);
+    if (s != Attack && c.abilities[s].missed > 0) abilities.at(names[s]).at("missed").fail("only works for \"attack\"");
     if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
     for (const Effect& e : c.abilities[s].effects) {
       if (e.kind != EffectKind::SwapWeapon) continue;

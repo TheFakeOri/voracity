@@ -398,6 +398,10 @@ void World::Ops::control(Fighter& f, const Input& in) {
       }
     }
   for (float* t : {&f.invulnerable, &m.flinch, &f.shielded, &f.hearing, &f.shown, &f.guard, &f.ward, &f.answer, &f.bore}) countDown(*t);
+  if (m.vain > 0) {                              // as long as the blade is out, a shot can still run into it
+    countDown(m.vain);
+    if (m.vain <= 0 && w.phase_ == Phase::Fighting) f.rack[Slot::Attack][m.vainPick] = w.def(f.def).ability(Slot::Attack, m.vainPick).missed;
+  }
   if (!waiting) for (auto& row : f.rack) for (float& t : row) countDown(t, 1 + f.quick);
   for (float& t : f.again) countDown(t);
   if (f.shielded <= 0) f.shield = 0;
@@ -652,6 +656,7 @@ void World::Ops::fireEffects(Fighter& f) {
   while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) {
     if (m.nextEffect == 0 && !spend(f)) return;            // whoever is stunned before that keeps it
     const Effect& e = effects[m.nextEffect++];
+    if (f.castSlot == Slot::Attack && e.kind == EffectKind::MeleeCone && w.casting(f).missed > 0) m.vain = std::max(kStep, e.guard), m.vainPick = f.castPick;
     if (f.castSlot == Slot::Attack && w.casting(f).perShot && e.kind == EffectKind::Projectile) {
       if (f.shells <= 0) continue;                         // the burst ends where the magazine does
       --f.shells, m.sinceShot = 0;
@@ -746,10 +751,11 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
   ev.amount = e.radius;
   if (e.kind == EffectKind::MeleeCone) {
     ev.amount = e.range;
+    bool any = false;
     for (Thing& t : w.things_) {
       const glm::vec2 near = nearest(t, f.pos), to = near - f.pos;
       if (glm::length(to) > e.range || (glm::length(to) > .3f && std::abs(std::remainder(angleOf(to) - angleOf(f.castDir), 2 * kPi)) > e.halfAngle)) continue;
-      strike(t, f, e.damage, near, f.castDir);
+      any |= strike(t, f, e.damage, near, f.castDir);
     }
     for (const Fighter& t : w.fighters_) {
       if (!canHit(f.team, t) || t.up()) continue;
@@ -760,8 +766,9 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       // Touching the edge of the cone is enough: widen the angle by the size of the target.
       const float widen = d > tr ? asinOf(tr / d) : kPi;
       if (std::abs(std::remainder(angleOf(to) - angleOf(f.castDir), 2 * kPi)) > e.halfAngle + widen) continue;
-      if (sees(f.pos, t.pos)) hits.push_back({f.id, t.id, f.castSlot, norm(to, f.castDir), e});
+      if (sees(f.pos, t.pos)) any = true, hits.push_back({f.id, t.id, f.castSlot, norm(to, f.castDir), e});
     }
+    if (any && f.castSlot == Slot::Attack) met(f);
     if (e.bats) bat(f, e);
   } else if (e.kind == EffectKind::AreaBurst) {
     glm::vec2 c = f.pos;

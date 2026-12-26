@@ -3161,6 +3161,86 @@ TEST(blade, five_tools_with_a_clock_each) {
     CHECK(rays == 15 && r.w.things().empty());
   }
 }
+// A swing that meets nothing rests for a while, and nothing else does.
+TEST(blade, a_swing_at_nothing_has_to_rest) {
+  const float rest = weaver()[0].abilities[Attack].missed;
+  NEAR(rest, 3.5, 1e-5);
+  Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
+  r.in.hold[Attack] = true;
+  r.step(30);
+  CHECK(r.casts == 1 && r.w.missed(r.me(), Attack, 0) > rest - .5f && !r.w.ready(r.me(), Attack));
+  NEAR(r.w.missed(r.me(), Attack, 0), r.w.wait(r.me(), Attack), 1e-5);
+  int first = 30;                                // from the first swing to the next one, with the key down all the time
+  while (r.casts == 1 && first < 600) r.step(), ++first;
+  NEAR(first / 60.f, rest + .25f, .06);
+  // The other moves don't wait, and neither does the kick while the blade is away.
+  Rig k(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
+  k.tap(Attack);
+  k.step(30);
+  CHECK(k.w.missed(k.me(), Attack, 0) > 0 && k.w.ready(k.me(), Skill) && k.w.ready(k.me(), Skill2) && k.w.ready(k.me(), Dash));
+  k.in.aim = {0, 0};
+  k.tap(Skill2);
+  k.step(30);
+  CHECK(k.w.away(k.me()) && k.w.ability(k.me(), Attack).id == "spur" && k.w.ready(k.me(), Attack) && k.w.missed(k.me(), Attack, 1) == 0);
+  k.tap(Attack);
+  k.step(40);
+  CHECK(k.w.ready(k.me(), Attack));              // a kick may miss
+  // Every hit keeps the rhythm.
+  Rig h(flat(), weaver(), 0, {-1.6f, 0}, Brain::Dummy, {0, 0});
+  h.in.hold[Attack] = true;
+  h.step(26);
+  CHECK(h.hits == 1 && h.w.missed(h.me(), Attack, 0) == 0);
+  h.step(26);
+  CHECK(h.casts >= 2);
+  // Stunned before the blow: nothing was missed.
+  auto defs = weaver();
+  CharacterDef foe = brawler();
+  foe.abilities[Attack].effects[0].stun = .2f, foe.abilities[Attack].effects[0].range = 20, foe.abilities[Attack].effects[0].at = 0;
+  defs.push_back(foe);
+  Rig s(flat(), defs, int(defs.size()) - 1, {0, 0}, Brain::Human, {2, 5});
+  Input in[2];
+  in[0].aim = {6, 0}, in[1].aim = {0, 0};
+  in[0].hold[Attack] = in[1].hold[Attack] = true;
+  s.w.step(in, 2);
+  in[0].hold[Attack] = in[1].hold[Attack] = false;
+  CHECK(s.me().stunned > 0 && s.me().castSlot < 0);
+  for (int i = 0; i < 40; ++i) s.w.step(in, 2);
+  CHECK(s.w.missed(s.me(), Attack, 0) == 0 && s.w.ready(s.me(), Attack));
+}
+TEST(blade, what_a_swing_can_meet_besides_people) {
+  // A shot that it sends back.
+  Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
+  std::vector<Input> both(2);
+  both[0].aim = {3, 0}, both[1].aim = {-3, 0};
+  int back = 0, swings = 0;
+  for (int i = 0; i < 120; ++i) {
+    both[1].hold[Attack] = i < 3;
+    both[0].hold[Attack] = false;
+    for (const Projectile& p : r.w.projectiles()) both[0].hold[Attack] |= p.team == 1 && p.pos.x < 1.2f && !swings;
+    r.w.step(both.data(), 2);
+    back += count(r.w, EventKind::Reflected);
+    for (const Event& e : r.w.events()) swings += e.kind == EventKind::CastStart && e.fighter == 0;
+    CHECK(r.w.missed(r.me(), Attack, 0) == 0);
+  }
+  CHECK(back == 1 && swings == 1);
+  // Something that can be broken, but only what isn't her own.
+  for (const bool mine : {false, true}) {
+    Rig t(flat(), weaver(), 0, {-6, 0}, Brain::Human, {6, 0});
+    std::vector<Input> in(2);
+    in[0].aim = {-4.5f, 0}, in[1].aim = {-4.5f, 0};
+    const int who = mine ? 0 : 1;
+    if (!mine) const_cast<Fighter&>(t.foe()).pos = {-2.2f, 0};
+    const auto go = [&](int n) { while (n-- > 0) t.w.step(in.data(), 2); };
+    in[size_t(who)].hold[Skill3] = true;
+    while (t.w.fighters()[size_t(who)].pick[Skill3] != 3) in[size_t(who)].turn = 1, go(1);
+    in[size_t(who)].turn = 0, go(1);
+    in[size_t(who)].hold[Skill3] = false, go(40);
+    CHECK(t.w.things().size() == 1);
+    if (!mine) const_cast<Fighter&>(t.foe()).pos = {6, 0};
+    in[0].hold[Attack] = true, go(1), in[0].hold[Attack] = false, go(30);
+    CHECK((t.w.missed(t.me(), Attack, 0) > 0) == mine);
+  }
+}
 TEST(blade, bad_files) {
   const std::string good = slurp(VOR_ASSETS "/characters/ismene.json");
   const auto swap = [&](const std::string& from, const std::string& to, const char* mention) {
@@ -3174,6 +3254,9 @@ TEST(blade, bad_files) {
   swap("\"pull\": 3.4,", "\"pull\": 300,", "pull");
   swap("\"kind\": \"beam\", \"at\": 0.3, \"duration\": 1.45", "\"kind\": \"beam\", \"at\": 0.3", "duration");
   swap("\"from\": \"away\"", "\"from\": \"afar\"", "from");
+  swap("\"missed\": 3.5", "\"missed\": 0", "missed");
+  swap("\"missed\": 3.5", "\"missed\": 3.5, \"rest\": 2", "missed");
+  swap("\"onRelease\": true, \"warmup\": 1", "\"onRelease\": true, \"missed\": 1", "missed");
 }
 
 // ---- whole fights
