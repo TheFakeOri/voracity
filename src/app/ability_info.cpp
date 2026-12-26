@@ -253,6 +253,11 @@ struct Teller {
     }
   }
   float inARow() const { return f && f->def == def ? 1 + defs[size_t(def)].music.boost(f->run) : 1.f; }
+  void stages(const MusicDef& music) {
+    std::string row;
+    for (const MusicDef::Stage& each : music.stages) row += (row.empty() ? "" : ", ") + std::to_string(each.run) + ": +" + percent(each.boost);
+    if (!row.empty()) note("Damage for notes and blows in a row, from " + row + ". A mistake costs one step");
+  }
   // What a press does that is not right on the beat.
   void beside(const AbilityDef& a, float strength, bool weapon) {
     Teller near(defs, kinds, def, w, f), off(defs, kinds, def, w, f);
@@ -261,6 +266,16 @@ struct Teller {
     if (!off.out.lines.empty()) note("Close to the beat: " + brief(near.out) + " damage. Off the beat: " + brief(off.out));
     for (const Effect& e : a.near) if (e.kind == EffectKind::Dash && e.invulnerable) note("Close to the beat is enough for nothing to hit you on the way");
   }
+  // One part of a song in one line: what it does to them, and what it gives.
+  void part(const std::vector<Effect>& list) {
+    const size_t from = out.lines.size();
+    effects(list, inARow(), false);
+    const auto gift = [](const AbilityInfo::Line& l) { return l.gives != AbilityInfo::Gives::Damage; };
+    if (from >= out.lines.size() || gift(out.lines[from])) return;
+    for (size_t i = from + 1; i < out.lines.size(); ++i)
+      if (const AbilityInfo::Line& l = out.lines[i]; gift(l)) out.lines[from].how += (l.gives == AbilityInfo::Gives::Health ? ". Heals you by " : ". Shield for you: ") + amountText(l.amount);
+    out.lines.erase(std::remove_if(out.lines.begin() + std::ptrdiff_t(from), out.lines.end(), gift), out.lines.end());
+  }
   void song(const SongDef& s, const MusicDef& music) {
     constexpr const char* kKey[] = {"First key: ", "Second key: ", "Third key: "};
     const auto same = [&](int a, int b) { return std::equal(s.keys[a].begin(), s.keys[a].end(), s.keys[b].begin(), s.keys[b].end(), [](const Effect& x, const Effect& y) { return alike(x, y) && x.fx == y.fx; }); };
@@ -268,17 +283,14 @@ struct Teller {
       if (k > 0 && same(k, k - 1)) continue;
       const bool all = k == 0 && same(0, 1) && same(1, 2);
       before = all ? "Each note: " : k < 2 && same(k, k + 1) ? k == 0 ? "First and second key: " : "Second and third key: " : kKey[k];
-      effects(s.keys[k], inARow(), false);
+      part(s.keys[k]);
       if (all) break;
     }
-    if (!s.sustain.empty()) before = "While you hold a long note, every half beat: ", effects(s.sustain, inARow(), false);
-    if (!s.finale.empty()) before = "The last note, after a perfect song: ", effects(s.finale, inARow(), false);
+    if (!s.sustain.empty()) before = "While you hold a long note, every half beat: ", part(s.sustain);
+    if (!s.finale.empty()) before = "The last note, after a perfect song: ", part(s.finale);
     before.clear();
-    note("A note that is only close to the beat does " + percent(World::kNearly) + " as much. A wrong one does nothing and jams the key for a moment");
+    note("A note that is only close to the beat does " + percent(World::kNearly) + " as much. A wrong one jams its key for a moment");
     if (s.encore > 0) note("Without a mistake the wait gets " + percent(s.encore) + " shorter");
-    std::string row;
-    for (const MusicDef::Stage& each : music.stages) row += (row.empty() ? "" : ", ") + std::to_string(each.run) + ": +" + percent(each.boost);
-    if (!row.empty()) note("Damage for notes and blows in a row, from " + row);
     int notes = 0;
     for (const SongDef::Verse& v : s.verses) notes = std::max(notes, int(v.notes.size()));
     out.facts.push_back(std::to_string(s.verses.front().length / std::max(1, music.beat)) + " beats, up to " + std::to_string(notes) + " notes");
@@ -304,6 +316,7 @@ struct Teller {
     effects(list, strength * inARow(), weapon);
     before.clear();
     if (a.keepsTime()) beside(a, strength * inARow(), weapon);
+    if (a.keepsTime() && weapon) stages(d.music);
     if (a.song.exists()) song(a.song, d.music);
     if (a.charge.exists()) {
       for (AbilityInfo::Line& l : out.lines) l.how += ", at full charge";

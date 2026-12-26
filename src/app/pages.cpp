@@ -53,7 +53,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
 
 void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
   constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Picture quality", "Lower is faster. Auto follows your PC"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
-                                                           {"Fullscreen", "F11 does the same"}, {"Show speed", "F3 does the same, F4 copies it"}, {"Aim help", "Controller only: bends your aim to an opponent close to its line"}, {"Look speed", "Halden Roe only: how fast his view turns"}, {"Beat timing", "Ambrose Pell only: higher if your presses come late, lower if early"}};
+                                                           {"Fullscreen", "F11 does the same"}, {"Show speed", "F3 does the same, F4 copies it"}, {"Aim help", "Controller only: bends your aim to an opponent close to its line"}, {"Look speed", "Halden Roe only: how fast his view turns"}, {"Beat timing", "Ambrose Pell: raise it if you press late"}};
   const int volume = set.muted ? 0 : set.volume;
   for (int i = 0; i < RowBack; ++i) {
     const Box b = rowBox(at, i), c = control(b);

@@ -174,7 +174,7 @@ void Sounds::music(const World& w, const Fighter& f) {
   if (w.phase() != Phase::Fighting) return;
   Play p; p.pos = f.pos; p.owner = f.id;
   if (stage > before) audio_.cue("stage", d.id + "_" + std::to_string(stage), p);
-  if (f.id != me_) p.volume = .6f;
+  if (f.id != me_) p.volume = f.playing() ? .6f : .35f;      // somebody else's beat is only a warning
   const uint32_t who = uint32_t(f.id) << 8;
   const float at = float(f.songAt) + ahead_;
   if (f.playing()) {
