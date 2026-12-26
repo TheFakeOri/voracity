@@ -346,7 +346,7 @@ Seventeen items with a rule of their own, marked with a small golden claw in the
 |---|---|---|---|---|
 | I | Weapon | Seventh Toll | Passive | Every seventh attack deals double damage. |
 | I | Body | Stubborn Root | Passive | Stand still for 0.8 seconds to take root: until you move, you take 30% less damage and heal 2 health per second. |
-| I | Abilities | Nest Egg | Active, 1 s | +0.5 health per second, -12% damage, +4% run speed. It is worth half its price and gains 5 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones. |
+| I | Abilities | Nest Egg | Active, 1 s | +0.5 health per second, -12% damage, +4% run speed. It is worth half its price and gains 8 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones. |
 | I | Abilities | Crooked Coin | Passive | An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate. |
 | II | Weapon | Winner's Ledger | Passive | +8% damage. Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines. |
 | II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
@@ -364,7 +364,7 @@ Seventeen items with a rule of their own, marked with a small golden claw in the
 
 The Nest Egg:
 
-- It starts at half its price and gains 5 gold per second while a round is fought. In the shop, a click on it hatches it at once. In a fight its key does, but then you must not attack, use an ability, dash or be stunned for 2 seconds.
+- It starts at half its price and gains 8 gold per second while a round is fought. In the shop, a click on it hatches it at once. In a fight its key does, but then you must not attack, use an ability, dash or be stunned for 2 seconds.
 - You get its gold, and one bonus for every 50 gold it has gained. They are random and stay for the rest of the match: health (twice as likely), physical or magical damage, attack speed, cooldowns, less damage taken of one type, max ammo (only with a weapon that needs any), and, half as likely, run speed or longer effects.
 - Each round makes the bonuses a quarter stronger, up to twice as strong before round five. The shop lists what you have hatched.
 - Then the egg is gone, and you can buy another. A draft has no gold and no eggs.
