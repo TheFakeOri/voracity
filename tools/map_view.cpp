@@ -2,6 +2,7 @@
 // Environment: QUALITY=low|medium|high; BENCH=n draws every picture n more times with the camera on the move, tells how long the parts took and
 // saves the last one as NAME_moved; ADAPTIVE lets the resolution fall meanwhile; VALIDATE checks the use of Vulkan.
 // The camera looks at X,Z as in the game; two fighters stand there. A name that starts with "free" shows no fighters and no fog of war.
+// A name that starts with "eyes" looks out of the head of somebody who stands at X,Z: PITCH down and YAW in degrees, DISTANCE doesn't matter.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -62,7 +63,10 @@ int main(int argc, char** argv) {
     s.camera.target = {x, .4f, z};
     s.camera.eye = s.camera.target + glm::vec3(std::sin(y) * std::cos(p), std::sin(p), std::cos(y) * std::cos(p)) * far;
     s.camera.nearZ = 1;
-    if (std::string(name).rfind("free", 0) != 0) {
+    if (std::string(name).rfind("eyes", 0) == 0) {
+      s.camera.eye = {x, 1.62f, z}, s.camera.target = s.camera.eye + glm::vec3(std::sin(y) * std::cos(p), -std::sin(p), std::cos(y) * std::cos(p));
+      s.camera.fovY = .95f, s.camera.nearZ = .05f, s.camera.farZ = 160;
+    } else if (std::string(name).rfind("free", 0) != 0) {
       s.vision = {{x, z}, 1};
       Instance f;
       f.model = fighter; f.clipA = r.info(fighter).clips.empty() ? -1 : 0; f.rim = {.05f, .1f, .16f};

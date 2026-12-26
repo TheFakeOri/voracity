@@ -36,6 +36,7 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 
 - **Only what is shown is heard.** `Game::handle` passes every event on exactly once, online too. Never play a sound from `src/sim`, and
   never decide anything in the fight by a sound. Steps, reloads and loops come from the fighters' state in `Sounds::frame`.
+- **Things can hum.** The cue `lies.ID` plays for as long as a thing with that id lies there and can be seen.
 - **Fog of war counts.** An event of an opponent who can't be seen makes no sound, or it would give the place away.
 - **Loudness.** Files are levelled to -16 dB (gun shots and blasts -13, loops -24) and cue and sound volumes set the mix from there.
   A limiter keeps the sum below -1 dB. It should hardly work: `--sound-out` prints how far it had to go down.
@@ -145,6 +146,14 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Boulders** (`boulders.cpp`). A thing with `roll` turns into that projectile when its owner's melee_cone with `bats` hits it, his dash runs into it, or another one of his `heavy` projectiles does (`Ops::knock`, `Ops::nudge`). With `what` it comes to rest as a thing again; `brittle` ones
   break on whatever they hit instead. `Ops::knock` moves it clear of tall walls first. `ring` of a `place` effect puts `count` things in a circle around the aim. An ability can ask for one with `needs`; it has to lie within `kAtHand` (`World::atHand`).
 - **Carrying.** `carry` on a dash with hitOnPass pushes along whoever was hit (`Ops::haul`). A wall or a thing in the way ends the dash and does `slam` damage and `slamStun`. A boulder of his own breaks on them.
+- **First person** (`eyes.h`, `EyesDef`). A character with `eyes` (metres above the ground) is played from there; everybody else keeps the view from above, and the simulation is the same for all. `Eyes` in the app turns
+  the mouse into `Input::aim` and `Input::rise`, how steeply they look up, and shows the hands: a second kit, named after the character with `_arms`. Recoil moves the view, so it is felt and counts, but it is the app's; only what arrives in the `Input` decides.
+  `sights` of an attack says what looking down them does (`Input::sights`), and `Input::grow` reloads. `head` of a projectile multiplies the damage of a hit in the head.
+- **Height of shots.** Only shots of a fighter with eyes have one (`Projectile::level` is false, `height`, `climb`). They fly over what is lower, hit the ground, and can miss above a head. A wall with a slim `core` stops them with its foot up to 0.9 m and with the core above.
+  All other shots stay at no height in particular and hit whatever they pass.
+- **Shots through walls.** `bore` of an `aid` effect lasts that many seconds. A shot fired meanwhile goes through walls and has `boreLeft` of its damage left behind the first (`Projectile::bore`).
+- **Eyes elsewhere.** `sight` of a thing shows its owner everybody within that distance. With `piercing`, walls don't matter, and `World::canSee` counts them as seen; the app draws them through the stone.
+- **Loading at once.** `loads` of an `aid` effect fills the weapon in hand (1) or all of them (2).
 - **Creatures** (`creature.cpp`) are fighters with `Brain::Creature`. `World::seat()` adds the seats of everyone who can summon, `pack` for monsters and one for
   a boss, before the match begins, so ids never change. An empty seat is `Act::Dead`. Fighters 0 and 1 are the players. `falls` are bursts for when one is killed, `cuts` makes
   what its owner inflicts by chance more likely.

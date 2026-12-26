@@ -98,10 +98,10 @@ private:
     return it->second;
   }
   void readStance(const Node& n, const std::string& name) {
-    n.object().known({"idle", "run", "strides"});
+    n.object().known({"idle", "run", "strides", "aim"});
     Stance s;
     s.name = name;
-    s.idle = clip(n, "idle");
+    s.idle = clip(n, "idle"), s.aim = clip(n, "aim");
     const Node run = n.at("run");
     if (run.j->is_string()) s.run[0] = clip(n, "run");
     else { if (run.array() != 4) run.fail("must be one clip, or four: forward, left, back, right"); for (size_t i = 0; i < 4; ++i) s.run[i] = clipOf(body_, run.at(i).string()); }
@@ -122,12 +122,13 @@ private:
     });
   }
   void readThing(const Node& n, ThingLook& t) {
-    n.object().known({"model", "under", "scale", "yaw", "lift", "spin", "tall", "rise", "glow", "fade", "arm", "idle", "strike", "trigger", "expire", "destroyed", "rate", "drop", "icon", "storey", "hidden", "tilt"});
+    n.object().known({"model", "under", "scale", "yaw", "lift", "spin", "tall", "rise", "glow", "fade", "arm", "idle", "strike", "trigger", "expire", "destroyed", "rate", "drop", "icon", "storey", "hidden", "tilt", "flare"});
     t.model = model(n, "model"); t.under = model(n, "under");
     n.get("scale", t.scale, .001f, 100); n.get("yaw", t.yaw, -360, 360, kDeg); n.get("lift", t.lift, -5, 20); n.get("spin", t.spin, -20, 20); n.get("tall", t.tall, .01f, 10); n.get("rise", t.rise, 0, 5); n.get("storey", t.storey, 0, 5);
     jsonio::each(n, "hidden", [&](const Node& h) { if (const int i = r_.node(t.model, h.string()); i >= 0) t.hidden.push_back(i); });
     n.get("fade", t.fade);
     if (n.has("glow")) t.glow = n.at("glow").vec3(0, 100);
+    if (n.has("flare")) t.flare = n.at("flare").vec3(0, 100);
     t.arm = clip(n, "arm", t.model); t.idle = clip(n, "idle", t.model); t.strike = clip(n, "strike", t.model); t.expire = clip(n, "expire", t.model); t.destroyed = clip(n, "destroyed", t.model);
     jsonio::each(n, "trigger", [&](const Node& c) { if (ClipRef r = clipOf(t.model, c.string())) t.trigger.push_back(r); });
     n.get("rate", t.rate, .05f, 20); n.get("drop", t.drop, 0, 50); n.get("tilt", t.tilt, -360, 360, kDeg);
@@ -135,7 +136,7 @@ private:
     if (n.has("icon")) { std::string error; t.icon = r_.loadPicture(n.at("icon").string(), error); if (t.icon < 0) logLine("left out a picture: " + error); }
   }
   void readWeapon(const Node& n) {
-    n.object().known({"model", "offset", "stance", "fire", "ownFire", "reload", "ownReload"});
+    n.object().known({"model", "offset", "stance", "fire", "ownFire", "reload", "ownReload", "kick", "muzzle"});
     Weapon w;
     w.model = model(n, "model");
     if (n.has("offset")) w.offset = n.at("offset").vec3(-5, 5);
@@ -146,6 +147,9 @@ private:
     w.fire = move(n.at("fire")); w.ownFire = clip(n, "ownFire", w.model);
     if (n.has("reload")) { w.reload = move(n.at("reload")); w.reload.fit = true; }
     w.ownReload = clip(n, "ownReload", w.model);
+    if (n.has("kick")) { const glm::vec3 k = n.at("kick").vec3(0, 45); w.kick = k.x * kDeg, w.kickSide = k.y * kDeg, w.kickBack = k.z; }
+    if (n.has("muzzle")) w.muzzle = n.at("muzzle").vec3(-5, 5);
+    else if (w.model >= 0) w.muzzle = {0, .04f, r_.info(w.model).boundsMax.z};
     kit_.weapons.push_back(std::move(w));
   }
   glm::mat4 placed(const Node& n, const char* offset, const char* turn) {

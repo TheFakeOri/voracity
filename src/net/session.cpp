@@ -17,12 +17,12 @@ std::string botName(int level) { constexpr const char* kNames[] = {"Easy bot", "
 constexpr const char* kOtherVersion = "The host has another version of the game. You all need the same one.";
 
 // Most commands are almost like the one before, so only what has changed is sent.
-enum Changed : uint8_t { Move = 1, AimNear = 2, AimFar = 4, Hold = 8, More = 16, Order = 32 };
+enum Changed : uint8_t { Move = 1, AimNear = 2, AimFar = 4, Hold = 8, More = 16, Order = 32, Rise = 64 };
 void put(Writer& w, const Command& c, const Command& last) {
   const int x = c.aimX - last.aimX, y = c.aimY - last.aimY;
   const bool near = std::abs(x) < 128 && std::abs(y) < 128;
   const uint8_t what = uint8_t((c.moveX != last.moveX || c.moveY != last.moveY ? Move : 0) | (x || y ? (near ? AimNear : AimFar) : 0) | (c.hold != last.hold ? Hold : 0) | (c.more != last.more ? More : 0) |
-                               (c.order != last.order ? Order : 0));
+                               (c.order != last.order ? Order : 0) | (c.rise != last.rise ? Rise : 0));
   w.u8(what);
   if (what & Move) w.u8(uint8_t(c.moveX)).u8(uint8_t(c.moveY));
   if (what & AimNear) w.u8(uint8_t(x)).u8(uint8_t(y));
@@ -30,8 +30,9 @@ void put(Writer& w, const Command& c, const Command& last) {
   if (what & Hold) w.u8(c.hold);
   if (what & More) w.u8(c.more);
   if (what & Order) w.u8(c.order);
+  if (what & Rise) w.u16(uint16_t(c.rise));
 }
-constexpr size_t kLongestCommand = 10;
+constexpr size_t kLongestCommand = 12;
 Command take(Reader& r, Command c) {               // c: the one before
   const uint8_t what = r.u8();
   if (what & Move) c.moveX = int8_t(r.u8()), c.moveY = int8_t(r.u8());
@@ -40,6 +41,7 @@ Command take(Reader& r, Command c) {               // c: the one before
   if (what & Hold) c.hold = r.u8();
   if (what & More) c.more = r.u8();
   if (what & Order) c.order = r.u8();
+  if (what & Rise) c.rise = int16_t(r.u16());
   return c;
 }
 }

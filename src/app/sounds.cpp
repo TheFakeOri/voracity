@@ -3,7 +3,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, GlideKey = 10ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
 }
@@ -108,6 +108,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
 }
 
 void Sounds::menu(const char* what) { Play flat; flat.placed = false; if (what) audio_.cue("menu", what, flat); }
+void Sounds::struck(bool head) { Play flat; flat.placed = false; audio_.cue("marker", head ? "head" : "body", flat); }
 void Sounds::refused() { Play flat; flat.placed = false; audio_.cue("refused", {}, flat); }
 void Sounds::menuFrame(float dt) {
   Play flat; flat.placed = false;
@@ -120,10 +121,15 @@ void Sounds::step(const World& w, int fighter, glm::vec2 pos, bool heard) {
   audio_.cue("step", w.def(w.fighters()[size_t(fighter)].def).id, p);
 }
 
-void Sounds::begin(glm::vec2 ear) { audio_.ear(ear); rays_ = -1; }
+void Sounds::begin(glm::vec2 ear, glm::vec2 right) { audio_.ear(ear, right); rays_ = -1; }
 void Sounds::pulling(const World& w, const Thing& t) {
   Play p; p.pos = t.pos;
   audio_.hold(PullKey | uint32_t(t.id), "pull", w.kind(t).id, p);
+}
+void Sounds::lying(const World& w, const Thing& t) {
+  if (!audio_.has("lies", w.kind(t).id)) return;
+  Play p; p.pos = t.pos; p.volume = std::clamp((w.kind(t).life - t.age) / .8f, 0.f, 1.f);
+  audio_.hold(LieKey | uint32_t(t.id), "lies", w.kind(t).id, p);
 }
 void Sounds::zone(const Zone& z) {
   Play p; p.pos = z.pos; p.volume = std::clamp((z.life - z.age) / .8f, 0.f, 1.f);

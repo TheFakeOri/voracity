@@ -216,6 +216,11 @@ void World::Ops::aid(Fighter& f, const Effect& e, int def, int rarity) {
   if (e.haste > 0) inflict(f, Haste, 1, e.hasteTime, e.haste, f.id, f.castSlot), tell("haste", e.haste);
   if (e.boost > 0) inflict(f, Boost, 1, e.boostTime, e.boost, f.id, f.castSlot), tell("boost", e.boost);
   for (const Apply& a : e.apply) if (a.self || e.kind == EffectKind::Aid) inflict(f, a, f.id, f.castSlot, e.type);
+  if (e.loads > 0 && own && w.ability(f, Slot::Attack).shells > 0) {
+    if (e.loads > 1) fill(f); else f.shells = w.ammo(f, f.pick[Slot::Attack]), f.reload = f.reloadFor = 0;
+    tell("loaded", float(f.shells));
+  }
+  if (e.bore > 0) f.bore = e.bore, f.boreLeft = e.boreLeft, tell("bore", e.bore);
   if (e.hear > 0) f.hearing = std::max(f.hearing, e.hear), tell("hear", e.hear);
   if (e.supply > 0 && own) f.material = e.material, f.supply = e.supply, tell("supply", float(e.supply));
 }
@@ -434,7 +439,7 @@ bool World::Ops::useful(const Thing& t, const Fighter& f) const {
       continue;
     }
     if (e.heal > 0 && f.health < w.most(f) - 1) return true;
-    if (e.shield > 0) return true;
+    if (e.shield > 0 || e.loads > 0) return true;
     if (e.supply > 0 && f.def == t.def && (e.material > f.material || (e.material == f.material && f.supply < e.supply))) return true;
   }
   return false;
@@ -612,7 +617,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
           hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, {0, 1}), std::move(e), false, false, true});
         }
       }
-      if (!mine && k.sight > 0 && glm::distance(f.pos, t.pos) < k.sight && w.clearSight(t.pos, f.pos)) f.shown = std::max(f.shown, kReveal);
+      if (!mine && k.sight > 0 && glm::distance(f.pos, t.pos) < k.sight && (k.piercing || w.clearSight(t.pos, f.pos))) f.shown = std::max(f.shown, kReveal);
     }
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;

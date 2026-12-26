@@ -18,17 +18,17 @@ void Settings::load() {
   const auto flag = [&](const char* key, bool& to) { if (const auto it = j.find(key); it != j.end() && it->is_boolean()) to = it->get<bool>(); };
   const auto number = [&](const char* key, int& to, int most, int step) { if (const auto it = j.find(key); it != j.end() && it->is_number()) to = int(std::clamp(it->get<double>(), 0., double(most)) / step + .5) * step; };
   const auto text = [&](const char* key, std::string& to) { if (const auto it = j.find(key); it != j.end() && it->is_string()) to = it->get<std::string>(); };
-  number("volume", volume, 100, 10), number("shake", shake, 100, 50), number("rounds", rounds, 10, 1), number("bot", level, 3, 1);
+  number("volume", volume, 100, 10), number("shake", shake, 100, 50), number("look", look, 300, 10), number("rounds", rounds, 10, 1), number("bot", level, 3, 1);
   int q = 0;                                // saved one higher, 0 = automatic
   number("quality", q, 3, 1), quality = q - 1;
   flag("muted", muted), flag("fullscreen", fullscreen), flag("numbers", numbers), flag("frames", frames), flag("aim_help", aimHelp), flag("draft", draft);
   text("fighter", fighter), text("rival", rival);
-  rounds = std::max(1, rounds);
+  rounds = std::max(1, rounds), look = std::max(20, look);
 }
 void Settings::save() {
   if (!changed) return;
   changed = false;
-  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fullscreen", fullscreen}, {"shake", shake}, {"quality", quality + 1}, {"numbers", numbers}, {"frames", frames}, {"aim_help", aimHelp},
+  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"quality", quality + 1}, {"numbers", numbers}, {"frames", frames}, {"aim_help", aimHelp},
                                         {"rounds", rounds}, {"bot", level}, {"draft", draft}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
 }
 void Settings::turn(int steps, bool wrap) {

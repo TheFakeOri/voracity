@@ -13,6 +13,8 @@ public:
   void setZoom(float zoom) { distance_ = 19.5f / zoom; }         // above 1 looks closer; for inspecting characters
   void snap(glm::vec2 player);
   void update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointerNdc);  // pointer -1..1, y up
+  void use(const Camera& c) { eyes_ = c, used_ = true; }         // looks out of somebody's eyes instead, until release()
+  void release() { used_ = false; }
   void shake(float amount);                                      // 0..1, accumulates and decays
   Camera camera() const;                                         // with shake, for drawing
   glm::vec2 groundPoint(glm::vec2 pointerNdc) const;             // without shake, for aiming
@@ -21,6 +23,8 @@ private:
   float distance() const { return distance_ + 1.15f * high_; }
   float reach() const { return distance() / 19.5f; }               // 1 at the normal distance
   Camera steady() const;
+  Camera eyes_;
+  bool used_ = false;
   Camera whole() const;                                          // everything between the borders, and what it follows
   glm::vec2 clamped(glm::vec2 focus) const;
   glm::vec2 keepInView(glm::vec2 focus, glm::vec2 player) const;

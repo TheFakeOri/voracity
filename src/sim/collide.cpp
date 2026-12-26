@@ -109,22 +109,53 @@ bool overlaps(const Ground& ground, glm::vec2 p, float r, bool includeLow) {
   return false;
 }
 
-Sweep sweepCircle(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, bool includeLow) {
-  const ArenaDef& arena = ground.arena;
+Sweep sweepBorder(const ArenaDef& arena, glm::vec2 a, glm::vec2 b, float r) {
   Sweep out;
   const glm::vec2 d = b - a, lim = glm::max(arena.half - glm::vec2(r), glm::vec2(0));
   for (int i = 0; i < 2; ++i) {
     if (std::abs(b[i]) <= lim[i] || d[i] * b[i] <= 0) continue;
     const float t = std::clamp((std::copysign(lim[i], b[i]) - a[i]) / d[i], 0.f, 1.f);
     if (!out.hit || t < out.t) {
-      out.hit = true, out.t = t, out.normal = {0, 0};
+      out.hit = out.border = true, out.t = t, out.normal = {0, 0};
       out.normal[i] = b[i] > 0 ? -1.f : 1.f;
     }
   }
+  return out;
+}
+Sweep sweepCircle(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, bool includeLow) {
+  const ArenaDef& arena = ground.arena;
+  Sweep out = sweepBorder(arena, a, b, r);
   float t = 0;
   glm::vec2 n;
   for (size_t i = 0; i < ground.size(); ++i)
     if ((includeLow || !ground[i].low) && sweepWall(ground[i], a, b, r, t, n) && (!out.hit || t < out.t)) out = {true, t, n, int(i) - int(arena.walls.size())};
+  out.built = std::max(out.built, -1);
+  return out;
+}
+Sweep sweepOver(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, float from, float to) {
+  Sweep out = sweepBorder(ground.arena, a, b, r);
+  const auto meet = [&](const Wall& w, int which) {
+    float t = 0;
+    glm::vec2 n;
+    const bool above = from >= w.height && penetration(w, a, r, n) > 0;
+    if (!above && !sweepWall(w, a, b, r, t, n)) return;
+    if (above || from + (to - from) * t >= w.height) {                 // over its edge, but perhaps down onto its top
+      if (to >= w.height || penetration(w, b, r, n) <= 0) return;
+      t = (from - w.height) / (from - to);
+    }
+    if (!out.hit || t < out.t) out = {true, t, n, which};
+  };
+  for (size_t i = 0; i < ground.size(); ++i) {
+    Wall w = ground[i];
+    const int which = int(i) - int(ground.arena.walls.size());
+    if (w.core < 1) {                                                  // a plinth, and what stands on it
+      Wall foot = w;
+      foot.height = std::min(w.height, .9f);
+      meet(foot, which);
+      w.half *= w.core;
+    }
+    meet(w, which);
+  }
   out.built = std::max(out.built, -1);
   return out;
 }

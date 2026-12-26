@@ -32,6 +32,8 @@ struct Content {
   std::vector<CharacterDef> defs;       // hero first, rival second, then the rest by file name, and those nobody can choose last
   std::vector<CharacterLook> looks;     // parallel to defs; the icons are there from the start, the models once prepare() was called
   std::vector<std::unique_ptr<Kit>> kits; // parallel to defs; null for characters that only play whole-body clips
+  struct Hands { ModelId model = -1; Kit kit; };
+  std::vector<std::unique_ptr<Hands>> hands; // parallel to defs; what those with eyes see of themselves, see eyes.h. Null for all others
   std::map<std::string, ModelId> thrown; // models of thrown things that could be loaded
   FxArt art;
   std::vector<int> lasting;             // icons of the lasting effects, in the order of lastingOf(defs, shop)
