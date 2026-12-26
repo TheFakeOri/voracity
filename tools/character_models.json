@@ -111,5 +111,21 @@
       "marshal": {},
       "regnant": {}
     }
+  },
+  "ismene": {
+    "from": "ismene/models",
+    "defaults": {"texture": 512, "quality": 88},
+    "files": {
+      "ismene": {"texture": 2048},
+      "selvage": {"texture": 1024},
+      "moth_hole": {"texture": 1024},
+      "moth_cocoon": {"texture": 256},
+      "distaff": {},
+      "thimble": {},
+      "thimble_shell": {"texture": 256},
+      "snag": {},
+      "lacestar": {},
+      "loom": {}
+    }
   }
 }

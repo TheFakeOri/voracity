@@ -64,6 +64,7 @@ private:
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{};      // refused_: 1 when the key was pressed in vain, then falls
   const char* why_[SlotCount]{};
+  int wasPick_[SlotCount]{};
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it

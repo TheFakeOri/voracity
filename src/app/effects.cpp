@@ -53,6 +53,10 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   // The pieces of a board are lit from inside, pale green; what they throw up is dust.
   if (has({"pawn", "piece", "squares", "marshal", "tempo", "regnant"})) { s.color = {.30f, 1.f, .62f}; s.lift = 1; s.weight = has({"regnant"}) ? 1.6f : has({"pawn_promoted", "marshal_land"}) ? 1.2f : .8f; }
   if (has({"rampart"})) { s.stuff = FxStyle::Dust; s.color = {.62f, .53f, .42f}; }
+  if (has({"thimble"})) { s.color = {1.f, .56f, .20f}; s.weight = 1.2f; s.lift = -4; }
+  if (has({"snag"})) { s.stuff = FxStyle::Steel; s.weight = 1.1f; s.lift = -12; }
+  if (has({"spur"})) { s.stuff = FxStyle::Steel; s.color = {.84f, .77f, .66f}; s.weight = .7f; s.lift = -12; }
+  if (has({"taut_full", "hole_close"})) s.weight = 1.5f;
   s.color = muted(s.color, s.gun || has({"fire"}) ? .85f : .75f);
   s.core = whiter(s.color, .45f);
   return s;
@@ -60,7 +64,7 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
 
 void Effects::reset(const ArenaDef& arena, const FxArt& art) {
   puffs_.clear(); stains_.clear(); art_ = art;
-  sparks_.clear(); glows_.clear(); marks_.clear(); slashes_.clear(); ribbons_.clear(); shots_.clear(); fires_.clear();
+  sparks_.clear(); glows_.clear(); marks_.clear(); slashes_.clear(); ribbons_.clear(); shots_.clear(); fires_.clear(); strands_.clear(); wires_.clear();
   half_ = arena.half; lights_ = arena.lights; flameDebt_.assign(lights_.size(), 0.f);
   if (embers_.empty())
     for (size_t i = 0; i < kEmbers; ++i)
@@ -474,10 +478,113 @@ void Effects::dashStreak(int fighter, glm::vec2 pos, glm::vec2 dir, const FxStyl
     spark(ground(pos + side * rng_.range(-.3f, .3f), rng_.range(.1f, 1.4f)), ground(dir * 2.5f), whiter(s.color, .3f) * .9f, .045f, .01f, .25f, 0, 2, .12f);
 }
 
+void Effects::edge(int key, const std::vector<glm::vec3>& along, const FxStyle& s, float heat, float dt) {
+  if (along.size() < 2) return;
+  const glm::vec3 color = glm::mix(s.color, s.core, .5f * heat);
+  constexpr int kEdge = 1 << 26;
+  for (int i = 0; i < 3; ++i) {
+    const glm::vec3 p = along[size_t(i) * (along.size() - 1) / 2];
+    if (Ribbon* r = ribbon(kEdge + key * 8 + i, color * (.26f + .3f * heat), i == 2 ? .055f : .035f, .12f + .05f * heat)) addPoint(*r, p);
+  }
+  const float beat = 1 + .14f * wobble(time_ * 17, float(key) + 2);
+  for (const auto& [width, light] : {std::pair{.15f + .06f * heat, color * (.30f + .30f * heat)}, std::pair{.034f + .012f * heat, whiter(color, .45f) * (1.1f + .9f * heat)}}) {
+    Trail t; t.color = glm::vec4(light * beat, 1);
+    constexpr int kFine = 4;
+    for (size_t i = 0; i + 1 < along.size(); ++i) for (int j = 0; j < kFine; ++j) {
+      const float q = float(j) / kFine, u = (float(i) + q) / float(along.size() - 1);
+      t.points.push_back(glm::vec4(glm::mix(along[i], along[i + 1], q), width * std::min(1.f, std::min(u * 6 + .2f, (1 - u) * 4 + .1f))));
+    }
+    t.points.push_back(glm::vec4(along.back(), width * .1f));
+    wires_.push_back(std::move(t));
+  }
+  for (float n = dt * (190.f + 220.f * heat); n > 0; n -= 1) {
+    if (n < 1 && rng_.unit() > n) break;
+    const float at = rng_.unit() * float(along.size() - 1);
+    const size_t i = std::min(along.size() - 2, size_t(at));
+    const glm::vec3 p = glm::mix(along[i], along[i + 1], at - float(i)), way = glm::normalize(along[i + 1] - along[i] + glm::vec3(0, 1e-4f, 0));
+    if (rng_.unit() < .55f) spark(p + rng_.inSphere() * .015f, way * rng_.range(.3f, 1.1f) + rng_.inSphere() * .18f, color * rng_.range(2.f, 3.4f), rng_.range(.05f, .085f), .012f, rng_.range(.14f, .3f), .4f, 2);      // runs along the thread
+    else spark(p, rng_.inSphere() * (.45f + .5f * heat) + glm::vec3(0, .25f, 0), color * rng_.range(2.4f, 4.f), .045f, .008f, rng_.range(.35f, .85f), .5f, 1.4f, .02f);                 // and comes off it
+  }
+  fires_.push_back({along[along.size() / 2], 1.9f + .9f * heat, s.color * (1.5f + 3.2f * heat) * (1 + .12f * wobble(time_ * 11, float(key)))});
+}
+void Effects::thread(glm::vec3 from, glm::vec3 to, const FxStyle& s, float width, float slack, float strength) {
+  if (strands_.size() < 48) strands_.push_back({from, to, s.color, width, slack, strength, 0, 0, false});
+}
+void Effects::beam(glm::vec3 from, glm::vec3 to, const FxStyle& s, float width, float strength, float dt) {
+  if (strands_.size() < 48) strands_.push_back({from, to, s.color, width * (1 + .12f * wobble(time_ * 30, 2)), 0, strength});
+  const glm::vec3 way = to - from;
+  for (float n = dt * 170.f * strength; n > 0; n -= 1) {
+    if (n < 1 && rng_.unit() > n) break;
+    if (rng_.unit() < .6f) spark(to + rng_.inSphere() * .08f, rng_.inSphere() * 3.2f - glm::normalize(way + glm::vec3(0, 0, 1e-4f)) * 1.5f, whiter(s.color, .3f) * 3.f, .06f, .01f, rng_.range(.15f, .4f), -6, 3, .05f);
+    else spark(from + way * rng_.unit() + rng_.inSphere() * width, rng_.inSphere() * .7f, s.color * 2.f, .04f, .008f, rng_.range(.2f, .45f), .6f, 2);
+  }
+  spark(to, {}, s.core * 1.6f, .24f, .12f, .04f);
+  fires_.push_back({to, 3.4f, s.color * 7.f * strength});
+  fires_.push_back({from + way * .4f, 3.f, s.color * 3.f * strength});
+}
+void Effects::ray(glm::vec3 from, glm::vec3 to, const FxStyle& s) {
+  if (strands_.size() < 48) strands_.push_back({from, to, s.color, .075f, 0, 1.2f, .3f});
+  const glm::vec3 way = to - from;
+  for (int i = 0; i < 12; ++i) spark(from + way * rng_.unit() + rng_.inSphere() * .05f, rng_.inSphere() * 1.2f, s.color * 2.4f, .05f, .008f, rng_.range(.2f, .5f), -.5f, 2, .02f);
+  for (int i = 0; i < 5; ++i) spark(to, rng_.inSphere() * 3.f, whiter(s.color, .4f) * 3.f, .06f, .01f, rng_.range(.15f, .35f), -6, 3, .04f);
+}
+void Effects::drawIn(glm::vec2 pos, float radius, const FxStyle& s, float dt) {
+  for (float n = dt * 95.f; n > 0; n -= 1) {
+    if (n < 1 && rng_.unit() > n) break;
+    const float far = radius * rng_.range(.45f, 1.f), life = rng_.range(.45f, .7f);
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi)), round(-d.y, d.x);
+    const bool ash = rng_.unit() < .35f;
+    spark(ground(pos + d * far, rng_.range(.1f, .9f)), ground((-d * .92f + round * .55f) * (far / life), rng_.range(-.2f, .3f)), ash ? glm::vec3(.09f, .08f, .10f) : s.color * 1.9f, ash ? .06f : .045f, .012f, life, 0, 0, .05f);
+  }
+  fires_.push_back({ground(pos, .6f), radius * .9f, s.color * 3.f * (1 + .2f * wobble(time_ * 9, 1))});
+}
+void Effects::ward(glm::vec2 pos, float radius, const FxStyle& s, float dt) {
+  for (float n = dt * 90.f; n > 0; n -= 1) {
+    if (n < 1 && rng_.unit() > n) break;
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    spark(ground(pos + d * radius * rng_.range(.85f, 1.f), rng_.range(.2f, 1.4f)), ground(glm::vec2(-d.y, d.x) * rng_.range(2.f, 4.f), rng_.range(-.1f, .5f)), s.color * 2.2f, .045f, .01f, rng_.range(.2f, .45f), 0, 1, .08f);
+  }
+  fires_.push_back({ground(pos, 1.f), radius * 2.f, s.color * 3.5f});
+}
+void Effects::gather(glm::vec3 pos, const FxStyle& s, float full, float dt) {
+  for (float n = dt * (40.f + 130.f * full); n > 0; n -= 1) {
+    if (n < 1 && rng_.unit() > n) break;
+    const glm::vec3 d = rng_.inSphere() * (1.2f - .4f * full);
+    spark(pos + d, -d * 4.2f, glm::mix(s.color, s.core, full) * 2.2f, .035f, .012f, .22f, 0, 0, .05f);
+  }
+}
+void Effects::sendBack(glm::vec2 pos, glm::vec2 dir, const FxStyle& s) {
+  for (int i = 0; i < 26; ++i) {
+    const glm::vec2 v = dirOf(angleOf(dir) + rng_.range(-1.1f, 1.1f)) * rng_.range(2.f, 11.f);
+    spark(ground(pos, kChest + rng_.range(-.1f, .2f)), ground(v, rng_.range(-1.f, 3.5f)), (i % 2 ? s.color : whiter(s.color, .8f)) * 3.4f, .07f, .01f, rng_.range(.12f, .34f), -9, 4, .06f);
+  }
+  const glm::vec2 side(-dir.y, dir.x);
+  for (float k : {-1.f, 1.f}) spark(ground(pos, kChest), ground(side * k * 7.f, k * 2.f), whiter(s.color, .7f) * 4.f, .16f, .02f, .14f, 0, 6, .14f);
+  spark(ground(pos, kChest), {}, whiter(s.color, .5f) * 2.6f, .75f, .15f, .09f);
+  mark(DecalShape::Ring, pos, 0, {.15f, .12f}, {1.1f, .03f}, glm::vec4(s.color * 2.f, .9f), .22f);
+  glow(ground(pos, 1.3f), s.color * 13.f, 4.f, .2f);
+}
+void Effects::ready(glm::vec3 pos, const FxStyle& s) {
+  for (int i = 0; i < 22; ++i) {
+    const glm::vec2 d = dirOf(float(i) / 22 * 2 * kPi);
+    spark(pos + ground(d) * .15f, ground(d * 4.5f, rng_.range(-.3f, .6f)), s.core * 3.f, .06f, .01f, .24f, 0, 5, .07f);
+  }
+  spark(pos, {}, s.core * 2.6f, .7f, .1f, .12f);
+  glow(pos, s.color * 9.f, 3.4f, .22f);
+}
+void Effects::collapse(glm::vec2 pos, float radius, const FxStyle& s) {
+  burst(pos, radius, s);
+  for (int i = 0; i < 22; ++i) {
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    puff(ground(pos + d * rng_.range(0.f, .4f), rng_.range(.2f, .8f)), ground(d * radius * rng_.range(.8f, 2.6f), rng_.range(.1f, .9f)), glm::vec3(.10f, .08f, .12f), .6f, .3f, rng_.range(.5f, 1.f), rng_.range(.4f, .8f), .3f, 3);
+  }
+}
 void Effects::update(float dt) {
   time_ += dt;
   shots_.clear();
   fires_.clear();
+  wires_.clear();
+  std::erase_if(strands_, [dt](Strand& s) { s.age += dt; return s.age >= s.life; });
   auto expire = [&](auto& pool) { std::erase_if(pool, [&](auto& x) { x.age += dt; return x.age >= x.life; }); };
   expire(sparks_); expire(glows_); expire(marks_); expire(slashes_); expire(puffs_); expire(stains_);
   for (Puff& p : puffs_) {
@@ -590,6 +697,28 @@ void Effects::emit(FrameScene& scene) const {
     Trail t; t.color = glm::vec4(r.color, r.alive ? 1.f : saturate(1 - r.ages.back() / r.keep));
     for (size_t i = 0; i < r.points.size(); ++i) t.points.push_back(glm::vec4(r.points[i], r.width * saturate(1 - r.ages[i] / r.keep)));
     scene.trails.push_back(std::move(t));
+  }
+  scene.trails.insert(scene.trails.end(), wires_.begin(), wires_.end());
+  for (const Strand& s : strands_) {
+    const float fade = s.life > 0 ? (1 - s.age / s.life) * (1 - s.age / s.life) : 1.f, k = s.strength * fade;
+    const glm::vec3 way = s.to - s.from, side = glm::vec3(way.z, 0, -way.x) / std::max(.01f, glm::length(way));
+    const auto line = [&](float width, glm::vec3 color, float shake, float phase) {
+      Trail t; t.color = glm::vec4(color, k);
+      const int n = s.slack > 0 || shake > 0 ? 20 : 2;
+      for (int i = 0; i <= n; ++i) {
+        const float q = float(i) / float(n), ends = std::min(1.f, std::min(q, 1 - q) * 9);
+        glm::vec3 p = s.from + way * q - glm::vec3(0, 4 * q * (1 - q) * s.slack, 0);
+        p += side * (shake * ends * wobble(time_ * 26 + q * 21, phase));
+        p.y += shake * ends * wobble(time_ * 23 + q * 17, phase + 4);
+        t.points.push_back(glm::vec4(p, width * (.35f + .65f * ends) * (.5f + .5f * fade)));
+      }
+      scene.trails.push_back(std::move(t));
+    };
+    if (!s.straight) { line(s.width, s.color * .55f, 0, 0), line(s.width * .35f, whiter(s.color, .6f), 0, 0); continue; }
+    line(s.width * 3.2f, s.color * .22f, 0, 0);                  // a glow, the beam, and two threads that wind around it
+    line(s.width, s.color * .8f, 0, 0);
+    line(s.width * .42f, whiter(s.color, .7f) * 1.3f, 0, 0);
+    if (s.life <= 0) for (float phase : {1.f, 7.f}) line(s.width * .22f, whiter(s.color, .3f) * .9f, s.width * 2.4f, phase);
   }
   for (const Glow& g : glows_) scene.lights.push_back({g.pos, g.radius, g.color * (.4f * (1 - g.age / g.life))});
   for (size_t i = 0; i < lights_.size(); ++i) {

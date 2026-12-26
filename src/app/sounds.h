@@ -8,7 +8,8 @@ class Audio;
 // The names of the cues come from the character files, so a new character only needs entries in assets/sounds/sounds.json:
 //  cast.<ability id>, fire.<fx>, dash.<fx>, echo.<fx>, dashend.<fx>, hit.<fx>, wall.<fx>, landed.<fx>, boom.<fx>, reload.<ability id>,
 //  step.<character id>, hurt.<character id>, death.<character id>, rage.<character id>, calm.<character id>,
-//  and loops: fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
+//  charging.<ability id>, charged.<ability id>, rays.<fx>, returned.<character id>, swallowed.<thing id>, reflected.<character id>,
+//  and loops: holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
 class Sounds {
 public:
   explicit Sounds(Audio& audio) : audio_(audio) {}
@@ -25,15 +26,18 @@ public:
     for (const Projectile& p : w.projectiles()) if (p.owner == me || inView(p.pos)) flying(p.id, p.pos, p.effect.fx);
     for (const Lob& l : w.lobs()) if (!l.landed() && (l.owner == me || inView(l.pos()))) flying(l.id, l.pos(), l.effect.fx);
     for (const Fighter& f : w.fighters()) if (f.id == me || inView(f.pos)) fighter(w, f);
+    for (const Thing& t : w.things()) if (!t.gone && w.kind(t).pull > 0 && t.age >= w.kind(t).arm && (t.owner == me || inView(t.pos))) pulling(w, t);
     end(w, dt);
   }
 private:
   void begin(glm::vec2 ear);
   void zone(const Zone&);
   void flying(int id, glm::vec2 pos, const std::string& fx);
+  void pulling(const World&, const Thing&);
   void fighter(const World&, const Fighter&);
   void end(const World&, float dt);
   Audio& audio_;
+  int rays_ = -1;                           // the thing whose rays were heard last in this frame
   bool opening_ = false; int count_ = -1;   // what the clock last showed
   std::vector<float> pain_;                 // per fighter: damage since the last cry
 };

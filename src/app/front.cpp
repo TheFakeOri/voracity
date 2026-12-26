@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <chrono>
 #include <GLFW/glfw3.h>
-#include "input.h"
 namespace vor {
 using namespace tone;
 namespace {
@@ -179,7 +178,7 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
   veil_ = std::max(0.f, veil_ - dt / (screen_ == Screen::Title ? 1.6f : .55f));
   FrameScene unused;
   const Ui ui(unused, screen, menuScale(screen));
-  const bool enter = in.keyPressed(GLFW_KEY_ENTER) || in.keyPressed(GLFW_KEY_KP_ENTER) || in.keyPressed(GLFW_KEY_SPACE), escape = in.keyPressed(GLFW_KEY_ESCAPE);
+  const bool enter = in.confirmed(), escape = in.back();
   if (screen_ == Screen::Title) {
     if (age_ > .5f && (in.anyPressed() || in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) sound_ = "press", menu(), stage_.one.show(Attack, 0);
     return Ask::None;
@@ -235,6 +234,7 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     if (!in.buttonDown(GLFW_MOUSE_BUTTON_LEFT)) dragging_ = false;
     if (dragging_) stage_.turn = std::remainder(stage_.turn + (pointer.x - dragged_.x) / ui.k * .009f, 2 * kPi);
     dragged_ = pointer;
+    if (in.padded()) stage_.turn = std::remainder(stage_.turn + in.rightStick().x * 3.2f * dt, 2 * kPi);
     if (did.pressed >= IdMove) {
       const RosterMove& m = shown().moves[size_t(did.pressed - IdMove)];
       stage_.one.show(m.slot, 0);
@@ -262,7 +262,7 @@ void Front::drawTitle(Ui& ui) const {
   ui.rule({cx, y + 98}, 760 * in(1.7f, 1.1f), with(kBrass, .9f), 1.5f);
   ui.sign(Sign::Fang, {cx, y + 106}, 9, kBrass);
   ui.alpha = in(2.2f, .7f) * (.66f + .34f * std::sin(time_ * 2.6f));
-  ui.text({cx, ui.room.y - 84}, "PRESS ANY KEY", {21, kBone, kNarrow, .42f, 1});
+  ui.text({cx, ui.room.y - 84}, controllerPrompts() ? "PRESS ANY BUTTON" : "PRESS ANY KEY", {21, kBone, kNarrow, .42f, 1});
   ui.alpha = 1;
 }
 
@@ -335,13 +335,13 @@ void Front::drawChoice(Ui& ui) const {
     }
     if (!r.note.empty()) ui.paragraph({kEdge, y + 10}, 356, r.note, {15, kDim, kPlain}, 1.4f);
     ui.text({ui.room.x - kEdge - 418, 78}, "ABILITIES", {17, kBrass, kNarrow, .28f});
-    ui.text({ui.room.x - kEdge, 78}, "Click one to see it", {15, kFaint, kNarrow, .04f, 2});
+    ui.text({ui.room.x - kEdge, 78}, "Choose one to see it", {15, kFaint, kNarrow, .04f, 2});
     MoveList::draw(ui, r, moves(ui), focus_.on >= IdMove ? focus_.on - IdMove : -1, focus_.lit, true);
     if (stage_.one.wanted() != stage_.one.def() || !stage_.one.here()) {
       const float beat = std::fmod(time_ * 1.4f, 3.f);
       for (int i = 0; i < 3; ++i) ui.sign(Sign::Fang, {ui.room.x / 2 + 22 * float(i - 1), top - 116}, 8, with(kBrass, .25f + .75f * std::max(0.f, 1 - std::abs(beat - float(i) - .5f))));
       const bool lost = content_.state(r.def) == Content::Ready::Failed;
-      ui.text({ui.room.x / 2 + 22, top - 146}, lost ? content_.problem(r.def) + " Click the card to try again." : "Loading " + d.name, {19, lost ? kBad : kBone, kNarrow, .06f, 1, .8f});
+      ui.text({ui.room.x / 2 + 22, top - 146}, lost ? content_.problem(r.def) + " Choose the card again to retry." : "Loading " + d.name, {19, lost ? kBad : kBone, kNarrow, .06f, 1, .8f});
     }
   } else {
     ui.text({kEdge - 3, 168}, "ANYONE", {84, kBone, kTitle, .03f, 0, .8f, .28f});
@@ -390,7 +390,7 @@ void Front::drawChoice(Ui& ui) const {
   hints(ui, {ui.room.x - kEdge, ui.room.y - 32}, {{"Enter", rival ? "Start" : "Next"}, {"Esc", "Back"}});
   const int level = focus_.on >= IdLevel && focus_.on < IdLevel + 4 ? focus_.on - IdLevel : plan.level;
   if (rival && !plan.training) ui.text({kEdge, ui.room.y - 32}, std::string(kLevels[level].name) + " bot: " + kLevels[level].note, {17, kDim, kNarrow, .04f});
-  else ui.text({kEdge, ui.room.y - 32}, "Drag the fighter to turn them", {16, kFaint, kNarrow, .04f});
+  else ui.text({kEdge, ui.room.y - 32}, controllerPrompts() ? "Turn the fighter with the right stick" : "Drag the fighter to turn them", {16, kFaint, kNarrow, .04f});
 }
 
 void Front::drawVersus(Ui& ui) const {
@@ -418,7 +418,8 @@ void Front::drawVersus(Ui& ui) const {
   ui.alpha = 1;
   if (const int lost = failed(); lost >= 0) {
     ui.text({cx, ui.room.y - 62}, content_.problem(lost), {20, kBad, kNarrow, .04f, 1});
-    ui.text({cx, ui.room.y - 34}, "Enter or click to try again, Esc to choose somebody else", {17, kBone, kNarrow, .04f, 1});
+    const std::vector<std::pair<std::string, std::string>> ways{{"Enter", "Try again"}, {"Esc", "Choose somebody else"}};
+    hints(ui, {cx + hintsWidth(ways) / 2, ui.room.y - 34}, ways);
   } else if (!(content_.ready(plan.me) && content_.ready(plan.rival)) && age_ > 1) {
     ui.text({cx, ui.room.y - 60}, "Loading " + content_.defs[size_t(content_.ready(plan.me) ? plan.rival : plan.me)].name, {18, kDim, kNarrow, .08f, 1});
     const float at = std::fmod(time_ * .55f, 1.4f) - .2f, w = 260;

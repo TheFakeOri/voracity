@@ -1,0 +1,42 @@
+{
+  "folder": "models/ismene/",
+  "strafe": true,
+  "upper": "spine_01",
+  "hand": "blade",
+  "source": "tool",
+  "torso": ["spine_01", "spine_02", "spine_03"],
+  "edge": { "model": "selvage", "points": [[0, 0.07, 0.17], [0, 0.38, 0.195], [0, 0.70, 0.17], [0, 1.03, 0.093], [0, 1.15, 0.06]] },
+  "stances": {
+    "blade": { "idle": "idle", "run": ["run", "run_left", "run_back", "run_right"], "strides": [1.5, 1.4, 1.4, 1.4] },
+    "bare": { "idle": "idle_bare", "run": ["run", "run_left", "run_back", "run_right"], "strides": [1.5, 1.4, 1.4, 1.4] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "stunned",
+  "enter": { "clip": "enter" },
+  "win": { "clip": "victory" },
+  "charge": { "clip": "draw", "upper": true },
+  "weapons": [
+    { "model": "selvage", "stance": "blade", "fire": { "clip": "slash", "either": ["slash_back"], "strike": 0.18, "upper": true } },
+    { "stance": "bare", "fire": { "clip": "spur", "strike": 0.18 } }
+  ],
+  "abilities": {
+    "draw_taut": { "clip": "strike", "strike": 0.224, "lands": 1 },
+    "cast_off": { "clip": "cast_off", "strike": 0.17, "upper": true, "shot": "selvage", "shotScale": 1.25, "shotSpin": 2.6, "shotTurn": [0, 90, 90], "shotOffset": [-0.05, 0, -0.5] },
+    "take_up": { "clip": "take_up", "strike": 0.1, "upper": true },
+    "moth_hole": { "clip": "lob", "strike": 0.23, "upper": true, "held": [ { "model": "moth_cocoon", "node": "tool", "until": 0.23 } ] },
+    "distaff": { "clip": "aim", "upper": true, "held": [ { "model": "distaff", "node": "tool", "until": 1.95 } ] },
+    "thimble": { "clip": "shot", "strike": 0.26, "upper": true, "shot": "thimble_shell", "shotScale": 1.9, "held": [ { "model": "thimble", "node": "tool", "until": 0.7 } ] },
+    "snag": { "clip": "set", "strike": 0.24 },
+    "lacestar": { "clip": "lob", "strike": 0.23, "upper": true },
+    "long_stitch": { "clip": "pull", "strike": 0.06 },
+    "full_loom": { "clip": "loom", "strike": 0.36 }
+  },
+  "things": {
+    "selvage": { "model": "selvage", "tilt": 160, "lift": 1.12, "scale": 1.15, "fade": false },
+    "moth_hole": { "model": "moth_hole", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "scale": 1.15, "glow": [0.4, 0.16, 0.75] },
+    "snag": { "model": "snag", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "scale": 1.5, "glow": [0.25, 0.1, 0.45] },
+    "lacestar": { "model": "lacestar", "arm": "arm", "idle": "idle", "trigger": ["trigger"], "expire": "expire", "lift": 0.95, "scale": 1.3, "glow": [0.8, 0.35, 1.3] },
+    "loom": { "model": "loom", "arm": "arm", "idle": "idle", "expire": "expire", "scale": 1.12, "glow": [0.7, 0.3, 1.2] }
+  }
+}

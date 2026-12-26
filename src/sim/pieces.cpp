@@ -125,10 +125,9 @@ bool World::Ops::rebound(Projectile& p, glm::vec2 normal) {
 
 void World::Ops::settle(const Projectile& p) {
   const Fighter& by = w.fighters_[size_t(p.owner)];
-  if (by.def != by.self) return;                 // the list of things belongs to the form that sent it
-  const float room = w.def(by.def).things[size_t(p.effect.index)].radius;
-  for (const Fighter& f : w.fighters_) if (f.act != Act::Dead && f.team == p.team && glm::distance(f.pos, p.pos) < room + w.def(f.def).radius) return;   // never on its own side's toes
-  put(by, p.effect.index, p.pos, angleOf(norm(p.vel, {0, 1})), p.slot);
+  const float room = w.def(p.def).things[size_t(p.effect.index)].radius;
+  if (!p.effect.wielded) for (const Fighter& f : w.fighters_) if (f.act != Act::Dead && f.team == p.team && glm::distance(f.pos, p.pos) < room + w.def(f.def).radius) return;   // never on its own side's toes
+  put(by, p.effect.index, p.pos, angleOf(norm(p.vel, {0, 1})), p.slot, -1, p.def);
 }
 
 // Sends a piece through the opponent, and presses the key of an ability again when that does the most.

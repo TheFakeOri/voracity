@@ -16,7 +16,7 @@ struct Use {
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
 // Moves that are more than a blow, and when they are good.
-enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece };
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot };
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
@@ -33,7 +33,7 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
       if (!k.walls.empty()) return {Purpose::Wall, e.range, 0, thing};
       if (!k.loot.empty()) return {Purpose::Chest, e.range, 0, thing};
       if (k.sight > 0) return {Purpose::Watch, e.range, 0, thing};
-      if (k.quick > 0) return {Purpose::Hurry, e.range, 0, thing};
+      if (k.quick > 0 && k.damage <= 0) return {Purpose::Hurry, e.range, 0, thing};
       if (k.effects.empty() && k.damage <= 0 && k.slow <= 0 && k.haste <= 0 && k.boost <= 0 && !k.hides && !k.own) continue;   // only there to be looked at
       if (k.follows) return {Purpose::Ring, k.area, 0, thing};
       if (k.haste > 0 || k.boost > 0 || k.hides || k.own) return {Purpose::Perch, e.range, 0, thing};
@@ -43,13 +43,13 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     if (e.kind == EffectKind::Aid && (e.heal > 0 || e.shield > 0)) return {Purpose::Mend, 0, e.heal > 0 ? e.heal : e.shield, -1, e.heal > 0};
     if (e.kind == EffectKind::Aid && e.hear > 0) return {Purpose::Listen, 0, 0, -1};
   }
-  return {Purpose::Blow, range, 0, -1};
+  return {a.rest > 0 ? Purpose::Shot : Purpose::Blow, range, 0, -1};
 }
 Use useOf(const AbilityDef& a, bool enraged = false) {
   Use u;
   float leap = 0;                              // how far the fighter itself goes first
   for (const Effect& e : a.list(enraged)) {
-    if (e.toAim) leap = e.range;
+    if (e.toAim && e.kind == EffectKind::Dash) leap = e.range;
     if (e.damage <= 0 && e.stun <= 0 && e.slow <= 0 && e.blind <= 0 && e.burn <= 0) continue;
     float reach = e.range;
     if (e.kind == EffectKind::Lob) reach += e.radius * .4f;
@@ -179,7 +179,7 @@ int World::Ops::favourite(const Fighter& self, float dist) {
     const AbilityDef& a = me.ability(Slot::Attack, i);
     const Use u = useOf(a);
     const int left = i == self.pick[Slot::Attack] ? self.shells : self.magazine[i & 7];
-    if (!u.harms || (a.shells > 0 && left <= 0) || !w.owns(self, Slot::Attack, i)) continue;
+    if (!u.harms || (a.shells > 0 && left <= 0) || !w.owns(self, Slot::Attack, i) || !a.chosen()) continue;
     float damage = 0;
     for (const Effect& e : a.effects) damage += e.damage * float(e.count) * w.strength(self, Slot::Attack, i);
     float worth = damage / std::max(a.cooldown, a.castTime + a.recover) / (1 + 1.5f * u.arrival(dist));
@@ -202,12 +202,12 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
   float most = .5f;
   for (const int s : {int(Slot::Ult), int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3)}) {
     if (!me.abilities[s].exists()) continue;
-    const bool waits = w.wait(self, s) > 0;
     const int now = w.choice(self, s);
     if (me.ability(s, now).free()) continue;     // a second press has its own moment, see play()
     for (int i = 0; i < me.choices(s); ++i) {
       const AbilityDef& a = me.ability(s, i);
-      if (a.free() || (now >= me.choices(s) && i != now) || !w.owns(self, s, i) || !w.affords(self, s, i)) continue;
+      const bool waits = w.wait(self, s, i) > 0;
+      if (!a.chosen() || (a.wields && w.away(self)) || (now >= me.choices(s) && i != now) || !w.owns(self, s, i) || !w.affords(self, s, i)) continue;
       if (waits && (a.sooner.empty() || !w.pays(self, a.sooner))) continue;
       const Special p = specialOf(me, a);
       const ThingDef* k = p.thing >= 0 ? &me.things[size_t(p.thing)] : nullptr;
@@ -215,6 +215,11 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
       glm::vec2 aim = self.pos + dir * std::min(p.range, dist);
       switch (p.purpose) {
         case Purpose::Blow: break;
+        case Purpose::Shot: {
+          const Use u = useOf(a);
+          if (m.visible && sight && dist < u.reach * .8f && dist > 2) worth = .85f, aim = m.seenPos + m.seenVel * (u.arrival(dist) * m.lead);
+          break;
+        }
         case Purpose::Wall: if (m.visible && sight && dist > 4) { worth = (health < .5f ? .9f : .55f) + (self.reload > 0 ? .25f : 0.f) - (k->walls.front().low ? .1f : 0.f); aim = self.pos + dir * std::min(p.range, 2.2f); } break;
         case Purpose::Perch:
           if (k->own) { if (dist > 6) worth = .6f, aim = self.pos + dir * 1.2f; }
@@ -400,7 +405,7 @@ Input World::Ops::think(const Fighter& self) {
   for (const Fighter& o : w.fighters_) {
     if (o.team == self.team || o.castSlot < 0 || !w.canSee(self, o) || o.castTime < h.notice || o.castTime >= h.notice + kDt - 1e-5f) continue;
     const std::vector<Effect>& coming = w.castEffects(o);
-    const bool leaps = std::any_of(coming.begin(), coming.end(), [](const Effect& e) { return e.toAim; });
+    const bool leaps = std::any_of(coming.begin(), coming.end(), [](const Effect& e) { return e.toAim && e.kind == EffectKind::Dash; });
     for (const Effect& e : coming) {
       if (h.swing > 0 && e.kind == EffectKind::MeleeCone && !leaps && self.castSlot < 0) {
         const float left = e.at - o.castTime, out = e.range + me.radius - glm::distance(o.pos, self.pos);
@@ -427,12 +432,35 @@ Input World::Ops::think(const Fighter& self) {
     m.evade = std::min(.7f, l.flight + l.effect.fuse - l.time + .05f);
     panic = random() < h.panic + .1f;
   }
+  if (h.swing > 0)                               // out of the line of a beam
+    for (const Fighter& o : w.fighters_) {
+      const Effect* e = o.team == self.team || me.blind ? nullptr : w.beam(o);
+      if (!e || !w.canSee(self, o)) continue;
+      const glm::vec2 rel = self.pos - o.pos, side{o.castDir.y, -o.castDir.x};
+      const float off = glm::dot(rel, side);
+      if (glm::dot(rel, o.castDir) > 0 && glm::length(rel) < e->range + 1 && std::abs(off) < 1.2f) m.evadeDir = side * (off >= 0 ? 1.f : -1.f), m.evade = std::max(m.evade, kDt);
+    }
   struct Danger { glm::vec2 pos; float radius; };
   std::vector<Danger> dangers;
   for (const Zone& z : w.zones_) if (z.team != self.team) dangers.push_back({z.pos, z.radius});
   for (const Thing& t : w.things_) {
     const ThingDef& k = w.kind(t);
     if (me.blind || t.team == self.team || k.pickup || k.own || (h.blindTo && t.id % h.blindTo == 0 && t.uses == 0) || (t.uses >= k.uses && t.since > .5f)) continue;
+    if (!k.effects.empty() && k.effects.front().kind == EffectKind::Rays) {      // step out of the next line
+      const size_t next = t.uses > 0 ? size_t(t.next) : 0;
+      const float until = next >= k.effects.size() ? 9.f : t.uses > 0 ? k.effects[next].at - t.since : k.arm + k.fuse - t.age;
+      if (until > .55f - h.notice || m.evade > 0) continue;
+      const Effect& e = k.effects[next];
+      const glm::vec2 rel = self.pos - t.pos;
+      for (int i = 0; i < e.lines; ++i) {
+        const glm::vec2 d = dirOf(t.angle + e.angle + 6.2831853f * float(i) / float(e.lines)), side{d.y, -d.x};
+        const float off = glm::dot(rel, side);
+        if (glm::dot(rel, d) < 0 || glm::dot(rel, d) > e.range + me.radius || std::abs(off) > e.radius + me.radius + .1f) continue;
+        m.evadeDir = side * (off >= 0 ? 1.f : -1.f), m.evade = .16f;
+        break;
+      }
+      continue;
+    }
     if (k.damage > 0 || k.slow > 0) dangers.push_back({t.pos, k.area});
     else if ((k.trigger > 0 || k.fuse > 0) && !k.effects.empty()) dangers.push_back({t.pos, std::max(k.trigger, k.fuse > 0 ? k.effects.front().radius : 0.f)});
   }
@@ -598,5 +626,64 @@ Input World::Ops::think(const Fighter& self) {
   }
   if (!m.visible && glm::length(in.move) > .1f) in.aim = self.pos + in.move * 3.f;   // nobody to look at: watch the way
   return in;
+}
+
+// How the weapon itself is used: held back for a full charge, thrown and called home through the opponent, and swung at what comes flying.
+void World::Ops::fence(const Fighter& self, Input& in) {
+  Memory& m = w.memory_[size_t(self.id)];
+  if (self.act == Act::Dead || w.phase_ != Phase::Fighting) return;
+  const Habits& h = kHabits[size_t(m.level)];
+  const CharacterDef& me = w.def(self.def);
+  const glm::vec2 to = m.seenPos - self.pos;
+  const float dist = glm::length(to);
+  const AbilityDef& dash = w.ability(self, Slot::Dash);
+  const bool web = std::any_of(dash.effects.begin(), dash.effects.end(), [](const Effect& e) { return e.web; });
+  if (web) {
+    const float reach = dashRange(dash);
+    if (!in.hold[Slot::Dash] && m.dashIn && self.castSlot < 0 && self.charging <= 0 && w.ready(self, Slot::Dash) && self.stock[Slot::Dash] >= 2 && dist > 7 && m.evade <= 0)
+      in.hold[Slot::Dash] = !m.held[Slot::Dash] && sweepCircle(w.ground(), self.pos, self.pos + to * std::min(1.f, reach / dist), me.width(), false).t > .8f, in.aim = m.seenPos, m.dashIn = false;
+    else if (in.hold[Slot::Dash] && glm::length(in.move) > .1f) {
+      const bool closer = glm::dot(glm::normalize(in.move), norm(to, {0, 1})) > .9f;
+      in.aim = self.pos + glm::normalize(in.move) * (closer ? std::clamp(dist - 1.2f, 1.f, reach) : reach * .6f);
+    }
+  }
+  if (self.charging > 0 && self.chargeSlot >= 0) {
+    const AbilityDef& a = w.ability(self, self.chargeSlot);
+    float reach = 0;
+    for (const Effect& e : a.effects) reach += e.range;
+    const bool full = self.charging >= a.charge.full, close = dist < reach * .5f && self.charging > a.charge.full * .35f;
+    const bool now = m.visible && ((full && dist < reach * .95f) || (close && w.phaseTime_ * 7 - std::floor(w.phaseTime_ * 7) < .1f));
+    for (bool& key : in.hold) key = false;
+    if (dist > 1e-3f) in.aim = m.seenPos + m.seenVel * (.2f * m.lead);
+    in.hold[self.chargeSlot] = !now;
+    return;
+  }
+  bool wields = false;
+  for (int s = 0; s < kInputSlots; ++s) {
+    const AbilityDef& a = w.ability(self, s);
+    wields |= a.wields;
+    if (in.hold[s] && dist < 3.2f && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.wielded; })) in.hold[s] = false;   // it does more in the hand
+    if (a.charge.exists() && !in.hold[s] && m.skill && m.visible && dist < 7 && dist > 2.5f && self.castSlot < 0 && m.task < 0 && w.ready(self, s)) in.hold[s] = true;
+    if (a.from != AbilityDef::From::Again || a.effects.front().kind != EffectKind::Recall || self.castSlot >= 0) continue;
+    for (const Thing& t : w.things_) {
+      if (t.owner != self.id || !w.kind(t).wielded) continue;
+      float at = 0;
+      const bool through = m.visible && sweepHits(t.pos, self.pos, a.effects.front().radius, m.seenPos, .35f, at);
+      if (through || t.age > (dist < 4 ? .25f : 1.6f)) in.hold[s] = !m.held[s];
+    }
+  }
+  const AbilityDef& swing = w.ability(self, Slot::Attack);
+  const Effect& cut = swing.effects.front();
+  if (!wields || !swing.wields || cut.guard <= 0 || self.castSlot >= 0 || w.wait(self, Slot::Attack) > 0 || self.stunned > 0 || m.task >= 0) return;
+  for (const Projectile& p : w.projectiles_) {
+    if (p.team == self.team || p.home || p.effect.heavy || p.travelled < p.effect.speed * h.notice) continue;
+    if (float(uint32_t(p.id) * 2654435761u >> 16 & 255) / 255.f > h.shot * .75f) continue;      // this one isn't seen coming
+    const glm::vec2 v = norm(p.vel, {0, 1}), rel = self.pos - p.pos;
+    const float along = glm::dot(rel, v), off = std::abs(rel.x * v.y - rel.y * v.x);
+    if (along < 0 || off > p.radius + me.radius + .15f || along - cut.guardReach > p.effect.speed * (cut.at + .05f) || !w.clearSight(self.pos, p.pos)) continue;
+    for (bool& key : in.hold) key = false;
+    in.hold[Slot::Attack] = true, in.aim = p.pos;
+    return;
+  }
 }
 }  // namespace vor

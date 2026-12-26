@@ -7,6 +7,7 @@
 #include "content.h"
 #include "front.h"
 #include "game.h"
+#include "gamepad.h"
 #include "input.h"
 #include "mathx.h"
 #include "menu.h"
@@ -63,7 +64,10 @@ struct Window {
     return true;
   }
   static Window& of(GLFWwindow* g) { return *static_cast<Window*>(glfwGetWindowUserPointer(g)); }
-  void showCursor(bool aiming) const { glfwSetCursor(handle, aiming ? aimCursor : nullptr); }
+  void showCursor(bool aiming, bool hidden) const {
+    glfwSetCursor(handle, aiming ? aimCursor : nullptr);
+    glfwSetInputMode(handle, GLFW_CURSOR, hidden ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_NORMAL);
+  }
 
   GLFWmonitor* monitor() const {          // the one holding most of the window
     int n = 0, x, y, w, h, best = -1;
@@ -194,19 +198,20 @@ int run(const Options& options) {
     front.title();
     if (!scripted) for (const RosterEntry& r : roster.list) content.begin(r.def);      // the rest arrives while the player looks at the menu
   }
-  window.showCursor(false);
-  bool aiming = false, failed = false, hadCompany = false, wasPaused = false;
+  window.showCursor(false, false);
+  bool aiming = false, cursorless = false, failed = false, hadCompany = false, wasPaused = false;
   int matchNumber = 0;
   float smoothMs = 0, accumulator = 0, waiting = 0;
   double last = glfwGetTime(), scriptTime = 0;
   long frame = 0;
   FrameScene scene;
+  Gamepads gamepads;
 
   for (bool running = true; running && !glfwWindowShouldClose(window.handle); ++frame) {
     glfwPollEvents();
     InputLayer& input = window.input;
     std::vector<ScriptCommand> commands;
-    if (scripted) commands = script.advance(scriptTime, input);
+    if (scripted) commands = script.advance(scriptTime, input, World::kStep);
     bool shot = false;
     for (const ScriptCommand& c : commands) {
       if (c.kind == ScriptCommand::Quit) running = false;
@@ -224,6 +229,8 @@ int run(const Options& options) {
     last = now;
     smoothMs = smoothMs == 0 ? elapsed * 1000 : glm::mix(smoothMs, elapsed * 1000, .08f);
     const float dt = scripted ? World::kStep : std::min(elapsed, kLongestFrame), frameTime = dt;
+    if (!scripted) gamepads.poll(input, glfwGetWindowAttrib(window.handle, GLFW_FOCUSED) == GLFW_TRUE, dt);
+    prompts(input.padded(), input.padKind());
 
     int fw, fh, ww, wh;
     glfwGetFramebufferSize(window.handle, &fw, &fh); glfwGetWindowSize(window.handle, &ww, &wh);
@@ -315,27 +322,31 @@ int run(const Options& options) {
         case MenuAction::Settings: case MenuAction::None: break;
       }
       if (!menu.open()) toFight();
-    } else if (input.keyPressed(GLFW_KEY_ESCAPE) || (!online && (input.focusLost() || minimised))) {
+    } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (!online && (input.focusLost() || input.padLost() || minimised))) {
       menu.show();
       input.releaseAll();
     } else {
-      if (input.keyPressed(GLFW_KEY_H)) game.toggleMoves();
-      if (!online && game.opening() && (input.keyPressed(GLFW_KEY_SPACE) || input.keyPressed(GLFW_KEY_ENTER) || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
-      if (input.keyPressed(GLFW_KEY_SPACE) || input.keyPressed(GLFW_KEY_ENTER)) game.skipEnding();
+      if (input.keyPressed(GLFW_KEY_H) || input.padPressed(Pad::View)) game.toggleMoves();
+      if (!online && game.opening() && (input.confirmed() || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
+      if (input.confirmed()) game.skipEnding();
       if (game.training()) {
         if (input.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());
-        if (input.keyPressed(GLFW_KEY_C)) game.nextCharacter();
-        if (input.keyPressed(GLFW_KEY_X)) game.nextOpponent();
+        if (input.keyPressed(GLFW_KEY_C) || input.padPressed(Pad::Up)) game.nextCharacter();
+        if (input.keyPressed(GLFW_KEY_X) || input.padPressed(Pad::Down)) game.nextOpponent();
         if (input.keyPressed(GLFW_KEY_BACKSPACE)) game.newMatch();
       }
       if (game.finished()) front.results(game.report()), sounds.menu(game.report().won() ? "victory" : "defeat"), input.releaseAll();
     }
     // Either a fight is on the screen, or the stage behind the menus.
     const bool staged = front.open() || lobby.open(), anyMenu = menu.open() || staged, paused = anyMenu && !game.online();      // an online match goes on behind the menu
-    if (staged) stage.update(content, dt, ndc), sounds.menuFrame(dt);
+    if (staged) stage.update(content, dt, input.padded() ? glm::vec2(0) : ndc), sounds.menuFrame(dt);
     setVolume();
-    game.setTaste(float(settings.shake) / 100, settings.numbers);
-    if (aiming == anyMenu) { aiming = !anyMenu; window.showCursor(aiming); if (!scripted) settings.save(); }
+    game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp);
+    if (aiming == anyMenu || cursorless != input.padded()) {
+      if (aiming == anyMenu && !scripted) settings.save();
+      aiming = !anyMenu, cursorless = input.padded();
+      window.showCursor(aiming, cursorless);
+    }
     if (paused != wasPaused) { wasPaused = paused; audio.pause(paused); }
     const bool gone = !scripted && paused && (minimised || !glfwGetWindowAttrib(window.handle, GLFW_FOCUSED));
     if (gone != away) { away = gone; setVolume(); }
@@ -343,7 +354,7 @@ int run(const Options& options) {
     game.setAspect(screen.x / screen.y);
     if (!paused) {
       if (anyMenu || game.opening()) game.idle();
-      else game.collectInput(input, ndc);
+      else game.collectInput(input, ndc, dt);
       if (game.online()) {
         game.catchUp();
         bool stuck = false;

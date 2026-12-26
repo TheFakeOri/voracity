@@ -66,7 +66,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
         if (n != "any" && to.back() == -1) miss(n, "character");
       }
     };
-    const auto ability = [&](AbilityDef& a) { effects(a.effects), effects(a.raged), effects(a.last), prices(a.needs, a.needed), prices(a.early, a.sooner); };
+    const auto ability = [&](AbilityDef& a) { effects(a.effects), effects(a.raged), effects(a.last), effects(a.charge.peak), prices(a.needs, a.needed), prices(a.early, a.sooner); };
     for (AbilityDef& a : c.abilities) ability(a);
     effects(c.summon.falls);
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) ability(a);
@@ -93,6 +93,10 @@ int World::choice(const Fighter& f, int slot) const {
     const std::vector<AbilityDef>& more = def(f.def).more[slot];
     for (size_t i = 0; i < more.size(); ++i) if (more[i].from == AbilityDef::From::Again) return int(i) + 1;
   }
+  if (def(f.def).more[slot].size() > 0 && away(f)) {
+    const std::vector<AbilityDef>& more = def(f.def).more[slot];
+    for (size_t i = 0; i < more.size(); ++i) if (more[i].from == AbilityDef::From::Away) return int(i) + 1;
+  }
   if (slot == Slot::Dash && (f.foothold > 0 || f.perch > 0)) {       // near a card that hangs there, or on it
     const std::vector<AbilityDef>& more = def(f.def).more[slot];
     const AbilityDef::From from = f.foothold > 0 ? AbilityDef::From::ToCard : AbilityDef::From::OffCard;
@@ -111,9 +115,11 @@ bool World::opens(const Fighter& f, const Thing& t) const {
   const ThingDef& k = kind(t);
   return !k.loot.empty() && k.trigger > 0 && t.uses < k.uses && !t.gone && f.def == t.def && f.brain != Brain::Dummy && f.brain != Brain::Creature && (k.anyone || (f.team == t.team) == k.own);
 }
-float World::wait(const Fighter& f, int slot) const {
-  if (ability(f, slot).free()) return 0;
-  return slot < kInputSlots && ability(f, slot).charges > 1 && f.stock[slot] >= 1 ? 0.f : f.cooldown[slot];
+float World::wait(const Fighter& f, int slot, int pick) const {
+  const AbilityDef& a = def(f.def).ability(slot, pick);
+  if (a.free()) return 0;
+  const float key = slot < kInputSlots && a.charges > 1 && f.stock[slot] >= 1 ? 0.f : f.cooldown[slot];
+  return slot < kInputSlots && pick < kCarried ? std::max(key, f.rack[slot][pick]) : key;
 }
 bool World::queued(const Fighter& f, int slot) const {
   if (slot == Slot::AltAttack) slot = Slot::Attack;
@@ -179,7 +185,7 @@ bool World::Ops::cycle(Fighter& f, int slot, int by) {
   const int old = f.pick[slot] < n ? f.pick[slot] : 0;
   for (int i = 1; i < n; ++i) {
     const int now = (old + (by > 0 ? i : n - i)) % n;
-    if (!w.owns(f, slot, now) || d.ability(slot, now).free()) continue;
+    if (!w.owns(f, slot, now) || !d.ability(slot, now).chosen()) continue;
     f.pick[slot] = uint8_t(now);
     if (slot == Slot::Attack) draw(f, now, old);
     return true;
@@ -337,21 +343,22 @@ void World::Ops::place(Fighter& f, const Effect& e) {
   put(f, at.kind, at.pos, at.angle, f.castSlot);
 }
 
-Thing* World::Ops::put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from) {
-  if (kind < 0 || size_t(kind) >= w.def(owner.def).things.size()) return nullptr;
-  const ThingDef& k = w.def(owner.def).things[size_t(kind)];
+Thing* World::Ops::put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from, int def) {
+  if (def < 0) def = owner.def;
+  if (kind < 0 || size_t(kind) >= w.def(def).things.size()) return nullptr;
+  const ThingDef& k = w.def(def).things[size_t(kind)];
   // What stands in this very place gives way, and so does the oldest one when there are too many.
   Thing* oldest = nullptr;
   int count = 0;
   for (Thing& t : w.things_) {
-    if (t.gone || t.owner != owner.id || w.kind(t).group != k.group || (from >= 0 && t.from == from)) continue;
+    if (t.gone || t.owner != owner.id || t.def != def || w.kind(t).group != k.group || (from >= 0 && t.from == from)) continue;
     if (k.grid > 0 && glm::distance(t.pos, pos) < .1f && std::abs(std::remainder(t.angle - angle, kPi)) < .1f) { t.gone = 1; continue; }
     ++count;
     if (!oldest || t.age > oldest->age) oldest = &t;
   }
   if (count >= k.limit && oldest) oldest->gone = 1;
   Thing t;
-  t.id = w.newId(owner.id), t.owner = owner.id, t.team = owner.team, t.slot = slot, t.def = int16_t(owner.def), t.kind = int16_t(kind);
+  t.id = w.newId(owner.id), t.owner = owner.id, t.team = owner.team, t.slot = slot, t.def = int16_t(def), t.kind = int16_t(kind);
   t.pos = pos, t.angle = angle, t.health = k.health, t.from = from;
   w.things_.push_back(t);
   Event& ev = emit(EventKind::Placed, owner, dirOf(angle), slot);
@@ -363,7 +370,7 @@ void World::Ops::prompt(Fighter& f, const Effect& e) {
   Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
   ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick;
   for (Projectile& p : w.projectiles_) {        // those on their way turn off to their side and go as far again
-    if (p.owner != f.id || p.effect.index != e.index || p.side == 0) continue;
+    if (p.owner != f.id || p.def != f.def || p.effect.index != e.index || p.side == 0) continue;
     p.vel = glm::vec2(p.vel.y, -p.vel.x) * float(p.side);
     p.travelled = 0, p.side = 0, p.hitMask = 0;
   }
@@ -404,6 +411,7 @@ void World::Ops::goOff(Thing& t, const Effect& e) {
       break;
     }
     case EffectKind::Squares: squares(t.owner, t.team, t.slot, t.pos, e); break;
+    case EffectKind::Rays: rays(t, e); break;
     default: aid(by, e, t.def, t.rarity); break;
   }
 }
@@ -503,12 +511,14 @@ void World::Ops::strike(Thing& t, const Fighter& by, float damage, glm::vec2 at,
 
 // Sends an opponent's shot back to where it came from.
 void World::Ops::mirror(Projectile& p) {
+  if (p.home) return;
   for (Thing& t : w.things_) {
     const ThingDef& k = w.kind(t);
     if (k.mirror <= 0 || t.gone || t.team == p.team || !armed(t, k)) continue;
     const float d = glm::distance(p.pos, t.pos);
     if (t.uses < k.uses && d < k.trigger && glm::dot(t.pos - p.pos, p.vel) > 0) spring(t, t.owner);
     if (t.uses <= 0 || t.since > k.mirror || d > k.area) continue;
+    if (p.effect.wielded) return returning(p);   // nobody keeps the weapon of somebody else
     const Fighter& shooter = w.fighters_[size_t(p.owner)];
     p.vel = norm(shooter.pos - p.pos, -p.vel) * glm::length(p.vel);
     p.owner = t.owner, p.team = t.team, p.slot = t.slot, p.travelled = 0, p.hitMask = 0;
@@ -525,6 +535,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
   const bool before = armed(t, k), fighting = w.phase_ == Phase::Fighting;
   t.age += kStep;
   t.since += kStep;
+  if (k.wielded && owner.act == Act::Dead) { t.gone = 1; return; }
   if (k.follows) {
     if (owner.act == Act::Dead) { t.gone = 1; return; }
     t.pos = owner.pos;
@@ -580,6 +591,11 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
         f.ground = std::max(f.ground, k.haste), f.power = std::max(f.power, k.boost), f.quick = std::max(f.quick, k.quick);
         f.cover |= k.hides;
       }
+      if (!mine && in && k.pull > 0 && !f.up() && !f.dashing && canHit(t.team, f) && !w.def(f.def).summon.boss && w.clearSight(t.pos, f.pos)) {   // the closer, the stronger
+        const glm::vec2 way = t.pos - f.pos;
+        const float far = glm::length(way);
+        if (far > .25f) slide(w.ground(), f.pos, way * (std::min(far, k.pull * (1.25f - .5f * std::min(1.f, far / k.area)) * kStep) / far), w.def(f.def).width());
+      }
       if (!mine && in && !f.up() && canHit(t.team, f)) {
         f.mud = std::max(f.mud, k.slow);
         if (tick && k.damage > 0) {
@@ -592,7 +608,10 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
     }
   const float rest = std::max({k.effects.empty() ? 0.f : k.effects.back().at, k.loot.empty() ? 0.f : k.loot.back().at, k.mirror, k.lingers});
   const bool done = t.uses >= k.uses && (k.trigger > 0 || k.fuse > 0) && size_t(t.next) >= k.effects.size() && t.since > rest;
-  if (done || (t.age >= k.life && t.since > rest && t.ride <= 0)) t.gone = 1;
+  if (done || (t.age >= k.life && t.since > rest && t.ride <= 0)) {
+    if (const Effect* e = k.wielded ? homing(t.def) : nullptr) recall(w.fighters_[size_t(t.owner)], *e);
+    t.gone = 1;
+  }
 }
 
 void World::Ops::things() {

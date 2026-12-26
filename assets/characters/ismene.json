@@ -1,0 +1,125 @@
+{
+  "id": "ismene", "name": "Ismene Quarl", "model": "models/ismene/ismene.glb", "health": 122, "speed": 5.0, "radius": 0.5, "color": [0.76, 0.46, 1.0],
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "slash", "cast": "reach", "dash": "pull", "hit": "hit", "death": "death",
+    "spur": "spur", "strike": "strike", "cast_off": "cast_off", "take_up": "take_up", "aim": "aim", "lob": "lob", "set": "set", "loom": "loom"
+  },
+  "lasting": {
+    "snagged": { "name": "Snagged", "time": 1.0, "root": true, "icon": "ui/lasting/snagged.png" }
+  },
+  "things": {
+    "selvage": {
+      "name": "The Selvage", "radius": 0.3, "arm": 0, "life": 4, "limit": 1, "wielded": true, "area": 0.9, "damage": 8
+    },
+    "moth_hole": {
+      "name": "Moth Hole", "radius": 0.4, "arm": 0.3, "life": 6, "limit": 1, "area": 3.4, "pull": 3.4, "damage": 3, "fuse": 2.2, "lingers": 0.1,
+      "effects": [ { "kind": "area_burst", "damage": 14, "knockback": 6, "radius": 1.7, "fx": "hole_close" } ]
+    },
+    "snag": {
+      "name": "Snag", "radius": 0.34, "health": 14, "arm": 0.7, "life": 30, "limit": 2, "trigger": 1.15,
+      "effects": [ { "kind": "area_burst", "damage": 13, "radius": 1.9, "fx": "snag_burst", "apply": [ { "what": "snagged" } ] } ]
+    },
+    "lacestar": {
+      "name": "Lacestar", "radius": 0.36, "health": 26, "arm": 0.5, "life": 8, "limit": 1, "fuse": 0.35, "lingers": 0.3,
+      "effects": [
+        { "kind": "rays", "at": 0, "damage": 9, "lines": 5, "range": 7, "radius": 0.16, "knockback": 2, "fx": "lace_ray" },
+        { "kind": "rays", "at": 0.7, "damage": 9, "lines": 5, "range": 7, "radius": 0.16, "angle": 24, "knockback": 2, "fx": "lace_ray" },
+        { "kind": "rays", "at": 1.4, "damage": 9, "lines": 5, "range": 7, "radius": 0.16, "angle": 48, "knockback": 2, "fx": "lace_ray" }
+      ]
+    },
+    "loom": {
+      "name": "Full Loom", "radius": 0.5, "arm": 0.05, "life": 5, "limit": 1, "follows": true, "area": 1.9, "quick": 1, "damage": 7
+    }
+  },
+  "abilities": {
+    "attack": [
+      {
+        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 0.42, "castTime": 0.26, "recover": 0.16, "moveScale": 0.85,
+        "wields": true, "icon": "ui/ismene/selvage.png",
+        "effects": [ { "kind": "melee_cone", "at": 0.1, "damage": 12, "knockback": 5, "range": 2.4, "halfAngle": 58, "guard": 0.15, "guardReach": 1.8, "guardAngle": 50, "fx": "thread_cut" } ],
+        "about": "A bow of bone strung with burning thread. Every swing also sends shots back at whoever fired them."
+      },
+      {
+        "id": "spur", "name": "Spur", "clip": "spur", "cooldown": 0.6, "castTime": 0.28, "recover": 0.16, "moveScale": 0.8, "from": "away",
+        "icon": "ui/ismene/spur.png",
+        "effects": [ { "kind": "melee_cone", "at": 0.14, "damage": 5, "knockback": 3, "range": 1.7, "halfAngle": 40, "fx": "spur" } ],
+        "about": "A kick with the front legs while the blade is away. It sends nothing back."
+      }
+    ],
+    "skill": {
+      "id": "draw_taut", "name": "Draw Taut", "clip": "strike", "cooldown": 5, "castTime": 0.4, "recover": 0.22, "moveScale": 0.4, "wields": true,
+      "icon": "ui/ismene/draw_taut.png",
+      "charge": { "full": 0.95, "most": 2.4, "weak": 0.4, "move": 0.7, "guardReach": 1.5, "guardAngle": 50,
+        "peak": [
+          { "kind": "dash", "at": 0.02, "range": 3.4, "duration": 0.16, "toAim": true, "fx": "taut_lunge" },
+          { "kind": "melee_cone", "at": 0.2, "damage": 22, "knockback": 10, "range": 2.7, "halfAngle": 80, "slow": 0.4, "slowTime": 1.2, "guard": 0.18, "guardReach": 2.7, "guardAngle": 80, "fx": "taut_full" }
+        ] },
+      "effects": [
+        { "kind": "dash", "at": 0.02, "range": 3.0, "duration": 0.16, "toAim": true, "fx": "taut_lunge" },
+        { "kind": "melee_cone", "at": 0.2, "damage": 18, "knockback": 7, "range": 2.4, "halfAngle": 70, "guard": 0.18, "guardReach": 2.4, "guardAngle": 70, "fx": "taut_cut" }
+      ],
+      "about": "Hold to charge the blade, let go to lunge and cut. A full charge cuts wider and slows. Shots from the front are sent back while you hold it."
+    },
+    "skill2": [
+      {
+        "id": "cast_off", "name": "Cast Off", "clip": "cast_off", "cooldown": 4.5, "castTime": 0.26, "recover": 0.12, "moveScale": 0.7, "wields": true, "again": 7,
+        "icon": "ui/ismene/cast_off.png",
+        "effects": [ { "kind": "projectile", "at": 0.14, "damage": 11, "knockback": 3, "speed": 20, "range": 9, "radius": 0.42, "pierce": true, "toAim": true, "wielded": true, "what": "selvage", "fx": "blade_throw" } ],
+        "about": "Throw the blade. It spins through everybody on its way and stays where it lands. Press again to pull it back."
+      },
+      {
+        "id": "take_up", "name": "Take Up", "clip": "take_up", "cooldown": 4.5, "castTime": 0.16, "recover": 0.06, "moveScale": 0.9, "from": "again",
+        "icon": "ui/ismene/take_up.png",
+        "effects": [ { "kind": "recall", "at": 0.06, "damage": 9, "knockback": -4, "speed": 27, "radius": 0.42, "fx": "blade_home" } ],
+        "about": "Reach out, and the blade flies back to your hand through walls and people. Whoever is in between gets cut and dragged along."
+      }
+    ],
+    "skill3": [
+      {
+        "id": "moth_hole", "name": "Moth Hole", "clip": "lob", "cooldown": 1, "rest": 15, "castTime": 0.34, "recover": 0.16, "moveScale": 0.7, "onRelease": true, "warmup": 1,
+        "icon": "ui/ismene/moth_hole.png",
+        "effects": [ { "kind": "lob", "at": 0.2, "range": 7.5, "speed": 12, "radius": 0.4, "fuse": 0.05, "what": "moth_hole", "model": "models/ismene/moth_cocoon.glb", "fx": "hole_open" } ],
+        "about": "Toss a hole. It drags everybody close to it in, swallows their shots and snaps shut."
+      },
+      {
+        "id": "distaff", "name": "Distaff", "clip": "aim", "cooldown": 1, "rest": 13, "castTime": 1.75, "recover": 0.2, "moveScale": 0.35, "onRelease": true,
+        "icon": "ui/ismene/distaff.png",
+        "effects": [ { "kind": "beam", "at": 0.3, "duration": 1.45, "damage": 12, "range": 9, "radius": 0.16, "turn": 75, "slow": 0.2, "slowTime": 0.3, "fx": "distaff_beam" } ],
+        "about": "A steady beam that burns for as long as it touches them. It follows your aim slowly. Dash to break it off."
+      },
+      {
+        "id": "thimble", "name": "Thimble Cannon", "clip": "aim", "cooldown": 1, "rest": 9, "castTime": 0.4, "recover": 0.3, "moveScale": 0.4, "onRelease": true,
+        "icon": "ui/ismene/thimble.png",
+        "effects": [ { "kind": "projectile", "at": 0.26, "damage": 17, "knockback": 10, "speed": 16, "range": 11, "radius": 0.22, "splash": 1.9, "fx": "thimble_shell" } ],
+        "about": "A brass shell that bursts wide and throws everybody back."
+      },
+      {
+        "id": "snag", "name": "Snag", "clip": "set", "cooldown": 1, "rest": 8, "castTime": 0.34, "recover": 0.14, "moveScale": 0.5, "onRelease": true,
+        "icon": "ui/ismene/snag.png",
+        "effects": [ { "kind": "place", "at": 0.22, "range": 3.5, "what": "snag", "fx": "snag_set" } ],
+        "about": "A knot of hooks on the ground. Whoever comes close is hurt and held in place. Two at a time."
+      },
+      {
+        "id": "lacestar", "name": "Lacestar", "clip": "lob", "cooldown": 1, "rest": 20, "castTime": 0.36, "recover": 0.16, "moveScale": 0.6, "onRelease": true,
+        "icon": "ui/ismene/lacestar.png",
+        "effects": [ { "kind": "place", "at": 0.22, "range": 6, "what": "lacestar", "fx": "lace_set" } ],
+        "about": "A star that hangs in the air and fires five rays at once, three times, turning a little each time."
+      }
+    ],
+    "dash": {
+      "id": "long_stitch", "name": "Long Stitch", "clip": "dash", "cooldown": 8, "charges": 2, "castTime": 0.34, "recover": 0.06, "moveScale": 1,
+      "icon": "ui/ismene/long_stitch.png",
+      "effects": [ { "kind": "dash", "at": 0.04, "range": 9, "duration": 0.3, "toAim": true, "web": true, "fx": "long_stitch" } ],
+      "about": "Fire a line to the spot you aim at and pull yourself there, over water and low walls. A tall wall stops it. Two charges."
+    },
+    "ult": {
+      "id": "full_loom", "name": "Full Loom", "clip": "loom", "cooldown": 42, "castTime": 0.5, "recover": 0.2, "moveScale": 0.3, "warmup": 18,
+      "icon": "ui/ismene/full_loom.png",
+      "effects": [
+        { "kind": "aid", "at": 0.36, "guard": 5, "guardReach": 1.9, "guardAngle": 180, "haste": 0.25, "hasteTime": 5, "fx": "full_loom" },
+        { "kind": "place", "at": 0.36, "what": "loom", "fx": "loom_rise" }
+      ],
+      "about": "Threads circle you for five seconds. They send shots back from every side, cut whoever is close, and all your tools are ready twice as fast."
+    }
+  }
+}
