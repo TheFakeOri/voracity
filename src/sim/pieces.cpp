@@ -127,8 +127,15 @@ bool World::Ops::rebound(Projectile& p, glm::vec2 normal) {
 void World::Ops::settle(const Projectile& p) {
   const Fighter& by = w.fighters_[size_t(p.owner)];
   const float room = w.def(p.def).things[size_t(p.effect.index)].radius;
-  if (!p.effect.wielded) for (const Fighter& f : w.fighters_) if (f.act != Act::Dead && f.team == p.team && glm::distance(f.pos, p.pos) < room + w.def(f.def).radius) return;   // never on its own side's toes
-  put(by, p.effect.index, p.pos, angleOf(norm(p.vel, {0, 1})), p.slot, -1, p.def);
+  if (!p.effect.wielded) for (const Fighter& f : w.fighters_) if (f.act != Act::Dead && f.team == p.team && glm::distance(f.pos, p.pos) < room + w.def(f.def).radius) {   // never on its own side's toes
+    if (!p.effect.brittle) return;
+    Event e;
+    e.kind = EventKind::WallHit, e.fighter = p.owner, e.pos = p.pos, e.dir = norm(p.vel, {0, 1}), e.fx = p.effect.fx;
+    w.events_.push_back(std::move(e));
+    return;
+  }
+  Thing* t = put(by, p.effect.index, p.pos, angleOf(norm(p.vel, {0, 1})), p.slot, -1, p.def);
+  if (t && p.effect.brittle) t->age = std::max(0.f, w.kind(*t).arm - kStep);     // it has only come to rest: solid with the next step, which makes room for whoever stands there
 }
 
 // Sends a piece through the opponent, and presses the key of an ability again when that does the most.

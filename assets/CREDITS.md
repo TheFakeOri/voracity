@@ -60,14 +60,14 @@ All models below are used under Creative Commons Attribution 4.0 (CC BY 4.0): ht
 "Shadowflame Samurai" by dark_igorek (https://sketchfab.com/dark_igorek)
 Source: https://sketchfab.com/3d-models/shadowflame-samurai-03def921ed814b3a9de5c5962b86a45c
 Licence: CC BY 4.0
-Modified: rescaled and re-oriented, simplified from 74,032 to 58,006 triangles, textures reduced to 2048 px and below and recompressed, skeleton rebuilt with 64 joints, left-hand grip and scabbard joint added, glowing green skin and blade recoloured to bone with almost no glow. All seven animations (idle, run, attack, dash, cast, hit, death) were made for this project.
+Modified: rescaled and re-oriented, simplified from 74,032 to 58,006 triangles, textures reduced to 2048 px and below and recompressed, skeleton rebuilt with 64 joints, left-hand grip and scabbard joint added, glowing green skin and blade recoloured to bone with almost no glow. A scabbard at the hip was added. All thirteen animations (idle, run, attack, dash, cast, hit, death, and idle_in, run_in, draw, sheathe, still, last with the sword in its scabbard) and the icons (`ui/orrek`) were made for this project.
 
 ### `models/rival.glb`
 
 "Low-poly orc" by Riltariki (https://sketchfab.com/Riltariki)
 Source: https://sketchfab.com/3d-models/low-poly-orc-62f1637181cb4f6aa38897f5b7ab5edf
 Licence: CC BY 4.0
-Modified: rescaled and re-oriented, specular-gloss textures converted to metallic-roughness at 2048 px, skin colour changed to an ashen tone, inverted armour faces fixed, axe re-attached to the hands, skeleton reduced to 63 joints. Animations idle, run, attack, cast (from "attack crit"), hit and death are the author's, retimed, grounded and adjusted; dash was made for this project from poses of the author's run.
+Modified: rescaled and re-oriented, specular-gloss textures converted to metallic-roughness at 2048 px, skin colour changed to an ashen tone, inverted armour faces fixed, axe re-attached to the hands, skeleton reduced to 63 joints. Animations idle, run, attack, cast (from "attack crit"), hit and death are the author's, retimed, grounded and adjusted; dash, hew and eat were made for this project from poses of the author's animations, and so were the icons (`ui/holgrun`) and his stones (`models/holgrun`, by `tools/make_boulders.py`).
 
 ### `models/grudge.glb` and `models/grudge_knife.glb`
 
@@ -200,7 +200,7 @@ The stage behind the menus (`models/menu`) was made for the game by `tools/make_
 
 The pictures of the items (`ui/items`) were made for the game by `tools/make_item_icons.py` out of shapes from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). The shapes were turned into lit metal, bone and glass on coloured tiles. Icons made by:
 
-- Lorc (https://lorcblog.blogspot.com): sword-smithing, belt-buckles, barbed-nails, ringing-bell, meat-cleaver, bullets, nails, two-shadows, guillotine, circular-sawblade, bloody-sword, walking-boot, bandage-roll, ribcage, cauldron, heart-bottle, lantern-flame, tombstone, breastplate, floating-crystal, clockwork, candle-holder, crown-coin, evil-book, hourglass, round-bottom-flask, candle-skull, rune-stone, mirror-mirror, spiky-eclipse, stopwatch, sewing-needle, swap-bag
-- Delapouite (https://delapouite.com): hatchet, notebook, drum, animal-hide, tree-roots, greaves, pirate-coat, machine-gun-magazine, heavy-bullets
+- Lorc (https://lorcblog.blogspot.com): sword-smithing, belt-buckles, barbed-nails, ringing-bell, meat-cleaver, bullets, nails, two-shadows, guillotine, circular-sawblade, bloody-sword, walking-boot, bandage-roll, ribcage, cauldron, heart-bottle, lantern-flame, tombstone, breastplate, floating-crystal, clockwork, candle-holder, crown-coin, evil-book, hourglass, round-bottom-flask, candle-skull, rune-stone, mirror-mirror, spiky-eclipse, stopwatch, sewing-needle, swap-bag, duality, target-shot, shield-echoes, hood, double-face-mask, wax-seal, leaf-swirl, double-ringed-orb, shieldcomb, snowflake-2, crown, supersonic-bullet
+- Delapouite (https://delapouite.com): hatchet, notebook, drum, animal-hide, tree-roots, greaves, pirate-coat, machine-gun-magazine, heavy-bullets, car-battery
 - Lucas (lucasms): cloak
 - Skoll: breaking-chain

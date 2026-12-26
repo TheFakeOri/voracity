@@ -58,6 +58,10 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"snag"})) { s.stuff = FxStyle::Steel; s.weight = 1.1f; s.lift = -12; }
   if (has({"spur"})) { s.stuff = FxStyle::Steel; s.color = {.84f, .77f, .66f}; s.weight = .7f; s.lift = -12; }
   if (has({"taut_full", "hole_close"})) s.weight = 1.5f;
+  // Plain steel for the sword and the axe, earth and grit for everything that moves the ground.
+  if (has({"rend", "draw_slash", "ripple", "famished", "last_", "hollow_burst", "heavy_cleave", "still"})) { s.stuff = FxStyle::Steel; s.color = {.60f, .63f, .66f}; s.lift = -12; s.weight = has({"draw_slash", "last_", "heavy"}) ? 1.5f : 1.15f; }
+  if (has({"quake", "boulder", "pit_slam"})) { s.stuff = FxStyle::Rubble; s.glowing = false; s.color = {.62f, .54f, .44f}; s.weight = 1.4f; s.lift = -13; }
+  if (has({"hew", "heavy_charge", "stone_supper"})) { s.stuff = FxStyle::Dust; s.color = {.62f, .53f, .42f}; }
   s.color = muted(s.color, s.gun || has({"fire"}) ? .85f : .75f);
   s.core = whiter(s.color, .45f);
   return s;
@@ -437,6 +441,16 @@ void Effects::projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, flo
     if (Ribbon* r = ribbon(id * 8 + 1, s.color * (s.gun == 2 ? .9f : .7f), s.gun == 2 ? .085f : s.gun == 3 ? .022f : .035f, s.gun == 2 ? .45f : .07f)) addPoint(*r, p);
     return;
   }
+  if (s.stuff == FxStyle::Rubble) {            // the ground breaks open along its way
+    for (float n = dt * 95.f; n > 0; n -= 1) {
+      if (n < 1 && rng_.unit() > n) break;
+      const glm::vec2 at = pos + glm::vec2(rng_.range(-1.f, 1.f), rng_.range(-1.f, 1.f)) * radius * .9f;
+      if (rng_.unit() < .45f) puff(ground(at, .1f), ground(vel * rng_.range(.02f, .12f), rng_.range(.5f, 1.8f)), glm::vec3(.50f, .44f, .36f) * rng_.range(.9f, 1.25f), .7f, .2f, rng_.range(.45f, .8f), rng_.range(.35f, .7f), 0, 2.6f);
+      else spark(ground(at, .1f), ground(vel * rng_.range(.05f, .3f) + dirOf(rng_.range(0, 2 * kPi)) * 1.2f, rng_.range(1.5f, 4.6f)), glm::vec3(.36f, .32f, .27f) * rng_.range(.6f, 1.f), rng_.range(.05f, .11f), .03f, rng_.range(.3f, .6f), -13, 1, .02f);
+    }
+    if (stains_.empty() || glm::distance(stains_.back().pos, pos) > .75f) stain(art_.crater, pos, radius * 1.5f, glm::vec3(.026f, .042f, .046f), glm::vec3(.026f, .042f, .046f), .6f, 1, 3);
+    return;
+  }
   if (s.stuff == FxStyle::Steel) {             // the blade itself is a model
     if (Ribbon* r = ribbon(id * 8 + 1, s.color * .22f, .055f, .14f)) addPoint(*r, p);
     return;
@@ -580,6 +594,17 @@ void Effects::collapse(glm::vec2 pos, float radius, const FxStyle& s) {
     puff(ground(pos + d * rng_.range(0.f, .4f), rng_.range(.2f, .8f)), ground(d * radius * rng_.range(.8f, 2.6f), rng_.range(.1f, .9f)), glm::vec3(.10f, .08f, .12f), .6f, .3f, rng_.range(.5f, 1.f), rng_.range(.4f, .8f), .3f, 3);
   }
 }
+void Effects::cuts(glm::vec2 pos, int count, const FxStyle& s) {
+  float angle = rng_.range(0, kPi);
+  for (int i = 0; i < count && strands_.size() < 48; ++i, angle += rng_.range(.7f, 1.5f)) {
+    const glm::vec2 d = dirOf(angle) * rng_.range(.75f, 1.15f), off = dirOf(rng_.range(0, 2 * kPi)) * .16f;
+    const float high = rng_.range(.65f, 1.45f), tilt = rng_.range(-.45f, .45f);
+    strands_.push_back({ground(pos + off - d, high - tilt), ground(pos + off + d, high + tilt), s.color, .034f, 0, 1.f, .26f, -.032f * float(i)});
+    drops(ground(pos + off, high), dirOf(angle), 3);
+  }
+  stain(art_.blood, pos, .5f + .07f * float(count), glm::vec3(.55f, .30f, .30f), glm::vec3(.17f, .11f, .11f), .85f, 2.f, 8);
+  glow(ground(pos, 1.4f), s.color * 5.f, 2.6f + .15f * float(count), .2f);
+}
 void Effects::update(float dt) {
   time_ += dt;
   shots_.clear();
@@ -701,6 +726,7 @@ void Effects::emit(FrameScene& scene) const {
   }
   scene.trails.insert(scene.trails.end(), wires_.begin(), wires_.end());
   for (const Strand& s : strands_) {
+    if (s.age < 0) continue;                   // its turn comes later
     const float fade = s.life > 0 ? (1 - s.age / s.life) * (1 - s.age / s.life) : 1.f, k = s.strength * fade;
     const glm::vec3 way = s.to - s.from, side = glm::vec3(way.z, 0, -way.x) / std::max(.01f, glm::length(way));
     const auto line = [&](float width, glm::vec3 color, float shake, float phase) {

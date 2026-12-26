@@ -8,6 +8,7 @@
   "draft": {"tiers": [1, 2, 3, 3, 4], "seconds": 25},
   "lasting": {
     "brand": {"name": "Branded", "icon": "ui/items/black_sun.png", "time": 5, "weak": {"magical": 0.18}},
+    "duality": {"name": "Duality", "icon": "ui/items/duality.png", "stacks": 50, "time": 8, "weak": {"magical": 0.01}},
     "momentum": {"name": "Momentum", "icon": "ui/items/hair_trigger.png", "good": true, "time": 2.5, "boost": 0.2}
   },
   "items": [
@@ -49,6 +50,9 @@
     {"id": "warded_cloak", "name": "Warded Cloak", "tier": 2, "group": "body", "stats": {"health": 15, "resist": {"magical": 0.18}, "tough": 0.15}},
     {"id": "runners_greaves", "name": "Runner's Greaves", "tier": 2, "group": "body", "from": "worn_boots", "about": "When you are hit, you run 30% faster for 2 seconds.",
      "stats": {"speed": 0.08, "dash": 0.2}, "power": {"when": "hurt", "cooldown": 10, "effects": [{"kind": "aid", "haste": 0.3, "hasteTime": 2, "fx": "runner_dust"}]}},
+    {"id": "effect_veiler", "name": "Effect Veiler", "tier": 2, "group": "body", "about": "Takes every harmful effect and all of its stacks off you, even while you are stunned.",
+     "stats": {"vigor": 0.09, "damage": {"magical": 0.07}}, "power": {"when": "key", "cooldown": 90, "stunned": true, "bot": {"when": "held"},
+      "effects": [{"kind": "aid", "cleanse": true, "fx": "steel_veil"}]}},
 
     {"id": "last_flask", "name": "Last Flask", "tier": 3, "group": "body", "from": "field_dressing", "about": "Below 30% health it heals you for 28.",
      "stats": {"regen": 1, "mend": 0.2, "health": 15}, "power": {"when": "low", "share": 0.3, "cooldown": 40, "effects": [{"kind": "aid", "heal": 28, "fx": "blood_flask"}]}},
@@ -92,6 +96,10 @@
      "stats": {"damage": {"physical": 0.08, "magical": 0.08}}, "trick": {"kind": "ledger", "most": 4, "stats": {"damage": {"physical": 0.07, "magical": 0.07}}}},
     {"id": "late_shadow", "name": "Late Shadow", "tier": 3, "group": "weapon", "about": "A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage.",
      "stats": {"damage": {"physical": 0.05}}, "trick": {"kind": "late", "time": 0.7, "amount": 0.35}},
+    {"id": "duality", "name": "Duality", "tier": 3, "group": "weapon", "about": "Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds.",
+     "stats": {"damage": {"physical": 0.1, "magical": 0.1}}, "trick": {"kind": "mark", "apply": [{"what": "duality"}]}},
+    {"id": "marksman", "name": "Marksman", "tier": 2, "group": "weapon", "about": "Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again.",
+     "stats": {"damage": {"physical": 0.15}, "rate": -0.35}, "trick": {"kind": "streak", "most": 1000, "stats": {"damage": {"physical": 0.1}}}},
     {"id": "edge_of_ruin", "name": "Edge of Ruin", "tier": 4, "group": "weapon", "about": "The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed.",
      "stats": {"damage": {"physical": 0.15, "magical": 0.15}, "leech": {"physical": 0.08, "magical": 0.08}},
      "trick": {"kind": "ruin", "stats": {"damage": {"physical": 0.9, "magical": 0.9}, "rate": 0.35, "speed": 0.2}}},
@@ -107,17 +115,37 @@
     {"id": "turncoat", "name": "Turncoat", "tier": 4, "group": "body", "about": "Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster.",
      "stats": {"health": 40}, "trick": {"kind": "coat", "stats": {"resist": {"physical": 0.35, "magical": 0.35}, "speed": -0.1}, "other": {"damage": {"physical": 0.25, "magical": 0.25}, "speed": 0.18}},
      "power": {"when": "key", "cooldown": 1.5, "bot": {"when": "near"}, "effects": [{"kind": "aid", "fx": "coat_dust"}]}},
+    {"id": "escalating_resilience", "name": "Escalating Resilience", "tier": 4, "group": "body", "from": "warded_cloak", "about": "For every 1% of your health that is missing you take 1% less magical damage, up to 99%.",
+     "stats": {"vigor": 0.2}, "trick": {"kind": "scars", "most": 0.99}},
 
     {"id": "crooked_coin", "name": "Crooked Coin", "tier": 1, "group": "abilities", "about": "An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate.",
      "trick": {"kind": "coin", "amount": 0.15}},
     {"id": "moth_jar", "name": "Moth Jar", "tier": 2, "group": "abilities", "about": "Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds.",
      "trick": {"kind": "moths", "most": 3, "time": 5, "range": 6},
      "power": {"when": "own", "cooldown": 0.5, "effects": [{"kind": "projectile", "damage": 6, "speed": 11, "range": 8, "radius": 0.25, "fx": "bone_moth"}]}},
+    {"id": "seeing_double", "name": "Seeing Double", "tier": 2, "group": "abilities", "from": "long_candle", "about": "Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have.",
+     "stats": {"effects": 0.15}, "trick": {"kind": "double", "range": 9},
+     "power": {"when": "key", "cooldown": 120, "bot": {"when": "near", "range": 9}, "effects": [{"kind": "aid", "fx": "hex_double"}]}},
     {"id": "trading_mirror", "name": "Trading Mirror", "tier": 3, "group": "abilities", "about": "Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds.",
      "stats": {"cooldown": 0.12}, "trick": {"kind": "mirror", "range": 9},
      "power": {"when": "key", "cooldown": 18, "bot": {"when": "far", "range": 4}, "strike": {"damage": 8, "slow": 0.4, "slowTime": 1.5, "fx": "shadow_mirror"}}},
     {"id": "red_thread", "name": "Red Thread", "tier": 4, "group": "abilities", "about": "Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres.",
      "stats": {"health": 30, "damage": {"magical": 0.2}, "cooldown": 0.12}, "trick": {"kind": "thread", "time": 6, "amount": 0.5, "most": 6, "range": 9},
-     "power": {"when": "key", "cooldown": 20, "bot": {"when": "near", "range": 7}, "strike": {"damage": 10, "fx": "blood_thread"}}}
+     "power": {"when": "key", "cooldown": 20, "bot": {"when": "near", "range": 7}, "strike": {"damage": 10, "fx": "blood_thread"}}},
+
+    // ---- Items that are bound to one ability of their owner ("imbue")
+    {"id": "ember_seal", "name": "Ember Seal", "tier": 1, "group": "abilities", "imbue": {"damage": {"physical": 0.3, "magical": 0.3}}},
+    {"id": "moss_seal", "name": "Moss Seal", "tier": 1, "group": "body", "about": "Using the imbued ability heals you for 7.",
+     "imbue": {}, "power": {"when": "cast", "cooldown": 5, "effects": [{"kind": "aid", "heal": 7, "fx": "moss_seal"}]}},
+    {"id": "hollow_seal", "name": "Hollow Seal", "tier": 2, "group": "abilities", "from": "clockwork_charm", "stats": {"cooldown": 0.08}, "imbue": {"cooldown": 0.4}},
+    {"id": "warding_seal", "name": "Warding Seal", "tier": 3, "group": "body", "from": "moss_seal", "about": "Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds.",
+     "stats": {"health": 20}, "imbue": {}, "power": {"when": "cast", "cooldown": 7, "effects": [{"kind": "aid", "shield": 24, "shieldTime": 3, "haste": 0.2, "hasteTime": 2, "fx": "steel_ward"}]}},
+    {"id": "winter_seal", "name": "Winter Seal", "tier": 3, "group": "abilities", "from": "ember_seal", "about": "A hit with the imbued ability slows by 45% for 2 seconds.",
+     "stats": {"health": 15}, "imbue": {"damage": {"physical": 0.6, "magical": 0.6}}, "power": {"when": "ability_hit", "cooldown": 3, "strike": {"slow": 0.45, "slowTime": 2, "fx": "frost_seal"}}},
+    {"id": "car_battery", "name": "Car Battery", "tier": 3, "group": "abilities", "about": "When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that.",
+     "imbue": {"twice": true, "cooldown": -0.5, "damage": {"magical": 0.15}}},
+    {"id": "magical_arsenal", "name": "Magical Arsenal", "tier": 3, "group": "weapon", "about": "After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage.",
+     "stats": {"ammo": 0.1}, "imbue": {}, "trick": {"kind": "arsenal", "time": 4, "amount": 1, "stats": {"rate": 0.4}}, "power": {"when": "cast", "cooldown": 0.5}},
+    {"id": "crown_seal", "name": "Crown Seal", "tier": 4, "group": "abilities", "from": "hollow_seal", "stats": {"health": 35, "damage": {"physical": 0.1, "magical": 0.1}}, "imbue": {"damage": {"physical": 0.9, "magical": 0.9}, "cooldown": 0.4, "leech": {"physical": 0.35, "magical": 0.35}}}
   ]
 }
