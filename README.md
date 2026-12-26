@@ -18,6 +18,7 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | Mouse wheel or V | Next weapon (Tack). While you hold a skill with several choices, the wheel goes through them; let go to use it |
 | Z, X, C | Use the active items |
 | H | Show what the abilities do |
+| Point at an ability | Its damage type, how much damage it does right now, and what it does. Works on the abilities at the bottom of the screen, on Orsin's cards, in the list under H, in the menu and where you choose your fighter |
 | Esc / F11 / F3 | Menu / fullscreen / frame time |
 | Page Up / Page Down | In training: next character / next opponent |
 | B | In training: open or close the shop |
@@ -300,6 +301,8 @@ A character with more than seven animations also gets a file in `assets/kits`, n
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin and Maud into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
+
+Whoever points at an ability gets a sheet with its damage type, its damage at that moment, stuns, slows, cooldown and range. The game reads all of that from the effects, so there is nothing to write twice. Only the description is yours: `"about"` of the ability in the character's file, or else the line for it in `roster.json`.
 
 To look at one character, start the game with `--character tack --versus orsin --zoom 2`. `--zoom` goes from 1 to 6. Options like these skip the menu; `--menu` brings it back, and `--rounds 3` or `--level hard` starts a match against the bot.
 

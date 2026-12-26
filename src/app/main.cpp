@@ -386,8 +386,9 @@ int run(const Options& options) {
       stage.build(scene, content, screen);
       if (lobby.open()) lobby.draw(scene, screen); else front.draw(scene, screen);
     } else {
+      game.point(anyMenu ? glm::vec2(-1) : pointer);
       game.build(scene, screen, !paused);
-      if (menu.open()) menu.draw(scene, screen, roster.of(game.character()), content.defs[size_t(game.character())].name, settings);
+      if (menu.open()) menu.draw(scene, screen, content, roster.of(game.character()), settings, game.world(), game.me());
     }
     lobby.drawNotice(scene, screen);
     if (settings.muted) drawSoundOff(scene, screen);

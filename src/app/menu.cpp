@@ -9,6 +9,7 @@ Box PauseMenu::row(int i) const { return {{kEdge, 262 + 58 * float(i)}, {430, 52
 
 MenuAction PauseMenu::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, Settings& settings, float dt) {
   sound_ = nullptr;
+  pointer_ = pointer;
   age_ += dt;
   if (settings_) {
     if (!page_.update(in, pointer, screen, {kEdge, 230}, settings, dt)) settings_ = false;
@@ -30,7 +31,7 @@ MenuAction PauseMenu::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 
   return MenuAction::None;
 }
 
-void PauseMenu::draw(FrameScene& s, glm::vec2 screen, const RosterEntry& me, const std::string& name, const Settings& settings) const {
+void PauseMenu::draw(FrameScene& s, glm::vec2 screen, const Content& content, const RosterEntry& me, const Settings& settings, const World& world, const Fighter& fighter) const {
   s.layer();
   Ui ui(s, screen, menuScale(screen));
   const float in = ease(age_ / .28f);
@@ -48,8 +49,11 @@ void PauseMenu::draw(FrameScene& s, glm::vec2 screen, const RosterEntry& me, con
     ui.text({at.x, 118}, "CONTROLS", {17, kBrass, kNarrow, .28f});
     drawControls(ui, at + glm::vec2(0, 16), kWidth);
   } else {
-    ui.text({at.x, 118}, upper(name), {30, kBone, kTitle, .06f});
-    MoveList::draw(ui, me, MoveList::layout(me, at, kWidth), -1, 0, true);
+    ui.text({at.x, 118}, upper(content.defs[size_t(me.def)].name), {30, kBone, kTitle, .06f});
+    const std::vector<Box> rows = MoveList::layout(me, at, kWidth);
+    MoveList::draw(ui, me, rows, -1, 0, true);
+    drawMoveDetails(ui, content, me, rows, pointer_, &world, &fighter);
+    ui.text({ui.room.x - kEdge, 122}, "Point at one for its numbers", {15, kDim, kNarrow, .04f, 2});
   }
   hints(ui, {ui.room.x - kEdge, ui.room.y - 44}, {{"Esc", settings_ ? "Back" : "Resume"}});
   ui.alpha = 1;

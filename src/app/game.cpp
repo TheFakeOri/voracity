@@ -1400,6 +1400,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
   for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->def(fighters[size_t(me_)].def).choices(s) > 1) mode.held = s;
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
+  if (input_.hold[Attack]) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
 }
 
