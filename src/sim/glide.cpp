@@ -67,6 +67,7 @@ void World::Ops::steer(const Fighter& self, Input& in) {
   }
   goal = freeSpot(w.ground(), glm::clamp(goal, -w.arena().half + 1.f, w.arena().half - 1.f), w.def(self.def).width());
   in.aim = goal;
-  in.hold[Slot::Attack] = glm::distance(goal, self.pos) < 1.2f;
+  const GlideDef& g = w.def(self.def).glide;
+  in.hold[Slot::Attack] = glm::distance(goal, self.pos) / g.speed < std::max(.1f, self.height / g.dive - .15f);      // dives as soon as it will still get there
 }
 }  // namespace vor
