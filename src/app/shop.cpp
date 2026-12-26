@@ -45,7 +45,13 @@ std::vector<std::string> statLines(const Stats& s, bool one) {
   more(s.abilities, one ? "duration of what it makes" : "duration of shields, fire, traps, creatures and forms");
   less(s.tough, "duration of effects on you");
   more(s.mend, "healing received");
+  more(s.monsters, "damage to monsters, wild ones and those that opponents call");
   return all;
+}
+Stats boonsOf(const World& w, const Fighter& f) {
+  Fighter bare = f;
+  std::fill(std::begin(bare.items), std::end(bare.items), uint8_t(0));
+  return w.stats(bare);
 }
 std::vector<std::string> giftLines(const ItemDef& d) {
   std::vector<std::string> all = statLines(d.gift, true);
@@ -53,6 +59,7 @@ std::vector<std::string> giftLines(const ItemDef& d) {
   return all;
 }
 std::string powerLine(const ItemDef& d, float wait) {
+  if (d.trick.kind == Trick::Egg) return "Active, used up by hatching";
   if (d.power.when == When::Key) return "Active, " + plain(wait) + " s cooldown";
   if (d.imbue) return d.power.exists() && d.power.cooldown > 1 ? "Imbue, " + plain(wait) + " s cooldown" : "Imbue";
   if (d.trick.kind == Trick::Moths || !d.power.exists()) return "Passive";
@@ -69,14 +76,27 @@ void drawItem(Ui& ui, const Content& content, int item, Box b, float tone, bool 
 
 Box ShopPage::slot(int place) { return {{kLeft + float(place) * 84, 734}, {70, 70}}; }
 Box ShopPage::done() { return {{1236, 734}, {304, 70}}; }
+namespace {
+// Every group is as wide as the tier of it that holds the most items.
+struct Columns { float x[kItemGroups]{}, wide[kItemGroups]{}, pitch = 0; };
+Columns columns(const ShopDef& s) {
+  int widest[kItemGroups]{}, count[kItemGroups][kTiers]{}, sum = 0;
+  for (const ItemDef& d : s.items) widest[d.group] = std::max(widest[d.group], ++count[d.group][d.tier - 1]);
+  for (int& n : widest) sum += n = std::max(n, 1);
+  Columns c;
+  c.pitch = (1236 - 36 - kLeft - (kItemGroups - 1) * kBetweenGroups) / float(sum);
+  float x = kLeft;
+  for (int g = 0; g < kItemGroups; ++g) c.x[g] = x, c.wide[g] = c.pitch * float(widest[g]), x += c.wide[g] + kBetweenGroups;
+  return c;
+}
+}
 // One column of boxes for each group and one row for each tier.
 std::vector<Box> ShopPage::layout(const ShopDef& s) {
-  int widest = 1, count[kItemGroups][kTiers]{};
-  for (const ItemDef& d : s.items) widest = std::max(widest, ++count[d.group][d.tier - 1]);
-  const float all = 1236 - 36 - kLeft, group = (all - 2 * kBetweenGroups) / kItemGroups, pitch = std::min(kPitch, group / float(widest)), size = std::min(kIcon, pitch - 8);
+  const Columns all = columns(s);
+  const float pitch = std::min(kPitch, all.pitch), size = std::min(kIcon, pitch - 8);
   std::vector<Box> boxes;
   int at[kItemGroups][kTiers]{};
-  for (const ItemDef& d : s.items) boxes.push_back({{kLeft + float(d.group) * (group + kBetweenGroups) + (pitch - size) / 2 + pitch * float(at[d.group][d.tier - 1]++), kTop + kRow * float(d.tier - 1)}, {size, size}});
+  for (const ItemDef& d : s.items) boxes.push_back({{all.x[d.group] + (pitch - size) / 2 + pitch * float(at[d.group][d.tier - 1]++), kTop + kRow * float(d.tier - 1)}, {size, size}});
   return boxes;
 }
 
@@ -159,7 +179,7 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     ui.text({x, y + 8}, which, {17, kGlow, kNarrow, .04f}), y += 32;
     for (const std::string& line : giftLines(d)) y += ui.paragraph({x + 12, y}, wide - 12, line, {17, kBone, kNarrow, .02f}, 1.3f) + 3;
   }
-  if (!w.suits(f, item)) y += 6 + ui.paragraph({x, y + 6}, wide, w.def(f.self).name + (d.imbue ? " has no ability that gains from it." : " needs no ammo."), {16, kBad, kNarrow, .02f}, 1.3f);
+  if (!w.suits(f, item)) y += 6 + ui.paragraph({x, y + 6}, wide, w.def(f.self).name + (d.imbue ? " has no ability that gains from it." : d.stats.monsters > 0 ? " has no monsters to hunt here." : " needs no ammo."), {16, kBad, kNarrow, .02f}, 1.3f);
   if (!d.about.empty()) {
     y += 8;
     ui.line({x, y - 4}, wide, with(kBrass, .6f));
@@ -181,7 +201,9 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   const float foot = sheet.bottom() - 44;
   ui.line({x, foot - 26}, wide, with(kBone, .2f));
   if (place >= 0) {
-    ui.text({x, foot}, "Sell", {19, kBone, kNarrow, .03f});
+    const int brood = w.brood(f, place);
+    ui.text({x, foot}, brood > 0 ? "Hatch" : "Sell", {19, kBone, kNarrow, .03f});
+    if (brood > 0) ui.text({x, foot + 23}, brood == 1 ? "and one lasting bonus" : "and " + std::to_string(brood) + " lasting bonuses", {15, kDim, kNarrow, .03f});
     if (w.market() != Market::Open) ui.text({x + wide, foot}, "+" + gold(f.worth[place]), {24, kGlow, kNarrow, .02f, 2});
     return;
   }
@@ -234,11 +256,11 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   // Everything there is
   const std::vector<Box> boxes = layout(s);
   const int on = focus_.on, looked = on >= 0 && on < int(s.items.size()) ? on : on >= kPlaces && on < kPlaces + kItems && f.items[on - kPlaces] ? f.items[on - kPlaces] - 1 : -1;
-  const float group = (1236 - 36 - kLeft - 2 * kBetweenGroups) / kItemGroups;
+  const Columns all = columns(s);
   for (int g = 0; g < kItemGroups; ++g) {
-    const float x = kLeft + float(g) * (group + kBetweenGroups);
+    const float x = all.x[g];
     ui.text({x + 6, kTop - 32}, upper(kGroups[g]), {19, kGroupColors[g], kNarrow, .16f});
-    ui.line({x + 6, kTop - 16}, group - 12, with(kGroupColors[g], .55f), 1.5f);
+    ui.line({x + 6, kTop - 16}, all.wide[g] - 12, with(kGroupColors[g], .55f), 1.5f);
   }
   for (int t = 0; t < kTiers; ++t) {
     const float y = kTop + kRow * float(t);
@@ -267,6 +289,12 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   // One's own
   ui.text({kLeft, 716}, "YOURS", {16, kDim, kNarrow, .16f});
   drawOwn(ui, content, w, f);
+  if (const std::vector<std::string> lines = statLines(boonsOf(w, f)); !lines.empty()) {
+    std::string all;
+    for (const std::string& line : lines) all += (all.empty() ? "" : ", ") + line;
+    ui.text({kLeft, 820}, "HATCHED", {14, kGlow, kNarrow, .16f});
+    ui.paragraph({kLeft + 84, 820}, 1000, all, {16, kBone, kNarrow, .02f}, 1.3f);
+  }
   drawOthers(ui, content, roster, w, me, names);
   details(ui, content, w, f, looked, on >= kPlaces && on < kPlaces + kItems ? on - kPlaces : -1);
   if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press B", on == kReady, focus_.lit, time_);

@@ -1834,9 +1834,9 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 58 && tricks == 17 && kinds.size() == 17);
-  CHECK(groups[0] == 20 && groups[1] == 18 && groups[2] == 20);
-  CHECK(tiers[0] == 15 && tiers[1] == 17 && tiers[2] == 15 && tiers[3] == 11);
+  CHECK(s.items.size() == 60 && tricks == 18 && kinds.size() == 18);
+  CHECK(groups[0] == 21 && groups[1] == 18 && groups[2] == 21);
+  CHECK(tiers[0] == 16 && tiers[1] == 18 && tiers[2] == 15 && tiers[3] == 11);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 8);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
@@ -1868,6 +1868,7 @@ TEST(items, bad_files_are_refused) {
   reads(R"("power":{"when":"key","cooldown":3,"effects":[{"kind":"aid"}]})", "bot");
   reads(R"("trick":{"kind":"count","most":3})", "amount");
   reads(R"("trick":{"kind":"mirror","range":3})", "power");
+  reads(R"("trick":{"kind":"egg","start":0.5,"amount":4,"time":2,"most":0})", "most");
   reads(R"("trick":{"kind":"scars","most":1})", "most");
   reads(R"("trick":{"kind":"mark"})", "apply");
   reads(R"("imbue":{"damage":{"magical":0.2}})", nullptr);
@@ -2229,6 +2230,102 @@ TEST(items, bound_to_one_ability) {
   for (int i = 0; i < 60 * 200 && w.round() < 2; ++i) w.step(in, 2);
   CHECK(w.round() == 2 && w.fighters()[0].imbued[0] == Skill);
   for (const Fighter& f : w.fighters()) for (int i = 0; i < kItems; ++i) CHECK((f.imbued[i] > 0) == (w.item(f, i) && w.item(f, i)->imbue));
+}
+TEST(items, an_egg_that_pays_later) {
+  const auto got = [](const Fighter& f) { int n = 0; for (const uint16_t b : f.boons) n += b; return n; };
+  { Bench b; const int i = b.give(0, "nest_egg");
+    NEAR(b.w.bonus(b.at(0), DamageType::Physical), -.12f, 1e-4);
+    b.use(0), b.step(130);
+    CHECK(b.count(EventKind::ItemUsed) == 0 && b.w.placeOf(b.at(0), b.w.shop().find("nest_egg")) == i);       // nothing in it yet
+    b.step(60 * 25);
+    CHECK(b.w.brood(b.at(0), i) == 2);
+    b.use(0), b.step(30), b.tap(0, Attack, 120);
+    CHECK(b.count(EventKind::Hatched) == 0 && b.at(0).items[i]);                                               // left alone too early
+    b.step(60);
+    const int brood = b.w.brood(b.at(0), i), gold = b.at(0).gold;
+    b.use(0), b.step(115);
+    CHECK(b.at(0).items[i]);
+    b.step(10);
+    CHECK(!b.at(0).items[i] && b.count(EventKind::Hatched) == brood && got(b.at(0)) == 4 * brood && got(b.at(1)) == 0);
+    CHECK(b.at(0).gold > gold + 250 + 50 * brood && b.at(0).gold < gold + 250 + 50 * brood + 60);
+    CHECK(b.w.bonus(b.at(0), DamageType::Physical) >= 0 && b.at(0).itemTally[i] == 0 && b.at(0).itemTime[i] == 0); }
+  World w(flat(), {brawler()}, 7, shelf());
+  w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(0, 1, Brain::Human, {.3f, 0});
+  w.market(Market::Rounds), w.playTo(3), w.opening(1);
+  Input in[2];
+  in[0].aim = {.3f, 0}, in[1].aim = {.3f, 5};
+  const auto step = [&](int n = 1) { while (n-- > 0) w.step(in, 2); };
+  const auto order = [&](uint8_t what) { in[0].order = what; step(); in[0].order = 0; step(); };
+  const Fighter& a = w.fighters()[0];
+  const int egg = w.shop().find("nest_egg");
+  while (w.phase() != Phase::Shop) step();
+  order(buying(egg));
+  CHECK(a.gold == 500 && a.worth[0] == 500);
+  order(selling(0));
+  CHECK(a.gold == 1000 && got(a) == 0);
+  order(buying(egg));
+  for (int round = 1; round <= 2; ++round) {
+    in[0].order = in[1].order = kDone, step(), in[0].order = in[1].order = 0;
+    while (w.phase() != Phase::Fighting) step();
+    CHECK(a.worth[0] == 250 + (round - 1) * 120);
+    for (int i = 0; i < 1800; ++i) step();
+    in[0].hold[Attack] = true;
+    float more = 0;
+    while (w.phase() == Phase::Fighting) step(), more += 5 / 60.f;
+    in[0].hold[Attack] = false;
+    CHECK(more < 60);
+    if (round == 1) const_cast<Fighter&>(a).itemTally[0] = 120;             // so that the second one is easy to tell
+    while (w.phase() != Phase::Shop) step();
+  }
+  const int brood = w.brood(a, 0), worth = a.worth[0], gold = a.gold;
+  CHECK(brood >= 4 && worth == w.laid(a, 0));
+  order(selling(0));
+  CHECK(a.gold == gold + worth && !a.items[0] && got(a) == 6 * brood);     // half as much more before the third round
+  uint16_t kept[kBoons];
+  std::copy(std::begin(a.boons), std::end(a.boons), kept);
+  in[0].order = in[1].order = kDone, step(), in[0].order = in[1].order = 0;
+  while (w.phase() != Phase::Fighting) step();
+  CHECK(std::equal(std::begin(kept), std::end(kept), a.boons) && a.health == w.most(a));
+  World copy(flat(), {brawler()}, 7, shelf());
+  copy.addFighter(0, 0, Brain::Human, {-1, 0}), copy.addFighter(0, 1, Brain::Human, {.3f, 0});
+  CHECK(copy.load(w.save()) && copy.stats(copy.fighters()[0]).health == w.stats(a).health && std::equal(std::begin(kept), std::end(kept), copy.fighters()[0].boons));
+  for (uint32_t seed = 0; seed < 60; ++seed) {                             // no gold, no eggs. And nobody here has monsters
+    World d(flat(), {brawler()}, seed, shelf());
+    d.addFighter(0, 0, Brain::Human, {-1, 0}), d.addFighter(0, 1, Brain::Bot, {.3f, 0});
+    d.market(Market::Draft), d.playTo(3), d.opening(1);
+    while (d.phase() != Phase::Shop) d.step({});
+    for (const uint8_t c : d.fighters()[0].choices) CHECK(int(c) - 1 != egg && int(c) - 1 != d.shop().find("monster_rounds"));
+  }
+}
+TEST(items, more_against_monsters) {
+  const auto hurt = [](bool with, bool beast) {
+    CharacterDef c = Bench::armed(brawler()), pet = brawler();
+    c.health = pet.health = 1000, pet.id = "beast", pet.hidden = true, pet.summon.life = 60;
+    c.abilities[Skill] = once("call", calls(EffectKind::Summon, "beast"), .5f);
+    std::vector<CharacterDef> defs{c, pet};
+    std::string err;
+    CHECK(link(defs, err));
+    World w(flat(), defs, 7, shelf());
+    w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(0, 1, Brain::Human, {.3f, 0});
+    w.market(Market::Open);
+    Input in[2];
+    in[0].aim = {.3f, 0}, in[1].aim = {.3f, 0};
+    const int item = w.shop().find("monster_rounds");
+    CHECK(w.prey(w.fighters()[0]) && w.suits(w.fighters()[0], item));
+    if (with) in[0].order = buying(item);
+    w.step(in, 2), in[0].order = 0;
+    while (w.phase() != Phase::Fighting) w.step(in, 2);
+    if (beast) { in[1].hold[Skill] = true; w.step(in, 2); in[1].hold[Skill] = false; for (int i = 0; i < 90; ++i) w.step(in, 2); }
+    in[0].hold[Attack] = true;
+    for (int i = 0; i < 300; ++i) {
+      w.step(in, 2);
+      for (const Event& e : w.events()) if (e.kind == EventKind::Hit && e.fighter == 0 && w.fighters()[size_t(e.other)].monster() == beast) return e.amount;
+    }
+    return 0.f;
+  };
+  NEAR(hurt(false, true), 10, .01); NEAR(hurt(true, true), 14.5f, .01); NEAR(hurt(true, false), 10, .01);
+  Bench b;
+  CHECK(!b.w.prey(b.at(0)) && !b.w.suits(b.at(0), b.w.shop().find("monster_rounds")));
 }
 TEST(items, twelve_rules_of_their_own) {
   { CharacterDef c = brawler(); c.health = 1000; Bench b({-3.5f, 0}, c); b.give(0, "seventh_toll"); for (int i = 1; i <= 14; ++i) { const float d = b.blow(0, Attack); NEAR(d, i % 7 ? 10 : 20, .01); } }

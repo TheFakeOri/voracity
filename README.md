@@ -285,7 +285,7 @@ In a draft nobody has gold. Before each round you get four items to choose one f
 - Once all six places are full, the new item takes the place of your weakest one. The card says which, and you may also keep what you have.
 - Against the bot you have as long as you like. Between players there are 25 seconds (37 before the first round). Whoever hasn't chosen by then gets the one that suits their fighter best.
 
-Thirty-four regular items:
+Thirty-five regular items:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
@@ -300,6 +300,7 @@ Thirty-four regular items:
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
 | II | Weapon | Drum Magazine (from Spare Pouch) | Passive | +8% attack speed, +60% max ammo. |
+| II | Weapon | Monster Rounds | Passive | +45% damage to monsters, wild ones and those that opponents call. |
 | II | Weapon | Butcher's Hone (from Whetstone) | Passive | +20% physical damage, 6% of physical damage dealt back as health. |
 | II | Weapon | Hair Trigger (from Quick Strap) | Passive, 7 s | +16% attack speed. After a dash you deal 20% more damage for 2.5 seconds. |
 | II | Weapon | Throwing Hatchet | Active, 14 s | +8% physical damage. Throw it for 18 damage. It slows by 40% for 1.5 seconds. |
@@ -324,12 +325,13 @@ Thirty-four regular items:
 | IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +50% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
 
-Sixteen items with a rule of their own, marked with a small golden claw in the shop:
+Seventeen items with a rule of their own, marked with a small golden claw in the shop:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
 | I | Weapon | Seventh Toll | Passive | Every seventh attack deals double damage. |
 | I | Body | Stubborn Root | Passive | Stand still for 0.8 seconds to take root: until you move, you take 30% less damage and heal 2 health per second. |
+| I | Abilities | Nest Egg | Active, 1 s | +0.5 health per second, -12% damage, +4% run speed. It is worth half its price and gains 5 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones. |
 | I | Abilities | Crooked Coin | Passive | An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate. |
 | II | Weapon | Winner's Ledger | Passive | +8% damage. Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines. |
 | II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
@@ -345,6 +347,13 @@ Sixteen items with a rule of their own, marked with a small golden claw in the s
 | IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +20% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. |
 | IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
 
+The Nest Egg:
+
+- It starts at half its price and gains 5 gold per second while a round is fought. In the shop, a click on it hatches it at once. In a fight its key does, but then you must not attack, use an ability, dash or be stunned for 2 seconds.
+- You get its gold, and one bonus for every 50 gold it has gained. They are random and stay for the rest of the match: health (twice as likely), physical or magical damage, attack speed, cooldowns, less damage taken of one type, max ammo (only with a weapon that needs any), and, half as likely, run speed or longer effects.
+- Each round makes the bonuses a quarter stronger, up to twice as strong before round five. The shop lists what you have hatched.
+- Then the egg is gone, and you can buy another. A draft has no gold and no eggs.
+
 Eight imbue items. Each is bound to one ability of yours, and changes only that one:
 
 | Tier | Group | Item | Cooldown | What it does |
@@ -352,7 +361,7 @@ Eight imbue items. Each is bound to one ability of yours, and changes only that 
 | I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 7. |
 | I | Abilities | Ember Seal | Imbue | The imbued ability: +30% damage. |
 | II | Abilities | Hollow Seal (from Clockwork Charm) | Imbue | The imbued ability: -40% cooldown. -8% ability cooldowns. |
-| III | Weapon | Magical Arsenal | Imbue | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
+| III | Weapon | Magical Arsenal | Imbue, 0.5 s | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
 | III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +20 health. Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds. |
 | III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +60% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
 | III | Abilities | Car Battery | Imbue | The imbued ability goes off twice, +50% cooldown, +15% magical damage. When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that. |
@@ -360,7 +369,6 @@ Eight imbue items. Each is bound to one ability of yours, and changes only that 
 
 - When you buy or draft one, you choose the ability: any but the basic attack that gains something from it. Each card shows its damage and cooldown before and after.
 - To move it to another ability later, click the item on the shelf while the shop is open.
-- Magical Arsenal adds its damage once per shot: a shotgun shares it out among its pellets.
 - Car Battery only fits abilities that do more when they are used twice, so no shields, forms or changes of weapon. The second use comes about 0.3 seconds later, from where you are by then towards where you aim.
 - The key of the ability is on the item, and the item is on the ability. The details of the ability show what it gained.
 
@@ -433,11 +441,12 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
      "stats": {"damage": {"physical": 0.15}}, "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"slow": 0.3, "slowTime": 1, "fx": "steel_nail"}}}
 
 - `group` is `weapon`, `body` or `abilities`. `from` names the cheaper item it is built from. `about` describes the power; the shop writes the lines about `stats` by itself.
-- `stats`: `health` and `regen` in points; as fractions `vigor` (more of the full health), `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner) and `mend` (healing received). Several items add up.
+- `stats`: `health` and `regen` in points; as fractions `vigor` (more of the full health), `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner), `mend` (healing received) and `monsters` (damage to every creature; only offered where there are some). Several items add up.
 - `power` is what it does now and then. `when` is `key` for an active item, or what sets a passive one off: `hit`, `weapon_hit`, `ability_hit`, `hurt`, `low` (below `share` of the health), `fatal` (a blow that would kill leaves `share` of the health), `cast`, `dash` or `start`. `cooldown` is in seconds. `effects` are done by the owner and are written like those of an ability. `strike` is one effect for whoever was hit, or who hit the owner; with a `radius` it also reaches everybody around them. `stunned` lets the key work during a stun. `bot` says when a bot presses it: `near`, `far`, `hurt` or `held`, with a `range`.
 - `lasting` at the top of the file defines new lasting effects, as in a character.
+- `boons` at the top of the file are the lasting bonuses that come out of an egg, each with its `stats` and, if you like, its `odds`.
 - `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects` and `abilities` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
-- `trick` picks one of the seventeen rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
+- `trick` picks one of the eighteen rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
 - The picture is `assets/ui/items/ID.png`. `tools/make_item_icons.py` draws it from a shape in `tools/item_shapes`; without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
 ## Change the arena

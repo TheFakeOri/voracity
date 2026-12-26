@@ -79,6 +79,8 @@ struct World::Ops {
   void twice(const Fighter&, const Effect&);        // and an ability
   void late();
   void streaks();
+  void earn(Fighter&, int gold, glm::vec2 where);   // where: what it is paid for
+  void hatch(Fighter&, int place);                  // an egg, which is gone then
   void won(int team);
   int saved(const Fighter&) const;                  // the place of an item that would keep it alive now, or -1
   void press(const Fighter&, Input&);               // the keys of a bot

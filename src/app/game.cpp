@@ -8,6 +8,7 @@
 #include "look.h"
 #include "mathx.h"
 #include "platform.h"
+#include "shop.h"
 #include "sounds.h"
 namespace vor {
 namespace {
@@ -310,7 +311,25 @@ void Game::remember() {
   shotsBefore_.clear();
   for (const Projectile& p : world_->projectiles()) shotsBefore_.push_back({p.id, p.pos});
 }
-void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); handle(e); } }
+void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); handle(e); } told(); }
+
+// What came out of an egg, all of it at once.
+void Game::told() {
+  const std::vector<Boon>& boons = world_->shop().boons;
+  std::vector<std::string> lines;
+  for (size_t b = 0; b < boons.size(); ++b) {
+    if (!hatched_[b]) continue;
+    Fighter one = world_->fighters()[size_t(me_)];
+    std::fill(std::begin(one.items), std::end(one.items), uint8_t(0)), std::fill(std::begin(one.boons), std::end(one.boons), uint16_t(0));
+    one.boons[b] = uint16_t(std::lround(float(hatched_[b]) * hatchedStrength_ * 4)), hatched_[b] = 0;
+    for (std::string& line : statLines(boonsOf(*world_, one))) lines.push_back(std::move(line));
+  }
+  for (size_t i = 0; i < lines.size(); i += 3) {               // three to a line, there is only room for a few
+    std::string text = lines[i];
+    for (size_t k = i + 1; k < std::min(lines.size(), i + 3); ++k) text += ", " + lines[k];
+    hud_.note(text, {.95f, .80f, .52f});
+  }
+}
 
 // The opponent did something else than expected, so the world is another one now. The picture glides over to it instead of jumping.
 void Game::catchUp() {
@@ -664,6 +683,13 @@ void Game::handle(const Event& e) {
       if (e.fighter == me_) hud_.note(def.ability(e.slot, e.pick).name + " goes into your deck", {.95f, .80f, .52f});
       break;
     case EventKind::ItemUsed: case EventKind::ItemSprung: itemEvent(e, shown); break;
+    case EventKind::Earned:
+      if (e.fighter == me_ && e.amount > 0) hud_.word(ground(e.pos, content_.looks[size_t(f.def)].height + 1.1f), ("+" + std::to_string(int(e.amount)) + " gold").c_str());
+      break;
+    case EventKind::Hatched:
+      if (shown) effects_.aura(e.pos, {1.f, .78f, .3f});
+      if (e.fighter == me_) ++hatched_[size_t(e.pick)], hatchedStrength_ = e.amount;
+      break;
     case EventKind::Perched: if (shown) camera_.shake(e.fighter == me_ ? .08f : 0.f); break;
     case EventKind::Expired: leave(e, int(e.amount), false); break;
     case EventKind::Summoned: {
@@ -1437,6 +1463,9 @@ void Game::carried(FrameScene& scene) const {
           scene.particles.push_back(flame);
           break;
         }
+        case Trick::Egg:
+          if (left > 0 && v.seen > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .30f, .10f}, glm::vec4(.86f, .66f, .26f, .9f * v.seen), 1 - left / d->trick.time});
+          break;
         case Trick::Thread: {
           if (left <= 0 || f.itemMate[k] <= 0) break;
           const FighterView& o = views_[size_t(f.itemMate[k] - 1)];
@@ -1707,6 +1736,8 @@ void Game::logEvent(const Event& e) const {
     case EventKind::ShopClosed: std::printf("%.2f shop closes\n", t); break;
     case EventKind::Bought: std::printf("%.2f bought %s %s for %.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
     case EventKind::Sold: std::printf("%.2f sold %s %s for %.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
+    case EventKind::Earned: std::printf("%.2f earned %s %.0f\n", t, name(e.fighter), double(e.amount)); break;
+    case EventKind::Hatched: std::printf("%.2f hatched %s boon %d x%.2f\n", t, name(e.fighter), e.pick, double(e.amount)); break;
     case EventKind::ItemUsed: std::printf("%.2f used %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
     case EventKind::ItemSprung: std::printf("%.2f went off %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
     case EventKind::Death: std::printf("%.2f death %s by %s\n", t, name(e.fighter), name(e.other)); break;

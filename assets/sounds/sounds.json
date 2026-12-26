@@ -315,6 +315,8 @@
     "item.still_hour": [{"play": "clock", "volume": 2}],
     "fire.hollow_hour_nova": [{"play": "bell_low", "volume": 2, "pitch": 1.35}],
     "hit.hollow_hour_nova": [{"play": "charge_hit", "volume": -4}],
+    "item.nest_egg": [{"play": "branches", "volume": -9, "pitch": 1.4}],
+    "hatched": [{"play": "bones", "volume": -6, "pitch": 1.5}, {"play": "relief", "at": 0.05, "volume": -4}, {"play": "clink", "at": 0.12, "pitch": 1.4}],
     "item.crooked_coin": [{"play": "clink", "pitch": 1.45}, {"play": "clink", "at": 0.1, "volume": -3, "pitch": 1.6}],
     "fire.bone_moth": [{"play": "moth_wings", "volume": -8, "pitch": 1.6}],
     "hit.bone_moth": [{"play": "hit_bullet", "volume": -6}],

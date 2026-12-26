@@ -11,6 +11,12 @@
     "duality": {"name": "Duality", "icon": "ui/items/duality.png", "stacks": 50, "time": 8, "weak": {"magical": 0.01}},
     "momentum": {"name": "Momentum", "icon": "ui/items/hair_trigger.png", "good": true, "time": 2.5, "boost": 0.2}
   },
+  // What comes out of a Nest Egg, for the rest of the match. A quarter more with every round, up to twice as much. "odds" compare them with each other.
+  "boons": [
+    {"odds": 2, "stats": {"health": 5}}, {"stats": {"damage": {"physical": 0.03}}}, {"stats": {"damage": {"magical": 0.04}}}, {"stats": {"rate": 0.03}},
+    {"stats": {"cooldown": 0.02}}, {"stats": {"resist": {"physical": 0.02}}}, {"stats": {"resist": {"magical": 0.02}}}, {"stats": {"ammo": 0.08}},
+    {"odds": 0.5, "stats": {"speed": 0.015}}, {"odds": 0.5, "stats": {"effects": 0.04, "abilities": 0.04}}
+  ],
   "items": [
     // ---- weapon
     {"id": "whetstone", "name": "Whetstone", "tier": 1, "group": "weapon", "stats": {"damage": {"physical": 0.1}}},
@@ -20,6 +26,7 @@
      "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"bleed": 2, "bleedTime": 4, "type": "physical", "fx": "bleed"}}},
 
     {"id": "drum_magazine", "name": "Drum Magazine", "tier": 2, "group": "weapon", "from": "spare_pouch", "stats": {"ammo": 0.6, "rate": 0.08}},
+    {"id": "monster_rounds", "name": "Monster Rounds", "tier": 2, "group": "weapon", "stats": {"monsters": 0.45}},
     {"id": "butchers_hone", "name": "Butcher's Hone", "tier": 2, "group": "weapon", "from": "whetstone", "stats": {"damage": {"physical": 0.2}, "leech": {"physical": 0.06}}},
     {"id": "hair_trigger", "name": "Hair Trigger", "tier": 2, "group": "weapon", "from": "quick_strap", "about": "After a dash you deal 20% more damage for 2.5 seconds.",
      "stats": {"rate": 0.16}, "power": {"when": "dash", "cooldown": 7, "effects": [{"kind": "aid", "fx": "momentum", "apply": [{"what": "momentum", "self": true}]}]}},
@@ -118,6 +125,9 @@
     {"id": "escalating_resilience", "name": "Escalating Resilience", "tier": 4, "group": "body", "from": "warded_cloak", "about": "For every 1% of your health that is missing you take 1% less magical damage, up to 99%.",
      "stats": {"vigor": 0.2}, "trick": {"kind": "scars", "most": 0.99}},
 
+    {"id": "nest_egg", "name": "Nest Egg", "tier": 1, "group": "abilities", "about": "It is worth half its price and gains 5 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones.",
+     "stats": {"damage": {"physical": -0.12, "magical": -0.12}, "speed": 0.04, "regen": 0.5},
+     "power": {"when": "key", "cooldown": 1, "bot": {"when": "held"}}, "trick": {"kind": "egg", "start": 0.5, "amount": 5, "time": 2, "most": 50}},
     {"id": "crooked_coin", "name": "Crooked Coin", "tier": 1, "group": "abilities", "about": "An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate.",
      "trick": {"kind": "coin", "amount": 0.15}},
     {"id": "moth_jar", "name": "Moth Jar", "tier": 2, "group": "abilities", "about": "Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds.",

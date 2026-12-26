@@ -486,7 +486,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     const ItemDef* d = world.item(f, i);
     if (!d) { ui.rect(b, with(kInk, .45f), 4), ui.frame(b, with(kBone, .08f), 1, 4); continue; }
     const float left = f.itemWait[i], tally = f.itemTally[i];
-    const bool cooling = left > 0 && d->trick.kind != Trick::Moths && d->trick.kind != Trick::Arsenal, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Arsenal || d->trick.kind == Trick::Thread);
+    const bool cooling = left > 0 && d->trick.kind != Trick::Moths && d->trick.kind != Trick::Arsenal, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Arsenal || d->trick.kind == Trick::Thread || d->trick.kind == Trick::Egg);
     const bool rooted = d->trick.kind == Trick::Root && tally >= d->trick.time;
     drawItem(ui, content, f.items[i] - 1, b, f.act == Act::Dead ? .3f : cooling ? .45f : 1.f, on || rooted);
     if (cooling) {
@@ -502,6 +502,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
       case Trick::Kettle: if (!cooling) count = std::to_string(int(tally)); break;
       case Trick::Moths: count = std::to_string(int(tally)); break;
       case Trick::Coat: count = tally > 0 ? "Silk" : "Lead"; break;
+      case Trick::Egg: count = on ? whole(f.itemTime[i]) + " s" : std::to_string(world.laid(f, i)); break;
       case Trick::Lantern: case Trick::Thread: case Trick::Arsenal: if (on) count = whole(f.itemTime[i]) + " s"; break;
       case Trick::Ruin: count = "+" + std::to_string(int(std::lround(100 * d->trick.stats.damage[0] * saturate(1 - share(world, f))))) + "%"; break;
       case Trick::Streak: if (tally > 0) count = "+" + std::to_string(int(std::lround(100 * d->trick.stats.damage[0] * std::min(tally, d->trick.most)))) + "%"; break;
