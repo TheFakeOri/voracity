@@ -71,6 +71,7 @@ struct Api {
   uint64_t (*ISteamMatchmaking_GetLobbyMemberByIndex)(Interface, uint64_t, int32_t);
   int32_t (*ISteamMatchmaking_GetLobbyMemberLimit)(Interface, uint64_t);
   uint64_t (*ISteamMatchmaking_GetLobbyOwner)(Interface, uint64_t);
+  bool (*ISteamMatchmaking_SetLobbyMemberLimit)(Interface, uint64_t, int32_t);
   const char* (*ISteamMatchmaking_GetLobbyData)(Interface, uint64_t, const char*);
   bool (*ISteamMatchmaking_SetLobbyData)(Interface, uint64_t, const char*, const char*);
   bool (*ISteamMatchmaking_RequestLobbyData)(Interface, uint64_t);
@@ -164,6 +165,8 @@ Lobby describe(uint64_t id) {
   if (l.host.empty()) l.host = "Player";
   l.state = data(id, "state");
   l.version = data(id, "version");
+  l.mode = data(id, "mode"), l.items = data(id, "items");
+  l.rounds = std::atoi(data(id, "rounds").c_str());
   l.members = api.ISteamMatchmaking_GetNumLobbyMembers(rooms, id);
   l.seats = api.ISteamMatchmaking_GetLobbyMemberLimit(rooms, id);
   return l;
@@ -327,7 +330,7 @@ bool start(std::string& why) {
     VOR_BIND(ISteamFriends_GetFriendCount); VOR_BIND(ISteamFriends_GetFriendByIndex); VOR_BIND(ISteamFriends_GetFriendPersonaState); VOR_BIND(ISteamFriends_GetFriendPersonaName);
     VOR_BIND(ISteamFriends_GetFriendGamePlayed); VOR_BIND(ISteamFriends_ActivateGameOverlayInviteDialog); VOR_BIND(ISteamMatchmaking_CreateLobby); VOR_BIND(ISteamMatchmaking_JoinLobby);
     VOR_BIND(ISteamMatchmaking_LeaveLobby); VOR_BIND(ISteamMatchmaking_InviteUserToLobby); VOR_BIND(ISteamMatchmaking_GetNumLobbyMembers); VOR_BIND(ISteamMatchmaking_GetLobbyMemberByIndex);
-    VOR_BIND(ISteamMatchmaking_GetLobbyMemberLimit); VOR_BIND(ISteamMatchmaking_GetLobbyOwner); VOR_BIND(ISteamMatchmaking_GetLobbyData); VOR_BIND(ISteamMatchmaking_SetLobbyData);
+    VOR_BIND(ISteamMatchmaking_GetLobbyMemberLimit); VOR_BIND(ISteamMatchmaking_GetLobbyOwner); VOR_BIND(ISteamMatchmaking_SetLobbyMemberLimit); VOR_BIND(ISteamMatchmaking_GetLobbyData); VOR_BIND(ISteamMatchmaking_SetLobbyData);
     VOR_BIND(ISteamMatchmaking_RequestLobbyData); VOR_BIND(ISteamMatchmaking_AddRequestLobbyListStringFilter); VOR_BIND(ISteamMatchmaking_AddRequestLobbyListDistanceFilter);
     VOR_BIND(ISteamMatchmaking_AddRequestLobbyListResultCountFilter); VOR_BIND(ISteamMatchmaking_RequestLobbyList); VOR_BIND(ISteamMatchmaking_GetLobbyByIndex);
     VOR_BIND(ISteamNetworkingMessages_SendMessageToUser); VOR_BIND(ISteamNetworkingMessages_ReceiveMessagesOnChannel); VOR_BIND(ISteamNetworkingMessages_AcceptSessionWithUser);
@@ -395,6 +398,7 @@ void leaveLobby() {
 uint64_t lobby() { return st.lobby; }
 uint64_t lobbyOwner() { return st.on && st.lobby ? api.ISteamMatchmaking_GetLobbyOwner(rooms, st.lobby) : 0; }
 void setLobbyData(const char* key, const std::string& value) { if (st.on && st.lobby) api.ISteamMatchmaking_SetLobbyData(rooms, st.lobby, key, value.c_str()); }
+void setSeats(int n) { if (st.on && st.lobby) api.ISteamMatchmaking_SetLobbyMemberLimit(rooms, st.lobby, n); }
 std::string lobbyData(const char* key) { return st.on && st.lobby ? data(st.lobby, key) : ""; }
 void search() {
   if (!st.on || st.listing) return;

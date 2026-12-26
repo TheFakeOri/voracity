@@ -46,9 +46,13 @@ World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0, Market mar
 }
 // Chases, strafes and uses everything, knowing nothing but the picture in front of it.
 Input wild(const World& w, int me, std::mt19937& rng) {
-  const Fighter &f = w.fighters()[size_t(me)], &o = w.fighters()[size_t(1 - me)];
+  const Fighter& f = w.fighters()[size_t(me)];
+  const Fighter* near = nullptr;
+  for (const Fighter& each : w.fighters())
+    if (each.team != f.team && each.brain != Brain::Creature && (!near || (each.act != Act::Dead) > (near->act != Act::Dead) || ((each.act != Act::Dead) == (near->act != Act::Dead) && glm::distance(each.pos, f.pos) < glm::distance(near->pos, f.pos)))) near = &each;
+  const Fighter& o = *near;
   const glm::vec2 to = o.pos - f.pos;
-  const float d = std::max(.01f, glm::length(to)), turn = float((w.fighters()[0].actTime > .5f) ^ me) * 1.2f - .6f;
+  const float d = std::max(.01f, glm::length(to)), turn = float((w.fighters()[0].actTime > .5f) ^ (me & 1)) * 1.2f - .6f;
   Input in;
   in.move = dirOf(angleOf(to) + (w.blocked(f.pos, o.pos, .5f) ? turn * 2.4f : turn));
   in.aim = o.pos;
@@ -185,7 +189,7 @@ Outcome duel(int a, int b, uint32_t seed, Net net, int length, int lateStart = 0
       if (p == 1 && t < lateStart) continue;
       for (size_t i = 0; i < mail.size();) {
         if (mail[i].to != p || mail[i].at > t) { ++i; continue; }
-        CHECK(r.receive(mail[i].first, mail[i].list));
+        CHECK(r.receive(1 - p, mail[i].first, mail[i].list));
         theyHave[p] = std::max(theyHave[p], mail[i].have);
         mail.erase(mail.begin() + std::ptrdiff_t(i));
       }
@@ -210,7 +214,7 @@ Outcome duel(int a, int b, uint32_t seed, Net net, int length, int lateStart = 0
     std::vector<Command> all;
     const int first = side[p].heard();
     for (int n = first; n < side[1 - p].sent(); ++n) all.push_back(side[1 - p].mine(n));
-    CHECK(side[p].receive(first, all));
+    CHECK(side[p].receive(1 - p, first, all));
     std::vector<Event> events;
     side[p].correct(events);
     for (const Event& e : events) if (e.kind == EventKind::Death || e.kind == EventKind::RoundWon || e.kind == EventKind::Executed) o.certain[p].insert(words(e));
@@ -267,7 +271,7 @@ void replayed(int one, int two) {
   constexpr int kLength = 4000;
   for (int s = 0; s < kLength; ++s) {
     std::vector<Event> events;
-    if (s % 5 == 0 && int(theirs.size()) - 6 > r.heard()) CHECK(r.receive(r.heard(), std::vector<Command>(theirs.begin() + r.heard(), theirs.end() - 6)));
+    if (s % 5 == 0 && int(theirs.size()) - 6 > r.heard()) CHECK(r.receive(1, r.heard(), std::vector<Command>(theirs.begin() + r.heard(), theirs.end() - 6)));
     r.correct(events);
     CHECK(r.canStep());
     theirs.push_back(pack(wild(r.world(), 1, other)));
@@ -275,7 +279,7 @@ void replayed(int one, int two) {
     r.step(played.back(), events);
     for (const Event& e : events) ++shown[int(e.kind)];
   }
-  CHECK(r.receive(r.heard(), std::vector<Command>(theirs.begin() + r.heard(), theirs.end())));
+  CHECK(r.receive(1, r.heard(), std::vector<Command>(theirs.begin() + r.heard(), theirs.end())));
   std::vector<Event> events;
   r.correct(events);
   for (const Event& e : events) ++shown[int(e.kind)];
@@ -283,7 +287,7 @@ void replayed(int one, int two) {
   // The same fight once more, with everything known from the start.
   World truth = start;
   Input still[2] = {{}, {}};
-  still[0].aim = start.fighters()[1].pos, still[1].aim = start.fighters()[0].pos;
+  for (int p : {0, 1}) still[p].aim = start.fighters()[size_t(p)].pos + dirOf(start.fighters()[size_t(p)].facing) * 3.f;
   for (int s = 0; s < kLength; ++s) {
     Input in[2] = {s ? unpack(played[size_t(s - 1)]) : unpack(pack(still[0])), s ? unpack(theirs[size_t(s)]) : unpack(pack(still[1]))};
     truth.step(in, 2);
@@ -298,6 +302,116 @@ void replayed(int one, int two) {
 }
 TEST(rollback, nothing_is_missing_or_shown_twice) { replayed(0, 2); }
 TEST(rollback, things_and_creatures_are_shown_once) { replayed(4, 6); }
+
+// Up to six in one match. The first one hosts and passes on what the others do. Now and then somebody leaves and a bot plays on.
+namespace {
+struct Crowd { int steps = 0, replays = 0, stalls = 0, deaths = 0, bots = 0; };
+Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length, bool leaving, Market market) {
+  static const ArenaDef arena = place();
+  static const std::vector<CharacterDef> defs = shipped();
+  static const ShopDef shop = goods();
+  const int all = people + bots;
+  Crowd o;
+  World start(arena, defs, seed, shop);
+  start.market(market);
+  std::vector<int> team;
+  for (int i = 0; i < all; ++i) team.push_back(teams ? i % 2 : i);
+  const std::vector<glm::vec2> at = start.places(team);
+  for (int i = 0; i < all; ++i) start.addFighter(int(seed + unsigned(i)) % kFighters, team[size_t(i)], i < people ? Brain::Human : Brain::Bot, at[size_t(i)]);
+  start.seat();
+  start.playTo(2, 40);
+  std::vector<Rollback> side;
+  std::vector<std::mt19937> minds;
+  for (int p = 0; p < people; ++p) side.emplace_back(start, p), minds.emplace_back(seed + unsigned(p));
+  std::mt19937 rng(seed);
+  struct Mail { int at, from, to; std::vector<std::pair<int, int>> have; std::vector<std::tuple<int, int, std::vector<Command>>> streams; int left = -1, step = 0; };
+  std::vector<Mail> mail;
+  std::vector<std::vector<std::vector<int>>> have(size_t(people), std::vector<std::vector<int>>(size_t(people), std::vector<int>(size_t(people), 0)));    // have[me][other][whose]
+  std::vector<bool> gone(size_t(people), false);
+  std::vector<std::multiset<std::string>> certain(static_cast<size_t>(people));
+  const auto sure = [&](int p, const std::vector<Event>& events) { for (const Event& e : events) if (e.kind == EventKind::Death || e.kind == EventKind::RoundWon) certain[size_t(p)].insert(words(e)); };
+  const auto exchange = [&](int p, int to, int t) {
+    const Rollback& r = side[size_t(p)];
+    Mail m{t, p, to, {}, {}};
+    for (int k = 0; k < people; ++k) {
+      if (k != p && (p == 0 ? k == to : true)) m.have.push_back({k, std::min(r.heard(k), r.left(k))});
+      if (p == 0 ? k == to : k != p) continue;
+      const int until = std::min(r.heard(k), r.left(k)), first = have[size_t(p)][size_t(to)][size_t(k)];
+      std::vector<Command> list;
+      for (int n = first; n < until; ++n) list.push_back(r.known(k, n));
+      m.streams.push_back({k, first, list});
+    }
+    return m;
+  };
+  const auto take = [&](const Mail& m) {
+    Rollback& r = side[size_t(m.to)];
+    if (m.left >= 0) { r.leave(m.left, m.step); return; }
+    for (const auto& [k, n] : m.have) { int& h = have[size_t(m.to)][size_t(m.from)][size_t(k)]; h = std::max(h, n); }
+    for (const auto& [k, first, list] : m.streams) if (k != m.to) CHECK(r.receive(k, first, list));
+  };
+  const auto running = [&] { for (int p = 0; p < people; ++p) if (!gone[size_t(p)] && side[size_t(p)].steps() < length) return true; return false; };
+  for (int t = 0; t < length * 4 && running(); ++t) {
+    if (leaving && t == length / 3 && people > 2) {
+      const int who = 1 + int(rng() % unsigned(people - 1));
+      gone[size_t(who)] = true;
+      std::erase_if(mail, [&](const Mail& m) { return m.to == who || m.from == who; });
+      const int step = side[0].heard(who);
+      side[0].leave(who, step);
+      for (int p = 1; p < people; ++p) if (!gone[size_t(p)]) { Mail m{t + net.delay + net.jitter, 0, p, {}, {}}; m.left = who, m.step = step; mail.push_back(m); }
+    }
+    for (int p = 0; p < people; ++p) {
+      if (gone[size_t(p)]) continue;
+      Rollback& r = side[size_t(p)];
+      for (size_t i = 0; i < mail.size();) {
+        if (mail[i].to != p || mail[i].at > t) { ++i; continue; }
+        take(mail[i]);
+        mail.erase(mail.begin() + std::ptrdiff_t(i));
+      }
+      std::vector<Event> events;
+      if (r.correct(events)) ++o.replays;
+      if (r.steps() < length) {
+        if (r.canStep()) r.step(pack(wild(r.world(), p, minds[size_t(p)])), events), ++o.steps;
+        else ++o.stalls;
+      }
+      sure(p, events);
+      for (int to = p ? 0 : 1; to < (p ? 1 : people); ++to) {
+        if (gone[size_t(to)] || int(rng() % 100) < net.loss) continue;
+        Mail m = exchange(p, to, t + net.delay + (net.jitter ? int(rng() % unsigned(net.jitter + 1)) : 0));
+        mail.push_back(std::move(m));
+      }
+    }
+  }
+  for (Mail& m : mail) if (m.left >= 0 && !gone[size_t(m.to)]) take(m);
+  for (int again = 0; again < 3; ++again)          // so that everybody knows everything, through the host
+    for (int p = 0; p < people; ++p) for (int to = p ? 0 : 1; to < (p ? 1 : people); ++to) if (!gone[size_t(p)] && !gone[size_t(to)]) take(exchange(p, to, 0));
+  for (int p = 0; p < people; ++p) {
+    if (gone[size_t(p)]) continue;
+    std::vector<Event> events;
+    side[size_t(p)].correct(events);
+    sure(p, events);
+    CHECK(side[size_t(p)].steps() == length && side[size_t(p)].final() == length);
+    CHECK(side[size_t(p)].world().checksum() == side[0].world().checksum());
+    CHECK(certain[size_t(p)] == certain[0]);
+  }
+  o.deaths = int(certain[0].size());
+  for (const Fighter& f : side[0].world().fighters()) o.bots += f.brain == Brain::Bot;
+  return o;
+}
+}
+TEST(rollback, up_to_six_see_the_same_fight) {
+  const Net nets[] = {{1, 0, 0}, {4, 3, 5}, {9, 3, 10}};
+  int deaths = 0;
+  for (int people = 2; people <= 6; ++people) {
+    const Net n = nets[people % 3];
+    const bool leaving = people > 2, teams = people % 2 == 0;
+    const Crowd o = crowd(people, 6 - people > 1 ? 1 : 0, teams, uint32_t(people * 5), n, 1500, leaving, people % 2 ? Market::Closed : Market::Draft);
+    std::printf("  %d players%s, delay %d-%d steps, %d%% lost: %.0f%% of steps corrected, %.2f%% waited, %d deaths and wins, %d bots at the end\n", people, teams ? " in teams" : "", n.delay, n.delay + n.jitter, n.loss,
+                100. * o.replays / o.steps, 100. * o.stalls / o.steps, o.deaths, o.bots);
+    CHECK(o.bots == (6 - people > 1 ? 1 : 0) + leaving);
+    deaths += o.deaths;
+  }
+  CHECK(deaths > 4);
+}
 
 namespace {
 struct Pair {
@@ -322,52 +436,160 @@ struct Pair {
   }
 };
 }
+// The seat across from somebody, in a lobby for two.
+Session::Seat other(const Session& s) { for (const Session::Seat& each : s.seats()) if (each.id != s.me().id) return each; return {}; }
+void rounds(Session& s, int n) { Session::Rules r = s.rules(); r.rounds = n; s.setRules(r); }
 TEST(session, lobby_match_and_back) {
   using Stage = Session::Stage;
   Pair p;
   p.host.hostLocal(28111);
-  CHECK(p.host.stage() == Stage::Lobby && p.host.status().empty());
+  CHECK(p.host.stage() == Stage::Lobby && p.host.status().empty() && p.host.seats().size() == 1 && !p.host.obstacle().empty());
   p.guest.choose(2);
   p.guest.joinLocal("127.0.0.1:28111");
   p.run(.5);
-  CHECK(p.guest.stage() == Stage::Lobby && p.host.them().here && p.guest.them().here && p.host.them().character == 2);
+  CHECK(p.guest.stage() == Stage::Lobby && p.host.company() && p.guest.company() && other(p.host).character == 2 && p.host.obstacle().empty());
   p.host.choose(3);
-  p.host.setRounds(5);
+  rounds(p.host, 5);
   p.run(.3);
-  CHECK(p.guest.them().character == 3 && p.guest.rounds() == 5);
+  CHECK(other(p.guest).character == 3 && p.guest.rules().rounds == 5);
   p.host.ready(true);
   p.run(.3);
-  CHECK(p.guest.them().ready && p.host.stage() == Stage::Lobby);
+  CHECK(other(p.guest).ready && p.host.stage() == Stage::Lobby && p.host.startsIn() < 0);
+  rounds(p.host, 3);                                // so what they agreed to counts no more
   p.guest.ready(true);
   p.run(.3);
+  CHECK(!p.host.me().ready && !other(p.host).ready && !p.guest.me().ready && p.host.startsIn() < 0);
+  p.host.ready(true), p.guest.ready(true);
+  p.run(.3);
+  CHECK(p.host.stage() == Stage::Lobby && p.host.startsIn() > 2 && p.guest.startsIn() > 2);
+  p.guest.ready(false);                             // changed their mind
+  p.run(.3);
+  CHECK(p.host.startsIn() < 0 && p.guest.startsIn() < 0);
+  p.guest.ready(true);
+  p.run(3.5);
   CHECK(p.host.stage() == Stage::Match && p.guest.stage() == Stage::Match);
   if (!p.host.match() || !p.guest.match()) return;
-  CHECK(p.host.match()->world().fighters()[0].def == 3 && p.guest.match()->world().fighters()[1].def == 2);
+  CHECK(p.host.match()->world().fighters()[0].def == 3 && p.guest.match()->world().fighters()[1].def == 2 && p.host.match()->world().fighters()[0].pos.x < -10);
+  CHECK(p.host.names() == p.guest.names() && p.host.names().size() == 2 && p.guest.names()[1] == "Guest");
   p.run(5, true);
   CHECK(p.host.match() && p.host.match()->steps() > 250 && p.host.match()->lastCheck().step > 200);
   CHECK(p.guest.match() && p.guest.match()->agrees(p.host.match()->lastCheck()));
   for (int i = 0; i < 60 && p.host.stage() == Stage::Match; ++i) p.run(10, true);
-  CHECK(p.host.stage() == Stage::Lobby && !p.host.me().ready && p.host.them().here);
+  CHECK(p.host.stage() == Stage::Lobby && !p.host.me().ready && p.host.company());
   p.run(1, true);
-  CHECK(p.guest.stage() == Stage::Lobby && !p.guest.me().ready);
+  CHECK(p.guest.stage() == Stage::Lobby && !p.guest.me().ready && p.guest.result().there && p.host.result().there && p.guest.result().won != p.host.result().won);
+  CHECK(p.guest.me().wins + other(p.guest).wins == 1 && p.guest.me().wins == (p.guest.result().won ? 1 : 0));
   p.host.ready(true), p.guest.ready(true);          // and again
-  p.run(1, true);
+  p.run(4, true);
   CHECK(p.host.stage() == Stage::Match && p.guest.stage() == Stage::Match);
   p.guest.leave();
   p.run(.5);
-  CHECK(p.host.stage() == Stage::Lobby && !p.host.them().here && p.host.status() == "Guest left.");
+  CHECK(p.host.stage() == Stage::Lobby && !p.host.company() && p.host.status() == "Guest left.");
   p.guest.joinLocal("127.0.0.1:28111");
   p.run(.5);
-  CHECK(p.guest.stage() == Stage::Lobby && p.host.them().here);
-  Session third(place(), shipped(), "same", goods());
-  third.update(p.now);
-  third.joinLocal("127.0.0.1:28111");
-  for (int i = 0; i < 30; ++i) third.update(p.now), p.run(.02);
-  CHECK(third.stage() == Stage::Off && third.status() == "That lobby is full.");
+  CHECK(p.guest.stage() == Stage::Lobby && p.host.company());
   p.host.leave();
   p.run(.5);
   CHECK(p.guest.stage() == Stage::Off && p.guest.status() == "Host left.");
   CHECK(p.host.stage() == Stage::Off);
+}
+struct Party {
+  std::vector<std::unique_ptr<Session>> all;        // the first one hosts
+  std::vector<std::mt19937> minds;
+  std::vector<bool> mute;
+  double now = 0;
+  Party(int n, uint16_t port) {
+    for (int i = 0; i < n; ++i) all.push_back(std::make_unique<Session>(place(), shipped(), "same", goods())), minds.emplace_back(unsigned(i) + 9), mute.push_back(false);
+    all[0]->hostLocal(port);
+    for (int i = 1; i < n; ++i) all[size_t(i)]->choose(i), all[size_t(i)]->joinLocal("127.0.0.1:" + std::to_string(port)), run(.1);
+  }
+  Session& operator[](int i) { return *all[size_t(i)]; }
+  void ready() { for (auto& s : all) s->ready(true); }
+  void run(double seconds) {
+    for (const double end = now + seconds; now < end;) {
+      now += 1 / 60.;
+      for (size_t i = 0; i < all.size(); ++i) {
+        Session& s = *all[i];
+        if (mute[i]) continue;
+        s.update(now);
+        if (!s.match()) continue;
+        Rollback& r = *s.match();
+        std::vector<Event> events;
+        r.correct(events);
+        if (r.canStep()) r.step(pack(wild(r.world(), r.me(), minds[i])), events);
+        s.send();
+      }
+      std::this_thread::sleep_for(std::chrono::microseconds(80));
+    }
+  }
+};
+TEST(session, many_with_bots_and_teams) {
+  using Stage = Session::Stage;
+  Party p(4, 28115);
+  Session& host = p[0];
+  p.run(.3);
+  for (int i = 0; i < 4; ++i) CHECK(p[i].seats().size() == 4 && p[i].me().character == i && p[i].stage() == Stage::Lobby);
+  CHECK(p[3].me().name == "Guest 3" && host.seats()[1].name == "Guest");
+  host.addBot(), host.addBot(), host.addBot();
+  p.run(.2);
+  CHECK(p[2].seats().size() == 6 && p[2].seats()[5].bot && p[2].seats()[5].ready);
+  // One more comes later and takes the place of a bot.
+  Session fifth(place(), shipped(), "same", goods()), sixth(place(), shipped(), "same", goods()), seventh(place(), shipped(), "same", goods());
+  const auto with = [&](Session& s, double seconds) { for (int i = 0; i < int(seconds * 50); ++i) s.update(p.now), p.run(.02); };
+  fifth.update(p.now), fifth.joinLocal("127.0.0.1:28115");
+  with(fifth, .4);
+  CHECK(fifth.stage() == Stage::Lobby && host.seats().size() == 6 && host.people() == 5 && fifth.seats()[4].id == fifth.me().id && fifth.seats()[5].bot);
+  sixth.update(p.now), sixth.joinLocal("127.0.0.1:28115");
+  for (int i = 0; i < 20; ++i) fifth.update(p.now), sixth.update(p.now), p.run(.02);
+  CHECK(sixth.stage() == Stage::Lobby && host.people() == 6 && host.seats().size() == 6);
+  seventh.update(p.now), seventh.joinLocal("127.0.0.1:28115");
+  for (int i = 0; i < 20; ++i) fifth.update(p.now), sixth.update(p.now), seventh.update(p.now), p.run(.02);
+  CHECK(seventh.stage() == Stage::Off && seventh.status() == "That lobby is full.");
+  sixth.leave();
+  host.remove(fifth.me().id);
+  for (int i = 0; i < 20; ++i) fifth.update(p.now), p.run(.02);
+  CHECK(fifth.stage() == Stage::Off && fifth.status().find("took you out") != std::string::npos && host.people() == 4);
+  host.addBot(), host.addBot();
+  Session::Rules r = host.rules();
+  r.teams = true, r.rounds = 1, r.places = 5, r.market = Market::Draft;
+  host.setRules(r);
+  p.run(.3);
+  CHECK(p[1].rules() == r && p[1].seats().size() == 5);
+  p[1].side(0);
+  host.setSide(p[2].me().id, 1), host.setBot(host.seats()[4].id, 5, 3);
+  p.run(.3);
+  CHECK(host.seats()[1].side == 0 && p[2].me().side == 1 && p[3].seats()[4].level == 3 && p[3].seats()[4].character == 5 && p[3].seats()[4].name == "Brutal bot");
+  p.ready();
+  p.run(3.6);
+  for (int i = 0; i < 4; ++i) CHECK(p[i].stage() == Stage::Match);
+  if (!host.match()) return;
+  const World& w = host.match()->world();
+  CHECK(w.market() == Market::Draft && w.sides() == 2 && w.fighters()[1].team == 0 && w.fighters()[2].team == 1 && w.fighters()[4].brain == Brain::Bot && p[3].names()[4] == "Brutal bot");
+  p.run(12);
+  CHECK(host.match()->steps() > 600);
+  p[2].leave();                                     // a bot plays on
+  p.run(2);
+  CHECK(host.stage() == Stage::Match && p[1].stage() == Stage::Match && host.match()->world().fighters()[2].brain == Brain::Bot && p[3].match()->world().fighters()[2].brain == Brain::Bot);
+  CHECK(!p[1].told().empty() && p[1].seats().size() == 4);
+  for (int i : {1, 3}) CHECK(p[i].match()->lastCheck().step > 700 && p[i].match()->agrees(host.match()->lastCheck()));
+  p[2].joinLocal("127.0.0.1:28115");                // back, and waits in the lobby
+  p.run(.5);
+  CHECK(p[2].stage() == Stage::Lobby && p[2].matchIsOn() && p[2].seats().size() == 5 && !p[2].me().playing && p[2].seats()[0].playing);
+  p.mute[3] = true;                                 // the line is cut
+  p.run(7);
+  CHECK(host.stage() == Stage::Match && host.match()->canStep() && host.match()->world().fighters()[3].brain == Brain::Bot && p[1].match()->world().fighters()[3].brain == Brain::Bot);
+  for (int i = 0; i < 30 && host.stage() == Stage::Match; ++i) p.run(10);
+  p.run(1);
+  CHECK(host.stage() == Stage::Lobby && p[1].stage() == Stage::Lobby && host.result().there && !p[2].matchIsOn() && host.result().won == p[1].result().won);
+}
+TEST(session, alone_with_bots) {
+  Party p(1, 28117);
+  p[0].addBot(), p[0].addBot();
+  p[0].ready(true);
+  p.run(20);
+  CHECK(p[0].match() && p[0].match()->steps() > 1100 && p[0].match()->world().sides() == 3 && p[0].match()->final() == p[0].match()->steps());
+  p[0].endMatch();
+  CHECK(p[0].stage() == Session::Stage::Lobby && p[0].seats().size() == 3 && !p[0].result().there);
 }
 TEST(session, other_version_and_nobody_there) {
   Pair p;
@@ -376,7 +598,7 @@ TEST(session, other_version_and_nobody_there) {
   old.joinLocal("127.0.0.1:28112");
   for (int i = 0; i < 30; ++i) old.update(i / 60.), p.run(.02);
   CHECK(old.stage() == Session::Stage::Off && old.status().find("another version") != std::string::npos);
-  CHECK(p.host.status().find("another version") != std::string::npos && !p.host.them().here);
+  CHECK(p.host.status().find("another version") != std::string::npos && !p.host.company());
   p.host.leave();
   p.guest.joinLocal("127.0.0.1:28113");
   p.run(16);
@@ -389,7 +611,7 @@ TEST(session, brought_back_together) {
   p.guest.joinLocal("127.0.0.1:28114");
   p.run(.3);
   p.host.ready(true), p.guest.ready(true);
-  p.run(3, true);
+  p.run(6, true);
   CHECK(p.guest.match() && p.host.match());
   if (!p.guest.match() || !p.host.match()) return;
   int step = 0;

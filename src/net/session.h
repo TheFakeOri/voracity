@@ -2,21 +2,37 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include "channel.h"
 #include "rollback.h"
 #include "steam.h"
 #include "transport.h"
-// Playing with somebody else: a lobby for two, then matches between them. One hosts: the host sets the rules, starts the matches,
-// and the host's world counts should the two ever differ. The other joins through Steam or, on the local network, by address.
+// Playing with others: a lobby for up to six, then matches between them. One hosts: the host sets the rules, starts the matches, and the
+// host's world counts should two ever differ. The others join through Steam or, on the local network, by address. Everybody talks to the
+// host only, who passes on what the others have to know.
 namespace vor::net {
 // Equal for two games whose fights run the same: same files, same rules, same arithmetic.
 std::string versionOf(const std::string& files, const ArenaDef&, const std::vector<CharacterDef>&, const ShopDef& = {});
 
 class Session {
 public:
-  static constexpr int kRoundChoices[] = {2, 3, 5, 7, 10};
+  static constexpr int kPlaces = 6;                 // in a lobby, and in a match
+  static constexpr int kRoundChoices[] = {1, 2, 3, 5, 7, 10};
   enum class Stage { Off, Opening, Joining, Lobby, Match };
-  struct Seat { std::string name; int character = 0; bool here = false, ready = false; };
+  struct Seat {
+    int id = 0;                                     // stays the same for as long as it is taken
+    bool bot = false;
+    std::string name;
+    int character = 0, side = 0, level = 1;         // side: 0 or 1, when there are teams. level: of a bot, see BotLevel
+    bool ready = false, playing = false;            // playing: in the match that is on
+    int ping = 0, wins = 0;                         // milliseconds to the host; matches won in this lobby
+  };
+  struct Rules {
+    bool teams = false;                             // two sides, or everybody alone
+    int rounds = 3, places = kPlaces;
+    Market market = Market::Rounds;
+    bool operator==(const Rules&) const = default;
+  };
   struct Invitation { uint64_t lobby = 0; std::string from; double until = 0; };
 
   Session(ArenaDef, std::vector<CharacterDef>, std::string version, ShopDef = {});
@@ -26,7 +42,7 @@ public:
   void joinSteam(uint64_t lobby);
   void hostLocal(uint16_t port = kPort);
   void joinLocal(const std::string& address);
-  void leave(const std::string& why = "");          // tells the other one
+  void leave(const std::string& why = "");          // tells the others
 
   void update(double now);                          // once per frame, whatever the stage
   Stage stage() const { return stage_; }
@@ -36,65 +52,108 @@ public:
   const std::string& status() const { return status_; }     // the last thing worth telling, "" = nothing
   const std::string& version() const { return version_; }
 
-  const Seat& me() const { return me_; }
-  const Seat& them() const { return them_; }
-  int rounds() const { return rounds_; }
+  // The lobby. The first seat is the host's.
+  const std::vector<Seat>& seats() const { return seats_; }
+  const Seat& me() const { const Seat* s = seat(myId_); return s ? *s : self_; }
+  const Seat* seat(int id) const { for (const Seat& s : seats_) if (s.id == id) return &s; return nullptr; }
+  int people() const { int n = 0; for (const Seat& s : seats_) n += !s.bot; return n; }
+  bool company() const { return people() > 1; }
+  const Rules& rules() const { return rules_; }
+  std::string obstacle() const;                     // why no match can start with these seats, "" if one can
+  float startsIn() const { return startsAt_ < 0 ? -1.f : std::max(0.f, float(startsAt_ - now_)); }     // seconds until the match, -1 = not everybody is ready
+  bool matchIsOn() const { return running_; }       // in this lobby, with us or without us
   void choose(int character);
+  void side(int);
   void ready(bool);
-  void setRounds(int);                              // host only
+  // For the host only
+  void setRules(Rules);
+  void addBot();
+  void setBot(int id, int character, int level);
+  void setSide(int id, int side);
+  void remove(int id);
+  void endMatch();                                  // for everybody, back to the lobby
+
   const std::optional<Invitation>& invitation() const { return invitation_; }
   void dismiss() { invitation_.reset(); }
   bool calledAway() { const bool c = called_; called_ = false; return c; }   // joined because of something the player did in Steam
+  std::vector<std::string> told() { return std::exchange(told_, {}); }       // what has just happened to others, for a line on the screen
 
-  struct Result { bool there = false; int mine = 0, theirs = 0; };
+  struct Result { bool there = false, won = false; std::string winner; };    // winner: a name, "Your team" or "The other team"
   const Result& result() const { return result_; }  // of the last match in this lobby, if it was played to its end
 
   // While Stage::Match
   Rollback* match() { return match_.get(); }
+  const std::vector<std::string>& names() const { return names_; }           // of the fighters
   void send();                                      // after the steps of a frame
-  float pace() const;                               // how fast to run: the one who is ahead slows down a little
+  float pace() const;                               // how fast to run: whoever is ahead slows down a little
   int number() const { return number_; }            // of the matches so far, to notice a new one
-  bool waiting() const { return match_ && !match_->canStep(); }
-  int ping() const;                                 // milliseconds
+  std::string waitingFor() const;                   // whose commands are missing
+  int ping() const;                                 // milliseconds, of the slowest line
 private:
+  struct Link {                                     // the host has one to each guest, a guest one to the host
+    Address peer;
+    Channel channel;
+    double metAt = 0;
+    int id = 0;                                     // of the seat
+    int echo = 0;                                   // the last wish that was granted
+    int fighter = -1;                               // in the match, -1 = not in it
+    std::vector<int> have;                          // commands of each fighter they confirmed
+    int theirLead = 0;
+    float lead = 0;                                 // steps we are ahead of them, smoothed
+  };
+  struct Entry { int seat = 0; bool bot = false; int character = 0, team = 0, level = 1; std::string name; };
   void reset(Stage, bool hosting, bool local);
   void events();                                    // of Steam
   void pump();
-  void read(const Bytes&);
+  void read(Link&, const Bytes&);                   // the link may be gone afterwards
+  void readLobby(Reader&);
   void stranger(const Address&, const Bytes&);
-  void readCommands(Reader&);
-  void tellSeat();
-  void tellLobby();
-  void start(uint32_t seed, int hostCharacter, int guestCharacter);
+  void readCommands(Link&, Reader&);
+  void greet(const Address& host);
+  void drop(const Address&, const std::string& why);           // a guest is gone, or for a guest the host
+  void refuse(Channel&, const Address&, const std::string& why);
+  void wish();                                      // a guest tells the host what it wants for its seat
+  void tellAll();
+  void tellSteam();
+  void changed(bool agreeAgain);                    // the host did something to the lobby
+  void begin();
+  void start(uint32_t seed, const std::vector<Entry>&);
   void finish();
-  void emptySeat(const std::string& why);
-  void flush();
+  void flush(Link&);
+  Link* find(const Address&);
+  Link* linkOf(int seat);
+  Seat* seatOf(int id) { return const_cast<Seat*>(std::as_const(*this).seat(id)); }
+  int smallerSide() const;
+  bool everybodyReady() const;
 
   ArenaDef arena_;
   std::vector<CharacterDef> defs_;
   ShopDef shop_;
   bool playable(int c) const { return c >= 0 && size_t(c) < defs_.size() && !defs_[size_t(c)].hidden; }
   std::string version_, status_;
+  std::vector<std::string> told_;
   Stage stage_ = Stage::Off;
-  bool hosting_ = false, local_ = false, called_ = false;
+  bool hosting_ = false, local_ = false, called_ = false, running_ = false;
   steam::Reach reach_ = steam::Reach::Everyone;
-  Seat me_, them_;
-  int rounds_ = 3;
-  double now_ = 0, since_ = 0;                      // since_: when the stage began
+  Seat self_;                                       // the player while in no lobby
+  std::vector<Seat> seats_;
+  int myId_ = 0, nextId_ = 1;
+  Rules rules_;
+  uint8_t edition_ = 0;                             // of the rules: being ready counts for one edition only
+  uint8_t wish_ = 0;                                // counts what a guest asked for, so that older news don't undo it
+  double now_ = 0, since_ = 0, toldAt_ = 0, startsAt_ = -1;    // since_: when the stage began
   std::optional<Invitation> invitation_;
 
   std::unique_ptr<Transport> wire_;
-  std::unique_ptr<Channel> channel_;                // to the other one, or to whoever may become it
-  Address peer_;
-  double metAt_ = 0;
+  std::vector<std::unique_ptr<Link>> links_;
 
   std::unique_ptr<Rollback> match_;
+  std::vector<Entry> entries_;
+  std::vector<std::string> names_;
+  bool company_ = false;                            // the match began with somebody else
   uint8_t matchId_ = 0;
-  int number_ = 0;
+  int number_ = 0, sentSteps_ = -1;
   Result result_;
-  int theyHave_ = 0;                                // our commands they confirmed
-  int theirLead_ = 0;
-  float lead_ = 0;                                  // steps we are ahead of them, smoothed
   double sentAt_ = 0, askedAt_ = -10;
   int asked_ = 0;
 };
