@@ -1098,16 +1098,16 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
 }
 
 void drawSoundOff(FrameScene& s, glm::vec2 screen) { Ui ui(s, screen, uiScale(screen)); ui.text({ui.room.x - 14, 38}, controllerPrompts() ? "Sound off" : "Sound off (M)", {15, kDim, kNarrow, .03f, 2}); }
-void drawStats(FrameScene& s, glm::vec2 screen, float ms, const std::string& device) {
+void drawStats(FrameScene& s, glm::vec2 screen, const std::string& words, bool copied) {
   Ui ui(s, screen, uiScale(screen));
-  char line[64];
-  std::snprintf(line, sizeof line, "%.1f ms   %.0f fps", double(ms), ms > 0 ? 1000.0 / double(ms) : 0.0);
-  ui.text({14, 18}, line, {18, kBone, kNarrow, .02f});
-  float y = 38;
-  for (size_t from = 0; from < device.size(); y += 19) {
-    const size_t to = std::min(device.find('\n', from), device.size());
-    y += ui.paragraph({14, y}, 240, device.substr(from, to - from), {14, kBone, kNarrow, .02f, 0, .9f}, 1.3f) - 18;
-    from = to + 1;
-  }
+  const std::string all = words + (copied ? "\nCopied. Paste it wherever you like" : "\nF4 copies this text");
+  std::vector<std::string> lines;
+  for (size_t from = 0; from < all.size();) { const size_t to = std::min(all.find('\n', from), all.size()); lines.push_back(all.substr(from, to - from)); from = to + 1; }
+  const auto style = [&](size_t i) { return i == 0 ? Letters{21, kBone, kNarrow, .02f} : Letters{14, i + 1 == lines.size() ? kGlow : kBone, kNarrow, .02f, 0, .9f}; };
+  float wide = 0;
+  for (size_t i = 0; i < lines.size(); ++i) wide = std::max(wide, Ui::width(lines[i], style(i)));
+  constexpr float kTop = 78;                 // below the health bars
+  ui.rect({{8, kTop + 6}, {wide + 22, 20 + 19 * float(lines.size())}}, with(kInk, .72f), 3);
+  for (size_t i = 0; i < lines.size(); ++i) ui.text({18, kTop + (i ? 25 + 19 * float(i) : 22)}, lines[i], style(i));
 }
 }

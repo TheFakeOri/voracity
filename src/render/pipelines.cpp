@@ -20,6 +20,7 @@
 #include "spv/particle_frag.h"
 #include "spv/particle_vert.h"
 #include "spv/present_frag.h"
+#include "spv/probe_frag.h"
 #include "spv/resolve_frag.h"
 #include "spv/sky_frag.h"
 #include "spv/trail_frag.h"
@@ -125,7 +126,7 @@ bool Renderer::Impl::createPipelines() {
     make(pipes.depth[s], d);
     d.fs = code(spv_depth_frag);
     make(pipes.depthMasked[s], d);
-    d.fs = code(spv_forward_frag); d.color = kHdr; d.depthWrite = false;
+    d.fs = code(spv_forward_frag); d.color = sceneFormat(); d.depthWrite = false;
     make(pipes.solid[s], d);
     d.compare = VK_COMPARE_OP_EQUAL;
     make(pipes.equal[s], d);
@@ -138,17 +139,18 @@ bool Renderer::Impl::createPipelines() {
   post(pipes.ao, code(spv_ao_frag), kAo);
   post(pipes.aoBlur, code(spv_ao_blur_frag), kAo);
   post(pipes.air, code(spv_air_frag), kHdr);
-  post(pipes.airBlend, code(spv_air_blend_frag), kHdr, Blend::Premultiplied);
-  post(pipes.bloomDown, code(spv_bloom_down_frag), kHdr);
-  post(pipes.bloomUp, code(spv_bloom_up_frag), kHdr, Blend::Add);
+  post(pipes.airBlend, code(spv_air_blend_frag), sceneFormat(), Blend::Premultiplied);
+  post(pipes.bloomDown, code(spv_bloom_down_frag), sceneFormat());
+  post(pipes.bloomUp, code(spv_bloom_up_frag), sceneFormat(), Blend::Add);
   post(pipes.composite, code(spv_composite_frag), kLdr);
+  post(pipes.probe, code(spv_probe_frag), kLdr);
   post(pipes.prefilter, code(spv_ibl_prefilter_frag), kHdr);
   post(pipes.brdf, code(spv_ibl_brdf_frag), VK_FORMAT_R16G16_SFLOAT);
-  if (samples != VK_SAMPLE_COUNT_1_BIT) { Desc d = full; d.fs = code(spv_resolve_frag); d.color = kHdr; d.specSamples = int32_t(samples); make(pipes.resolve, d);
+  if (samples != VK_SAMPLE_COUNT_1_BIT) { Desc d = full; d.fs = code(spv_resolve_frag); d.color = sceneFormat(); d.specSamples = int32_t(samples); make(pipes.resolve, d);
     d = full; d.fs = code(spv_depth_resolve_frag); d.depth = d.depthWrite = true; d.compare = VK_COMPARE_OP_ALWAYS; make(pipes.depthResolve, d); }
-  { Desc d = full; d.fs = code(spv_sky_frag); d.color = kHdr; d.level = uint32_t(quality); d.samples = samples; d.depth = true; make(pipes.sky, d); }
+  { Desc d = full; d.fs = code(spv_sky_frag); d.color = sceneFormat(); d.level = uint32_t(quality); d.samples = samples; d.depth = true; make(pipes.sky, d); }
   Desc fx;
-  fx.layout = postLayout; fx.strip = true; fx.color = kHdr;
+  fx.layout = postLayout; fx.strip = true; fx.color = sceneFormat();
   { Desc d = fx; d.vs = code(spv_decal_vert); d.fs = code(spv_decal_frag); d.samples = samples; d.blend = Blend::Premultiplied; d.depth = true; d.compare = VK_COMPARE_OP_ALWAYS; make(pipes.decal, d); }
   { Desc d = fx; d.vs = code(spv_particle_vert); d.fs = code(spv_particle_frag); d.blend = Blend::Premultiplied; make(pipes.particle, d); }
   { Desc d = fx; d.vs = code(spv_trail_vert); d.fs = code(spv_trail_frag); d.blend = Blend::Add; d.strip = false; make(pipes.trail, d); }
@@ -166,7 +168,7 @@ bool Renderer::Impl::createPresentPipeline() {  // depends on the window's forma
 
 void Renderer::Impl::destroyPipelinesOnly() {
   for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.blend, pipes.glass}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
-  for (VkPipeline p : {pipes.sky, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.ui, pipes.prefilter, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
+  for (VkPipeline p : {pipes.sky, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.ui, pipes.prefilter, pipes.probe, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
   pipes = {};
 }
 void Renderer::Impl::destroyPipelines() {

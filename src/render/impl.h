@@ -73,7 +73,8 @@ struct Renderer::Impl {
   Quality quality = Quality::High; const Level& level() const; void setQuality(Quality); bool createShadowMaps(); void applyLevel();
   // Lowers the resolution of the scene when the graphics card needs too long for a frame.
   static constexpr float kShares[] = {1.f, .85f, .72f, .6f, .5f};
-  int share = 0, slow = 0, quick = 0, patience = 240; float marks[MCount]{}, gpuMs = 0, buildMs = 0; void readClock(Frame&); void adapt(float ms);
+  VkFormat sceneFormat() const; float probe(); float strength = -1, waited = 0;      // strength: see probe, -1 = not measured yet; waited: see Renderer::waited
+  int share = 0, slow = 0, quick = 0, late = 0, patience = 240; float marks[MCount]{}, gpuMs = 0, buildMs = 0; void readClock(Frame&); void adapt(float ms);
   uint32_t drawn_ = 0, triangles = 0;                                       // of the last frame
   // The shadows of what never moves are kept, and only redrawn when the light's view moves on.
   Image stillShadow; glm::mat4 stillView{0}; uint64_t stillKey = 0; bool stillFresh = false, glassMoves = false; std::vector<VkRect2D> touched, moving;
@@ -82,7 +83,7 @@ struct Renderer::Impl {
   struct Pipes {
     // [skinned]
     VkPipeline shadow[2]{}, shadowMasked[2]{}, depth[2]{}, depthMasked[2]{}, solid[2]{}, equal[2]{}, blend[2]{}, glass[2]{};
-    VkPipeline sky{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, ui{}, prefilter{}, brdf{};
+    VkPipeline sky{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, ui{}, prefilter{}, probe{}, brdf{};
   } pipes;
   VkFormat presentFormat = VK_FORMAT_UNDEFINED;
   VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};

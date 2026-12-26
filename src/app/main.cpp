@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <thread>
 #include <GLFW/glfw3.h>
 #include "audio/audio.h"
@@ -21,6 +22,7 @@
 #include "settings.h"
 #include "sound_file.h"
 #include "sounds.h"
+#include "speed.h"
 #include "stage.h"
 namespace vor {
 namespace {
@@ -129,18 +131,23 @@ int run(const Options& options) {
   if (!window.create(options, error)) { showError(error); return 1; }
   Renderer renderer;
   Settings settings;
-  if (!scripted) settings.load();         // a script always runs the same, whatever this user has chosen
+  const bool measured = !options.speedTest.empty();
+  if (!scripted && !measured) settings.load();         // a script always runs the same, whatever this user has chosen
   RendererConfig config;
   config.window = window.handle;
   glfwGetFramebufferSize(window.handle, &config.width, &config.height);
   config.shadowSize = 4096;
-  config.vsync = config.adaptive = !scripted;
+  config.vsync = config.adaptive = !scripted && !measured;
   config.validation = options.validation;
   config.assetDir = assets;
   if (!renderer.init(config, error)) { showError(error); return 1; }
   logLine("drawing with " + renderer.deviceName());
   int quality = settings.quality;
-  const auto setQuality = [&] { if (!scripted) renderer.setQuality((quality = settings.quality) < 0 ? renderer.suggested() : Quality(quality)); };
+  const auto setQuality = [&] {
+    if (scripted) return;
+    if ((quality = settings.quality) < 0 && (settings.suits < 0 || settings.card != renderer.deviceName())) settings.suits = int(renderer.suggested()), settings.card = renderer.deviceName(), settings.changed = true;
+    renderer.setQuality(Quality(quality < 0 ? settings.suits : quality));
+  };
   setQuality();                           // before the textures, which follow it
   Content content;
   if (!loadContent(renderer, assets, content, error)) { showError(error); return 1; }
@@ -208,11 +215,14 @@ int run(const Options& options) {
   window.showCursor(false, false);
   bool aiming = false, cursorless = false, captured = false, failed = false, hadCompany = false, hadToWait = false, wasPaused = false;
   int matchNumber = 0;
-  float smoothMs = 0, accumulator = 0, waiting = 0;
+  float accumulator = 0, waiting = 0;
   double last = glfwGetTime(), scriptTime = 0;
   long frame = 0;
   FrameScene scene, second;
   Gamepads gamepads;
+  Speed speed;
+  SpeedTest speedTest;
+  double copied = -10;
 
   for (bool running = true; running && !glfwWindowShouldClose(window.handle); ++frame) {
     glfwPollEvents();
@@ -234,7 +244,12 @@ int run(const Options& options) {
     const double now = glfwGetTime();
     const float elapsed = float(now - last);
     last = now;
-    smoothMs = smoothMs == 0 ? elapsed * 1000 : glm::mix(smoothMs, elapsed * 1000, .08f);
+    speed.frame(elapsed * 1000, renderer.waited());
+    if (measured && frame > 0 && !speedTest.update(renderer, elapsed * 1000, renderer.waited())) {
+      logLine(speedTest.report());
+      std::ofstream(std::filesystem::path(std::u8string(options.speedTest.begin(), options.speedTest.end()))) << speedTest.report();
+      break;
+    }
     const float dt = scripted ? World::kStep : std::min(elapsed, kLongestFrame), frameTime = dt;
     if (!scripted) gamepads.poll(input, glfwGetWindowAttrib(window.handle, GLFW_FOCUSED) == GLFW_TRUE, dt);
     prompts(input.padded(), input.padKind());
@@ -249,7 +264,10 @@ int run(const Options& options) {
 
     if (input.keyPressed(GLFW_KEY_F11)) settings.fullscreen = !settings.fullscreen, settings.changed = true;
     if (window.live && settings.fullscreen != window.fullscreen) { window.toggleFullscreen(); settings.fullscreen = window.fullscreen; }
-    if (quality != settings.quality) setQuality();
+    if (quality != settings.quality) setQuality(), speed.clear();
+    // Automatic quality goes down for good when even its lowest resolution is too slow. That stops the picture for a moment, so not in the middle of a fight.
+    if (quality < 0 && settings.suits > 0 && renderer.struggling() && (front.open() || lobby.open() || menu.open() || game.shopping() || game.opening())) --settings.suits, settings.changed = true, setQuality(), speed.clear();
+    if (settings.frames && input.keyPressed(GLFW_KEY_F4)) glfwSetClipboardString(window.handle, speed.words(renderer, quality < 0).c_str()), copied = now;
     if (input.keyPressed(GLFW_KEY_F3)) settings.frames = !settings.frames, settings.changed = true;
     if (input.keyPressed(GLFW_KEY_M)) { settings.muted = !settings.muted; settings.changed = true; setVolume(); }
 
@@ -367,7 +385,7 @@ int run(const Options& options) {
     const bool pointing = anyMenu || game.shopping();
     const bool capture = !pointing && window.live && game.looking();
     if (aiming == pointing || cursorless != input.padded() || captured != capture) {
-      if (aiming == pointing && !scripted) settings.save();
+      if (aiming == pointing && !scripted && !measured) settings.save();
       aiming = !pointing, cursorless = input.padded(), captured = capture;
       window.showCursor(aiming, cursorless, captured);
     }
@@ -416,13 +434,13 @@ int run(const Options& options) {
     }
     lobby.drawNotice(scene, screen);
     if (settings.muted) drawSoundOff(scene, screen);
-    if (settings.frames) drawStats(scene, screen, smoothMs, renderer.deviceName() + "\n" + renderer.report());
+    if (settings.frames) drawStats(scene, screen, speed.words(renderer, quality < 0), now - copied < 2);
     const bool inset = !staged && game.inset(second);
     if (!renderer.draw(scene, error, inset ? &second : nullptr)) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
       if (c.kind == ScriptCommand::Shot && !renderer.screenshot(c.path)) { logLine("could not write the screenshot " + c.path); failed = true; }
   }
-  if (!scripted) settings.save();
+  if (!scripted && !measured) settings.save();
   if (recorded) {
     if (!recording.save(options.soundOut)) { logLine("could not write the sound " + options.soundOut); failed = true; }
     logLine("sound: lowest gain of the limiter " + std::to_string(audio.squeezed()));

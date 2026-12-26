@@ -250,7 +250,7 @@ void main() {
   metal = saturate(metal);
   bool wet = M.flags.w == 1u;
   float mirror = 0.0;
-  if (F.cover.w > 0.5 && KIND(r) == 0u && M.flags.x == 0u && M.flags.y == 0u && M.flags.w == 0u) mirror = LEAN ? settleLean(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ) : settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
+  if (F.cover.w > 0.5 && KIND(r) == 0u && M.flags.x == 0u && M.flags.y == 0u && M.flags.w == 0u) mirror = !RICH ? settleLean(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ) : settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
   rough = clamp(rough, KIND(r) == 2u ? 0.8 : 0.05, 1.0);   // moving leaves must not glitter
   // Widen the lobe where normals vary within a pixel, which stops sparkling highlights (Tokuyoshi & Kaplanyan).
   vec3 dx = dFdx(N), dy = dFdy(N);
@@ -287,8 +287,9 @@ void main() {
       float d2 = dot(d, d), rr = P.posRadius.w * P.posRadius.w;
       if (d2 >= rr) continue;
       float w = 1.0 - (d2 * d2) / (rr * rr);
+      float power = PI * w * w / (d2 + 0.35);
       vec3 to = d * inversesqrt(max(d2, 1e-6));
-      lit += (LEAN ? diffuse * (max(dot(N, to), 0.0) / PI) : brdf(N, V, to, diffuse, f0, a2, ndv, energy)) * P.color.rgb * (PI * w * w / (d2 + 0.35)) * lightShadow(P.posRadius.xyz, vWorld, r.near.zw);
+      lit += (LEAN ? diffuse * (max(dot(N, to), 0.0) / PI) : brdf(N, V, to, diffuse, f0, a2, ndv, energy)) * P.color.rgb * power * (power * luma(P.color.rgb) > (RICH ? 0.02 : 0.12) ? lightShadow(P.posRadius.xyz, vWorld, r.near.zw) : 1.0);   // nobody sees the shadow of next to nothing
     }
     float ssao = LEAN || M.flags.x == 2u && alpha < 0.98 || IN_HAND(r) ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
     float ao = min(occ, ssao);

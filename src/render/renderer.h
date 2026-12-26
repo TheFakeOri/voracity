@@ -124,7 +124,9 @@ public:
   static glm::vec2 textSize(const std::string&, float size, int face = 0, float tracking = 0);
   void setQuality(Quality);                               // between frames; textures loaded from then on follow it, those that are there stay
   Quality quality() const;
-  Quality suggested() const;                              // what this graphics card should start with
+  Quality suggested();                                    // what this graphics card should start with; measures it the first time, which takes a tenth of a second
+  bool struggling() const;                                // for seconds now it has been too slow even at the lowest resolution of this quality
+  float cardTime() const, waited() const;                 // milliseconds: what the graphics card needs for a picture, 0 = unknown, and how much of the last draw() was only waiting for it or for the screen
   std::string report() const;                             // a few lines on the last frame: resolution, time per part of the picture, triangles, memory
   std::string deviceName() const; int validationErrors() const;
 private: struct Impl; std::unique_ptr<Impl> p;

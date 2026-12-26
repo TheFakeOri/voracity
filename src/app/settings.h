@@ -7,6 +7,8 @@ struct Settings {
   bool muted = false;
   bool fullscreen = false;
   int quality = -1;                        // of the picture: 0 low, 1 medium, 2 high, -1 whatever suits the graphics card
+  int suits = -1;                          // what turned out to suit this graphics card, for -1 above; -1 = not known yet
+  std::string card;                        // its name: another card is measured again
   int shake = 100;                         // percent of the camera's shaking: 0, 50 or 100
   bool numbers = true;                     // damage as numbers
   bool frames = false;                     // shows how long a frame takes
