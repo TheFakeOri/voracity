@@ -128,6 +128,10 @@ void Hud::update(float dt, const World& world, int player) {
     if (wasCooling_[s] > 0 && left <= 0 && s != Attack && pick == wasPick_[s]) ready_[s] = 1;
     wasCooling_[s] = left, wasPick_[s] = pick;
   }
+  const float missed = world.missed(f, Attack, world.choice(f, Attack));
+  if (missed > missed_ && missed > world.ability(f, Attack).missed - .3f && f.act != Act::Dead) refuse(Attack, "Missed");
+  if (missed_ > 0 && missed_ < .3f && missed <= 0) ready_[Attack] = 1;      // not when the weapon was thrown meanwhile
+  missed_ = missed;
   for (int i = 0; i < kItems; ++i) {
     itemReady_[i] = std::max(0.f, itemReady_[i] - dt * 3), itemSprung_[i] = std::max(0.f, itemSprung_[i] - dt * 1.8f);
     if (f.items[i] && itemWaited_[i] > 0 && f.itemWait[i] <= 0) itemReady_[i] = 1;
@@ -389,15 +393,15 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     if (world.owns(f, i, pick)) spots.push_back({{{x, base - size}, glm::vec2(size)}, i, pick, key, clear});
     const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && (!world.affords(f, i, pick) || (a.wields && world.away(f)));
     const int have = a.found > 0 && i < kInputSlots && pick < kCarried ? f.bag[i][pick] : 0, rarity = i == Attack ? have : 0;
-    const bool cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i, next = slot < kInputSlots && mode.queued[slot] && !casting;
+    const bool missed = world.missed(f, i, pick) > 0, cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i, next = slot < kInputSlots && mode.queued[slot] && !casting;
     const bool on = f.vivid && std::any_of(a.effects.begin(), a.effects.end(), [&](const Effect& e) { return e.kind == EffectKind::Trigger && def.things[size_t(e.index)].glare.exists(); });      // a switch
     const bool special = (a.needsRage && !locked && !cooling) || sooner || on;
     const int icon = look.iconOf(i, pick);
     if (casting || special) ui.soft(b, with(kBrass, .35f), 12, 3);
     ui.rect(b.grown(2), with(kInk, .92f), 4);
-    const float tone = f.act == Act::Dead ? .30f : locked || empty || lacking ? .32f : cooling && slot != Attack ? .42f : 1.f;
+    const float tone = f.act == Act::Dead ? .30f : locked || empty || lacking ? .32f : cooling && (slot != Attack || missed) ? .42f : 1.f;
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
-    if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick)}), 3);
+    if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick), missed ? a.missed : 0.f}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
     if (f.def == f.self && f.owner < 0) {            // the items that are bound to it, small in the corner
       float at = b.right() - 13;
@@ -409,7 +413,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       if (!why_[i].empty()) ui.text({b.mid().x, b.pos.y - (named ? 29.f : 11.f)}, why_[i], {17, with(kBad, saturate(vain * 3)), kNarrow, .04f, 1});
     }
     if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
-    if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f)) {
+    if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f || missed)) {
       char text[16];
       const float pace = i == Ult ? world.charging(f) : 1.f;
       if (i == Ult && def.beam.charge > 0) std::snprintf(text, sizeof text, "%d%%", int(100 * (1 - saturate(left / std::max(.01f, world.cooldown(f, i, pick))))));      // light charges it, so seconds would mean nothing
@@ -1129,6 +1133,17 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
 }
 
 void drawSoundOff(FrameScene& s, glm::vec2 screen) { Ui ui(s, screen, uiScale(screen)); ui.text({ui.room.x - 14, 38}, controllerPrompts() ? "Sound off" : "Sound off (M)", {15, kDim, kNarrow, .03f, 2}); }
+void drawNote(FrameScene& s, glm::vec2 screen, const std::string& line) {
+  if (line.empty()) return;
+  s.layer();
+  Ui ui(s, screen, uiScale(screen));
+  const Letters l{17, kBone, kNarrow, .04f, 0, 0};
+  const Box b{{(ui.room.x - Ui::width(line, l) - 48) / 2, 104}, {Ui::width(line, l) + 48, 36}};
+  ui.rect(b, with(kInk, .86f), 2);
+  ui.frame(b, with(kBone, .15f), 1, 2);
+  ui.sign(Sign::Fang, {b.pos.x + 18, b.mid().y}, 7, kBrass);
+  ui.text({b.pos.x + 34, b.mid().y}, line, l);
+}
 void drawStats(FrameScene& s, glm::vec2 screen, float ms, const std::string& device) {
   Ui ui(s, screen, uiScale(screen));
   char line[64];

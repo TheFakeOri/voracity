@@ -529,13 +529,14 @@ glm::vec2 World::Ops::nearest(const Thing& t, glm::vec2 p) const {
   return best;
 }
 
-void World::Ops::strike(Thing& t, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir) {
+bool World::Ops::strike(Thing& t, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir) {
   const ThingDef& k = w.kind(t);
-  if (k.health <= 0 || t.gone || t.team == by.team || damage <= 0 || w.phase_ != Phase::Fighting) return;
+  if (k.health <= 0 || t.gone || t.team == by.team || damage <= 0 || w.phase_ != Phase::Fighting) return false;
   t.health -= damage;
   Event& ev = emit(EventKind::Struck, by, dir);
   ev.fighter = t.owner, ev.other = t.id, ev.pos = at, ev.amount = damage, ev.fx = k.id;
   if (t.health <= 0) t.gone = 2, t.taker = by.id;
+  return true;
 }
 
 // Sends an opponent's shot back to where it came from.
@@ -549,6 +550,7 @@ void World::Ops::mirror(Projectile& p) {
     if (t.uses <= 0 || t.since > k.mirror || d > k.area) continue;
     if (p.effect.wielded) return returning(p);   // nobody keeps the weapon of somebody else
     const Fighter& shooter = w.fighters_[size_t(p.owner)];
+    spend(p);
     p.vel = norm(shooter.pos - p.pos, -p.vel) * glm::length(p.vel);
     p.owner = t.owner, p.team = t.team, p.slot = t.slot, p.travelled = 0, p.hitMask = 0;
     Event& ev = emit(EventKind::Reflected, w.fighters_[size_t(t.owner)], norm(p.vel, {0, 1}));

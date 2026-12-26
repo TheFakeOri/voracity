@@ -29,9 +29,9 @@
     "attack": [
       {
         "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 0.78, "castTime": 0.44, "recover": 0.2, "moveScale": 0.6,
-        "wields": true, "icon": "ui/ismene/selvage.png",
+        "missed": 3.5, "wields": true, "icon": "ui/ismene/selvage.png",
         "effects": [ { "kind": "melee_cone", "at": 0.24, "damage": 21, "knockback": 9, "range": 2.7, "halfAngle": 62, "guard": 0.1, "guardReach": 1.6, "guardAngle": 50, "fx": "thread_cut" } ],
-        "about": "A bow of bone strung with burning thread. It swings slowly and hits hard. A shot that meets the blade just as it strikes flies back at whoever fired it."
+        "about": "A bow of bone strung with burning thread. It swings slowly and hits hard. A shot that meets the blade just as it strikes flies back at whoever fired it. A swing that meets nothing costs you the next 3.5 seconds of it."
       },
       {
         "id": "spur", "name": "Spur", "clip": "spur", "cooldown": 0.6, "castTime": 0.28, "recover": 0.16, "moveScale": 0.8, "from": "away",

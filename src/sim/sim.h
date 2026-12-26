@@ -42,6 +42,13 @@ struct Apply { std::string what; int index = -1; int stacks = 1; float time = 0,
 struct CharacterDef;
 std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>&);    // all of them: the common ones, then those of each character. Status::kind and Apply::index are places in this list
 struct Status { int kind = 0, stacks = 1; float left = 0, lasts = 0, power = 1; int by = 0, slot = -1; float next = 0; DamageType type = DamageType::Magical; };   // type: of whatever put the last stack there; lasts: what `left` started from; next: seconds until it hurts again
+// How a shot weakens on its way: all of its damage up to `from` metres, `least` of it from `to` metres on, and evenly less in between.
+struct Drop {
+  float from = 0, to = 0, least = 1;
+  bool exists() const { return to > 0; }
+  float at(float far) const { return !exists() || far <= from ? 1.f : far >= to ? least : 1 - (1 - least) * (far - from) / (to - from); }
+};
+inline constexpr float kEndless = 1000;        // the range of a shot that only stops where something is in its way
 struct Effect {
   EffectKind kind{}; float at = 0;             // seconds after the cast starts
   float damage = 0, knockback = 0, stun = 0, slow = 0, slowTime = 0;
@@ -99,6 +106,7 @@ struct Effect {
   bool wielded = false;                        // Projectile: this is the weapon itself. It flies on, no further than `range` from whoever threw it, who is without until they call it back
   bool heavy = false;                          // Projectile, Lob: runs along the ground or weighs too much to be sent back
   float turn = 0;                              // Beam: radians per second it can follow the aim. The thrown weapon: how fast it comes round
+  Drop drop{};                                 // Projectile: damage lost on the way. With it, `range` can be left out and is kEndless then
   float head = 0;                              // Projectile: this many times the damage in the head. Only shots that are aimed up and down can hit one, see EyesDef
   int loads = 0;                               // 1: the weapon in hand is loaded at once, 2: all of them
   float bore = 0, boreLeft = .6f;              // for this many seconds the fighter's shots go through walls, and have this share of their damage left behind them
@@ -137,6 +145,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   bool chosen() const { return from == From::Anywhere; }   // one of those the player turns through
   bool wields = false;                          // needs the weapon in hand
   float rest = 0;                               // this choice alone can't be used again for so long, while `cooldown` holds for the whole key
+  float missed = 0;                             // Attack: the same after a blow that met nothing: no opponent, nothing that can be broken, and no shot that it sent back
   // Held to gather strength and let go to strike. `effects` are for a full charge; a shorter one does less, down to `weak` of the damage, the push and the way.
   struct Charge { float full = 0, most = 0, weak = .4f, move = .6f;   // seconds until it is full, and until the arm gives way; factor on the run speed meanwhile
     std::vector<Effect> peak{};                 // replaces `effects` for a full one; empty = no difference
@@ -624,6 +633,7 @@ public:
   bool opens(const Fighter& f, const Thing& t) const;        // a chest that is still closed, and this fighter can open it
   float wait(const Fighter& f, int slot) const { return wait(f, slot, choice(f, slot)); }   // seconds until it can be used again
   float wait(const Fighter& f, int slot, int pick) const;
+  float missed(const Fighter& f, int slot, int pick) const { return slot == Attack && pick < kCarried && def(f.def).ability(slot, pick).missed > 0 ? f.rack[slot][pick] : 0.f; }   // the part of that which is left after a blow that met nothing
   int chosen(int def, int slot) const { int n = 0; for (int i = 0; i < this->def(def).choices(slot); ++i) n += this->def(def).ability(slot, i).chosen(); return n; }   // how many the player turns through
   bool away(const Fighter& f) const;                         // the weapon is thrown
   float ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int team, int* struck = nullptr) const;   // how far a beam gets; struck: the opponent it stops at, or -1
@@ -692,6 +702,7 @@ private:
     size_t nextEffect = 0; float dashLeft = 0; glm::vec2 dashVel{0}; Effect dash; uint64_t dashHits = 0; int8_t dashSlot = -1; float castReach = 0; float flinch = 0;
     bool hopQueued = false; float grounded = 0;           // a well timed press waits for the landing; seconds since the last one
     int lastHitBy = -1;
+    float vain = 0; uint8_t vainPick = 0;                 // seconds that the last blow still has to meet something, see AbilityDef::missed; 0 = it has, or nobody asks
     uint8_t order = 0; bool used[kItemKeys]{};            // the last order; keys of items that did something and are still down
     float grow = 0; bool grew = false, drafted = false; int goal = 0; uint8_t leapt = 0; bool early = false;   // seconds a press is remembered, keys that are down; the card it jumps to; storeys it leapt from; the cast didn't wait
     bool stocked = false; float chest = 0;                // the chests of the round are out; seconds until the next one

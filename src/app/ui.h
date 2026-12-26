@@ -25,8 +25,9 @@ struct Letters { float size = 18; glm::vec4 color{1}; int face = kPlain; float t
 
 // The parts of a controller that prompts show: its buttons, then the sticks and the D-pad as a whole.
 enum class Knob : int { A, B, X, Y, LB, RB, View, Menu, Guide, LeftPress, RightPress, Up, Right, Down, Left, LT, RT, LeftStick, RightStick, Cross, Sideways, Upright, None };
-void prompts(bool controller, PadKind);         // which device the player has in hand; once per frame, before anything is drawn
+void prompts(bool controller, PadKind, const std::string& name = {});      // which device the player has in hand, and the controller that is connected; once per frame, before anything is drawn
 bool controllerPrompts();
+const std::string& controllerName();           // empty without a controller
 std::string promptName(const std::string& key); // in letters: "RB" for "1" while a controller is in use
 
 // Draws in units of its own: `k` pixels each, from `origin`. `alpha` goes over everything.

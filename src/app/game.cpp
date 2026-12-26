@@ -400,8 +400,9 @@ bool Game::inset(FrameScene& scene) {
 // Says why nothing happens. A press that comes a little early is not refused, because it counts once the ability is ready.
 void Game::refuse(int slot) {
   const Fighter& f = world_->fighters()[size_t(me_)];
-  if (f.act == Act::Dead || world_->phase() != Phase::Fighting || slot == Attack) return;
+  if (f.act == Act::Dead || world_->phase() != Phase::Fighting) return;
   const AbilityDef& a = world_->ability(f, slot);
+  if (slot == Attack && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
   if (!a.exists() || (f.again[slot] > 0) || (slot == Ult && f.swapped)) return;
   if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing
   const float left = world_->wait(f, slot);

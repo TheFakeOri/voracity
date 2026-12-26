@@ -17,13 +17,15 @@ struct Use {
 };
 // Moves that are more than a blow, and when they are good.
 enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own, Flight };   // Own: has a moment of its own, see Ops::scheme
+// How far a bot thinks an effect gets. A shot that only gets weaker is good until it has lost half of what it can lose.
+float goodFor(const Effect& e) { return e.drop.exists() ? std::min(e.range, (e.drop.from + e.drop.to) * .5f) : e.range; }
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
   for (const Effect& e : a.effects) if (e.kind == EffectKind::Reap || e.answer > 0) return {Purpose::Own, e.range, 0, -1};
   if (!a.needed.empty() && a.needed.front() <= OfThing) return {Purpose::Own, 0, 0, -1};
   for (const Effect& e : a.effects) {
-    range = std::max(range, e.range);
+    range = std::max(range, goodFor(e));
     const int thing = e.kind == EffectKind::Place || e.kind == EffectKind::Trigger || e.kind == EffectKind::Lob ? e.index : -1;
     if (e.kind == EffectKind::Summon) return {Purpose::Call, e.range, 0, -1};
     if (e.kind == EffectKind::Become) return {Purpose::Change, 0, 0, -1};
@@ -57,7 +59,7 @@ Use useOf(const AbilityDef& a, bool enraged = false) {
   for (const Effect& e : a.list(enraged)) {
     if (e.toAim && e.kind == EffectKind::Dash) leap = e.range;
     if (e.damage <= 0 && e.stun <= 0 && e.slow <= 0 && e.blind <= 0 && e.burn <= 0) continue;
-    float reach = e.range;
+    float reach = goodFor(e);
     if (e.kind == EffectKind::Lob) reach += e.radius * .4f;
     if (e.kind == EffectKind::MeleeCone) reach += .3f;
     if (e.kind == EffectKind::AreaBurst) reach += e.radius * .6f + leap;
@@ -703,13 +705,26 @@ void World::Ops::fence(const Fighter& self, Input& in) {
   }
   const AbilityDef& swing = w.ability(self, Slot::Attack);
   const Effect& cut = swing.effects.front();
+  const float until = cut.at / w.pace(self, Slot::Attack);         // from the press to the blow
+  if (in.hold[Slot::Attack] && swing.missed > 0) {                  // a blow into the air would cost it the next ones
+    const Fighter* foe = m.visible && m.target >= 0 ? &w.fighters_[size_t(m.target)] : nullptr;
+    const glm::vec2 there = m.seenPos + m.seenVel * (until + kDt) - self.pos, look = norm(in.aim - self.pos, dirOf(self.facing));
+    const auto within = [&](glm::vec2 way, float radius) {
+      const float far = glm::length(way);
+      return far - radius < cut.range - .15f && (far < .3f + radius || std::abs(std::remainder(angleOf(way) - angleOf(look), 6.2831853f)) < cut.halfAngle);
+    };
+    bool meets = foe && !foe->dashing && !foe->up() && foe->invulnerable <= until && within(there, w.def(foe->def).radius) && sees(self.pos, m.seenPos);
+    for (const Thing& t : w.things_) meets |= t.team != self.team && !t.gone && w.kind(t).health > 0 && within(nearest(t, self.pos) - self.pos, 0);
+    in.hold[Slot::Attack] = meets;
+  }
   if (!wields || !swing.wields || cut.guard <= 0 || self.castSlot >= 0 || w.wait(self, Slot::Attack) > 0 || self.stunned > 0 || m.task >= 0) return;
   for (const Projectile& p : w.projectiles_) {
     if (p.team == self.team || p.home || p.effect.heavy || p.travelled < p.effect.speed * h.notice) continue;
     if (float(uint32_t(p.id) * 2654435761u >> 16 & 255) / 255.f > h.shot * .75f) continue;      // this one isn't seen coming
     const glm::vec2 v = norm(p.vel, {0, 1}), rel = self.pos - p.pos;
     const float along = glm::dot(rel, v), off = std::abs(rel.x * v.y - rel.y * v.x);
-    if (along < 0 || off > p.radius + me.radius + .15f || along - cut.guardReach > p.effect.speed * (cut.at + .05f) || !w.clearSight(self.pos, p.pos)) continue;
+    if (along < 0 || off > p.radius + me.radius + .15f || along - cut.guardReach > p.effect.speed * (until + .05f) || !w.clearSight(self.pos, p.pos)) continue;
+    if (swing.missed > 0 && (along - me.radius < p.effect.speed * (until + kDt) || p.effect.range - p.travelled < along - cut.guardReach + .3f)) continue;   // it is here before the blade, or never comes
     for (bool& key : in.hold) key = false;
     in.hold[Slot::Attack] = true, in.aim = p.pos;
     return;

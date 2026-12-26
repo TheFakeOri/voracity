@@ -113,6 +113,9 @@ void the_blade_and_the_tools() {
       const float told = total(info, c.burns), done = t.use(c.slot, c.watch, typed, info.lines.empty() ? DamageType::Physical : info.lines.front().type, c.hold);
       if (std::abs(told - done) > (c.burns > 0 ? told * .08f : .02f) || !typed || told <= 0) ++failures, std::printf("  ismene, %s%s: tells %g, does %g%s\n", info.name.c_str(), items ? " with items" : "", double(told), double(done), typed ? "" : ", of another type");
     }
+  Trial t("ismene", 1.4f);
+  const std::vector<std::string> notes = t.info(Attack).notes;
+  CHECK(std::any_of(notes.begin(), notes.end(), [](const std::string& n) { return n.starts_with("If it meets nothing"); }));
 }
 // What her wasps do is told for one dart of one of them.
 void the_wasps_are_told() {

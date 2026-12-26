@@ -3268,6 +3268,86 @@ TEST(blade, five_wasps_hunt) {
     for (const Fighter& f : r.w.fighters()) if (f.owner == 0) CHECK(glm::distance(f.pos, r.me().pos) < 6);
   }
 }
+// A swing that meets nothing rests for a while, and nothing else does.
+TEST(blade, a_swing_at_nothing_has_to_rest) {
+  const float rest = weaver()[0].abilities[Attack].missed;
+  NEAR(rest, 3.5, 1e-5);
+  Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
+  r.in.hold[Attack] = true;
+  r.step(30);
+  CHECK(r.casts == 1 && r.w.missed(r.me(), Attack, 0) > rest - .5f && !r.w.ready(r.me(), Attack));
+  NEAR(r.w.missed(r.me(), Attack, 0), r.w.wait(r.me(), Attack), 1e-5);
+  int first = 30;                                // from the first swing to the next one, with the key down all the time
+  while (r.casts == 1 && first < 600) r.step(), ++first;
+  NEAR(first / 60.f, rest + .25f, .12);
+  // The other moves don't wait, and neither does the kick while the blade is away.
+  Rig k(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
+  k.tap(Attack);
+  k.step(30);
+  CHECK(k.w.missed(k.me(), Attack, 0) > 0 && k.w.ready(k.me(), Skill) && k.w.ready(k.me(), Skill2) && k.w.ready(k.me(), Dash));
+  k.in.aim = {0, 0};
+  k.tap(Skill2);
+  k.step(30);
+  CHECK(k.w.away(k.me()) && k.w.ability(k.me(), Attack).id == "spur" && k.w.ready(k.me(), Attack) && k.w.missed(k.me(), Attack, 1) == 0);
+  k.tap(Attack);
+  k.step(40);
+  CHECK(k.w.ready(k.me(), Attack));              // a kick may miss
+  // Every hit keeps the rhythm.
+  Rig h(flat(), weaver(), 0, {-1.6f, 0}, Brain::Dummy, {0, 0});
+  h.in.hold[Attack] = true;
+  h.step(26);
+  CHECK(h.hits == 1 && h.w.missed(h.me(), Attack, 0) == 0);
+  h.step(26);
+  CHECK(h.casts >= 2);
+  // Stunned before the blow: nothing was missed.
+  auto defs = weaver();
+  CharacterDef foe = brawler();
+  foe.abilities[Attack].effects[0].stun = .2f, foe.abilities[Attack].effects[0].range = 20, foe.abilities[Attack].effects[0].at = 0;
+  defs.push_back(foe);
+  Rig s(flat(), defs, int(defs.size()) - 1, {0, 0}, Brain::Human, {2, 5});
+  Input in[2];
+  in[0].aim = {6, 0}, in[1].aim = {0, 0};
+  in[0].hold[Attack] = in[1].hold[Attack] = true;
+  s.w.step(in, 2);
+  in[0].hold[Attack] = in[1].hold[Attack] = false;
+  CHECK(s.me().stunned > 0 && s.me().castSlot < 0);
+  for (int i = 0; i < 40; ++i) s.w.step(in, 2);
+  CHECK(s.w.missed(s.me(), Attack, 0) == 0 && s.w.ready(s.me(), Attack));
+}
+TEST(blade, what_a_swing_can_meet_besides_people) {
+  // A shot that it sends back.
+  Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {6.4f, 0});
+  std::vector<Input> both(2);
+  both[0].aim = {6, 0}, both[1].aim = {-3, 0};
+  int back = 0, swings = 0;
+  for (int i = 0; i < 120; ++i) {
+    both[1].hold[Attack] = i < 3;
+    both[0].hold[Attack] = false;
+    for (const Projectile& p : r.w.projectiles()) both[0].hold[Attack] |= p.team == 1 && p.pos.x < 5.7f && !swings;
+    r.w.step(both.data(), 2);
+    back += count(r.w, EventKind::Reflected);
+    for (const Event& e : r.w.events()) swings += e.kind == EventKind::CastStart && e.fighter == 0;
+    CHECK(r.w.missed(r.me(), Attack, 0) == 0);
+  }
+  CHECK(back == 1 && swings == 1);
+  // Something that can be broken, but only what isn't her own.
+  for (const bool mine : {false, true}) {
+    Rig t(flat(), weaver(), 0, {-6, 0}, Brain::Human, {6, 0});
+    std::vector<Input> in(2);
+    in[0].aim = {-4.5f, 0}, in[1].aim = {-4.5f, 0};
+    const int who = mine ? 0 : 1;
+    if (!mine) const_cast<Fighter&>(t.foe()).pos = {-2.2f, 0};
+    const auto go = [&](int n) { while (n-- > 0) t.w.step(in.data(), 2); };
+    in[size_t(who)].hold[Skill3] = true;
+    while (t.w.fighters()[size_t(who)].pick[Skill3] != 3) in[size_t(who)].turn = 1, go(1);
+    in[size_t(who)].turn = 0, go(1);
+    in[size_t(who)].hold[Skill3] = false, go(40);
+    CHECK(t.w.things().size() == 1);
+    if (!mine) const_cast<Fighter&>(t.foe()).pos = {6, 0};
+    in[0].hold[Attack] = true, go(1), in[0].hold[Attack] = false, go(30);
+    CHECK((t.w.missed(t.me(), Attack, 0) > 0) == mine);
+  }
+}
 TEST(blade, bad_files) {
   const std::string good = slurp(VOR_ASSETS "/characters/ismene.json");
   const auto swap = [&](const std::string& from, const std::string& to, const char* mention) {
@@ -3282,6 +3362,9 @@ TEST(blade, bad_files) {
   swap("\"kind\": \"beam\", \"at\": 0.5, \"duration\": 1.6", "\"kind\": \"beam\", \"at\": 0.5", "duration");
   swap("\"turn\": 290, ", "", "turn");
   swap("\"from\": \"away\"", "\"from\": \"afar\"", "from");
+  swap("\"missed\": 3.5", "\"missed\": 0", "missed");
+  swap("\"missed\": 3.5", "\"missed\": 3.5, \"rest\": 2", "missed");
+  swap("\"onRelease\": true, \"warmup\": 1", "\"onRelease\": true, \"missed\": 1", "missed");
 }
 
 // ---- whole fights
@@ -3834,6 +3917,52 @@ TEST(eyes, the_head_is_worth_more) {
   NEAR(shot(r, (tall * .95f - eyes) / 5), e.damage * e.head, .01);
   CHECK(shot(r, (tall + .6f - eyes) / 5) == 0);          // over it
   CHECK(shot(r, -.8f) == 0);                             // into the ground
+}
+TEST(eyes, shots_never_end_but_get_weaker) {
+  ArenaDef wide = flat();
+  wide.half = {60, 12};
+  const auto at = [&](int gun, float far) { Rig r(wide, steady(), 1, {-far / 2, 0}, Brain::Dummy, {far / 2, 0}); draws(r, gun); r.in.sights = true, r.step(60); const float before = r.foe().health; shot(r, (r.w.def(1).tall * .5f - r.w.def(0).eyes.height) / far), r.step(120); return before - r.foe().health; };
+  const float body = brawler().radius;           // a bullet lands on the near side of whoever it hits
+  for (int gun = 0; gun < 4; ++gun) {
+    const Effect e = steady()[0].ability(Attack, gun).effects.front();
+    const float full = e.damage * float(e.count);
+    CHECK(e.range == kEndless && e.drop.exists() && e.drop.least < 1);
+    NEAR(at(gun, e.drop.from), full, .01);
+    NEAR(at(gun, (e.drop.from + e.drop.to) / 2 + body + e.radius), full * (1 + e.drop.least) / 2, full * .02);
+    NEAR(at(gun, e.drop.to + 2), full * e.drop.least, .01);
+    NEAR(at(gun, 90), full * e.drop.least, .01);  // farther than any arena is wide
+  }
+}
+TEST(eyes, a_shot_sent_back_keeps_what_it_had_left) {
+  std::vector<CharacterDef> c = steady();
+  std::string err;
+  c.resize(1), c.emplace_back();
+  CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/ismene.json"), c[1], err));
+  c.emplace_back();
+  CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/pinwasp.json"), c[2], err));
+  CHECK(link(c, err));
+  ArenaDef wide = flat();
+  wide.half = {60, 12};
+  const auto back = [&](float far) {
+    Rig r(wide, c, 1, {-far / 2, 0}, Brain::Dummy, {far / 2, 0});
+    draws(r, 0);
+    r.in.sights = true, r.step(60);
+    const_cast<Fighter&>(r.foe()).guard = 5, const_cast<Fighter&>(r.foe()).guardReach = 2, const_cast<Fighter&>(r.foe()).guardAngle = kPi;
+    const float before = r.me().health;
+    shot(r, 0), r.step(200);
+    return before - r.me().health;
+  };
+  const Effect e = c[0].abilities[Attack].effects.front();
+  const float near = back(5), far = back(40);
+  CHECK(near > 0);
+  NEAR(far, near * e.drop.least, .01);           // and loses nothing more on the way back
+}
+TEST(load, bad_drops) {
+  const std::string good = slurp(VOR_ASSETS "/characters/halden.json");
+  const auto with = [&](const std::string& a, const std::string& b) { std::string s = good; const size_t at = s.find(a); CHECK(at != std::string::npos); return at == std::string::npos ? s : s.replace(at, a.size(), b); };
+  rejects(true, with("\"from\": 8", "\"from\": 18"), "drop.to");
+  rejects(true, with("\"least\": 0.4", "\"least\": 1.4"), "drop.least");
+  rejects(true, with("\"least\": 0.4", "\"laest\": 0.4"), "laest");
 }
 TEST(eyes, shots_go_over_what_is_low_enough) {
   const auto hit = [](float height, float rise) { Rig r(divided(height), steady(), 1, {-3, 0}, Brain::Dummy, {3, 0}); return shot(r, rise) > 0; };
