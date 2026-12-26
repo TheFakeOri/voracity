@@ -16,6 +16,7 @@ ITEMS = {
     "butchers_hone": ("meat-cleaver", STEEL, WEAPON), "hair_trigger": ("bullets", BRASS, WEAPON), "throwing_hatchet": ("hatchet", IRON, WEAPON), "winners_ledger": ("notebook", WAX, WEAPON),
     "thunder_nail": ("nails", ICE, WEAPON), "war_drum": ("drum", RUST, WEAPON), "late_shadow": ("two-shadows", INK, WEAPON),
     "gallows_edge": ("guillotine", STEEL, WEAPON), "iron_storm": ("circular-sawblade", IRON, WEAPON), "edge_of_ruin": ("bloody-sword", BLOOD, WEAPON),
+    "spare_pouch": ("swap-bag", HIDE, WEAPON), "drum_magazine": ("machine-gun-magazine", IRON, WEAPON), "endless_belt": ("heavy-bullets", BRASS, WEAPON),
     "thick_hide": ("animal-hide", HIDE, BODY), "worn_boots": ("walking-boot", HIDE, BODY), "field_dressing": ("bandage-roll", WAX, BODY), "stubborn_root": ("tree-roots", MOSS, BODY),
     "iron_ribs": ("ribcage", BONE, BODY), "warded_cloak": ("cloak", CLOTH, BODY), "runners_greaves": ("greaves", BRASS, BODY), "bitter_kettle": ("cauldron", IRON, BODY),
     "last_flask": ("heart-bottle", BLOOD, BODY), "shackle_breaker": ("breaking-chain", STEEL, BODY), "way_lantern": ("lantern-flame", EMBER, BODY),

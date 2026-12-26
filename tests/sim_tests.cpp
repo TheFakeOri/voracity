@@ -1929,9 +1929,9 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 42 && tricks == 12 && kinds.size() == 12);
-  for (const int n : groups) CHECK(n == 14);
-  CHECK(tiers[0] == 12 && tiers[1] == 12 && tiers[2] == 9 && tiers[3] == 9);
+  CHECK(s.items.size() == 45 && tricks == 12 && kinds.size() == 12);
+  CHECK(groups[0] == 17 && groups[1] == 14 && groups[2] == 14);
+  CHECK(tiers[0] == 13 && tiers[1] == 13 && tiers[2] == 10 && tiers[3] == 9);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
   std::vector<CharacterDef> none;
@@ -2006,6 +2006,42 @@ TEST(items, numbers) {
   const float hurt = l.at(0).health;
   const float dealt = l.blow(0, Attack);
   NEAR(l.at(0).health - hurt, dealt * .06f, .01);
+}
+TEST(items, max_ammo) {
+  CharacterDef c = brawler();
+  c.health = 10000;
+  c.abilities[Attack] = once("gun", effect(EffectKind::Projectile), .2f);
+  c.abilities[Attack].shells = 10, c.abilities[Attack].reload = 1;
+  AbilityDef twin = c.abilities[Attack];
+  twin.id = "twin", twin.shells = 2;
+  c.more[Attack] = {twin};
+  Bench b({-3.5f, 0}, c);
+  const int pouch = b.w.shop().find("spare_pouch");
+  CHECK(pouch >= 0 && b.at(0).shells == 10 && b.w.ammo(b.at(0), 0) == 10 && b.w.ammo(b.at(0), 1) == 2 && b.w.suits(b.at(0), pouch));
+  b.give(0, "spare_pouch");
+  CHECK(b.w.ammo(b.at(0), 0) == 13 && b.w.ammo(b.at(0), 1) == 3);          // rounded up
+  CHECK(b.at(0).shells == 13 && b.at(0).magazine[1] == 3 && b.at(1).shells == 10);
+  b.in[0].hold[Attack] = true;
+  while (b.at(0).reload <= 0) b.step();
+  CHECK(b.count(EventKind::EffectFired) == 13 && b.at(0).shells == 0);
+  NEAR(b.at(0).reloadFor, b.w.reloadTime(b.at(0), 0), 1e-5);
+  b.in[0].hold[Attack] = false;
+  b.step(80);
+  CHECK(b.at(0).shells == 13);
+  b.order(0, selling(0));
+  CHECK(b.at(0).shells == 10 && b.at(0).magazine[1] == 2);
+  // Whoever fights with a sword has no use for it: a bot doesn't buy it, and no draft offers it.
+  World w(flat(), {brawler(), c}, 7, shelf());
+  w.addFighter(0, 0, Brain::Bot, {-5, 0}), w.addFighter(1, 1, Brain::Bot, {5, 0});
+  CHECK(!w.suits(w.fighters()[0], pouch) && w.suits(w.fighters()[1], pouch) && w.ammo(w.fighters()[0], 0) == 0);
+  w.market(Market::Draft), w.playTo(100, .1f);
+  int offered[2]{};
+  for (int i = 0; i < 60 * 400; ++i) {
+    w.step({});
+    for (const Event& e : w.events()) if (e.kind == EventKind::ShopOpened)
+      for (const Fighter& f : w.fighters()) for (const uint8_t n : f.choices) offered[f.id] += n && w.shop().items[size_t(n - 1)].stats.ammo > 0;
+  }
+  CHECK(offered[0] == 0 && offered[1] > 0);
 }
 TEST(items, keys_and_waits) {
   Bench b({0, 0});
@@ -2585,7 +2621,7 @@ TEST(blade, every_shot_can_be_sent_back_fairly) {
           if ((e.kind != EffectKind::Projectile && e.kind != EffectKind::Lob) || e.wielded) continue;
           CharacterDef one = defs[d];
           AbilityDef& a = one.abilities[Attack];
-          a = defs[d].ability(s, i), a.found = 0, a.shells = 0, a.needed.clear(), a.sooner.clear(), a.needsRage = a.onRelease = false, a.from = AbilityDef::From::Anywhere;
+          a = defs[d].ability(s, i), a.found = 0, a.shells = 0, a.needed.clear(), a.sooner.clear(), a.needsRage = a.onRelease = a.perShot = false, a.from = AbilityDef::From::Anywhere;
           a.effects = {e}, a.raged.clear(), a.last.clear(), a.effects[0].at = 0, a.effects[0].spread = a.effects[0].moveSpread = 0, a.effects[0].count = 1;
           one.more[Attack].clear(), one.hidden = false, one.health = 400, one.grit = {}, one.deck = {}, one.grow = {}, one.blind = false, one.finds = {};
           std::vector<CharacterDef> cast = defs;
@@ -2977,6 +3013,38 @@ TEST(kit, bad_kits) {
   rejects(true, with("\"shots\": 5", "\"shots\": 0"), "ult");
   rejects(true, with("\"window\": 0.1", "\"window\": 0.5"), "window");
   rejects(true, with("\"swap_back\"", "\"swap_bakc\""), "swap_bakc");
+}
+
+TEST(kit, a_burst_ends_where_the_magazine_does) {
+  CharacterDef c = brawler();
+  AbilityDef& gun = c.abilities[Attack];
+  gun = once("gun", effect(EffectKind::Projectile), .5f);
+  gun.castTime = .3f, gun.effects = {gun.effects[0], gun.effects[0], gun.effects[0]}, gun.effects[1].at = .1f, gun.effects[2].at = .2f;
+  gun.shells = 7, gun.reload = 1, gun.perShot = true;
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {5, 0});
+  r.in.hold[Attack] = true;
+  std::vector<int> left;
+  int shots = 0;
+  while (r.me().reload <= 0) {
+    r.step();
+    if (count(r.w, EventKind::EffectFired, 0)) ++shots, left.push_back(r.me().shells);
+  }
+  CHECK(shots == 7 && r.casts == 3 && left == std::vector<int>({6, 5, 4, 3, 2, 1, 0}));       // three, three and one
+  r.step(62);
+  CHECK(r.me().shells >= 6);
+}
+TEST(kit, nobody_reloads_with_another_weapon_in_hand) {
+  CharacterDef c = shooter();
+  c.abilities[Attack].shells = 6, c.abilities[Attack].reload = 1, c.abilities[Attack].perShot = true;
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {5, 0});
+  r.tap(Attack);
+  r.step(80);
+  CHECK(r.me().shells == 3 && r.me().reload == 0);
+  for (int i = 0; i < 60 * 90 && !r.me().swapped; ++i) r.in.hold[Ult] = i % 2, r.step(), r.in.aim = {-5, 0};
+  CHECK(r.me().swapped);
+  r.in.hold[Ult] = false;
+  const int before = r.me().shells;
+  for (int i = 0; i < 200; ++i) { r.step(); CHECK(r.me().reload == 0 && r.me().shells == before); }
 }
 
 // ---- Grudge: shells, bleeding, rage and delayed damage, on the frozen kit in tests/data

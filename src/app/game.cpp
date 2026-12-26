@@ -523,7 +523,7 @@ void Game::handle(const Event& e) {
         const Weapon& w = k->weapons[size_t(e.pick)];
         v.actor.begin(w.reload, v.actor.facing(), w.reload.length / std::max(.1f, e.amount), w.ownReload);
       }
-      if (shown && def.ability(Attack, e.pick).shells <= 8) effects_.shells(e.pos, e.dir, muzzleOf(e.fighter).y, std::min(3, def.ability(Attack, e.pick).shells - f.shells));
+      if (shown && def.ability(Attack, e.pick).shells <= 8) effects_.shells(e.pos, e.dir, muzzleOf(e.fighter).y, std::min(3, world_->ammo(f, e.pick) - f.shells));
       break;
     }
     case EventKind::Executed:
@@ -1598,6 +1598,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->chosen(fighters[size_t(me_)].def, s) > 1) mode.held = s;
   for (int s = 0; s < kInputSlots; ++s) mode.queued[s] = s != Attack && world_->queued(fighters[size_t(me_)], s);
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
+  if (input_.hold[Attack]) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
 }
 

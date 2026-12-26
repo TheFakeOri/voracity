@@ -32,7 +32,7 @@
       "about": "Paid in full and never late. He counts his bullets out loud, and he has never once run out first.",
       "weight": 3, "reach": 5, "speed": 4, "trick": 4,
       "moves": {
-        "ak47": "Three-round bursts. Standing still keeps them together.",
+        "ak47": "Three-round bursts, thirty rounds, then he reloads. Standing still keeps them together.",
         "grenade": "Bounces, then goes off. Lead your target.",
         "flash": "Blinds everybody who looks at it. Look away yourself.",
         "molotov": "Sets the ground on fire for a few seconds.",
@@ -92,7 +92,7 @@
       "about": "He has never lost a game, only the people he played with. The deck keeps them all.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
-        "card_throw": "A sharp spinning card. One in three leaves a paper cut.",
+        "card_throw": "A sharp spinning card. One in three leaves a paper cut. After ten he shuffles.",
         "grow": "The card in flight grows, shoves everybody away and stays in the air. Up to three stack.",
         "coat_leap": "A leap. Near a floating card he jumps onto it, and off it onto somebody's head."
       },
@@ -110,7 +110,7 @@
       "about": "For eleven winters the lords of Calder let a board decide their siege, so that nobody had to die. She kept the pieces and the rules. When the last lord cheated, the pieces stopped waiting for a hand to move them.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
-        "pawns": "Carved pawns that burst. The eighth bursts wider and puts enemies in check.",
+        "pawns": "Eight carved pawns that burst. The last one bursts wider and puts enemies in check.",
         "grow": "Sends a piece to the pointer, through whoever is in its way, to light new squares there.",
         "confessor": "Sets a piece down, two at most. The squares around it hurt whoever steps on them.",
         "tempo": "A quick step, twice. Each one readies the pieces a second sooner.",

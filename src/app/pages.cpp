@@ -109,6 +109,110 @@ void MoveList::draw(Ui& ui, const RosterEntry& r, const std::vector<Box>& boxes,
   ui.alpha = a;
 }
 
+namespace {
+// As the numbers over the heads of those who are hit.
+glm::vec4 typeColor(DamageType t) { return t == DamageType::Magical ? glm::vec4(.76f, .68f, .98f, 1) : glm::vec4(1.f, .87f, .52f, 1); }
+glm::vec4 lineColor(const AbilityInfo::Line& l) { return l.gives == AbilityInfo::Gives::Health ? kGood : l.gives == AbilityInfo::Gives::Shield ? kShield : typeColor(l.type); }
+constexpr float kSheet = 352, kPad = 15;
+
+// Draws it with its upper left corner there, or only measures it. Returns the height.
+float abilitySheet(Ui& ui, const AbilityInfo& info, const std::string& key, glm::vec2 at, bool draw) {
+  const float wide = kSheet - 2 * kPad, x = at.x + kPad;
+  float y = at.y + kPad;
+  const auto words = [&](const std::string& text, const Letters& l, float lines) {
+    if (draw) ui.paragraph({x, y + l.size * .5f}, wide, text, l, lines);
+    y += float(Ui::wrap(text, wide, l).size()) * l.size * lines;
+  };
+  if (draw) {
+    ui.text({x, y + 9}, info.name, {23, kBone, kNarrow, .03f});
+    if (!key.empty()) ui.key({at.x + kSheet - kPad - Ui::keyWidth(key, 23), y + 9}, key, 23, .9f);
+  }
+  y += 29;
+  const bool hurts = std::any_of(info.lines.begin(), info.lines.end(), [](const AbilityInfo::Line& l) { return l.gives == AbilityInfo::Gives::Damage; });
+  if (!hurts) { if (draw) ui.text({x, y + 9}, "No damage", {18, kDim, kNarrow, .03f}); y += 25; }
+  for (const AbilityInfo::Line& l : info.lines) {
+    const bool damage = l.gives == AbilityInfo::Gives::Damage, changed = amountText(l.amount) != amountText(l.usual);
+    if (draw) {
+      const glm::vec4 c = lineColor(l);
+      float to = x + ui.text({x, y + 12}, amountText(l.amount), {28, c, kNarrow, 0}) + 8;
+      to += ui.text({to, y + 13}, damage ? std::string(damageName(l.type)) + " damage" + (l.perSecond ? " a second" : "") : l.gives == AbilityInfo::Gives::Health ? "health" : "shield", {18, c, kNarrow, .03f});
+      if (changed) ui.text({at.x + kSheet - kPad, y + 13}, "normally " + amountText(l.usual), {15.5f, l.amount > l.usual ? kGood : kBad, kNarrow, .02f, 2});
+    }
+    y += 28;
+    words(l.how, {15, kDim, kPlain}, 1.3f);
+    y += 7;
+  }
+  if (!info.about.empty()) {
+    if (draw) ui.rect({{x, y}, {wide, 1}}, with(kBone, .10f));
+    y += 9;
+    words(info.about, {16, with(kBone, .92f), kPlain}, 1.38f);
+    y += 5;
+  }
+  for (const std::string& note : info.notes) words(note + ".", {15, kDim, kPlain}, 1.3f), y += 2;
+  if (!info.facts.empty()) {
+    const Letters l{15.5f, kBrass, kNarrow, .03f};
+    y += 5;
+    std::string line;
+    for (const std::string& fact : info.facts) {   // a number stays with its unit
+      const std::string longer = line.empty() ? fact : line + "     " + fact;
+      if (!line.empty() && Ui::width(longer, l) > wide) words(line, l, 1.3f), line = fact;
+      else line = longer;
+    }
+    words(line, l, 1.3f);
+  }
+  return y + kPad - 5 - at.y;
+}
+void sheet(Ui& ui, Box b) { ui.layer(), ui.soft(b, {0, 0, 0, .5f}, 18, 3), ui.rect(b, with(kInk, .965f), 3), ui.frame(b, with(kBone, .14f), 1, 3), ui.rule({b.mid().x, b.pos.y}, b.size.x * .85f, with(kBrass, .9f)); }
+}
+
+void drawAbility(Ui& ui, const AbilityInfo& info, const std::string& key, glm::vec2 foot) {
+  const float tall = abilitySheet(ui, info, key, {0, 0}, false);
+  const glm::vec2 at(std::clamp(foot.x - kSheet / 2, 10.f, std::max(10.f, ui.room.x - kSheet - 10)), std::max(10.f, foot.y - tall));
+  sheet(ui, {at, {kSheet, tall}});
+  abilitySheet(ui, info, key, at, true);
+}
+
+void drawMoveDetails(Ui& ui, const Content& content, const RosterEntry& r, const std::vector<Box>& rows, glm::vec2 pointer, const World* world, const Fighter* fighter) {
+  for (size_t i = 0; i < rows.size() && i < r.moves.size(); ++i) {
+    if (!pixels(ui, rows[i]).has(pointer)) continue;
+    const RosterMove& m = r.moves[i];
+    const CharacterDef& d = content.defs[size_t(r.def)];
+    const std::vector<LastingDef> kinds = lastingOf(content.defs, content.shop);
+    const auto place = [&](float tall) {         // beside the line, on the side with more room
+      const Box& row = rows[i];
+      return glm::vec2(row.mid().x > ui.room.x / 2 ? row.pos.x - kSheet - 14 : row.right() + 14, std::clamp(row.pos.y, 10.f, std::max(10.f, ui.room.y - tall - 10)));
+    };
+    std::vector<int> choices;                    // those that are always there to be chosen, not what a second press does
+    for (int n = 0; n < d.choices(m.slot); ++n) if (!d.ability(m.slot, n).free()) choices.push_back(n);
+    if (m.special || choices.size() < 2) {
+      AbilityInfo info = m.special ? describeSpecial(content.defs, kinds, r.def, world, fighter) : describe(content.defs, kinds, r.def, m.slot, 0, world, fighter);
+      if (m.special) info.about = r.special;
+      const float tall = abilitySheet(ui, info, m.key, {0, 0}, false);
+      const glm::vec2 at = place(tall);
+      sheet(ui, {at, {kSheet, tall}});
+      abilitySheet(ui, info, m.key, at, true);
+      return;
+    }
+    constexpr float kLine = 27;
+    const float tall = 2 * kPad + 30 + kLine * float(choices.size());
+    const glm::vec2 at = place(tall);
+    sheet(ui, {at, {kSheet, tall}});
+    ui.text({at.x + kPad, at.y + kPad + 9}, m.name, {23, kBone, kNarrow, .03f});
+    ui.key({at.x + kSheet - kPad - Ui::keyWidth(m.key, 23), at.y + kPad + 9}, m.key, 23, .9f);
+    float y = at.y + kPad + 30 + kLine / 2;
+    for (const int n : choices) {
+      const AbilityInfo info = describe(content.defs, kinds, r.def, m.slot, n, world, fighter);
+      const std::string text = brief(info);
+      ui.rect({{at.x + kPad, y - kLine / 2}, {kSheet - 2 * kPad, 1}}, with(kBone, .07f));
+      ui.text({at.x + kPad, y}, info.name, {17, kBone, kNarrow, .03f});
+      const bool hurts = !info.lines.empty() && info.lines.front().gives == AbilityInfo::Gives::Damage;
+      ui.text({at.x + kSheet - kPad, y}, text + (hurts ? std::string(" ") + damageName(info.lines.front().type) : ""), {17, info.lines.empty() ? kFaint : lineColor(info.lines.front()), kNarrow, .02f, 2});
+      y += kLine;
+    }
+    return;
+  }
+}
+
 void drawControls(Ui& ui, glm::vec2 at, float width) {
   if (controllerPrompts()) {
     const std::pair<std::vector<Knob>, const char*> kRows[] = {{{Knob::LeftStick}, "Move"}, {{Knob::RightStick}, "Aim. Tilt it less to aim closer"}, {{Knob::RT}, "Attack"}, {{Knob::RB, Knob::LB, Knob::LT}, "Skills"}, {{Knob::Y}, "Ultimate"},

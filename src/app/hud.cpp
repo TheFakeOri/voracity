@@ -96,6 +96,8 @@ void Hud::update(float dt, const World& world, int player) {
   flare_ = f.enraged && !wasEnraged_ ? 1.f : std::max(0.f, flare_ - dt * 1.6f);
   wasEnraged_ = f.enraged;
   turned_ = std::max(0.f, turned_ - dt);
+  loaded_ = wasLoading_ && f.reload <= 0 && f.shells > 0 && f.shells >= world.ammo(f, f.pick[Attack]) ? 1.f : std::max(0.f, loaded_ - dt * 2.5f);
+  wasLoading_ = f.reload > 0;
   if (weapon_ != f.pick[Attack]) weapon_ = f.pick[Attack], turned_ = 1.3f;
   // The hand, sorted by what the cards are.
   for (Held& c : held_) c.age += dt;
@@ -221,6 +223,7 @@ void Hud::choices(Ui& ui, glm::vec2 bottom, const World& world, const Fighter& f
     if (i == now) ui.sign(Sign::Fang, {b.mid().x, b.pos.y - 9}, 6, kGlow);
     if (have > 0 && slot == Attack) ui.rect({b.pos + glm::vec2(4, box - 7), {box - 8, 4}}, glm::vec4(rarityColor(have), 1), 1);
     else if (have > 0) ui.text({b.right() - 4, b.bottom() - 10}, "x" + std::to_string(have), {17, kBone, kNarrow, 0, 2});
+    if (slot == Attack && def.ability(slot, i).shells > 0) ui.text({b.right() - 4, b.pos.y + 10}, std::to_string(i == f.pick[Attack] ? f.shells : f.magazine[i & 7]), {17, kBone, kNarrow, 0, 2});
   }
   const int rarity = slot == Attack && def.ability(slot, now).found > 0 ? f.bag[slot][now] : 0;
   std::string name = def.ability(slot, now).name;
@@ -264,7 +267,7 @@ void Hud::state(Ui& ui, glm::vec2 centre, const Content& content, const World& w
   }
 }
 
-void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fighter& f, const HudMode& mode) const {
+void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fighter& f, const HudMode& mode, std::vector<Spot>& spots) const {
   const CharacterLook& look = content.looks[size_t(f.def)];
   constexpr float kBox = 64, kUlt = 78, kGap = 11;
   const CharacterDef& def = world.def(f.def);
@@ -308,16 +311,18 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     ui.shade({{cx - w, up - 12}, {w, 24}}, with(kInk, 0), with(kInk, .84f * alpha), {1, 0}), ui.shade({{cx, up - 12}, {w, 24}}, with(kInk, .84f * alpha), with(kInk, 0), {1, 0});
     ui.text({cx, up}, note.text, l);
   }
-  if (def.deck.exists()) cards(ui, world, f, look, mode);
+  if (def.deck.exists()) cards(ui, world, f, look, mode, spots);
   else if (mode.held >= 0) choices(ui, {cx, over - 32}, world, f, look, mode.held, 1);
   else if (turned_ > 0 && def.choices(Attack) > 1) choices(ui, {cx, over - 32}, world, f, look, Attack, saturate(turned_ * 4));
   items(ui, content, world, f, {std::min(cx - total / 2, hb.pos.x) - 24, base});
   float x = cx - total / 2;
+  const float clear = hb.pos.y - 12;
   for (const auto& [slot, key] : kOrder) {
     if (!shows(def, slot)) continue;
     if (slot == kGrowing && commands(def)) {
       // The piece that is ready first, and how long it still has to wait.
       const Box b{{x, base - kBox}, glm::vec2(kBox)};
+      spots.push_back({b, kSpecial, 0, key, clear});
       const Thing* next = nullptr;
       const auto wait = [&](const Thing& t) { return std::max({0.f, t.ride, t.rest, world.kind(t).arm - t.age}); };
       int ready = 0;
@@ -345,6 +350,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     }
     if (slot == kGrowing) {
       const Box b{{x, base - kBox}, glm::vec2(kBox)};
+      spots.push_back({b, kSpecial, 0, key, clear});
       const bool cooling = f.growing > 0, flying = !cooling && std::any_of(world.projectiles().begin(), world.projectiles().end(), [&](const Projectile& p) { return p.owner == f.id && p.slot == Attack && p.travelled > .9f; });   // now is the time
       const float tone = cooling ? .42f : 1.f;
       if (flying) ui.soft(b, with(kBrass, .35f), 12, 3);
@@ -365,6 +371,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const float left = world.wait(f, i), size = slot == Ult ? kUlt : kBox;
     const float vain = i < SlotCount ? refused_[i] : 0.f, shake = saturate(vain * 2 - 1);
     const Box b{{x + std::sin(shake * 19) * 5 * shake, base - size}, glm::vec2(size)};
+    if (world.owns(f, i, pick)) spots.push_back({{{x, base - size}, glm::vec2(size)}, i, pick, key, clear});
     const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && (!world.affords(f, i, pick) || (a.wields && world.away(f)));
     const int have = a.found > 0 && i < kInputSlots && pick < kCarried ? f.bag[i][pick] : 0, rarity = i == Attack ? have : 0;
     const bool cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i, next = slot < kInputSlots && mode.queued[slot] && !casting;
@@ -400,12 +407,11 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       }
     };
     if (other) marks(def.abilities[Ult].effects.front().shots, [&](int m) { return m < f.shots; }, [](int) { return 0.f; });       // every shot that is left
-    if (const int shells = a.shells; shells > 0) {  // the shells in the gun, or how far the reload is
+    if (const int shells = i == Attack ? world.ammo(f, pick) : 0; shells > 0) {      // the shells in the gun, or how far the reload is. The numbers are next to the boxes, see ammo()
       const float loaded = f.reload > 0 ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : 0.f;
       if (shells > 8) {                             // too many to count
         ui.rect({{b.pos.x + 5, my}, {inside - 2, 4}}, {.17f, .17f, .19f, .95f});
         ui.rect({{b.pos.x + 5, my}, {(inside - 2) * (f.reload > 0 ? loaded : float(f.shells) / float(shells)), 4}}, f.reload > 0 ? with(kBrass, .8f) : kGlow);
-        ui.text({b.right() - 5, my - 11}, std::to_string(f.shells), {18, kBone, kNarrow, 0, 2});
       } else marks(shells, [&](int m) { return m < f.shells; }, [&](int m) { return loaded * float(shells) - float(m); });
     }
     if (a.charges > 1) {                             // how many are saved up, and how far the next one is
@@ -430,11 +436,34 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     }
     x += size + kGap;
   }
+  if (def.deck.exists()) ammo(ui, world, f, {hb.right() + 24, hb.bottom()}, 84);       // the hand lies where it would be otherwise
+  else ammo(ui, world, f, {x + 14, base}, 122);
   if (const HopDef& h = def.abilities[Dash].hop; f.castSlot == Dash && f.hops > 0) {
     char line[48];
     std::snprintf(line, sizeof line, "HOP %d   +%d%% SPEED", f.hops, int(std::lround(h.gain * float(f.hops) * 100)));
     ui.text({cx, over - 44}, line, {24 + float(f.hops), kGood, kNarrow, .10f, 1});
   }
+}
+
+void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner, float wide) const {
+  const CharacterDef& def = world.def(f.def);
+  const int pick = f.pick[Attack], most = f.swapped ? def.abilities[Ult].effects.front().shots : world.ammo(f, pick), left = std::min(most, f.swapped ? f.shots : f.shells);
+  if (most <= 0) return;                         // a sword
+  const bool loading = !f.swapped && f.reload > 0, dead = f.act == Act::Dead, low = !dead && left * 4 <= most;
+  const float beat = .5f + .5f * std::sin(time_ * 9), x = corner.x;
+  const std::string now = std::to_string(left), all = std::to_string(most);
+  const Letters large{50, dead ? kFaint : glm::mix(low ? glm::mix(kBad, kBone, left ? 0.f : .35f * beat) : loading ? kDim : kBone, kGlow, loaded_), kNarrow, 0};
+  const Letters small{24, !f.swapped && most > def.ability(Attack, pick).shells ? kGood : kDim, kNarrow, 0};      // green once items have added to it
+  ui.shade({{x - 10, corner.y - 72}, {wide + 30, 76}}, with(kInk, .62f), with(kInk, 0), {1, 0}, 4);          // the ground may be bright
+  ui.text({x, corner.y - 58}, Ui::fit(loading ? "Reloading" : (f.swapped ? def.abilities[AltAttack] : def.ability(Attack, pick)).name, wide + 20, {16, kBone, kNarrow, .04f}), {16, loading ? kGlow : kDim, kNarrow, .04f});
+  ui.text({x, corner.y - 26}, now, large);
+  const float after = x + Ui::width(now, large) + 7;
+  ui.text({after, corner.y - 20}, "/", {24, kFaint, kNarrow, 0});
+  ui.text({after + 13, corner.y - 20}, all, small);
+  const Box bar{{x, corner.y - 3}, {wide, 4}};
+  ui.rect(bar.grown(1), with(kInk, .8f), 1);
+  const float full = loading ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : float(left) / float(most);
+  if (full > 0) ui.rect({bar.pos, {wide * full, 4}}, loading ? kBrass : low ? kBad : glm::mix(kBone, kGlow, .5f), 1);
 }
 
 // What the fighter carries, those with a key first to be seen: how long they have to wait, and what those with a rule of their own have counted.
@@ -495,8 +524,24 @@ void Hud::card(Ui& ui, glm::vec2 pos, float width, int picture, float tone, glm:
   else ui.picture(picture, b, {tone, tone, tone, 1}, width * .06f);
 }
 
+// A sheet about the ability that the pointer rests on.
+void Hud::hovered(Ui& ui, const Content& content, const Roster& roster, const World& world, const Fighter& f, const std::vector<Spot>& spots, glm::vec2 pointer) const {
+  const auto it = std::find_if(spots.begin(), spots.end(), [&](const Spot& s) { return s.box.grown(3).has(pointer / ui.k); });
+  const int what = it == spots.end() ? -1 : (it->slot + 1) * 64 + it->pick;
+  if (what != over_.what) over_ = {what, time_};
+  const float in = smooth((time_ - over_.since - .14f) / .10f);
+  if (what < 0 || in <= 0) return;
+  const std::vector<LastingDef> kinds = lastingOf(content.defs, content.shop);
+  AbilityInfo info = it->slot == kSpecial ? describeSpecial(content.defs, kinds, f.def, &world, &f) : describe(content.defs, kinds, f.def, it->slot, it->pick, &world, &f);
+  if (it->slot == kSpecial) info.about = roster.of(f.self).special;
+  else if (const AbilityDef& a = world.def(f.def).ability(it->slot, it->pick); !a.needs.empty()) info.notes.insert(info.notes.begin(), "Asks for a sacrifice: " + price(world, a.needs));
+  ui.alpha = in;
+  drawAbility(ui, info, it->key, {it->box.mid().x, it->over});
+  ui.alpha = 1;
+}
+
 // The hand at the lower right with the deck beside it, new cards to choose from, and what the chosen card does while its key is held.
-void Hud::cards(Ui& ui, const World& world, const Fighter& f, const CharacterLook& look, const HudMode& mode) const {
+void Hud::cards(Ui& ui, const World& world, const Fighter& f, const CharacterLook& look, const HudMode& mode, std::vector<Spot>& spots) const {
   const CharacterDef& def = world.def(f.def);
   const DeckDef& deck = def.deck;
   constexpr const char* kKeys[] = {"", "1", "", "2", "3", "R"};
@@ -537,6 +582,7 @@ void Hud::cards(Ui& ui, const World& world, const Fighter& f, const CharacterLoo
       const int face = turned < .5f ? look.back : look.cardOf(c.code);
       ui.picture(face, {{pos.x + w * (1 - wide) / 2, pos.y}, {w * wide, h}});
     } else card(ui, pos, w, look.cardOf(c.code), tone, now ? kGlow : chosen ? idle : kind(c.code) * glm::vec4(.75f, .75f, .75f, 1), 2);
+    spots.push_back({{pos, {w, h}}, slot, pick, kKeys[slot], table.pos.y - 12});
     ui.text({pos.x + w / 2, top + h + 14}, promptName(kKeys[slot]), {18, now ? kGlow : kDim, kNarrow, 0, 1});
   }
   for (const Held& c : played_) {
@@ -920,10 +966,11 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   const RosterEntry& listed = roster.of(me.self);
   const std::vector<Box> rows = mode.moves ? MoveList::layout(listed, {26, 118}, 390) : std::vector<Box>();
   const bool more = people(world).size() > 2;
+  std::vector<Spot> spots;
   if (mode.watching >= 0 && !world.matchOver()) watching(ui, content, roster, world, player, mode);
   else if (!world.matchOver()) {
     finds(ui, camera, screen, world, me, content.kits[size_t(me.def)].get(), rows.empty() ? Box{} : Box{rows.front().pos, {rows.front().size.x, rows.back().bottom() + 44 - rows.front().pos.y}});
-    abilities(ui, content, world, me, mode);
+    abilities(ui, content, world, me, mode, spots);
   }
   const float cx = ui.room.x / 2;
   if (mode.versus && more) crowd(ui, content, roster, world, player, mode);
@@ -968,6 +1015,8 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     ui.rule({cx, y - 21}, w * .8f, kBrass);
     ui.text({cx, y}, line, l);
   };
+  if (mode.moves) drawMoveDetails(ui, content, listed, rows, mode.pointer, &world, &me);
+  hovered(ui, content, roster, world, me, spots, mode.pointer);
   if (!mode.loading.empty()) note("Loading " + mode.loading, 122);
   if (mode.waiting > .4f) note("Waiting for " + mode.whom, ui.room.y * .5f - 110);
 }

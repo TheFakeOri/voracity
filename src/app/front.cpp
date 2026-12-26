@@ -211,6 +211,9 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
   const int before = focus_.on;
   Focus::Did did = focus_.update(in, pointer, list);
   focus_.tick(dt);
+  pointer_ = pointer;
+  if (in.mouseMoved()) keyed_ = false;
+  else if (focus_.on != before) keyed_ = true;
   if (did.moved) sound_ = "move";
   if (escape) {
     if (screen_ == Screen::Rival) { sound_ = "back"; choose(); }
@@ -338,7 +341,7 @@ void Front::drawChoice(Ui& ui) const {
     }
     if (!r.note.empty()) ui.paragraph({kEdge, y + 10}, 356, r.note, {15, kDim, kPlain}, 1.4f);
     ui.text({ui.room.x - kEdge - 418, 78}, "ABILITIES", {17, kBrass, kNarrow, .28f});
-    ui.text({ui.room.x - kEdge, 78}, "Choose one to see it", {15, kFaint, kNarrow, .04f, 2});
+    ui.text({ui.room.x - kEdge, 78}, controllerPrompts() ? "Go to one for its numbers, choose it to see it" : "Point at one for its numbers, click to see it", {15, kFaint, kNarrow, .04f, 2});
     MoveList::draw(ui, r, moves(ui), focus_.on >= IdMove ? focus_.on - IdMove : -1, focus_.lit, true);
     if (stage_.one.wanted() != stage_.one.def() || !stage_.one.here()) {
       const float beat = std::fmod(time_ * 1.4f, 3.f);
@@ -395,6 +398,10 @@ void Front::drawChoice(Ui& ui) const {
   if (rival && !plan.training && focus_.on == IdItems) ui.text({kEdge, ui.room.y - 32}, plan.draft ? "Draft: before each round you choose one of four items" : "Shop: before each round you get gold to buy items with", {17, kDim, kNarrow, .04f});
   else if (rival && !plan.training) ui.text({kEdge, ui.room.y - 32}, std::string(kLevels[level].name) + " bot: " + kLevels[level].note, {17, kDim, kNarrow, .04f});
   else ui.text({kEdge, ui.room.y - 32}, controllerPrompts() ? "Turn the fighter with the right stick" : "Drag the fighter to turn them", {16, kFaint, kNarrow, .04f});
+  if (die_) return;
+  const std::vector<Box> rows = moves(ui);
+  const size_t marked = size_t(focus_.on - IdMove);
+  drawMoveDetails(ui, content_, shown(), rows, !keyed_ && !controllerPrompts() ? pointer_ : focus_.on >= IdMove && marked < rows.size() ? pixels(ui, rows[marked]).mid() : glm::vec2(-1), nullptr, nullptr);
 }
 
 void Front::drawVersus(Ui& ui) const {

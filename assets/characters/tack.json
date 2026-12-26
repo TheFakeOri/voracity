@@ -10,16 +10,19 @@
       {
         "id": "splitter", "name": "Splitter maul", "clip": "swing", "cooldown": 0.85, "castTime": 0.38, "recover": 0.3, "moveScale": 0.75,
         "icon": "ui/tack/splitter.png",
+        "about": "A heavy maul, and the only thing he starts with. Slow, but it throws people back.",
         "effects": [ { "kind": "melee_cone", "at": 0.36, "damage": 18, "knockback": 7, "range": 2.1, "halfAngle": 50, "fx": "steel_splitter" } ]
       },
       {
         "id": "brad", "name": "Brad pistol", "clip": "attack", "cooldown": 0.3, "castTime": 0.04, "recover": 0.08, "moveScale": 0.95, "track": true,
         "shells": 12, "reload": 1.1, "found": 1, "icon": "ui/tack/brad.png",
+        "about": "A steady pistol. Fires as fast as you click and stays accurate.",
         "effects": [ { "kind": "projectile", "at": 0, "damage": 5.2, "speed": 30, "range": 10, "radius": 0.1, "spread": 1, "moveSpread": 3, "fx": "bullet_brad" } ]
       },
       {
         "id": "longspan", "name": "Longspan rifle", "clip": "attack", "cooldown": 0.14, "castTime": 0.03, "recover": 0.05, "moveScale": 0.75,
         "track": true, "shells": 24, "reload": 1.7, "found": 1, "icon": "ui/tack/longspan.png",
+        "about": "An automatic rifle for long distances. Stand still to keep it on target.",
         "effects": [
           {
             "kind": "projectile", "at": 0, "damage": 2.8, "speed": 34, "range": 11.5, "radius": 0.1, "spread": 1.5, "moveSpread": 5,
@@ -30,6 +33,7 @@
       {
         "id": "stitcher", "name": "Stitcher SMG", "clip": "attack", "cooldown": 0.09, "castTime": 0.02, "recover": 0.03, "moveScale": 0.9,
         "track": true, "shells": 30, "reload": 1.5, "found": 1, "icon": "ui/tack/stitcher.png",
+        "about": "Sprays bullets faster than anything else. Best up close.",
         "effects": [
           {
             "kind": "projectile", "at": 0, "damage": 2.1, "speed": 28, "range": 7.5, "radius": 0.09, "spread": 5, "moveSpread": 3,
@@ -40,6 +44,7 @@
       {
         "id": "twin_joist", "name": "Twin Joist shotgun", "clip": "attack", "cooldown": 0.8, "castTime": 0.08, "recover": 0.3, "moveScale": 0.65,
         "track": true, "shells": 2, "reload": 1.6, "found": 1, "icon": "ui/tack/twin_joist.png",
+        "about": "A shotgun. The closer you are, the more of its pellets hit.",
         "effects": [
           {
             "kind": "projectile", "at": 0, "damage": 4, "speed": 28, "range": 5.5, "radius": 0.09, "count": 6, "fan": 24, "knockback": 0.6,
@@ -50,6 +55,7 @@
       {
         "id": "plumbline", "name": "Plumbline sniper", "clip": "attack", "cooldown": 1.35, "castTime": 0.1, "recover": 0.35, "moveScale": 0.4,
         "track": true, "shells": 4, "reload": 1.9, "found": 1, "icon": "ui/tack/plumbline.png",
+        "about": "A sniper rifle. One slow, heavy shot that goes through everybody in its way.",
         "effects": [
           {
             "kind": "projectile", "at": 0, "damage": 20, "speed": 66, "range": 17, "radius": 0.12, "knockback": 6, "moveSpread": 6, "pierce": true,
@@ -60,6 +66,7 @@
       {
         "id": "wrecker", "name": "Wrecker launcher", "clip": "attack", "cooldown": 1.2, "castTime": 0.1, "recover": 0.35, "moveScale": 0.55,
         "track": true, "shells": 2, "reload": 2.2, "found": 1, "icon": "ui/tack/wrecker.png",
+        "about": "Launches rockets that blow up where they land. Even a near miss hurts.",
         "effects": [
           {
             "kind": "projectile", "at": 0, "damage": 20, "speed": 15, "range": 10, "radius": 0.2, "knockback": 8, "splash": 1.7,
@@ -87,31 +94,37 @@
       {
         "id": "build_wall", "name": "Wall", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
         "charges": 3, "icon": "ui/tack/build_wall.png",
+        "about": "Stops shots, sight and people until somebody shoots it down.",
         "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_wall", "fx": "build" } ]
       },
       {
         "id": "build_window", "name": "Window", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
         "charges": 3, "icon": "ui/tack/build_window.png",
+        "about": "A low wall. Nobody walks through it, but everybody can see and shoot over it.",
         "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_window", "fx": "build" } ]
       },
       {
         "id": "build_doorway", "name": "Doorway", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9,
         "onRelease": true, "charges": 3, "icon": "ui/tack/build_doorway.png",
+        "about": "A wall with a gap in the middle to walk through.",
         "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_doorway", "fx": "build" } ]
       },
       {
         "id": "build_floor", "name": "Floor", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
         "charges": 3, "icon": "ui/tack/build_floor.png",
+        "about": "Boards on the ground. You run faster while you stand on them.",
         "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_floor", "fx": "build" } ]
       },
       {
         "id": "build_ramp", "name": "Ramp", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
         "charges": 3, "icon": "ui/tack/build_ramp.png",
+        "about": "High ground. You hit harder while you stand on it.",
         "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_ramp", "fx": "build" } ]
       },
       {
         "id": "build_roof", "name": "Roof", "clip": "build", "cooldown": 4, "castTime": 0.24, "recover": 0.06, "moveScale": 0.9, "onRelease": true,
         "charges": 3, "icon": "ui/tack/build_roof.png",
+        "about": "Nobody outside sees who stands below it.",
         "effects": [ { "kind": "place", "at": 0.2, "range": 2.4, "what": "timber_roof", "fx": "build" } ]
       }
     ],
@@ -119,16 +132,19 @@
       {
         "id": "guard_bottle", "name": "Guard Bottle", "clip": "drink", "cooldown": 4, "castTime": 1.0, "recover": 0.15, "moveScale": 0.5,
         "onRelease": true, "found": 2, "icon": "ui/tack/guard_bottle.png",
+        "about": "Drink it for a shield that takes damage before you do.",
         "effects": [ { "kind": "aid", "at": 0.95, "shield": 18, "shieldTime": 8, "fx": "drink" } ]
       },
       {
         "id": "bandages", "name": "Bandages", "clip": "bandage", "cooldown": 4, "castTime": 1.2, "recover": 0.1, "moveScale": 0.5, "onRelease": true,
         "found": 3, "icon": "ui/tack/bandages.png",
+        "about": "Patches you up on the spot.",
         "effects": [ { "kind": "aid", "at": 1.15, "heal": 22, "fx": "bandage" } ]
       },
       {
         "id": "smoke_can", "name": "Smoke Can", "clip": "cast", "cooldown": 3, "castTime": 0.4, "recover": 0.25, "moveScale": 0.75, "onRelease": true,
         "found": 2, "icon": "ui/tack/smoke_can.png",
+        "about": "A cloud that nobody can see through.",
         "effects": [
           {
             "kind": "lob", "at": 0.37, "range": 8, "speed": 13, "fuse": 0.15, "radius": 2.5, "what": "smoke",
@@ -139,17 +155,20 @@
       {
         "id": "floor_teeth", "name": "Floor Teeth", "clip": "trap", "cooldown": 2, "castTime": 0.55, "recover": 0.2, "moveScale": 0.3,
         "onRelease": true, "found": 4, "icon": "ui/tack/floor_teeth.png",
+        "about": "A trap of nails. It snaps at the first two who step on it.",
         "effects": [ { "kind": "place", "at": 0.5, "range": 2.2, "what": "spikes", "fx": "set_trap" } ]
       },
       {
         "id": "spring_pad", "name": "Spring Pad", "clip": "trap", "cooldown": 2, "castTime": 0.55, "recover": 0.2, "moveScale": 0.3, "onRelease": true,
         "found": 2, "icon": "ui/tack/spring_pad.png",
+        "about": "Step on it and it throws you ahead. Your team can use it too.",
         "effects": [ { "kind": "place", "at": 0.5, "range": 1.6, "what": "springpad", "fx": "set_trap" } ]
       }
     ],
     "ult": {
       "id": "rift", "name": "Rift", "clip": "cast", "cooldown": 26, "castTime": 0.75, "recover": 0, "moveScale": 0.15, "warmup": 8,
       "icon": "ui/tack/rift.png",
+      "about": "Tears the ground open and lets him fall out of the sky, out of everybody's reach. He steers his glider to wherever he wants to land, or dives.",
       "effects": [ { "kind": "rift", "at": 0.75, "fx": "rift" } ]
     }
   },

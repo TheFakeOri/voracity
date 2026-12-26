@@ -11,11 +11,13 @@
     "attack": {
       "id": "hush_claws", "name": "Claws", "clip": "attack", "cooldown": 0.46, "castTime": 0.3, "recover": 0.12, "moveScale": 0.75,
       "icon": "ui/hask/hush_claws.png",
+      "about": "Quick swipes with both claws. Hold to keep tearing.",
       "effects": [ { "kind": "melee_cone", "at": 0.18, "damage": 10, "knockback": 2, "range": 2.3, "halfAngle": 58, "fx": "claw_wolf" } ]
     },
     "skill": {
       "id": "launch", "name": "Launch", "clip": "cast", "cooldown": 6, "castTime": 0.82, "recover": 0.25, "moveScale": 0.1,
       "icon": "ui/hask/launch.png",
+      "about": "Leaps far ahead, knocks over whoever is in the way and slams into the ground at the end.",
       "effects": [
         {
           "kind": "dash", "at": 0.33, "damage": 8, "knockback": 4, "stun": 0.3, "range": 6.5, "duration": 0.4, "radius": 0.8, "hitOnPass": true,
@@ -27,15 +29,18 @@
     "dash": {
       "id": "slip", "name": "Slip away", "clip": "dash", "cooldown": 2.6, "castTime": 0.26, "recover": 0.08, "moveScale": 1,
       "icon": "ui/hask/slip.png",
+      "about": "A quick dash into the dark.",
       "effects": [ { "kind": "dash", "at": 0, "range": 4.4, "duration": 0.26, "radius": 0.5, "invulnerable": true, "fx": "wolf_slip" } ]
     },
     "skill2": {
       "id": "listen", "name": "Listen", "clip": "listen", "cooldown": 12, "castTime": 0.4, "recover": 0.1, "moveScale": 0.5,
       "icon": "ui/hask/listen.png",
+      "about": "Holds still inside and hears everybody on the map, even those who don't move.",
       "effects": [ { "kind": "aid", "at": 0.18, "hear": 6, "fx": "listen" } ]
     },
     "skill3": {
       "id": "howl", "name": "Howl", "clip": "howl", "cooldown": 11, "castTime": 0.8, "recover": 0.2, "moveScale": 0.2, "icon": "ui/hask/howl.png",
+      "about": "A howl that slows everybody around and makes the Hush faster.",
       "effects": [
         {
           "kind": "area_burst", "at": 0.55, "damage": 4, "slow": 0.45, "slowTime": 1.8, "radius": 4.5, "haste": 0.25, "hasteTime": 3.5,
@@ -46,6 +51,7 @@
     "ult": {
       "id": "recede", "name": "Turn back", "clip": "turn", "cooldown": 1, "castTime": 0.9, "recover": 0, "moveScale": 0.3, "warmup": 1.5,
       "icon": "ui/hask/recede.png",
+      "about": "Turns back into Hask before the time is up.",
       "effects": [ { "kind": "become", "at": 0.85, "what": "hask", "fx": "turn_back" } ]
     }
   }

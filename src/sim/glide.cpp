@@ -46,11 +46,11 @@ void World::Ops::glide(Fighter& f, const Input& in) {
   f.height -= ((in.hold[Slot::Attack] ? g.dive : g.sink) + kFall * std::max(0.f, 1 - f.castTime / kDrop)) * kStep;
   if (glm::length(f.vel) > .5f) face(f, f.vel, 6.f);
   // From here on it has to go around the walls.
-  if (high && f.height <= Fighter::kHigh && overlaps(w.ground(), f.pos, width - .02f, true)) f.pos = freeSpot(w.ground(), f.pos, width);
+  if (high && f.height <= Fighter::kHigh && overlaps(w.ground(), f.pos, width - .004f, true)) f.pos = freeSpot(w.ground(), f.pos, width);
   if (f.height > Fighter::kHigh) f.invulnerable = std::max(f.invulnerable, 2 * kStep);
   if (f.height > kEps) return;
   f.height = f.air = f.castTime = 0, f.lift = 0;
-  if (overlaps(w.ground(), f.pos, width - .02f, true)) f.pos = freeSpot(w.ground(), f.pos, width);
+  if (overlaps(w.ground(), f.pos, width - .004f, true)) f.pos = freeSpot(w.ground(), f.pos, width);
   emit(EventKind::Alighted, f, dirOf(f.facing), Slot::Ult);
 }
 
