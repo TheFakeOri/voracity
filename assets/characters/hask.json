@@ -37,7 +37,7 @@
       "effects": [ { "kind": "trigger", "at": 0.47, "what": "camera", "fx": "remote" } ]
     },
     "ult": {
-      "id": "turn_hush", "name": "Hush form", "clip": "turn", "cooldown": 16, "castTime": 1.15, "recover": 0, "moveScale": 0.25, "warmup": 25,
+      "id": "turn_hush", "name": "Hush form", "clip": "turn", "cooldown": 32, "castTime": 1.15, "recover": 0, "moveScale": 0.25, "warmup": 25,
       "icon": "ui/hask/turn_hush.png",
       "effects": [ { "kind": "become", "at": 1.1, "what": "hush", "lasts": 12, "fx": "turn_hush" } ]
     }
