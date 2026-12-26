@@ -62,6 +62,7 @@ void World::Ops::keepTime(Fighter& f) {
   for (size_t i = 0; i < v.notes.size(); ++i) {
     if (f.songDone & bit(int(i)) || f.songAt <= v.notes[i].at + music.near + music.late) continue;
     f.songDone |= bit(int(i));
+    if (w.phase_ != Phase::Fighting) continue;             // whoever has won may play on, or let it be
     ++f.songWrong;
     falter(f);
     Event& e = emit(EventKind::Missed, f, dirOf(f.facing), f.songSlot);
@@ -147,7 +148,7 @@ void World::Ops::playKey(Fighter& f, int key, bool pressed, const Input& in) {
 // ---- bots
 void World::Ops::accompany(const Fighter& self, Input& in) {
   const MusicDef& music = w.def(self.def).music;
-  if (!music.exists() || self.act == Act::Dead || w.phase_ != Phase::Fighting) return;
+  if (!music.exists() || self.act == Act::Dead || (w.phase_ != Phase::Fighting && !self.playing())) return;
   constexpr float kLoose[4] = {9.5f, 7.f, 4.2f, 1.8f}, kForgets[4] = {.22f, .11f, .04f, .0f};    // by BotLevel: steps it is off, and how often it leaves a note out
   Memory& m = w.memory_[size_t(self.id)];
   const auto off = [&](uint32_t seed) {                    // between -1.5 and 1.5, mostly close to 0

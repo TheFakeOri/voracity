@@ -24,6 +24,7 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | Page Up / Page Down | In training: next character / next opponent |
 | B | In training: open or close the shop |
 | Halden Roe | He plays in first person, with keys of his own: see [Halden](#halden-roe-in-first-person) |
+| Ambrose Pell | The three skill keys are also his note keys: see [Ambrose Pell](#ambrose-pell-and-his-songs) |
 | Any ability during another move | Waits for its turn and starts as soon as the move is over. Its box glows meanwhile. Abilities start right after the blow of an attack |
 | Tab | In training: switch between the dummy and the bot |
 | Backspace | In training: restart |
@@ -120,8 +121,9 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Maud Tessary | Siege master. Fights with carved pieces: a bishop that lights up the diagonals, a knight to ride, two rolling towers, and a queen for the end. Right click orders a standing piece somewhere else. |
 | Ismene Quarl | Blade weaver, half woman, half loom. A slow, heavy blade she can charge, and throw like a boomerang that flies on until she calls it, five odd tools, a line that pulls her wherever she aims, and five wasps for the end. A well-timed blow sends shots back. |
 | Halden Roe | Salvager with four guns. Whoever plays him sees the fight through his eyes, in first person, while everybody else sees it from above. A sensor in the ground shows him opponents through walls, and for a few seconds his bullets go through them too. |
+| Ambrose Pell | Rhythm fighter with a church organ on his back. Everything he does is judged against a beat that never stops. His skills are songs whose notes you play on three keys, in time; each note you hit is an attack. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge, 14 for Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
@@ -339,6 +341,25 @@ With a controller: right stick to look, RT to fire, LT for the sights, RB, LB an
 
 His bullets have no maximum range: they fly until something stops them and only lose damage on the way. Every gun keeps its own bullets, and hits in the head hurt more.
 
+### Ambrose Pell and his songs
+
+A beat runs through the whole round, about 129 to the minute. You hear it, and a ring closes on the circle around Pell with every one of them. Press the attack as the ring meets the circle. Right on the beat (within 50 thousandths of a second) it does three times as much as off the beat, close to it (100) twice as much. Holding the key or hammering on it never finds the beat.
+
+| Ability | What it does |
+|---|---|
+| Downbeat (left click) | A blast from the pipes. Right on the beat it is large, fast and goes through everybody. |
+| March of the Drowned (1) | A song that attacks. The first key fires a lance, the second three shots, the third one that bursts. The last chord sends out a wall of sound. |
+| Low Water Lullaby (2) | A slow song. Every note heals him and hurts and slows whoever is close. Hold the long notes. The last one gives a shield and pushes everybody away. |
+| Loose Bones (3) | A quick song that makes him faster. Bones drop left of the pointer, on it and right of it. The last ones stun. |
+| Upbeat (Space) | A quick step, also in the middle of a song. On or close to the beat nothing can hit him on the way, and right on it the air bursts where he stood. |
+| The Unresolved (R) | The great organ rises around him for sixteen beats on all three keys, with a last chord that breaks over everybody nearby. |
+
+A song begins on the next beat. Its notes come towards the circle from three sides: 1 from the left, 2 from below, 3 from the right (on a controller the keys of the same three skills). Press the key as the arc reaches the circle. A note with a tail has to be held. A wrong key jams for a moment, and a note that goes by is lost. The song goes on in any case, and the better it went, the stronger its last chord. Without any mistake its key is ready a third sooner. Each skill has three verses that come in turn.
+
+6, 14 and 26 notes or blows in a row make everything he does 6%, 12% and 20% stronger. A mistake costs one step of that, and so does silence.
+
+If you always come a little late or early although you press with what you hear, move "Beat timing" in the settings. Wireless headphones need more of it.
+
 ## Items
 
 Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
@@ -511,7 +532,7 @@ Damage has a type. The effects of `attack` and `alt_attack` are `physical`, ever
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene and Halden into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden and Pell into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
@@ -563,7 +584,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and Ismene by `tools/make_maud_sounds.py` and `tools/make_ismene_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. All of them need numpy, scipy and ffmpeg.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud and Ismene by `tools/make_maud_sounds.py` and `tools/make_ismene_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the songs of Ambrose Pell from the notes in `assets/characters/pell.json`: run it again after changing one of them. All of them need numpy, scipy and ffmpeg.
 
 ## Guesses to confirm
 
@@ -583,9 +604,9 @@ Nobody has decided these yet. Each one is a guess.
 | Controls | Direct WASD movement, not click to move. |
 | Abilities | Basic attack, a dash and one to three skills per character, and an ultimate for some. |
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
-| Sound | Real recordings, and a dark drone behind the menus. No music in the fight yet. An opponent hidden by the fog of war is silent too. |
+| Sound | Real recordings, and a dark drone behind the menus. No music in the fight, except what Ambrose Pell plays. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl and Halden Roe were made for this game. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe and Ambrose Pell were made for this game. Pell's songs are new too. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits
