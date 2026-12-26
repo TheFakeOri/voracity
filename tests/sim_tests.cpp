@@ -4469,7 +4469,7 @@ TEST(bots, grudge_against_everyone) {
   }
 }
 // The three who came together: Tack builds, Hask turns into the Hush, Orsin calls creatures.
-void newcomer(int who, std::initializer_list<const char*> uses) {
+void newcomer(int who, std::initializer_list<const char*> uses, double least = .35) {
   ArenaDef ruins;
   std::string err;
   if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
@@ -4488,7 +4488,7 @@ void newcomer(int who, std::initializer_list<const char*> uses) {
     used.insert(t.used.begin(), t.used.end()), called += t.called, changed += t.changed, dazzled += t.dazzled, bright += t.bright / 7;
   }
   std::printf("      wins %.0f%%, %d creatures called, form changed %d times, %d stuns by light, %.1f stacks of it at most\n", wins * 100, called, changed, dazzled, bright);
-  CHECK(wins > .35 && wins < .75);
+  CHECK(wins >= least && wins < .75);
   for (const char* id : uses) { const bool uses_it = used.contains(id); if (!uses_it) std::printf("  never used: %s\n", id); CHECK(uses_it); }
 }
 TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "stitcher", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "rift"}); }
@@ -4498,7 +4498,8 @@ TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap"
 TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
 TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
 TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "doorman", "last_word", "sounding_stake", "red_draw", "quickwire", "deadhand", "core_rounds", "slide", "way_out"}); }
-TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow"}); }
+// Too strong in the hands of a person, so its body hurts a third of what it did. The bot, which only crawls around, wins next to nothing with that.
+TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow"}, 0); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
