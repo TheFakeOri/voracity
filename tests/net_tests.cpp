@@ -23,7 +23,7 @@ int failures = 0;
 std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
-  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
+  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
                         "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
   if (!link(c, err)) ++failures;
   return c;

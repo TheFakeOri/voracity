@@ -12,11 +12,12 @@ struct Ground;
 // Abilities are data: a list of effects run on a timeline. New characters need only a new JSON file.
 // Aid only does what heal, shield, haste and hear say, which every kind may carry as well. Place puts a thing into the world, Trigger sets
 // the caster's own things off, Summon calls a creature, Become turns the caster into another character, Squares opens a fan of squares.
+// Beam is held on for `duration` and follows the aim slowly, Rays strike in straight lines from a thing, Recall calls the thrown weapon home.
 // Damage of weapons is physical, damage of abilities and of whatever they put into the world is magical, unless an effect says something else.
 // Anything that makes a fighter stronger or tougher against only one of them goes through World::bonus and World::resist.
 enum class DamageType : uint8_t { Physical, Magical };
 constexpr int kDamageTypes = 2;
-enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares };
+enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall };
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
 enum class Wear : uint8_t { Together, OneByOne };   // Together: one clock for all stacks. A new stack renews it, and at the end they all go. OneByOne: each time the clock runs out, one stack goes
@@ -89,6 +90,13 @@ struct Effect {
   bool cleanse = false;                        // takes every harmful lasting effect off whoever does it
   float mate = 0;                              // `execute` counts for this much more with every stack of something that makes the victim take more damage
   float tempo = 0;                             // the caster's own pieces are ready for their next order this much sooner, see ThingDef::Orders
+  // For this long the weapon sends shots back: those that come within `guardReach` and `guardAngle` to either side of where the fighter looks.
+  // 180 degrees is all around, and doesn't depend on having the weapon in hand.
+  float guard = 0, guardReach = 1.5f, guardAngle = 1.f;
+  bool web = false;                            // Dash: pulled to the aimed point, wherever the feet are running. Over low walls, up to a tall one
+  bool wielded = false;                        // Projectile: this is the weapon itself. Whoever threw it is without until it is back
+  bool heavy = false;                          // Projectile, Lob: runs along the ground or weighs too much to be sent back
+  float turn = 0;                              // Beam: radians per second it can follow the aim
 };
 // Leaping again just as the feet touch the ground chains hops, each faster than the last.
 struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land; };  // window: seconds before and after landing; gain: speed added per hop
@@ -107,13 +115,22 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   std::vector<std::string> needs{}, early{}; std::vector<int> needed{}, sooner{};
   // Dash: onto a card that hangs in the air, or down from it (see GrowDef). Again: the second press of an ability with `again`. All of them
   // take the place of the usual one when they can be done, and never wait.
-  enum class From : uint8_t { Anywhere, ToCard, OffCard, Again } from = From::Anywhere;
+  // Away: while the weapon is thrown, it is what the key does instead. That one does wait.
+  enum class From : uint8_t { Anywhere, ToCard, OffCard, Again, Away } from = From::Anywhere;
   float again = 0;                              // for this long after it started, the same key does the choice that is `from` "again"
   std::vector<Effect> last{};                   // replaces `effects` for the last shell in the gun; empty = no difference
-  bool free() const { return from != From::Anywhere; }
+  bool free() const { return from != From::Anywhere && from != From::Away; }
+  bool chosen() const { return from == From::Anywhere; }   // one of those the player turns through
+  bool wields = false;                          // needs the weapon in hand
+  float rest = 0;                               // this choice alone can't be used again for so long, while `cooldown` holds for the whole key
+  // Held to gather strength and let go to strike. `effects` are for a full charge; a shorter one does less, down to `weak` of the damage, the push and the way.
+  struct Charge { float full = 0, most = 0, weak = .4f, move = .6f;   // seconds until it is full, and until the arm gives way; factor on the run speed meanwhile
+    float guardReach = 0, guardAngle = 0;       // sends shots back while it is held
+    std::vector<Effect> peak{};                 // replaces `effects` for a full one; empty = no difference
+    bool exists() const { return full > 0; } } charge{};
   int found = 0;                                // not there until it is found: a weapon once, anything else up to this many, and each use takes one. 0 = always there
   bool exists() const { return !effects.empty(); }
-  const std::vector<Effect>& list(bool enraged, bool lastShell = false) const { return lastShell && !last.empty() ? last : enraged && !raged.empty() ? raged : effects; } };
+  const std::vector<Effect>& list(bool enraged, bool lastShell = false, bool full = false) const { return full && !charge.peak.empty() ? charge.peak : lastShell && !last.empty() ? last : enraged && !raged.empty() ? raged : effects; } };
 // The first six are pressed by the player; every kit has Attack, Skill and Dash, the others are optional.
 // AltAttack replaces Attack while the other weapon is out, SwapBack puts that weapon away after its last shot.
 enum Slot { Attack = 0, Skill = 1, Dash = 2, Skill2 = 3, Skill3 = 4, Ult = 5, AltAttack = 6, SwapBack = 7, SlotCount = 8 };
@@ -162,6 +179,8 @@ struct ThingDef { std::string id, name;
   std::vector<Loot> loot;                      // each time one of `things` is thrown out: after arming, or with a trigger once somebody who looks for such things has opened it
   float odds[kRarities]{1, 0, 0, 0};           // how likely each rarity is for the weapons among them
   float lingers = 0;                           // stays this long after it went off for the last time
+  float pull = 0;                              // drags opponents inside `area` towards it, metres per second, and bends their shots. What reaches the middle is swallowed
+  bool wielded = false;                        // its owner's weapon, stuck where it was thrown. Flies home when its time is over
   std::string better[2]; int upgrade[2]{-1, -1};  // the same out of a better material
   // A piece that its owner sends about with Input::grow. Its effects go off once it stands, and again wherever an order takes it.
   struct Orders { float range = 0, speed = 14, cooldown = 3;   // how far one goes, and seconds from its arrival to the next one
@@ -237,6 +256,10 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float cooldown[SlotCount]{}; float respawn = 0; glm::vec2 home{0};
   glm::vec2 castPoint{0};     // world point aimed at by the current cast, fixed at its start: where a ranged AreaBurst or a Lob lands
   bool swapped = false; int shots = 0;        // the other weapon is out, shots left in it
+  float charging = 0, charged = 0;             // seconds the charge has been held, 0 = none; how full it was for the current cast, 0..1
+  int8_t chargeSlot = -1;                      // the key that is held for it
+  float guard = 0, guardReach = 0, guardAngle = 0, ward = 0, wardReach = 0;   // seconds the weapon sends shots back; the ward does the same all around
+  float rack[kInputSlots][kCarried]{};         // seconds until each choice can be used again, see AbilityDef::rest
   float again[kInputSlots]{};                  // seconds left for the second press, see AbilityDef::again
   bool castLast = false;                       // the current cast began with the last shell
   float rooted = 0;                            // follows from `lasting` as well
@@ -263,8 +286,10 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   bool up() const { return lift > 0; }                     // blows, blasts and traps on the ground don't reach it
   float ground = 0, power = 0, quick = 0, mud = 0; bool cover = false; };  // from the things it stands on: faster, stronger, quicker cooldowns, slower, out of sight
 struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; float radius = .2f, travelled = 0; Effect effect;
-  uint64_t hitMask = 0; int slot = -1; int side = 0, bounced = 0; };  // hitMask: fighters already hit, one bit per id; side: -1 or 1 for the outer ones of a volley side by side, the way they turn off when they are told to
-struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect;  // goes off at flight + effect.fuse
+  uint64_t hitMask = 0; int slot = -1; int side = 0, bounced = 0;
+  int16_t def = -1; bool home = false; uint8_t sent = 0; };  // def: the character the effect belongs to, which isn't the owner's once the shot was sent back; home: the thrown weapon on its way back, through walls; sent: times it was sent back
+  // hitMask: fighters already hit, one bit per id; side: -1 or 1 for the outer ones of a volley side by side, the way they turn off when they are told to
+struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect; int16_t def = -1; uint8_t sent = 0;  // def, sent: as for a Projectile; goes off at flight + effect.fuse
   bool landed() const { return time >= flight; }
   glm::vec2 pos() const { return landed() || flight <= 0 ? to : from + (to - from) * (time / flight); } };
 struct Echo { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, duration = .2f, radius = .5f; Effect effect; uint64_t hitMask = 0;  // the shadow of a dash; time < 0 = still to come
@@ -317,7 +342,11 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Sprung      it went off; slot = -1
 //  Struck      somebody hit it, amount = damage
 //  Gone        amount: 1 its time is over, 2 destroyed, 3 taken; slot = by whom
-//  Reflected   it sent a shot back, pos, dir = the new direction
+//  Reflected   it sent a shot back, pos, dir = the new direction. other = -1: a fighter did it with the weapon, or with a ward around them
+//  Charged     fighter, slot: a charge is full
+//  Rays        fighter = owner, slot, pos, dir, amount = how far this one goes, fx
+//  Returned    fighter: the thrown weapon is back in hand
+//  Swallowed   fighter = owner of the thing that did it, pos: a shot is gone
 //  Summoned    fighter = the creature, other = owner, pos, dir. Expired: its time is over (without a Death)
 //  Tribute     fighter = the creature that is given up, amount = its character. The new one follows with Summoned under the same id
 //  Became      fighter, amount = the character it is from now on
@@ -337,7 +366,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched, Ordered, Squares, Stepped, Bounced };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver };
 class World {
@@ -384,21 +413,25 @@ public:
   int stacks(const Fighter& f, int kind) const { for (const Status& s : f.lasting) if (s.kind == kind) return s.stacks; return 0; }
   const ThingDef& kind(const Thing& t) const { return def(t.def).things[size_t(t.kind)]; }
   const AbilityDef& casting(const Fighter& f) const { return def(f.def).ability(f.castSlot, f.castPick); }   // the cast in progress
-  const std::vector<Effect>& castEffects(const Fighter& f) const { return casting(f).list(f.castRaged, f.castLast); }
+  const std::vector<Effect>& castEffects(const Fighter& f) const { return casting(f).list(f.castRaged, f.castLast, f.charged >= 1); }
   int choice(const Fighter& f, int slot) const;              // what pressing the key would do now, for ability()
   const AbilityDef& ability(const Fighter& f, int slot) const { return def(f.def).ability(slot, choice(f, slot)); }
   bool owns(const Fighter& f, int slot, int pick) const;     // false for what has yet to be found
   bool owns(const Fighter& f, int slot) const { return owns(f, slot, choice(f, slot)); }
   float strength(const Fighter& f, int slot, int pick) const; // factor on the damage: how rare the weapon is
   bool opens(const Fighter& f, const Thing& t) const;        // a chest that is still closed, and this fighter can open it
-  float wait(const Fighter& f, int slot) const;              // seconds until it can be used again
+  float wait(const Fighter& f, int slot) const { return wait(f, slot, choice(f, slot)); }   // seconds until it can be used again
+  float wait(const Fighter& f, int slot, int pick) const;
+  bool away(const Fighter& f) const;                         // the weapon is thrown
+  float ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int team, int* struck = nullptr) const;   // how far a beam gets; struck: the opponent it stops at, or -1
+  const Effect* beam(const Fighter& f) const;                // the one that is on right now, or null
   const Fighter* creature(int owner, bool boss) const;       // the one in the world that has the least time left, or null
   int creatures(int owner, bool boss) const;
   struct Price { std::vector<int> creatures, things; std::vector<uint8_t> cards; };   // ids of what would be given up
   bool pays(const Fighter& f, const std::vector<int>& needed, int keep = kNoCard, Price* what = nullptr) const;   // whether everything is there; keep: the card that is played
   bool affords(const Fighter& f, int slot, int pick) const;  // everything it needs is there
   bool sooner(const Fighter& f, int slot) const;             // it would have to wait, but what it asks for instead is there
-  bool ready(const Fighter& f, int slot) const { return owns(f, slot) && affords(f, slot, choice(f, slot)) && (wait(f, slot) <= 0 || sooner(f, slot)); }
+  bool ready(const Fighter& f, int slot) const { return owns(f, slot) && affords(f, slot, choice(f, slot)) && (wait(f, slot) <= 0 || sooner(f, slot)) && !(ability(f, slot).wields && away(f)); }
   bool fits(const Fighter& f, int code) const;               // may be added to the deck
   struct Spot { glm::vec2 pos{0}; float angle = 0; int def = -1, kind = -1; };
   bool spot(const Fighter& f, int slot, glm::vec2 aim, Spot& out) const;   // where the thing of this ability would go

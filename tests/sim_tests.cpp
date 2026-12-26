@@ -126,7 +126,7 @@ TEST(load, shipped_characters_with_kits) {
   const bool linked = link(all, err);
   if (!linked) std::printf("  %s\n", err.c_str());
   CHECK(linked);
-  for (const char* id : {"tack", "hask", "hush", "orsin", "maud"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
   all[0].abilities[Skill].effects.push_back({});
   all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
   CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
@@ -1883,12 +1883,248 @@ TEST(round, flow_and_score) {
   CHECK(count(w, EventKind::Respawn) == 2 && w.phase() == Phase::Countdown);
 }
 
+std::vector<CharacterDef> shipped();
+// ---- the weapon itself: charged, thrown, called back, and what it sends home
+std::vector<CharacterDef> weaver(const char* other = nullptr) {
+  std::vector<CharacterDef> c;
+  std::string err;
+  for (const char* id : {"ismene", other, other ? "hush" : nullptr}) if (id) { c.emplace_back(); CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + id + ".json", c.back(), err)); }
+  CHECK(link(c, err));
+  for (CharacterDef& d : c) {
+    d.health = 300;
+    for (AbilityDef& a : d.abilities) a.warmup = 0;
+  }
+  return c;
+}
+bool until(Rig& r, EventKind k, int steps) { while (steps-- > 0) { r.step(); if (count(r.w, k)) return true; } return false; }
+void choose(Rig& r, int slot, int pick) {        // hold the key, turn to it, let go
+  r.in.hold[slot] = true;
+  while (r.me().pick[slot] != pick) r.in.turn = 1, r.step();
+  r.in.turn = 0, r.step();
+  r.in.hold[slot] = false, r.step();
+}
+TEST(blade, a_longer_charge_strikes_harder) {
+  const auto strike = [](int held) {
+    Rig r(flat(), weaver(), 0, {-2.4f, 0}, Brain::Dummy, {1, 0});
+    r.in.hold[Skill] = true;
+    r.step(held);
+    CHECK(held > 144 ? r.me().charging == 0 : r.hits == 0 && r.me().charging > 0);
+    r.in.hold[Skill] = false;
+    r.step(40);
+    return 300 - r.foe().health;
+  };
+  const float tap = strike(4), half = strike(30), full = strike(62), late = strike(400);
+  CHECK(tap > 4 && half > tap + 2 && full > half + 2);
+  NEAR(late, full, .01);                         // the arm gives way, and it strikes all the same
+  NEAR(full, 22, .01);
+}
+TEST(blade, being_stunned_or_leaving_ends_a_charge) {
+  Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
+  r.in.hold[Skill] = true;
+  r.step(30);
+  CHECK(r.me().charging > .4f && r.me().guard > 0);
+  r.in.aim = {-3, 3};
+  r.tap(Dash);
+  r.step(4);
+  CHECK(r.me().charging == 0 && r.me().dashing);
+  r.in.hold[Skill] = false;
+  r.step(60);
+  CHECK(r.me().cooldown[Skill] == 0);            // nothing was spent
+}
+TEST(blade, throws_it_and_pulls_it_back) {
+  ArenaDef a = flat();
+  a.walls = {{{-4, 3}, {.4f, 1}, 0, false, false}};
+  Rig r(a, weaver(), 0, {-6, 0}, Brain::Dummy, {-2, 0});
+  r.in.aim = {1, 0};
+  r.tap(Skill2);
+  r.step(50);
+  CHECK(r.hits >= 1 && r.w.away(r.me()));
+  CHECK(r.w.things().size() == 1);
+  if (r.w.things().size() != 1) return;
+  NEAR(r.w.things()[0].pos.x, 1, .3);            // where it was aimed
+  CHECK(r.w.ability(r.me(), Attack).id == "spur" && !r.w.ready(r.me(), Skill));
+  CHECK(r.w.ability(r.me(), Skill2).id == "take_up" && r.w.ready(r.me(), Skill2));
+  const float before = r.foe().health;
+  r.tap(Skill2);
+  CHECK(until(r, EventKind::Returned, 90));
+  CHECK(!r.w.away(r.me()) && r.w.things().empty() && r.foe().health < before);
+  CHECK(r.w.ability(r.me(), Attack).id == "selvage" && r.w.ability(r.me(), Skill2).id == "cast_off");
+  // Nobody calls it: it comes home by itself, and walls don't stop it.
+  r.in.move = {0, 1};
+  r.step(35);
+  r.in.move = {0, 0};
+  r.step(300);
+  r.in.aim = {-2, r.me().pos.y};
+  r.tap(Skill2);
+  r.step(40);
+  CHECK(r.w.away(r.me()));
+  CHECK(until(r, EventKind::Returned, 60 * 6));
+}
+TEST(blade, a_swing_sends_shots_home) {
+  Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
+  // Hask fires at her, and she swings when the shot is close.
+  bool back = false;
+  std::vector<Input> both(2);
+  both[0].aim = {3, 0}, both[1].aim = {-3, 0};
+  float hurt = 0;
+  for (int i = 0; i < 120; ++i) {
+    both[1].hold[Attack] = i < 3;
+    both[0].hold[Attack] = false;
+    for (const Projectile& p : r.w.projectiles()) both[0].hold[Attack] |= p.team == 1 && p.pos.x < 1.2f;
+    r.w.step(both.data(), 2);
+    back |= count(r.w, EventKind::Reflected) > 0;
+    for (const Event& e : r.w.events()) if (e.kind == EventKind::Hit && e.fighter == 0) hurt += e.amount;
+  }
+  CHECK(back && r.me().health == 300);
+  CHECK(r.foe().health < 300 && hurt < 8);       // less than it would have done to her
+}
+// Everything that anybody shoots or throws, sent back by a ward, at every speed: it returns, it is weaker, it can be dodged, and nothing breaks.
+TEST(blade, every_shot_can_be_sent_back_fairly) {
+  const auto defs = shipped();
+  int shots = 0, returned = 0, heavy = 0;
+  for (size_t d = 0; d < defs.size(); ++d)
+    for (int s = 0; s < SlotCount; ++s)
+      for (int i = 0; i < defs[d].choices(s); ++i)
+        for (const Effect& e : defs[d].ability(s, i).effects) {
+          if ((e.kind != EffectKind::Projectile && e.kind != EffectKind::Lob) || e.wielded) continue;
+          CharacterDef one = defs[d];
+          AbilityDef& a = one.abilities[Attack];
+          a = defs[d].ability(s, i), a.found = 0, a.shells = 0, a.needed.clear(), a.sooner.clear(), a.needsRage = a.onRelease = false, a.from = AbilityDef::From::Anywhere;
+          a.effects = {e}, a.raged.clear(), a.last.clear(), a.effects[0].at = 0, a.effects[0].spread = a.effects[0].moveSpread = 0, a.effects[0].count = 1;
+          one.more[Attack].clear(), one.hidden = false, one.health = 400, one.grit = {}, one.deck = {}, one.grow = {}, one.blind = false, one.finds = {};
+          std::vector<CharacterDef> cast = defs;
+          cast[d] = one;
+          for (CharacterDef& c : cast) if (c.id == "ismene") c.health = 400, c.abilities[Ult].warmup = 0;
+          World w(flat(), cast, 3);
+          w.addFighter(20, 0, Brain::Human, {-2.6f, 0}), w.addFighter(int(d), 1, Brain::Human, {2.6f, 0});
+          std::vector<Input> in(w.fighters().size() + 16);
+          in[0].aim = {2.6f, 0}, in[1].aim = {-2.6f, 0};
+          w.seat();
+          bool sent = false;
+          float strongest = 0;
+          for (int step = 0; step < 330; ++step) {
+            in[0].hold[Ult] = step == 100, in[1].hold[Attack] = step == 150;
+            w.step(in.data(), w.fighters().size());
+            for (const Event& ev : w.events()) if (ev.kind == EventKind::Reflected) sent = true;
+            for (const Projectile& p : w.projectiles()) if (p.team == 0) { CHECK(p.effect.speed <= 26.01f && p.def == int(d)); strongest = std::max(strongest, p.effect.damage); }
+            for (const Lob& l : w.lobs()) if (l.team == 0) strongest = std::max(strongest, l.effect.damage);
+          }
+          ++shots, returned += sent, heavy += e.heavy;
+          if (sent == e.heavy) std::printf("  %s %s: %s\n", defs[d].id.c_str(), defs[d].ability(s, i).id.c_str(), sent ? "came back" : "did not come back");
+          CHECK(sent != e.heavy && strongest <= std::min(22.f, e.damage * .75f) + .01f);
+        }
+  std::printf("  %d kinds of shots, %d sent back, %d too heavy\n", shots, returned, heavy);
+  CHECK(shots > 15);
+}
+TEST(blade, nobody_keeps_the_blade_of_somebody_else) {
+  Rig r(flat(), weaver(), 0, {-3, 0}, Brain::Human, {3, 0});
+  std::vector<Input> both(2);
+  both[0].aim = {4, 0}, both[1].aim = {-3, 0};
+  bool back = false, sent = false;
+  for (int i = 0; i < 200; ++i) {
+    both[1].hold[Ult] = i == 0;
+    both[0].hold[Skill2] = i == 50;
+    r.w.step(both.data(), 2);
+    sent |= count(r.w, EventKind::Reflected) > 0, back |= count(r.w, EventKind::Returned) > 0;
+  }
+  CHECK(sent && back && !r.w.away(r.me()) && !r.w.away(r.foe()));
+}
+TEST(blade, the_line_pulls_over_water_but_not_through_walls) {
+  ArenaDef a = flat();
+  a.walls = {{{0, 0}, {1, 4}, 0, false, true}, {{0, 7}, {.5f, 2}, 0, false, false}};
+  a.walls[0].height = .4f;
+  Rig r(a, weaver(), 0, {-4, 0}, Brain::Dummy, {8, -8});
+  r.in.aim = {3, 0}, r.in.move = {0, -1};        // where it aims, not where it runs
+  r.tap(Dash);
+  r.in.move = {0, 0};
+  r.step(30);
+  NEAR(r.me().pos.x, 3, .25);
+  NEAR(r.me().pos.y, 0, .1);
+  r.in.aim = {0, 0};                             // on the water: comes down beside it
+  r.tap(Dash);
+  r.step(30);
+  CHECK(!overlaps(a, r.me().pos, .45f, true));
+  Rig q(a, weaver(), 0, {-4, 7}, Brain::Dummy, {8, -8});
+  q.in.aim = {4, 7};
+  q.tap(Dash);
+  q.step(30);
+  CHECK(q.me().pos.x < -.5f && q.me().pos.x > -2);
+}
+TEST(blade, five_tools_with_a_clock_each) {
+  {                                              // the hole drags, swallows and closes
+    Rig r(flat(), weaver("hask"), 1, {-5, 0}, Brain::Human, {2.6f, 0});
+    std::vector<Input> both(2);
+    both[0].aim = {1, 0}, both[1].aim = {-5, 0};
+    int swallowed = 0, burst = 0;
+    float nearest = 9;
+    for (int i = 0; i < 260; ++i) {
+      both[0].hold[Skill3] = i < 3, both[1].hold[Attack] = i > 60;
+      r.w.step(both.data(), 2);
+      swallowed += count(r.w, EventKind::Swallowed), burst += count(r.w, EventKind::Detonated);
+      nearest = std::min(nearest, glm::distance(r.foe().pos, vec2(1, 0)));
+    }
+    CHECK(nearest < .8f && swallowed > 0 && burst >= 1 && r.foe().health < 290);
+  }
+  {                                              // the beam holds on, turns slowly and stops at walls
+    Rig r(flat(), weaver(), 0, {-4, 0}, Brain::Dummy, {2, 0});
+    choose(r, Skill3, 1);
+    CHECK(r.w.wait(r.me(), Skill3, 1) > 10 && r.w.wait(r.me(), Skill3, 0) <= 1);      // only this one is used up
+    r.step(130);
+    const float damage = 300 - r.foe().health;
+    CHECK(damage > 20 && damage < 32);
+    ArenaDef a = flat();
+    a.walls = {{{-1, 0}, {.3f, 2}, 0, false, false}};
+    Rig q(a, weaver(), 0, {-4, 0}, Brain::Dummy, {2, 0});
+    choose(q, Skill3, 1);
+    q.step(130);
+    CHECK(q.hits == 0);
+  }
+  {                                              // the shell bursts
+    Rig r(flat(), weaver(), 0, {-4, 0}, Brain::Dummy, {2, 0});
+    choose(r, Skill3, 2);
+    r.step(60);
+    CHECK(r.hits == 1 && r.foe().health < 285);
+  }
+  {                                              // the snag waits, then holds
+    Rig r(flat(), weaver(), 0, {-2, 0}, Brain::Human, {3, 0});
+    std::vector<Input> both(2);
+    both[0].aim = {1, 0}, both[1].aim = {-2, 0};
+    for (int i = 0; i < 90; ++i) both[0].hold[Skill3] = i < 5, both[0].turn = i > 0 && i < 4, r.w.step(both.data(), 2);     // three choices on
+    CHECK(r.w.things().size() == 1 && r.foe().health == 300);
+    both[1].move = {-1, 0}, both[1].aim = {-2, 0}, both[0].aim = {3, 0};
+    float held = 0;
+    for (int i = 0; i < 60; ++i) r.w.step(both.data(), 2), held = std::max(held, r.foe().rooted);
+    CHECK(held > .8f && r.foe().health < 290 && r.w.things().empty());
+  }
+  {                                              // the star: three times five rays
+    Rig r(flat(), weaver(), 0, {-4, 0}, Brain::Dummy, {3, 0});
+    r.in.aim = {0, 0};
+    choose(r, Skill3, 4);
+    const int rays = seen(r, EventKind::Rays, 260);
+    CHECK(rays == 15 && r.w.things().empty());
+  }
+}
+TEST(blade, bad_files) {
+  const std::string good = slurp(VOR_ASSETS "/characters/ismene.json");
+  const auto swap = [&](const std::string& from, const std::string& to, const char* mention) {
+    std::string s = good;
+    const size_t at = s.find(from);
+    CHECK(at != std::string::npos);
+    if (at != std::string::npos) rejects(true, s.replace(at, from.size(), to), mention);
+  };
+  swap("\"most\": 2.4", "\"most\": 0.4", "charge.most");
+  swap("\"toAim\": true, \"web\": true", "\"web\": true", "web");
+  swap("\"pull\": 3.4,", "\"pull\": 300,", "pull");
+  swap("\"kind\": \"beam\", \"at\": 0.3, \"duration\": 1.45", "\"kind\": \"beam\", \"at\": 0.3", "duration");
+  swap("\"from\": \"away\"", "\"from\": \"afar\"", "from");
+}
+
 // ---- whole fights
 std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -1950,8 +2186,9 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         const float r = (d.width()) - .01f;
         const bool stands = f.act != Act::Dead && !d.summon.flies && !f.up();
         const bool sane = std::isfinite(f.pos.x + f.pos.y + f.vel.x + f.vel.y + f.facing + f.health + f.knock.x + f.knock.y);
-        if (!sane || (stands && overlaps(arena, f.pos, r, true))) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
-        if (stands && overlaps(ground, f.pos, r * .5f, true)) ++t.squeezed;
+        const bool pulled = f.dashing && f.castSlot == Dash && w.casting(f).effects.front().web;     // over low walls, never through a tall one
+        if (!sane || (stands && overlaps(arena, f.pos, r, !pulled))) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
+        if (stands && !pulled && overlaps(ground, f.pos, r * .5f, true)) ++t.squeezed;
         if (f.id > 1) continue;
         const size_t i = size_t(f.id);
         if (w.phase() == Phase::Fighting) still[i] = glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;
@@ -1959,7 +2196,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         if (still[i] == 240) ++t.stuck;
       }
       for (const Projectile& p : w.projectiles())            // whoever flies may shoot from above a wall
-        if (const Fighter& by = w.fighters()[size_t(p.owner)]; !std::isfinite(p.pos.x + p.pos.y) || (!w.def(by.def).summon.flies && !by.up() && overlaps(arena, p.pos, p.radius - .01f, false))) { CHECK(!"a projectile is in a wall"); return t; }
+        if (const Fighter& by = w.fighters()[size_t(p.owner)]; !std::isfinite(p.pos.x + p.pos.y) || (!p.home && !w.def(by.def).summon.flies && !by.up() && overlaps(arena, p.pos, p.radius - .01f, false))) { CHECK(!"a projectile is in a wall"); return t; }
     }
     if (w.phase() != Phase::RoundOver) { ++t.unfinished; continue; }
     const double secs = steps / 60. - World::kCountdown;
@@ -2363,6 +2600,7 @@ TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swip
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap", "card_hop", "high_leap", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "call_cathedral_stag", "call_inkhound", "call_candle_shepherd", "call_tollgate_ox",
   "jaw_of_debts", "hanging_verdict", "mirror_grave", "bramble_cellar", "widow_lantern", "ember_writ", "ninefold_blades", "borrowed_hour", "magpies_due", "wax_seal", "long_winter", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
 TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
+TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "full_loom"}); }
 // The main map
 ArenaDef knellwater() {
   ArenaDef a;

@@ -54,7 +54,7 @@ struct World::Ops {
   void dismiss(Fighter&, bool given = false);        // a creature leaves; given: up for something else
   // Things
   void place(Fighter&, const Effect&);
-  Thing* put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from = -1);
+  Thing* put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from = -1, int def = -1);   // def: whose kind of thing it is, if it isn't the owner's
   void prompt(Fighter&, const Effect&);             // sets the fighter's own things off
   void things();
   void live(Thing&, std::vector<Thing>& fresh);
@@ -67,6 +67,17 @@ struct World::Ops {
   void strike(Thing&, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir);
   glm::vec2 nearest(const Thing&, glm::vec2 p) const;   // the point of it that is closest
   void mirror(Projectile&);
+  // The weapon itself (blade.cpp)
+  void charge(Fighter&, const Input&, bool canAct);  // held to gather strength
+  float parry(Projectile&, glm::vec2 from, glm::vec2 to);   // sends an opponent's shot back; the part of the way it went until then, or 1
+  bool parry(Lob&);
+  const Fighter* guarding(glm::vec2 p, glm::vec2 way, int team) const;   // whoever would send back a shot that is there
+  bool drag(Projectile&);                           // bent by what pulls. True if it was swallowed
+  void recall(Fighter&, const Effect&);
+  void returning(Projectile&);
+  void beam(Fighter&, const Input&);
+  void rays(const Thing&, const Effect&);
+  const Effect* homing(int def) const;              // the way the weapon of this character comes back
   void burst(const Projectile&, int struck);
   void beams();
   // Pieces and squares
@@ -102,6 +113,7 @@ struct World::Ops {
   static void buildGrid(Fixed&);
   glm::vec2 waypoint(glm::vec2 from, glm::vec2 to, float radius) const;
   int favourite(const Fighter&, float dist);
+  void fence(const Fighter&, Input&);               // a bot's part in charging, throwing, pulling itself along and sending shots back
   void plan(const Fighter& self, const Fighter& foe, float dist, bool sight);
   Input think(const Fighter&);
   Input serve(const Fighter&);                      // what a creature does
