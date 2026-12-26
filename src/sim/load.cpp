@@ -33,6 +33,22 @@ DamageType readType(const Node& n) {
   return n.string() == "physical" ? DamageType::Physical : DamageType::Magical;
 }
 
+std::vector<Apply> readApply(const Node& n) {
+  std::vector<Apply> all;
+  each(n, "apply", [&](const Node& a) {
+    a.object().known({"what", "stacks", "time", "power", "chance", "self"});
+    Apply one;
+    one.what = a.at("what").string();
+    if (a.has("stacks")) one.stacks = int(a.at("stacks").number(1, 99));
+    a.get("time", one.time, .05f, 600);
+    a.get("power", one.power, .001f, 10000);
+    a.get("chance", one.chance, .001f, 1);
+    a.get("self", one.self);
+    all.push_back(std::move(one));
+  });
+  return all;
+}
+
 Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.object().known({"kind", "at", "damage", "type", "knockback", "stun", "slow", "slowTime", "range", "radius", "halfAngle", "speed", "duration",
                     "pierce", "invulnerable", "hitOnPass", "fx", "spread", "moveSpread", "fuse", "blind", "burn", "burnDamage", "shots", "model",
@@ -87,17 +103,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   if ((e.haste > 0) != (e.hasteTime > 0)) n.at(e.haste > 0 ? "haste" : "hasteTime").fail("needs both haste and hasteTime above zero");
   n.get("hear", e.hear, 0, 600);
   if (n.has("light")) e.light = int(n.at("light").number(0, 99));
-  each(n, "apply", [&](const Node& a) {
-    a.object().known({"what", "stacks", "time", "power", "chance", "self"});
-    Apply one;
-    one.what = a.at("what").string();
-    if (a.has("stacks")) one.stacks = int(a.at("stacks").number(1, 99));
-    a.get("time", one.time, .05f, 600);
-    a.get("power", one.power, .001f, 10000);
-    a.get("chance", one.chance, .001f, 1);
-    a.get("self", one.self);
-    e.apply.push_back(std::move(one));
-  });
+  e.apply = readApply(n);
   n.get("boost", e.boost, 0, 10);
   n.get("boostTime", e.boostTime, 0, 600);
   if ((e.boost > 0) != (e.boostTime > 0)) n.at(e.boost > 0 ? "boost" : "boostTime").fail("needs both boost and boostTime above zero");
@@ -571,19 +577,19 @@ void readArena(const Node& n, ArenaDef& a) {
     a.spawns.push_back(p);
   });
 }
-Stats readStats(const Node& n) {
-  n.object().known({"health", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend"});
+Stats readStats(const Node& n, bool gift = false) {
+  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend"});
   Stats s;
   n.get("health", s.health, -1000, 1000), n.get("regen", s.regen, 0, 1000);
   byType(n, "damage", s.damage, -.9f, 10), byType(n, "resist", s.resist, -1, .8f), byType(n, "leech", s.leech, 0, 1);
-  for (const auto& [key, to] : {std::pair{"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}})
+  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}})
     n.get(key, *to, -.5f, 2);
   return s;
 }
 
 TrickDef readTrick(const Node& n) {
-  n.object().known({"kind", "amount", "time", "most", "range", "stats", "other"});
-  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread"};
+  n.object().known({"kind", "amount", "time", "most", "range", "stats", "other", "apply"});
+  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal"};
   TrickDef t;
   const std::string kind = n.at("kind").string();
   for (size_t i = 1; i < std::size(names); ++i) if (kind == names[i]) t.kind = Trick(i);
@@ -591,6 +597,7 @@ TrickDef readTrick(const Node& n) {
   n.get("amount", t.amount, 0, 10), n.get("time", t.time, .05f, 60), n.get("most", t.most, 0, 1000), n.get("range", t.range, 0, 100);
   if (n.has("stats")) t.stats = readStats(n.at("stats"));
   if (n.has("other")) t.other = readStats(n.at("other"));
+  t.apply = readApply(n);
   const auto need = [&](std::initializer_list<const char*> keys) { for (const char* k : keys) n.at(k); };
   switch (t.kind) {
     case Trick::Count: need({"most", "amount"}); break;
@@ -605,6 +612,11 @@ TrickDef readTrick(const Node& n) {
     case Trick::Moths: need({"most", "time", "range"}); break;
     case Trick::Mirror: need({"range"}); break;
     case Trick::Thread: need({"time", "amount", "most", "range"}); break;
+    case Trick::Mark: need({"apply"}); break;
+    case Trick::Scars: need({"most"}); if (t.most > .99f) n.at("most").fail("must not be more than 0.99"); break;
+    case Trick::Double: need({"range"}); break;
+    case Trick::Streak: need({"most", "stats"}); break;
+    case Trick::Arsenal: need({"time", "amount", "stats"}); break;
     case Trick::None: break;
   }
   return t;
@@ -672,7 +684,7 @@ void readShop(const Node& n, ShopDef& s) {
   }
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) s.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
   each(n, "items", [&](const Node& one) {
-    one.object().known({"id", "name", "icon", "about", "tier", "group", "from", "stats", "power", "trick"});
+    one.object().known({"id", "name", "icon", "about", "tier", "group", "from", "stats", "power", "trick", "imbue"});
     ItemDef d;
     d.id = one.at("id").string(), d.name = one.at("name").string();
     if (s.find(d.id) >= 0) one.at("id").fail("is used twice");
@@ -686,9 +698,18 @@ void readShop(const Node& n, ShopDef& s) {
     if (one.has("trick")) d.trick = readTrick(one.at("trick"));
     if (one.has("power")) d.power = readPower(one.at("power"), d.trick.kind);
     const Trick t = d.trick.kind;
-    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
+    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
     if (t == Trick::Moths && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
-    if (!one.has("stats") && !one.has("power") && !one.has("trick")) one.fail("needs \"stats\" or a \"power\"");
+    if (t == Trick::Arsenal) one.at("power");         // something has to set it off
+    if (one.has("imbue")) {
+      const Node gift = one.at("imbue").object();
+      gift.known({"damage", "leech", "cooldown", "effects", "abilities", "twice"});     // the others mean nothing to a single ability
+      d.imbue = true, d.gift = readStats(gift, true);
+      gift.get("twice", d.twice);
+      if (d.power.exists() && d.power.when != When::Cast && d.power.when != When::Spell) one.at("power").at("when").fail("must be \"cast\" or \"ability_hit\" for an item with \"imbue\"");
+      if (t != Trick::None && t != Trick::Arsenal) one.at("trick").fail("can't go with \"imbue\"");
+    }
+    if (!one.has("stats") && !one.has("power") && !one.has("trick") && !one.has("imbue")) one.fail("needs \"stats\", a \"power\" or an \"imbue\"");
     s.items.push_back(std::move(d));
   });
   if (s.items.size() > size_t(kMostItems)) n.at("items").fail("must not hold more than " + std::to_string(kMostItems) + " items");

@@ -182,9 +182,30 @@ struct Teller {
       const ItemDef* d = w->item(*f, i);
       if (!d) continue;
       if (d->trick.kind == Trick::Count && f->itemTally[i] == d->trick.most - 1) all *= 1 + d->trick.amount, note(d->name + ": your next attack hits harder");
+      if (d->trick.kind == Trick::Arsenal && f->itemTime[i] > 0) note(d->name + ": " + amountText(d->trick.amount * factor(DamageType::Magical)) + " magical damage more with every shot");
       if (d->trick.kind == Trick::Late) note(d->name + " repeats it after " + seconds(d->trick.time) + " with " + percent(d->trick.amount) + " of the damage");
     }
     return all;
+  }
+  // Items that are bound to this ability, see ItemDef::imbue.
+  void sealed(int slot) {
+    const Stats more = w->gift(*f, slot);
+    for (int t = 0; t < kDamageTypes; ++t) has.damage[t] += more.damage[t], has.leech[t] += more.leech[t];
+    has.effects += more.effects, has.abilities += more.abilities;
+    for (int i = 0; i < kItems; ++i) {
+      const ItemDef* d = w->item(*f, i);
+      if (!d || !d->imbue || int(f->imbued[i]) != slot || f->owner >= 0) continue;
+      if (d->twice) note(d->name + ": goes off a second time right afterwards");
+      if (const float back = std::max(d->gift.leech[0], d->gift.leech[1]); back > 0) note(d->name + ": " + percent(back) + " of its damage comes back as health");
+      if (d->trick.kind == Trick::Arsenal) note(d->name + ": " + percent(d->trick.stats.rate) + " faster attacks and " + amountText(d->trick.amount * factor(DamageType::Magical)) + " more magical damage with every shot, for " + seconds(d->trick.time));
+      else if (d->power.exists()) {
+        const std::string was = before;
+        before = d->name + ": ";
+        for (const Effect& e : d->power.effects) rest(e, true);
+        if (d->power.strikes) damage(d->power.strike.type, d->power.strike.damage, 1, "with its hit"), rest(d->power.strike, false);
+        before = was;
+      } else if (!d->twice) note(d->name + " makes it stronger");
+    }
   }
   AbilityInfo done() {
     for (AbilityInfo::Line& l : out.lines) if (!l.how.empty()) l.how[0] = char(std::toupper(static_cast<unsigned char>(l.how[0])));
@@ -195,6 +216,7 @@ struct Teller {
     const AbilityDef& a = d.ability(slot, pick);
     const bool weapon = slot == Attack || slot == AltAttack, here = f && f->def == def, raging = here && f->enraged;
     out.name = a.name, out.about = a.about;
+    if (here) sealed(slot);
     const float strength = attack(slot, pick);
     if (here && slot == Attack && strength > 1 && pick < kCarried && a.found > 0 && f->bag[slot][pick] > Common) {
       constexpr const char* kNames[] = {"", "Common", "Rare", "Epic", "Mythic"};

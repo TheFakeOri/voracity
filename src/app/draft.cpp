@@ -33,7 +33,18 @@ void ShopPage::updateDraft(const InputLayer& in, glm::vec2 pointer, glm::vec2 sc
   if (taken_ >= 0 && !sent_) {
     takenFor_ += dt;
     const float left = w.shopTime() > 0 ? w.shopTime() - w.phaseTime() : 100.f;
-    if (takenFor_ >= kLinger || left < 1) orders_.push_back(taken_ == kKeep ? kNotDone : buying(taken_)), sent_ = true;
+    if (takenFor_ >= kLinger || left < 1) {
+      const int place = taken_ == kKeep ? -1 : w.placeFor(f, taken_);
+      orders_.push_back(taken_ == kKeep ? kNotDone : buying(taken_)), sent_ = true;
+      if (bindTo_ > 0 && place >= 0) orders_.push_back(imbuing(place, bindTo_));
+    }
+  }
+  if (binding_ >= 0) {
+    const int item = binding_;
+    int to = updateImbue(in, pointer, ui, w, f, dt);
+    if (to <= 0 && binding_ >= 0 && w.shopTime() > 0 && w.shopTime() - w.phaseTime() < 1) to = w.bestFor(f, item);      // no time left to choose
+    if (to > 0) binding_ = -1, taken_ = item, bindTo_ = to, takenFor_ = 0, sound_ = "lock";
+    return;
   }
   std::vector<Choice> list;
   const bool open = taken_ < 0 && !f.done;
@@ -45,6 +56,7 @@ void ShopPage::updateDraft(const InputLayer& in, glm::vec2 pointer, glm::vec2 sc
   if (did.moved) sound_ = "move";
   for (int i = 0; i < n; ++i) if (in.keyPressed(GLFW_KEY_1 + i)) did.pressed = i;
   if (did.pressed < 0) return;
+  if (did.pressed != kKeep && w.shop().items[size_t(f.choices[did.pressed] - 1)].imbue && w.suits(f, f.choices[did.pressed] - 1)) { choose(w, f, f.choices[did.pressed] - 1), sound_ = "press"; return; }
   taken_ = did.pressed == kKeep ? kKeep : f.choices[did.pressed] - 1, takenFor_ = 0;
   sound_ = "lock";
 }
@@ -119,7 +131,7 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
     ui.frame(b, won ? kGlow : glm::mix(with(tier, .45f), kBrass, glow), won || on ? 2.f : 1.2f, 6);
     const float cx = b.mid().x, x = b.pos.x + 26, wide = b.size.x - 52;
     ui.text({x, b.pos.y + 26}, upper(kGroups[d.group]), {15, kGroupColors[d.group], kNarrow, .14f});
-    ui.text({b.right() - 26, b.pos.y + 26}, d.power.when == When::Key ? "ACTIVE" : tierName(d.tier), {15, d.power.when == When::Key ? kGlow : tier, kNarrow, .14f, 2});
+    ui.text({b.right() - 26, b.pos.y + 26}, d.power.when == When::Key ? "ACTIVE" : d.imbue ? "IMBUE" : tierName(d.tier), {15, d.power.when == When::Key || d.imbue ? kGlow : tier, kNarrow, .14f, 2});
     drawItem(ui, content, id, {{cx - 52, b.pos.y + 50}, {104, 104}}, 1, won);
     Letters name{29, won ? kGlow : kBone, kNarrow, .02f, 1};
     name.size *= std::min(1.f, wide / Ui::width(d.name, name));
@@ -127,6 +139,10 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
     ui.rule({cx, b.pos.y + 210}, wide, with(tier, .7f), 1.5f);
     float y = b.pos.y + 236;
     for (const std::string& line : statLines(d.stats)) y += ui.paragraph({x, y}, wide, line, {18, kBone, kNarrow, .02f}, 1.3f) + 3;
+    if (d.imbue) {
+      ui.text({x, y + 4}, "One ability of your choice", {17, kGlow, kNarrow, .04f}), y += 28;
+      for (const std::string& line : giftLines(d)) y += ui.paragraph({x + 12, y}, wide - 12, line, {18, kBone, kNarrow, .02f}, 1.3f) + 3;
+    }
     if (!d.about.empty()) {
       y += 6;
       ui.text({x, y}, powerLine(d, d.power.cooldown * (1 - std::min(.5f, w.stats(f).items))), {17, kGlow, kNarrow, .04f});
@@ -141,18 +157,12 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
   }
   // One's own
   ui.text({slot(0).pos.x, kFoot - 18}, "YOURS", {16, kDim, kNarrow, .16f});
-  int key = 0;
-  for (int i = 0; i < kItems; ++i) {
-    const Box b = slot(i);
-    const ItemDef* d = w.item(f, i);
-    if (!d) { ui.rect(b, {.05f, .052f, .062f, .8f}, 4), ui.frame(b, with(kBone, .14f), 1, 4); continue; }
-    drawItem(ui, content, f.items[i] - 1, b, 1);
-    if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x + 4, b.bottom() - 14}, kItemKeyNames[key++], 21);
-  }
+  drawOwn(ui, content, w, f);
   drawOthers(ui, content, roster, w, me, names);
   if (chosen) {
     if (const std::string whom = waitsFor(w, me, names); !whom.empty()) ui.text({1540, kFoot + 35}, Ui::fit("Waiting for " + whom, 330, {21, kDim, kNarrow, .05f}), {21, kDim, kNarrow, .05f, 2});
   } else if (full(f)) button(ui, keep(), "Keep what you have", focus_.on == kKeep, true, focus_.lit);
   hints(ui, {1540, 852}, {{controllerPrompts() ? "Enter" : "LMB", "Choose"}, {"Esc", "Menu"}});
+  drawImbue(ui, content, roster, w, f);
 }
 }

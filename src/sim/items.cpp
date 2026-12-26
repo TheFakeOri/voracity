@@ -9,7 +9,7 @@ float cut(float wait, float by) { return wait * (1 - std::clamp(by, -1.f, kMostC
 
 void add(Stats& to, const Stats& s, float times = 1) {
   const auto one = [times](float& all, float more) { all += more * times; };
-  one(to.health, s.health), one(to.regen, s.regen), one(to.speed, s.speed), one(to.rate, s.rate), one(to.ammo, s.ammo);
+  one(to.health, s.health), one(to.vigor, s.vigor), one(to.regen, s.regen), one(to.speed, s.speed), one(to.rate, s.rate), one(to.ammo, s.ammo);
   for (int t = 0; t < kDamageTypes; ++t) one(to.damage[t], s.damage[t]), one(to.resist[t], s.resist[t]), one(to.leech[t], s.leech[t]);
   one(to.cooldown, s.cooldown), one(to.dash, s.dash), one(to.items, s.items), one(to.effects, s.effects), one(to.abilities, s.abilities), one(to.tough, s.tough), one(to.mend, s.mend);
 }
@@ -24,6 +24,25 @@ float armed(const CharacterDef& c) {
     sum[s == Slot::Attack ? 0 : 1] += damage / std::max(.1f, std::max(a.cooldown, a.castTime + a.recover));
   }
   return sum[0] + sum[1] > 0 ? sum[0] / (sum[0] + sum[1]) : .5f;
+}
+bool harms(const CharacterDef& c, const Effect& e) {
+  if (e.damage > 0 || e.burn > 0 || e.bleed > 0 || e.kind == EffectKind::Summon) return true;
+  if (e.kind != EffectKind::Place && e.kind != EffectKind::Lob && e.kind != EffectKind::Trigger && e.kind != EffectKind::Projectile) return false;
+  if (e.index < 0 || size_t(e.index) >= c.things.size()) return false;
+  const ThingDef& k = c.things[size_t(e.index)];
+  return k.damage > 0 || std::any_of(k.effects.begin(), k.effects.end(), [](const Effect& x) { return x.damage > 0 || x.burn > 0 || x.bleed > 0; });
+}
+// Whether doing it twice does more than doing it once. Shields and haste only start anew, and there is one of whoever turns into something.
+bool doubles(const CharacterDef& c, const Effect& e) {
+  if (e.wielded || e.over || e.web) return false;
+  switch (e.kind) {
+    case EffectKind::MeleeCone: case EffectKind::AreaBurst: case EffectKind::Projectile: case EffectKind::Lob: case EffectKind::Squares: return e.damage > 0 || e.burn > 0 || e.purge > 0;
+    case EffectKind::Dash: return true;
+    case EffectKind::Aid: return e.heal > 0 || e.cards > 0 || e.purge > 0;
+    case EffectKind::Summon: return true;
+    case EffectKind::Place: return harms(c, e) && c.things[size_t(e.index)].limit > 1 && !c.things[size_t(e.index)].follows;
+    default: return false;
+  }
 }
 }  // namespace
 
@@ -42,6 +61,7 @@ bool link(ShopDef& shop, const std::vector<CharacterDef>& defs, std::string& err
     const auto effect = [&](Effect& e) { e.index = -1; for (Apply& a : e.apply) if ((a.index = lasts(a.what)) < 0) miss(i.id, a.what); };
     for (Effect& e : i.power.effects) effect(e);
     effect(i.power.strike);
+    for (Apply& a : i.trick.apply) if ((a.index = lasts(a.what)) < 0) miss(i.id, a.what);
     i.part = i.from.empty() ? -1 : shop.find(i.from);
     if (!i.from.empty() && (i.part < 0 || shop.items[size_t(i.part)].tier >= i.tier)) i.part = -1, miss(i.id, i.from + "\" of a lower tier, \"" + i.from);
   }
@@ -52,8 +72,7 @@ bool link(ShopDef& shop, const std::vector<CharacterDef>& defs, std::string& err
 Stats World::stats(const Fighter& f) const {
   Stats all;
   const Fighter& whose = f.owner >= 0 ? fighters_[size_t(f.owner)] : f;
-  float ruin = 0;
-  const TrickDef* ruined = nullptr;
+  const TrickDef *ruined = nullptr, *scarred = nullptr;
   for (int i = 0; i < kItems; ++i) {
     const ItemDef* d = item(whose, i);
     if (!d) continue;
@@ -63,12 +82,22 @@ Stats World::stats(const Fighter& f) const {
       case Trick::Root: if (whose.itemTally[i] >= d->trick.time) add(all, d->trick.stats); break;
       case Trick::Coat: add(all, whose.itemTally[i] > 0 ? d->trick.other : d->trick.stats); break;
       case Trick::Ruin: ruined = &d->trick; break;
+      case Trick::Scars: scarred = &d->trick; break;
+      case Trick::Streak: add(all, d->trick.stats, whose.itemTally[i]); break;
+      case Trick::Arsenal: if (whose.itemTime[i] > 0) add(all, d->trick.stats); break;
       default: break;
     }
   }
-  if (ruined) ruin = std::clamp(1 - whose.health / std::max(1.f, def(whose.def).health + all.health), 0.f, 1.f), add(all, ruined->stats, ruin);   // none of these change the health
+  if (ruined || scarred) {                               // none of these change the full health
+    const float missing = std::clamp(1 - whose.health / whole(whose, all), 0.f, 1.f);
+    constexpr size_t kMagic = size_t(DamageType::Magical);
+    if (ruined) add(all, ruined->stats, missing);
+    if (scarred) all.resist[kMagic] += std::min(missing, scarred->most), all.bound[kMagic] = std::max(all.bound[kMagic], std::min(missing, scarred->most));
+  }
+  all.rate = std::max(all.rate, -.75f);
   if (f.owner < 0) return all;
   Stats passed;
+  std::copy(std::begin(all.bound), std::end(all.bound), passed.bound);
   std::copy(std::begin(all.damage), std::end(all.damage), passed.damage), std::copy(std::begin(all.resist), std::end(all.resist), passed.resist);
   passed.effects = all.effects;
   return passed;
@@ -77,17 +106,69 @@ float World::cooldown(const Fighter& f, int slot, int pick) const {
   const float usual = def(f.def).ability(slot, pick).cooldown;
   if (slot == Slot::SwapBack) return usual;
   const Stats s = stats(f);
-  return slot == Slot::Attack || slot == Slot::AltAttack ? usual / (1 + s.rate) : cut(usual, slot == Slot::Dash ? s.dash : s.cooldown);
+  return slot == Slot::Attack || slot == Slot::AltAttack ? usual / (1 + s.rate) : cut(cut(usual, slot == Slot::Dash ? s.dash : s.cooldown), gift(f, slot).cooldown);
 }
-float World::rest(const Fighter& f, int slot, int pick) const { return cut(def(f.def).ability(slot, pick).rest, stats(f).cooldown); }
+float World::rest(const Fighter& f, int slot, int pick) const { return cut(cut(def(f.def).ability(slot, pick).rest, stats(f).cooldown), gift(f, slot).cooldown); }
 int World::ammo(const Fighter& f, int pick) const {
   const int usual = def(f.def).ability(Slot::Attack, pick).shells;
   return usual <= 0 ? 0 : std::clamp(int(std::ceil(float(usual) * (1 + stats(f).ammo) - .001f)), 1, kMostAmmo);      // rounded up, so that a gun with two shells gets something out of it as well
 }
 float World::reloadTime(const Fighter& f, int pick) const {
   const CharacterDef& d = def(f.def);
-  return d.ability(Slot::Attack, pick).reload / (f.enraged ? d.rage.reload : 1.f) / pace(f, Slot::Attack);
+  return d.ability(Slot::Attack, pick).reload / (f.enraged ? d.rage.reload : 1.f) / std::max(1.f, pace(f, Slot::Attack));      // a slower trigger doesn't make for slower hands
 }
+int World::burden(const Fighter& f) const {
+  int n = 0;
+  for (const Status& s : f.lasting) if (const LastingDef& k = lasting(s.kind); !k.good && k.most > 1) n += s.stacks;
+  return n;
+}
+
+// ---- items that are bound to an ability
+Stats World::gift(const Fighter& f, int slot) const {
+  Stats all;
+  if (slot <= Slot::Attack || slot >= kInputSlots || f.owner >= 0 || f.def != f.self) return all;       // the keys of another form do other things
+  for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->imbue && int(f.imbued[i]) == slot) add(all, d->gift);
+  return all;
+}
+int World::twice(const Fighter& f, int slot) const {
+  if (slot > Slot::Attack && slot < kInputSlots && f.owner < 0 && f.def == f.self) for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->twice && int(f.imbued[i]) == slot) return i;
+  return -1;
+}
+bool World::suits(const Fighter& f, int item) const {
+  const ItemDef& d = shop().items[size_t(item)];
+  return ((d.stats.ammo <= 0 && d.trick.kind != Trick::Streak) || def(f.self).loads()) && (!d.imbue || bestFor(f, item) > 0);
+}
+bool World::imbues(const Fighter& f, int item, int slot) const {
+  const CharacterDef& c = def(f.self);
+  if (item < 0 || size_t(item) >= shop().items.size() || slot <= Slot::Attack || slot >= kInputSlots || !c.abilities[slot].exists()) return false;
+  const ItemDef& d = shop().items[size_t(item)];
+  if (!d.imbue) return false;
+  if (d.twice) {                                           // whatever the player turns to with this key has to gain from it
+    bool all = true;
+    for (int i = 0; i < c.choices(slot) && all; ++i) if (const AbilityDef& a = c.ability(slot, i); a.chosen()) all = std::any_of(a.effects.begin(), a.effects.end(), [&](const Effect& e) { return doubles(c, e); });
+    return all;
+  }
+  const bool hits = d.power.when == When::Spell || d.gift.damage[0] > 0 || d.gift.damage[1] > 0 || d.gift.leech[0] > 0 || d.gift.leech[1] > 0;
+  if (!hits) return true;
+  for (int i = 0; i < c.choices(slot); ++i) {              // something in it has to do harm
+    const AbilityDef& a = c.ability(slot, i);
+    for (const std::vector<Effect>* list : {&a.effects, &a.raged, &a.last, &a.charge.peak}) for (const Effect& e : *list) if (harms(c, e)) return true;
+  }
+  return false;
+}
+int World::bestFor(const Fighter& f, int item) const {
+  const CharacterDef& c = def(f.self);
+  const bool often = shop().items[size_t(item)].power.exists();        // what goes off with each use wants an ability that is used a lot, anything else a big one
+  int best = 0;
+  float most = 0;
+  for (int s = Slot::Attack + 1; s < kInputSlots; ++s) {
+    if (!imbues(f, item, s)) continue;
+    const float wait = std::max({.5f, c.abilities[s].cooldown, c.abilities[s].rest}), worth = often ? 1 / wait : wait * (s == Slot::Dash ? .3f : s == Slot::Ult ? .4f : 1.f);
+    if (worth > most) most = worth, best = s;
+  }
+  return best;
+}
+bool World::drafted(const Fighter& f) const { return market_ == Market::Draft && std::any_of(std::begin(f.choices), std::end(f.choices), [&](uint8_t c) { return c > 0 && placeOf(f, c - 1) >= 0; }); }
 
 // ---- the shop
 float World::shopTime() const {
@@ -102,12 +183,13 @@ int World::price(const Fighter& f, int item) const {
 }
 Deal World::deal(const Fighter& f, int item) const {
   if (!trading() || item < 0 || size_t(item) >= shop().items.size() || f.brain == Brain::Creature) return Deal::Closed;
-  if (market_ == Market::Draft && (f.done || std::find(std::begin(f.choices), std::end(f.choices), uint8_t(item + 1)) == std::end(f.choices))) return placeOf(f, item) >= 0 ? Deal::Owned : Deal::Closed;
+  if (market_ == Market::Draft && (f.done || drafted(f) || std::find(std::begin(f.choices), std::end(f.choices), uint8_t(item + 1)) == std::end(f.choices))) return placeOf(f, item) >= 0 ? Deal::Owned : Deal::Closed;
   if (const Deal d = takes(f, item); d != Deal::Fine) return d;
   return price(f, item) > f.gold ? Deal::Poor : Deal::Fine;
 }
 Deal World::takes(const Fighter& f, int item) const {
   if (placeOf(f, item) >= 0) return Deal::Owned;
+  if (shop().items[size_t(item)].imbue && !bestFor(f, item)) return Deal::Useless;
   const int place = placeFor(f, item);
   int keys = 0;
   for (int i = 0; i < kItems; ++i) if (const ItemDef* has = this->item(f, i); has && i != place) keys += has->power.when == When::Key;
@@ -128,15 +210,22 @@ int World::placeFor(const Fighter& f, int item) const {
 
 void World::Ops::trade(Fighter& f, uint8_t order) {
   if (!w.trading() || order == 0) return;
+  if (order >= kImbue && order < kSell) {                  // as often as the player likes, for as long as the shop is open
+    const int place = (order - kImbue) / (kInputSlots - 1), slot = (order - kImbue) % (kInputSlots - 1) + 1;
+    if (place >= kItems || !f.items[place] || !w.imbues(f, f.items[place] - 1, slot)) return;
+    f.imbued[place] = uint8_t(slot);
+    f.done |= w.drafted(f);
+    return;
+  }
   if (w.market_ == Market::Draft && order >= kSell) {      // nothing is sold. Whoever doesn't choose gets what suits it, or keeps what it has once there is no room
-    const int best = order == kDone && !f.done ? suited(f) : -1;
+    const int best = order == kDone && !f.done && !w.drafted(f) ? suited(f) : -1;
     f.done |= order == kDone || (order == kNotDone && f.items[kItems - 1]);
     if (best < 0) return;
     f.done = false, order = buying(best);
   }
   if (order == kDone || order == kNotDone) { f.done = order == kDone && w.phase_ == Phase::Shop; return; }
   const float before = w.most(f), held = w.stats(f).ammo;
-  const auto forget = [&](int place) { f.itemWait[place] = f.itemFor[place] = f.itemTally[place] = f.itemTime[place] = 0, f.itemMate[place] = 0; };
+  const auto forget = [&](int place) { f.itemWait[place] = f.itemFor[place] = f.itemTally[place] = f.itemTime[place] = 0, f.itemMate[place] = 0, f.imbued[place] = 0; };
   const auto tell = [&](EventKind kind, int item, int gold) { Event& e = emit(kind, f, dirOf(f.facing)); e.item = item, e.amount = float(gold), e.fx = w.shop().items[size_t(item)].id; };
   if (order >= kSell && order < kSell + kItems) {
     const int place = order - kSell;
@@ -155,7 +244,8 @@ void World::Ops::trade(Fighter& f, uint8_t order) {
     f.gold -= price, f.worth[place] += price;          // the whole price comes back for as long as the shop stays open
     forget(place);
     tell(EventKind::Bought, item, price);
-    f.done |= w.market_ == Market::Draft;
+    if (w.shop().items[size_t(item)].imbue) f.imbued[place] = uint8_t(w.bestFor(f, item));
+    f.done |= w.market_ == Market::Draft && !(f.imbued[place] && f.brain == Brain::Human);      // whoever has to say yet which ability it is for isn't done
   }
   if (w.stats(f).ammo != held) fill(f);
   if (f.act == Act::Dead) return;
@@ -287,11 +377,12 @@ void World::Ops::items(Fighter& f, const Input& in, bool canAct) {
   }
 }
 
-void World::Ops::trigger(Fighter& f, When when, int other) {
+void World::Ops::trigger(Fighter& f, When when, int other, int slot) {
   if (w.phase_ != Phase::Fighting || f.owner >= 0 || f.act == Act::Dead || f.health <= 0) return;
   for (int i = 0; i < kItems; ++i) {
     const ItemDef* d = w.item(f, i);
     if (!d || d->power.when != when || f.itemWait[i] > 0) continue;
+    if (d->imbue ? f.def != f.self || slot != int(f.imbued[i]) : when == When::Cast && slot == Slot::Dash) continue;      // a dash is no skill, but it can be bound to
     if (when == When::Low && f.health >= d->power.share * w.most(f)) continue;
     release(f, i, other >= 0 ? w.fighters_[size_t(other)].pos : f.pos + dirOf(f.facing), other);
   }
@@ -309,6 +400,7 @@ void World::Ops::release(Fighter& f, int place, glm::vec2 aim, int other) {
   f.itemWait[place] = f.itemFor[place] = cut(p.cooldown, w.stats(f).items);
   Event& e = emit(p.when == When::Key ? EventKind::ItemUsed : EventKind::ItemSprung, f, norm(aim - f.pos, dirOf(f.facing)));
   e.other = other, e.amount = f.itemWait[place], e.fx = w.shop().items[size_t(item)].id;
+  if (w.item(f, place)->trick.kind == Trick::Arsenal) f.itemTime[place] = w.item(f, place)->trick.time;
   if (w.item(f, place)->trick.kind == Trick::Kettle) {
     for (Effect each : p.effects) each.damage = f.itemTally[place], perform(f, each, aim);
     f.itemTally[place] = 0;
@@ -375,6 +467,14 @@ bool World::Ops::pull(Fighter& f, int place, glm::vec2 aim) {
       other = o->id, f.itemMate[place] = o->id + 1, f.itemTime[place] = t.time;
       break;
     }
+    case Trick::Double: {
+      Fighter* o = mark(f, aim, t.range);
+      if (!o || w.burden(*o) == 0) return false;
+      const std::vector<Status> all = o->lasting;
+      for (const Status& s : all) if (const LastingDef& k = w.lasting(s.kind); !k.good && k.most > 1) inflict(*o, s.kind, s.stacks, kStep, s.power, s.by, s.slot, s.type);      // so short that it doesn't last any longer for it
+      other = o->id;
+      break;
+    }
     default: break;
   }
   release(f, place, aim, other);
@@ -392,6 +492,7 @@ void World::Ops::tricks(Fighter& f, const Input& in) {
       case Trick::Lantern:
         if (time > 0 && (time -= kStep) < kEps) time = 0, f.itemWait[i] = f.itemFor[i] = cut(d->power.cooldown, w.stats(f).items);
         break;
+      case Trick::Arsenal: if (time > 0 && (time -= kStep) < kEps) time = 0; break;
       case Trick::Thread: {
         if (time <= 0 || f.itemMate[i] <= 0) break;
         Fighter& o = w.fighters_[size_t(f.itemMate[i] - 1)];
@@ -412,6 +513,22 @@ void World::Ops::tricks(Fighter& f, const Input& in) {
   }
 }
 
+// What became of the shots of a streak in this step. Those that were fired together count as one, and one of them is enough.
+void World::Ops::streaks() {
+  for (size_t i = 0; i < shots.size(); ++i) {
+    const Shot s = shots[i];
+    if (std::any_of(shots.begin(), shots.begin() + std::ptrdiff_t(i), [&](const Shot& o) { return o.id == s.id; })) continue;
+    Shot::Ends end = s.end;
+    for (const Shot& o : shots) if (o.id == s.id) end = std::max(end, o.end);
+    bool flying = false;
+    for (Projectile& p : w.projectiles_) if (p.shot == s.id) flying = true, p.shot = end == Shot::Missed ? p.shot : 0;
+    if (end == Shot::Struck || (end == Shot::Missed && flying)) continue;
+    Fighter& f = w.fighters_[size_t(s.owner)];
+    if (const int place = trick(f, Trick::Streak); place >= 0) f.itemTally[place] = end == Shot::Hit ? std::min(w.item(f, place)->trick.most, f.itemTally[place] + 1) : 0.f;
+  }
+  shots.clear();
+}
+
 void World::Ops::again(const Fighter& f, const Effect& e) {
   const int place = trick(f, Trick::Late);
   if (place < 0 || e.damage <= 0 || (e.kind != EffectKind::MeleeCone && e.kind != EffectKind::Projectile && e.kind != EffectKind::AreaBurst && e.kind != EffectKind::Lob)) return;
@@ -425,6 +542,17 @@ void World::Ops::again(const Fighter& f, const Effect& e) {
   w.late_.push_back(std::move(a));
 }
 
+// The whole of an ability once more: every effect as long after its first time as the ability takes, and a moment.
+void World::Ops::twice(const Fighter& f, const Effect& e) {
+  const int place = f.castSlot < kInputSlots && w.casting(f).chosen() ? w.twice(f, f.castSlot) : -1;
+  if (place < 0) return;
+  const std::vector<Effect>& all = w.castEffects(f);
+  float begins = 100, ends = 0;
+  for (const Effect& x : all) begins = std::min(begins, x.at), ends = std::max(ends, x.at + (x.kind == EffectKind::Dash ? x.duration + .06f : 0.f));
+  Again a{f.id, f.items[place] - 1, std::max(.3f, ends - begins + .15f), {w.memory_[size_t(f.id)].castReach, 0}, f.castDir, e, f.castSlot, f.castPick, true, w.memory_[size_t(f.id)].nextEffect == 1};
+  w.late_.push_back(std::move(a));
+}
+
 void World::Ops::late() {
   for (size_t i = 0; i < w.late_.size(); ++i) {
     if ((w.late_[i].left -= kStep) >= kEps) continue;
@@ -432,6 +560,13 @@ void World::Ops::late() {
     w.late_.erase(w.late_.begin() + std::ptrdiff_t(i--));
     Fighter& f = w.fighters_[size_t(a.owner)];
     if (f.act == Act::Dead || w.phase_ != Phase::Fighting) continue;
+    if (a.here) {
+      if (f.stunned > 0 || f.def != f.self || int(a.pick) >= w.def(f.def).choices(a.slot)) continue;
+      const glm::vec2 way = a.effect.kind == EffectKind::Dash ? a.aim : dirOf(f.facing);
+      if (a.first) { Event& e = emit(EventKind::ItemSprung, f, way); e.item = a.item, e.fx = w.shop().items[size_t(a.item)].id; }
+      perform(f, a.effect, f.pos + way * std::max(.1f, a.pos.x), a.slot, a.pick);
+      continue;
+    }
     const glm::vec2 here = f.pos;
     f.pos = a.pos, item = a.item;
     perform(f, a.effect, a.aim);
@@ -444,7 +579,7 @@ void World::Ops::won(int team) {
 }
 
 // Besides whatever the fighter is casting, which goes on. Only a leap ends it.
-void World::Ops::perform(Fighter& f, const Effect& e, glm::vec2 aim) {
+void World::Ops::perform(Fighter& f, const Effect& e, glm::vec2 aim, int as, uint8_t with) {
   Memory& m = w.memory_[size_t(f.id)];
   const glm::vec2 to = aim - f.pos, dir = norm(to, dirOf(f.facing));
   float reach = std::min(e.range, glm::length(to));
@@ -454,7 +589,7 @@ void World::Ops::perform(Fighter& f, const Effect& e, glm::vec2 aim) {
     breakOff(f);                                       // what it had not done yet costs nothing
     f.charging = 0, f.chargeSlot = -1, f.perch = 0, f.lift = 0;
     f.dashing = true, f.castDir = dir;
-    m.dash = e, m.dashLeft = e.duration, m.dashVel = dir * ((e.toAim ? reach : e.range) / e.duration), m.dashHits = 0, m.dashFrom = f.pos;
+    m.dash = e, m.dashLeft = e.duration, m.dashVel = dir * ((e.toAim ? reach : e.range) / e.duration), m.dashHits = 0, m.dashFrom = f.pos, m.dashSlot = int8_t(as);
     if (e.invulnerable) f.invulnerable = std::max(f.invulnerable, e.duration);
     emit(EventKind::DashStart, f, dir).fx = e.fx;
     return;
@@ -463,7 +598,7 @@ void World::Ops::perform(Fighter& f, const Effect& e, glm::vec2 aim) {
   const uint8_t pick = f.castPick;
   const glm::vec2 castDir = f.castDir, castPoint = f.castPoint;
   const float castReach = m.castReach;
-  f.castSlot = -1, f.castPick = 0, f.castDir = dir, f.castPoint = f.pos + dir * reach, m.castReach = reach;
+  f.castSlot = as, f.castPick = with, f.castDir = dir, f.castPoint = f.pos + dir * reach, m.castReach = reach;
   fire(f, e);
   if (f.stunned <= 0) f.castSlot = slot;
   f.castPick = pick, f.castDir = castDir, f.castPoint = castPoint, m.castReach = castReach;
@@ -487,11 +622,12 @@ void World::Ops::press(const Fighter& self, Input& in) {
     if (t.kind == Trick::Lantern && left > 0) wants = tally - self.health > 30 || (left < .5f && tally > self.health + 5);
     else if (t.kind == Trick::Coat) wants = near && m.skill && (tally > 0) == (self.health < w.most(self) * .5f);     // the soft side when hurt, the sharp one otherwise
     else if (t.kind == Trick::Kettle) wants = near && dist < p.range && tally > t.most * .5f;
+    else if (t.kind == Trick::Double) wants = near && m.skill && dist < t.range && w.burden(w.fighters_[size_t(m.target)]) >= 5;
     else switch (p.bot) {
       case PowerDef::Bot::Near: wants = near && m.skill && dist < p.range; break;
       case PowerDef::Bot::Far: wants = near && m.skill && dist > p.range && self.castSlot < 0; break;
       case PowerDef::Bot::Hurt: wants = m.skill && self.health < w.most(self) * .45f && (near || m.lost < 2); break;
-      case PowerDef::Bot::Held: wants = m.skill && (self.stunned > .25f || self.slowAmount > .3f); break;
+      case PowerDef::Bot::Held: wants = m.skill && (self.stunned > .25f || self.slowAmount > .3f || w.burden(self) >= 15); break;
     }
     if (!wants) continue;
     in.use[k] = true;

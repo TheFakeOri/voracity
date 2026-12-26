@@ -74,8 +74,11 @@ void Game::watchNext() {
 void Game::newMatch() {
   if (match_) return;
   for (int i : {character_, opponent_}) if (std::string problem; !content_.prepare(i, problem)) logLine(problem);
-  std::vector<int> kept;                      // in training you keep your items when somebody else takes the field
-  if (offline_ && training() && world_->market() == Market::Open) for (const uint8_t i : world_->fighters()[size_t(me_)].items) if (i) kept.push_back(i - 1);
+  std::vector<std::pair<int, int>> kept;      // an item and the ability it is bound to: in training you keep your items when somebody else takes the field
+  if (offline_ && training() && world_->market() == Market::Open) {
+    const Fighter& f = world_->fighters()[size_t(me_)];
+    for (int i = 0; i < kItems; ++i) if (f.items[i]) kept.push_back({f.items[i] - 1, f.self == character_ ? f.imbued[i] : 0});
+  }
   offline_ = std::make_unique<World>(content_.arena, content_.defs, seed_ + uint32_t(matches_++), content_.shop);
   offline_->addFighter(character_, 0, Brain::Human, content_.arena.spawns[0]);
   offline_->addFighter(opponent_, 1, versusBot_ ? Brain::Bot : Brain::Dummy, content_.arena.spawns[1]);
@@ -88,7 +91,10 @@ void Game::newMatch() {
   me_ = 0;
   mode_ = {versusBot_, false, {"You", versusBot_ ? std::string(kLevels[level_].name) + " bot" : "Dummy"}};
   begin();
-  if (rounds_ == 0) for (int i : kept) page_.ask(buying(i));
+  if (rounds_ == 0) for (size_t i = 0; i < kept.size(); ++i) {
+    page_.ask(buying(kept[i].first));
+    if (kept[i].second > 0) page_.ask(imbuing(int(i), kept[i].second));
+  }
   if (log_) std::printf("%.2f match %s against %s (%s)\n", double(steps_) * World::kStep, content_.defs[size_t(character_)].name.c_str(),
                         content_.defs[size_t(opponent_)].name.c_str(), versusBot_ ? "bot" : "dummy");
 }
@@ -1312,13 +1318,18 @@ void Game::itemEvent(const Event& e, bool shown) {
   if (!shown) return;
   if (p.when == When::Fatal) hud_.word(over, d.name.c_str()), camera_.shake(.4f);
   if (d.trick.kind == Trick::Coin) hud_.word(over, "Ready again");
+  if (d.twice) {                                                  // the spark that sets it off once more
+    effects_.aura(e.pos, {.55f, .78f, .95f});
+    return;
+  }
   if (d.trick.kind == Trick::Moths) return;                       // they are seen anyway
   const glm::vec3 color = world_->def(f.def).color;
-  if (p.strikes && e.other >= 0) {
+  if ((p.strikes || d.trick.kind == Trick::Double) && e.other >= 0) {
     const glm::vec2 at = world_->fighters()[size_t(e.other)].pos;
     const FxStyle style = styleFor(p.strike.fx, EffectKind::AreaBurst, color);
     if (p.strike.radius > 0) effects_.burst(at, p.strike.radius, style);
     if (d.trick.kind == Trick::Mirror) effects_.dashStart(at, e.dir, style), effects_.dashStart(e.pos, -e.dir, style);
+    if (d.trick.kind == Trick::Double) effects_.aura(at, style.color), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Doubled");
     if (d.trick.kind == Trick::Thread) effects_.aura(at, style.color), effects_.aura(e.pos, style.color);
   }
   for (const Effect& x : p.effects) if (x.kind == EffectKind::Aid) {

@@ -42,7 +42,7 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   if (k.blind && w.def(f.def).blind) return;             // nothing to take away
   if (time <= 0) time = k.time;
   const Fighter& from = w.fighters_[size_t(by)];
-  const float longer = std::max(.2f, 1 + w.stats(from).effects - (from.team != f.team ? w.stats(f).tough : 0.f));
+  const float longer = std::max(.2f, 1 + w.stats(from).effects + (slot >= 0 ? w.gift(from, slot).effects : 0.f) - (from.team != f.team ? w.stats(f).tough : 0.f));
   time *= longer;
   auto s = std::find_if(f.lasting.begin(), f.lasting.end(), [&](const Status& each) { return each.kind == kind; });
   if (s == f.lasting.end()) {

@@ -129,6 +129,27 @@ void what_an_item_counts() {
   }
   CHECK(stronger == 1);
 }
+// What an ability gains from an item that is bound to it: told, and done, by that one alone.
+void what_an_imbued_ability_gains() {
+  const auto bound = [](Trial& t, const char* item, int slot) {
+    t.give(item);
+    t.in[0].order = imbuing(t.w.placeOf(t.me(), t.shop.find(item)), slot); t.step();
+    t.in[0].order = 0; t.step();
+    CHECK(int(t.me().imbued[t.w.placeOf(t.me(), t.shop.find(item))]) == slot);
+  };
+  const auto says = [](const AbilityInfo& info, const char* what) { return std::any_of(info.notes.begin(), info.notes.end(), [&](const std::string& n) { return n.find(what) != std::string::npos; }); };
+  bool typed = true;
+  Trial t("strafe", 3);
+  const float plain = total(t.info(Skill)), fire = total(t.info(Skill3));
+  bound(t, "ember_seal", Skill);
+  const float told = total(t.info(Skill));
+  CHECK(std::abs(told - plain * 1.3f) < .02f && says(t.info(Skill), "Ember Seal") && std::abs(told - t.use(Skill, 2.5f, typed, DamageType::Magical)) < .02f);
+  CHECK(std::abs(total(t.info(Skill3)) - fire) < .001f && !says(t.info(Skill3), "Ember Seal"));
+  Trial u("strafe", 3);
+  bound(u, "car_battery", Skill);
+  CHECK(says(u.info(Skill), "Car Battery: goes off a second time"));
+  CHECK(std::abs(2 * total(u.info(Skill)) - u.use(Skill, 3, typed, DamageType::Magical)) < .03f);
+}
 void everything_is_told() {
   const std::vector<CharacterDef> all = cast();
   const std::vector<LastingDef> kinds = lastingOf(all);
@@ -155,7 +176,7 @@ void everything_is_told() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"counting", what_an_item_counts}, {"everything", everything_is_told}};
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"counting", what_an_item_counts}, {"imbued", what_an_imbued_ability_gains}, {"everything", everything_is_told}};
   int ran = 0;
   for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
   std::printf("%d failures\n", failures);

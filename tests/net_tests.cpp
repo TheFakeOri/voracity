@@ -59,7 +59,10 @@ Input wild(const World& w, int me, std::mt19937& rng) {
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = int(rng() % 100) < (s == Attack ? 70 : d < 6 ? 6 : 2);
   if (w.def(f.def).choices(Attack) > 1 || w.def(f.def).choices(Skill2) > 1) in.turn = rng() % 100 < 2 ? 1 : rng() % 100 < 2 ? -1 : 0;
   for (bool& key : in.use) key = rng() % 100 < 8;
-  if (w.trading() && w.market() == Market::Draft) in.order = rng() % 100 < 3 ? buying(f.choices[rng() % kChoices] - 1) : 0;
+  int bound = -1;                                // an item that is for one ability
+  for (int i = 0; i < kItems; ++i) if (f.imbued[i] && (bound < 0 || rng() % 2)) bound = i;
+  if (w.trading() && bound >= 0 && (w.drafted(f) || rng() % 20 == 0)) in.order = rng() % 2 ? imbuing(bound, 1 + int(rng() % (kInputSlots - 1))) : 0;
+  else if (w.trading() && w.market() == Market::Draft) in.order = rng() % 100 < 3 ? buying(f.choices[rng() % kChoices] - 1) : 0;
   else if (w.trading() && rng() % 100 < 12) in.order = rng() % 6 ? buying(int(rng() % w.shop().items.size())) : rng() % 3 ? selling(int(rng() % kItems)) : kDone;
   return in;
 }
@@ -253,7 +256,7 @@ TEST(rollback, both_choose_from_the_same_draft) {
   for (int a = 0; a < kFighters; ++a) {
     const Outcome o = duel(a, (a + 2) % kFighters, uint32_t(a + 50), {7, 5, 10}, 4800, a * 6, true);
     CHECK(o.steps == 4800 && o.sums[0] == o.sums[1] && o.certain[0] == o.certain[1]);
-    CHECK(o.owned[0] >= 1 && o.owned[0] == o.owned[1] && o.owned[0] >= std::min(kItems, o.rounds - 1) && o.owned[0] <= o.rounds);
+    for (const int n : o.owned) CHECK(n >= 1 && n >= std::min(kItems, o.rounds - 1) && n <= o.rounds);      // the last draft may still be open
     rounds += o.rounds;
   }
   std::printf("  %d rounds\n", rounds);

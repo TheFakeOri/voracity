@@ -383,6 +383,10 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
     if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick)}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
+    if (f.def == f.self && f.owner < 0) {            // the items that are bound to it, small in the corner
+      float at = b.right() - 13;
+      for (int n = 0; n < kItems; ++n) if (const ItemDef* d = world.item(f, n); d && d->imbue && int(f.imbued[n]) == i) drawItem(ui, content, f.items[n] - 1, {{at, b.pos.y - 5}, {19, 19}}, f.act == Act::Dead ? .3f : 1.f), at -= 23;
+    }
     if (next) ui.soft(b, with(kBrass, .28f), 10, 3), ui.frame(b.grown(3), with(kGlow, .55f + .45f * std::sin(time_ * 16)), 2, 4);        // its turn comes in a moment
     if (vain > 0) {
       ui.rect(b, with(kBad, .38f * shake), 3), ui.frame(b, with(kBad, saturate(vain * 2)), 2, 3);
@@ -476,7 +480,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     const ItemDef* d = world.item(f, i);
     if (!d) { ui.rect(b, with(kInk, .45f), 4), ui.frame(b, with(kBone, .08f), 1, 4); continue; }
     const float left = f.itemWait[i], tally = f.itemTally[i];
-    const bool cooling = left > 0 && d->trick.kind != Trick::Moths, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Thread);
+    const bool cooling = left > 0 && d->trick.kind != Trick::Moths && d->trick.kind != Trick::Arsenal, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Arsenal || d->trick.kind == Trick::Thread);
     const bool rooted = d->trick.kind == Trick::Root && tally >= d->trick.time;
     drawItem(ui, content, f.items[i] - 1, b, f.act == Act::Dead ? .3f : cooling ? .45f : 1.f, on || rooted);
     if (cooling) {
@@ -492,8 +496,10 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
       case Trick::Kettle: if (!cooling) count = std::to_string(int(tally)); break;
       case Trick::Moths: count = std::to_string(int(tally)); break;
       case Trick::Coat: count = tally > 0 ? "Silk" : "Lead"; break;
-      case Trick::Lantern: case Trick::Thread: if (on) count = whole(f.itemTime[i]) + " s"; break;
+      case Trick::Lantern: case Trick::Thread: case Trick::Arsenal: if (on) count = whole(f.itemTime[i]) + " s"; break;
       case Trick::Ruin: count = "+" + std::to_string(int(std::lround(100 * d->trick.stats.damage[0] * saturate(1 - share(world, f))))) + "%"; break;
+      case Trick::Streak: if (tally > 0) count = "+" + std::to_string(int(std::lround(100 * d->trick.stats.damage[0] * std::min(tally, d->trick.most)))) + "%"; break;
+      case Trick::Scars: count = std::to_string(int(std::lround(100 * std::min(d->trick.most, saturate(1 - share(world, f)))))) + "%"; break;
       default: break;
     }
     if (!count.empty()) {
@@ -502,6 +508,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
       ui.rect({{b.right() - w, b.pos.y}, {w, 17}}, with(kInk, .82f), 3), ui.text({b.right() - 3.5f, b.pos.y + 8.5f}, count, l);
     }
     if (d->power.when == When::Key && key < kItemKeys) ui.key({b.pos.x - 4, b.bottom() - 7}, kItemKeyNames[key++], 19, cooling ? .55f : 1.f);
+    if (d->imbue && f.imbued[i]) ui.key({b.pos.x - 4, b.bottom() - 7}, keyOf(f.imbued[i]), 19, cooling ? .55f : 1.f);
   }
 }
 

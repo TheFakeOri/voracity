@@ -329,6 +329,8 @@ int run(const Options& options) {
         case MenuAction::Settings: case MenuAction::None: break;
       }
       if (!menu.open()) toFight();
+    } else if (game.shopping() && input.back() && game.shopBack()) {
+      input.releaseAll();
     } else if (game.training() && game.shopping() && (input.back() || input.keyPressed(GLFW_KEY_B))) {
       game.toggleShop(), sounds.menu("back"), input.releaseAll();
     } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (game.shopping() && input.back()) || (!online && (input.focusLost() || input.padLost() || minimised))) {

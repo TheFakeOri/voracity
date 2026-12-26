@@ -288,7 +288,7 @@ void World::Ops::summon(Fighter& f, const Effect& e) {
   const glm::vec2 at = f.castPoint - f.castDir * std::max(0.f, w.memory_[size_t(f.id)].castReach - e.range);
   if (seat->act != Act::Dead) emit(EventKind::Expired, *seat, dirOf(seat->facing)).amount = float(seat->def);
   Fighter c;
-  c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = e.index, c.home = f.home;
+  c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = e.index, c.home = f.home, c.called = int8_t(f.castSlot);
   c.pos = c.castPoint = d.summon.flies ? glm::clamp(at, -w.arena().half + d.radius, w.arena().half - d.radius) : freeSpot(w.ground(), at, d.width());
   c.castDir = f.castDir, c.facing = angleOf(f.castDir);
   c.health = d.health, c.life = d.summon.life * (1 + w.stats(f).abilities), c.entering = c.invulnerable = d.summon.enter;
@@ -405,7 +405,7 @@ void World::Ops::goOff(Thing& t, const Effect& e) {
       const glm::vec2 dir = norm(glm::length(by.vel) > .5f ? by.vel : dirOf(by.facing), dirOf(by.facing));
       by.castSlot = -1, by.castTime = 0;
       by.dashing = true, by.castDir = dir;
-      m.dash = e, m.dashLeft = e.duration, m.dashVel = dir * (e.range / e.duration), m.dashHits = 0, m.dashFrom = by.pos;
+      m.dash = e, m.dashLeft = e.duration, m.dashVel = dir * (e.range / e.duration), m.dashHits = 0, m.dashFrom = by.pos, m.dashSlot = int8_t(by.castSlot);
       by.air = e.duration;
       if (e.invulnerable) by.invulnerable = std::max(by.invulnerable, e.duration);
       emit(EventKind::DashStart, by, dir).fx = e.fx;

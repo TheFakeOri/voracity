@@ -8,6 +8,8 @@ struct World::Ops {
   World& w;
   std::vector<PendingHit> hits{};
   int item = -1;                                 // whose effects are being done just now
+  struct Shot { int owner, id; enum Ends { Missed, Struck, Hit } end; };      // for Trick::Streak. Struck: something that isn't an opponent, which neither counts nor ends it
+  std::vector<Shot> shots{};
   bool solid = false;                            // a wall has been finished in this step
 
   float random();                       // 0..1
@@ -65,15 +67,17 @@ struct World::Ops {
   void offer(Fighter&);                             // the choices of a draft
   int suited(const Fighter&);                       // among them, or -1 to keep what it has
   void items(Fighter&, const Input&, bool canAct);  // waits, health that comes back, keys
-  void trigger(Fighter&, When, int other = -1);
+  void trigger(Fighter&, When, int other = -1, int slot = -1);     // slot: of the ability that did it
   void release(Fighter&, int place, glm::vec2 aim, int other);     // the power of one of them
-  void perform(Fighter&, const Effect&, glm::vec2 aim);
+  void perform(Fighter&, const Effect&, glm::vec2 aim, int as = -1, uint8_t with = 0);     // as, with: the slot and the choice it counts for
   int trick(const Fighter&, Trick) const;           // the place of an item with this trick, or -1
   Fighter* mark(const Fighter&, glm::vec2 aim, float range);   // the opponent it can see that is closest to the aim
   void tricks(Fighter&, const Input&);              // what goes on in every step
   bool pull(Fighter&, int place, glm::vec2 aim);    // the key of a trick. False if there is nothing to do, and then it costs nothing
   void again(const Fighter&, const Effect&);        // remembers an attack for later
+  void twice(const Fighter&, const Effect&);        // and an ability
   void late();
+  void streaks();
   void won(int team);
   int saved(const Fighter&) const;                  // the place of an item that would keep it alive now, or -1
   void press(const Fighter&, Input&);               // the keys of a bot

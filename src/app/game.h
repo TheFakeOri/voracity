@@ -56,6 +56,7 @@ public:
   const World& world() const { return *world_; }
   const Fighter& me() const { return world_->fighters()[size_t(me_)]; }
   bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
+  bool shopBack() { return page_.back(); }                                 // closes only what lies over the shop
   void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
   bool step();                                                  // one fixed simulation step; false = somebody's commands are missing, try again later

@@ -258,12 +258,13 @@ In a draft nobody has gold. Before each round you get four items to choose one f
 - Once all six places are full, the new item takes the place of your weakest one. The card says which, and you may also keep what you have.
 - Against the bot you have as long as you like. Between players there are 25 seconds (37 before the first round). Whoever hasn't chosen by then gets the one that suits their fighter best.
 
-Thirty regular items:
+Thirty-four regular items:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
 | I | Weapon | Whetstone | Passive | +10% physical damage. |
 | I | Weapon | Quick Strap | Passive | +10% attack speed. |
+| I | Weapon | Spare Pouch | Passive | +5% physical damage, +30% max ammo. |
 | I | Weapon | Barbed Edge | Passive, 6 s | Your next weapon hit makes them bleed for 8 damage over 4 seconds. |
 | I | Body | Thick Hide | Passive | +20 health. |
 | I | Body | Worn Boots | Passive | +6% run speed. |
@@ -271,17 +272,20 @@ Thirty regular items:
 | I | Abilities | Chipped Focus | Passive | +14% magical damage. |
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
+| II | Weapon | Drum Magazine (from Spare Pouch) | Passive | +8% attack speed, +60% max ammo. |
 | II | Weapon | Butcher's Hone (from Whetstone) | Passive | +20% physical damage, 6% of physical damage dealt back as health. |
 | II | Weapon | Hair Trigger (from Quick Strap) | Passive, 7 s | +16% attack speed. After a dash you deal 20% more damage for 2.5 seconds. |
 | II | Weapon | Throwing Hatchet | Active, 14 s | +8% physical damage. Throw it for 18 damage. It slows by 40% for 1.5 seconds. |
 | II | Body | Iron Ribs (from Thick Hide) | Passive | +30 health, -12% physical damage taken. |
 | II | Body | Warded Cloak | Passive | +15 health, -18% magical damage taken, effects on you end 15% sooner. |
 | II | Body | Runner's Greaves (from Worn Boots) | Passive, 10 s | +8% run speed, -20% dash cooldown. When you are hit, you run 30% faster for 2 seconds. |
+| II | Body | Effect Veiler | Active, 90 s | +9% max health, +7% magical damage. Takes every harmful effect and all of its stacks off you, even while you are stunned. |
 | II | Abilities | Grim Primer (from Chipped Focus) | Passive | +26% magical damage, 10% of magical damage dealt back as health. |
 | II | Abilities | Tide Glass (from Clockwork Charm) | Passive | -18% ability cooldowns, -12% dash cooldown, -12% item cooldowns. |
 | II | Abilities | Frost Phial | Active, 16 s | +6% magical damage. Shatter it where you aim for 14 damage and a slow of 50% for 2 seconds. |
 | III | Weapon | Thunder Nail (from Barbed Edge) | Passive, 7 s | +12% physical damage. Your next weapon hit strikes everybody around them for 11 damage and stuns for 0.25 seconds. |
 | III | Weapon | War Drum | Active, 24 s | +12% attack speed. Beat it to run 25% faster and deal 30% more damage for 5 seconds. |
+| III | Weapon | Endless Belt (from Drum Magazine) | Passive | +12% physical damage, +15% attack speed, +120% max ammo. |
 | III | Body | Last Flask (from Field Dressing) | Passive, 40 s | +15 health, +1 health per second, +20% healing received. Below 30% health it heals you for 28. |
 | III | Body | Shackle Breaker | Active, 22 s | +20 health, effects on you end 30% sooner. Break free of every bad effect, even while stunned, and run 30% faster for 2 seconds. |
 | III | Abilities | Endless Wick (from Long Candle) | Passive, 8 s | -8% ability cooldowns, effects you cause last 35% longer, shields, fire, traps, creatures and forms last 35% longer. Using an ability gives you a shield of 15 for 3 seconds. |
@@ -293,7 +297,7 @@ Thirty regular items:
 | IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +50% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
 
-Twelve items with a rule of their own, marked with a small golden claw in the shop:
+Sixteen items with a rule of their own, marked with a small golden claw in the shop:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
@@ -301,14 +305,37 @@ Twelve items with a rule of their own, marked with a small golden claw in the sh
 | I | Body | Stubborn Root | Passive | Stand still for 0.8 seconds to take root: until you move, you take 30% less damage and heal 2 health per second. |
 | I | Abilities | Crooked Coin | Passive | An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate. |
 | II | Weapon | Winner's Ledger | Passive | +8% damage. Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines. |
+| II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
 | II | Body | Bitter Kettle | Active, 8 s | +20 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3.5 metres. |
 | II | Abilities | Moth Jar | Passive | Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds. |
+| II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
 | III | Weapon | Late Shadow | Passive | +5% physical damage. A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage. |
+| III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
 | III | Body | Way Lantern | Active, 22 s | +25 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 60% of the health you lost since. |
 | III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds. |
 | IV | Weapon | Edge of Ruin | Passive | +15% damage, 8% of damage dealt back as health. The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed. |
 | IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. |
+| IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +20% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. |
 | IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
+
+Eight imbue items. Each is bound to one ability of yours, and changes only that one:
+
+| Tier | Group | Item | Cooldown | What it does |
+|---|---|---|---|---|
+| I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 7. |
+| I | Abilities | Ember Seal | Imbue | The imbued ability: +30% damage. |
+| II | Abilities | Hollow Seal (from Clockwork Charm) | Imbue | The imbued ability: -40% cooldown. -8% ability cooldowns. |
+| III | Weapon | Magical Arsenal | Imbue | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
+| III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +20 health. Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds. |
+| III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +60% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
+| III | Abilities | Car Battery | Imbue | The imbued ability goes off twice, +50% cooldown, +15% magical damage. When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that. |
+| IV | Abilities | Crown Seal (from Hollow Seal) | Imbue | The imbued ability: +90% damage, 35% of damage dealt back as health, -40% cooldown. +35 health, +10% damage. |
+
+- When you buy or draft one, you choose the ability: any but the basic attack that gains something from it. Each card shows its damage and cooldown before and after.
+- To move it to another ability later, click the item on the shelf while the shop is open.
+- Magical Arsenal adds its damage once per shot: a shotgun shares it out among its pellets.
+- Car Battery only fits abilities that do more when they are used twice, so no shields, forms or changes of weapon. The second use comes about 0.3 seconds later, from where you are by then towards where you aim.
+- The key of the ability is on the item, and the item is on the ability. The details of the ability show what it gained.
 
 ## Play online
 
@@ -379,10 +406,11 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
      "stats": {"damage": {"physical": 0.15}}, "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"slow": 0.3, "slowTime": 1, "fx": "steel_nail"}}}
 
 - `group` is `weapon`, `body` or `abilities`. `from` names the cheaper item it is built from. `about` describes the power; the shop writes the lines about `stats` by itself.
-- `stats`: `health` and `regen` in points; as fractions `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner) and `mend` (healing received). Several items add up.
+- `stats`: `health` and `regen` in points; as fractions `vigor` (more of the full health), `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `tough` (what others put on you ends sooner) and `mend` (healing received). Several items add up.
 - `power` is what it does now and then. `when` is `key` for an active item, or what sets a passive one off: `hit`, `weapon_hit`, `ability_hit`, `hurt`, `low` (below `share` of the health), `fatal` (a blow that would kill leaves `share` of the health), `cast`, `dash` or `start`. `cooldown` is in seconds. `effects` are done by the owner and are written like those of an ability. `strike` is one effect for whoever was hit, or who hit the owner; with a `radius` it also reaches everybody around them. `stunned` lets the key work during a stun. `bot` says when a bot presses it: `near`, `far`, `hurt` or `held`, with a `range`.
 - `lasting` at the top of the file defines new lasting effects, as in a character.
-- `trick` picks one of the twelve rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
+- `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects` and `abilities` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
+- `trick` picks one of the seventeen rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
 - The picture is `assets/ui/items/ID.png`. `tools/make_item_icons.py` draws it from a shape in `tools/item_shapes`; without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
 ## Change the arena

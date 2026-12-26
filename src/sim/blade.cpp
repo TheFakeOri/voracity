@@ -83,6 +83,7 @@ float World::Ops::parry(Projectile& p, glm::vec2 from, glm::vec2 to) {
     p.effect.stun *= kSentStun, p.effect.execute = p.effect.mate = 0;
     p.effect.range = std::max(p.effect.range, aimed ? glm::length(back) + 1.5f : 0.f);
     p.vel = dir * p.effect.speed, p.travelled = 0, p.hitMask = 0, p.side = 0, p.sent = uint8_t(std::min(250, p.sent + 1));
+    p.shot = 0;
     p.owner = g->id, p.team = g->team, p.slot = g->guard > 0 ? int(Slot::Attack) : int(Slot::Ult), p.id = w.newId(g->id);
     ev.dir = dir, ev.slot = p.slot;
     return t;
