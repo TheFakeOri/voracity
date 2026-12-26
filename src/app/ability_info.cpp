@@ -219,8 +219,8 @@ struct Teller {
     if (reach > 0) out.facts.push_back("Range " + metres(reach));
     if (a.charges > 1) out.facts.push_back(std::to_string(a.charges) + " charges");
     if (a.shells > 0) {
-      const float faster = here ? w->pace(*f, slot) * (raging ? d.rage.reload : 1.f) : 1.f;
-      out.facts.push_back(std::to_string(a.shells) + " rounds, reload " + seconds(a.reload / faster));
+      out.facts.push_back("Max ammo " + std::to_string(here ? w->ammo(*f, pick) : a.shells));
+      out.facts.push_back("Reload " + seconds(here ? w->reloadTime(*f, pick) : a.reload));
     }
   }
 };
