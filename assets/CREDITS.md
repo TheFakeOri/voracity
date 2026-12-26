@@ -107,6 +107,10 @@ The names on the cards are set in IM Fell English SC by Igino Marini, the texts 
 All cards, monsters, traps and spells are designs of this game.
 Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halden`) are pictures of these models.
 
+## Creatures of the arena
+
+`models/wild`: the tollcrabs were designed, modelled, textured and animated for Voracity by `tools/make_tollcrabs.py`. Nothing in them comes from elsewhere.
+
 ## Sounds
 
 Every file in `sounds/` was cut, cleaned, layered and levelled for this project from the recordings below by `tools/make_sounds.py`.
@@ -114,6 +118,7 @@ The exceptions are the sounds of the menus and the match (`menu_drone`, `menu_ba
 The sounds of Maud and her pieces (`pawn_*`, `piece_*`, `square*`, `tower*`, `tempo_*`, `queen_*`) are calculated by `tools/make_maud_sounds.py`. Her voice (`maud_*`) is made from Orsin's with the same script.
 The sounds of Ismene and her tools (`thread_*`, `taut_*`, `blade_*`, `hole_*`, `beam_*`, `snag_*`, `star_*`, `line_*` and the others in `tools/make_ismene_sounds.py`) are calculated by that script, and her voice (`ismene_*`) is made from Orsin's there.
 The sounds of Halden, his guns and devices are made by `tools/make_halden_sounds.py` out of the finished sounds in this folder, so they come from the same recordings.
+The sounds of Tack's rift and glider (`rift_*`, `glider_*`) are calculated by `tools/make_rift_sounds.py`.
 Licence for every recording: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
 
 ### Freesound
@@ -201,6 +206,6 @@ The stage behind the menus (`models/menu`) was made for the game by `tools/make_
 The pictures of the items (`ui/items`) were made for the game by `tools/make_item_icons.py` out of shapes from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). The shapes were turned into lit metal, bone and glass on coloured tiles. Icons made by:
 
 - Lorc (https://lorcblog.blogspot.com): sword-smithing, belt-buckles, barbed-nails, ringing-bell, meat-cleaver, bullets, nails, two-shadows, guillotine, circular-sawblade, bloody-sword, walking-boot, bandage-roll, ribcage, cauldron, heart-bottle, lantern-flame, tombstone, breastplate, floating-crystal, clockwork, candle-holder, crown-coin, evil-book, hourglass, round-bottom-flask, candle-skull, rune-stone, mirror-mirror, spiky-eclipse, stopwatch, sewing-needle, swap-bag, duality, target-shot, shield-echoes, hood, double-face-mask, wax-seal, leaf-swirl, double-ringed-orb, shieldcomb, snowflake-2, crown, supersonic-bullet
-- Delapouite (https://delapouite.com): hatchet, notebook, drum, animal-hide, tree-roots, greaves, pirate-coat, machine-gun-magazine, heavy-bullets, car-battery
+- Delapouite (https://delapouite.com): hatchet, notebook, drum, animal-hide, tree-roots, greaves, pirate-coat, machine-gun-magazine, heavy-bullets, car-battery, silver-bullet, nest-eggs
 - Lucas (lucasms): cloak
 - Skoll: breaking-chain

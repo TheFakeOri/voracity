@@ -1,0 +1,11 @@
+{
+  "id": "great_tollcrab", "name": "Great Tollcrab", "model": "models/wild/great_tollcrab.glb", "modelScale": 0.86, "health": 48, "speed": 2.9, "radius": 0.72, "tall": 1.75, "girth": 0.6,
+  "color": [0.62, 0.52, 0.34], "creature": { "life": 3600, "enter": 1.1, "kind": "wild", "gold": 110 },
+  "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death" },
+  "abilities": {
+    "attack": {
+      "id": "crab_slam", "name": "Bell slam", "clip": "attack", "cooldown": 2.9, "castTime": 0.95, "recover": 0.55, "moveScale": 0.2, "warmup": 0.8,
+      "effects": [ { "kind": "area_burst", "at": 0.75, "damage": 7, "knockback": 5, "range": 0.8, "radius": 1.7, "fx": "dust_bell" } ]
+    }
+  }
+}

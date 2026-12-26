@@ -186,7 +186,7 @@ void Renderer::Impl::readClock(Frame& f) {
   for (int i = 1; i < int(MCount); ++i) marks[i] += (ms(i - 1, i) - marks[i]) * .1f;
   const float all = ms(MBegin, MEnd);
   gpuMs += (all - gpuMs) * .1f;
-  if (cfg.adaptive) adapt(all);
+  if (cfg.adaptive && !f.passing) adapt(all);
 }
 // Fewer pixels when most frames come too late, more again when there is plenty of time. Each change stops the picture for a moment, so they are
 // rare, and a step up that had to be taken back is not tried again soon.
@@ -361,7 +361,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
 
   const bool clocked = f.clock && !insetNow;
   const auto mark = [&](Mark m) { if (clocked) vkCmdWriteTimestamp2(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, f.clock, m); };
-  if (clocked) { vkCmdResetQueryPool(cmd, f.clock, 0, MCount); f.timed = true; }
+  if (clocked) { vkCmdResetQueryPool(cmd, f.clock, 0, MCount); f.timed = true, f.passing = passing; }
   mark(MBegin);
 
   // Sun shadows. Those of still things are kept in a map of their own; where something moves, the map in use is mended from it and drawn over.

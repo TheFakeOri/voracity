@@ -34,7 +34,7 @@ void MatchStats::event(const World& w, const Event& e) {
   switch (e.kind) {
     case EventKind::Hit: {
       const MatchReport::Side* other = sideOf(w, e.other);
-      if (!s || (other && other->team == s->team)) break;
+      if (!s || (other && other->team == s->team) || w.fighters()[size_t(e.other)].wild()) break;
       float &blow = blow_[size_t(s->id)], &since = since_[size_t(s->id)];
       s->dealt += e.amount, ++s->hits;
       blow = since < kBlow ? blow + e.amount : e.amount;

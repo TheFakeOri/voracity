@@ -414,12 +414,15 @@ def main():
     cover(W).save(ROOT / "assets" / MODELS / "cover.png", optimize=True)
     with multiprocessing.Pool(4) as pool: made = dict(pool.map(make, [(n, f, a) for n, (f, a) in pieces.items()], chunksize=4))
     print(len(made), "pieces", sum(made.values()), "triangles;", "placed", sum(made.get(p["model"].split("/")[-1][:-4], 0) for p in props), "in", len(props), "props")
+    # Where the tollcrabs live, each group with its twin on the other side of the bell.
+    camps = [dict(at=[s * x, s * y], who=who) for x, y, who in (
+        (0, -8.9, ["tollcrab", "tollcrab", "great_tollcrab"]), (-14.2, -13.9, ["tollcrab"] * 4), (8.8, -15.2, ["tollcrab"] * 3)) for s in (1, -1)]
     arena = dict(name="Knellwater", title="Knellwater", environment="env/knellwater.hdr", half=list(HALF),
                  look=dict(cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.55, -.62, .46], sunColor=[13.2, 9.9, 6.7], ambient=.78, skyTint=[.80, .97, 1.24], canopy=.40,
                            fogColor=[.075, .095, .135], fogDensity=.007, mist=.30, shafts=.32, lake=LAKE),
-                 walls=walls, props=props, lights=lights, spawns=[[-13, 0], [13, 0]])
+                 walls=walls, props=props, lights=lights, camps=camps, spawns=[[-13, 0], [13, 0]])
     def rows(v): return "[\n" + ",\n".join("    " + json.dumps(x) for x in v) + "\n  ]"
-    text = "{\n" + ",\n".join(f'  "{k}": {rows(v) if k in ("walls", "props", "lights") else json.dumps(v)}' for k, v in arena.items()) + "\n}\n"
+    text = "{\n" + ",\n".join(f'  "{k}": {rows(v) if k in ("walls", "props", "lights", "camps") else json.dumps(v)}' for k, v in arena.items()) + "\n}\n"
     (ROOT / "assets/arena/knellwater.json").write_text(text)
 
 

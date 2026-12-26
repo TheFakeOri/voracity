@@ -8,6 +8,7 @@ const char* usage() {
          "  --menu                 begin with the title screen, whatever else is given\n"
          "  --rounds N             against the bot: whoever wins N rounds wins the match\n"
          "  --draft                with --rounds: choose one of four items before each round instead of buying them\n"
+         "  --no-camps             without the wild creatures that carry gold\n"
          "  --level NAME           how well the bot plays: easy, normal, hard or brutal\n"
          "  --opponent dummy|bot   who to fight (default dummy)\n"
          "  --character ID         start as this character, for example tack\n"
@@ -40,6 +41,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--real-time") { o.realTime = true; continue; }
     if (a == "--validation") { o.validation = true; continue; }
     if (a == "--draft") { o.draft = true; continue; }
+    if (a == "--no-camps") { o.camps = false; continue; }
     if (a == "--menu") { o.menu = true; continue; }
     if (a == "--mute") { o.mute = true; continue; }
     if (a == "--help" || a == "-h") { o.help = true; continue; }
