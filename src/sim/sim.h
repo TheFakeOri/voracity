@@ -145,7 +145,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   bool chosen() const { return from == From::Anywhere; }   // one of those the player turns through
   bool wields = false;                          // needs the weapon in hand
   float rest = 0;                               // this choice alone can't be used again for so long, while `cooldown` holds for the whole key
-  float missed = 0;                             // Attack: the same after a blow that met nothing: no opponent, nothing that can be broken, and no shot that it sent back
+  float missed = 0;                             // Attack: the same after a blow that met nothing: no opponent, nothing that can be broken, and no shot that it sent back. 0 = off
   // Held to gather strength and let go to strike. `effects` are for a full charge; a shorter one does less, down to `weak` of the damage, the push and the way.
   struct Charge { float full = 0, most = 0, weak = .4f, move = .6f;   // seconds until it is full, and until the arm gives way; factor on the run speed meanwhile
     std::vector<Effect> peak{};                 // replaces `effects` for a full one; empty = no difference

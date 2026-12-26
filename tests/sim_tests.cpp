@@ -3312,11 +3312,23 @@ TEST(blade, five_wasps_hunt) {
     for (const Fighter& f : r.w.fighters()) if (f.owner == 0) CHECK(glm::distance(f.pos, r.me().pos) < 6);
   }
 }
+std::vector<CharacterDef> resting(const char* other = nullptr) {       // with the rule switched on, which the shipped blade leaves off
+  auto c = weaver(other);
+  c[0].abilities[Attack].missed = 3.5f;
+  return c;
+}
+TEST(blade, a_swing_at_nothing_costs_nothing_for_now) {
+  CHECK(weaver()[0].abilities[Attack].missed == 0);
+  Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
+  r.in.hold[Attack] = true;
+  r.step(150);
+  CHECK(r.hits == 0 && r.casts >= 3);
+}
 // A swing that meets nothing rests for a while, and nothing else does.
 TEST(blade, a_swing_at_nothing_has_to_rest) {
-  const float rest = weaver()[0].abilities[Attack].missed;
+  const float rest = resting()[0].abilities[Attack].missed;
   NEAR(rest, 3.5, 1e-5);
-  Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
+  Rig r(flat(), resting(), 0, {-6, 0}, Brain::Dummy, {6, 0});
   r.in.hold[Attack] = true;
   r.step(30);
   CHECK(r.casts == 1 && r.w.missed(r.me(), Attack, 0) > rest - .5f && !r.w.ready(r.me(), Attack));
@@ -3325,7 +3337,7 @@ TEST(blade, a_swing_at_nothing_has_to_rest) {
   while (r.casts == 1 && first < 600) r.step(), ++first;
   NEAR(first / 60.f, rest + .25f, .12);
   // The other moves don't wait, and neither does the kick while the blade is away.
-  Rig k(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
+  Rig k(flat(), resting(), 0, {-6, 0}, Brain::Dummy, {6, 0});
   k.tap(Attack);
   k.step(30);
   CHECK(k.w.missed(k.me(), Attack, 0) > 0 && k.w.ready(k.me(), Skill) && k.w.ready(k.me(), Skill2) && k.w.ready(k.me(), Dash));
@@ -3337,14 +3349,14 @@ TEST(blade, a_swing_at_nothing_has_to_rest) {
   k.step(40);
   CHECK(k.w.ready(k.me(), Attack));              // a kick may miss
   // Every hit keeps the rhythm.
-  Rig h(flat(), weaver(), 0, {-1.6f, 0}, Brain::Dummy, {0, 0});
+  Rig h(flat(), resting(), 0, {-1.6f, 0}, Brain::Dummy, {0, 0});
   h.in.hold[Attack] = true;
   h.step(26);
   CHECK(h.hits == 1 && h.w.missed(h.me(), Attack, 0) == 0);
   h.step(26);
   CHECK(h.casts >= 2);
   // Stunned before the blow: nothing was missed.
-  auto defs = weaver();
+  auto defs = resting();
   CharacterDef foe = brawler();
   foe.abilities[Attack].effects[0].stun = .2f, foe.abilities[Attack].effects[0].range = 20, foe.abilities[Attack].effects[0].at = 0;
   defs.push_back(foe);
@@ -3360,7 +3372,7 @@ TEST(blade, a_swing_at_nothing_has_to_rest) {
 }
 TEST(blade, what_a_swing_can_meet_besides_people) {
   // A shot that it sends back.
-  Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {6.4f, 0});
+  Rig r(flat(), resting("hask"), 1, {-3, 0}, Brain::Human, {6.4f, 0});
   std::vector<Input> both(2);
   both[0].aim = {6, 0}, both[1].aim = {-3, 0};
   int back = 0, swings = 0;
@@ -3376,7 +3388,7 @@ TEST(blade, what_a_swing_can_meet_besides_people) {
   CHECK(back == 1 && swings == 1);
   // Something that can be broken, but only what isn't her own.
   for (const bool mine : {false, true}) {
-    Rig t(flat(), weaver(), 0, {-6, 0}, Brain::Human, {6, 0});
+    Rig t(flat(), resting(), 0, {-6, 0}, Brain::Human, {6, 0});
     std::vector<Input> in(2);
     in[0].aim = {-4.5f, 0}, in[1].aim = {-4.5f, 0};
     const int who = mine ? 0 : 1;
@@ -3406,8 +3418,8 @@ TEST(blade, bad_files) {
   swap("\"kind\": \"beam\", \"at\": 0.5, \"duration\": 1.6", "\"kind\": \"beam\", \"at\": 0.5", "duration");
   swap("\"turn\": 290, ", "", "turn");
   swap("\"from\": \"away\"", "\"from\": \"afar\"", "from");
-  swap("\"missed\": 3.5", "\"missed\": 0", "missed");
-  swap("\"missed\": 3.5", "\"missed\": 3.5, \"rest\": 2", "missed");
+  swap("\"missed\": 0", "\"missed\": -1", "missed");
+  swap("\"missed\": 0", "\"missed\": 3.5, \"rest\": 2", "missed");
   swap("\"onRelease\": true, \"warmup\": 1", "\"onRelease\": true, \"missed\": 1", "missed");
 }
 

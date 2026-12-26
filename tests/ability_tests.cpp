@@ -115,7 +115,7 @@ void the_blade_and_the_tools() {
     }
   Trial t("ismene", 1.4f);
   const std::vector<std::string> notes = t.info(Attack).notes;
-  CHECK(std::any_of(notes.begin(), notes.end(), [](const std::string& n) { return n.starts_with("If it meets nothing"); }));
+  CHECK(std::none_of(notes.begin(), notes.end(), [](const std::string& n) { return n.starts_with("If it meets nothing"); }));      // told only while the rule is on, see AbilityDef::missed
 }
 // What her wasps do is told for one dart of one of them.
 void the_wasps_are_told() {
