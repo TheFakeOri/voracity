@@ -30,7 +30,8 @@ void Renderer::Impl::buildShadow(const FrameScene& s) {
   fd.sunColor = glm::vec4(glm::max(s.env.sunColor, 0.f), dir.y < -.02f && glm::length(s.env.sunColor) > 0 ? 1.f : 0.f);
   const glm::vec3 eye = s.camera.eye;
   glm::vec3 pts[8];
-  constexpr float kTop = 3.5f, kFar = 70.f;
+  constexpr float kTop = 3.5f;
+  const float kFar = std::max(70.f, 1.7f * eye.y);
   int n = 0;
   for (int c = 0; c < 4; ++c) {
     glm::vec4 h = fd.invViewProj * glm::vec4(c & 1 ? 1.f : -1.f, c & 2 ? 1.f : -1.f, 1, 1);
@@ -44,7 +45,7 @@ void Renderer::Impl::buildShadow(const FrameScene& s) {
   for (const auto& p : pts) centre += p / 8.f;
   float r = 1;
   for (const auto& p : pts) r = std::max(r, glm::length(p - centre));
-  constexpr float kMaxRadius = 24.f;  // towards a horizon detail counts for more than reach: keep the shadows around the target
+  const float kMaxRadius = std::max(24.f, .9f * eye.y);  // towards a horizon detail counts for more than reach: keep the shadows around the target. From high up they reach over the arena
   if (r > kMaxRadius) {
     r = kMaxRadius / 1.02f;
     const glm::vec3 look = s.camera.target - eye;
@@ -359,6 +360,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   solidItems.clear(); blendItems.clear(); shadowItems.clear(); stillItems.clear(); moving.clear(); lightList.clear();
 
   const Camera& cam = s.camera;
+  passing = cam.passing;
   const glm::vec3 look = glm::normalize(glm::length(cam.target - cam.eye) > 1e-5f ? cam.target - cam.eye : glm::vec3(0, -1, 0));
   fd.view = glm::lookAt(cam.eye, cam.eye + look, std::fabs(look.y) > .999f ? glm::vec3(0, 0, -1) : glm::vec3(0, 1, 0));
   const float w = float(rt.size.width), h = float(rt.size.height);

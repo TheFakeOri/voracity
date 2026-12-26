@@ -11,6 +11,7 @@
   "enter": { "clip": "Drop_In", "strike": 0.4, "drop": 7, "bare": true },
   "win": { "clip": "Victory" },
   "jump": { "clip": "Jump" },
+  "glide": { "clip": "Glide", "bare": true }, "land": { "clip": "Drop_In", "strike": 0.4, "bare": true }, "tear": "tear", "glider": "glider",
   "swap": { "clip": "Weapon_Swap", "strike": 0.32, "upper": true },
   "weapons": [
     { "model": "wpn_tool_splitter", "stance": "tool", "fire": {"clip": "Harvest_Swing", "strike": 0.375, "upper": true} },
@@ -80,7 +81,7 @@
     },
     "floor_teeth": { "clip": "Place_Spike_Trap", "strike": 0.5, "bare": true, "held": [{"model": "item_trap_spikes", "until": 0.5}] },
     "spring_pad": { "clip": "Place_Jump_Pad", "strike": 0.5, "bare": true, "held": [{"model": "item_utility_springpad", "until": 0.5}] },
-    "grand_bloom": { "clip": "Chest_Open", "strike": 0.1, "bare": true }
+    "rift": { "clip": "Throw", "strike": 0.37, "bare": true }
   },
   "things": {
     "timber_wall": { "model": "build_timber_wall", "arm": "Build" },
@@ -107,10 +108,6 @@
     "bloom_cache": {
       "model": "chest_bloomcache", "yaw": 180, "trigger": ["Open"], "rate": 2.1, "drop": 1.6, "icon": "ui/tack/bloom_cache.png", "fade": true,
       "glow": [1.0, 0.62, 0.28]
-    },
-    "grand_bloom": {
-      "model": "chest_grandbloom", "yaw": 180, "trigger": ["Open"], "rate": 1.7, "drop": 14, "icon": "ui/tack/grand_bloom.png", "fade": true,
-      "glow": [1.9, 1.1, 0.4]
     },
     "loot_brad": { "model": "wpn_pistol_brad", "scale": 1.15, "lift": 0.45, "spin": 1.4 },
     "loot_stitcher": { "model": "wpn_smg_stitcher", "scale": 1.15, "lift": 0.45, "spin": 1.4 },

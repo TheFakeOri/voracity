@@ -12,6 +12,7 @@
 #include "net/rollback.h"
 #include "pad_aim.h"
 #include "props.h"
+#include "rift.h"
 #include "shop.h"
 #include "view_camera.h"
 namespace vor {
@@ -93,6 +94,7 @@ private:
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
     Actor actor;                              // in charge of the body when the character has a kit
     int def = -1, held = 0;                   // the character and the weapon that are shown
+    float highBefore = 0;                     // Fighter::height at the previous step
     float up = 0;                             // stands on a slope, or on something that hangs in the air
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
@@ -101,6 +103,7 @@ private:
   struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
+  std::vector<Rifts::Body> riders() const;    // everybody, for the rifts
   Camera openingCamera() const;
   bool inEyes() const;                        // the player looks out of the eyes of its fighter
   void lookAround(const InputLayer&, float dt);                 // input for that
@@ -120,6 +123,7 @@ private:
   void begin();                               // a new world: everything seen until now is gone
   void remember();                            // positions before a step
   void show(const std::vector<Event>&);
+  void told();
   void handle(const Event&);
   // Cameras a player has set up. Which one is looked at, and whether it fills the screen, is this player's business alone, so the simulation knows nothing of it.
   const Thing* watched() const;               // the one whose picture is shown, or null
@@ -153,6 +157,7 @@ private:
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   void itemEvent(const Event&, bool shown);   // an item was used, or went off by itself
+  int hatched_[kBoons]{}; float hatchedStrength_ = 1;    // what came out of the player's egg in the events shown just now
   void carried(float dt);                     // what the items of the fighters do around them: every frame
   void carried(FrameScene&) const;
   Instance fighterInstance(size_t index) const;
@@ -183,6 +188,9 @@ private:
   std::vector<Actor::Cue> cues_;
   Effects effects_;
   Props props_;
+  Rifts rifts_;
+  glm::vec2 goal_{0}, goalAt_{9};              // where the glider is sent, and where the pointer was on the screen by then
+  bool steers_ = false;                        // with the keys instead
   ViewCamera camera_;
   Hud hud_;
   ShopPage page_;
@@ -205,7 +213,7 @@ private:
   bool versusBot_, log_, patient_ = true;
   HudMode mode_;
   int rounds_ = 0, level_ = 1;
-  bool draftMode_ = false;                   // see MatchPlan::draft
+  bool draftMode_ = false, camps_ = true;    // see MatchPlan
   bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
   float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner
   uint32_t seed_;

@@ -74,6 +74,7 @@ struct Kit {
   std::vector<Weapon> weapons;         // same order as the choices for the attack; may be empty
   Move enter, arrive, win, swap;       // arrive: right after turning into this character; swap: its strike is when the weapon changes
   Move jump;                           // thrown into the air by something
+  Move glide, land; ModelId tear = -1, glider = -1;      // the way through a rift: hanging from the glider and touching down, see GlideDef. tear: lies flat, and is open along its x
   Move charge;                         // the pose while an ability is held to gather strength, see AbilityDef::Charge
   Move order;                          // sends one of its pieces somewhere
   Move draw, draft;                    // a card is drawn from the deck, a new one goes into it

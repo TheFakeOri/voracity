@@ -39,6 +39,7 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   else if (has({"holy", "sun", "light", "gold"})) { s.color = {1.f, .78f, .3f}; s.lift = 2; }
   else if (has({"poison", "venom", "acid"})) s.color = {.35f, 1.f, .2f};
   else if (has({"sand", "stone", "earth", "quake"})) s.color = {1.f, .46f, .16f};
+  else if (has({"rift"})) { s.color = {.16f, 1.f, .86f}; s.lift = 2; }
   if (has({"heavy", "hammer", "slam", "quake", "smash", "nova", "crush", "hollow"})) s.weight = 1.5f;
   else if (has({"quick", "stab", "dagger", "jab", "dart"})) s.weight = .75f;
   if (has({"bullet"})) { s.gun = id.find("awp") != std::string::npos || id.find("plumbline") != std::string::npos || id.find("last_word") != std::string::npos ? 2 : 1; s.color = {1.f, .62f, .24f}; s.weight = s.gun == 2 ? 1.3f : .7f; }
@@ -418,6 +419,12 @@ void Effects::rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color
     const glm::vec2 at = pos + along * rng_.range(-half, half) + across * rng_.range(-.1f, .1f), v = across * rng_.range(-3.2f, 3.2f) + along * rng_.range(-1.f, 1.f);
     if (i % 3 == 0) puff(ground(at, rng_.range(.1f, 1.4f)), ground(v * .4f, rng_.range(.1f, .7f)), glm::vec3(.54f, .48f, .41f) * rng_.range(.9f, 1.2f), .75f, .3f, rng_.range(.6f, 1.f), rng_.range(.5f, .9f), 0, 3);
     else spark(ground(at, rng_.range(.2f, 1.9f)), ground(v, rng_.range(.5f, 3.6f)), color * rng_.range(.5f, 1.f), rng_.range(.05f, .11f), .03f, rng_.range(.45f, .9f), -13, 1, .02f);
+  }
+}
+void Effects::coins(glm::vec2 pos, int count) {
+  for (int i = 0; i < count; ++i) {
+    const glm::vec2 out = dirOf(rng_.range(-kPi, kPi));
+    spark(ground(pos + out * .15f, rng_.range(.3f, .6f)), ground(out * rng_.range(.6f, 2.2f), rng_.range(2.6f, 4.6f)), glm::vec3(.86f, .62f, .26f) * rng_.range(.8f, 1.25f), rng_.range(.07f, .10f), .06f, rng_.range(.55f, .85f), -13, 1, .02f);
   }
 }
 void Effects::snapshot(glm::vec2 pos, float radius) {

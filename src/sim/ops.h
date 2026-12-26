@@ -44,6 +44,8 @@ struct World::Ops {
   void aid(Fighter&, const Effect&, int def = -1, int rarity = 0);   // def: the character the effect belongs to, if it isn't the fighter's own
   void find(Fighter&, const Effect&, int rarity);
   bool spend(Fighter&);                             // what the cast uses up. False if something it needs is gone by now
+  void glide(Fighter&, const Input&);               // out of a rift and down to the ground (glide.cpp)
+  void steer(const Fighter&, Input&);               // a bot's part in that
   // Cards
   void gather(Fighter&);                            // the deck to start the match with
   void shuffle(Fighter&);                           // for a new round
@@ -79,6 +81,8 @@ struct World::Ops {
   void twice(const Fighter&, const Effect&);        // and an ability
   void late();
   void streaks();
+  void earn(Fighter&, int gold, glm::vec2 where);   // where: what it is paid for
+  void hatch(Fighter&, int place);                  // an egg, which is gone then
   void won(int team);
   int saved(const Fighter&) const;                  // the place of an item that would keep it alive now, or -1
   void press(const Fighter&, Input&);               // the keys of a bot
@@ -95,10 +99,11 @@ struct World::Ops {
   void stock();                                     // the chests that turn up by themselves
   glm::vec2 anywhere(float radius);
   int roll(const float* weights, int count);
-  void strike(Thing&, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir);
+  bool strike(Thing&, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir);   // false if there was nothing to hurt
   glm::vec2 nearest(const Thing&, glm::vec2 p) const;   // the point of it that is closest
   void mirror(Projectile&);
   // The weapon itself (blade.cpp)
+  void met(const Fighter& f) { w.memory_[size_t(f.id)].vain = 0; }   // its blow was not for nothing, see AbilityDef::missed
   void charge(Fighter&, const Input&, bool canAct);  // held to gather strength
   float parry(Projectile&, glm::vec2 from, glm::vec2 to);   // sends an opponent's shot back; the part of the way it went until then, or 1
   bool parry(Lob&);
@@ -140,6 +145,7 @@ struct World::Ops {
   void listen();
   const Noise* heard(const Fighter& self, int owner, const Noise* before = nullptr) const;   // before: the one that came before that
   void separate();
+  static void spend(Projectile&);                   // what it lost on its way so far is gone for good, wherever it goes from here
   bool advance(Projectile&, float distance);  // false when it is spent
   float struck(const Projectile&, const Fighter&, glm::vec2 from, glm::vec2 dir) const;   // of a shot with a height: 0 = it misses, 1, or 2 for the head
   bool fly(Lob&);
@@ -159,5 +165,14 @@ struct World::Ops {
   void plan(const Fighter& self, const Fighter& foe, float dist, bool sight);
   Input think(const Fighter&);
   Input serve(const Fighter&);                      // what a creature does
+  // Wild creatures (wild.cpp)
+  void settleCamps();                               // seats for all of them
+  void lurk(Fighter&);                              // one that isn't there: comes back once its whole group has been gone for long enough
+  void graze(Fighter&);                             // one that is: gets its health back while nobody is about
+  const Fighter* prey(const Fighter&);              // whom it goes for, or null
+  glm::vec2 stroll(const Fighter&);                 // where it goes otherwise
+  void bounty(const Fighter& killed);               // what whoever killed it gets for it
+  float worthwhile(const Fighter& bot, const Fighter& wild) const;   // metres that a bot counts on top of the way there; below zero: not at all
+  void spare(const Fighter&, Input&) const;         // a bot keeps its best for real opponents
 };
 }

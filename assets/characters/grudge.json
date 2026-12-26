@@ -62,7 +62,7 @@
     },
     "ult": {
       "id": "settle_the_score", "name": "Settle the Score", "clip": "finisher", "fx": "steel_leap", "icon": "ui/grudge/finisher_leap.png",
-      "cooldown": 12, "castTime": 0.62, "recover": 0.4, "moveScale": 0.3, "needsRage": true,
+      "cooldown": 24, "warmup": 15, "castTime": 0.62, "recover": 0.4, "moveScale": 0.3, "needsRage": true,
       "effects": [
         { "kind": "dash", "at": 0.2, "range": 6, "duration": 0.4, "toAim": true, "fx": "steel_leap" },
         { "kind": "area_burst", "at": 0.6, "damage": 20, "knockback": 6, "radius": 1.9, "execute": 0.2, "fx": "crater_slam" }

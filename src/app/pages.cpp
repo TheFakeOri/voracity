@@ -62,7 +62,8 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
     if (on) ui.rect({b.pos, {2, b.size.y}}, with(kGlow, glow));
     ui.rect({{b.pos.x, b.bottom() + 3}, {b.size.x, 1}}, with(kBone, .08f));
     ui.text({b.pos.x + 18, y - 9}, kRows[i].first, {23, on ? kGlow : kBone, kNarrow, .04f, 0, 0});
-    ui.text({b.pos.x + 18, y + 13}, kRows[i].second, {13, kFaint, kPlain, 0, 0, 0});
+    const std::string more = i != RowHelp ? kRows[i].second : controllerName().empty() ? "Bends a controller's aim to an opponent. No controller found" : "Bends the aim to an opponent. Connected: " + controllerName();
+    ui.text({b.pos.x + 18, y + 13}, Ui::fit(more, c.pos.x - b.pos.x - 30, {13, kFaint, kPlain}), {13, kFaint, kPlain, 0, 0, 0});
     if (i == RowVolume) {
       const float w = c.size.x - 62;
       ui.rect({{c.pos.x, y - 2}, {w, 4}}, with(kBone, .14f), 2);

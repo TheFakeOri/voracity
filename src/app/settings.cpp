@@ -24,7 +24,7 @@ void Settings::load() {
   q = 0;
   number("suits", q, 3, 1), suits = q - 1;
   text("card", card);
-  flag("muted", muted), flag("fullscreen", fullscreen), flag("numbers", numbers), flag("frames", frames), flag("aim_help", aimHelp), flag("draft", draft);
+  flag("muted", muted), flag("fullscreen", fullscreen), flag("numbers", numbers), flag("frames", frames), flag("aim_help", aimHelp), flag("draft", draft), flag("camps", camps);
   text("fighter", fighter), text("rival", rival);
   rounds = std::max(1, rounds), look = std::max(20, look);
 }
@@ -32,7 +32,7 @@ void Settings::save() {
   if (!changed) return;
   changed = false;
   std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"quality", quality + 1}, {"suits", suits + 1}, {"card", card}, {"numbers", numbers}, {"frames", frames}, {"aim_help", aimHelp},
-                                        {"rounds", rounds}, {"bot", level}, {"draft", draft}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
+                                        {"rounds", rounds}, {"bot", level}, {"draft", draft}, {"camps", camps}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
 }
 void Settings::turn(int steps, bool wrap) {
   const int now = muted ? 0 : volume;

@@ -16,17 +16,20 @@ struct Use {
   float arrival(float dist) const { return delay + (speed > 0 ? dist / speed : 0); }
 };
 // Moves that are more than a blow, and when they are good.
-enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own };   // Own: has a moment of its own, see Ops::scheme
+enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own, Flight };   // Own: has a moment of its own, see Ops::scheme
+// How far a bot thinks an effect gets. A shot that only gets weaker is good until it has lost half of what it can lose.
+float goodFor(const Effect& e) { return e.drop.exists() ? std::min(e.range, (e.drop.from + e.drop.to) * .5f) : e.range; }
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
   for (const Effect& e : a.effects) if (e.kind == EffectKind::Reap || e.answer > 0) return {Purpose::Own, e.range, 0, -1};
   if (!a.needed.empty() && a.needed.front() <= OfThing) return {Purpose::Own, 0, 0, -1};
   for (const Effect& e : a.effects) {
-    range = std::max(range, e.range);
+    range = std::max(range, goodFor(e));
     const int thing = e.kind == EffectKind::Place || e.kind == EffectKind::Trigger || e.kind == EffectKind::Lob ? e.index : -1;
     if (e.kind == EffectKind::Summon) return {Purpose::Call, e.range, 0, -1};
     if (e.kind == EffectKind::Become) return {Purpose::Change, 0, 0, -1};
+    if (e.kind == EffectKind::Rift) return {Purpose::Flight, 0, 0, -1};
     if (e.kind == EffectKind::Trigger) return {Purpose::Flash, 0, 0, thing};
     if (thing >= 0) {
       const ThingDef& k = d.things[size_t(thing)];
@@ -56,7 +59,7 @@ Use useOf(const AbilityDef& a, bool enraged = false) {
   for (const Effect& e : a.list(enraged)) {
     if (e.toAim && e.kind == EffectKind::Dash) leap = e.range;
     if (e.damage <= 0 && e.stun <= 0 && e.slow <= 0 && e.blind <= 0 && e.burn <= 0) continue;
-    float reach = e.range;
+    float reach = goodFor(e);
     if (e.kind == EffectKind::Lob) reach += e.radius * .4f;
     if (e.kind == EffectKind::MeleeCone) reach += .3f;
     if (e.kind == EffectKind::AreaBurst) reach += e.radius * .6f + leap;
@@ -266,6 +269,13 @@ void World::Ops::plan(const Fighter& self, const Fighter& foe, float dist, bool 
           break;
         }
         case Purpose::Mend: if (dist > 3 || !m.visible || a.again > 0) worth = p.heals ? (me.health - self.health > p.amount * .8f ? .9f : 0.f) : self.shield <= 0 ? .75f : 0.f; break;
+        case Purpose::Flight: {                  // away from a fight that is being lost, or to a chest that is far away
+          float chest = 99;
+          for (const Thing& t : w.things_) if (w.opens(self, t)) chest = std::min(chest, glm::distance(t.pos, self.pos));
+          if (health < .5f && m.visible && dist > 2 && dist < 9) worth = 1;
+          else if ((!m.visible || dist > 8 || self.pick[Slot::Attack] == 0) && chest > 6 && chest < 99) worth = .8f;
+          break;
+        }
         case Purpose::Listen: if (!m.visible) worth = .9f; break;
       }
       if (worth <= 0) continue;
@@ -296,6 +306,7 @@ Input World::Ops::think(const Fighter& self) {
   in.aim = self.pos + dirOf(self.facing);
   Memory& m = w.memory_[size_t(self.id)];
   if (self.act == Act::Dead || w.phase_ != Phase::Fighting) return in;
+  if (self.aloft()) return steer(self, in), in;
   const Habits& h = kHabits[size_t(m.level)];
   const CharacterDef& me = w.def(self.def);
 
@@ -309,7 +320,9 @@ Input World::Ops::think(const Fighter& self) {
       const Noise* n = heard(self, o.id);
       away = n ? glm::distance(n->pos, self.pos) : o.id == m.target ? glm::distance(m.seenPos, self.pos) : 50.f;
     }
-    const float score = away - (o.id == m.target ? 2.f : 0.f) + (o.brain == Brain::Creature ? 6.f : 0.f);
+    const float more = o.wild() ? worthwhile(self, o) : o.brain == Brain::Creature ? 6.f : 0.f;
+    if (more < 0) continue;
+    const float score = away - (o.id == m.target ? 2.f : 0.f) + more;
     if (score < foeScore) foe = &o, foeScore = score;
   }
   if (!foe) return m.target = -1, in;
@@ -586,7 +599,7 @@ Input World::Ops::think(const Fighter& self) {
     const glm::vec2 ahead = m.seenPos + m.seenVel * u.arrival(dist) * m.lead;
     in.aim = self.pos + turned(ahead - self.pos, m.aimError);
   };
-  const auto inReach = [&](const Use& u) { return m.visible && u.harms && dist - foeRadius < u.reach * .93f && (sight || !u.needsSight); };
+  const auto inReach = [&](const Use& u) { return m.visible && u.harms && foe->height < Fighter::kHigh && dist - foeRadius < u.reach * .93f && (sight || !u.needsSight); };
   aimWith(attack);
   if (self.pick[Slot::Attack] != m.arm && me.choices(Slot::Attack) > m.arm && self.castSlot < 0 && m.task < 0) {
     const int n = me.choices(Slot::Attack), up = (m.arm - self.pick[Slot::Attack] + n) % n;
@@ -691,13 +704,26 @@ void World::Ops::fence(const Fighter& self, Input& in) {
   }
   const AbilityDef& swing = w.ability(self, Slot::Attack);
   const Effect& cut = swing.effects.front();
+  const float until = cut.at / w.pace(self, Slot::Attack);         // from the press to the blow
+  if (in.hold[Slot::Attack] && swing.missed > 0) {                  // a blow into the air would cost it the next ones
+    const Fighter* foe = m.visible && m.target >= 0 ? &w.fighters_[size_t(m.target)] : nullptr;
+    const glm::vec2 there = m.seenPos + m.seenVel * (until + kDt) - self.pos, look = norm(in.aim - self.pos, dirOf(self.facing));
+    const auto within = [&](glm::vec2 way, float radius) {
+      const float far = glm::length(way);
+      return far - radius < cut.range - .15f && (far < .3f + radius || std::abs(std::remainder(angleOf(way) - angleOf(look), 6.2831853f)) < cut.halfAngle);
+    };
+    bool meets = foe && !foe->dashing && !foe->up() && foe->invulnerable <= until && within(there, w.def(foe->def).radius) && sees(self.pos, m.seenPos);
+    for (const Thing& t : w.things_) meets |= t.team != self.team && !t.gone && w.kind(t).health > 0 && within(nearest(t, self.pos) - self.pos, 0);
+    in.hold[Slot::Attack] = meets;
+  }
   if (!wields || !swing.wields || cut.guard <= 0 || self.castSlot >= 0 || w.wait(self, Slot::Attack) > 0 || self.stunned > 0 || m.task >= 0) return;
   for (const Projectile& p : w.projectiles_) {
     if (p.team == self.team || p.home || p.effect.heavy || p.travelled < p.effect.speed * h.notice) continue;
     if (float(uint32_t(p.id) * 2654435761u >> 16 & 255) / 255.f > h.shot * .75f) continue;      // this one isn't seen coming
     const glm::vec2 v = norm(p.vel, {0, 1}), rel = self.pos - p.pos;
     const float along = glm::dot(rel, v), off = std::abs(rel.x * v.y - rel.y * v.x);
-    if (along < 0 || off > p.radius + me.radius + .15f || along - cut.guardReach > p.effect.speed * (cut.at + .05f) || !w.clearSight(self.pos, p.pos)) continue;
+    if (along < 0 || off > p.radius + me.radius + .15f || along - cut.guardReach > p.effect.speed * (until + .05f) || !w.clearSight(self.pos, p.pos)) continue;
+    if (swing.missed > 0 && (along - me.radius < p.effect.speed * (until + kDt) || p.effect.range - p.travelled < along - cut.guardReach + .3f)) continue;   // it is here before the blade, or never comes
     for (bool& key : in.hold) key = false;
     in.hold[Slot::Attack] = true, in.aim = p.pos;
     return;

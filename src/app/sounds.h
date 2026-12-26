@@ -9,7 +9,8 @@ class Audio;
 //  cast.<ability id>, fire.<fx>, dash.<fx>, echo.<fx>, dashend.<fx>, hit.<fx>, wall.<fx>, landed.<fx>, boom.<fx>, reload.<ability id>,
 //  step.<character id>, hurt.<character id>, death.<character id>, rage.<character id>, calm.<character id>,
 //  charging.<ability id>, charged.<ability id>, rays.<fx>, returned.<character id>, swallowed.<thing id>, reflected.<character id>,
-//  and loops: holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
+//  rift.<character id>, rifted.<character id> (out of it, up there), alighted.<character id>,
+//  and loops: gliding.<character id>, holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
 class Sounds {
 public:
   explicit Sounds(Audio& audio) : audio_(audio) {}

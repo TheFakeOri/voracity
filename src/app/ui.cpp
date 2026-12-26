@@ -83,7 +83,7 @@ Letters capLetters(float h) { return {h * .56f, kBone, kNarrow, .04f, 1, 0}; }
 // Where a controller has what the keyboard has here. Esc is only ever shown in menus, and W always next to S.
 Knob knobOf(const std::string& key) {
   static const std::pair<const char*, Knob> kSame[] = {{"LMB", Knob::RT}, {"RMB", Knob::X}, {"Sights", Knob::LT}, {"Q", Knob::RB}, {"E", Knob::LB}, {"F", Knob::X}, {"T", Knob::Y}, {"1", Knob::RB}, {"2", Knob::LB}, {"3", Knob::LT}, {"R", Knob::Y}, {"Space", Knob::A}, {"Wheel", Knob::Sideways}, {"G", Knob::B}, {"H", Knob::View},
-                                                       {"Esc", Knob::B}, {"Enter", Knob::A}, {"S", Knob::Upright}, {"Z", Knob::Up}, {"X", Knob::Down}, {"C", Knob::RightPress}, {"J", Knob::View}};
+                                                       {"Esc", Knob::B}, {"Enter", Knob::A}, {"S", Knob::Upright}, {"Z", Knob::Up}, {"X", Knob::Down}, {"C", Knob::RightPress}, {"J", Knob::View}, {"WASD", Knob::LeftStick}};
   for (const auto& [name, knob] : kSame) if (key == name) return knob;
   return Knob::None;
 }
@@ -100,7 +100,9 @@ bool roundKnob(Knob k) { return int(k) <= int(Knob::Y) || k == Knob::LeftPress |
 bool crossKnob(Knob k) { return (int(k) >= int(Knob::Up) && int(k) <= int(Knob::Left)) || k == Knob::Cross || k == Knob::Sideways || k == Knob::Upright; }
 constexpr glm::vec4 kCap(.055f, .057f, .066f, .92f), kEdge(.62f, .60f, .55f, .55f);
 }
-void prompts(bool controller, PadKind kind) { inHand = controller, printed = kind; }
+static std::string connected;
+void prompts(bool controller, PadKind kind, const std::string& name) { inHand = controller, printed = kind; if (connected != name) connected = name; }
+const std::string& controllerName() { return connected; }
 bool controllerPrompts() { return inHand; }
 std::string promptName(const std::string& key) { return inHand ? nameOf(knobOf(key)) : key; }
 float Ui::knobWidth(Knob k, float h) {

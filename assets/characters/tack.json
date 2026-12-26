@@ -166,12 +166,13 @@
       }
     ],
     "ult": {
-      "id": "grand_bloom", "name": "Grand Bloom", "clip": "cache", "cooldown": 24, "castTime": 0.5, "recover": 0.1, "moveScale": 0.4, "warmup": 8,
-      "icon": "ui/tack/grand_bloom.png",
-      "about": "Calls down a great chest somewhere on the map. It always holds an epic or mythic weapon, and steel for the strongest walls.",
-      "effects": [ { "kind": "place", "at": 0.3, "what": "grand_bloom", "anywhere": true, "fx": "build" } ]
+      "id": "rift", "name": "Rift", "clip": "cast", "cooldown": 52, "castTime": 0.75, "recover": 0, "moveScale": 0.15, "warmup": 20,
+      "icon": "ui/tack/rift.png",
+      "about": "Tears the ground open and lets him fall out of the sky, out of everybody's reach. He steers his glider to wherever he wants to land, or dives.",
+      "effects": [ { "kind": "rift", "at": 0.75, "fx": "rift" } ]
     }
   },
+  "glide": { "height": 20, "inside": 0.5, "sink": 2.5, "dive": 13, "speed": 11 },
   "finds": { "start": 5, "most": 5, "every": 8, "chests": {"nail_tin": 3, "bloom_cache": 1}, "damage": [1, 1.2, 1.45, 1.75] },
   "things": {
     "timber_wall": {
@@ -275,17 +276,6 @@
         { "thing": ["loot_stone", "loot_steel"], "at": 0.68 },
         { "thing": "loot_bottle", "at": 0.74 },
         { "thing": ["loot_nailbloom", "loot_teeth", "loot_smoke"], "at": 0.8 }
-      ]
-    },
-    "grand_bloom": {
-      "name": "Grand Bloom", "radius": 0.5, "arm": 0.9, "life": 60, "trigger": 1.35, "odds": [0, 0, 62, 38], "lingers": 3, "own": true,
-      "group": "bloom", "limit": 2,
-      "loot": [
-        { "thing": ["loot_longspan", "loot_twin_joist", "loot_plumbline", "loot_wrecker"], "at": 0.75 },
-        { "thing": "loot_steel", "at": 0.81 },
-        { "thing": "loot_bottle", "at": 0.87 },
-        { "thing": "loot_nailbloom", "at": 0.93 },
-        { "thing": "loot_bandages", "at": 0.99 }
       ]
     },
     "loot_brad": {

@@ -121,6 +121,9 @@ int run(const Options& options) {
   const std::string assets = findAssets(options.assets, error);
   if (assets.empty()) { showError(error); return 1; }
 
+  Gamepads gamepads;                      // before Steam, which would keep the controllers from it
+  if (!scripted) openLog(), gamepads.begin(assets);
+
   // Steam comes before the window, so that its overlay finds the game. Without Steam only online play is missing.
   struct SteamUse { ~SteamUse() { net::steam::stop(); } } steamUse;
   std::string noSteam;
@@ -195,7 +198,7 @@ int run(const Options& options) {
   Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
   if (options.rounds) front.plan.rounds = options.rounds;
   if (options.level >= 0) front.plan.level = options.level;
-  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft}, game.start(front.plan, true);
+  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft, options.camps}, game.start(front.plan, true);
   else if (chosen[0] != game.character() || chosen[1] != game.opponent()) game.choose(chosen[0], chosen[1]);
   if (!scripted) game.loadInBackground();
   if (options.zoom != 1) game.setZoom(options.zoom);
@@ -219,10 +222,10 @@ int run(const Options& options) {
   double last = glfwGetTime(), scriptTime = 0;
   long frame = 0;
   FrameScene scene, second;
-  Gamepads gamepads;
   Speed speed;
   SpeedTest speedTest;
   double copied = -10;
+  const auto speedWords = [&] { return speed.words(renderer, quality < 0) + "\n" + gamepads.report(); };
 
   for (bool running = true; running && !glfwWindowShouldClose(window.handle); ++frame) {
     glfwPollEvents();
@@ -252,7 +255,7 @@ int run(const Options& options) {
     }
     const float dt = scripted ? World::kStep : std::min(elapsed, kLongestFrame), frameTime = dt;
     if (!scripted) gamepads.poll(input, glfwGetWindowAttrib(window.handle, GLFW_FOCUSED) == GLFW_TRUE, dt);
-    prompts(input.padded(), input.padKind());
+    prompts(input.padded(), input.padKind(), gamepads.name());
 
     int fw, fh, ww, wh;
     glfwGetFramebufferSize(window.handle, &fw, &fh); glfwGetWindowSize(window.handle, &ww, &wh);
@@ -267,7 +270,7 @@ int run(const Options& options) {
     if (quality != settings.quality) setQuality(), speed.clear();
     // Automatic quality goes down for good when even its lowest resolution is too slow. That stops the picture for a moment, so not in the middle of a fight.
     if (quality < 0 && settings.suits > 0 && renderer.struggling() && (front.open() || lobby.open() || menu.open() || game.shopping() || game.opening())) --settings.suits, settings.changed = true, setQuality(), speed.clear();
-    if (settings.frames && input.keyPressed(GLFW_KEY_F4)) glfwSetClipboardString(window.handle, speed.words(renderer, quality < 0).c_str()), copied = now;
+    if (settings.frames && input.keyPressed(GLFW_KEY_F4)) glfwSetClipboardString(window.handle, speedWords().c_str()), copied = now;
     if (input.keyPressed(GLFW_KEY_F3)) settings.frames = !settings.frames, settings.changed = true;
     if (input.keyPressed(GLFW_KEY_M)) { settings.muted = !settings.muted; settings.changed = true; setVolume(); }
 
@@ -433,8 +436,9 @@ int run(const Options& options) {
       if (menu.open()) menu.draw(scene, screen, content, roster.of(game.character()), settings, game.world(), game.me());
     }
     lobby.drawNotice(scene, screen);
+    drawNote(scene, screen, gamepads.notice());
     if (settings.muted) drawSoundOff(scene, screen);
-    if (settings.frames) drawStats(scene, screen, speed.words(renderer, quality < 0), now - copied < 2);
+    if (settings.frames) drawStats(scene, screen, speedWords(), now - copied < 2);
     const bool inset = !staged && game.inset(second);
     if (!renderer.draw(scene, error, inset ? &second : nullptr)) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
@@ -452,6 +456,7 @@ int run(const Options& options) {
 }
 
 int main(int argc, char** argv) {
+  if (argc > 1 && std::string(argv[1]) == vor::PadReader::kOption) return vor::PadReader::serve(argc, argv);
   vor::attachParentConsole();
   vor::Options options;
   std::string error;
