@@ -69,7 +69,7 @@ template <class A> void fields(A& a, Effect& e) {
        e.what, e.index, e.amount, e.anywhere, e.lasts, e.tribute, e.over, e.cards, e.pack, e.wounded,
        e.lines, e.reach, e.size, e.step, e.open, e.once, e.apart, e.bounces, e.cleanse, e.mate, e.tempo,
        e.guard, e.guardReach, e.guardAngle, e.web, e.wielded, e.heavy, e.turn, e.blade, e.answer, e.bats, e.brittle, e.ring, e.carry, e.slam, e.slamStun,
-       e.head, e.loads, e.bore, e.boreLeft, e.drop);
+       e.head, e.loads, e.bore, e.boreLeft, e.drop, e.through, e.gather, e.trade, e.warped);
 }
 template <class A> void fields(A& a, Fighter& f) {
   each(a, f.id, f.def, f.team, f.brain, f.pos, f.vel, f.knock, f.facing, f.health, f.lasting, f.stunned, f.slowed, f.slowAmount, f.invulnerable, f.act, f.actTime, f.castSlot, f.castTime, f.castDir,
@@ -80,9 +80,9 @@ template <class A> void fields(A& a, Fighter& f) {
   each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted, f.sheathed, f.answer,
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
        f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons,
-       f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift);
+       f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through);
 }
-template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore); }
+template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore, p.through, p.last, p.warped); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent); }
 template <class A> void fields(A& a, Echo& x) { each(a, x.id, x.owner, x.team, x.slot, x.from, x.to, x.time, x.duration, x.radius, x.effect, x.hitMask); }
 template <class A> void fields(A& a, Thing& t) {

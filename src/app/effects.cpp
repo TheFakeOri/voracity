@@ -65,6 +65,10 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"needle_wire"})) s.color = {1.f, .80f, .28f};
   if (has({"needle_dead"})) s.color = {.45f, .62f, .95f};
   if (has({"core_load"})) s.color = {1.f, .46f, .16f};
+  // Phase: radiation is a sour green, whatever moves things about is violet, and the pistol a cold blue.
+  if (has({"canister", "critical_mass", "cloud"})) { s.color = {.34f, 1.f, .07f}; s.lift = 1; s.weight = has({"critical_mass"}) ? 1.6f : .9f; }
+  if (has({"displacer", "slipstep", "portal"})) { s.color = {.56f, .16f, 1.f}; s.lift = 1; }
+  if (has({"switch"})) { s.color = {.12f, .72f, 1.f}; s.lift = 0; }
   // Plain steel for the sword and the axe, earth and grit for everything that moves the ground.
   if (has({"rend", "draw_slash", "ripple", "famished", "last_", "hollow_burst", "heavy_cleave", "still"})) { s.stuff = FxStyle::Steel; s.color = {.60f, .63f, .66f}; s.lift = -12; s.weight = has({"draw_slash", "last_", "heavy"}) ? 1.5f : 1.15f; }
   if (has({"quake", "boulder", "pit_slam"})) { s.stuff = FxStyle::Rubble; s.glowing = false; s.color = {.62f, .54f, .44f}; s.weight = 1.4f; s.lift = -13; }
@@ -75,14 +79,14 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"claw"})) s.tint = {.16f, .34f, .80f};
   if (has({"hollow_burst", "heavy_cleave"})) s.tint = {.80f, .44f, .14f};
   if (has({"carve", "steel_leap"})) s.tint = {.95f, .10f, .07f};
-  s.color = muted(s.color, s.gun || has({"fire"}) ? .85f : .75f);
+  s.color = muted(s.color, s.gun || has({"fire", "canister", "critical_mass", "cloud", "displacer", "slipstep", "portal", "switch"}) ? .85f : .75f);
     s.core = whiter(s.color, .45f);
   return s;
 }
 
 void Effects::reset(const ArenaDef& arena, const FxArt& art) {
   puffs_.clear(); stains_.clear(); art_ = art;
-  sparks_.clear(); glows_.clear(); marks_.clear(); slashes_.clear(); ribbons_.clear(); shots_.clear(); fires_.clear(); strands_.clear(); wires_.clear();
+  sparks_.clear(); glows_.clear(); marks_.clear(); slashes_.clear(); ribbons_.clear(); shots_.clear(); fires_.clear(); strands_.clear(); wires_.clear(); balls_.clear(); energies_.clear();
   half_ = arena.half; lights_ = arena.lights; flameDebt_.assign(lights_.size(), 0.f);
   if (embers_.empty())
     for (size_t i = 0; i < kEmbers; ++i)
@@ -683,9 +687,10 @@ void Effects::update(float dt) {
   shots_.clear();
   fires_.clear();
   wires_.clear();
+  energies_.clear();
   std::erase_if(strands_, [dt](Strand& s) { s.age += dt; return s.age >= s.life; });
   auto expire = [&](auto& pool) { std::erase_if(pool, [&](auto& x) { x.age += dt; return x.age >= x.life; }); };
-  expire(sparks_); expire(glows_); expire(marks_); expire(slashes_); expire(puffs_); expire(stains_);
+  expire(sparks_); expire(glows_); expire(marks_); expire(slashes_); expire(puffs_); expire(stains_); expire(balls_);
   for (Puff& p : puffs_) {
     p.vel.y += p.lift * dt;
     p.vel *= std::exp(-p.drag * dt);
@@ -745,6 +750,13 @@ void Effects::emit(FrameScene& scene) const {
     scene.particles.push_back({s.pos, glm::mix(s.size0, s.size1, k), glm::vec4(s.color, 1 - k * k), s.stretch, s.vel});
   }
   for (const PointLight& f : fires_) scene.lights.push_back(f);
+  scene.energies.insert(scene.energies.end(), energies_.begin(), energies_.end());
+  for (const Ball& b : balls_) {
+    const float k = b.age / b.life, out = 1 - (1 - k) * (1 - k);
+    Energy e = b.body;
+    e.half = glm::vec2(glm::mix(b.from, b.to, out)), e.color.a = 1 - k * k;
+    scene.energies.push_back(e);
+  }
   for (const Shot& s : shots_) {
     if (s.style.gun) {
       const float k = s.style.gun == 2 ? 1.6f : s.style.gun == 3 ? .6f : 1.f;     // pellets are small and many

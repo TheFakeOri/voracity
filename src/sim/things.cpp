@@ -340,6 +340,7 @@ void World::spot(const Fighter& f, const Effect& e, glm::vec2 aim, Spot& out) co
   const glm::vec2 dir = norm(aim - f.pos, dirOf(f.facing));
   out = {f.pos + dir * std::min(e.range, glm::length(aim - f.pos)), angleOf(dir) + e.angle, f.def, index};
   if (k.follows) { out.pos = f.pos; return; }
+  if (k.portal) out.angle = 0;                   // all of them stand the same way, so that whoever goes through goes on the way they went
   if (k.grid > 0) {
     const float quarter = kPi / 2;
     out.angle = std::round(out.angle / quarter) * quarter;
@@ -644,7 +645,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
         f.mud = std::max(f.mud, k.slow);
         if (tick && k.damage > 0) {
           Effect e;
-          e.damage = k.damage * kTick, e.fx = k.id;
+          e.damage = k.damage * kTick, e.fx = k.id, e.type = t.slot == Slot::Attack ? DamageType::Physical : DamageType::Magical;      // a weapon left it there
           hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, {0, 1}), std::move(e), false, false, true});
         }
       }

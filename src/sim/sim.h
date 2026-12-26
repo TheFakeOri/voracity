@@ -118,6 +118,10 @@ struct Effect {
   float ring = 0;                              // Place: `count` of them in a circle this wide around the aimed point
   // Dash with hitOnPass: takes whoever it hits along. Against a wall they get `slam` more damage and are stunned for `slamStun`.
   bool carry = false; float slam = 0, slamStun = 0;
+  bool through = false;                        // Projectile: nothing but the edge of the arena stops it, and with `what` it always leaves that thing at the end of its range
+  float gather = 0;                            // Projectile: everybody this close to where it ends is taken there, whichever side they are on, and so is what lies around. Its damage is for each opponent among them
+  bool trade = false;                          // Projectile: whoever or whatever it hits changes places with the shooter. It hits the shooter's own side too, without harm
+  float warped = 0;                            // Projectile: a fraction more damage once it has gone through a portal, see ThingDef::portal
 };
 // Leaping again just as the feet touch the ground chains hops, each faster than the last.
 struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land; };  // window: seconds before and after landing; gain: speed added per hop
@@ -166,7 +170,7 @@ constexpr float kAtHand = 2.7f;                 // that close it has to be
 constexpr int kCarried = 8;                     // abilities to be found are among the first eight choices of their slot
 enum Rarity : uint8_t { None = 0, Common = 1, Rare = 2, Epic = 3, Mythic = 4 };   // of a weapon that was found
 constexpr int kRarities = 4;
-struct SwapDef { std::string name, clipPrefix; float speed = 1; };  // the other weapon: clips with this prefix replace the normal ones; speed: share of the run speed
+struct SwapDef { std::string name, clipPrefix; float speed = 1; int slot = Ult; };  // the other weapon: clips with this prefix replace the normal ones; speed: share of the run speed; slot: of the ability that takes it out. That one waits until the weapon is put away
 // Rage fills with damage dealt. Once full it lasts `lasts` seconds and drains, longer while hits keep landing.
 struct RageDef { float full = 0;               // damage that fills it, 0 = this character has no rage
   float calm = 4, decay = .1f;                 // a meter that isn't full yet: seconds without dealing damage before it drops, and how much per second
@@ -214,6 +218,7 @@ struct ThingDef { std::string id, name;
   float odds[kRarities]{1, 0, 0, 0};           // how likely each rarity is for the weapons among them
   float lingers = 0;                           // stays this long after it went off for the last time
   float pull = 0;                              // drags opponents inside `area` towards it, metres per second, and bends their shots. What reaches the middle is swallowed
+  bool portal = false;                         // leads to the other one of its owner: whoever or whatever touches it, `half` wide and deep, comes out there on the same side and goes on the same way. Shots do, too
   // While its owner has switched it on (Fighter::vivid) it lights up what lies in front of it: opponents there are seen, and get `rate` stacks of Lit a second.
   struct Glare { float length = 0, halfAngle = 0, rate = 1; bool exists() const { return length > 0; } } glare;
   std::string better[2]; int upgrade[2]{-1, -1};  // the same out of a better material
@@ -423,6 +428,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t pick[kInputSlots]{}; uint8_t castPick = 0;       // the choice for each slot, and the one the current cast began with
   uint8_t magazine[8]{};                                   // what is left in the weapons that aren't in hand
   uint8_t bag[kInputSlots][kCarried]{};                    // what was found in this round: of the attack the Rarity of each weapon, of the others how many are left
+  int through = 0;                                         // the portal it came out of and still stands in, an id, 0 = none
   float height = 0, rift = 0;                              // metres above the ground on the way down from a rift; seconds until it lets go of the fighter
   static constexpr float kHigh = 2.6f;                     // above this nothing reaches the glider
   bool gliding() const { return height > 0; }
@@ -456,6 +462,7 @@ struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; f
   int shot = 0;                                  // counts for Trick::Streak: the id of the first of those that were fired together. 0 = no longer, or never did
   int16_t def = -1; bool home = false; uint8_t sent = 0;
   bool level = true; float height = 0, climb = 0;   // level: at no height in particular. Otherwise metres above the ground, and how much that changes for each metre on the way, see EyesDef
+  int through = 0, last = 0; bool warped = false;           // through: as for a Fighter; last: the thing a shot that nothing stops has just gone through; warped: has been through a portal
   uint8_t bore = 0; };                              // 1: will go through a wall, 2: has done so, and nothing stops it any more
   // def: the character the effect belongs to, which isn't the owner's once the shot was sent back; home: the thrown weapon on its way back, through walls; sent: times it was sent back
   // hitMask: fighters already hit, one bit per id; side: -1 or 1 for the outer ones of a volley side by side, the way they turn off when they are told to
@@ -540,6 +547,9 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Knell       the bell of a large arena shows everybody where the others are, see World::kKnell
 //  Rifted      fighter, pos: gone into the rift, or out of it above if amount > 0, which is how high. Alighted: back on the ground
 //  Broken      fighter, slot, def, pick: its cast ended before anything came of it, so what it cost is given back
+//  Moved       fighter, slot, other = who did it, pos = where it was, dir, amount = how far it went at once, fx: of the shot, or the id of the portal
+//  Passed      fighter = owner of a shot that went into a portal, slot, other = the portal, pos, dir, amount = id of the shot, fx
+//  Gathered    fighter, slot, pos, dir, amount = radius, fx: everybody around it is there now. A Moved for each of them follows
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
 //  Earned      fighter, pos = where it came from, amount = gold
 //  Hatched     fighter, item, pick = the place in ShopDef::boons of what it got, amount = how much of it, other = how many came before it. One for each
@@ -549,7 +559,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Moved, Passed, Gathered };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
@@ -693,6 +703,7 @@ public:
   bool inBeam(const Fighter& f, glm::vec2 p, float radius = 0) const;   // whether the light in this hand falls that way, walls aside
   bool covers(const Thing& t, glm::vec2 p, float radius = 0) const;     // whether it is in front of this camera, with nothing in between
   bool vivid(const Thing&) const;               // it lights up what is in front of it, see ThingDef::glare
+  const Thing* mate(const Thing&) const;        // the portal this one leads to, or null: while there is only one, it leads nowhere
   float switched(const Thing&) const;           // seconds since that light went on or off
   bool litUp(int team, glm::vec2 p) const;                   // whether a camera of this team that is lighting up covers it
   float charging(const Fighter& f) const;                    // how fast its ultimate charges, 1 = as fast as the clock, see BeamDef::charge

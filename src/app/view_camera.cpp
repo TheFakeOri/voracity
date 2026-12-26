@@ -65,6 +65,7 @@ glm::vec2 ViewCamera::keepInView(glm::vec2 f, glm::vec2 player) const {
   return f;
 }
 void ViewCamera::snap(glm::vec2 player) { high_ = climb_, wide_ = open_, at_ = player; focus_ = keepInView(clamped(player + glm::vec2(0, kHudShift * reach())), player); trauma_ = 0; }
+void ViewCamera::carry(glm::vec2 by, glm::vec2 player) { at_ = player; focus_ = keepInView(clamped(focus_ + by), player); }
 void ViewCamera::update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointer) {
   time_ += dt;
   at_ = player;

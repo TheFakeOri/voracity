@@ -10,6 +10,8 @@ std::string percent(float v) { char t[24]; std::snprintf(t, sizeof t, "%d%%", in
 std::string metres(float v) { return amountText(v) + " m"; }
 std::string seconds(float v) { return plain(v) + " s"; }
 
+std::string lower(std::string s) { if (!s.empty()) s[0] = char(std::tolower(static_cast<unsigned char>(s[0]))); return s; }
+
 struct Teller {
   const std::vector<CharacterDef>& defs;
   const std::vector<LastingDef>& kinds;
@@ -89,6 +91,10 @@ struct Teller {
     }
     if (e.blade == 1) note("Puts the sword away. While it is, you run " + percent(defs[size_t(def)].sheath.speed) + " faster and your next attack is a long, strong one");
     if (e.carry) note("Whoever you hit is carried along. Against a wall or a boulder: " + amountText(e.slam * factor(e.type)) + " more damage and a stun of " + seconds(e.slamStun * (1 + has.effects)));
+    if (e.through) note("Goes through walls and everything else in its way");
+    if (e.gather > 0) note("Everybody within " + metres(e.gather) + " of where it lands is moved there, you and your friends too");
+    if (e.trade) note("You and whoever it hits change places, friend or enemy");
+    if (e.warped > 0) note(percent(e.warped) + " more damage once it has gone through a portal");
     if (e.bats) note("Knocks your boulders away, towards the pointer");
     if (e.purge > 0) note("Wipes away " + percent(std::min(1.f, e.purge)) + " of the damage that has yet to arrive");
     if (e.cards > 0) note("Draws " + std::to_string(e.cards) + (e.cards > 1 ? " cards" : " card"));
@@ -134,7 +140,9 @@ struct Teller {
       rest(e, true);
       switch (e.kind) {
         case EffectKind::Place: thing(e.index, false); break;
-        case EffectKind::Projectile: if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends"); break;
+        case EffectKind::Projectile: if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends");
+          else if (e.index >= 0 && !e.what.empty() && defs[size_t(def)].things[size_t(e.index)].damage > 0) note("Leaves a " + lower(defs[size_t(def)].things[size_t(e.index)].name) + " where it ends"), thing(e.index, false, e.type);
+          break;
         case EffectKind::Lob: if (!e.what.empty()) thing(e.index, false); break;
         case EffectKind::Trigger: thing(e.index, true); break;
         case EffectKind::Summon: summoned(e.index, e.count); break;
@@ -159,7 +167,7 @@ struct Teller {
     if (now > 0) note("Right now: " + std::to_string(now) + (now > 1 ? " cuts, " : " cut, ") + amountText(e.damage * factor(e.type) * float(now)) + " damage");
   }
   // What it puts into the world. now: it is there already and goes off.
-  void thing(int kind, bool now) {
+  void thing(int kind, bool now, DamageType type = DamageType::Magical) {
     const CharacterDef& d = defs[size_t(def)];
     if (kind < 0 || size_t(kind) >= d.things.size()) return;
     if (f && !now && f->supply > 0 && f->material > 0) if (const int better = d.things[size_t(kind)].upgrade[(f->material - 1) & 1]; better >= 0) kind = better;
@@ -179,14 +187,18 @@ struct Teller {
       else note("You see its picture");
     }
     if (now) return;
-    damage(DamageType::Magical, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
+    if (k.portal) {
+      note("The second one is the other end. Anybody who steps into one comes out of the other, friend or enemy, and so does every shot");
+      note("A third one takes the place of the oldest");
+    }
+    damage(type, k.damage, 1, (k.follows ? "to every enemy close to you, for " : k.pull > 0 ? "to every enemy it drags, for " : "to every enemy on it, for ") + seconds(k.fuse > 0 ? k.fuse : k.life * (1 + has.abilities)), true);
     if (k.pull > 0) note("Drags enemies within " + metres(k.area * extent.size) + " towards it and swallows their shots");
     if (k.slow > 0) note("Slows whoever is on it by " + percent(k.slow));
     if (k.haste > 0) note("You run " + percent(k.haste) + " faster on it");
     if (k.boost > 0) note("You deal " + percent(k.boost) + " more damage on it");
     if (k.sight > 0 && k.piercing) note("You see everybody within " + metres(k.sight * extent.size) + " of it, walls or not");
     if (k.own && k.trigger > 0 && k.arm > 1) note("Has to burn for " + seconds(k.arm) + " before you can use it");
-    if (k.health <= 0 && (k.fuse > 0 || (k.trigger <= 0 && k.damage <= 0 && k.effects.empty() && k.area <= 0 && k.smoke <= 0))) return;      // over at once, or only there to be looked at
+    if (k.health <= 0 && !k.portal && (k.fuse > 0 || (k.trigger <= 0 && k.damage <= 0 && k.effects.empty() && k.area <= 0 && k.smoke <= 0))) return;      // over at once, or only there to be looked at
     const float stays = k.life * (1 + has.abilities);
     if (k.health > 0) note(k.life < 600 ? "Stays for " + seconds(stays) + " and breaks after " + amountText(k.health) + " damage" : "Stays until it has taken " + amountText(k.health) + " damage");
     else if (k.life < 600) note("Stays for up to " + seconds(stays));

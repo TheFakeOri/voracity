@@ -32,6 +32,7 @@ private:
     Pose now{}, before{}; float blend = 1;                         // from one clip into the next
     float debt = 0;                                            // smoke still to come
     float riding = 0, stood = 100;                           // how long the way it is on takes, seconds since it stood still again
+    float linked = 0; int tone = 0;                              // a doorway: how clear the view through it is, and which of the two colours it has
     float grown = 0, sag = 0, top = 0;                         // seconds since its last storey, how far it gives under somebody, height of the highest storey
   };
   struct Prop { const Kit* kit; int kind, owner; glm::vec2 pos; float yaw; size_t step = 0; float time = 0, gone = -1; const PropKind& def() const { return kit->props[size_t(kind)]; } };

@@ -211,7 +211,7 @@ void Game::nextOpponent() {
 void Game::enter(size_t i) {
   FighterView& v = views_[i];
   const Fighter& f = world_->fighters()[i];
-  v.def = f.def, v.held = f.pick[Attack];
+  v.def = f.def, v.held = weaponIn(f);
   v.actor.reset(kit(i), v.facing);
 }
 void Game::setVersusBot(bool on) { if (on != versusBot_) { versusBot_ = on; newMatch(); } }
@@ -489,7 +489,7 @@ void Game::refuse(int slot) {
   if (f.act == Act::Dead || world_->phase() != Phase::Fighting) return;
   const AbilityDef& a = world_->ability(f, slot);
   if (slot == Attack && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
-  if (!a.exists() || (f.again[slot] > 0) || (slot == Ult && f.swapped)) return;
+  if (!a.exists() || (f.again[slot] > 0) || (slot == world_->def(f.def).swap.slot && f.swapped)) return;
   if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing
   const float left = world_->wait(f, slot);
   const std::string near = !a.needed.empty() && a.needed.front() <= OfThing ? "No " + world_->def(f.def).things[size_t(OfThing - a.needed.front())].name + " near" : "";
@@ -683,8 +683,9 @@ void Game::handle(const Event& e) {
       const Kit* k = kit(size_t(e.fighter));
       if (!k || v.def != f.def) break;
       v.castFor /= quick;
-      const Weapon* weapon = e.slot == Attack && size_t(e.pick) < k->weapons.size() ? &k->weapons[size_t(e.pick)] : nullptr;
-      if (e.slot == Attack) v.held = e.pick;
+      const int gunAt = e.slot == Attack ? e.pick : e.slot == AltAttack ? def.choices(Attack) : -1;
+      const Weapon* weapon = gunAt >= 0 && size_t(gunAt) < k->weapons.size() ? &k->weapons[size_t(gunAt)] : nullptr;
+      if (e.slot == Attack || weapon) v.held = gunAt;
       if (const Move* m = weapon ? &weapon->fire : k->ability(a.id)) {
         const float at = a.effects.empty() ? 0 : a.effects[std::min(size_t(m->lands), a.effects.size() - 1)].at / quick;
         const float pace = m->fit ? m->length / std::max(.05f, v.castFor) : m->strike <= 0 ? quick : at < .02f ? 0.f : m->strike / at;
@@ -837,8 +838,46 @@ void Game::handle(const Event& e) {
       if (def.abilities[Dash].hop.window > 0) v.landed = .25f;
       if (shown && def.summon.hover <= 0) effects_.dashEnd(e.pos, e.dir);
       break;
-    case EventKind::Detonated: {
+    case EventKind::Moved: {
+      const bool door = std::any_of(def.things.begin(), def.things.end(), [&](const ThingDef& d) { return d.portal && d.id == e.fx; }) || e.fx == "portal";
+      const glm::vec2 way = f.pos - e.pos;
+      v.before = v.pos = f.pos, v.off = {}, v.jump.on = false;
+      effects_.parted(-(e.fighter + 1));
+      if (e.fighter == me_ && door && !posing()) camera_.carry(way, f.pos);
+      if (!shown && !inView(f.pos)) break;
+      if (door) { for (const glm::vec2 at : {e.pos, f.pos}) if (e.fighter == me_ || inView(at)) effects_.ripple(at, 1.05f, style, .8f); }
+      else effects_.jump(e.pos, f.pos, style);
+      if (e.fighter == me_) camera_.shake(door ? .06f : .24f);
+      break;
+    }
+    case EventKind::Passed: {
+      const int id = int(e.amount);
+      std::erase_if(shotsBefore_, [&](const ShotBefore& s) { return s.id == id; });
+      if (e.fx == "critical_mass") wild_ |= uint64_t(1) << unsigned(e.fighter);
+      effects_.parted(id);
+      const Thing *in = nullptr, *out = nullptr;
+      for (const Thing& t : world_->things()) if (t.id == e.other) in = &t;
+      if (in) out = world_->mate(*in);
+      const bool big = e.fx == "critical_mass";
+      if (inView(e.pos)) effects_.ripple(e.pos, 1.15f, styleFor("portal", EffectKind::Projectile, def.color), big ? 1.5f : .6f);
+      if (out && inView(out->pos)) effects_.ripple(e.pos + out->pos - in->pos, 1.15f, styleFor("portal", EffectKind::Projectile, def.color), big ? 1.7f : .6f);
+      if (big) camera_.shake(.22f * nearness(e.pos));
+      break;
+    }
+    case EventKind::Gathered:
       if (!inView(e.pos) && e.fighter != me_) break;
+      effects_.gathered(e.pos, e.amount, style);
+      camera_.shake(.4f * nearness(e.pos));
+      break;
+    case EventKind::Detonated: {
+      const bool wild = e.fx == "critical_mass" && (wild_ >> unsigned(e.fighter) & 1);
+      if (e.fx == "critical_mass") wild_ &= ~(uint64_t(1) << unsigned(e.fighter));
+      if (!inView(e.pos) && e.fighter != me_) break;
+      if (e.fx == "critical_mass") {
+        effects_.meltdown(e.pos, e.amount, style, styleFor("portal", EffectKind::AreaBurst, def.color).color, wild ? 1.f : 0.f);
+        camera_.shake((wild ? 1.f : .7f) * std::max(0.f, 1 - glm::distance(e.pos, fighters[size_t(eye_)].pos) / 13));
+        break;
+      }
       const Effect* x = effectOf(e);
       const float near = std::max(0.f, 1 - glm::distance(e.pos, fighters[size_t(eye_)].pos) / 12);
       if (!x) break;
@@ -870,6 +909,8 @@ void Game::handle(const Event& e) {
       for (const ThingDef& d : def.things) if (d.id == e.fx) t = &d;
       if (e.fighter == me_ && t && !t->loot.empty() && e.slot == Ult) hud_.note(t->name + " is on the map", rarityColor(Mythic));
       if (!t || !shown || t->pickup || t->smoke > 0 || !t->loot.empty()) break;      // a chest makes its own dust when it lands
+      if (t->portal) break;
+      if (t->id == "cloud") { effects_.leak(e.pos, t->area * .8f, styleFor("cloud", EffectKind::AreaBurst, def.color)); break; }
       effects_.thud(e.pos, t->walls.empty() ? std::max(t->half.x, .3f) : 1.3f);
       if (t->grid > 0 && e.fighter == me_) camera_.shake(.06f);
       break;
@@ -1106,8 +1147,8 @@ void Game::animateActor(size_t index, float dt) {
   else if (v.actor.doing(k.glide)) v.actor.begin(k.land, v.facing);
   if (f.charging > 0 && f.act != Act::Dead && f.stunned <= 0) v.actor.hold(k.charge, true);
   else if (v.actor.doing(k.charge)) v.actor.cancel();
-  if (const int want = world_->away(f) || world_->def(f.def).sheath.exists() ? world_->choice(f, Attack) : f.pick[Attack]; v.held != want && size_t(want) < k.weapons.size() && f.act != Act::Dead) {
-    if (k.swap.clips.empty()) v.held = want;
+  if (const int want = world_->away(f) || world_->def(f.def).sheath.exists() ? world_->choice(f, Attack) : weaponIn(f); v.held != want && size_t(want) < k.weapons.size() && f.act != Act::Dead) {
+    if (k.swap.clips.empty() || k.weapons.size() > size_t(world_->def(f.def).choices(Attack))) v.held = want;       // the ability that swaps has a move of its own
     else if (!(v.actor.busy() && v.actor.nextWeapon() == want) && f.castSlot < 0) v.actor.swapTo(want);
   }
   // A move may have got in the way of reloading. The hands go back to it where they left off.
@@ -1293,6 +1334,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
       continue;
     }
     if (style.gun && p.travelled < gun.x) continue;      // still inside the barrel
+    if (warping(p, style, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 3.f)), dt)) continue;
     effects_.projectile(p.id, shotPos(p), p.vel, p.radius, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 5.f)), style, dt, !p.effect.model.empty() || shot);
   }
   for (const Lob& l : world_->lobs())
@@ -1376,6 +1418,23 @@ void Game::emitEyes(FrameScene& scene) const {
   eyes_.emit(scene);
 }
 
+int Game::weaponIn(const Fighter& f) const {
+  const int after = world_->def(f.def).choices(Attack);
+  const Kit* k = content_.kits[size_t(f.def)].get();
+  return f.swapped && k && k->weapons.size() > size_t(after) ? after : f.pick[Attack];
+}
+bool Game::warping(const Projectile& p, const FxStyle& style, float height, float dt) {
+  const std::string& fx = p.effect.fx;
+  const glm::vec3 at = ground(shotPos(p), height);
+  const glm::vec3 violet = styleFor("portal", EffectKind::Projectile, {1, 1, 1}).color;
+  if (fx == "canister") effects_.canister(p.id, at, p.vel, style, dt);
+  else if (fx == "displacer") effects_.orb(p.id, at, p.vel, p.radius * 1.15f, style, style.color, 1, dt);
+  else if (fx == "critical_mass") {
+    const float grown = saturate(p.travelled / 1.6f);
+    effects_.orb(p.id, at, p.vel, p.radius * 1.5f * (.45f + .55f * grown) * (p.warped ? 1.22f : 1.f), style, violet, p.warped ? 1.f : 0.f, dt);
+  } else return false;
+  return true;
+}
 glm::vec2 Game::muzzleOf(int fighter) const {
   const Fighter& f = world_->fighters()[size_t(fighter)];
   if (const Kit* k = kit(size_t(fighter)); k && k->weapons.size() > 1 && size_t(views_[size_t(fighter)].held) < k->weapons.size())
@@ -1661,10 +1720,10 @@ void Game::throws(FrameScene& scene) const {
   for (size_t n = 0; n < fighters.size(); ++n) {
     const Fighter& f = fighters[n];
     const FighterView& v = views_[n];
-    if (!f.swapped || f.shots <= 0 || f.act == Act::Dead || v.seen <= .5f || f.castSlot == Ult || f.castSlot == Dash) continue;
+    if (!f.swapped || f.shots <= 0 || f.act == Act::Dead || v.seen <= .5f || f.castSlot == world_->def(f.def).swap.slot || f.castSlot == Dash) continue;
     const glm::vec2 dir = int(n) == me_ ? safeDir(aim_ - v.pos, dirOf(v.facing)) : dirOf(v.facing);
     const float reach = clearDistance(v.pos, dir, world_->def(f.def).abilities[AltAttack].effects.front().range, .05f);
-    scene.decals.push_back({DecalShape::Line, v.pos + dir * .8f, angleOf(dir), {std::max(.1f, reach - .8f), .035f}, glm::vec4(.70f, .13f, .09f, .7f * v.seen), 1});
+    scene.decals.push_back({DecalShape::Line, v.pos + dir * .8f, angleOf(dir), {std::max(.1f, reach - .8f), .035f}, glm::vec4(world_->def(f.def).abilities[AltAttack].effects.front().trade ? glm::vec3(.05f, .42f, .62f) : glm::vec3(.70f, .13f, .09f), .7f * v.seen), 1});
   }
 }
 void Game::telegraphs(FrameScene& scene, const Fighter& f, const FighterView& v) const {
@@ -1750,12 +1809,12 @@ void Game::preview(FrameScene& scene) const {
       const glm::vec4 color(ready ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f), .8f);
       scene.decals.push_back({DecalShape::Ring, e.tribute && !price.creatures.empty() ? views_[size_t(price.creatures.front())].pos : at, 0, {world_->def(e.index).radius + .2f, .06f}, color, 1});
     }
-    for (const Effect& e : all) if (e.kind == EffectKind::Beam || (e.kind == EffectKind::Projectile && e.splash > 0)) {
+    for (const Effect& e : all) if (e.kind == EffectKind::Beam || (e.kind == EffectKind::Projectile && (e.splash > 0 || e.gather > 0))) {
       const glm::vec2 dir = safeDir(aim_ - me.pos, dirOf(me.facing));
       const glm::vec4 color(ready ? glm::vec3(.30f, .46f, .56f) : glm::vec3(.56f, .16f, .11f), .8f);
-      const float far = clearDistance(me.pos, dir, e.range, e.radius);
+      const float far = std::min(clearDistance(me.pos, dir, e.range, e.radius), e.toAim ? glm::length(aim_ - me.pos) : 1e9f);
       scene.decals.push_back({DecalShape::Line, me.pos + dir * .8f, angleOf(dir), {std::max(.1f, far - .8f), e.radius}, color, 1});
-      if (e.splash > 0) scene.decals.push_back({DecalShape::Ring, me.pos + dir * far, 0, {e.splash, .05f}, color, 1});
+      if (e.splash > 0 || e.gather > 0) scene.decals.push_back({DecalShape::Ring, me.pos + dir * far, 0, {std::max(e.splash, e.gather), .05f}, color, 1});
     }
     if (World::Spot at; world_->spot(me, s, aim_, at)) { props_.ghost(scene, content_, at, ready); return; }
     for (const Effect& e : all) if (e.kind == EffectKind::Lob) {
@@ -1942,12 +2001,38 @@ void Game::lamps(FrameScene& scene) const {
   }
 }
 
+const std::vector<FrameScene>& Game::views(FrameScene& scene, glm::vec2 screen) {
+  const size_t most = content_.renderer->quality() == Quality::Low ? 2 : size_t(Renderer::kViews);
+  struct Door { Energy* energy; const Thing* mate; float far; };
+  std::vector<Door> doors;
+  if (!blind() && !through_) for (Energy& e : scene.energies) {
+    if (e.kind != Energy::Doorway || e.id < 0 || e.special <= 0) continue;
+    const Thing* mate = nullptr;
+    for (const Thing& t : world_->things()) if (t.id == e.id) mate = world_->mate(t);
+    glm::vec2 at;
+    if (!mate || !projected(scene.camera, e.pos + glm::vec3(0, 1, 0), screen, at)) continue;
+    at /= screen;
+    if (at.x < -.12f || at.x > 1.12f || at.y < -.2f || at.y > 1.2f) continue;      // nobody sees it
+    doors.push_back({&e, mate, glm::distance(e.pos, scene.camera.target)});
+  }
+  std::sort(doors.begin(), doors.end(), [](const Door& a, const Door& b) { return a.far < b.far; });
+  if (doors.size() > most) doors.resize(most);
+  beyond_.resize(doors.size());
+  for (size_t i = 0; i < doors.size(); ++i) {
+    Energy& e = *doors[i].energy;
+    e.view = int(i), e.wide = 1.55f, e.beyond = ground(doors[i].mate->pos) + glm::vec3(0, .03f, 0) - e.pos;
+    beyond_[i] = {};
+    beyond_[i].camera = Renderer::lookThrough(scene.camera, e);
+    compose(beyond_[i], {1, 1}, false, nullptr, doors[i].mate);
+  }
+  return beyond_;
+}
 void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const { compose(scene, screen, showHud, through_ && !opening() && victor() < 0 ? watched() : nullptr); }
-void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thing* lens) const {
+void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thing* lens, const Thing* door) const {
   scene.time = time_;
   const int winner = victor();
   const bool posed = winner >= 0 || opening();
-  scene.camera = opening() ? openingCamera() : winner >= 0 ? closeUp(views_[size_t(winner)], winner == me_ ? -1.f : 1.f, saturate((world_->phaseTime() - Hud::kEnding) / 4)) : camera_.camera();
+  if (!door) scene.camera = opening() ? openingCamera() : winner >= 0 ? closeUp(views_[size_t(winner)], winner == me_ ? -1.f : 1.f, saturate((world_->phaseTime() - Hud::kEnding) / 4)) : camera_.camera();
   scene.scenery = true, scene.sceneryThins = !lens;
   scene.decals = content_.scenery2d;
   const auto& fighters = world_->fighters();
@@ -1955,7 +2040,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const float low = !posed && playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
   scene.env = placeLight(content_.arena, content_.covered);
   if (const float far = glm::distance(scene.camera.eye, scene.camera.target); far > 40) scene.env.fogDensity *= 40 / far;      // or a look at the whole arena would show nothing but air
-  scene.vision = {}, scene.vision.eye = views_[size_t(me_)].pos, scene.vision.strength = fog_;
+  scene.vision = {}, scene.vision.eye = door ? door->pos : views_[size_t(me_)].pos, scene.vision.strength = fog_;
   scene.lens = {};
   if (lens) {
     // Its own lamp is one that nobody notices: the picture gets dark a few steps ahead, where that ends.
@@ -1977,8 +2062,9 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     const Fighter& f = fighters[i];
     if (absent(f)) continue;
     FighterView shown;
+    if (door && f.act != Act::Dead) shown = views_[i], shown.seen = f.cover && f.castSlot < 0 && f.team != fighters[size_t(me_)].team ? 0.f : world_->clearSight(door->pos, f.pos) ? 1.f : shown.seen;
     if (lens && f.act != Act::Dead) shown = views_[i], shown.seen = f.cover && f.castSlot < 0 && f.team != fighters[size_t(me_)].team ? 0.f : 1.f;     // a camera sees for itself
-    const FighterView& v = lens && f.act != Act::Dead ? shown : views_[i];
+    const FighterView& v = (lens || door) && f.act != Act::Dead ? shown : views_[i];
     const glm::vec3 team = colorOf(f);
     Instance body = fighterInstance(i);
     body.rim = glm::vec3(.05f) + team * .12f;
@@ -2035,7 +2121,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     scene.decals.push_back({DecalShape::Disc, v.pos, 0, {r * 1.45f, 0}, glm::vec4(team * .6f, .26f * v.seen), 1});
     scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f, .075f}, glm::vec4(team, .9f * v.seen), 1});
     if (creature && f.entering > 0) continue;
-    if (int(i) == me_ && !lens) {
+    if (int(i) == me_ && !lens && !door) {
       const glm::vec2 to = aim_ - v.pos, dir = safeDir(to, dirOf(v.facing));
       const float reach = std::min(glm::length(to), 3.2f);
       scene.decals.push_back({DecalShape::Cone, v.pos + dir * (r * 1.5f + .52f), angleOf(-dir), {.4f, .62f}, glm::vec4(team, .85f), 1});
@@ -2074,17 +2160,18 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
       break;
     }
   }
-  props_.emit(scene, *world_, me_, fog_ < .5f || lens, teamColor(fighters[size_t(me_)].team), teamColor(-1));
+  props_.emit(scene, *world_, me_, fog_ < .5f || lens || door, teamColor(fighters[size_t(me_)].team), teamColor(-1));
   std::vector<Rifts::Body> flying = riders();
   if (lens) for (Rifts::Body& b : flying) b.seen = 1;
-  rifts_.emit(scene, *world_, flying, lens ? -1 : me_, lens || padded_ || steers_ ? nullptr : &aim_);
+  rifts_.emit(scene, *world_, flying, lens || door ? -1 : me_, lens || door || padded_ || steers_ ? nullptr : &aim_);
   if (!posed) carried(scene);
-  if (!lens) preview(scene);
+  if (!lens && !door) preview(scene);
+  if (door) std::erase_if(scene.energies, [&](const Energy& e) { return e.id == door->id; });      // one doesn't see the frame one looks out of
   for (const Remains& r : remains_) if (r.team == fighters[size_t(me_)].team || inView(r.pos)) scene.instances.push_back(r.instance);
   squares(scene);
   throws(scene);
   echoes(scene);
-  if (!lens) hearing(scene);
+  if (!lens && !door) hearing(scene);
   for (const Ghost& g : ghosts_) {
     if (g.age < .045f) continue;          // still inside its owner
     Instance i = g.instance;
@@ -2147,6 +2234,9 @@ void Game::logEvent(const Event& e) const {
     case EventKind::DashStart: std::printf("%.2f dash %s, %.0f chained\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::HopMissed: std::printf("%.2f pressed too early %s\n", t, name(e.fighter)); break;
     case EventKind::Detonated: std::printf("%.2f went off %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
+    case EventKind::Moved: std::printf("%.2f moved %s %.1f m by %s of %s\n", t, name(e.fighter), double(e.amount), e.fx.c_str(), name(e.other)); break;
+    case EventKind::Passed: std::printf("%.2f %s of %s went through a portal\n", t, e.fx.c_str(), name(e.fighter)); break;
+    case EventKind::Gathered: std::printf("%.2f gathered by %s at %.1f %.1f\n", t, name(e.fighter), double(e.pos.x), double(e.pos.y)); break;
     case EventKind::Blinded: std::printf("%.2f blinded %s for %.2f s\n", t, name(e.other), double(e.amount)); break;
     case EventKind::Afflicted: std::printf("%.2f %s has %s x%.0f from %s\n", t, name(e.other), e.fx.c_str(), double(e.amount), name(e.fighter)); break;
     case EventKind::WeaponSwap: std::printf("%.2f swap %s, %.0f shots\n", t, name(e.fighter), double(e.amount)); break;

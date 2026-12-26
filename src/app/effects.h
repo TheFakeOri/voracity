@@ -90,8 +90,23 @@ public:
   void ricochet(glm::vec2 pos, glm::vec2 dir, const FxStyle&);
   void unwind(glm::vec2 pos, const FxStyle&, bool out);                                 // a creature of thread comes out of it, or falls back into it
   void dart(glm::vec2 from, glm::vec2 dir, float far, const FxStyle&);                  // the way a pinwasp strikes
+  // Phase's doorways and radiation, in warp_effects.cpp. Those with `dt` are for every frame.
+  void orb(int id, glm::vec3 at, glm::vec2 vel, float radius, const FxStyle&, glm::vec3 other, float wild, float dt);      // other: the colour it takes on from a doorway, wild 0..1
+  void canister(int id, glm::vec3 at, glm::vec2 vel, const FxStyle&, float dt);
+  void leak(glm::vec2 pos, float radius, const FxStyle&);
+  void radiation(glm::vec2 pos, float radius, const FxStyle&, float strength, float dt);
+  void doorway(glm::vec3 foot, glm::vec2 half, float angle, const FxStyle&, float strength, bool linked, float dt);
+  void doorOpens(glm::vec3 foot, glm::vec2 half, const FxStyle&);
+  void ripple(glm::vec2 pos, float height, const FxStyle&, float size);
+  void jump(glm::vec2 from, glm::vec2 to, const FxStyle&);
+  void gathered(glm::vec2 pos, float radius, const FxStyle&);
+  void meltdown(glm::vec2 pos, float radius, const FxStyle&, glm::vec3 other, float wild);
+  void parted(int id);                                                                  // a shot is somewhere else at once: its trail ends here and a new one begins
   void emit(FrameScene&) const;
 private:
+  struct Ball { Energy body; float from, to, life, age = 0; };
+  std::vector<Ball> balls_; std::vector<Energy> energies_;                              // energies_: only for this frame
+  void flashBall(glm::vec3 pos, float from, float to, glm::vec3 color, glm::vec3 core, float life, float wild);
   struct Strand { glm::vec3 from, to, color; float width, slack, strength, life = 0, age = 0; bool straight = true, plain = false; };   // life 0 = only for this frame
   std::vector<Strand> strands_;
   std::vector<Trail> wires_;                       // burning edges, only for this frame

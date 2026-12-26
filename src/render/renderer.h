@@ -63,6 +63,13 @@ struct UiRect { glm::vec2 pos, size; glm::vec4 color; float radius = 0; float ra
 struct UiText { glm::vec2 pos; float size = 18; glm::vec4 color{1}; std::string text; int align = 0;   // align 0 left, 1 centre, 2 right; ASCII
   int face = 0; float tracking = 0;            // tracking: extra space between letters, as a share of the size
   float backing = 1; float fall = 0; };        // backing: strength of the soft dark edge, for text on top of the scene. fall: how much darker the foot of the letters is
+// Light that is more than a spot: a doorway with another place behind it, a heap of glowing vapour, or a boiling ball. energy.frag draws them.
+struct Energy { enum Kind { Doorway, Vapour, Orb } kind = Doorway;
+  glm::vec3 pos{0}; glm::vec2 half{1};         // Doorway: stands on `pos`. Vapour: radius and height of the heap around `pos`. Orb: radius in x
+  float angle = 0, amount = 1, seed = 0;       // angle: the way a doorway faces; amount: 0 closed or thin .. 1
+  glm::vec4 color{1}; glm::vec3 core{1};       // core: of what is hottest in it
+  float special = 0;                           // Doorway: how clear the view is, 0 = only a whirl. Orb: 1 = wild
+  int view = -1; glm::vec3 beyond{0}; float wide = 1; int id = -1; };   // Doorway: which of draw()'s views is seen in it, how far away the other end stands, how much more than the true piece is shown; id is the caller's
 struct Environment {
   glm::vec3 sunDir{-.45f,-1.f,-.35f}, sunColor{3.2f,2.9f,2.5f};
   float iblIntensity = 1.f, exposure = 1.f, fogDensity = .008f; glm::vec3 fogColor{.05f,.06f,.09f};
@@ -88,7 +95,7 @@ struct FrameScene {
   Camera camera; Environment env; float time = 0;
   std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;
   bool scenery = false, sceneryThins = true;       // show what setScenery was given; thins: as Instance::seeThrough says
-  std::vector<Decal> decals; std::vector<Trail> trails; std::vector<UiRect> rects; std::vector<UiText> texts;
+  std::vector<Decal> decals; std::vector<Trail> trails; std::vector<Energy> energies; std::vector<UiRect> rects; std::vector<UiText> texts;
   struct UiLayer { size_t rects, texts; };
   std::vector<UiLayer> layers;                     // see layer()
   void layer() { layers.push_back({rects.size(), texts.size()}); }   // texts cover rectangles; whatever comes after this call covers both
@@ -122,7 +129,10 @@ public:
   bool nodeTransform(const Instance&, int node, glm::mat4& world) const; // where a node of a posed instance is; ignores Instance::parent
   void resize(int w, int h);                              // framebuffer pixels; 0x0 = minimised, draw() then does nothing
   // The inset is a second, small picture that the interface can show as kInset. It is kept until the next one, so it needs no redrawing every frame.
-  bool draw(const FrameScene&, std::string& error, const FrameScene* inset = nullptr);
+  // `views` are what the doorways of the scene look out on, at most kViews of them, each from a camera made by lookThrough. They are drawn anew every time.
+  static constexpr int kViews = 4;
+  bool draw(const FrameScene&, std::string& error, const FrameScene* inset = nullptr, const std::vector<FrameScene>* views = nullptr);
+  static Camera lookThrough(const Camera&, const Energy& doorway);
   bool screenshot(const std::string& pngPath);            // last drawn frame
   static glm::vec2 textSize(const std::string&, float size, int face = 0, float tracking = 0);
   void setQuality(Quality);                               // between frames; textures loaded from then on follow it, those that are there stay

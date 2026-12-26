@@ -59,7 +59,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
                     "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
                     "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "drop", "loads", "bore", "boreLeft",
-                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun"});
+                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
@@ -175,6 +175,13 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.get("slam", e.slam, 0, 10000);
   n.get("slamStun", e.slamStun, 0, 10);
   if ((e.carry || e.slam > 0 || e.slamStun > 0) && (e.kind != EffectKind::Dash || !e.hitOnPass || !e.carry || e.over || e.web)) n.at(e.carry ? "carry" : "slam").fail("only works for a dash along the ground with hitOnPass and carry");
+  n.get("through", e.through);
+  n.get("gather", e.gather, 0, 20);
+  n.get("trade", e.trade);
+  n.get("warped", e.warped, 0, 10);
+  for (const char* key : {"through", "gather", "trade", "warped"}) if (n.has(key) && e.kind != EffectKind::Projectile) n.at(key).fail("only works for a projectile");
+  if (e.wielded && (e.through || e.gather > 0 || e.trade)) n.at("wielded").fail("doesn't go with through, gather or trade");
+  if (e.trade && (e.pierce || e.through || e.gather > 0)) n.at("trade").fail("needs a shot that ends at whatever it hits, so it doesn't go with pierce, through or gather");
   if (e.echo > 0 && !e.hitOnPass) n.at("echo").fail("needs hitOnPass");
   const auto need = [&](const char* key, float v) { if (!(v > 0)) n.at(key).fail("must be above zero for this kind of effect"); };
   switch (e.kind) {
@@ -306,7 +313,7 @@ Wall readWall(const Node& w) {
 
 ThingDef readThing(const Node& n, const std::string& id) {
   n.object().known({"name", "radius", "health", "arm", "life", "trigger", "own", "anyone", "fuse", "uses", "rearm", "effects", "group", "limit", "walls", "grid", "half", "area",
-                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "roll", "glare"});
+                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "roll", "glare", "portal"});
   ThingDef t;
   t.id = t.name = t.group = id;
   n.get("name", t.name);
@@ -344,6 +351,8 @@ ThingDef readThing(const Node& n, const std::string& id) {
     t.glare.halfAngle = g.at("halfAngle").number(1, 180) * kDeg;
     g.get("rate", t.glare.rate, 0, 60);
   }
+  n.get("portal", t.portal);
+  if (t.portal && (t.half.x <= 0 || t.half.y <= 0 || t.limit != 2)) n.at("portal").fail("needs \"half\" and a \"limit\" of 2");
   if (t.pull > 0 && t.area <= 0) n.at("area").fail("must be above zero for something that pulls");
   n.get("pickup", t.pickup);
   if (n.has("effects")) for (size_t i = 0, count = n.at("effects").array(); i < count; ++i) t.effects.push_back(readEffect(n.at("effects").at(i), 60, DamageType::Magical));
@@ -571,8 +580,10 @@ void readCharacter(const Node& n, CharacterDef& c) {
     if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
     for (const Effect& e : c.abilities[s].effects) {
       if (e.kind != EffectKind::SwapWeapon) continue;
-      if ((e.shots > 0) != (s == Ult) || (e.shots == 0) != (s == SwapBack)) abilities.at(names[s]).fail("may not swap weapons like this: \"ult\" takes the other weapon out with \"shots\" above zero, \"swap_back\" puts it away with 0");
-      swaps |= s == Ult;
+      const bool out = s == Ult || s == Skill || s == Skill2 || s == Skill3;
+      if ((e.shots > 0) != out || (e.shots == 0) != (s == SwapBack)) abilities.at(names[s]).fail("may not swap weapons like this: a skill or \"ult\" takes the other weapon out with \"shots\" above zero, \"swap_back\" puts it away with 0");
+      if (out && swaps) abilities.at(names[s]).fail("is the second ability that takes the other weapon out; there can only be one");
+      if (out) swaps = true, c.swap.slot = s;
     }
   }
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)

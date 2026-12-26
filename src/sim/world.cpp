@@ -234,10 +234,12 @@ void World::step(const Input* byFighter, size_t count) {
   }
   for (size_t i = 0; i < fighters_.size(); ++i) ops.control(fighters_[i], inputs[i]);
   ops.separate();
+  ops.portals();
   ops.beams();
   size_t kept = 0;
   for (size_t i = 0; i < projectiles_.size(); ++i) {
-    if (!ops.advance(projectiles_[i], projectiles_[i].effect.speed * kStep)) continue;
+    if (!ops.advance(projectiles_[i], ops.portalAhead(projectiles_[i], projectiles_[i].effect.speed * kStep))) continue;
+    ops.passPortal(projectiles_[i]);
     if (kept != i) projectiles_[kept] = std::move(projectiles_[i]);
     ++kept;
   }
@@ -392,7 +394,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
   const CharacterDef& d = w.def(f.def);
   if (!waiting)
     for (int s = 0; s < SlotCount; ++s) {
-      if (s != Slot::Ult || !f.swapped) countDown(f.cooldown[s], (1 + f.quick) * (s == Slot::Ult ? w.charging(f) : 1.f));   // the ultimate recharges once its weapon is put away
+      if (s != d.swap.slot || !f.swapped) countDown(f.cooldown[s], (1 + f.quick) * (s == Slot::Ult ? w.charging(f) : 1.f));   // what took the other weapon out recharges once that is put away
       countDown(f.rest[s]);
       const float most = float(d.abilities[s].charges);
       if (s < kInputSlots && most > 1 && f.stock[s] < most && f.cooldown[s] <= 0) {
@@ -460,7 +462,10 @@ void World::Ops::control(Fighter& f, const Input& in) {
   if (w.ability(f, Slot::Attack).shells > 0) load(f);
   charge(f, in, canAct);
   if (canAct && w.phase_ == Phase::Fighting) {
-    if (f.swapped && f.shots <= 0 && f.castSlot < 0) startCast(f, Slot::SwapBack, in);
+    if (f.swapped && f.shots <= 0 && f.castSlot < 0) {
+      if (!in.hold[Slot::Attack]) m.buffer[Slot::Attack] = m.queue[Slot::Attack] = 0;      // the click of the last shot does not fire the other weapon as well
+      startCast(f, Slot::SwapBack, in);
+    }
     if (f.form == kFormOver && f.castSlot < 0) { if (w.def(f.def).abilities[Slot::Ult].exists()) startCast(f, Slot::Ult, in); else become(f, f.self, 0); }
     // A dash is an escape and goes first. The rest follows in the order it was pressed, and keys that are merely still down come last.
     std::array<int, 6> order{Slot::Dash, Slot::Ult, Slot::Skill, Slot::Skill2, Slot::Skill3, Slot::Attack};
@@ -470,7 +475,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
       const int s = pressed == Slot::Attack && f.swapped ? int(Slot::AltAttack) : pressed;
       const AbilityDef& a = w.ability(f, s);
       if (m.buffer[pressed] <= 0 || !a.exists() || a.charge.exists() || !w.ready(f, s) || (f.charging > 0 && pressed == Slot::Attack)) continue;
-      if (f.swapped && (s == Slot::Ult || (s == Slot::AltAttack && f.shots <= 0))) continue;
+      if (f.swapped && (s == d.swap.slot || (s == Slot::AltAttack && f.shots <= 0))) continue;
       if ((a.needsRage && !f.enraged) || (a.shells > 0 && f.shells <= 0)) continue;
       if (f.rooted > 0 && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Dash; })) continue;
       if (!(s == Slot::Dash && w.beam(f)) && !gives(f, s)) continue;        // a dash cuts a beam short
@@ -824,7 +829,8 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       }
       Projectile p;
       p.id = w.newId(f.id);
-      p.owner = f.id, p.team = f.team, p.pos = f.pos, p.vel = dir * e.speed, p.radius = e.radius, p.effect = e, p.slot = f.castSlot, p.def = int16_t(f.def), p.shot = shot;
+      p.owner = f.id, p.team = f.team, p.pos = f.pos, p.vel = dir * e.speed, p.radius = e.radius, p.effect = e, p.slot = f.castSlot, p.def = int16_t(f.def), p.shot = shot, p.through = f.through;
+      if (e.through) p.bore = 2;
       if (!level) p.level = false, p.height = w.def(f.def).eyes.height, p.climb = climb;
       if (weapon && f.bore > 0) p.bore = 1, p.effect.boreLeft = f.boreLeft;
       if (streak && i == 0) p.shot = shot = p.id;
@@ -836,7 +842,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
         p.pos = f.pos + (to - f.pos) * sweepCircle(w.ground(), f.pos, to, e.radius, false).t;
         p.side = off < -kEps ? -1 : off > kEps ? 1 : 0;
       }
-      if (advance(p, std::min(radius + e.radius, e.range))) w.projectiles_.push_back(std::move(p));
+      if (advance(p, portalAhead(p, std::min(radius + e.radius, e.range)))) passPortal(p), w.projectiles_.push_back(std::move(p));
     }
   }
 }
@@ -889,7 +895,8 @@ bool World::Ops::advance(Projectile& p, float distance) {
     if (wall.built >= 0 && w.builtBy_[size_t(wall.built)] == t.id) thing = &t;
     const ThingDef& k = w.kind(t);
     float at = 0;
-    if (k.health <= 0 || t.team == p.team || !k.walls.empty() || !sweepHits(from, to, p.radius, t.pos, k.radius, at) || (wall.hit && at > wall.t)) continue;
+    if (p.effect.trade ? k.health <= 0 || !loose(t) : p.effect.through && t.id == p.last) continue;
+    if (k.health <= 0 || (t.team == p.team && !p.effect.trade) || !k.walls.empty() || !sweepHits(from, to, p.radius, t.pos, k.radius, at) || (wall.hit && at > wall.t)) continue;
     if (!p.level && high + (low - high) * at > std::max(1.2f, k.radius * 2)) continue;
     wall = {true, at, {0, 0}, -1}, thing = &t;
   }
@@ -906,7 +913,8 @@ bool World::Ops::advance(Projectile& p, float distance) {
   float firstT = 2;
   for (const Fighter& t : w.fighters_) {
     float at = 0;
-    if ((p.hitMask & bit(t.id)) || !canHit(p.team, t)) continue;
+    const bool friendly = p.effect.trade && t.team == p.team && t.id != p.owner && t.act != Act::Dead && !t.aloft() && t.entering <= 0;
+    if ((p.hitMask & bit(t.id)) || (!canHit(p.team, t) && !friendly)) continue;
     if (!sweepHits(from, to, p.radius, t.pos, w.def(t.def).radius, at) || (wall.hit && at > wall.t && (p.bore != 1 || wall.border)) || struck(p, t, from, dir) <= 0) continue;
     if (p.bore == 1 && wall.hit && at > wall.t) p.bore = 2, p.effect.damage *= p.effect.boreLeft;
     if (p.effect.pierce) hit(t, at);
@@ -914,7 +922,8 @@ bool World::Ops::advance(Projectile& p, float distance) {
   }
   if (first) {
     p.pos = from + (to - from) * firstT;
-    hit(*first, firstT);
+    if (first->team != p.team) hit(*first, firstT);
+    if (Fighter& shooter = w.fighters_[size_t(p.owner)]; p.effect.trade && shooter.act != Act::Dead && !shooter.aloft()) change(shooter, w.fighters_[size_t(first->id)], p.slot, p.effect.fx);
     burst(p, first->id);
     return false;
   }
@@ -928,17 +937,19 @@ bool World::Ops::advance(Projectile& p, float distance) {
     w.events_.push_back(std::move(e));
   };
   if (wall.hit && p.bore && !wall.border) {      // through it, and everything behind it
-    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], blow, p.pos, dir), ends(Shot::Struck);
+    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], blow, p.pos, dir), ends(Shot::Struck), p.last = thing->id;
     if (p.bore == 1) p.bore = 2, p.effect.damage *= p.effect.boreLeft;
     mark();
     p.pos = to, p.height = low;
     if (p.travelled < p.effect.range - kEps) return true;
     ends(Shot::Missed);
+    if (p.effect.through && p.effect.index >= 0) settle(p);
     return false;
   }
   if (wall.hit) {
     if (thing && thing->owner == p.owner && p.effect.heavy && !w.kind(*thing).roll.empty()) { ends(Shot::Struck); return nudge(p, *thing, dir); }
-    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], blow, p.pos, dir), ends(Shot::Struck);
+    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], thing->team == p.team ? 0.f : blow, p.pos, dir), ends(Shot::Struck);
+    if (Fighter& shooter = w.fighters_[size_t(p.owner)]; thing && p.effect.trade && loose(*thing) && shooter.act != Act::Dead && !shooter.aloft()) change(shooter, *thing, p.slot, p.effect.fx);
     if (p.travelled < p.effect.range - kEps && rebound(p, wall.normal)) return true;
     burst(p, -1);
     mark();
@@ -955,6 +966,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
 
 // A shell goes off where it ends. Whoever it struck has had its damage already.
 void World::Ops::burst(const Projectile& p, int struck) {
+  if (p.effect.gather > 0) collect(p);
   if (p.effect.splash <= 0) return;
   Event e;
   e.kind = EventKind::Detonated, e.fighter = p.owner, e.slot = p.slot, e.pos = p.pos, e.dir = norm(p.vel, {0, 1}), e.amount = p.effect.splash, e.fx = p.effect.fx;

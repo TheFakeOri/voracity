@@ -425,7 +425,7 @@ int run(const Options& options) {
 
     if (minimised) { glfwWaitEventsTimeout(session.stage() == Stage::Off ? 0.05 : 0.008); continue; }
     if (scripted && !shot && frame % options.drawEvery != 0) continue;
-    scene.scenery = false, scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.rects.clear(); scene.texts.clear(); scene.layers.clear(); scene.occluders.clear(); scene.hearing.sounds.clear();
+    scene.scenery = false, scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.energies.clear(); scene.rects.clear(); scene.texts.clear(); scene.layers.clear(); scene.occluders.clear(); scene.hearing.sounds.clear();
     if (staged) {
       scene.hearing.strength = 0;
       stage.build(scene, content, screen);
@@ -440,7 +440,7 @@ int run(const Options& options) {
     if (settings.muted) drawSoundOff(scene, screen);
     if (settings.frames) drawStats(scene, screen, speedWords(), now - copied < 2);
     const bool inset = !staged && game.inset(second);
-    if (!renderer.draw(scene, error, inset ? &second : nullptr)) { showError(error); failed = true; break; }
+    if (!renderer.draw(scene, error, inset ? &second : nullptr, staged ? nullptr : &game.views(scene, screen))) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
       if (c.kind == ScriptCommand::Shot && !renderer.screenshot(c.path)) { logLine("could not write the screenshot " + c.path); failed = true; }
   }
