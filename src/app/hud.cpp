@@ -182,7 +182,9 @@ void Hud::choices(Ui& ui, glm::vec2 bottom, const World& world, const Fighter& f
   const float box = 48, gap = 7, total = box * float(n) + gap * float(n - 1), before = ui.alpha;
   const glm::vec2 pos(bottom.x - total / 2, bottom.y - box - 34);
   ui.alpha *= alpha;
-  ui.rect({pos - glm::vec2(12, 10), {total + 24, box + 42}}, with(kInk, .84f), 3);
+  const bool turns = n > 1 && controllerPrompts();          // then the panel is longer, to show how
+  ui.rect({pos - glm::vec2(12, 10), {total + (turns ? 64.f : 24.f), box + 42}}, with(kInk, .84f), 3);
+  if (turns) ui.knob({pos.x + total + 13, pos.y + box / 2}, Knob::Sideways, 26);
   ui.rule({bottom.x, pos.y - 10}, total * .8f, with(kBrass, .8f));
   for (int nth = 0; nth < n; ++nth) {
     const int i = there[size_t(nth)], have = def.ability(slot, i).found > 0 ? f.bag[slot][i] : 0;
@@ -459,7 +461,7 @@ void Hud::cards(Ui& ui, const World& world, const Fighter& f, const CharacterLoo
       const int face = turned < .5f ? look.back : look.cardOf(c.code);
       ui.picture(face, {{pos.x + w * (1 - wide) / 2, pos.y}, {w * wide, h}});
     } else card(ui, pos, w, look.cardOf(c.code), tone, now ? kGlow : chosen ? idle : kind(c.code) * glm::vec4(.75f, .75f, .75f, 1), 2);
-    ui.text({pos.x + w / 2, top + h + 14}, kKeys[slot], {18, now ? kGlow : kDim, kNarrow, 0, 1});
+    ui.text({pos.x + w / 2, top + h + 14}, promptName(kKeys[slot]), {18, now ? kGlow : kDim, kNarrow, 0, 1});
   }
   for (const Held& c : played_) {
     const float t = c.age / kPlayed;
@@ -508,10 +510,11 @@ void Hud::cards(Ui& ui, const World& world, const Fighter& f, const CharacterLoo
   ui.rect(panel, with(kInk, .90f), 3);
   ui.rule({mid, panel.pos.y}, panel.size.x * .85f, with(kBrass, .8f));
   ui.text({mid, panel.pos.y + 18}, "NEW CARD FOR THE DECK", {18, kBone, kNarrow, .10f, 1});
-  const std::string how = mode.drafting ? "Wheel to choose, let go to take" : "Hold to choose";
+  const bool controller = controllerPrompts();
+  const std::string how = mode.drafting ? (controller ? "Choose, let go to take" : "Wheel to choose, let go to take") : "Hold to choose", press = !mode.drafting ? "G" : controller ? "Wheel" : "";
   const Letters small{16, kGlow, kNarrow, .03f};
-  const float line = Ui::width(how, small) + (mode.drafting ? 0 : 8 + Ui::keyWidth("G", 21));
-  if (!mode.drafting) ui.key({mid - line / 2, panel.pos.y + 41}, "G", 21);
+  const float line = Ui::width(how, small) + (press.empty() ? 0 : 8 + Ui::keyWidth(press, 21));
+  if (!press.empty()) ui.key({mid - line / 2, panel.pos.y + 41}, press, 21);
   ui.text({mid + line / 2 - Ui::width(how, small), panel.pos.y + 41}, how, small);
   for (int i = 0; i < kOffered; ++i) {
     if (f.offer[i] == kNoCard) continue;
@@ -741,9 +744,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   }
   if (mode.online) ui.text({ui.room.x - 14, 18}, std::to_string(mode.ping) + " ms", {16, mode.ping < 90 ? kDim : mode.ping < 170 ? kBrass : kBad, kNarrow, .03f, 2});
   const auto below = [&](const std::vector<std::pair<std::string, std::string>>& list) {          // in the corner that no hand of cards needs
-    float w = -26;
-    for (const auto& [key, what] : list) w += Ui::width(what, {17, kDim, kNarrow, .05f}) + 9 + Ui::keyWidth(key, 25) + 26;
-    hints(ui, {world.def(me.def).deck.exists() ? 26 + w : ui.room.x - 26, ui.room.y - 28}, list);
+    hints(ui, {world.def(me.def).deck.exists() ? 26 + hintsWidth(list) : ui.room.x - 26, ui.room.y - 28}, list);
   };
   if (!mode.online && world.roundsToWin() == 0) below({{"C", "Fighter"}, {"X", "Opponent"}, {"Tab", mode.versus ? "Dummy" : "Bot"}, {"H", mode.moves ? "Hide abilities" : "Abilities"}});
   else if (!mode.moves && world.round() <= 1) below({{"H", "Abilities"}});
@@ -764,7 +765,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   if (mode.waiting > .4f) note("Waiting for " + mode.opponent, ui.room.y * .5f - 110);
 }
 
-void drawSoundOff(FrameScene& s, glm::vec2 screen) { Ui ui(s, screen, uiScale(screen)); ui.text({ui.room.x - 14, 38}, "Sound off (M)", {15, kDim, kNarrow, .03f, 2}); }
+void drawSoundOff(FrameScene& s, glm::vec2 screen) { Ui ui(s, screen, uiScale(screen)); ui.text({ui.room.x - 14, 38}, controllerPrompts() ? "Sound off" : "Sound off (M)", {15, kDim, kNarrow, .03f, 2}); }
 void drawStats(FrameScene& s, glm::vec2 screen, float ms, const std::string& device) {
   Ui ui(s, screen, uiScale(screen));
   char line[64];

@@ -42,6 +42,15 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 - **Checks.** `voracity --script a.txt --sound-out fight.wav` writes what would have been heard. The `audio` tests fail when a character
   has an ability without a sound, or when a file is missing or never played.
 
+## Keyboard, mouse and controller
+
+- **One place.** Everything arrives in `InputLayer`. Menus ask it for `confirmed()`, `back()` and `way()`, never for single keys, so they work with every device.
+- **Prompts.** Always give `Ui::key` and `hints` the name of the key ("LMB", "1", "Wheel"). While a controller is in use they draw its button instead, see `knobOf` in `ui.cpp`.
+  In texts for the player leave out keys, "click" and "wheel". The signs are our own drawings; don't add the ones of a console maker.
+- **Aim.** `PadAim` turns the right stick into the point on the ground that the mouse would give. The simulation doesn't know which device it comes from. The aim help only
+  gets opponents the player can see, and it is off for whatever puts something down.
+- **Checks.** Scripts know `pad rt down`, `stick right 1 0` and `prints shapes`, see `script.h`. The `app_input` test covers presses, dead zones, devices and the aim.
+
 ## Online play
 
 Two players, one world on each PC. `Session` (lobby, messages) runs a `Rollback` (the match) over a `Channel` (reliable and quick

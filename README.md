@@ -23,6 +23,26 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | Backspace | In training: restart |
 | M | Sound on or off. The volume is in the menu |
 
+### With a controller
+
+Xbox, PlayStation, Switch Pro and most other controllers work as soon as they are plugged in. The game shows the buttons of whatever was used last, controller or mouse and keyboard, so you can change at any time. On a PlayStation controller A, B, X and Y are cross, circle, square and triangle, and LB, RB, LT and RT are L1, R1, L2 and R2.
+
+| Control | Action |
+|---|---|
+| Left stick | Move |
+| Right stick | Aim. The farther you tilt it, the farther away you aim. Left alone, the fighter looks where they run |
+| RT | Basic attack |
+| RB, LB, LT | First, second and third skill |
+| Y | Ultimate |
+| A, or press the left stick | Dash or leap |
+| X | Grow a card (Orsin), order a piece (Maud), for everybody else the first skill |
+| D-pad left and right, or press the right stick | Next weapon (Tack). While you hold a skill with several choices, go through them; let go to use it |
+| B | Orsin: hold to choose a new card for the deck |
+| View / Menu | What the abilities do / menu |
+| D-pad up / down | In training: next character / next opponent |
+
+In the menus, the left stick or the D-pad moves, A selects and B goes back. The right stick turns the fighter you are choosing. Aim help, in the settings, bends the aim a little towards an opponent you can see close to its line. It never does so for walls, traps and other things you put down. If the controller goes away during a fight against the bot, the game pauses.
+
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
 - **Play** against the bot: choose your fighter and press Next, then choose the opponent, the bot's level and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
@@ -178,7 +198,7 @@ Online matches are one against one and go through Steam lobbies.
 
 1. Start Steam, sign in, then start the game. `steam_api64.dll` has to be next to `voracity.exe`.
 2. Choose "Online duel" in the main menu.
-3. Host a game for everyone or only for friends, or join one from the list. A host can invite friends who are online. They see the invitation in the game and accept it with J.
+3. Host a game for everyone or only for friends, or join one from the list. A host can invite friends who are online. They see the invitation in the game and accept it with J, or View on a controller.
 4. In the lobby, choose your fighter and press "Ready up". The host sets how many rounds win the match. It starts when both are ready.
 
 While nobody has joined, you can go on practising. The lobby screen comes back when somebody does.
@@ -257,7 +277,7 @@ Nobody has decided these yet. Each one is a guess.
 | Guess | Chosen for now |
 |---|---|
 | Online | One against one first. Bigger modes can come later. |
-| Platform | Windows PC first, with mouse and keyboard. No gamepad. |
+| Platform | Windows PC first, with mouse and keyboard or a controller. |
 | Match format | One against one, first to 3 rounds, a round ends on a kill, no lanes, minions, items or shrinking zone. |
 | Round clock | After 90 seconds both fighters lose health until one falls. The numbers are `kRoundLimit` in `sim.h` and `Ops::hunger`. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |

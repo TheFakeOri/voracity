@@ -64,9 +64,9 @@
         "dodge_roll": "A quick roll out of trouble."
       },
       "keys": {
-        "attack": ["Weapons", "Starts with a maul. Six guns wait in chests, in four rarities: the rarer, the harder they hit. The wheel or V changes them."],
-        "skill2": ["Build", "Hold and turn the wheel: wall, window, doorway, floor, ramp or roof. Walls stop shots and sight."],
-        "skill3": ["Pocket", "What he found: a shield, bandages, smoke, floor traps, spring pads. Hold and turn the wheel."],
+        "attack": ["Weapons", "Starts with a maul. Six guns wait in chests, in four rarities: the rarer, the harder they hit."],
+        "skill2": ["Build", "Hold to choose: wall, window, doorway, floor, ramp or roof. Walls stop shots and sight."],
+        "skill3": ["Pocket", "What he found: a shield, bandages, smoke, floor traps, spring pads. Hold to choose."],
         "ult": ["Grand Bloom", "Drops a great chest somewhere on the map, always with an epic or mythic weapon and steel for his walls."]
       },
       "note": "He opens a chest by walking into it. Marks at the edge of the screen show the way to the nearest ones."
@@ -97,12 +97,12 @@
         "coat_leap": "A leap. Near a floating card he jumps onto it, and off it onto somebody's head."
       },
       "keys": {
-        "skill": ["Monster", "Calls a monster from his hand. Hold and turn the wheel to choose. The strongest ask for a sacrifice."],
+        "skill": ["Monster", "Calls a monster from his hand. Hold to choose. The strongest ask for a sacrifice."],
         "skill2": ["Trap", "Lays a trap from his hand on the ground."],
         "skill3": ["Spell", "Uses a spell from his hand."],
         "ult": ["Legend", "The Ossuary Regent, Solenne or Vhal fights at his side. Sooner, if he sacrifices the right monsters."]
       },
-      "note": "He holds up to five cards and draws one every five seconds. Now and then he may add a new one to his deck: hold G to choose."
+      "note": "He holds up to five cards and draws one every five seconds. Now and then he may add a new one to his deck."
     },
     "maud": {
       "face": [0.03, 1.615, 0.46],

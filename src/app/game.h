@@ -9,6 +9,7 @@
 #include "hud.h"
 #include "match_stats.h"
 #include "net/rollback.h"
+#include "pad_aim.h"
 #include "props.h"
 #include "view_camera.h"
 namespace vor {
@@ -46,11 +47,11 @@ public:
   void catchUp();                        // once per frame, when the opponent's commands have been read
   void setLine(int ping, float waiting) { mode_.ping = ping; mode_.waiting = waiting; }     // for the display: milliseconds, seconds without a word
 
-  void collectInput(const InputLayer&, glm::vec2 pointerNdc);   // once per frame, before the steps
+  void collectInput(const InputLayer&, glm::vec2 pointerNdc, float dt);   // once per frame, before the steps
   void idle();                                                  // instead of it while a menu is open: hands off the controls
   bool step();                                                  // one fixed simulation step; false = the opponent's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
-  void setTaste(float shake, bool numbers) { camera_.setShake(shake); mode_.numbers = numbers; }
+  void setTaste(float shake, bool numbers, bool aimHelp) { camera_.setShake(shake); mode_.numbers = numbers; aimHelp_ = aimHelp; }
   void toggleMoves() { moves_ = !moves_; }
   void setAspect(float aspect) { camera_.setAspect(aspect); }
   void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
@@ -106,6 +107,7 @@ private:
   bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
   void leave(const Event&, int def, bool tribute);      // a creature goes
   void hearing(FrameScene&) const;            // the lights of what the player hears
+  glm::vec2 stickPoint(const InputLayer&, float dt);     // where the right stick of a controller aims
   void preview(FrameScene&) const;            // where the ability whose key is held would put something
   void addGhost(size_t index);
   Instance fighterInstance(size_t index) const;
@@ -139,6 +141,8 @@ private:
   Hud hud_;
   Sounds* sounds_ = nullptr;
   Input input_;
+  PadAim padAim_;
+  bool padded_ = false, aimHelp_ = true;      // padded_: the player holds a controller
   float latched_[SlotCount]{};                // seconds a press still counts as held, so a tap during a swing is not lost
   float grow_ = 0, draft_ = 0;                // the same for these two keys
   float wheel_ = 0; int turns_ = 0;           // steps of the wheel that were not used yet
