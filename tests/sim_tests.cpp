@@ -2563,7 +2563,7 @@ TEST(items, bound_to_one_ability) {
 TEST(items, an_egg_that_pays_later) {
   const auto got = [](const Fighter& f) { int n = 0; for (const uint16_t b : f.boons) n += b; return n; };
   { Bench b; const int i = b.give(0, "nest_egg");
-    NEAR(b.w.bonus(b.at(0), DamageType::Physical), -.12f, 1e-4);
+    NEAR(b.w.bonus(b.at(0), DamageType::Physical), -.35f, 1e-4);
     b.use(0), b.step(130);
     CHECK(b.count(EventKind::ItemUsed) == 0 && b.w.placeOf(b.at(0), b.w.shop().find("nest_egg")) == i);       // nothing in it yet
     b.step(60 * 12);
@@ -2603,7 +2603,7 @@ TEST(items, an_egg_that_pays_later) {
     float more = 0;
     while (w.phase() == Phase::Fighting) step(), more += 8 / 60.f;
     in[0].hold[Attack] = false;
-    CHECK(more < 60);
+    CHECK(more < 90);
     if (round == 1) const_cast<Fighter&>(a).itemTally[0] = 120;             // so that the second one is easy to tell
     while (w.phase() != Phase::Shop) step();
   }

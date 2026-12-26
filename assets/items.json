@@ -129,7 +129,7 @@
      "stats": {"vigor": 0.2}, "trick": {"kind": "scars", "most": 0.99}},
 
     {"id": "nest_egg", "name": "Nest Egg", "tier": 1, "group": "abilities", "about": "It is worth half its price and gains 8 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones.",
-     "stats": {"damage": {"physical": -0.12, "magical": -0.12}, "speed": 0.04, "regen": 0.5},
+     "stats": {"damage": {"physical": -0.35, "magical": -0.35}, "speed": 0.04, "regen": 0.5},
      "power": {"when": "key", "cooldown": 1, "bot": {"when": "held"}}, "trick": {"kind": "egg", "start": 0.5, "amount": 8, "time": 2, "most": 50}},
     {"id": "crooked_coin", "name": "Crooked Coin", "tier": 1, "group": "abilities", "about": "An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate.",
      "trick": {"kind": "coin", "amount": 0.15}},
