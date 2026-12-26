@@ -62,7 +62,7 @@
     },
     "ult": {
       "id": "the_pit", "name": "The Pit", "clip": "cast", "fx": "pit_windup", "icon": "ui/holgrun/the_pit.png",
-      "cooldown": 42, "warmup": 15, "castTime": 0.64, "recover": 0.24, "moveScale": 0.15,
+      "cooldown": 42, "warmup": 20, "castTime": 0.64, "recover": 0.24, "moveScale": 0.15,
       "effects": [
         { "kind": "area_burst", "at": 0.56, "damage": 14, "knockback": -5, "slow": 0.4, "slowTime": 1.5, "range": 4, "radius": 3.9, "fx": "pit_slam" },
         { "kind": "place", "at": 0.57, "what": "pit_stone", "range": 4, "ring": 3.8, "count": 11 }

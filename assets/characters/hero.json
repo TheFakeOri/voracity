@@ -73,7 +73,7 @@
     },
     "ult": {
       "id": "last_stroke", "name": "The Last Stroke", "clip": "dash", "fx": "last_windup", "icon": "ui/orrek/last_stroke.png",
-      "cooldown": 40, "warmup": 15, "castTime": 1.5, "recover": 0.15, "moveScale": 0.15,
+      "cooldown": 40, "warmup": 20, "castTime": 1.5, "recover": 0.15, "moveScale": 0.15,
       "effects": [
         { "kind": "dash", "at": 0.4, "damage": 10, "stun": 0.9, "range": 8.5, "duration": 0.2, "radius": 0.8, "invulnerable": true, "hitOnPass": true,
           "blade": "out", "apply": [{ "what": "hollow_cut", "stacks": 3 }], "fx": "last_stroke" },
