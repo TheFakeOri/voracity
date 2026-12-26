@@ -28,9 +28,9 @@
   "abilities": {
     "attack": [
       {
-        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 0.78, "castTime": 0.44, "recover": 0.2, "moveScale": 0.6,
+        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 0.58, "castTime": 0.33, "recover": 0.15, "moveScale": 0.6,
         "missed": 0, "wields": true, "icon": "ui/ismene/selvage.png",
-        "effects": [ { "kind": "melee_cone", "at": 0.24, "damage": 21, "knockback": 9, "range": 2.7, "halfAngle": 62, "guard": 0.1, "guardReach": 1.6, "guardAngle": 50, "fx": "thread_cut" } ],
+        "effects": [ { "kind": "melee_cone", "at": 0.18, "damage": 16, "knockback": 9, "range": 2.7, "halfAngle": 62, "guard": 0.1, "guardReach": 1.6, "guardAngle": 50, "fx": "thread_cut" } ],
         "about": "A bow of bone strung with burning thread. It swings slowly and hits hard. A shot that meets the blade just as it strikes flies back at whoever fired it."
       },
       {
@@ -56,15 +56,15 @@
     },
     "skill2": [
       {
-        "id": "cast_off", "name": "Cast Off", "clip": "cast_off", "cooldown": 4.5, "castTime": 0.34, "recover": 0.12, "moveScale": 0.6, "wields": true, "again": 0.7,
+        "id": "cast_off", "name": "Cast Off", "clip": "cast_off", "cooldown": 4.5, "castTime": 0.25, "recover": 0.09, "moveScale": 0.6, "wields": true, "again": 0.7,
         "icon": "ui/ismene/cast_off.png",
-        "effects": [ { "kind": "projectile", "at": 0.22, "damage": 14, "knockback": 4, "speed": 17, "range": 9, "radius": 0.5, "turn": 290, "pierce": true, "wielded": true, "fx": "blade_throw" } ],
+        "effects": [ { "kind": "projectile", "at": 0.16, "damage": 12, "knockback": 4, "speed": 17, "range": 9, "radius": 0.5, "turn": 290, "pierce": true, "wielded": true, "fx": "blade_throw" } ],
         "about": "Throw the blade like a boomerang. It never stops: it cuts through people, glances off walls and comes round in wide bends, until you press again to pull it back."
       },
       {
-        "id": "take_up", "name": "Take Up", "clip": "take_up", "cooldown": 4.5, "castTime": 0.16, "recover": 0.06, "moveScale": 0.9, "from": "again",
+        "id": "take_up", "name": "Take Up", "clip": "take_up", "cooldown": 4.5, "castTime": 0.12, "recover": 0.05, "moveScale": 0.9, "from": "again",
         "icon": "ui/ismene/take_up.png",
-        "effects": [ { "kind": "recall", "at": 0.06, "damage": 16, "knockback": -5, "speed": 30, "radius": 0.5, "fx": "blade_home" } ],
+        "effects": [ { "kind": "recall", "at": 0.04, "damage": 14, "knockback": -5, "speed": 30, "radius": 0.5, "fx": "blade_home" } ],
         "about": "Reach out, and the blade flies back to your hand through walls and people. Whoever is in between gets cut and dragged along."
       }
     ],
