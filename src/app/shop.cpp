@@ -35,6 +35,7 @@ std::vector<std::string> statLines(const Stats& s) {
   if (s.regen != 0) all.push_back("+" + plain(s.regen) + " health per second");
   typed(s.damage, more, "damage", "physical damage", "magical damage");
   more(s.rate, "attack speed");
+  more(s.ammo, "max ammo");
   typed(s.resist, less, "damage taken", "physical damage taken", "magical damage taken");
   typed(s.leech, [&](float v, const char* what) { if (v > 0) all.push_back(percent(v) + " of " + what + " comes back as health"); }, "damage dealt", "physical damage dealt", "magical damage dealt");
   more(s.speed, "run speed");
@@ -132,6 +133,7 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   ui.text({x + 146, y + 16 + float(lines.size()) * 26}, kGroups[d.group], {17, kGroupColors[d.group], kNarrow, .05f});
   y += 104;
   for (const std::string& line : statLines(d.stats)) y += ui.paragraph({x, y}, wide, line, {17, kBone, kNarrow, .02f}, 1.3f) + 3;
+  if (!w.suits(f, item)) y += 6 + ui.paragraph({x, y + 6}, wide, w.def(f.self).name + " needs no ammo.", {16, kBad, kNarrow, .02f}, 1.3f);
   if (!d.about.empty()) {
     y += 8;
     ui.line({x, y - 4}, wide, with(kBrass, .6f));

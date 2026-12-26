@@ -98,7 +98,8 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   HopDef hop{}; std::string icon{};             // hop: for a dash
   std::vector<Effect> raged{};                  // replaces `effects` for casts that start at full rage; empty = no difference
   bool needsRage = false;                       // only works at full rage
-  int shells = 0; float reload = 0;             // Attack: shots before a reload of that many seconds, 0 = never reloads
+  int shells = 0; float reload = 0;             // Attack: the max ammo, shots before a reload of that many seconds. 0 = needs none. Items add to it, see World::ammo
+  bool perShot = false;                         // each shot of a burst takes one of them, not the whole cast
   bool onRelease = false;                       // starts when the key is let go; until then the player sees where it will go and can choose
   int charges = 1;                              // can be saved up; the cooldown is what one of them takes to come back
   std::string about{};                          // a line or two for the player
@@ -200,6 +201,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   std::vector<ThingDef> things; BeamDef beam; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow;
   int pack = 1;                                // this many creatures at once, not counting a boss
   std::vector<LastingDef> lasting;             // its own lasting effects
+  bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return false; }    // has a weapon that needs ammo
   bool blind = false;                          // sees no opponents and nothing of theirs, only the noise they make (see Noise)
   float bonus[kDamageTypes]{}, resist[kDamageTypes]{};   // by DamageType: a fraction more damage dealt, and less taken
   bool hidden = false;                         // can't be chosen: a creature, or another form of somebody
@@ -209,11 +211,13 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   const AbilityDef& ability(int slot, int pick) const { return pick <= 0 || slot >= kInputSlots || size_t(pick) > more[slot].size() ? abilities[slot] : more[slot][size_t(pick - 1)]; } };
 // ---- Items. Bought in the shop before a round, kept for the match. An item changes numbers (Stats) and may have one power: either the player
 // sets it off with a key (When::Key), or something that happens does. Every power has a cooldown.
+constexpr int kMostAmmo = 250;                   // fits Fighter::magazine
 constexpr int kItems = 6, kItemKeys = 3, kTiers = 4, kItemGroups = 3, kChoices = 4;     // an owner can carry this many, and this many of them with a key; a draft offers kChoices
 struct Stats { float health = 0, regen = 0;    // health points, and points per second
   // All others are fractions: .1 = a tenth more, or less of what is bad.
   float speed = 0, damage[kDamageTypes]{}, resist[kDamageTypes]{}, leech[kDamageTypes]{};   // leech: of the damage dealt comes back as health
   float rate = 0;                              // attacks and reloads faster
+  float ammo = 0;                              // more shots before a reload
   float cooldown = 0, dash = 0, items = 0;     // shorter waits: for skills and the ultimate, for the dash, for items
   float effects = 0;                           // lasting effects it puts on anybody last longer
   float abilities = 0;                         // what its abilities leave behind lasts longer: things, fire, creatures, forms, shields
@@ -458,9 +462,12 @@ public:
   Deal takes(const Fighter& f, int item) const;              // whether it could carry it, whatever it costs
   int price(const Fighter& f, int item) const;               // less what its part is worth, if that is there
   Deal deal(const Fighter& f, int item) const;
+  bool suits(const Fighter& f, int item) const { return shop().items[size_t(item)].stats.ammo <= 0 || def(f.self).loads(); }   // more ammo is nothing for a sword
   Stats stats(const Fighter& f) const;                       // of all items together. Creatures get the damage, resistance and effect durations of their owner's
   float most(const Fighter& f) const { return std::max(1.f, def(f.def).health + (f.owner < 0 ? stats(f).health : 0.f)); }   // full health
   float cooldown(const Fighter& f, int slot, int pick) const; // of an ability, with its items
+  int ammo(const Fighter& f, int pick) const;                // the max ammo of one of its weapons, with its items. 0 = needs none
+  float reloadTime(const Fighter& f, int pick) const;
   float pace(const Fighter& f, int slot) const { return slot == Attack || slot == AltAttack ? 1 + stats(f).rate : 1.f; }    // of the clock of a cast
   // A fraction more damage of this type dealt, and less taken: the character file, items and lasting effects.
   float bonus(const Fighter& f, DamageType type) const { return def(f.def).bonus[size_t(type)] + stats(f).damage[size_t(type)]; }

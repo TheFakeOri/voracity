@@ -7,7 +7,7 @@
   "abilities": {
     "attack": {
       "id": "card_throw", "name": "Card throw", "clip": "attack", "cooldown": 0.46, "castTime": 0.22, "recover": 0.16, "moveScale": 0.85,
-      "track": true, "icon": "ui/orsin/card_throw.png",
+      "track": true, "icon": "ui/orsin/card_throw.png", "shells": 10, "reload": 1.4,
       "effects": [
         {
           "kind": "projectile", "at": 0.19, "damage": 4.5, "knockback": 1, "speed": 20, "range": 9.5, "radius": 0.16, "fx": "card_throw",

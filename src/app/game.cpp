@@ -470,7 +470,7 @@ void Game::handle(const Event& e) {
         const Weapon& w = k->weapons[size_t(e.pick)];
         v.actor.begin(w.reload, v.actor.facing(), w.reload.length / std::max(.1f, e.amount), w.ownReload);
       }
-      if (shown && def.ability(Attack, e.pick).shells <= 8) effects_.shells(e.pos, e.dir, muzzleOf(e.fighter).y, std::min(3, def.ability(Attack, e.pick).shells - f.shells));
+      if (shown && def.ability(Attack, e.pick).shells <= 8) effects_.shells(e.pos, e.dir, muzzleOf(e.fighter).y, std::min(3, world_->ammo(f, e.pick) - f.shells));
       break;
     }
     case EventKind::Executed:

@@ -96,6 +96,8 @@ void Hud::update(float dt, const World& world, int player) {
   flare_ = f.enraged && !wasEnraged_ ? 1.f : std::max(0.f, flare_ - dt * 1.6f);
   wasEnraged_ = f.enraged;
   turned_ = std::max(0.f, turned_ - dt);
+  loaded_ = wasLoading_ && f.reload <= 0 && f.shells > 0 && f.shells >= world.ammo(f, f.pick[Attack]) ? 1.f : std::max(0.f, loaded_ - dt * 2.5f);
+  wasLoading_ = f.reload > 0;
   if (weapon_ != f.pick[Attack]) weapon_ = f.pick[Attack], turned_ = 1.3f;
   // The hand, sorted by what the cards are.
   for (Held& c : held_) c.age += dt;
@@ -213,6 +215,7 @@ void Hud::choices(Ui& ui, glm::vec2 bottom, const World& world, const Fighter& f
     if (i == now) ui.sign(Sign::Fang, {b.mid().x, b.pos.y - 9}, 6, kGlow);
     if (have > 0 && slot == Attack) ui.rect({b.pos + glm::vec2(4, box - 7), {box - 8, 4}}, glm::vec4(rarityColor(have), 1), 1);
     else if (have > 0) ui.text({b.right() - 4, b.bottom() - 10}, "x" + std::to_string(have), {17, kBone, kNarrow, 0, 2});
+    if (slot == Attack && def.ability(slot, i).shells > 0) ui.text({b.right() - 4, b.pos.y + 10}, std::to_string(i == f.pick[Attack] ? f.shells : f.magazine[i & 7]), {17, kBone, kNarrow, 0, 2});
   }
   const int rarity = slot == Attack && def.ability(slot, now).found > 0 ? f.bag[slot][now] : 0;
   std::string name = def.ability(slot, now).name;
@@ -386,12 +389,11 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       }
     };
     if (other) marks(def.abilities[Ult].effects.front().shots, [&](int m) { return m < f.shots; }, [](int) { return 0.f; });       // every shot that is left
-    if (const int shells = a.shells; shells > 0) {  // the shells in the gun, or how far the reload is
+    if (const int shells = i == Attack ? world.ammo(f, pick) : 0; shells > 0) {      // the shells in the gun, or how far the reload is. The numbers are next to the boxes, see ammo()
       const float loaded = f.reload > 0 ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : 0.f;
       if (shells > 8) {                             // too many to count
         ui.rect({{b.pos.x + 5, my}, {inside - 2, 4}}, {.17f, .17f, .19f, .95f});
         ui.rect({{b.pos.x + 5, my}, {(inside - 2) * (f.reload > 0 ? loaded : float(f.shells) / float(shells)), 4}}, f.reload > 0 ? with(kBrass, .8f) : kGlow);
-        ui.text({b.right() - 5, my - 11}, std::to_string(f.shells), {18, kBone, kNarrow, 0, 2});
       } else marks(shells, [&](int m) { return m < f.shells; }, [&](int m) { return loaded * float(shells) - float(m); });
     }
     if (a.charges > 1) {                             // how many are saved up, and how far the next one is
@@ -411,11 +413,34 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     }
     x += size + kGap;
   }
+  ammo(ui, world, f, {x + 14, base});
   if (const HopDef& h = def.abilities[Dash].hop; f.castSlot == Dash && f.hops > 0) {
     char line[48];
     std::snprintf(line, sizeof line, "HOP %d   +%d%% SPEED", f.hops, int(std::lround(h.gain * float(f.hops) * 100)));
     ui.text({cx, over - 44}, line, {24 + float(f.hops), kGood, kNarrow, .10f, 1});
   }
+}
+
+void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner) const {
+  const CharacterDef& def = world.def(f.def);
+  const int pick = f.pick[Attack], most = f.swapped ? def.abilities[Ult].effects.front().shots : world.ammo(f, pick), left = std::min(most, f.swapped ? f.shots : f.shells);
+  if (most <= 0) return;                         // a sword
+  const bool loading = !f.swapped && f.reload > 0, dead = f.act == Act::Dead, low = !dead && left * 4 <= most;
+  const float beat = .5f + .5f * std::sin(time_ * 9), x = corner.x;
+  constexpr float kWide = 122;
+  const std::string now = std::to_string(left), all = std::to_string(most);
+  const Letters large{50, dead ? kFaint : glm::mix(low ? glm::mix(kBad, kBone, left ? 0.f : .35f * beat) : loading ? kDim : kBone, kGlow, loaded_), kNarrow, 0};
+  const Letters small{24, !f.swapped && most > def.ability(Attack, pick).shells ? kGood : kDim, kNarrow, 0};      // green once items have added to it
+  ui.shade({{x - 10, corner.y - 72}, {kWide + 36, 76}}, with(kInk, .62f), with(kInk, 0), {1, 0}, 4);          // the ground may be bright
+  ui.text({x, corner.y - 58}, Ui::fit(loading ? "Reloading" : (f.swapped ? def.abilities[AltAttack] : def.ability(Attack, pick)).name, kWide + 20, {16, kBone, kNarrow, .04f}), {16, loading ? kGlow : kDim, kNarrow, .04f});
+  ui.text({x, corner.y - 26}, now, large);
+  const float after = x + Ui::width(now, large) + 7;
+  ui.text({after, corner.y - 20}, "/", {24, kFaint, kNarrow, 0});
+  ui.text({after + 13, corner.y - 20}, all, small);
+  const Box bar{{x, corner.y - 3}, {kWide, 4}};
+  ui.rect(bar.grown(1), with(kInk, .8f), 1);
+  const float full = loading ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : float(left) / float(most);
+  if (full > 0) ui.rect({bar.pos, {kWide * full, 4}}, loading ? kBrass : low ? kBad : glm::mix(kBone, kGlow, .5f), 1);
 }
 
 // What the fighter carries, those with a key first to be seen: how long they have to wait, and what those with a rule of their own have counted.

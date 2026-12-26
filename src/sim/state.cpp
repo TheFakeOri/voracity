@@ -145,7 +145,7 @@ bool World::sane() const {
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter& f = fighters_[i];
     const Memory& m = memory_[i];
-    if (f.def < 0 || f.def >= characters || f.self < 0 || f.self >= characters || f.shells < 0 || f.material < 0 || f.material > 2) return false;
+    if (f.def < 0 || f.def >= characters || f.self < 0 || f.self >= characters || f.shells < 0 || f.shells > kMostAmmo || f.material < 0 || f.material > 2) return false;
     for (int s = 0; s < kInputSlots; ++s) if (int(f.pick[s]) >= def(f.def).choices(s)) return false;
     if (f.castSlot >= 0 && f.castSlot < kInputSlots && int(f.castPick) >= def(f.def).choices(f.castSlot)) return false;
     for (const uint8_t r : f.bag[Slot::Attack]) if (r > kRarities) return false;

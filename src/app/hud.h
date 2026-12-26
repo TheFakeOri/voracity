@@ -49,6 +49,7 @@ private:
   void numbers(Ui&, const ViewCamera&, glm::vec2 screen, const HudMode&) const;
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&) const;
   void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one
+  void ammo(Ui&, const World&, const Fighter&, glm::vec2 corner) const;         // what is left in the weapon in hand and the most it holds; corner: the lower left one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
@@ -73,6 +74,7 @@ private:
   float itemReady_[kItems]{}, itemSprung_[kItems]{}, itemWaited_[kItems]{};    // flashes: it can be used again, it has just gone off
   float time_ = 0, flare_ = 0;                         // flare: the meter has just filled up
   bool wasEnraged_ = false;
+  float loaded_ = 0; bool wasLoading_ = false;         // flash: the weapon has just been loaded
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
   float fight_ = 0, banner_ = 0, hunger_ = -1;         // hunger_: seconds since it began
   struct Known { float health = 1, chip = 1, seen = 1; };                // health: when last seen; seen: how clearly it is in view

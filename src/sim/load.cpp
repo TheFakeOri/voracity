@@ -140,7 +140,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
 }
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
-  n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload",
+  n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
                     "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last"});
   AbilityDef a;
   a.id = n.at("id").string();
@@ -171,6 +171,7 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   if (n.has("shells")) {
     a.shells = int(n.at("shells").number(1, 99));
     a.reload = n.at("reload").number(.1f, 10);
+    n.get("perShot", a.perShot);
   }
   n.get("needsRage", a.needsRage);
   n.get("onRelease", a.onRelease);
@@ -192,6 +193,7 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   if (n.has("raged")) read(n.at("raged"), a.raged);
   if (n.has("last")) read(n.at("last"), a.last);
   if (!a.last.empty() && a.shells <= 0) n.at("last").fail("needs \"shells\"");
+  if (n.has("perShot") && (a.shells <= 0 || !a.last.empty())) n.at("perShot").fail("needs \"shells\" and doesn't go with \"last\"");
   n.get("again", a.again, 0, 60);
   if (!c.rage.exists() && (a.needsRage || !a.raged.empty())) n.at(a.needsRage ? "needsRage" : "raged").fail("needs a character with \"rage\"");
   return a;
@@ -427,6 +429,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
       for (size_t i = 1; i < one.array(); ++i) c.more[s].push_back(readAbility(one.at(i), c, type));
       for (const AbilityDef& a : c.more[s]) if (a.onRelease != c.abilities[s].onRelease || a.charges != c.abilities[s].charges) one.fail("holds choices that differ in onRelease or charges");
       if (s == Attack && one.array() > 8) one.fail("can hold at most 8 weapons");
+      for (int i = 0; i < c.choices(s); ++i) if (c.ability(s, i).perShot) one.at(size_t(i)).at("perShot").fail("only works for a character with a single weapon");
       for (size_t i = size_t(kCarried) - 1; i < c.more[s].size(); ++i) if (c.more[s][i].found > 0) one.at(i + 1).at("found").fail("only works for the first eight choices");
       if (s == Attack && c.abilities[s].found > 0) one.at(size_t(0)).at("found").fail("can't be used for the first weapon; everybody starts with that one");
       continue;
@@ -533,11 +536,11 @@ void readArena(const Node& n, ArenaDef& a) {
   });
 }
 Stats readStats(const Node& n) {
-  n.object().known({"health", "regen", "speed", "damage", "resist", "leech", "rate", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend"});
+  n.object().known({"health", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "tough", "mend"});
   Stats s;
   n.get("health", s.health, -1000, 1000), n.get("regen", s.regen, 0, 1000);
   byType(n, "damage", s.damage, -.9f, 10), byType(n, "resist", s.resist, -1, .8f), byType(n, "leech", s.leech, 0, 1);
-  for (const auto& [key, to] : {std::pair{"speed", &s.speed}, {"rate", &s.rate}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}})
+  for (const auto& [key, to] : {std::pair{"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"tough", &s.tough}, {"mend", &s.mend}})
     n.get(key, *to, -.5f, 2);
   return s;
 }

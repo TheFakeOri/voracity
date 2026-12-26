@@ -1,5 +1,5 @@
 // The shop. Everything a player can buy between the rounds, what it costs and how much gold there is; README.md ("Add an item") explains every key.
-// Fractions: 0.1 is a tenth more, or for waits and damage taken a tenth less. Numbers in the texts have to be kept in step by hand.
+// Fractions: 0.1 is a tenth more, or for waits and damage taken a tenth less. Items with "ammo" are only offered to fighters who need any. Numbers in the texts have to be kept in step by hand.
 {
   "gold": {"start": 1000, "round": 1500, "more": 500, "most": 3000, "lost": 300, "back": 0.6},
   "prices": [500, 1250, 2500, 4500],
@@ -14,9 +14,11 @@
     // ---- weapon
     {"id": "whetstone", "name": "Whetstone", "tier": 1, "group": "weapon", "stats": {"damage": {"physical": 0.1}}},
     {"id": "quick_strap", "name": "Quick Strap", "tier": 1, "group": "weapon", "stats": {"rate": 0.1}},
+    {"id": "spare_pouch", "name": "Spare Pouch", "tier": 1, "group": "weapon", "stats": {"ammo": 0.3, "damage": {"physical": 0.05}}},
     {"id": "barbed_edge", "name": "Barbed Edge", "tier": 1, "group": "weapon", "about": "Your next weapon hit makes them bleed for 8 damage over 4 seconds.",
      "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"bleed": 2, "bleedTime": 4, "type": "physical", "fx": "bleed"}}},
 
+    {"id": "drum_magazine", "name": "Drum Magazine", "tier": 2, "group": "weapon", "from": "spare_pouch", "stats": {"ammo": 0.6, "rate": 0.08}},
     {"id": "butchers_hone", "name": "Butcher's Hone", "tier": 2, "group": "weapon", "from": "whetstone", "stats": {"damage": {"physical": 0.2}, "leech": {"physical": 0.06}}},
     {"id": "hair_trigger", "name": "Hair Trigger", "tier": 2, "group": "weapon", "from": "quick_strap", "about": "After a dash you deal 20% more damage for 2.5 seconds.",
      "stats": {"rate": 0.16}, "power": {"when": "dash", "cooldown": 7, "effects": [{"kind": "aid", "fx": "momentum", "apply": [{"what": "momentum", "self": true}]}]}},
@@ -30,6 +32,8 @@
     {"id": "war_drum", "name": "War Drum", "tier": 3, "group": "weapon", "about": "Beat it to run 25% faster and deal 30% more damage for 5 seconds.",
      "stats": {"rate": 0.12}, "power": {"when": "key", "cooldown": 24, "bot": {"when": "near", "range": 7},
       "effects": [{"kind": "aid", "haste": 0.25, "hasteTime": 5, "boost": 0.3, "boostTime": 5, "fx": "drum_dust"}]}},
+
+    {"id": "endless_belt", "name": "Endless Belt", "tier": 3, "group": "weapon", "from": "drum_magazine", "stats": {"ammo": 1.2, "rate": 0.15, "damage": {"physical": 0.12}}},
 
     {"id": "gallows_edge", "name": "Gallows Edge", "tier": 4, "group": "weapon", "from": "butchers_hone", "about": "A weapon hit that leaves them below 15% health kills them.",
      "stats": {"damage": {"physical": 0.45}, "leech": {"physical": 0.15}, "health": 25}, "power": {"when": "weapon_hit", "cooldown": 3, "strike": {"damage": 4, "type": "physical", "execute": 0.15, "fx": "steel_gallows"}}},

@@ -276,7 +276,10 @@ void World::Ops::equip(Fighter& f) {
     if (!w.owns(f, s, f.pick[s])) { f.pick[s] = 0; for (int i = d.choices(s); --i >= 0;) if (w.owns(f, s, i)) f.pick[s] = uint8_t(i); }
     f.stock[s] = float(d.abilities[s].charges);
   }
-  for (int i = 0; i < int(std::size(f.magazine)); ++i) f.magazine[i] = i < d.choices(Slot::Attack) ? uint8_t(d.ability(Slot::Attack, i).shells) : uint8_t(0);
+  fill(f);
+}
+void World::Ops::fill(Fighter& f) {
+  for (int i = 0; i < int(std::size(f.magazine)); ++i) f.magazine[i] = i < w.def(f.def).choices(Slot::Attack) ? uint8_t(w.ammo(f, i)) : uint8_t(0);
   f.shells = f.magazine[f.pick[Slot::Attack]];
   f.reload = f.reloadFor = 0;
 }
@@ -427,16 +430,15 @@ void World::Ops::enrage(Fighter& f, float damage) {
 
 // Loads by itself: at once when empty, after a pause when not. Other moves only hold it up.
 void World::Ops::load(Fighter& f) {
-  const CharacterDef& d = w.def(f.def);
-  const AbilityDef& gun = w.ability(f, Slot::Attack);
+  const int gun = f.pick[Slot::Attack], most = w.ammo(f, gun);
   Memory& m = w.memory_[size_t(f.id)];
   m.sinceShot += kStep;
-  if (f.castSlot >= 0 || f.stunned > 0) return;
+  if (f.castSlot >= 0 || f.stunned > 0 || f.swapped) return;      // not with another weapon in the hands
   if (f.reload > 0) {
     countDown(f.reload);
-    if (f.reload <= 0) f.shells = gun.shells;
-  } else if (f.shells < gun.shells && (f.shells <= 0 || m.sinceShot > kReloadIdle)) {
-    f.reload = f.reloadFor = gun.reload / (f.enraged ? d.rage.reload : 1.f) / w.pace(f, Slot::Attack);
+    if (f.reload <= 0) f.shells = most;
+  } else if (f.shells < most && (f.shells <= 0 || m.sinceShot > kReloadIdle)) {
+    f.reload = f.reloadFor = w.reloadTime(f, gun);
     emit(EventKind::Reload, f, dirOf(f.facing), Slot::Attack).amount = f.reload;
   }
 }
@@ -469,9 +471,9 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops) {
   m.hopQueued = f.hopMissed = false;
   f.hops = hops;
   if (slot == Slot::AltAttack) --f.shots;
-  if (a.shells > 0) --f.shells, f.reload = 0, m.sinceShot = 0;
+  if (a.shells > 0) f.shells -= !a.perShot, f.reload = 0, m.sinceShot = 0;
   f.castRaged = f.enraged;
-  f.castLast = a.shells > 0 && f.shells == 0;
+  f.castLast = a.shells > 0 && !a.perShot && f.shells == 0;
   if (slot < kInputSlots) f.again[slot] = a.from == AbilityDef::From::Again ? 0 : a.again;
   const std::vector<Effect>& effects = a.list(f.castRaged, f.castLast);
   m.early = !a.free() && w.wait(f, slot) > 0 && !a.sooner.empty();   // paid for in another way
@@ -534,6 +536,10 @@ void World::Ops::fireEffects(Fighter& f) {
   while (f.castSlot >= 0 && m.nextEffect < effects.size() && effects[m.nextEffect].at <= f.castTime + kEps) {
     if (m.nextEffect == 0 && !spend(f)) return;            // whoever is stunned before that keeps it
     const Effect& e = effects[m.nextEffect++];
+    if (f.castSlot == Slot::Attack && w.casting(f).perShot && e.kind == EffectKind::Projectile) {
+      if (f.shells <= 0) continue;                         // the burst ends where the magazine does
+      --f.shells, m.sinceShot = 0;
+    }
     const float longer = weapon ? 1.f : 1 + w.stats(f).abilities;
     if (longer == 1 && (strength == 1 || e.damage <= 0)) { fire(f, e); if (weapon) again(f, e); continue; }
     Effect better = e;
@@ -584,6 +590,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
   }
   if (e.kind == EffectKind::SwapWeapon) {
     f.swapped = e.shots > 0, f.shots = e.shots;
+    f.reload = f.reloadFor = 0;                            // starts again once the first weapon is back
     f.cooldown[Slot::AltAttack] = 0;
     Event& ev = emit(EventKind::WeaponSwap, f, f.castDir, f.castSlot);
     ev.fx = e.fx, ev.amount = float(e.shots);

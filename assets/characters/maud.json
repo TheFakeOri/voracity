@@ -54,7 +54,7 @@
           "apply": [ { "what": "check" } ]
         }
       ],
-      "about": "Fling carved pawns that burst where they land. The eighth and last one is promoted: a bigger burst that puts enemies in check."
+      "about": "Fling carved pawns that burst where they land. The last one is promoted: a bigger burst that puts enemies in check."
     },
     "skill": {
       "id": "confessor", "name": "Confessor", "clip": "cast", "cooldown": 7, "castTime": 0.46, "recover": 0.16, "moveScale": 0.5, "warmup": 1,
