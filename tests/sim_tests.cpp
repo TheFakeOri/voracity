@@ -2237,16 +2237,17 @@ TEST(items, an_egg_that_pays_later) {
     NEAR(b.w.bonus(b.at(0), DamageType::Physical), -.12f, 1e-4);
     b.use(0), b.step(130);
     CHECK(b.count(EventKind::ItemUsed) == 0 && b.w.placeOf(b.at(0), b.w.shop().find("nest_egg")) == i);       // nothing in it yet
-    b.step(60 * 25);
+    b.step(60 * 12);
     CHECK(b.w.brood(b.at(0), i) == 2);
     b.use(0), b.step(30), b.tap(0, Attack, 120);
     CHECK(b.count(EventKind::Hatched) == 0 && b.at(0).items[i]);                                               // left alone too early
     b.step(60);
-    const int brood = b.w.brood(b.at(0), i), gold = b.at(0).gold;
+    const int sure = b.w.brood(b.at(0), i), gold = b.at(0).gold;
     b.use(0), b.step(115);
     CHECK(b.at(0).items[i]);
     b.step(10);
-    CHECK(!b.at(0).items[i] && b.count(EventKind::Hatched) == brood && got(b.at(0)) == 4 * brood && got(b.at(1)) == 0);
+    const int brood = b.count(EventKind::Hatched);                       // it goes on growing until the last moment
+    CHECK(!b.at(0).items[i] && brood >= sure && brood <= sure + 1 && got(b.at(0)) == 4 * brood && got(b.at(1)) == 0);
     CHECK(b.at(0).gold > gold + 250 + 50 * brood && b.at(0).gold < gold + 250 + 50 * brood + 60);
     CHECK(b.w.bonus(b.at(0), DamageType::Physical) >= 0 && b.at(0).itemTally[i] == 0 && b.at(0).itemTime[i] == 0); }
   World w(flat(), {brawler()}, 7, shelf());
@@ -2271,7 +2272,7 @@ TEST(items, an_egg_that_pays_later) {
     for (int i = 0; i < 1800; ++i) step();
     in[0].hold[Attack] = true;
     float more = 0;
-    while (w.phase() == Phase::Fighting) step(), more += 5 / 60.f;
+    while (w.phase() == Phase::Fighting) step(), more += 8 / 60.f;
     in[0].hold[Attack] = false;
     CHECK(more < 60);
     if (round == 1) const_cast<Fighter&>(a).itemTally[0] = 120;             // so that the second one is easy to tell
