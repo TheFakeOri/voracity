@@ -581,7 +581,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
     float closest = k.trigger;
     if (k.trigger > 0)
       for (const Fighter& f : w.fighters_) {
-        if (f.act == Act::Dead || f.entering > 0 || (!k.anyone && (f.team == t.team) != k.own) || (k.pickup && !useful(t, f)) || (!k.loot.empty() && !w.opens(f, t))) continue;
+        if (f.act == Act::Dead || f.entering > 0 || f.aloft() || (!k.anyone && (f.team == t.team) != k.own) || (k.pickup && !useful(t, f)) || (!k.loot.empty() && !w.opens(f, t))) continue;
         if (f.team == t.team && f.brain == Brain::Creature) continue;
         if (f.team != t.team && (f.invulnerable > 0 || f.air > 0)) continue;             // rolled or jumped over
         if (const float d = glm::distance(f.pos, t.pos) - w.def(f.def).radius * .5f; d < closest && w.clearSight(t.pos, f.pos)) by = f.id, closest = d;

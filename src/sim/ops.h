@@ -44,6 +44,8 @@ struct World::Ops {
   void aid(Fighter&, const Effect&, int def = -1, int rarity = 0);   // def: the character the effect belongs to, if it isn't the fighter's own
   void find(Fighter&, const Effect&, int rarity);
   bool spend(Fighter&);                             // what the cast uses up. False if something it needs is gone by now
+  void glide(Fighter&, const Input&);               // out of a rift and down to the ground (glide.cpp)
+  void steer(const Fighter&, Input&);               // a bot's part in that
   // Cards
   void gather(Fighter&);                            // the deck to start the match with
   void shuffle(Fighter&);                           // for a new round

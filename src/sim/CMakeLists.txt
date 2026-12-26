@@ -1,3 +1,3 @@
-add_library(vor_sim STATIC world.cpp things.cpp lasting.cpp noise.cpp bot.cpp creature.cpp cards.cpp items.cpp pieces.cpp blade.cpp sheath.cpp boulders.cpp collide.cpp load.cpp state.cpp sim.h ops.h collide.h trig.h json_reader.h)
+add_library(vor_sim STATIC world.cpp things.cpp glide.cpp lasting.cpp noise.cpp bot.cpp creature.cpp cards.cpp items.cpp pieces.cpp blade.cpp sheath.cpp boulders.cpp collide.cpp load.cpp state.cpp sim.h ops.h collide.h trig.h json_reader.h)
 target_include_directories(vor_sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(vor_sim PUBLIC vor_deps)

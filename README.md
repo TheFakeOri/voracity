@@ -140,22 +140,22 @@ Tack's abilities:
 | Nail Bloom (1) | A nail grenade. Has to be found, up to four. |
 | Build (2) | Wall, window, doorway, floor, ramp or roof on a grid. Walls stop shots and sight until they are shot down, a window lets both through, a floor makes him faster and a ramp stronger while he stands on it, and a roof hides him below it. |
 | Pocket (3) | What he found of these: Guard Bottle (a shield), Bandages (health), Smoke Can, Floor Teeth (a trap) and a Spring Pad that throws him ahead. Each use takes one. |
-| Grand Bloom (R) | A large chest drops at a random place on the map. It always holds an epic or mythic weapon, steel for the strongest walls, a Guard Bottle, Nail Blooms and Bandages. |
+| Rift (R) | He tears the ground open, steps through and comes out 20 metres above the map, hanging from his glider. From up there the whole map is on the screen, and the view closes in on the way down. The glider flies to the place that was pointed at, from one corner of the map to the other if need be. WASD steers it by hand, and holding the left mouse button dives. Nobody can hit him up there or be hidden from him, and walls don't stop him, but everybody sees him and a ring shows where he will land. Takes up to eight seconds. |
 | Dodge roll (Space) | A quick roll. |
 
 Tack's chests:
 
 - Five wait at random places when a round starts. A new one turns up every eight seconds while fewer than five are left.
-- He opens one by walking into it, and picks up what falls out by touching it. Marks at the edge of the screen show where the nearest ones are, and always the way to a Grand Bloom.
+- He opens one by walking into it, and picks up what falls out by touching it. Marks at the edge of the screen show where the nearest ones are.
 - Everything found is gone in the next round. Nobody else can open chests, but opponents may snatch the bandages and bottles that fall out.
-- With two Tacks in a fight, both can open every chest except the other one's Grand Bloom.
+- With two Tacks in a fight, both can open every chest.
 
-| Weapon rarity | Colour | Damage | Nail Tin (small chest) | Bloom Cache (large chest) | Grand Bloom (ultimate) |
-|---|---|---|---|---|---|
-| Common | Grey | normal | 60% | 15% | never |
-| Rare | Blue | +20% | 29% | 45% | never |
-| Epic | Purple | +45% | 9% | 32% | 62% |
-| Mythic | Gold | +75% | 2% | 8% | 38% |
+| Weapon rarity | Colour | Damage | Nail Tin (small chest) | Bloom Cache (large chest) |
+|---|---|---|---|---|
+| Common | Grey | normal | 60% | 15% |
+| Rare | Blue | +20% | 29% | 45% |
+| Epic | Purple | +45% | 9% | 32% |
+| Mythic | Gold | +75% | 2% | 8% |
 
 A weapon he already has is only worth picking up if it is rarer.
 

@@ -39,6 +39,7 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   else if (has({"holy", "sun", "light", "gold"})) { s.color = {1.f, .78f, .3f}; s.lift = 2; }
   else if (has({"poison", "venom", "acid"})) s.color = {.35f, 1.f, .2f};
   else if (has({"sand", "stone", "earth", "quake"})) s.color = {1.f, .46f, .16f};
+  else if (has({"rift"})) { s.color = {.16f, 1.f, .86f}; s.lift = 2; }
   if (has({"heavy", "hammer", "slam", "quake", "smash", "nova", "crush", "hollow"})) s.weight = 1.5f;
   else if (has({"quick", "stab", "dagger", "jab", "dart"})) s.weight = .75f;
   if (has({"bullet"})) { s.gun = id.find("awp") != std::string::npos || id.find("plumbline") != std::string::npos || id.find("last_word") != std::string::npos ? 2 : 1; s.color = {1.f, .62f, .24f}; s.weight = s.gun == 2 ? 1.3f : .7f; }

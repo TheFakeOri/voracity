@@ -368,7 +368,7 @@ void World::Ops::items(Fighter& f, const Input& in, bool canAct) {
   }
   for (int k = 0; k < kItemKeys; ++k) {
     if (!in.use[k]) { m.used[k] = false; continue; }
-    if (m.used[k] || !fighting || f.entering > 0) continue;
+    if (m.used[k] || !fighting || f.entering > 0 || f.aloft()) continue;
     const int place = w.keyed(f, k);
     if (place < 0 || f.itemWait[place] > 0 || !(canAct || w.item(f, place)->power.stunned)) continue;
     if (w.item(f, place)->trick.kind != Trick::None) { m.used[k] = pull(f, place, in.aim); continue; }
@@ -584,6 +584,7 @@ void World::Ops::perform(Fighter& f, const Effect& e, glm::vec2 aim, int as, uin
   const glm::vec2 to = aim - f.pos, dir = norm(to, dirOf(f.facing));
   float reach = std::min(e.range, glm::length(to));
   if (e.kind == EffectKind::Dash) {
+    if (f.aloft()) return;
     endDash(f);
     if (e.toAim) reach *= sweepCircle(w.ground(), f.pos, f.pos + dir * reach, w.def(f.def).width(), true).t;
     breakOff(f);                                       // what it had not done yet costs nothing

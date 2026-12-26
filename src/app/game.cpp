@@ -276,6 +276,12 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)) + int(in.padPressed(Pad::Right)) - int(in.padPressed(Pad::Left)), -4, 4);
   if (eyes) { lookAround(in, dt); return; }
   aim_ = input_.aim = padded_ ? stickPoint(in, dt) : camera_.groundPoint(pointerNdc);      // last, as it depends on what is held
+  // The view closes in during a glide. The place that was pointed at stays the goal until the pointer moves.
+  const Fighter& f = world_->fighters()[size_t(me_)];
+  steers_ = glm::length(input_.move) >= .1f;
+  if (padded_ || !f.gliding() || f.castTime < .6f) goalAt_ = {9, 9};
+  else if (glm::length(pointerNdc - goalAt_) > .004f) goalAt_ = pointerNdc, goal_ = aim_;
+  else aim_ = input_.aim = goal_;
 }
 
 bool Game::inEyes() const {
@@ -356,6 +362,7 @@ void Game::remember() {
   for (size_t i = 0; i < views_.size(); ++i) {
     views_[i].before = world_->fighters()[i].pos;
     views_[i].facingBefore = world_->fighters()[i].facing;
+    views_[i].highBefore = world_->fighters()[i].height;
   }
   shotsBefore_.clear();
   for (const Projectile& p : world_->projectiles()) shotsBefore_.push_back({p.id, p.pos});
@@ -733,6 +740,11 @@ void Game::handle(const Event& e) {
       if (e.fighter == me_) hud_.note(def.ability(e.slot, e.pick).name + " goes into your deck", {.95f, .80f, .52f});
       break;
     case EventKind::ItemUsed: case EventKind::ItemSprung: itemEvent(e, shown); break;
+    case EventKind::Rifted:
+      if (e.amount > 0) { v.before = v.pos = f.pos, v.highBefore = f.height; break; }
+      if (shown) effects_.burst(e.pos, 1.2f, styleFor("rift", EffectKind::Rift, def.color)), camera_.shake(.14f * nearness(e.pos));
+      break;
+    case EventKind::Alighted: if (inView(e.pos) || shown) effects_.thud(e.pos, .8f), camera_.shake(e.fighter == me_ ? .10f : 0.f); break;
     case EventKind::Perched: if (shown) camera_.shake(e.fighter == me_ ? .08f : 0.f); break;
     case EventKind::Expired: leave(e, int(e.amount), false); break;
     case EventKind::Summoned: {
@@ -882,6 +894,8 @@ void Game::animateActor(size_t index, float dt) {
   if (f.act == Act::Dead) { v.actor.hold(k.death, false); v.dead = std::max(0.f, v.dead) + dt; }
   else if (f.stunned > 0) v.actor.hold(k.stunned.length > 0 ? k.stunned : k.hit, true);
   else if (v.actor.doing(k.stunned) || v.actor.doing(k.death)) v.actor.cancel();
+  if (f.gliding() && f.act != Act::Dead) v.actor.hold(k.glide, true);
+  else if (v.actor.doing(k.glide)) v.actor.begin(k.land, v.facing);
   if (f.charging > 0 && f.act != Act::Dead && f.stunned <= 0) v.actor.hold(k.charge, true);
   else if (v.actor.doing(k.charge)) v.actor.cancel();
   if (const int want = world_->away(f) || world_->def(f.def).sheath.exists() ? world_->choice(f, Attack) : f.pick[Attack]; v.held != want && size_t(want) < k.weapons.size() && f.act != Act::Dead) {
@@ -893,7 +907,7 @@ void Game::animateActor(size_t index, float dt) {
     if (const Weapon& w = k.weapons[size_t(v.held)]; !w.reload.clips.empty())
       v.actor.begin(w.reload, v.actor.facing(), w.reload.length / std::max(.1f, f.reloadFor), w.ownReload, false, f.reloadFor - f.reload);
   const float speed = glm::length(f.vel), stride = k.stances.front().stride[0];
-  if (speed > .4f && f.act != Act::Dead && !f.dashing) {
+  if (speed > .4f && f.act != Act::Dead && !f.dashing && !f.aloft()) {
     v.step += speed * dt;
     if (v.step > stride * .5f) {
       v.step = 0;
@@ -954,7 +968,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   hurt_ = std::max(0.f, hurt_ - dt * 2.4f);
   effects_.update(dt);
   const auto& fighters = world_->fighters();
-  const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].act == Act::Dead || opening();
+  const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
   watch(dt);
   for (size_t i = 0; i < fighters.size(); ++i) {
@@ -972,6 +986,8 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (v.jump.on && f.castSlot == Dash && f.dashing) {
       const float t = saturate((f.castTime - (1 - alpha_) * World::kStep) / v.jump.length);
       v.up = std::max(0.f, glm::mix(v.jump.from, v.jump.to, t) + 4 * v.jump.high * t * (1 - t));
+    } else if (f.gliding()) {
+      v.up = glm::mix(v.highBefore > 0 ? v.highBefore : f.height, f.height, alpha), v.jump.on = false;
     } else {
       v.jump.on = false;
       v.up += ((f.perch > 0 ? props_.height(f.perch) : props_.rise(v.pos)) - v.up) * damp(f.act == Act::Dead ? 5.f : 18.f, dt);
@@ -1013,6 +1029,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   std::vector<glm::vec2> places;
   for (const FighterView& v : views_) places.push_back(v.pos);
   props_.update(dt, *world_, content_, places, effects_);
+  rifts_.update(dt, *world_, riders(), effects_);
   hearing_ = approach(hearing_, !lifted && (fighters[size_t(me_)].hearing > 0 || blind()) ? 1.f : 0.f, dt / .45f);
   echo_ += dt;
   if (fighters[size_t(me_)].hearing > 0 && echo_ > 3.2f) echo_ = 0;
@@ -1076,6 +1093,9 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     posed_ = true;
     if (const Kit* k = kit(size_t(v))) views_[size_t(v)].actor.begin(k->enter, views_[size_t(v)].facing);
   }
+  const Fighter& followed = fighters[size_t(eye_)];
+  const float top = world_->def(followed.def).glide.height, high = followed.rift > 0 ? top : followed.gliding() ? views_[size_t(eye_)].up : 0.f;
+  camera_.climb(high, top > 0 ? smooth((high / top - .1f) / .6f) : 0.f);        // all of the arena from up there, and closer and closer on the way down
   camera_.update(dt, eye, lean, (padded_ ? padAim_.look() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   see(dt);
   hud_.update(dt, *world_, me_);
@@ -1194,6 +1214,7 @@ glm::vec2 Game::shotPos(const Projectile& p) const {
 float Game::risen(size_t index) const {
   const Fighter& f = world_->fighters()[index];
   const FighterView& v = views_[index];
+  if (f.aloft() || f.castSlot == Ult) if (const float down = Rifts::sunk(*world_, f); f.aloft() || down > 0) return v.up - down;
   if (f.air <= 0 || v.airFor <= 0 || v.jump.on || f.perch != 0 || (!v.actor.ready() && content_.looks[size_t(f.def)].clips.leaps)) return v.up;       // this model has no leap of its own
   const float t = 1 - (f.air + (1 - alpha_) * World::kStep) / v.airFor;
   return v.up + std::max(0.f, (v.actor.ready() ? 4 * kSprung : 2.f) * t * (1 - t));
@@ -1220,6 +1241,16 @@ Instance Game::fighterInstance(size_t index) const {
   if (const ClipSet& clips = clipsOf(f); v.running > .01f && clips.run >= 0)
     i.clipLegs = clips.run, i.timeLegs = v.stride, i.legs = v.running;
   return i;
+}
+std::vector<Rifts::Body> Game::riders() const {
+  std::vector<Rifts::Body> all(views_.size());
+  for (size_t i = 0; i < all.size(); ++i) {
+    const FighterView& v = views_[i];
+    const Fighter& f = world_->fighters()[i];
+    if (absent(f) || !kit(i)) continue;
+    all[i] = {kit(i), v.pos, v.up, v.facing, v.seen, f.gliding() ? fighterInstance(i).transform : glm::mat4(1), colorOf(f)};
+  }
+  return all;
 }
 void Game::addGhost(size_t index) {
   if (ghosts_.size() >= kMaxGhosts) return;
@@ -1659,7 +1690,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
     if (f.act == Act::Dead) body.dissolve = saturate((v.dead - fall) / kDissolve);
     else body.dissolve = 1 - v.appear;
     if (v.seen < 1) { body.tint.a = v.seen; body.castShadow = false; }
-    if (v.seen <= 0) continue;
+    if (v.seen <= 0 || Rifts::gone(f)) continue;
     if (f.cover && f.team == fighters[size_t(me_)].team) body.tint.a *= .8f;       // out of sight, as long as it keeps still
     if (body.dissolve < 1) {
       const size_t first = scene.instances.size();
@@ -1738,6 +1769,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
     }
   }
   props_.emit(scene, *world_, me_, fog_ < .5f, teamColor(fighters[size_t(me_)].team), teamColor(-1));
+  rifts_.emit(scene, *world_, riders(), me_, padded_ || steers_ ? nullptr : &aim_);
   if (!posed) carried(scene);
   preview(scene);
   for (const Remains& r : remains_) if (r.team == fighters[size_t(me_)].team || inView(r.pos)) scene.instances.push_back(r.instance);
@@ -1769,7 +1801,7 @@ void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const {
   for (size_t i = 0; i < fighters.size() && !posed; ++i) {
     const Fighter& f = fighters[i];
     glm::vec2 at;
-    if (f.act == Act::Dead || f.entering > 0 || views_[i].seen < .5f || (eyes && int(i) == me_) || !camera_.project(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f), screen, at)) continue;
+    if (f.act == Act::Dead || f.entering > 0 || Rifts::gone(f) || views_[i].seen < .5f || (eyes && int(i) == me_) || !camera_.project(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f + 2.6f * saturate(f.height)), screen, at)) continue;
     const glm::vec2 room = Hud::barRoom(screen, f);       // bars of fighters standing together stack instead of covering each other
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;

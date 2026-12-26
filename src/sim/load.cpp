@@ -26,7 +26,8 @@ EffectKind kindOf(const Node& n) {
   if (key == "rays") return EffectKind::Rays;
   if (key == "recall") return EffectKind::Recall;
   if (key == "reap") return EffectKind::Reap;
-  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall or reap");
+  if (key == "rift") return EffectKind::Rift;
+  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap or rift");
 }
 
 DamageType readType(const Node& n) {
@@ -178,7 +179,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Rays: need("range", e.range); need("radius", e.radius); break;
     case EffectKind::Recall: need("speed", e.speed); need("radius", e.radius); break;
     case EffectKind::Place: case EffectKind::Trigger: case EffectKind::Summon: case EffectKind::Become: case EffectKind::Reap: n.at("what").string(); break;
-    case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: break;
+    case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: break;
   }
   if (e.at + e.duration > castTime + 1e-4f)
     n.fail("ends after the castTime of its ability (" + Node::text(castTime) + " s); effects must fit inside it");
@@ -406,7 +407,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -489,6 +490,15 @@ void readCharacter(const Node& n, CharacterDef& c) {
     for (const auto& item : f.at("chests").object().j->items()) c.finds.chests.push_back({item.key(), -1, f.at("chests").at(item.key()).number(.01f, 1000)});
     if (f.has("damage")) weights(f.at("damage"), c.finds.damage, .1f, 10);
   }
+  if (n.has("glide")) {
+    const Node g = n.at("glide").object();
+    g.known({"height", "inside", "sink", "dive", "speed"});
+    c.glide.height = g.at("height").number(3, 60);
+    g.get("inside", c.glide.inside, .05f, 5);
+    g.get("sink", c.glide.sink, .2f, 50);
+    g.get("dive", c.glide.dive, .2f, 50);
+    g.get("speed", c.glide.speed, .5f, 50);
+  }
   if (n.has("grow")) {
     const Node g = n.at("grow").object();
     g.known({"thing", "cooldown", "stack", "most", "reach", "near", "stronger", "farther"});
@@ -531,6 +541,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
       swaps |= s == Ult;
     }
   }
+  for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)
+    if (e.kind == EffectKind::Rift && (s != Ult || !c.glide.exists())) abilities.at(names[s]).fail("may only hold a rift if it is \"ult\" and the character has \"glide\"");
   if (n.has("deck")) {
     const Node d = n.at("deck").object();
     d.known({"start", "hand", "opening", "most", "copies", "every", "first", "offer", "decide", "cards", "art"});

@@ -12,6 +12,7 @@
 #include "net/rollback.h"
 #include "pad_aim.h"
 #include "props.h"
+#include "rift.h"
 #include "shop.h"
 #include "view_camera.h"
 namespace vor {
@@ -92,6 +93,7 @@ private:
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
     Actor actor;                              // in charge of the body when the character has a kit
     int def = -1, held = 0;                   // the character and the weapon that are shown
+    float highBefore = 0;                     // Fighter::height at the previous step
     float up = 0;                             // stands on a slope, or on something that hangs in the air
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
@@ -100,6 +102,7 @@ private:
   struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
   struct Ghost { Instance instance; float age = 0; };
   struct ShotBefore { int id; glm::vec2 pos; };
+  std::vector<Rifts::Body> riders() const;    // everybody, for the rifts
   Camera openingCamera() const;
   bool inEyes() const;                        // the player looks out of the eyes of its fighter
   void lookAround(const InputLayer&, float dt);                 // input for that
@@ -173,6 +176,9 @@ private:
   std::vector<Actor::Cue> cues_;
   Effects effects_;
   Props props_;
+  Rifts rifts_;
+  glm::vec2 goal_{0}, goalAt_{9};              // where the glider is sent, and where the pointer was on the screen by then
+  bool steers_ = false;                        // with the keys instead
   ViewCamera camera_;
   Hud hud_;
   ShopPage page_;

@@ -711,7 +711,14 @@ void Hud::finds(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const World&
     glm::vec2 at;
     const bool seen = camera.project(ground(m.pos, .5f), screen, at);
     at /= ui.k;
-    if (seen && at.x > 0 && at.y > 0 && at.x < ui.room.x && at.y < ui.room.y - 60) continue;
+    if (seen && at.x > 0 && at.y > 0 && at.x < ui.room.x && at.y < ui.room.y - 60) {
+      const float k = saturate((me.height - Fighter::kHigh) / 3);              // from high up it is hard to see by itself
+      if (k <= 0 || m.icon < 0 || covered(at, {20, 40})) continue;
+      ui.rect({at - glm::vec2(17, 49), {34, 34}}, with(kInk, .8f * k), 4);
+      ui.picture(m.icon, {at - glm::vec2(15, 47), {30, 30}}, {1, 1, 1, k}, 3);
+      ui.rect({at - glm::vec2(1, 14), {2, 10}}, with(kBone, .7f * k));
+      continue;
+    }
     if (!m.called && ++shown > 3) continue;
     glm::vec2 way = seen ? at - middle : m.pos - me.pos;
     if (glm::length(way) < 1e-3f) continue;
@@ -1024,6 +1031,12 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   if (own.eyes.exists() && world.round() <= 1 && !mode.moves) below({{"Sights", "Sights"}, {controllerPrompts() ? "G" : "R", "Reload"}}, aside + (!mode.online && world.roundsToWin() == 0 ? 68.f : 34.f));
   if (!mode.online && world.roundsToWin() == 0) below({{"PgUp", "Fighter"}, {"PgDn", "Opponent"}, {"Tab", mode.versus ? "Dummy" : "Bot"}}, 34 + aside), below({{"B", "Items"}, {"H", mode.moves ? "Hide abilities" : "Abilities"}}, aside);
   else if (!mode.moves && world.round() <= 1) below({{"H", "Abilities"}}, own.eyes.exists() ? 226.f : 0.f);
+  if (me.gliding() && mode.watching < 0) {
+    const std::vector<std::pair<std::string, std::string>> ways = controllerPrompts() ? std::vector<std::pair<std::string, std::string>>{{"WASD", "Steer"}, {"LMB", "Hold to dive"}} : std::vector<std::pair<std::string, std::string>>{{"W", ""}, {"A", ""}, {"S", ""}, {"D", "Steer"}, {"LMB", "Hold to dive"}};
+    const float wide = hintsWidth(ways), y = ui.room.y - 226;
+    ui.rect({{cx - wide / 2 - 18, y - 21}, {wide + 36, 42}}, {.03f, .03f, .04f, .62f}, 6);
+    hints(ui, {cx + wide / 2, y}, ways);
+  }
   if (mode.moves) {
     ui.layer();
     MoveList::draw(ui, listed, rows, -1, 0, true);
