@@ -315,17 +315,17 @@ With a controller: right stick to look, RT to fire, LT for the sights, RB, LB an
 
 | Ability | What it does |
 |---|---|
-| Levy rifle | Automatic, 28 rounds, good at every distance. |
-| Cutpurse SMG | 32 rounds, very fast, hardly slows him down. Doesn't carry far. |
-| Doorman shotgun | Eight pellets a shot, five shots. Strong up close, harmless far away. |
-| Last Word sniper | Four rounds. One goes through everybody in its way. Only true through the scope. |
+| Levy rifle | Automatic, 28 rounds. Full damage up to 8 metres, 40% from 18 metres on. |
+| Cutpurse SMG | 32 rounds, very fast, hardly slows him down. Full damage up to 4.5 metres, a quarter from 11.5 metres on. |
+| Doorman shotgun | Eight pellets a shot, five shots. Strong up close: full damage up to 3.5 metres, a tenth from 9.5 metres on. |
+| Last Word sniper | Four rounds. One goes through everybody in its way. Only true through the scope. Full damage up to 14 metres, half from 32 metres on. |
 | Sounding Stake (Q) | A sensor in the ground. He sees everybody within 9.5 metres of it, through walls. Two at a time, and they can be shot to pieces. |
 | Three Needles (E) | Red Draw heals and then slows him, Quickwire makes him faster but easier to hurt, Deadhand makes his guns hit harder and him slower. |
 | Core Rounds (F) | For six seconds his bullets go through walls and keep about two thirds of their damage. |
 | Slide (Space) | Quick and low. The gun in his hands is loaded when he gets up. |
 | Way Out (T) | A green flare marks his exit, and everybody sees it. If he reaches it in time, it heals him, shields him, loads every gun and makes him hit harder for a while. |
 
-Every gun keeps its own bullets, and hits in the head hurt more.
+His bullets have no maximum range: they fly until something stops them and only lose damage on the way. Every gun keeps its own bullets, and hits in the head hurt more.
 
 ## Items
 

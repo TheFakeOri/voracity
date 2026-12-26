@@ -10,19 +10,19 @@
       {
         "id": "levy", "name": "Levy rifle", "clip": "attack", "cooldown": 0.13, "castTime": 0.02, "recover": 0.04, "moveScale": 0.8, "track": true,
         "shells": 28, "reload": 1.7, "icon": "ui/halden/levy.png",
-        "about": "An automatic rifle that is good at every distance. Look down its sights to keep it on target.",
+        "about": "An automatic rifle that is good at every distance. Look down its sights to keep it on target. Weaker from far away.",
         "sights": { "zoom": 1.45, "time": 0.18, "steady": 0.25, "move": 0.65 },
         "effects": [
-          { "kind": "projectile", "at": 0, "damage": 2.4, "speed": 55, "range": 13, "radius": 0.09, "spread": 1, "moveSpread": 3.2, "head": 1.6, "fx": "bullet_levy" }
+          { "kind": "projectile", "at": 0, "damage": 2.4, "speed": 55, "drop": { "from": 8, "to": 18, "least": 0.4 }, "radius": 0.09, "spread": 1, "moveSpread": 3.2, "head": 1.6, "fx": "bullet_levy" }
         ]
       },
       {
         "id": "cutpurse", "name": "Cutpurse SMG", "clip": "attack", "cooldown": 0.085, "castTime": 0.02, "recover": 0.02, "moveScale": 0.95, "track": true,
         "shells": 32, "reload": 1.35, "icon": "ui/halden/cutpurse.png",
-        "about": "Small, light and very fast. Hardly slows him down, but its bullets don't carry far.",
+        "about": "Small, light and very fast. Hardly slows him down, but its bullets lose their bite quickly.",
         "sights": { "zoom": 1.25, "time": 0.12, "steady": 0.45, "move": 0.85 },
         "effects": [
-          { "kind": "projectile", "at": 0, "damage": 1.8, "speed": 45, "range": 8, "radius": 0.09, "spread": 2.6, "moveSpread": 1.6, "head": 1.4, "fx": "bullet_cutpurse" }
+          { "kind": "projectile", "at": 0, "damage": 1.8, "speed": 45, "drop": { "from": 4.5, "to": 11.5, "least": 0.25 }, "radius": 0.09, "spread": 2.6, "moveSpread": 1.6, "head": 1.4, "fx": "bullet_cutpurse" }
         ]
       },
       {
@@ -32,7 +32,7 @@
         "sights": { "zoom": 1.2, "time": 0.18, "steady": 0.7, "move": 0.7 },
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 2.2, "speed": 42, "range": 6.5, "radius": 0.09, "count": 8, "spread": 4.5, "knockback": 0.8, "head": 1.3,
+            "kind": "projectile", "at": 0, "damage": 2.2, "speed": 42, "drop": { "from": 3.5, "to": 9.5, "least": 0.1 }, "radius": 0.09, "count": 8, "spread": 4.5, "knockback": 0.8, "head": 1.3,
             "fx": "buckshot_doorman"
           }
         ]
@@ -40,11 +40,11 @@
       {
         "id": "last_word", "name": "Last Word sniper", "clip": "attack", "cooldown": 1.5, "castTime": 0.05, "recover": 0.3, "moveScale": 0.45, "track": true,
         "shells": 4, "reload": 2.2, "icon": "ui/halden/last_word.png",
-        "about": "One heavy bullet that goes through everybody in its way. Only true through the scope, and deadly to the head.",
+        "about": "One heavy bullet that goes through everybody in its way and keeps most of its force across a square. Only true through the scope, and deadly to the head.",
         "sights": { "zoom": 4, "time": 0.28, "steady": 0, "move": 0.4, "scope": true },
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 21, "speed": 95, "range": 22, "radius": 0.09, "knockback": 5, "spread": 4, "moveSpread": 6, "pierce": true, "head": 1.75,
+            "kind": "projectile", "at": 0, "damage": 15, "speed": 95, "drop": { "from": 14, "to": 32, "least": 0.5 }, "radius": 0.09, "knockback": 5, "spread": 4, "moveSpread": 6, "pierce": true, "head": 1.6,
             "fx": "bullet_last_word"
           }
         ]

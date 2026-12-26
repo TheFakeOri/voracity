@@ -545,6 +545,7 @@ void World::Ops::mirror(Projectile& p) {
     if (t.uses <= 0 || t.since > k.mirror || d > k.area) continue;
     if (p.effect.wielded) return returning(p);   // nobody keeps the weapon of somebody else
     const Fighter& shooter = w.fighters_[size_t(p.owner)];
+    spend(p);
     p.vel = norm(shooter.pos - p.pos, -p.vel) * glm::length(p.vel);
     p.owner = t.owner, p.team = t.team, p.slot = t.slot, p.travelled = 0, p.hitMask = 0;
     Event& ev = emit(EventKind::Reflected, w.fighters_[size_t(t.owner)], norm(p.vel, {0, 1}));

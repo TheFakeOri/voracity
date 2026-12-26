@@ -42,6 +42,13 @@ struct Apply { std::string what; int index = -1; int stacks = 1; float time = 0,
 struct CharacterDef;
 std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>&);    // all of them: the common ones, then those of each character. Status::kind and Apply::index are places in this list
 struct Status { int kind = 0, stacks = 1; float left = 0, lasts = 0, power = 1; int by = 0, slot = -1; float next = 0; DamageType type = DamageType::Magical; };   // type: of whatever put the last stack there; lasts: what `left` started from; next: seconds until it hurts again
+// How a shot weakens on its way: all of its damage up to `from` metres, `least` of it from `to` metres on, and evenly less in between.
+struct Drop {
+  float from = 0, to = 0, least = 1;
+  bool exists() const { return to > 0; }
+  float at(float far) const { return !exists() || far <= from ? 1.f : far >= to ? least : 1 - (1 - least) * (far - from) / (to - from); }
+};
+inline constexpr float kEndless = 1000;        // the range of a shot that only stops where something is in its way
 struct Effect {
   EffectKind kind{}; float at = 0;             // seconds after the cast starts
   float damage = 0, knockback = 0, stun = 0, slow = 0, slowTime = 0;
@@ -99,6 +106,7 @@ struct Effect {
   bool wielded = false;                        // Projectile: this is the weapon itself. Whoever threw it is without until it is back
   bool heavy = false;                          // Projectile, Lob: runs along the ground or weighs too much to be sent back
   float turn = 0;                              // Beam: radians per second it can follow the aim
+  Drop drop{};                                 // Projectile: damage lost on the way. With it, `range` can be left out and is kEndless then
   float head = 0;                              // Projectile: this many times the damage in the head. Only shots that are aimed up and down can hit one, see EyesDef
   int loads = 0;                               // 1: the weapon in hand is loaded at once, 2: all of them
   float bore = 0, boreLeft = .6f;              // for this many seconds the fighter's shots go through walls, and have this share of their damage left behind them

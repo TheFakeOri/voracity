@@ -145,6 +145,7 @@ struct World::Ops {
   void listen();
   const Noise* heard(const Fighter& self, int owner, const Noise* before = nullptr) const;   // before: the one that came before that
   void separate();
+  static void spend(Projectile&);                   // what it lost on its way so far is gone for good, wherever it goes from here
   bool advance(Projectile&, float distance);  // false when it is spent
   float struck(const Projectile&, const Fighter&, glm::vec2 from, glm::vec2 dir) const;   // of a shot with a height: 0 = it misses, 1, or 2 for the head
   bool fly(Lob&);

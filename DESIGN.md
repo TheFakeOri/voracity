@@ -150,6 +150,8 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **First person** (`eyes.h`, `EyesDef`). A character with `eyes` (metres above the ground) is played from there; everybody else keeps the view from above, and the simulation is the same for all. `Eyes` in the app turns
   the mouse into `Input::aim` and `Input::rise`, how steeply they look up, and shows the hands: a second kit, named after the character with `_arms`. Recoil moves the view, so it is felt and counts, but it is the app's; only what arrives in the `Input` decides.
   `sights` of an attack says what looking down them does (`Input::sights`), and `Input::grow` reloads. `head` of a projectile multiplies the damage of a hit in the head.
+- **Damage lost on the way.** `drop` of a projectile: all of its damage up to `from` metres, `least` of it from `to` metres on, evenly less in between. Without a `range` it then flies until something stops it (`kEndless`).
+  Whoever sends it back sends what it had left (`Ops::spend`). Bots stand as if it reached halfway between `from` and `to`.
 - **Height of shots.** Only shots of a fighter with eyes have one (`Projectile::level` is false, `height`, `climb`). They fly over what is lower, hit the ground, and can miss above a head. A wall with a slim `core` stops them with its foot up to 0.9 m and with the core above.
   All other shots stay at no height in particular and hit whatever they pass.
 - **Shots through walls.** `bore` of an `aid` effect lasts that many seconds. A shot fired meanwhile goes through walls and has `boreLeft` of its damage left behind the first (`Projectile::bore`).

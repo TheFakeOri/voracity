@@ -3810,6 +3810,50 @@ TEST(eyes, the_head_is_worth_more) {
   CHECK(shot(r, (tall + .6f - eyes) / 5) == 0);          // over it
   CHECK(shot(r, -.8f) == 0);                             // into the ground
 }
+TEST(eyes, shots_never_end_but_get_weaker) {
+  ArenaDef wide = flat();
+  wide.half = {60, 12};
+  const auto at = [&](int gun, float far) { Rig r(wide, steady(), 1, {-far / 2, 0}, Brain::Dummy, {far / 2, 0}); draws(r, gun); r.in.sights = true, r.step(60); const float before = r.foe().health; shot(r, (r.w.def(1).tall * .5f - r.w.def(0).eyes.height) / far), r.step(120); return before - r.foe().health; };
+  const float body = brawler().radius;           // a bullet lands on the near side of whoever it hits
+  for (int gun = 0; gun < 4; ++gun) {
+    const Effect e = steady()[0].ability(Attack, gun).effects.front();
+    const float full = e.damage * float(e.count);
+    CHECK(e.range == kEndless && e.drop.exists() && e.drop.least < 1);
+    NEAR(at(gun, e.drop.from), full, .01);
+    NEAR(at(gun, (e.drop.from + e.drop.to) / 2 + body + e.radius), full * (1 + e.drop.least) / 2, full * .02);
+    NEAR(at(gun, e.drop.to + 2), full * e.drop.least, .01);
+    NEAR(at(gun, 90), full * e.drop.least, .01);  // farther than any arena is wide
+  }
+}
+TEST(eyes, a_shot_sent_back_keeps_what_it_had_left) {
+  std::vector<CharacterDef> c = steady();
+  std::string err;
+  c.resize(1), c.emplace_back();
+  CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/ismene.json"), c[1], err));
+  CHECK(link(c, err));
+  ArenaDef wide = flat();
+  wide.half = {60, 12};
+  const auto back = [&](float far) {
+    Rig r(wide, c, 1, {-far / 2, 0}, Brain::Dummy, {far / 2, 0});
+    draws(r, 0);
+    r.in.sights = true, r.step(60);
+    const_cast<Fighter&>(r.foe()).guard = 5, const_cast<Fighter&>(r.foe()).guardReach = 2, const_cast<Fighter&>(r.foe()).guardAngle = kPi;
+    const float before = r.me().health;
+    shot(r, 0), r.step(200);
+    return before - r.me().health;
+  };
+  const Effect e = c[0].abilities[Attack].effects.front();
+  const float near = back(5), far = back(40);
+  CHECK(near > 0);
+  NEAR(far, near * e.drop.least, .01);           // and loses nothing more on the way back
+}
+TEST(load, bad_drops) {
+  const std::string good = slurp(VOR_ASSETS "/characters/halden.json");
+  const auto with = [&](const std::string& a, const std::string& b) { std::string s = good; const size_t at = s.find(a); CHECK(at != std::string::npos); return at == std::string::npos ? s : s.replace(at, a.size(), b); };
+  rejects(true, with("\"from\": 8", "\"from\": 18"), "drop.to");
+  rejects(true, with("\"least\": 0.4", "\"least\": 1.4"), "drop.least");
+  rejects(true, with("\"least\": 0.4", "\"laest\": 0.4"), "laest");
+}
 TEST(eyes, shots_go_over_what_is_low_enough) {
   const auto hit = [](float height, float rise) { Rig r(divided(height), steady(), 1, {-3, 0}, Brain::Dummy, {3, 0}); return shot(r, rise) > 0; };
   CHECK(hit(1.2f, -.02f) && !hit(1.2f, -.17f));

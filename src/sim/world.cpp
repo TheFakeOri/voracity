@@ -845,6 +845,8 @@ float World::Ops::struck(const Projectile& p, const Fighter& t, glm::vec2 from, 
   return p.effect.head > 0 && height > d.tall * .84f && off < std::max(.24f, d.radius * .45f) + p.radius ? 2.f : 1.f;
 }
 
+void World::Ops::spend(Projectile& p) { p.effect.damage *= p.effect.drop.at(p.travelled), p.effect.drop = {}; }
+
 bool World::Ops::advance(Projectile& p, float distance) {
   if (p.home) {                                  // through everything, faster and faster, into the hand
     Fighter& owner = w.fighters_[size_t(p.owner)];
@@ -885,10 +887,12 @@ bool World::Ops::advance(Projectile& p, float distance) {
     wall = {true, at, {0, 0}, -1}, thing = &t;
   }
   const auto ends = [&](Shot::Ends end) { if (p.shot) shots.push_back({p.owner, p.shot, end}); };
-  const auto hit = [&](const Fighter& t) {
+  const auto left = [&](float t) { return p.effect.drop.at(p.travelled + distance * t); };      // of its damage, that part of this step on
+  const auto hit = [&](const Fighter& t, float at) {
     p.hitMask |= bit(t.id);
     ends(Shot::Hit);
     hits.push_back({p.owner, t.id, p.slot, dir, p.effect});
+    hits.back().effect.damage *= left(at);
     if (struck(p, t, from, dir) > 1) hits.back().head = true, hits.back().effect.damage *= p.effect.head;
   };
   const Fighter* first = nullptr;
@@ -898,15 +902,16 @@ bool World::Ops::advance(Projectile& p, float distance) {
     if ((p.hitMask & bit(t.id)) || !canHit(p.team, t)) continue;
     if (!sweepHits(from, to, p.radius, t.pos, w.def(t.def).radius, at) || (wall.hit && at > wall.t && (p.bore != 1 || wall.border)) || struck(p, t, from, dir) <= 0) continue;
     if (p.bore == 1 && wall.hit && at > wall.t) p.bore = 2, p.effect.damage *= p.effect.boreLeft;
-    if (p.effect.pierce) hit(t);
+    if (p.effect.pierce) hit(t, at);
     else if (at < firstT) first = &t, firstT = at;
   }
   if (first) {
     p.pos = from + (to - from) * firstT;
-    hit(*first);
+    hit(*first, firstT);
     burst(p, first->id);
     return false;
   }
+  const float blow = p.effect.damage * left(wall.t);      // what a thing in the way gets
   p.pos = from + (to - from) * wall.t;
   p.travelled += distance;
   p.height = high + (low - high) * wall.t;
@@ -916,7 +921,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
     w.events_.push_back(std::move(e));
   };
   if (wall.hit && p.bore && !wall.border) {      // through it, and everything behind it
-    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], p.effect.damage, p.pos, dir), ends(Shot::Struck);
+    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], blow, p.pos, dir), ends(Shot::Struck);
     if (p.bore == 1) p.bore = 2, p.effect.damage *= p.effect.boreLeft;
     mark();
     p.pos = to, p.height = low;
@@ -926,7 +931,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
   }
   if (wall.hit) {
     if (thing && thing->owner == p.owner && p.effect.heavy && !w.kind(*thing).roll.empty()) { ends(Shot::Struck); return nudge(p, *thing, dir); }
-    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], p.effect.damage, p.pos, dir), ends(Shot::Struck);
+    if (thing) strike(*thing, w.fighters_[size_t(p.owner)], blow, p.pos, dir), ends(Shot::Struck);
     if (p.travelled < p.effect.range - kEps && rebound(p, wall.normal)) return true;
     burst(p, -1);
     mark();

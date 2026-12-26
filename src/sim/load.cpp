@@ -58,7 +58,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "angle", "splash", "heal", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
                     "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
-                    "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "loads", "bore", "boreLeft",
+                    "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "drop", "loads", "bore", "boreLeft",
                     "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
@@ -149,6 +149,14 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.get("turn", e.turn, 0, 3600, kDeg);
   n.get("head", e.head, 1, 10);
   if (e.head > 0 && e.kind != EffectKind::Projectile) n.at("head").fail("only works for a projectile");
+  if (n.has("drop")) {
+    const Node d = n.at("drop");
+    if (e.kind != EffectKind::Projectile || e.splash > 0) d.fail("only works for a projectile without splash");
+    d.object().known({"from", "to", "least"});
+    e.drop.from = d.at("from").number(0, 200), e.drop.to = d.at("to").number(.1f, 200), e.drop.least = d.at("least").number(0, 1);
+    if (e.drop.to <= e.drop.from) d.at("to").fail("must be farther than from");
+    if (!n.has("range")) e.range = kEndless;
+  }
   if (n.has("loads")) e.loads = int(n.at("loads").number(0, 2));
   n.get("bore", e.bore, 0, 60);
   n.get("boreLeft", e.boreLeft, 0, 1);

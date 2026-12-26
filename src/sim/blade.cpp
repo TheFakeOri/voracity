@@ -80,6 +80,7 @@ float World::Ops::parry(Projectile& p, glm::vec2 from, glm::vec2 to) {
     const bool aimed = shooter.act != Act::Dead && glm::length(back) > .1f && (g->ward > 0 || apartFrom(angleOf(back), g->facing) < kAssist);
     const glm::vec2 dir = aimed ? glm::normalize(back) : look;
     p.effect.speed = std::clamp(p.effect.speed, kSentSlow, kSentFast);
+    spend(p);
     p.effect.damage = std::min(p.effect.damage * kSentDamage, kSentMost);
     p.effect.stun *= kSentStun, p.effect.execute = p.effect.mate = 0;
     p.effect.range = std::max(p.effect.range, aimed ? glm::length(back) + 1.5f : 0.f);

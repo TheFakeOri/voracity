@@ -17,13 +17,15 @@ struct Use {
 };
 // Moves that are more than a blow, and when they are good.
 enum class Purpose { Blow, Wall, Perch, Hide, Trap, Ring, Watch, Hurry, Chest, Call, Change, Flash, Mend, Listen, Draw, Piece, Shot, Rouse, Bore, Own, Flight };   // Own: has a moment of its own, see Ops::scheme
+// How far a bot thinks an effect gets. A shot that only gets weaker is good until it has lost half of what it can lose.
+float goodFor(const Effect& e) { return e.drop.exists() ? std::min(e.range, (e.drop.from + e.drop.to) * .5f) : e.range; }
 struct Special { Purpose purpose = Purpose::Blow; float range = 0, amount = 0; int thing = -1; bool heals = false; };
 Special specialOf(const CharacterDef& d, const AbilityDef& a) {
   float range = 0;
   for (const Effect& e : a.effects) if (e.kind == EffectKind::Reap || e.answer > 0) return {Purpose::Own, e.range, 0, -1};
   if (!a.needed.empty() && a.needed.front() <= OfThing) return {Purpose::Own, 0, 0, -1};
   for (const Effect& e : a.effects) {
-    range = std::max(range, e.range);
+    range = std::max(range, goodFor(e));
     const int thing = e.kind == EffectKind::Place || e.kind == EffectKind::Trigger || e.kind == EffectKind::Lob ? e.index : -1;
     if (e.kind == EffectKind::Summon) return {Purpose::Call, e.range, 0, -1};
     if (e.kind == EffectKind::Become) return {Purpose::Change, 0, 0, -1};
@@ -57,7 +59,7 @@ Use useOf(const AbilityDef& a, bool enraged = false) {
   for (const Effect& e : a.list(enraged)) {
     if (e.toAim && e.kind == EffectKind::Dash) leap = e.range;
     if (e.damage <= 0 && e.stun <= 0 && e.slow <= 0 && e.blind <= 0 && e.burn <= 0) continue;
-    float reach = e.range;
+    float reach = goodFor(e);
     if (e.kind == EffectKind::Lob) reach += e.radius * .4f;
     if (e.kind == EffectKind::MeleeCone) reach += .3f;
     if (e.kind == EffectKind::AreaBurst) reach += e.radius * .6f + leap;
