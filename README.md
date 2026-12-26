@@ -123,7 +123,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Halden Roe | Salvager with four guns. Whoever plays him sees the fight through his eyes, in first person, while everybody else sees it from above. A sensor in the ground shows him opponents through walls, and for a few seconds his bullets go through them too. |
 | Ambrose Pell | Rhythm fighter with a church organ on his back. Everything he does is judged against a beat that never stops. His skills are songs whose notes you play on three keys, in time; each note you hit is an attack. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge, 14 for Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
