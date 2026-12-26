@@ -16,7 +16,6 @@ public:
   void use(const Camera& c) { eyes_ = c, used_ = true; }         // looks out of somebody's eyes instead, until release()
   void release() { used_ = false; }
   void shake(float amount);                                      // 0..1, accumulates and decays
-  void kick(glm::vec2 way, float amount) { push_ += way * (amount * 13.f); }      // a blow in this direction, 0..1: the view gives way once and swings back
   Camera camera() const;                                         // with shake, for drawing
   glm::vec2 groundPoint(glm::vec2 pointerNdc) const;             // without shake, for aiming
   bool project(glm::vec3 world, glm::vec2 screen, glm::vec2& out) const; // pixels, top-left origin
@@ -29,7 +28,7 @@ private:
   Camera whole() const;                                          // everything between the borders, and what it follows
   glm::vec2 clamped(glm::vec2 focus) const;
   glm::vec2 keepInView(glm::vec2 focus, glm::vec2 player) const;
-  glm::vec2 focus_{0}, half_{14, 10}, at_{0}, given_{0}, push_{0};      // given_: how far it has given way
+  glm::vec2 focus_{0}, half_{14, 10}, at_{0};
   float aspect_ = 16.f / 9.f, distance_ = 19.5f, trauma_ = 0, time_ = 0, strength_ = 1, climb_ = 0, high_ = 0, open_ = 0, wide_ = 0;
 };
 }

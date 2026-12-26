@@ -673,7 +673,6 @@ void Game::handle(const Event& e) {
       if (shown || e.other == me_) hud_.damage(ground(e.pos, content_.looks[size_t(fighters[size_t(e.other)].def)].height + .6f), e.amount, e.type, e.other == me_,
                   fighters[size_t(e.other)].pos.x < fighters[size_t(e.fighter)].pos.x ? -1.f : 1.f);   // on the side away from the attacker
       if (const Effect* x = effectOf(e); x && x->brittle) crumble(e, x->index);
-      if ((e.fighter == me_ || e.other == me_) && !bleeding && !inEyes()) camera_.kick(e.dir, light ? .06f : .18f + .6f * heavy);
       if (e.amount >= 13) camera_.shake((.22f + .4f * heavy) * nearness(e.pos));
       if (e.other == me_) { lookThrough(false); hurt_ = std::min(1.f, hurt_ + (light ? .12f : .35f) + .5f * heavy); if (!bleeding) camera_.shake(light ? .05f : .18f); }
       break;
