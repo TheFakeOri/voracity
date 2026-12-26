@@ -172,19 +172,19 @@
     ],
     "ult": [
       {
-        "id": "call_ossuary_regent", "name": "Ossuary Regent", "clip": "ultimate", "cooldown": 50, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15,
+        "id": "call_ossuary_regent", "name": "Ossuary Regent", "clip": "ultimate", "cooldown": 100, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15,
         "warmup": 25, "icon": "ui/orsin/ossuary_regent.png",
         "effects": [ { "kind": "summon", "at": 1.14, "range": 4, "what": "ossuary_regent", "fx": "card_boss" } ],
         "onRelease": true, "early": ["warden", "any"], "about": "Undead. Four arms sweep everything in front of it, and its slam shakes the ground."
       },
       {
-        "id": "call_solenne", "name": "Solenne", "clip": "ultimate", "cooldown": 50, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15, "warmup": 25,
+        "id": "call_solenne", "name": "Solenne", "clip": "ultimate", "cooldown": 100, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15, "warmup": 25,
         "icon": "ui/orsin/solenne.png",
         "effects": [ { "kind": "summon", "at": 1.14, "range": 4, "what": "solenne", "fx": "card_boss" } ],
         "onRelease": true, "early": ["winged", "any"], "about": "Winged. Throws rays from afar and calls the black sun down on whoever hides."
       },
       {
-        "id": "call_vhal", "name": "Vhal", "clip": "ultimate", "cooldown": 50, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15, "warmup": 25,
+        "id": "call_vhal", "name": "Vhal", "clip": "ultimate", "cooldown": 100, "castTime": 1.3, "recover": 0.25, "moveScale": 0.15, "warmup": 25,
         "icon": "ui/orsin/vhal.png",
         "effects": [ { "kind": "summon", "at": 1.14, "range": 4, "what": "vhal", "fx": "card_boss" } ],
         "onRelease": true, "early": ["stone", "beast"], "about": "Drowned. Bites hard, and its long breath burns everything before it."
