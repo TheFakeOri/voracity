@@ -15,7 +15,7 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
 - `assets/kits/<character id>.json` how a character with a richer set of animations moves and what it shows. Optional.
 - `assets/arena/*.json` arena layout: walls, props, spawn points, lights.
 - `assets/sounds/sounds.json` which recordings there are, and what plays when. See README.md.
-- `third_party` vendored source (miniaudio, glfw, volk, vulkan-headers, vma, glm, cgltf, stb, json). No downloads at build time.
+- `third_party` vendored source (miniaudio, glfw, volk, vulkan-headers, vma, glm, cgltf, stb, json, meshoptimizer). No downloads at build time.
 
 Conventions: metres, seconds, radians. glTF space: +Y up, right-handed. Ground is y=0. A sim `vec2 (x,y)` is
 world `(x, 0, y)`. Facing angle `a` looks along `(sin a, cos a)` in (x,z); models face +Z at angle 0, feet at origin.
@@ -251,10 +251,14 @@ Bot fights with one item against none, over all pairs of fighters, gave the bala
 
 - **Loading.** `Renderer::fetch` reads models on several threads, `Content::proceed` hands them to the graphics card a few milliseconds' worth per frame, and nothing ever waits for the card. `Content::begin(fighter, true)` lets one overtake the rest. `Content::state` tells whether a fighter is there, on the way or failed, and `problem` why.
 - **Textures** are compressed while loading (`texture.cpp`): BC7 for colours, BC5 for normals and for roughness with metal, a quarter of the memory. Shaders read only x and y of a normal. Software drivers get plain pixels unless `VORACITY_COMPRESS` is set.
-- **Quality** is a table in `Renderer::Impl::level()`: smoothing, shadow map, most pixels in the scene, effort for shadows, air and creases, texture sizes. With `RendererConfig::adaptive` the scene, never the interface, loses resolution while frames take more than 15.5 ms, and `composite.frag` enlarges it.
+- **Quality** is a table in `Renderer::Impl::level()`: smoothing, how rough far models may be, shadow map, most pixels in the scene, effort for shadows, air and creases, texture sizes. With `RendererConfig::adaptive` the scene, never the interface, loses resolution while frames take more than 15.5 ms, and `composite.frag` enlarges it.
+- **Low is lean.** The shaders know the level as a constant (`LEVEL`), so a driver leaves out what a level does not use. Low has one sample per pixel with smoothed edges, simple light from lamps, and `haze()` in place of the ray-marched air. It must show as far and as clearly as High: quality may never be an advantage.
+- **Picking a level.** On first start `Renderer::suggested()` picks one from the kind of card, its memory and a short measurement (`probe.frag`). While the player has not chosen, the game goes one level down between fights when the lowest resolution is still too slow.
+- **Simpler models.** `simplify` (`lod.cpp`, with meshoptimizer) gives every model up to four simpler versions while loading. They are extra index ranges, and mostly share the vertices. `scene.cpp` takes the roughest one whose error stays under a part of a pixel.
+- **Scenery** goes to the renderer once, with `setScenery`. It is sorted into squares of 12 m, and squares and props out of view cost nothing. `Instance::reach` ends small things such as grass at a distance.
 - **Kept shadows.** Instances marked `still` are drawn into a shadow map of their own, and only again when the light's view moves on by a stride. Each frame mends the map in use where something moved and draws the moving things over it. Mark nothing `still` that moves.
 - **Occluders** for the fog of war and the lamps are picked per instance (`nearOccluders`), so a pixel looks at a few instead of 64.
 - **The dark** is laid over the finished picture in `composite.frag` (`underLamps`): `Vision::lamps` are the cones of light in which something is seen, each with the walls that can stand in it. A lamp with `beyond` lifts the fog of war too.
 - **The second picture.** `Renderer::draw` takes an inset, a small scene of its own that the interface shows as `kInset`. It has no sun and no shadows, and is redrawn 16 times a second (`Game::inset`). `Game::compose` puts both pictures together, seen from above or through a camera (`Lens`).
-- **Measuring.** `Renderer::report()` has the time of every part of the picture. `BENCH=40 QUALITY=medium map_view assets out 960x540 name,0,6` prints it for a moving camera; `VALIDATE=1` checks the use of Vulkan.
+- **Measuring.** `Renderer::report()` has the time of every part of the picture. `BENCH=40 QUALITY=medium map_view assets out 960x540 name,0,6` prints it for a moving camera; `VALIDATE=1` checks the use of Vulkan. `voracity --speed-test speed.txt` plays a match between bots on each level and writes how fast it ran. F3 shows the same in plain words, and F4 copies it.
 Only the chosen characters, with their creatures and forms, are loaded (`Content::prepare`). Together they would not fit on many graphics cards.

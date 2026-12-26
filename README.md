@@ -20,7 +20,7 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | Z, X, C | Use the active items |
 | H | Show what the abilities do |
 | Point at an ability | Its damage type, how much damage it does right now, and what it does. Works on the abilities at the bottom of the screen, on Orsin's cards, in the list under H, in the menu and where you choose your fighter |
-| Esc / F11 / F3 | Menu / fullscreen / frame time |
+| Esc / F11 / F3 | Menu / fullscreen / how fast the game runs (F4 copies it) |
 | Page Up / Page Down | In training: next character / next opponent |
 | B | In training: open or close the shop |
 | Halden Roe | He plays in first person, with keys of his own: see [Halden](#halden-roe-in-first-person) |
@@ -52,6 +52,10 @@ In training, the menu has the shop, the opponent and the choice of fighters.
 In the menus, the left stick or the D-pad moves, A selects and B goes back. The right stick turns the fighter you are choosing. Aim help, in the settings, bends the aim a little towards an opponent you can see close to its line. It never does so for walls, traps and other things you put down. If the controller goes away during a fight against the bot, the game pauses.
 
 The game says so when it finds a controller, and the settings name the one that is connected. If yours does nothing, press F3: the last lines on the left list every controller the game sees. The same is in `%APPDATA%\voracity\voracity.log`. On Windows a second `voracity.exe` runs beside the game and reads the controllers, because Steam keeps them from a game that has no Steam page of its own. It ends with the game.
+
+### If the game runs slowly
+
+On the first start the game measures the graphics card and picks a quality level. It goes down a level by itself if fights stay slow, until you choose one in the settings. Low is made for weak and built-in graphics, and shows as far as High. F3 shows how fast the game runs and whether the graphics card or the processor holds it up, and F4 copies that text. `voracity.exe --speed-test speed.txt` measures all three levels in about half a minute and writes them to a file.
 
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 

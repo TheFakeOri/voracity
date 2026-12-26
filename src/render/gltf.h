@@ -33,8 +33,9 @@ enum class AlphaMode { Opaque, Mask, Blend };
 struct MaterialData { glm::vec4 base{1}; glm::vec3 emissive{0}; float metallic = 1, roughness = 1, normalScale = 1, occlusion = 1, cutoff = .5f;
   AlphaMode alpha = AlphaMode::Opaque; bool doubleSided = false, unlit = false; int kind = 0; std::array<TextureRef, 5> tex; };
 // MaterialData::kind, by the name of the material: 1 "water", 2 "glass", whose colour also shines.
+struct Simpler { uint32_t firstIndex = 0, indexCount = 0; float error = 0, shape = 0; };   // shape: how far it strays from the real one, in mesh units; error: the same with a surcharge where the light falls differently
 struct Primitive { uint32_t firstIndex = 0, indexCount = 0; int32_t vertexOffset = 0; int material = 0; bool skinned = false;
-  Box bounds; std::vector<std::pair<int, Box>> jointBounds; float metresPerUnit = 1; };  // jointBounds: vertices each joint moves, in mesh space
+  Box bounds; std::vector<std::pair<int, Box>> jointBounds; float metresPerUnit = 1; std::vector<Simpler> simpler; };  // jointBounds: vertices each joint moves, in mesh space
 struct Trs { glm::vec3 t{0}; glm::quat r{1, 0, 0, 0}; glm::vec3 s{1}; };
 struct Node { std::string name; int parent = -1; Trs rest; glm::mat4 matrix{1}; bool useMatrix = false; };
 struct Skin { std::vector<int> joints; std::vector<glm::mat4> inverseBind; };

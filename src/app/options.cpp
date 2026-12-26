@@ -24,6 +24,7 @@ const char* usage() {
          "  --draw-every N         with --script, draw only every Nth step\n"
          "  --sound-out FILE       with --script, write the sound to this .wav file\n"
          "  --portraits DIR        write a picture of every fighter into this folder and stop\n"
+         "  --speed-test FILE      play a fight at every picture quality, write how fast each was and stop\n"
          "  --mute                 play without sound\n"
          "  --log                  print hits, deaths and rounds to stdout\n"
          "  --validation           enable Vulkan validation layers\n";
@@ -45,7 +46,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--menu") { o.menu = true; continue; }
     if (a == "--mute") { o.mute = true; continue; }
     if (a == "--help" || a == "-h") { o.help = true; continue; }
-    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "--rounds" && a != "--level" && a != "--portraits" && a != "+connect_lobby") {
+    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "--rounds" && a != "--level" && a != "--portraits" && a != "--speed-test" && a != "+connect_lobby") {
       error = "Unknown option " + a + ".\n\n" + usage();
       return false;
     }
@@ -56,6 +57,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--script") o.script = v;
     else if (a == "--assets") o.assets = v;
     else if (a == "--portraits") o.portraits = v, o.width = o.height = 512;
+    else if (a == "--speed-test") o.speedTest = v, o.direct = o.versusBot = o.mute = true;
     else if (a == "--join") o.join = v;
     else if (a == "--character") o.character = v;
     else if (a == "--versus") o.versus = v;

@@ -33,6 +33,7 @@ struct Instance {
   bool inHand = false;                         // held up to the camera: in front of everything, so that it never sinks into a wall
   bool throughWalls = false;                   // only an outline in the colour of `rim`, which nothing covers but what is `inHand`
   bool seeThrough = false;                     // thins out where it stands between the camera and the vision's eye
+  float reach = 0;                             // metres from the camera after which it is not drawn any more; 0 = however far
   std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
   std::vector<NodeTurn> turns;                 // only together with layers
   std::vector<int> hidden;                     // nodes whose meshes are not drawn
@@ -84,6 +85,7 @@ struct Hearing { float strength = 0, pulse = 1e3f; std::vector<Sound> sounds; };
 struct FrameScene {
   Camera camera; Environment env; float time = 0;
   std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;
+  bool scenery = false, sceneryThins = true;       // show what setScenery was given; thins: as Instance::seeThrough says
   std::vector<Decal> decals; std::vector<Trail> trails; std::vector<UiRect> rects; std::vector<UiText> texts;
   struct UiLayer { size_t rects, texts; };
   std::vector<UiLayer> layers;                     // see layer()
@@ -110,6 +112,9 @@ public:
   // One picture for the whole ground: red moss, green water, blue mist, alpha how open the sky is there. Optional.
   bool loadCover(const std::string& relPng, std::string& error);
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
+  // Everything that stands around for good, handed over once instead of in every scene. It is sorted into squares, so what is out of view costs nothing.
+  // Animation, dissolving, parents and the like are ignored. Replaces what was there before; call it when the models are loaded.
+  void setScenery(const std::vector<Instance>&);
   const ModelInfo& info(ModelId) const;
   int node(ModelId, const std::string& name) const;       // -1 when the model has no node of that name
   bool nodeTransform(const Instance&, int node, glm::mat4& world) const; // where a node of a posed instance is; ignores Instance::parent
@@ -120,7 +125,9 @@ public:
   static glm::vec2 textSize(const std::string&, float size, int face = 0, float tracking = 0);
   void setQuality(Quality);                               // between frames; textures loaded from then on follow it, those that are there stay
   Quality quality() const;
-  Quality suggested() const;                              // what this graphics card should start with
+  Quality suggested();                                    // what this graphics card should start with; measures it the first time, which takes a tenth of a second
+  bool struggling() const;                                // for seconds now it has been too slow even at the lowest resolution of this quality
+  float cardTime() const, waited() const;                 // milliseconds: what the graphics card needs for a picture, 0 = unknown, and how much of the last draw() was only waiting for it or for the screen
   std::string report() const;                             // a few lines on the last frame: resolution, time per part of the picture, triangles, memory
   std::string deviceName() const; int validationErrors() const;
 private: struct Impl; std::unique_ptr<Impl> p;

@@ -104,5 +104,5 @@ private:
 };
 void drawSoundOff(FrameScene&, glm::vec2 screen);
 void drawNote(FrameScene&, glm::vec2 screen, const std::string& line);      // about the computer rather than the game, near the upper edge; may be empty
-void drawStats(FrameScene&, glm::vec2 screen, float frameMs, const std::string& device);
+void drawStats(FrameScene&, glm::vec2 screen, const std::string& words, bool copied);     // copied: they have just gone to the clipboard
 }

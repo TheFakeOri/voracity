@@ -476,6 +476,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     c.scenery.push_back(i);
   }
   if (!placed) buildPlainScenery(renderer, assetDir, c);
+  renderer.setScenery(c.scenery);
   if (!a.look.cover.empty() && !(c.covered = renderer.loadCover(a.look.cover, problem))) logLine("the ground stays bare: " + problem);
   if (!a.environment.empty() && !renderer.loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
   return true;

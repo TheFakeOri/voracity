@@ -3,6 +3,7 @@
 #include "common.glsl"
 layout(set = 1, binding = 0) uniform sampler2D uHdr;
 layout(set = 1, binding = 1) uniform sampler2D uBloom;
+layout(constant_id = 1) const uint LEVEL = 2u;   // as in forward.frag
 layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 oColor;
 // ACES fitted by Stephen Hill (MIT licence).
@@ -96,6 +97,24 @@ vec3 enlarged(vec2 uv) {
   vec3 d = texelFetch(uHdr, clamp(q + ivec2(0, 1), ivec2(0), last), 0).rgb, e = texelFetch(uHdr, clamp(q + ivec2(1), ivec2(0), last), 0).rgb;
   return clamp(s.rgb / s.a, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
 }
+// Smooths the steps along edges when every pixel has a single sample (after Lottes, "FXAA", the console version), and enlarges softly on the way.
+vec3 smoothed(vec2 uv) {
+  vec2 px = F.screen.zw;
+  vec3 m = textureLod(uHdr, uv, 0.0).rgb;
+  float k = F.params.y;
+  #define TONE(c) (luma(c) * k / (1.0 + luma(c) * k))
+  float nw = TONE(textureLod(uHdr, uv + vec2(-0.5, -0.5) * px, 0.0).rgb), ne = TONE(textureLod(uHdr, uv + vec2(0.5, -0.5) * px, 0.0).rgb);
+  float sw = TONE(textureLod(uHdr, uv + vec2(-0.5, 0.5) * px, 0.0).rgb), se = TONE(textureLod(uHdr, uv + vec2(0.5, 0.5) * px, 0.0).rgb), l = TONE(m);
+  float lo = min(l, min(min(nw, ne), min(sw, se))), hi = max(l, max(max(nw, ne), max(sw, se)));
+  if (hi - lo < max(0.03, hi * 0.10)) return m;
+  vec2 dir = vec2((sw + se) - (nw + ne), (nw + sw) - (ne + se));
+  dir /= min(abs(dir.x), abs(dir.y)) + max((nw + ne + sw + se) * 0.03, 0.008);
+  dir = clamp(dir, vec2(-4.0), vec2(4.0)) * px;
+  vec3 near = 0.5 * (textureLod(uHdr, uv - dir / 6.0, 0.0).rgb + textureLod(uHdr, uv + dir / 6.0, 0.0).rgb);
+  vec3 far = 0.5 * near + 0.25 * (textureLod(uHdr, uv - dir * 0.5, 0.0).rgb + textureLod(uHdr, uv + dir * 0.5, 0.0).rgb);
+  float f = TONE(far);
+  return f < lo || f > hi ? near : far;
+}
 void main() {
   vec2 uv = vUv;
   if (F.lens.x > 0.0) {                                   // a cheap wide lens, whose picture tears when it is disturbed
@@ -104,7 +123,7 @@ void main() {
     uv.x += F.lens.z * 0.06 * (grain(vec2(floor(uv.y * 40.0), 3.0), floor(F.eyeTime.w * 24.0)) - 0.5);
     uv = clamp(uv, 0.0, 1.0);
   }
-  vec3 c = (F.window.x > F.screen.x ? enlarged(uv) : textureLod(uHdr, uv, 0.0).rgb) * F.params.y + textureLod(uBloom, uv, 0.0).rgb * 0.05;
+  vec3 c = (LEVEL == 0u ? smoothed(uv) : F.window.x > F.screen.x ? enlarged(uv) : textureLod(uHdr, uv, 0.0).rgb) * F.params.y + textureLod(uBloom, uv, 0.0).rgb * 0.05;
   if (F.dark.x > 0.0 || F.dark.z > 0.0) c = underLamps(c, uv);
   vec2 q = vUv * 2.0 - 1.0;
   float r2 = dot(q, q) * 0.5;
