@@ -188,9 +188,59 @@ void help() {
   }
   CHECK(most < .012f);
 }
+// Abilities with a place of their own start at a sensible spot, and then the stick moves it.
+void spots() {
+  const std::vector<PadAim::Foe> foe{{{3, 3}, .45f}};
+  PadAim::Want w;
+  w.way = PadAim::Way::Spot, w.held = true, w.reach = 6, w.id = 1;
+  PadAim a;
+  a.reset({0, 1});
+  CHECK(glm::distance(settle(a, w, foe, 1), foe[0].pos) < .01f);           // a tap goes to the opponent
+  CHECK(glm::distance(settle(a, w, {}, 60), foe[0].pos) < .01f);           // and stays there, whoever comes and goes
+  w.stick = {-1, 0};
+  const float after = settle(a, w, {}, 12).x;
+  CHECK(after < 2 && after > -1);
+  w.stick = {0, 0};
+  CHECK(std::abs(settle(a, w, {}, 30).x - after) < .01f);                  // nobody pushes, so nothing moves
+  w.stick = {-1, 0};
+  CHECK(glm::length(settle(a, w, {}, 120)) < 6.01f);
+  const glm::vec2 last = settle(a, w, {}, 1);
+  w.reach = 0, w.way = PadAim::Way::Free, w.held = false;
+  CHECK(glm::distance(settle(a, w, {}, 2), last) < .01f);                  // the step after the button came up still means the same place
+  // Pushed before the button: the usual way of aiming, until the thumb lets go. The spot doesn't come back with the stick.
+  PadAim b;
+  PadAim::Want u;
+  u.stick = {1, 0};
+  settle(b, u, {});
+  u.way = PadAim::Way::Spot, u.held = true, u.reach = 6, u.id = 1;
+  const float out = settle(b, u, {}).x;
+  CHECK(out > 5.9f);
+  u.stick = {0, 0};
+  CHECK(std::abs(settle(b, u, {}).x - out) < .01f);
+  // A leap goes all the way: where the fighter runs, or onto an opponent if it means to land on one.
+  PadAim c;
+  PadAim::Want l;
+  l.move = {0, -1};
+  settle(c, l, {}, 90);
+  l.way = PadAim::Way::Leap, l.reach = 7, l.id = 2;
+  CHECK(glm::distance(settle(c, l, {}, 1), glm::vec2(0, -7)) < .3f);
+  PadAim d;
+  settle(d, {}, {}, 90);
+  CHECK(glm::distance(settle(d, l, foe, 1), foe[0].pos) < .01f);
+  l.help = false;
+  PadAim e;
+  settle(e, {}, {}, 90);
+  CHECK(glm::distance(settle(e, l, foe, 1), glm::vec2(0, -7)) < .3f);
+  // A wall goes between the two, as far out as it can.
+  PadAim f;
+  PadAim::Want wall;
+  settle(f, wall, {}, 90);
+  wall.way = PadAim::Way::Wall, wall.held = wall.exact = true, wall.reach = 2.4f, wall.id = 3;
+  CHECK(glm::distance(settle(f, wall, foe, 1), glm::normalize(foe[0].pos) * 2.4f) < .01f);
+}
 }
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } all[] = {{"presses", presses}, {"dead_zones", deadZones}, {"menus", menus}, {"devices", devices}, {"echoes", echoes}, {"choosing", choosing}, {"shared", shared}, {"aim", aim}, {"help", help}};
+  const struct { const char* name; void (*run)(); } all[] = {{"presses", presses}, {"dead_zones", deadZones}, {"menus", menus}, {"devices", devices}, {"echoes", echoes}, {"choosing", choosing}, {"shared", shared}, {"aim", aim}, {"help", help}, {"spots", spots}};
   for (const auto& t : all) if (argc < 2 || !std::strcmp(argv[1], t.name)) { std::printf("%s\n", t.name); t.run(); }
   if (failures) std::printf("%d failed\n", failures); else std::printf("all passed\n");
   return failures ? 1 : 0;
