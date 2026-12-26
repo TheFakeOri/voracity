@@ -625,6 +625,7 @@ void readArena(const Node& n, ArenaDef& a) {
     }
     p.get("shadow", prop.shadow);
     p.get("thin", prop.thin);
+    p.get("reach", prop.reach, 0, kFar);
     a.props.push_back(std::move(prop));
   });
   if (n.has("look")) {
@@ -649,6 +650,7 @@ void readArena(const Node& n, ArenaDef& a) {
     l.get("flicker", light.flicker);
     a.lights.push_back(light);
   });
+  n.get("knell", a.knell, 0, 600), n.get("stride", a.stride, 0, 2), n.get("limit", a.limit, 10, 3600);
   each(n, "camps", [&](const Node& c) {
     c.object().known({"at", "who"});
     ArenaDef::Camp camp;

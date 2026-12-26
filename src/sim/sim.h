@@ -340,7 +340,7 @@ inline uint8_t selling(int place) { return uint8_t(kSell + place); }
 inline uint8_t imbuing(int place, int slot) { return uint8_t(kImbue + place * (kInputSlots - 1) + slot - 1); }      // binds what is in this place to the ability of this slot, any but the attack
 enum class Deal : uint8_t { Fine, Closed, Owned, Poor, Full, Keys, Useless };       // why something can't be bought: not on sale, no gold, no room, no key left, no ability it could be bound to
 
-struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; bool shadow = true, thin = false; };  // thin: lets you see a fighter behind it
+struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; bool shadow = true, thin = false; float reach = 0; };  // thin: lets you see a fighter behind it; reach: not drawn from farther away than this many metres, 0 = always
 // How a place is lit and what lies on its ground. Only for the eye.
 struct LookDef { glm::vec3 sunDir{.62f, -.80f, .30f}, sunColor{7.6f, 5.8f, 3.7f}, skyTint{.93f, .97f, 1.03f}, fogColor{.045f, .06f, .095f};
   float ambient = .6f, canopy = .8f, fogDensity = .006f, exposure = 1, mist = 0, shafts = 0, lake = -1000;
@@ -351,7 +351,21 @@ struct ArenaDef { std::string title;         // the name people read
   std::string name, environment; LookDef look; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
   // Where groups of creatures live that belong to nobody, see World::camps(). `who` are ids of characters, `index` their places once a world is made.
   struct Camp { glm::vec2 pos{0}; std::vector<std::string> who; std::vector<int> index; }; std::vector<Camp> camps;
-  std::vector<LightDef> lights; std::vector<glm::vec2> spawns; };  // where the two of a duel start, or two teams; see World::places() for more
+  std::vector<LightDef> lights; std::vector<glm::vec2> spawns;           // where the two of a duel start, or two teams; see World::places() for more
+  float knell = 0;                             // on a large arena: a bell shows everybody where the others are, every so many seconds of a round. 0 = never
+  float limit = 90;                            // seconds of a round until the hunger begins
+  float stride = 0; };                         // and whoever has been out of the fight for a while runs this fraction faster
+// Which walls of an arena are near a place: the arena in squares, each with the walls that touch it, in their order.
+struct WallMap {
+  static constexpr float kCell = 4;
+  static constexpr size_t kMost = 1024;        // walls; without a map all of them are asked
+  int across = 0, down = 0;
+  glm::vec2 corner{0};
+  std::vector<uint32_t> from;                  // where the list of each square begins, and the end of the last one
+  std::vector<uint16_t> list;
+  void build(const ArenaDef&);
+  bool exists() const { return across > 0; }
+};
 bool loadCharacter(const std::string& path, CharacterDef&, std::string& error);
 bool loadArena(const std::string& path, ArenaDef&, std::string& error);
 // Fills in Effect::index and its like once all characters are known. False if somebody asks for a thing or a character that isn't there.
@@ -507,6 +521,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Reaped      fighter, slot, other = whose stacks were taken, pos, amount = how many, fx
 //  Rolled      fighter, slot, other = the thing that begins to roll, pos, dir, fx = its id
 //  Slammed     fighter, slot, other = who was run into a wall, pos, dir, fx
+//  Knell       the bell of a large arena shows everybody where the others are, see World::kKnell
 //  Rifted      fighter, pos: gone into the rift, or out of it above if amount > 0, which is how high. Alighted: back on the ground
 //  Broken      fighter, slot, def, pick: its cast ended before anything came of it, so what it cost is given back
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
@@ -518,7 +533,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
-  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched };
+  Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell };
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
@@ -535,7 +550,8 @@ public:
   static constexpr float kBuffer = .25f, kPatience = .7f;   // seconds a press is remembered: while its ability cools down, and in all while another move or a stun is in the way
   static constexpr float kAfterBreak = .35f;             // seconds until a cast that was broken off can be tried again
   static constexpr float kAgainAnew = 1.5f;              // and to press the second part of an ability anew, if that was broken off
-  static constexpr float kRoundLimit = 90, kOpening = 5.f;   // of a real match: see playTo() and opening()
+  static constexpr float kOpening = 5.f;   // of a real match, see opening()
+  static constexpr float kKnell = 3;                     // seconds for which everybody is shown after a stroke of the bell, see ArenaDef::knell
   World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed = 1, ShopDef shop = {});
   int addFighter(int def, int team, Brain, glm::vec2 pos);
   std::vector<glm::vec2> places(const std::vector<int>& teams) const;   // a good place to start for a fighter of each of these teams: two teams face each other, more stand in a circle
@@ -672,7 +688,7 @@ public:
   std::vector<uint8_t> save() const;
   bool load(const std::vector<uint8_t>&);                     // from a world with the same fighters; false and unchanged if it makes no sense
 private:
-  struct Fixed { ArenaDef arena; std::vector<CharacterDef> defs; ShopDef shop; std::vector<LastingDef> lasting;
+  struct Fixed { ArenaDef arena; WallMap walls; std::vector<CharacterDef> defs; ShopDef shop; std::vector<LastingDef> lasting;
     std::vector<uint8_t> grid; int gridW = 0, gridH = 0; float gridCell = .5f;     // walkable cells for bot paths
     std::vector<glm::vec2> open; };                                               // the middle of each cell that can be reached from the first spawn
   std::shared_ptr<const Fixed> fixed_;
@@ -696,7 +712,7 @@ private:
     uint8_t order = 0; bool used[kItemKeys]{};            // the last order; keys of items that did something and are still down
     float grow = 0; bool grew = false, drafted = false; int goal = 0; uint8_t leapt = 0; bool early = false;   // seconds a press is remembered, keys that are down; the card it jumps to; storeys it leapt from; the cast didn't wait
     bool stocked = false; float chest = 0;                // the chests of the round are out; seconds until the next one
-    glm::vec2 dashFrom{0}; float sinceShot = 0, calm = 0, woundRate = 0;
+    glm::vec2 dashFrom{0}; float sinceShot = 0, calm = 0, peace = 0, woundRate = 0;
     float inLight = 0, stride = 0, breath = 0;            // seconds in somebody's beam; metres since the last step, seconds until the next breath
     // bot
     BotLevel level = BotLevel::Normal;

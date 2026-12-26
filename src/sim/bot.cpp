@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <queue>
 namespace vor {
 namespace {
 constexpr float kDt = World::kStep;
@@ -80,14 +79,14 @@ float dashRange(const AbilityDef& a) {
 void World::Ops::buildGrid(Fixed& f) {
   float radius = .3f;
   for (const CharacterDef& d : f.defs) if (!d.summon.flies) radius = std::max(radius, d.width());
-  f.gridCell = std::max(.4f, std::max(f.arena.half.x, f.arena.half.y) / 64.f);
+  f.gridCell = std::max(.4f, std::max(f.arena.half.x, f.arena.half.y) / 128.f);
   f.gridW = std::max(1, int(std::ceil(2 * f.arena.half.x / f.gridCell)));
   f.gridH = std::max(1, int(std::ceil(2 * f.arena.half.y / f.gridCell)));
   f.grid.assign(size_t(f.gridW) * size_t(f.gridH), 0);
   for (int y = 0; y < f.gridH; ++y)
     for (int x = 0; x < f.gridW; ++x) {
       const glm::vec2 c = (glm::vec2(float(x), float(y)) + .5f) * f.gridCell - f.arena.half;
-      f.grid[size_t(y * f.gridW + x)] = !overlaps(f.arena, c, radius + .04f, true);
+      f.grid[size_t(y * f.gridW + x)] = !overlaps({f.arena, nullptr, &f.walls}, c, radius + .04f, true);
     }
   // Where one can get to from the first spawn, in the order of the grid.
   if (f.arena.spawns.empty()) return;
@@ -113,17 +112,24 @@ void World::Ops::buildGrid(Fixed& f) {
 // Where to walk next to get to `to` around the cover: the farthest point of the grid path that can be reached in a line.
 glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const {
   const int gw = w.fixed_->gridW, gh = w.fixed_->gridH;
-  // The grid knows the arena; what was built since is added here.
-  std::vector<uint8_t> with;
-  if (!w.built_.empty()) {
-    with = w.fixed_->grid;
-    glm::vec2 n;
-    for (size_t i = 0; i < with.size(); ++i)
-      for (const Wall& each : w.built_)
-        if (with[i] && penetration(each, (glm::vec2(float(int(i) % gw), float(int(i) / gw)) + .5f) * w.fixed_->gridCell - w.arena().half, radius + .06f, n) > 0) with[i] = 0;
-  }
-  const std::vector<uint8_t>& grid = w.built_.empty() ? w.fixed_->grid : with;
+  const std::vector<uint8_t>& arena = w.fixed_->grid;
+  // Kept from call to call, as clearing it all would take longer than the search. Only what bears the number of this one counts.
+  struct Cell { uint32_t seen = 0, shut = 0; int cost = 0, to = -1; };
+  thread_local std::vector<Cell> cells;
+  thread_local uint32_t now = 0;
+  if (cells.size() != arena.size() || now == ~0u) cells.assign(arena.size(), {}), now = 0;
+  ++now;
   const auto centre = [&](int i) { return (glm::vec2(float(i % gw), float(i / gw)) + .5f) * w.fixed_->gridCell - w.arena().half; };
+  // The grid knows the arena; what was built since is added here.
+  for (const Wall& each : w.built_) {
+    const float size = (each.circle ? each.half.x : glm::length(each.half)) + radius + .06f;
+    const glm::vec2 lo = (each.center - size + w.arena().half) / w.fixed_->gridCell, hi = (each.center + size + w.arena().half) / w.fixed_->gridCell;
+    glm::vec2 n;
+    for (int y = std::max(0, int(lo.y)); y <= std::min(gh - 1, int(hi.y)); ++y)
+      for (int x = std::max(0, int(lo.x)); x <= std::min(gw - 1, int(hi.x)); ++x)
+        if (penetration(each, centre(y * gw + x), radius + .06f, n) > 0) cells[size_t(y * gw + x)].shut = now;
+  }
+  const auto free = [&](int i) { return arena[size_t(i)] && cells[size_t(i)].shut != now; };
   const auto cellAt = [&](glm::vec2 p) {
     const glm::vec2 g = (p + w.arena().half) / w.fixed_->gridCell;
     const int cx = std::clamp(int(g.x), 0, gw - 1), cy = std::clamp(int(g.y), 0, gh - 1);
@@ -132,8 +138,9 @@ glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const
     for (int y = std::max(0, cy - 3); y <= std::min(gh - 1, cy + 3); ++y)
       for (int x = std::max(0, cx - 3); x <= std::min(gw - 1, cx + 3); ++x) {
         const int i = y * gw + x;
-        if (!grid[size_t(i)]) continue;
+        if (!free(i)) continue;
         float d = glm::distance(centre(i), p);
+        if (d >= bestD) continue;
         if (sweepCircle(w.ground(), p, centre(i), radius * .5f, true).hit) d += 10;  // not through a wall
         if (d < bestD) best = i, bestD = d;
       }
@@ -145,32 +152,40 @@ glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const
   constexpr int kDx[8] = {1, -1, 0, 0, 1, 1, -1, -1}, kDy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
   const auto next = [&](int i, int k) {
     const int x = i % gw + kDx[k], y = i / gw + kDy[k];
-    if (x < 0 || y < 0 || x >= gw || y >= gh || !grid[size_t(y * gw + x)]) return -1;
-    if (k >= 4 && (!grid[size_t(i / gw * gw + x)] || !grid[size_t(y * gw + i % gw)])) return -1;  // no cut corners
+    if (x < 0 || y < 0 || x >= gw || y >= gh || !free(y * gw + x)) return -1;
+    if (k >= 4 && (!free(i / gw * gw + x) || !free(y * gw + i % gw))) return -1;  // no cut corners
     return y * gw + x;
   };
-  std::vector<int> cost(grid.size(), 1 << 29);
-  std::priority_queue<std::pair<int, int>, std::vector<std::pair<int, int>>, std::greater<>> open;
-  cost[size_t(goal)] = 0;
-  open.push({0, goal});
+  // From the goal, so that every cell on the way knows the next one. The ones towards the start come first.
+  const int sx = start % gw, sy = start / gw;
+  const auto ahead = [&](int i) { const int x = std::abs(i % gw - sx), y = std::abs(i / gw - sy); return 10 * std::max(x, y) + 4 * std::min(x, y); };
+  const auto later = std::greater<std::pair<int, int>>();
+  thread_local std::vector<std::pair<int, int>> open;
+  open.clear();
+  cells[size_t(goal)].seen = now, cells[size_t(goal)].cost = 0, cells[size_t(goal)].to = -1;
+  open.push_back({ahead(goal), goal});
+  bool found = false;
   while (!open.empty()) {
-    const auto [c, i] = open.top();
-    open.pop();
-    if (i == start) break;
-    if (c > cost[size_t(i)]) continue;
+    std::pop_heap(open.begin(), open.end(), later);
+    const auto [all, i] = open.back();
+    open.pop_back();
+    if (i == start) { found = true; break; }
+    const int c = cells[size_t(i)].cost;
+    if (all > c + ahead(i)) continue;
     for (int k = 0; k < 8; ++k) {
       const int n = next(i, k), nc = c + (k < 4 ? 10 : 14);
-      if (n >= 0 && nc < cost[size_t(n)]) cost[size_t(n)] = nc, open.push({nc, n});
+      if (n < 0) continue;
+      Cell& cell = cells[size_t(n)];
+      if (cell.seen == now && nc >= cell.cost) continue;
+      cell.seen = now, cell.cost = nc, cell.to = i;
+      open.push_back({nc + ahead(n), n}), std::push_heap(open.begin(), open.end(), later);
     }
   }
-  if (cost[size_t(start)] >= 1 << 29) return to;
+  if (!found) return to;
   glm::vec2 best = centre(start);
   for (int i = start, guard = 0; i != goal && guard < 40; ++guard) {
-    int down = i;
-    for (int k = 0; k < 8; ++k)
-      if (const int n = next(i, k); n >= 0 && cost[size_t(n)] < cost[size_t(down)]) down = n;
-    if (down == i) break;
-    i = down;
+    i = cells[size_t(i)].to;
+    if (i < 0) break;
     if (guard == 0 || !sweepCircle(w.ground(), from, centre(i), radius, true).hit) best = centre(i);
   }
   return best;
@@ -379,9 +394,10 @@ Input World::Ops::think(const Fighter& self) {
   // Out of sight: go to where the opponent was last seen, then look around.
   if (!m.visible) {
     m.lost += kDt;
-    if (glm::distance(self.pos, m.seenPos) < .9f || m.lost > 3.5f) {
-      const glm::vec2 room = w.arena().half - 1.5f;
-      m.seenPos = freeSpot(w.ground(), {random(-room.x, room.x), random(-room.y, room.y)}, me.radius + .1f);
+    constexpr float kSearch = 24;                // not farther than this from the last idea
+    if (glm::distance(self.pos, m.seenPos) < .9f || m.lost > 3.5f + std::max(0.f, w.arena().half.x - 20) * .12f) {
+      const glm::vec2 room = w.arena().half - 1.5f, lo = glm::max(-room, m.seenPos - kSearch), hi = glm::min(room, m.seenPos + kSearch);
+      m.seenPos = freeSpot(w.ground(), {random(lo.x, hi.x), random(lo.y, hi.y)}, me.radius + .1f);
       m.lost = 0;
     }
   }

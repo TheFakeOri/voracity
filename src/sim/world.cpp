@@ -44,6 +44,7 @@ World::World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed, Shop
     for (AbilityDef& a : d.abilities) inOrder(a.last);
     for (ThingDef& t : d.things) inOrder(t.effects);
   }
+  fixed->walls.build(fixed->arena);
   Ops::buildGrid(*fixed);
   fixed_ = std::move(fixed);
 }
@@ -112,11 +113,9 @@ void World::leaveTo(int fighter, BotLevel level) {
   f.done = true;
 }
 
-Ground World::ground() const { return {arena(), &built_}; }
+Ground World::ground() const { return {arena(), &built_, &fixed_->walls}; }
 bool World::clearSight(glm::vec2 a, glm::vec2 b) const {
-  const Ground all = ground();
-  for (size_t i = 0; i < all.size(); ++i) if (cutsSight(all[i], a, b)) return false;
-  return true;
+  return !nearby(ground(), a, b, 0, [&](const Wall& w, size_t) { return cutsSight(w, a, b); });
 }
 bool World::inBeam(const Fighter& f, glm::vec2 p, float radius) const {
   const BeamDef& b = def(f.def).beam;
@@ -213,6 +212,7 @@ void World::step(const Input* byFighter, size_t count) {
     if (toWin_ > 0 && !betweenRounds()) phaseTime_ = -kBetween;
   }
 
+  ops.knell();
   // Everyone decides on the same picture of the world, then everyone acts.
   std::vector<Input> inputs(fighters_.size());
   for (size_t i = 0; i < fighters_.size(); ++i) {
@@ -576,6 +576,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   const AbilityDef& a = w.def(f.def).ability(slot, pick);
   m.nextEffect = 0;
   m.hopQueued = f.hopMissed = false;
+  if (slot != Slot::Dash) m.peace = 0;
   f.hops = hops;
   if (slot == Slot::AltAttack) --f.shots;
   if (a.shells > 0) f.shells -= !a.perShot, f.reload = 0, m.sinceShot = 0;
@@ -1098,7 +1099,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     if (f.air > 0) f.air = std::max(kEps, m.dashLeft);
     if (m.dashLeft < kEps) endDash(f);
   } else if (f.perch == 0) {
-    float speed = d.speed * (1 - std::max(f.slowAmount, f.mud)) * (f.swapped ? d.swap.speed : 1.f) * (f.enraged ? d.rage.speed : 1.f) * (1 + std::max(f.haste, f.ground) + w.stats(f).speed + (f.sheathed ? d.sheath.speed : 0.f));
+    float speed = d.speed * (1 - std::max(f.slowAmount, f.mud)) * (f.swapped ? d.swap.speed : 1.f) * (f.enraged ? d.rage.speed : 1.f) * (1 + std::max(f.haste, f.ground) + w.stats(f).speed + (f.sheathed ? d.sheath.speed : 0.f)) * (1 + strides(f));
     if (f.castSlot >= 0 && f.castTime < w.casting(f).castTime - kEps) speed *= w.casting(f).moveScale;
     if (f.sights > 0) speed *= 1 - (1 - w.ability(f, Slot::Attack).sights.move) * f.sights;
     if (f.charging > 0 && f.chargeSlot >= 0) speed *= w.ability(f, f.chargeSlot).charge.move;
@@ -1184,6 +1185,7 @@ void World::Ops::applyHits() {
     for (const Apply& a : e.apply) if (!a.self) inflict(t, a, h.attacker, h.slot, e.type);
     if (!h.bite && (e.damage >= 5 || e.stun > 0)) m.flinch = kFlinch;   // bullets and burning don't stagger
     m.lastHitBy = h.attacker;
+    m.peace = w.memory_[size_t(gains.id)].peace = 0;
     Event& ev = emit(EventKind::Hit, t, h.dir, h.slot);
     ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : damage, ev.fx = e.fx, ev.type = e.type, ev.pick = h.head;
     if (finished) {
@@ -1250,6 +1252,28 @@ void World::Ops::hunger() {
   if (w.phaseTime_ < w.limit_ + kStep / 2) { Event e; e.kind = EventKind::Hunger; w.events_.push_back(e); }
   for (Fighter& f : w.fighters_)
     if (f.act != Act::Dead && f.brain != Brain::Dummy && f.brain != Brain::Creature) f.health = std::max(0.f, f.health - w.most(f) * (kFirst + kMore * since) * kStep);
+}
+
+// On a large arena nobody can hide for long.
+void World::Ops::knell() {
+  const float every = w.arena().knell;
+  if (every <= 0 || w.phase_ != Phase::Fighting || w.phaseTime_ < every - kStep || std::fmod(w.phaseTime_ + kEps, every) >= kStep) return;
+  Event e;
+  e.kind = EventKind::Knell;
+  w.events_.push_back(e);
+  for (Fighter& f : w.fighters_) if (f.brain != Brain::Creature && f.act != Act::Dead) f.shown = std::max(f.shown, kKnell);
+  for (const Fighter& f : w.fighters_) if (Memory& m = w.memory_[size_t(f.id)]; f.brain == Brain::Bot && m.target >= 0) m.seenPos = w.fighters_[size_t(m.target)].pos, m.seenVel = {0, 0}, m.lost = 0;
+}
+// How much faster somebody runs who has neither fought nor seen an opponent close by for a while.
+float World::Ops::strides(Fighter& f) {
+  constexpr float kNear = 15, kAfter = 2.5f, kGrows = 1;
+  if (w.arena().stride <= 0 || f.brain == Brain::Creature) return 0;
+  Memory& m = w.memory_[size_t(f.id)];
+  if (w.phase_ == Phase::Fighting) m.peace += kStep;
+  for (const Fighter& o : w.fighters_)
+    if (m.peace > 0 && o.team != f.team && !o.wild() && o.act != Act::Dead && glm::distance(o.pos, f.pos) < kNear && w.canSee(f, o)) m.peace = 0;
+  const float t = std::clamp((m.peace - kAfter) / kGrows, 0.f, 1.f);
+  return w.arena().stride * t * t * (3 - 2 * t);
 }
 
 void World::Ops::rounds() {

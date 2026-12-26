@@ -154,6 +154,8 @@ struct World::Ops {
   void deaths();
   void hunger();                                    // once a round has taken too long
   void rounds();
+  void knell();
+  float strides(Fighter&);
   void animate(Fighter&, float dt);
 
   static void buildGrid(Fixed&);

@@ -92,7 +92,7 @@ void Game::newMatch() {
   offline_->setLevel(1, BotLevel(level_));
   offline_->camps(camps_ && rounds_ > 0);
   offline_->seat();
-  if (rounds_ > 0) offline_->playTo(rounds_, World::kRoundLimit);
+  if (rounds_ > 0) offline_->playTo(rounds_, offline_->arena().limit);
   if (!content_.shop.items.empty()) offline_->market(rounds_ == 0 ? Market::Open : draftMode_ ? Market::Draft : Market::Rounds);
   if (opens_) offline_->opening(World::kOpening);
   world_ = offline_.get();
@@ -1807,6 +1807,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const float playerHealth = fighters[me_].health / std::max(1.f, world_->most(fighters[me_]));
   const float low = !posed && playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
   scene.env = placeLight(content_.arena, content_.covered);
+  if (const float far = glm::distance(scene.camera.eye, scene.camera.target); far > 40) scene.env.fogDensity *= 40 / far;      // or a look at the whole arena would show nothing but air
   scene.vision = {}, scene.vision.eye = views_[size_t(me_)].pos, scene.vision.strength = fog_;
   scene.lens = {};
   if (lens) {

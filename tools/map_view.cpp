@@ -62,10 +62,11 @@ int main(int argc, char** argv) {
     const float p = glm::radians(pitch), y = glm::radians(yaw);
     s.camera.target = {x, .4f, z};
     s.camera.eye = s.camera.target + glm::vec3(std::sin(y) * std::cos(p), std::sin(p), std::cos(y) * std::cos(p)) * far;
-    s.camera.nearZ = 1;
+    s.camera.nearZ = 1, s.camera.farZ = std::max(120.f, far * 2.2f);
+    if (far > 40) s.env.fogDensity *= 40 / far;           // as the game does it
     if (std::string(name).rfind("eyes", 0) == 0) {
       s.camera.eye = {x, 1.62f, z}, s.camera.target = s.camera.eye + glm::vec3(std::sin(y) * std::cos(p), -std::sin(p), std::cos(y) * std::cos(p));
-      s.camera.fovY = .95f, s.camera.nearZ = .05f, s.camera.farZ = 160;
+      s.camera.fovY = .95f, s.camera.nearZ = .05f, s.camera.farZ = 170;
     } else if (std::string(name).rfind("free", 0) != 0) {
       s.vision = {{x, z}, 1};
       Instance f;

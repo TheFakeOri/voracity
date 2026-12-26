@@ -8,52 +8,15 @@ from PIL import Image
 from scipy import ndimage
 import ground as G
 import kit
-from ground import EDGE, HALF, LAKE, Chunks, cracked, courses, field, parts, rings, slab, smooth, voronoi
+import outskirts
+from plan import MODELS, env, g, lamp, light, lights, pieces, props, put, wall, walls
+from ground import ABBEY, EDGE, HALF, LAKE, MOAT, Chunks, cracked, courses, field, parts, rings, slab, smooth, voronoi
 from mesh import Mesh, box, hewn, stone_tint, write_glb
 from shapely import contains_xy, prepare
 from shapely.geometry import LineString, Point, box as rect
 from shapely.ops import unary_union
 
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
-MODELS = "models/knellwater"
-g = np.random.default_rng(1207)
-
-walls, props, lights, pieces = [], [], [], {}
-
-
-# ---- how the plan is written down ----
-def wall(x, z, hx, hz=None, angle=0, low=False, height=2.0, core=None):
-    """Collision, always together with its twin on the other side of the bell: the fight is fair from both ends."""
-    for s in ((1,) if x == z == 0 else (1, -1)):
-        w = dict(center=[round(s * x, 3), round(s * z, 3)], half=[hx, hz if hz is not None else hx], angle=angle, circle=hz is None, low=low, height=height)
-        if core: w["core"] = core
-        walls.append(w)
-
-
-def put(piece, x, z, yaw=0.0, y=0.0, scale=1.0, **flags):
-    """`piece` is a function of kit.py with its arguments, or the path of a model that is already there."""
-    if isinstance(piece, str): model = piece
-    else:
-        f, *a = piece
-        name = f.__name__ + "".join("_" + str(v).replace("-", "m").replace(".", "p").replace(" ", "") for v in a)
-        pieces[name] = (f, a); model = f"{MODELS}/{name}.glb"
-    p = dict(model=model, pos=[round(float(x), 3), round(float(y), 3), round(float(z), 3)], yaw=round(float(yaw), 1) % 360)
-    if scale != 1: p["scale"] = round(scale, 3) if np.isscalar(scale) else [round(float(v), 3) for v in scale]
-    p.update(flags); props.append(p)
-
-
-def lamp(x, z, yaw=0, height=2.75, power=1.0, seed=1, y=0.0):
-    put((kit.lamp_post, seed, height), x, z, yaw, y)
-    a = np.radians(yaw)
-    light(x + .62 * np.cos(a), y + height - .42, z - .62 * np.sin(a), power)
-
-
-def light(x, y, z, power=1.0, radius=7.0, flicker=False, colour=(6.2, 3.3, 1.35)):
-    lights.append(dict(pos=[round(float(x), 3), round(float(y), 3), round(float(z), 3)], color=[round(c * power, 3) for c in colour], radius=radius, flicker=flicker))
-
-
-def env(name): return f"models/env/{name}.glb"
-
 
 # ---- the plan ----
 def middle():
@@ -99,6 +62,7 @@ def nave():
     # the north wall with its windows, and the great west window behind the altar
     for i in range(5):
         x = -27.6 + 4.5 * i
+        if i == 2: put((kit.arch, 160, 1.6), -18.6, -22.3, thin=True); continue
         put((kit.window_wall, 120 + i, 4.5, 6.4, .8, 1.2, 1.2, 3.2, (.0, .2, .9, .1, .6)[i], (.95, .9, .62, .88, .5)[i], (.6, .4, .1, .5, .15)[i]), x, -22.25, thin=True)
         if i in (0, 1, 3): put((kit.banner, 7 + i), x + 2.25, -21.72, y=4.3)
     put((kit.window_wall, 130, 6.6, 8.2, .9, 1.9, 1.3, 4.0, .1, .93, .55), -31.3, -13.9, 90, thin=True)
@@ -119,6 +83,7 @@ def garden():
     put(env("ivy_wall"), 25.0, 9.0, 0); put(env("ivy_wall"), 13.4, 9.0, 0); put(env("ivy_mound"), 21.4, 9.1, 0)
     k = 0                                                              # small stones where nobody walks into them: along the edges
     for x in np.arange(9.5, 30, 1.75):
+        if abs(x - 18.6) < 2.6: continue
         k += 1; put((kit.headstone, k % 6, k % 3), x + g.normal(0, .15), 21.45 + g.normal(0, .08), 180 + g.normal(0, 9))
     for z in np.arange(10.2, 21, 1.9):
         k += 1; put((kit.headstone, k % 6, k % 3), 30.5 + g.normal(0, .06), z, -90 + g.normal(0, 9))
@@ -143,7 +108,7 @@ def cloister():
     lamp(28.9, -20.2, 200); lamp(8.4, -10.0, 90, seed=2); put((kit.candles, 66), 18.5, -8.9)
     light(18.5, .8, -8.9, .42, 4.5, True)
     put(env("chest"), 28.9, -9.2, -60); put(env("fern_large"), 27.2, -17.9, 40); put(env("fern_large"), 9.3, -20.7, 200); put(env("ivy_mound"), 12.3, -16.6, 0)
-    put((kit.wall, 161, 5.0, 2.4, .72, .5), 31.3, -18.9, 90); put((kit.low_wall, 162, 4.0), 31.3, -14.0, 90); put((kit.wall, 163, 4.2, 1.9, .72, .5), 31.3, -9.6, 90)
+    put((kit.wall, 161, 5.6, 2.4, .72, .5), 31.3, -18.7, 90); put((kit.wall, 163, 4.2, 1.9, .72, .5), 31.3, -9.6, 90)
 
 
 def quay():
@@ -154,13 +119,11 @@ def quay():
     for x, z in ((-22.4, 10.6), (-14.6, 10.6), (-22.4, 16.4), (-14.6, 16.4)): put((kit.pile, 1 + int(x < -20)), x, z, g.uniform(0, 360))
     for x, z, k in ((-28.9, 10.2, "barrel_a"), (-28.2, 10.6, "barrel_a"), (-29.1, 11.1, "barrel_a"), (-27.9, 19.9, "barrel_broken"), (-9.3, 20.5, "barrel_a"), (-8.6, 20.2, "barrel_a")): put(env(k), x, z, g.uniform(0, 360))
     lamp(-29.3, 17.0, 0, seed=3); lamp(-12.7, 20.9, 60, seed=2); lamp(-10.4, 9.0, 160, 2.6)
-    for i, z in enumerate((10.4, 13.2, 16.0, 18.8)): put((kit.pile, 3 + i % 2), -31.1, z)
-    for i, x in enumerate((-28, -23.5, -19, -14.5, -10)): put((kit.pile, 5 + i % 2, .9), x, 22.1)
 
 
 def between():
     """Canals, the great tree and the fallen tower."""
-    wall(5, -18.67, 1.3, 2.33, low=True, height=.15); wall(5, -12.33, 1.3, 1.33, low=True, height=.15)
+    wall(5, -19.52, 1.3, 3.18, low=True, height=.15); wall(5, -12.33, 1.3, 1.33, low=True, height=.15)
     for z in (-16.5, -13.5): wall(5, z, 1.72, .18, low=True, height=.6)
     for s, seed in ((1, 181), (-1, 182)):
         put((kit.bridge, seed, 2.6, 2.7), 5 * s, -15 * s)
@@ -173,7 +136,7 @@ def between():
         put(env(("fern_large", "fern_small", "ivy_mound")[a % 3]), -1.5 + r * np.cos(q), -17 + r * np.sin(q), g.uniform(0, 360), y=.40, scale=.9)
     for x, z, n in ((-3.8, -13.1, 1), (.6, -12.9, 2), (2.2, -15.0, 3), (-5.4, -15.4, 4), (1.4, -19.3, 5), (-1.6, -11.6, 6), (-5.0, -19.8, 7)): put((kit.fallen_leaves, n), x, z, g.uniform(0, 360))
     put(env("ivy_mound"), 3.6, 14.6, 40); put(env("ivy_low"), -.9, 18.9, 200)
-    lamp(-5.6, -20.6, -30, seed=4); lamp(-3.0, 20.7, 160); lamp(2.4, -9.6, 90, 2.6, seed=4) if False else None
+    lamp(-7.0, -20.9, -30, seed=4); lamp(-3.0, 20.7, 160); lamp(2.4, -9.6, 90, 2.6, seed=4) if False else None
 
 
 def shore():
@@ -185,72 +148,128 @@ def shore():
         for i in range(n):
             s += 1; c = a + (b - a) * (i + .5) / n; put(make(s, round(l / n, 2)), *c, yaw)
     kerbs = lambda k, l: (kit.kerb, 200 + k % 5, l)
-    X, Z = EDGE
-    edge(X, Z, X, -Z, kerbs); edge(-X, -Z, -X, Z, kerbs); edge(-X, Z, X, Z, kerbs)          # water lies to the right of the way round
-    edge(X, -Z, -X, -Z, kerbs)
+    for X, Z in (EDGE, ABBEY):                                                                  # water lies to the right of the way round
+        edge(X, Z, X, -Z, kerbs); edge(-X, -Z, -X, Z, kerbs); edge(-X, Z, X, Z, kerbs); edge(X, -Z, -X, -Z, kerbs)
     def around(x0, z0, x1, z1):
         edge(x0, z0, x1, z0, kerbs, 2.6); edge(x1, z1, x0, z1, kerbs, 2.6); edge(x0, z1, x0, z0, kerbs, 2.6); edge(x1, z0, x1, z1, kerbs, 2.6)
+    around(-MOAT[0], -MOAT[1], MOAT[0], MOAT[1])
     for q in (1, -1):
         a = lambda x0, z0, x1, z1: around(*(np.sort([q * x0, q * x1])[[0]]), *(np.sort([q * z0, q * z1])[[0]]), *(np.sort([q * x0, q * x1])[[1]]), *(np.sort([q * z0, q * z1])[[1]]))
         a(14.9, -16.1, 22.1, -10.9)
+        for x, z, hx, hz in outskirts.POOLS: a(x - hx, z - hz, x + hx, z + hz)
         for x, d in ((3.7, 1), (6.3, -1)):                                                     # canal: two long sides and the end
-            z0, z1 = -21.9, -11.0
+            z0, z1 = -ABBEY[1], -11.0
             if d > 0: edge(q * x, q * z1, q * x, q * z0, kerbs, 2.7)
             else: edge(q * x, q * z0, q * x, q * z1, kerbs, 2.7)
         edge(q * 6.3, -11 * q, q * 3.7, -11 * q, kerbs, 2.6)
     rail = lambda k, l: (kit.balustrade, 220 + k % 4, l, (.05, .15, .3, .1)[k % 4])
-    edge(-30.6, -5.8, -30.6, 7.6, rail, 3.3); edge(30.6, 7.6, 30.6, -6.6, rail, 3.3)
-    edge(-5.9, 21.65, 5.9, 21.65, rail, 2.95)
-    edge(-6.9, -21.65, 3.2, -21.65, rail, 3.3)
-    for x, z in ((-30.6, -5.9), (-30.6, 7.8), (30.6, -6.7), (30.6, 7.8), (-6.1, 21.65), (6.1, 21.65)): put((kit.post, 1), x, z)
-    # drowned walls, islets and boats
-    put((kit.arch, 230, 2.1), -4.2, -28.6, 12, y=-1.3); put((kit.pier, 231, 4.6, 2.6), 2.6, -26.8, y=-1.2); put((kit.pier, 232, 4.6, 1.9), 6.4, -29.4, y=-1.1); put((kit.stump_tower, 233, 2.6, 2.6), 13.5, -29, y=-1.2)
-    put((kit.window_wall, 234, 4.4, 6.2, .8, 1.15, 1.1, 3.1, .9, .5, 0), -14, -29.5, -8, y=-1.6); put((kit.pier, 235, 4.6), -21.5, -28.4, y=-1.4); put((kit.pier, 236, 4.6, 2.2), -27.5, -29.4, y=-1.2)
-    put((kit.arch, 237, 1.9), 38.5, -3.5, 78, y=-1.4); put((kit.pier, 238, 4.6, 2.0), 36.6, 3.8, y=-1.2); put((kit.wall, 239, 5, 2.6, .8, .5), -38.6, -4.6, 84, y=-1.4)
-    put((kit.boat, 3, 4.6), -34.0, 12.4, 8, y=LAKE + .16); put((kit.boat, 4), -33.6, 17.6, -14, y=LAKE + .16); put((kit.boat, 5), -17.5, 25.2, 84, y=LAKE + .16); put((kit.boat, 3, 4.6), 34.4, -1.6, 24, y=LAKE + .16)
+    for q in (1, -1):
+        edge(-31.4 * q, -6.6 * q, -31.4 * q, -2.5 * q, rail, 3.3); edge(-31.4 * q, 2.5 * q, -31.4 * q, 7.4 * q, rail, 3.3); edge(-3.6 * q, -22.35 * q, 3.4 * q, -22.35 * q, rail, 3.3)
+        for x, z in ((-31.4, -2.6), (-31.4, 2.6), (-6.9, -22.35), (-3.75, -22.35)): put((kit.post, 1), q * x, q * z)
+        X, Z = EDGE[0] - .3, EDGE[1] - .3                                                       # above the lake
+        edge(-X * q, -21 * q, -X * q, 21 * q, rail, 3.3); edge(-30 * q, Z * q, 30 * q, Z * q, rail, 3.3); edge(X * q, -46 * q, 38 * q + (X - 66.6) * q, -46.6 * q, rail, 3.3) if False else None
+    # drowned walls, islets and boats, as far out from the shore as they were when this was all there was
+    near = put
+    def out(piece, x, z, *a, **k):
+        for s, t in ((1, 1), (-1, 1)):
+            q = x * s + 9 * (s < 0)
+            near(piece, q * EDGE[0] / 30.9 if abs(x) < 30.9 else np.sign(q) * (EDGE[0] + max(1.2, abs(q) - 30.9)), z * EDGE[1] / 21.9 if abs(z) < 21.9 else np.sign(z) * (EDGE[1] + abs(z) - 21.9), *a, **k)
+    out((kit.arch, 230, 2.1), -4.2, -28.6, 12, y=-1.3); out((kit.pier, 231, 4.6, 2.6), 2.6, -26.8, y=-1.2); out((kit.pier, 232, 4.6, 1.9), 6.4, -29.4, y=-1.1); out((kit.stump_tower, 233, 2.6, 2.6), 13.5, -29, y=-1.2)
+    out((kit.window_wall, 234, 4.4, 6.2, .8, 1.15, 1.1, 3.1, .9, .5, 0), -14, -29.5, -8, y=-1.6); out((kit.pier, 235, 4.6), -21.5, -28.4, y=-1.4); out((kit.pier, 236, 4.6, 2.2), -27.5, -29.4, y=-1.2)
+    out((kit.arch, 237, 1.9), 38.5, -3.5, 78, y=-1.4); out((kit.pier, 238, 4.6, 2.0), 36.6, 3.8, y=-1.2); out((kit.wall, 239, 5, 2.6, .8, .5), -38.6, -4.6, 84, y=-1.4)
+    out((kit.boat, 3, 4.6), -34.0, 12.4, 8, y=LAKE + .16); out((kit.boat, 4), -33.6, 17.6, -14, y=LAKE + .16); out((kit.boat, 5), -17.5, 25.2, 84, y=LAKE + .16); out((kit.boat, 3, 4.6), 34.4, -1.6, 24, y=LAKE + .16)
     isles = [(34.6, -20.2, 1.5, 1), (35.6, 11.5, 1.2, 1), (-36.5, -16.5, 1.4, 1), (21, -28.5, 1.4, 1), (30.5, -28.2, 1.3, 1), (-36.4, 3.2, 1.0, 1), (12, 26.6, 1.0, 0), (24.5, 27.4, 1.2, 0), (0, 27.6, .9, 0), (-28, 27.4, 1.1, 0), (36, 20, 1.2, 0), (-8.6, -27.4, 1.0, 0), (39, -11.5, 1.2, 1)]
     for i, (x, z, k, tree) in enumerate(isles):
-        for j in range(4): a = j * 1.7 + i; put((kit.boulder, 240 + (i + j) % 4), x + 1.5 * k * np.cos(a) * (j > 0), z + 1.4 * k * np.sin(a) * (j > 0), g.uniform(0, 360), y=-.55 if j else -.35, scale=k * (1.7 if j == 0 else g.uniform(.6, 1.1)))
-        if tree: put((kit.tree, 250 + i % 3, 6.2, 2.9, .30, 1.0, False, .85, 520), x, z, g.uniform(0, 360), y=.15, scale=g.uniform(.9, 1.15), thin=True)
-        for j in range(5): a = j * 1.26 + i; put((kit.reeds, 1 + (i + j) % 3), x + 2.3 * k * np.cos(a), z + 2.2 * k * np.sin(a), g.uniform(0, 360), y=LAKE)
-        put((kit.lilies, 1 + i % 3), x + 3.1 * k, z + 1.2, g.uniform(0, 360), y=LAKE + .01)
-    for x, z in ((-7.6, -23.0), (3.0, -23.2), (7.4, -23.4), (32.4, -4.4), (32.2, 4.2), (32.3, 16), (-32.2, -4.2), (-32.6, 2.0), (-7.4, 23), (4.4, 23.1), (15, 23), (27.6, 23), (-25.2, 23.1), (17.2, -10.9 - .55), (21.7, -15.7), (-22.4, 13.8), (32.3, 21), (-32.4, 21.6)):
-        for j in range(2): put((kit.reeds, 1 + int(g.integers(3))), x + g.normal(0, .5), z + g.normal(0, .35), g.uniform(0, 360), y=LAKE)
-    for x, z in ((-34, -8), (34, 7.6), (-2, -25), (20, 25), (9, -25.4), (-20, 24.4), (33.4, -13)): put((kit.lilies, 1 + int(g.integers(3))), x, z, y=LAKE + .01)
+        for j in range(4): a = j * 1.7 + i; out((kit.boulder, 240 + (i + j) % 4), x + 1.5 * k * np.cos(a) * (j > 0), z + 1.4 * k * np.sin(a) * (j > 0), g.uniform(0, 360), y=-.55 if j else -.35, scale=k * (1.7 if j == 0 else g.uniform(.6, 1.1)))
+        if tree: out((kit.tree, 250 + i % 3, 6.2, 2.9, .30, 1.0, False, .85, 520), x, z, g.uniform(0, 360), y=.15, scale=g.uniform(.9, 1.15), thin=True)
+        for j in range(5): a = j * 1.26 + i; out((kit.reeds, 1 + (i + j) % 3), x + 2.3 * k * np.cos(a), z + 2.2 * k * np.sin(a), g.uniform(0, 360), y=LAKE)
+        out((kit.lilies, 1 + i % 3), x + 3.1 * k, z + 1.2, g.uniform(0, 360), y=LAKE + .01)
+    for x, z in ((-10.6, -23.0), (3.0, -23.2), (7.4, -23.4), (32.4, -4.4), (32.2, 4.2), (32.3, 16), (-32.2, -4.2), (-32.6, 2.0), (-7.4, 23), (4.4, 23.1), (15, 23), (27.6, 23), (-25.2, 23.1), (32.3, 21), (-32.4, 21.6)):
+        for j in range(2): out((kit.reeds, 1 + int(g.integers(3))), x + g.normal(0, .5), z + g.normal(0, .35), g.uniform(0, 360), y=LAKE)
+    for x, z in ((-34, -8), (34, 7.6), (-2, -25), (20, 25), (9, -25.4), (-20, 24.4), (33.4, -13)): out((kit.lilies, 1 + int(g.integers(3))), x, z, y=LAKE + .01)
 
 
 # ---- the ground ----
 RAMP = 5.2
-WATER = unary_union([rect(3.7, -23, 6.3, -11), rect(-6.3, 11, -3.7, 23), rect(14.9, -16.1, 22.1, -10.9), rect(-22.1, 10.9, -14.9, 16.1)])
+WATER = unary_union([outskirts.MOAT_WATER, outskirts.POOL_WATER, rect(3.7, -23, 6.3, -11), rect(-6.3, 11, -3.7, 23), rect(14.9, -16.1, 22.1, -10.9), rect(-22.1, 10.9, -14.9, 16.1)])
 ISLAND = rect(-EDGE[0], -EDGE[1], EDGE[0], EDGE[1])
+INNER = rect(-ABBEY[0], -ABBEY[1], ABBEY[0], ABBEY[1])
 PATHS = unary_union([LineString(p).buffer(w) for p, w in (([(8.2, 8), (9, 13.9), (29, 13.9)], .95), ([(18, 7), (18, 21)], .75), ([(9, 13.9), (8.6, 20.5)], .7), ([(28.6, 8), (28.4, 13.9)], .7))])
+
+
+def zone(x, z, x0, z0, x1, z1, soft=2.0):
+    """1 inside a rectangle, 0 outside, with a soft edge."""
+    return smooth(x0 - soft, x0 + soft, x) * (1 - smooth(x1 - soft, x1 + soft, x)) * smooth(z0 - soft, z0 + soft, z) * (1 - smooth(z1 - soft, z1 + soft, z))
+
+
+def around_walls(reach, fine=.125):
+    """How far every place is from the next wall, up to `reach`, as something that can be asked."""
+    n = [int(2 * (e + 4) / fine) for e in EDGE]
+    d = np.full((n[1], n[0]), float(reach))
+    for q in walls:
+        if q["height"] < .5: continue
+        c, h = q["center"], max(q["half"]) * 1.5 + reach
+        i0, i1 = [int(np.clip((c[0] + s * h + EDGE[0] + 4) / fine, 0, n[0])) for s in (-1, 1)]; j0, j1 = [int(np.clip((c[1] + s * h + EDGE[1] + 4) / fine, 0, n[1])) for s in (-1, 1)]
+        x, z = np.meshgrid((np.arange(i0, i1) + .5) * fine - EDGE[0] - 4 - c[0], (np.arange(j0, j1) + .5) * fine - EDGE[1] - 4 - c[1])
+        if q["circle"]: e = np.hypot(x, z) - q["half"][0]
+        else:
+            t = np.radians(q["angle"]); u, v = x * np.cos(t) - z * np.sin(t), x * np.sin(t) + z * np.cos(t)
+            e = np.hypot(np.maximum(np.abs(u) - q["half"][0], 0), np.maximum(np.abs(v) - q["half"][1], 0))
+        d[j0:j1, i0:i1] = np.minimum(d[j0:j1, i0:i1], e)
+    return lambda x, z: ndimage.map_coordinates(d, [(z + EDGE[1] + 4) / fine - .5, (x + EDGE[0] + 4) / fine - .5], order=1, mode="nearest")
+
+
+# How green each quarter is, compared to the abbey.
+QUARTERS = [(-70, -21, -33, 21, .44), (33, -21, 70, 21, .20), (-34, -50, 34, -24, .62), (-34, 24, 34, 50, .10), (-70, -50, -34, -21, .32), (34, 21, 70, 50, .22), (34, -50, 70, -21, .52), (-70, 21, -34, 50, .40)]
 
 
 def wild():
     a, b, c = field(1, 5.5), field(2, 2.0), field(3, .7)
+    near = around_walls(3.0)
+    roads = unary_union([outskirts.ROADS, outskirts.FOOTPATHS]); prepare(roads)
     def at(x, z):
         """0 where the stones are swept clean, 1 where the green has won."""
         single = np.isscalar(x)
         x, z = np.atleast_1d(x).astype(float), np.atleast_1d(z).astype(float)
         w = .5 + .30 * a(x, z) + .16 * b(x, z) + .08 * c(x, z)
-        rim = np.maximum(np.abs(x) / HALF[0], np.abs(z) / HALF[1])
-        w = w - .62 + .42 * smooth(.62, 1.0, rim)
-        garden = smooth(6.2, 8.2, x) * smooth(7.6, 9.2, z)
+        rim = np.maximum(np.abs(x) / 30, np.abs(z) / 21)
+        here = zone(x, z, -MOAT[0], -MOAT[1], MOAT[0], MOAT[1], 1.0)
+        far = sum(zone(x, z, *q[:4]) * q[4] for q in QUARTERS)
+        w = w - .62 + .42 * smooth(.62, 1.0, rim) * here + far
+        garden = smooth(6.2, 8.2, x) * smooth(7.6, 9.2, z) * here
         w = np.maximum(w, garden * (.75 + .14 * b(x, z)))
-        near = np.full(x.shape, 9.0)
-        for q in walls:
-            if q["height"] < .5: continue
-            dx, dz = x - q["center"][0], z - q["center"][1]
-            if q["circle"]: d = np.hypot(dx, dz) - q["half"][0]
-            else:
-                t = np.radians(q["angle"]); u, v = dx * np.cos(t) - dz * np.sin(t), dx * np.sin(t) + dz * np.cos(t)
-                d = np.hypot(np.maximum(np.abs(u) - q["half"][0], 0), np.maximum(np.abs(v) - q["half"][1], 0))
-            near = np.minimum(near, d)
-        w = w + .48 * np.exp(-np.maximum(near, 0) / .42)
+        w = np.where(contains_xy(roads, x, z), w - .22, w)
+        w = w + .48 * np.exp(-np.maximum(near(x, z), 0) / .42)
         middle = 1 - smooth(5.0, 9.5, np.hypot(x, z))
         w = np.clip(w * (1 - .55 * middle), 0, 1)
         return float(w[0]) if single else w
     return at
+
+
+def around(pave, taken):
+    """The streets, floors and yards outside the moat. Larger stones than in the abbey, and more bare earth."""
+    for k, (cx, cz, doors, seed, roof) in enumerate(outskirts.HOUSES):
+        for s in (1, -1):
+            floor = rect(s * cx - 3.75, s * cz - 2.75, s * cx + 3.75, s * cz + 2.75)
+            pave(floor, courses(floor, (.62, .80), (.7, 1.2), g, (k % 2) * 90), .80, .22, tint=.92 if s > 0 else .80, spread=.13); taken.append(floor)
+    ring = Point(0, -36).buffer(6.4, 32)
+    for r, w, n in ((1.75, 1.1, 14), (4.55, 1.5, 26)):
+        for s in (1, -1): stones = list(rings(r, [w], [n], g, (0, 36 * s))); pave(Point(0, 36 * s).buffer(r + w, 32).difference(Point(0, 36 * s).buffer(r, 32)), stones, .80 if s > 0 else .70, .2, tint=1.06)
+    taken += [Point(0, 36 * s).buffer(6.05, 32).difference(Point(0, 36 * s).buffer(4.55, 32)) for s in (1, -1)]
+    for s in (1, -1): taken.append(Point(0, 36 * s).buffer(2.85, 32))
+    west, east = rect(-67, -21.3, -34, 21.3), rect(34, -21.3, 67, 21.3)
+    pave(outskirts.ROADS.intersection(rect(-67, -47, 34, 47)), voronoi(rect(-67, -47, -34, 47), .95, g, .22), .74, .10, tint=.96, joint=.016, spread=.13)
+    pave(outskirts.ROADS.intersection(rect(34, -47, 67, 47)), courses(rect(34, -47, 67, 47), (.78, 1.0), (.9, 1.7), g), .74, .16, tint=.94, spread=.12)
+    taken.append(outskirts.ROADS)
+    pave(outskirts.FOOTPATHS, voronoi(rect(-34, -47, 34, -25), 1.05, g, .26), .95, .08, y=.03, sunk=.4, joint=.045)
+    taken.append(outskirts.FOOTPATHS)
+    market = rect(-34, 25.5, 34, 47); pave(market, voronoi(market, 1.0, g, .20), .60, .10, tint=.94, joint=.014, spread=.14); taken.append(market)
+    pave(east, courses(east, (.85, 1.1), (1.0, 1.9), g), .46, .20, tint=.86, spread=.13); taken.append(east)
+    court = rect(-61, -42, -40, -26); pave(court, courses(court, (.9, 1.15), (.95, 1.6), g, 45), .58, .18, tint=1.05, spread=.15); taken.append(court)
+    keep = rect(34, 21.3, 66.5, 46.5); pave(keep, courses(keep, (.9, 1.2), (1.0, 1.9), g, 4), .50, .20, tint=.98, spread=.12); taken.append(keep)
+    yard = rect(-66.5, 22.7, -34, 46.5); pave(yard, voronoi(yard, 1.15, g, .2), .42, .12, tint=.90, joint=.02); taken.append(yard)
+    pave(rect(34, -46.5, 66.5, -21.3), courses(rect(34, -46.5, 66.5, -21.3), (1.1, 1.5), (1.2, 2.2), g, -18), .44, .25, tint=1.04, spread=.12)
+    pave(west, voronoi(west, 1.1, g, .24), .34, .1, tint=.95, joint=.02)
 
 
 def lay(W):
@@ -303,8 +322,10 @@ def lay(W):
     pave(dock, voronoi(dock, .40, g, .16), .66, 0, tint=.88, bevel=.045, worn=.004, joint=.010, spread=.15)
     pave(yard.intersection(PATHS), voronoi(yard, .62, g, .24), 1.2, .10, y=.034, sunk=.3, joint=.030, tint=1.0)
     taken += [church, walk, dock, yard]
-    rest = ISLAND
+    rest = INNER
     pave(rest, courses(rest, (.52, .98), (.60, 1.55), g, -9), .60, .22, joint=.010, spread=.12)
+    taken.append(rect(-MOAT[0] + .46, -MOAT[1] + .46, MOAT[0] - .46, MOAT[1] - .46))
+    around(pave, taken)
     # earth
     solid = WATER.union(Point(0, 0).buffer(5.0, 32)); prepare(solid)
     bump, fine = field(21, 1.6), field(22, .5)
@@ -324,66 +345,85 @@ def lay(W):
         dark = .62 + .30 * smooth(.35, .7, w)
         dark = np.where(y < -.5, .45, dark)
         return np.stack([dark, dark, dark * .98, np.ones_like(dark)], -1)
-    lx = [3.4, 3.7, 6.3, 6.6, 14.6, 14.9, 22.1, 22.4, EDGE[0] - .26, EDGE[0]]; lz = [10.7, 11.0, 10.6, 10.9, 16.1, 16.4, EDGE[1] - .26, EDGE[1]]
+    lx = [3.4, 3.7, 6.3, 6.6, 14.6, 14.9, 22.1, 22.4]; lz = [10.7, 11.0, 10.6, 10.9, 16.1, 16.4]
+    for own, rims in ((lx, (ABBEY[0], MOAT[0] + .26, EDGE[0])), (lz, (ABBEY[1], MOAT[1] + .26, EDGE[1]))): own += [v for q in rims for v in (q - .26, q)]
+    for x, z, hx, hz in outskirts.POOLS:
+        lx += [v for q in (x - hx, x + hx) for v in (q - .3 * (q < x), q + .3 * (q > x))]; lz += [v for q in (z - hz, z + hz) for v in (abs(q) - .3 * (q > z), abs(q) + .3 * (q < z))]
     G.earth(c, height, colour, sorted(lx + [-v for v in lx]), sorted(lz + [-v for v in lz]))
     return c
 
 
 def green(W):
-    """Grass, weeds and leaves where nothing is paved."""
-    keep = 0
+    """Grass, weeds and leaves where nothing is paved. Small things, so they are only drawn from nearby."""
     clear = [(w["center"], max(w["half"]) + .05) for w in walls if w["height"] > .5]
-    wet = WATER.buffer(.55)
-    while keep < 520:
-        x, z = g.uniform(-30.6, 30.6), g.uniform(-21.6, 21.6)
-        w = float(W(x, z))
-        if w < .52 or g.random() > (w - .45) * 2 or np.hypot(x, z) < 8.8 or wet.contains(Point(x, z)): continue
-        if PATHS.contains(Point(x, z)) and g.random() < .85: continue
-        keep += 1
-        k = g.random()
-        put((kit.grass, 1 + keep % 4, .24) if k < .62 else (kit.dry_grass, 1 + keep % 3) if k < .84 else env("weed") if k < .90 else env("fern_small") if k < .97 else env("groundcover"), x, z, g.uniform(0, 360), y=-.01, scale=g.uniform(.75, 1.3), shadow=False)
+    wet = WATER.buffer(.55); prepare(wet); prepare(PATHS)
+    def weeds(many, x1, z1, inside):
+        keep = tries = 0
+        while keep < many and tries < 60000:
+            tries += 1
+            x, z = g.uniform(-x1, x1), g.uniform(-z1, z1)
+            if inside == (abs(x) > MOAT[0] or abs(z) > MOAT[1]): continue
+            w = float(W(x, z))
+            if w < .52 or g.random() > (w - .45) * 2 or np.hypot(x, z) < 8.8 or contains_xy(wet, x, z): continue
+            if contains_xy(PATHS, x, z) and g.random() < .85: continue
+            keep += 1
+            k = g.random()
+            put((kit.grass, 1 + keep % 4, .24) if k < .62 else (kit.dry_grass, 1 + keep % 3) if k < .84 else env("weed") if k < .90 else env("fern_small") if k < .97 else env("groundcover"), x, z, g.uniform(0, 360), y=-.01, scale=g.uniform(.75, 1.3 if inside else 1.7), shadow=False, reach=REACH)
+    weeds(520, 30.6, 21.6, True); weeds(1500, 66, 46, False)
     for n in range(420):                                               # the graveyard is long unmown
         x, z = g.uniform(7.2, 30.6), g.uniform(8.9, 21.7)
-        if PATHS.contains(Point(x, z)) and g.random() < .93: continue
+        if contains_xy(PATHS, x, z) and g.random() < .93: continue
         if any(np.hypot(x - c[0], z - c[1]) < r for c, r in clear): continue
-        put((kit.grass, 1 + n % 4, .24) if n % 3 else (kit.dry_grass, 1 + n % 3), x, z, g.uniform(0, 360), y=-.01, scale=g.uniform(.8, 1.7), shadow=False)
+        put((kit.grass, 1 + n % 4, .24) if n % 3 else (kit.dry_grass, 1 + n % 3), x, z, g.uniform(0, 360), y=-.01, scale=g.uniform(.8, 1.7), shadow=False, reach=REACH)
     for n in range(46):
         a, r = g.uniform(0, 6.283), 3.2 + abs(g.normal(0, 4.2)); x, z = -1.5 + r * np.cos(a) + 1.5, -17 + r * np.sin(a) * .8 + 1.2
-        if abs(x) < 30 and -21 < z < 21 and not WATER.contains(Point(x, z)): put((kit.fallen_leaves, 1 + n % 8), x, z, g.uniform(0, 360), shadow=False)
+        if abs(x) < 30 and -21 < z < 21 and not contains_xy(WATER, x, z): put((kit.fallen_leaves, 1 + n % 8), x, z, g.uniform(0, 360), shadow=False, reach=REACH)
     for n in range(40):
         x, z = g.uniform(-30, 30), g.uniform(-20.5, 20.5)
-        if float(W(x, z)) > .34 and not WATER.contains(Point(x, z)): put((kit.fallen_leaves, 1 + n % 8), x, z, g.uniform(0, 360), shadow=False)
+        if float(W(x, z)) > .34 and not contains_xy(WATER, x, z): put((kit.fallen_leaves, 1 + n % 8), x, z, g.uniform(0, 360), shadow=False, reach=REACH)
+    for n in range(120):                                               # and in the wood
+        x, z = g.uniform(-34, 34), g.uniform(-46, -26)
+        put((kit.fallen_leaves, 1 + n % 8), x, z, g.uniform(0, 360), shadow=False, reach=REACH)
 
 
-COVER = (34.0, 25.0)
+REACH = 42                                                             # metres from which grass and leaves are drawn
+
+
+COVER = (70.0, 50.0)
 
 
 def cover(W):
     """What the shaders lay over the ground, one picture for the whole map: red moss, green water, blue mist, alpha how open the sky is."""
-    n = (1360, 1000)
+    n = (2240, 1600)
     x, z = np.meshgrid((np.arange(n[0]) + .5) / n[0] * 2 * COVER[0] - COVER[0], (np.arange(n[1]) + .5) / n[1] * 2 * COVER[1] - COVER[1])
-    w = W(x, z)
-    a, b, c = field(31, 3.2), field(32, 1.2), field(33, .45)
-    moss = smooth(.18, .80, w + .05 * b(x, z) + .05 * c(x, z))
-    moss = moss * (1 - .72 * contains_xy(PATHS, x, z))
-    off = lambda poly: ndimage.distance_transform_edt(~contains_xy(poly, x, z)) * (2 * COVER[0] / n[0])
+    w = W(x.ravel(), z.ravel()).reshape(x.shape)
+    ask = lambda f: f(x.ravel(), z.ravel()).reshape(x.shape)
+    a, b, c = (ask(field(31, 3.2)), ask(field(32, 1.2)), ask(field(33, .45)))
+    px = n[0] / (2 * COVER[0])
+    here = zone(x, z, -MOAT[0], -MOAT[1], MOAT[0], MOAT[1], .8)
+    moss = smooth(.18, .80, w + .05 * b + .05 * c)
+    moss = moss * (1 - .72 * contains_xy(PATHS, x, z)) * (1 - .55 * contains_xy(unary_union([outskirts.ROADS, outskirts.FOOTPATHS]), x, z))
+    off = lambda poly: ndimage.distance_transform_edt(~contains_xy(poly, x, z)) / px
     shore = np.minimum(off(WATER), np.minimum(EDGE[0] - np.abs(x), EDGE[1] - np.abs(z)).clip(0))
     r = np.hypot(x, z)
-    wet = smooth(.55, 1.25, .55 * a(x, z) + .32 * b(x, z) + .10 * c(x, z) + .9 * np.exp(-shore / .8) + .55 * np.exp(-np.maximum(r - 5.2, 0) / 1.4))
-    dock = smooth(-6, -8, x) * smooth(8, 10, z); wet = np.clip(wet + .22 * dock, 0, 1)
+    wet = smooth(.55, 1.25, .55 * a + .32 * b + .10 * c + .9 * np.exp(-shore / .8) + .55 * np.exp(-np.maximum(r - 5.2, 0) / 1.4))
+    dock = smooth(-6, -8, x) * smooth(8, 10, z) * here + zone(x, z, -34, 26, 34, 47) * .8 + zone(x, z, -67, 23, -35, 47) * .7; wet = np.clip(wet + .22 * dock, 0, 1)
     wet = np.where(r < 5.15, 1.0, wet)
-    garden = smooth(6, 9, x) * smooth(7, 10, z)
-    wet = wet * (1 - .75 * garden) * (1 - .6 * smooth(-6, -9, x) * smooth(-8, -9.5, z) * (z > -21))
-    mist = np.clip(.95 * np.exp(-np.maximum(shore - .1, 0) / 1.7) + .55 * garden + .35 * np.exp(-((r - 3.6) / 2.2) ** 2) + .10 + .10 * a(x, z), 0, 1)
+    garden = smooth(6, 9, x) * smooth(7, 10, z) * here; trees = zone(x, z, -34, -47, 34, -26)
+    wet = wet * (1 - .75 * garden) * (1 - .6 * smooth(-6, -9, x) * smooth(-8, -9.5, z) * (z > -21) * here) * (1 - .6 * trees)
+    mist = np.clip(.95 * np.exp(-np.maximum(shore - .1, 0) / 1.7) + .55 * garden + .42 * trees + .30 * zone(x, z, -62, -43, -39, -25) + .28 * zone(x, z, 36, -46, 66, -22) + .35 * np.exp(-((r - 3.6) / 2.2) ** 2) + .10 + .10 * a, 0, 1)
     tall = np.zeros(x.shape)                                           # soft shade below walls and crowns
     for q in walls:
-        t = np.radians(q["angle"]); dx, dz = x - q["center"][0], z - q["center"][1]; u, v = dx * np.cos(t) - dz * np.sin(t), dx * np.sin(t) + dz * np.cos(t)
+        if q["height"] <= .5: continue
+        h = max(q["half"]) * 1.5; i0, i1 = [int(np.clip((q["center"][0] + s * h + COVER[0]) * px, 0, n[0])) for s in (-1, 1)]; j0, j1 = [int(np.clip((q["center"][1] + s * h + COVER[1]) * px, 0, n[1])) for s in (-1, 1)]
+        at = np.s_[j0:j1, i0:i1]
+        t = np.radians(q["angle"]); dx, dz = x[at] - q["center"][0], z[at] - q["center"][1]; u, v = dx * np.cos(t) - dz * np.sin(t), dx * np.sin(t) + dz * np.cos(t)
         inside = np.hypot(dx, dz) < q["half"][0] if q["circle"] else (np.abs(u) < q["half"][0]) & (np.abs(v) < q["half"][1])
-        tall = np.where(inside & (q["height"] > .5), np.maximum(tall, q["height"]), tall)
-    tall = np.maximum(tall, np.where((z < -21.9) & ((x < -7.2) | (x > 7)), 5.0, 0)); tall = np.maximum(tall, np.where((x < -30.9) & (z < -6.5), 5.0, 0))
-    px = n[0] / (2 * COVER[0])
+        tall[at] = np.where(inside, np.maximum(tall[at], q["height"]), tall[at])
+    tall = np.maximum(tall, np.where((np.abs(z + 22.25) < .4) & (tall > 0), 5.0, 0)); tall = np.maximum(tall, np.where((np.abs(x + 31.3) < .4) & (z < -6.5) & (tall > 0), 5.0, 0))
     near = ndimage.gaussian_filter(np.minimum(tall, 1.4), .55 * px) * .42 + ndimage.gaussian_filter(tall, 1.8 * px) * .17
     near += .35 * np.exp(-(((x + 1.5) ** 2 + (z + 17) ** 2) / 3.6 ** 2))
+    for tx, tz in outskirts.TRUNKS: near += .30 * np.exp(-((x - tx) ** 2 + (z - tz) ** 2) / 3.0 ** 2)
     open_ = np.clip(1 - near * smooth(2.6, 5.0, r), .42, 1)          # the bell itself stays free
     out = np.stack([moss, wet, mist, open_], -1)
     return Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8))
@@ -400,15 +440,15 @@ def main():
     out = ROOT / "assets" / MODELS
     out.mkdir(parents=True, exist_ok=True)
     for f in out.glob("*.glb"): f.unlink()
-    middle(); nave(); garden(); cloister(); quay(); between(); shore()
+    middle(); nave(); garden(); cloister(); quay(); between(); outskirts.build(); shore()
     W = wild()
     green(W)
     count = 0
     for i, m in enumerate(lay(W).all()):
         write_glb(out / f"ground_{i}.glb", m); count += m.triangles()
         props.append(dict(model=f"{MODELS}/ground_{i}.glb", pos=[0, 0, 0]))
-    print("ground", count, "triangles")
-    w = Mesh(); G.sheet(w, rect(-95, -75, 95, 75), LAKE, 5); write_glb(out / "lake.glb", w)
+    print("ground", count, "triangles", flush=True)
+    w = Mesh(); G.sheet(w, rect(-210, -190, 210, 190), LAKE, 5); write_glb(out / "lake.glb", w)
     w = Mesh(); G.sheet(w, Point(0, 0).buffer(5.22, 24), -.004, 1); write_glb(out / "pond.glb", w)
     for n in ("lake", "pond"): props.append(dict(model=f"{MODELS}/{n}.glb", pos=[0, 0, 0], shadow=False))
     cover(W).save(ROOT / "assets" / MODELS / "cover.png", optimize=True)
@@ -416,11 +456,12 @@ def main():
     print(len(made), "pieces", sum(made.values()), "triangles;", "placed", sum(made.get(p["model"].split("/")[-1][:-4], 0) for p in props), "in", len(props), "props")
     # Where the tollcrabs live, each group with its twin on the other side of the bell.
     camps = [dict(at=[s * x, s * y], who=who) for x, y, who in (
-        (0, -8.9, ["tollcrab", "tollcrab", "great_tollcrab"]), (-14.2, -13.9, ["tollcrab"] * 4), (8.8, -15.2, ["tollcrab"] * 3)) for s in (1, -1)]
+        (0, -8.9, ["tollcrab", "tollcrab", "great_tollcrab"]), (-14.2, -13.9, ["tollcrab"] * 4), (8.8, -15.2, ["tollcrab"] * 3),
+        (-51, -17.4, ["tollcrab"] * 3), (-8.6, -34.6, ["tollcrab", "tollcrab", "great_tollcrab"]), (60.6, -26.8, ["tollcrab"] * 3)) for s in (1, -1)]
     arena = dict(name="Knellwater", title="Knellwater", environment="env/knellwater.hdr", half=list(HALF),
                  look=dict(cover=f"{MODELS}/cover.png", coverHalf=list(COVER), sunDir=[.55, -.62, .46], sunColor=[13.2, 9.9, 6.7], ambient=.78, skyTint=[.80, .97, 1.24], canopy=.40,
                            fogColor=[.075, .095, .135], fogDensity=.007, mist=.30, shafts=.32, lake=LAKE),
-                 walls=walls, props=props, lights=lights, camps=camps, spawns=[[-13, 0], [13, 0]])
+                 walls=walls, props=props, lights=lights, camps=camps, knell=25, stride=.35, limit=120, spawns=[[-41, 0], [41, 0]])
     def rows(v): return "[\n" + ",\n".join("    " + json.dumps(x) for x in v) + "\n  ]"
     text = "{\n" + ",\n".join(f'  "{k}": {rows(v) if k in ("walls", "props", "lights", "camps") else json.dumps(v)}' for k, v in arena.items()) + "\n}\n"
     (ROOT / "assets/arena/knellwater.json").write_text(text)

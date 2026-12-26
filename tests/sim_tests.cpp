@@ -4080,6 +4080,36 @@ TEST(knellwater, everyone_fights_here) {
     CHECK(unfinished <= std::max(1, fights / 10) && stuck <= std::max(1, fights / 6) && squeezed == 0);
   }
 }
+TEST(collide, the_map_of_walls_changes_nothing) {
+  ArenaDef a = flat();
+  a.half = {41, 27};
+  uint32_t seed = 7;
+  const auto random = [&](float lo, float hi) { seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5; return lo + (hi - lo) * float(seed >> 8) / 16777216.f; };
+  for (int i = 0; i < 300; ++i) {
+    Wall w{{random(-42, 42), random(-28, 28)}, {random(.1f, i % 9 ? 1.5f : 9.f), random(.1f, 1.2f)}, random(-3, 3), i % 5 == 0, i % 4 == 0};
+    w.height = random(.3f, 5), w.core = i % 7 ? 1.f : .6f;
+    a.walls.push_back(w);
+  }
+  WallMap map;
+  map.build(a);
+  std::vector<Wall> built{{{3, 3}, {1.5f, .2f}, .4f}};
+  const Ground all(a, &built), quick(a, &built, &map);
+  int differ = 0;
+  for (int i = 0; i < 20000; ++i) {
+    const vec2 p{random(-43, 43), random(-29, 29)}, q = i % 3 ? p + vec2(random(-4, 4), random(-4, 4)) : vec2(random(-43, 43), random(-29, 29));
+    const float r = random(0, 1);
+    const auto same = [](const Sweep& x, const Sweep& y) { return x.hit == y.hit && x.t == y.t && x.normal == y.normal && x.built == y.built; };
+    differ += !same(sweepCircle(all, p, q, r, i % 2), sweepCircle(quick, p, q, r, i % 2)) || !same(sweepOver(all, p, q, r, 1.4f, .2f), sweepOver(quick, p, q, r, 1.4f, .2f)) || overlaps(all, p, r, i % 2) != overlaps(quick, p, r, i % 2);
+    const auto cut = [&](const Ground& g) { return nearby(g, p, q, 0, [&](const Wall& w, size_t) { return cutsSight(w, p, q); }); };
+    differ += cut(all) != cut(quick);
+    if (overlaps(all, p, .2f + r * .3f, true)) continue;       // nobody walks inside walls
+    vec2 u = p, v = p;
+    slide(all, u, (q - p) * .1f, .2f + r * .3f), slide(quick, v, (q - p) * .1f, .2f + r * .3f);
+    differ += u != v;
+  }
+  if (differ) std::printf("  %d answers differ\n", differ);
+  CHECK(differ == 0);
+}
 TEST(collide, tall_walls_block_sight) {
   ArenaDef a = flat();
   a.walls = {{{0, 0}, {1, 1}, 0, true, false}, {{6, 0}, {1, .3f}, .5f, false, true}, {{-6, 0}, {1, .3f}, 1.5707963f, false, false}};
