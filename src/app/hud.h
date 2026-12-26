@@ -101,5 +101,6 @@ private:
   mutable struct { int what = -1; float since = 0; } over_;      // the ability under the pointer, and since when: what crosses it on the way to an opponent shows nothing
 };
 void drawSoundOff(FrameScene&, glm::vec2 screen);
+void drawNote(FrameScene&, glm::vec2 screen, const std::string& line);      // about the computer rather than the game, near the upper edge; may be empty
 void drawStats(FrameScene&, glm::vec2 screen, float frameMs, const std::string& device);
 }

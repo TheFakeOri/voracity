@@ -119,6 +119,9 @@ int run(const Options& options) {
   const std::string assets = findAssets(options.assets, error);
   if (assets.empty()) { showError(error); return 1; }
 
+  Gamepads gamepads;                      // before Steam, which would keep the controllers from it
+  if (!scripted) openLog(), gamepads.begin(assets);
+
   // Steam comes before the window, so that its overlay finds the game. Without Steam only online play is missing.
   struct SteamUse { ~SteamUse() { net::steam::stop(); } } steamUse;
   std::string noSteam;
@@ -212,7 +215,6 @@ int run(const Options& options) {
   double last = glfwGetTime(), scriptTime = 0;
   long frame = 0;
   FrameScene scene, second;
-  Gamepads gamepads;
 
   for (bool running = true; running && !glfwWindowShouldClose(window.handle); ++frame) {
     glfwPollEvents();
@@ -237,7 +239,7 @@ int run(const Options& options) {
     smoothMs = smoothMs == 0 ? elapsed * 1000 : glm::mix(smoothMs, elapsed * 1000, .08f);
     const float dt = scripted ? World::kStep : std::min(elapsed, kLongestFrame), frameTime = dt;
     if (!scripted) gamepads.poll(input, glfwGetWindowAttrib(window.handle, GLFW_FOCUSED) == GLFW_TRUE, dt);
-    prompts(input.padded(), input.padKind());
+    prompts(input.padded(), input.padKind(), gamepads.name());
 
     int fw, fh, ww, wh;
     glfwGetFramebufferSize(window.handle, &fw, &fh); glfwGetWindowSize(window.handle, &ww, &wh);
@@ -415,8 +417,9 @@ int run(const Options& options) {
       if (menu.open()) menu.draw(scene, screen, content, roster.of(game.character()), settings, game.world(), game.me());
     }
     lobby.drawNotice(scene, screen);
+    drawNote(scene, screen, gamepads.notice());
     if (settings.muted) drawSoundOff(scene, screen);
-    if (settings.frames) drawStats(scene, screen, smoothMs, renderer.deviceName() + "\n" + renderer.report());
+    if (settings.frames) drawStats(scene, screen, smoothMs, renderer.deviceName() + "\n" + renderer.report() + "\n" + gamepads.report());
     const bool inset = !staged && game.inset(second);
     if (!renderer.draw(scene, error, inset ? &second : nullptr)) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
@@ -434,6 +437,7 @@ int run(const Options& options) {
 }
 
 int main(int argc, char** argv) {
+  if (argc > 1 && std::string(argv[1]) == vor::PadReader::kOption) return vor::PadReader::serve(argc, argv);
   vor::attachParentConsole();
   vor::Options options;
   std::string error;

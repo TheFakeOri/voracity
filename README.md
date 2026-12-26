@@ -51,6 +51,8 @@ In training, the menu has the shop, the opponent and the choice of fighters.
 
 In the menus, the left stick or the D-pad moves, A selects and B goes back. The right stick turns the fighter you are choosing. Aim help, in the settings, bends the aim a little towards an opponent you can see close to its line. It never does so for walls, traps and other things you put down. If the controller goes away during a fight against the bot, the game pauses.
 
+The game says so when it finds a controller, and the settings name the one that is connected. If yours does nothing, press F3: the last lines on the left list every controller the game sees. The same is in `%APPDATA%\voracity\voracity.log`. On Windows a second `voracity.exe` runs beside the game and reads the controllers, because Steam keeps them from a game that has no Steam page of its own. It ends with the game.
+
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
 - **Play** against the bot: choose your fighter and press Next, then choose the opponent, the bot's level and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.

@@ -1,5 +1,6 @@
 #include "input.h"
 #include <algorithm>
+#include <iterator>
 #include <utility>
 #include <GLFW/glfw3.h>
 namespace vor {
@@ -16,16 +17,22 @@ glm::vec2 cleaned(glm::vec2 s) {
   const float far = glm::length(s);
   return far <= kDead ? glm::vec2(0) : s / far * std::min(1.f, (far - kDead) / (kFull - kDead));
 }
+// Steam can turn a controller into a keyboard and a mouse. Then each press arrives twice, and these are the keys that come with it.
+constexpr int kEchoes[] = {GLFW_KEY_ENTER, GLFW_KEY_ESCAPE, GLFW_KEY_TAB, GLFW_KEY_SPACE, GLFW_KEY_UP, GLFW_KEY_DOWN, GLFW_KEY_LEFT, GLFW_KEY_RIGHT, GLFW_KEY_PAGE_UP, GLFW_KEY_PAGE_DOWN};
+glm::ivec4 tilt(const PadState& s) {
+  const auto way = [](float v) { return int(v > kAwake) - int(v < -kAwake); };
+  return {way(s.left.x), way(s.left.y), way(s.right.x), way(s.right.y)};
+}
 }
 bool PadState::active() const { return std::any_of(buttons.begin(), buttons.end(), [](bool b) { return b; }) || lt > kPull || rt > kPull || glm::length(left) > kAwake || glm::length(right) > kAwake; }
 
 void InputLayer::key(int k, bool down) {
-  if (!valid(k)) return;
+  if (!valid(k) || (down && echo() && std::find(std::begin(kEchoes), std::end(kEchoes), k) != std::end(kEchoes))) return;
   if (down && !keyDown_[size_t(k)]) keyPressed_[size_t(k)] = true, padded_ = false;
   keyDown_[size_t(k)] = down;
 }
 void InputLayer::button(int b, bool down) {
-  if (b < 0 || b >= kButtons) return;
+  if (b < 0 || b >= kButtons || (down && echo())) return;
   if (down && !buttonDown_[size_t(b)]) buttonPressed_[size_t(b)] = true, padded_ = false;
   buttonDown_[size_t(b)] = down;
 }
@@ -40,7 +47,8 @@ void InputLayer::mouse(glm::vec2 at) {
 }
 void InputLayer::pad(const PadState& s, float dt) {
   kind_ = s.kind;
-  sincePad_ += dt;
+  sincePad_ += dt, sinceTurn_ += dt;
+  bool turned = false;
   if (s.active()) {
     if (!padded_) rested_ = mouse_;
     padded_ = true, sincePad_ = 0;
@@ -50,7 +58,14 @@ void InputLayer::pad(const PadState& s, float dt) {
     const bool now = i < s.buttons.size() ? s.buttons[i] : pull > (padRaw_[i] ? kLetGo : kPull);
     if (now && !padRaw_[i]) padDown_[i] = padPressed_[i] = true;
     if (!now) padDown_[i] = false;
+    turned |= now != padRaw_[i];
     padRaw_[i] = now;
+  }
+  if (const glm::ivec4 now = tilt(s); now != tilted_) tilted_ = now, turned = true;
+  if (turned && padded_) {
+    sinceTurn_ = 0;                                    // and the echo may have come first
+    for (int k : kEchoes) if (keyPressed_[size_t(k)]) keyDown_[size_t(k)] = keyPressed_[size_t(k)] = false;
+    for (size_t i = 0; i < buttonDown_.size(); ++i) if (buttonPressed_[i]) buttonDown_[i] = buttonPressed_[i] = false;
   }
   left_ = cleaned(s.left), right_ = cleaned(s.right);
   // One step at once, more while it is held. A stick counts for the way it mostly points.
