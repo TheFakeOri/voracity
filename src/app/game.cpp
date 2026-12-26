@@ -587,9 +587,13 @@ void Game::handle(const Event& e) {
       if (e.item < 0) for (size_t i = size_t(v.fired); i < list.size() && !effect; ++i)
         if (list[i].kind != EffectKind::Dash && list[i].fx == e.fx) { effect = &list[i]; v.fired = int(i) + 1; }
       if (!effect || !shown) break;
-      if (effect->kind == EffectKind::MeleeCone) effects_.slash(e.fighter, e.pos, e.dir, e.amount, effect->halfAngle, style);
+      if (effect->kind == EffectKind::MeleeCone) {
+        effects_.slash(e.fighter, e.pos, e.dir, e.amount, effect->halfAngle, style);
+        if (effect->guard > 0 && e.fighter == me_) camera_.shake(effect->damage > 30 ? .22f : .07f);
+      } else if (effect->kind == EffectKind::Beam) effects_.ignition(tipOf(size_t(e.fighter)), e.dir, style), camera_.shake(.45f * nearness(e.pos));
       else if (effect->kind == EffectKind::Projectile) {
-        if (effect->wielded) { effects_.slash(e.fighter, e.pos - e.dir * .6f, e.dir, 1.7f, 1.2f, style); break; }
+        if (effect->wielded) { effects_.slash(e.fighter, e.pos - e.dir * .6f, e.dir, 1.7f, 1.2f, style); camera_.shake(.10f * nearness(e.pos)); break; }
+        if (e.fx == "thimble_shell") { effects_.cannon(ground(e.pos + e.dir * .5f, 1.2f), e.dir, style); camera_.shake(.36f * nearness(e.pos)); break; }
         if (glm::vec3 at; e.fighter == me_ && inEyes() && style.gun) {
           eyes_.shot(e.pick);
           if (eyes_.muzzle(*content_.renderer, at)) effects_.near(eyes_.zoom() > 2 ? .16f : .34f), effects_.muzzle({at.x, at.z}, e.dir, {.03f, at.y}, style), effects_.near(1);
@@ -724,7 +728,9 @@ void Game::handle(const Event& e) {
         camera_.shake((queen ? .8f : e.fx == "pawn" ? .06f : .26f) * near);
         break;
       }
-      if (e.fx.starts_with("hole_close")) { effects_.collapse(e.pos, e.amount, style); camera_.shake(.5f * near); break; }
+      if (e.fx.starts_with("hole_close")) { effects_.implode(e.pos, e.amount, style); camera_.shake(.75f * near); break; }
+      if (e.fx == "thimble_shell") { effects_.shellBurst(e.pos, e.amount, style); camera_.shake(.85f * near); break; }
+      if (e.fx == "snag_burst") { effects_.snare(e.pos, e.amount, styleFor("", EffectKind::MeleeCone, def.color)); camera_.shake(.4f * near); break; }
       if (x->blind > 0) { effects_.flash(e.pos); camera_.shake(.2f * near); }
       else if (x->burn > 0) { effects_.ignite(e.pos, e.amount); camera_.shake(.15f * near); }
       else if (x->light > 0) effects_.snapshot(e.pos, e.amount);
@@ -751,20 +757,24 @@ void Game::handle(const Event& e) {
       break;
     case EventKind::Squares: if (shown || inView(e.pos)) effects_.spread(e.pos, e.amount, style); break;
     case EventKind::Stepped: if (inView(e.pos)) effects_.shatter(e.pos, style); break;
-    case EventKind::Bounced: if (inView(e.pos)) effects_.wallHit(e.pos, -e.dir, styleFor("dust", EffectKind::Projectile, {1, 1, 1})), effects_.thud(e.pos, .5f), camera_.shake(.05f); break;
+    case EventKind::Bounced:
+      if (e.fx == "blade_throw") { if (inView(e.pos) || e.fighter == me_) effects_.ricochet(e.pos, e.dir, style), camera_.shake(.06f * nearness(e.pos)); break; }
+      if (inView(e.pos)) effects_.wallHit(e.pos, -e.dir, styleFor("dust", EffectKind::Projectile, {1, 1, 1})), effects_.thud(e.pos, .5f), camera_.shake(.05f); break;
     case EventKind::Struck: if (inView(e.pos)) effects_.wallHit(e.pos, e.dir, styleFor("bullet", EffectKind::Projectile, {1, 1, 1})); break;
     case EventKind::Reflected:
       if (!inView(e.pos) && e.fighter != me_) break;
       if (e.other < 0) {                           // off the blade
         effects_.sendBack(e.pos, e.dir, styleFor("", EffectKind::MeleeCone, def.color));
-        v.stop = std::max(v.stop, .045f);
-        camera_.shake(e.fighter == me_ ? .24f : .10f);
+        v.stop = std::max(v.stop, .08f);                  // it takes good timing, so it may be felt
+        camera_.shake(e.fighter == me_ ? .34f : .12f);
       } else effects_.wallHit(e.pos, -e.dir, styleFor("steel", EffectKind::MeleeCone, {1, 1, 1})); break;
     case EventKind::Charged:
       if (shown && e.amount >= 1) effects_.ready(ground(v.pos + dirOf(v.facing) * .5f, 1.25f), styleFor("", EffectKind::MeleeCone, def.color)), camera_.shake(e.fighter == me_ ? .10f : 0.f);
       break;
     case EventKind::Rays:
-      if (inView(e.pos) || shown) effects_.ray(ground(e.pos, .95f), ground(e.pos + e.dir * e.amount, .95f), style), camera_.shake(.05f);
+      if (!inView(e.pos) && !shown) break;
+      effects_.starRay(ground(e.pos, 1.15f), ground(e.pos + e.dir * e.amount, .8f), style), camera_.shake(.07f * nearness(e.pos));
+      if (flared_ != std::pair(e.other, steps_)) effects_.starFlare(ground(e.pos, 1.25f), style), flared_ = {e.other, steps_};      // once for all that leave together
       break;
     case EventKind::Returned: if (shown) effects_.ready(ground(v.pos + dirOf(v.facing) * .4f, 1.2f), styleFor("", EffectKind::MeleeCone, def.color)); break;
     case EventKind::Swallowed: if (inView(e.pos) || e.fighter == me_) effects_.shatter(e.pos, styleFor("", EffectKind::AreaBurst, def.color)); break;
@@ -1109,7 +1119,12 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
       std::vector<glm::vec3> along;
       for (const glm::vec3& q : shot.kit->edge) along.push_back(glm::vec3(at * glm::vec4(q, 1)));
       effects_.edge(p.owner, along, style, .75f, dt);
+      const glm::vec3 middle = ground(shotPos(p), 1.1f);
+      effects_.wheel(p.id, middle, p.radius + .35f, style, p.home, dt);
+      if (glm::mat4 hand; p.home && views_[size_t(p.owner)].seen > .5f && content_.renderer->nodeTransform(fighterInstance(size_t(p.owner)), shot.kit->handNode, hand))       // hauled in on a thread
+        for (const float slack : {.0f, .16f}) effects_.thread(glm::vec3(hand[3]), middle, style, .03f, slack, .8f);
     }
+    if (p.effect.fx == "thimble_shell") effects_.shell(p.id, ground(shotPos(p), 1.1f), safeDir(p.vel, {0, 1}), style, dt);
     const glm::vec2 gun = p.sent ? glm::vec2(0, 1.15f) : muzzleOf(p.owner) + glm::vec2(0, views_[size_t(p.owner)].up);     // from up there it comes down on its way
     if (!p.level) {                                       // rises or falls, from the barrel onto its way
       const float now = p.travelled - (1 - alpha_) * World::kStep * glm::length(p.vel), high = std::max(.03f, p.height - p.climb * (p.travelled - now));
@@ -1132,7 +1147,12 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   for (const Thing& t : world_->things()) {
     const ThingDef& d = world_->kind(t);
     if (t.gone || t.age < d.arm || (t.owner != me_ && !inView(t.pos))) continue;
-    if (d.pull > 0) effects_.drawIn(t.pos, d.area, styleFor("", EffectKind::AreaBurst, world_->def(t.def).color), dt);
+    if (d.pull > 0) {
+      const FxStyle style = styleFor("", EffectKind::AreaBurst, world_->def(t.def).color);
+      effects_.whirlpool(t.pos, d.area, style, saturate((t.age - d.arm) / .25f), dt);
+      for (size_t i = 0; i < fighters.size(); ++i)
+        if (const Fighter& o = fighters[i]; o.team != t.team && o.act != Act::Dead && !o.up() && views_[i].seen > .5f && glm::distance(o.pos, t.pos) < d.area && world_->clearSight(o.pos, t.pos)) effects_.caught(t.pos, views_[i].pos, style);
+    }
   }
   for (const Echo& x : world_->echoes()) effects_.anchor(kEchoKey + x.id, x.pos());
   for (Ghost& g : ghosts_) g.age += dt;
@@ -1228,18 +1248,30 @@ glm::mat4 Game::shotPlace(const Projectile& p, const ShotLook& look) const {
   const glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1), ground(shotPos(p), 1.1f + up)), angleOf(p.vel) + spin, glm::vec3(0, 1, 0));
   return glm::scale(m, glm::vec3(look.move->shotScale)) * look.move->shotPose;
 }
+// The end of the staff in its left hand.
+glm::vec3 Game::tipOf(size_t index) const {
+  const FighterView& v = views_[index];
+  glm::mat4 m;
+  if (const Kit* k = kit(index); k && k->source >= 0 && content_.renderer->nodeTransform(fighterInstance(index), k->source, m)) return glm::vec3(m * glm::vec4(0, .5f, 0, 1));
+  return ground(v.pos + dirOf(v.facing) * .9f, 1.2f);
+}
 // What burns on a fighter: the edge of the blade in the hand, the beam that is on, the line it pulls itself along, and the strength it holds back.
 void Game::threads(size_t index, float dt) {
   const Fighter& f = world_->fighters()[index];
   const FighterView& v = views_[index];
   const Kit* k = kit(index);
+  if (v.seen > .5f && f.act != Act::Dead && f.rooted > 0)
+    for (const Status& s : f.lasting) if (world_->lasting(s.kind).id == "snagged")
+      effects_.bound(v.pos, styleFor("", EffectKind::MeleeCone, world_->def(world_->fighters()[size_t(std::max(0, int(s.by)))].def).color), saturate(f.rooted / .2f));
   if (!k || v.seen <= .5f || f.act == Act::Dead) return;
   const FxStyle style = styleFor("", EffectKind::MeleeCone, world_->def(f.def).color);
   const bool blade = k->edged >= 0 && size_t(v.held) < k->weapons.size() && k->weapons[size_t(v.held)].model == k->edged && !v.actor.bare();
   const Effect* beam = world_->beam(f);
   const Effect* web = nullptr;
   if (f.castSlot == Dash) for (const Effect& e : world_->castEffects(f)) if (e.web) web = &e;
-  if (!blade && !beam && !web && f.ward <= 0) return;
+  const Effect* wound = nullptr;                 // a beam that is still gathering
+  if (f.castSlot >= 0) for (const Effect& e : world_->castEffects(f)) if (e.kind == EffectKind::Beam && f.castTime < e.at) wound = &e;
+  if (!blade && !beam && !wound && !web && f.ward <= 0) return;
   const Instance body = fighterInstance(index);
   const auto from = [&](int node, glm::vec3 at) { glm::mat4 m; return node >= 0 && content_.renderer->nodeTransform(body, node, m) ? glm::vec3(m * glm::vec4(at, 1)) : ground(v.pos + dirOf(v.facing) * .6f, 1.2f); };
   const float full = f.charging > 0 && f.chargeSlot >= 0 ? saturate(f.charging / std::max(.01f, world_->ability(f, f.chargeSlot).charge.full)) : 0.f;
@@ -1252,10 +1284,11 @@ void Game::threads(size_t index, float dt) {
   if (beam) {
     const float since = f.castTime - beam->at, strength = saturate(since / .12f + .2f) * saturate((beam->duration - since) / .1f);
     const float angle = angleOf(f.castDir), far = world_->ray(f.pos, f.castDir, beam->range, beam->radius, f.team);
-    const glm::vec3 at = from(k->source, glm::vec3(0, .5f, 0));
-    effects_.beam(at, ground(v.pos + dirOf(angle) * std::max(.8f, far), .95f), style, beam->radius * .62f, strength, dt);
-    if (f.id == me_) camera_.shake(.025f);
+    const glm::vec3 at = tipOf(index);
+    effects_.lance(at, ground(v.pos + dirOf(angle) * std::max(.8f, far), .95f), style, beam->radius * .7f, strength, dt);
+    camera_.shake((f.id == me_ ? .05f : .02f) * nearness(f.pos));
   }
+  if (wound) effects_.windUp(tipOf(index), ground(v.pos + f.castDir * std::max(.8f, world_->ray(f.pos, f.castDir, wound->range, .05f, f.team)), .95f), style, saturate(f.castTime / wound->at), dt);
   if (web) {
     const glm::vec3 to = ground(f.castPoint, .25f), at = from(k->source, glm::vec3(0));
     const float shot = saturate((f.castTime + .02f) / .06f), slack = f.dashing ? 0.f : .12f;
