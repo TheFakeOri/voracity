@@ -1,5 +1,5 @@
 {
-  "id": "ismene", "name": "Ismene Quarl", "model": "models/ismene/ismene.glb", "health": 156, "speed": 5.5, "radius": 0.5, "color": [0.76, 0.46, 1.0],
+  "id": "ismene", "name": "Ismene Quarl", "model": "models/ismene/ismene.glb", "health": 122, "speed": 5.0, "radius": 0.5, "color": [0.76, 0.46, 1.0],
   "clips": {
     "idle": "idle", "run": "run", "attack": "slash", "cast": "reach", "dash": "pull", "hit": "hit", "death": "death",
     "spur": "spur", "strike": "strike", "cast_off": "cast_off", "take_up": "take_up", "aim": "aim", "lob": "lob", "set": "set", "loom": "loom"
@@ -34,9 +34,9 @@
   "abilities": {
     "attack": [
       {
-        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 0.46, "castTime": 0.26, "recover": 0.16, "moveScale": 0.85,
+        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 0.42, "castTime": 0.26, "recover": 0.16, "moveScale": 0.85,
         "wields": true, "icon": "ui/ismene/selvage.png",
-        "effects": [ { "kind": "melee_cone", "at": 0.1, "damage": 9.5, "knockback": 3.5, "range": 2.2, "halfAngle": 58, "guard": 0.18, "guardReach": 1.8, "guardAngle": 50, "fx": "thread_cut" } ],
+        "effects": [ { "kind": "melee_cone", "at": 0.1, "damage": 12, "knockback": 5, "range": 2.4, "halfAngle": 58, "guard": 0.15, "guardReach": 1.8, "guardAngle": 50, "fx": "thread_cut" } ],
         "about": "A bow of bone strung with burning thread. Every swing also sends shots back at whoever fired them."
       },
       {
@@ -84,7 +84,7 @@
       {
         "id": "distaff", "name": "Distaff", "clip": "aim", "cooldown": 1, "rest": 13, "castTime": 1.75, "recover": 0.2, "moveScale": 0.35, "onRelease": true,
         "icon": "ui/ismene/distaff.png",
-        "effects": [ { "kind": "beam", "at": 0.3, "duration": 1.45, "damage": 19, "range": 9, "radius": 0.16, "turn": 75, "slow": 0.2, "slowTime": 0.3, "fx": "distaff_beam" } ],
+        "effects": [ { "kind": "beam", "at": 0.3, "duration": 1.45, "damage": 12, "range": 9, "radius": 0.16, "turn": 75, "slow": 0.2, "slowTime": 0.3, "fx": "distaff_beam" } ],
         "about": "A steady beam that burns for as long as it touches them. It follows your aim slowly. Dash to break it off."
       },
       {
@@ -100,14 +100,14 @@
         "about": "A knot of hooks on the ground. Whoever comes close is hurt and held in place. Two at a time."
       },
       {
-        "id": "lacestar", "name": "Lacestar", "clip": "lob", "cooldown": 1, "rest": 14, "castTime": 0.36, "recover": 0.16, "moveScale": 0.6, "onRelease": true,
+        "id": "lacestar", "name": "Lacestar", "clip": "lob", "cooldown": 1, "rest": 20, "castTime": 0.36, "recover": 0.16, "moveScale": 0.6, "onRelease": true,
         "icon": "ui/ismene/lacestar.png",
         "effects": [ { "kind": "place", "at": 0.22, "range": 6, "what": "lacestar", "fx": "lace_set" } ],
         "about": "A star that hangs in the air and fires five rays at once, three times, turning a little each time."
       }
     ],
     "dash": {
-      "id": "long_stitch", "name": "Long Stitch", "clip": "dash", "cooldown": 5, "charges": 2, "castTime": 0.34, "recover": 0.06, "moveScale": 1,
+      "id": "long_stitch", "name": "Long Stitch", "clip": "dash", "cooldown": 8, "charges": 2, "castTime": 0.34, "recover": 0.06, "moveScale": 1,
       "icon": "ui/ismene/long_stitch.png",
       "effects": [ { "kind": "dash", "at": 0.04, "range": 9, "duration": 0.3, "toAim": true, "web": true, "fx": "long_stitch" } ],
       "about": "Fire a line to the spot you aim at and pull yourself there, over water and low walls. A tall wall stops it. Two charges."

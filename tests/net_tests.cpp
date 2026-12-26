@@ -28,7 +28,7 @@ std::vector<CharacterDef> shipped() {
   if (!link(c, err)) ++failures;
   return c;
 }
-constexpr int kFighters = 8;                      // the first ones can be chosen, the rest are called or turned into
+constexpr int kFighters = 9;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
 ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
 World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0) {

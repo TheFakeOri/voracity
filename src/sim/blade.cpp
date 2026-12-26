@@ -5,7 +5,7 @@
 namespace vor {
 namespace {
 constexpr float kEps = 1e-4f, kPi = 3.14159265f;
-constexpr float kSentDamage = .75f, kSentMost = 22, kSentStun = .5f;    // of a shot that is sent back: share of its damage and stun, and the most it can do
+constexpr float kSentDamage = .5f, kSentMost = 16, kSentStun = .5f;    // of a shot that is sent back: share of its damage and stun, and the most it can do
 constexpr float kSentSlow = 11, kSentFast = 26;                         // its speed stays between these, so that nobody is hit before they can react
 constexpr float kAssist = .7f;                // looking this close to whoever fired sends it straight to them, otherwise it goes where the fighter looks
 constexpr float kBeamTick = .1f, kSwallow = .45f, kBend = 11;

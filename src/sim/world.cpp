@@ -795,7 +795,7 @@ void World::Ops::endDash(Fighter& f) {
   ev.fx = m.dash.fx, ev.amount = float(f.hops);
   if (m.dash.web) {
     if (f.castSlot == Slot::Dash) f.castTime = std::max(f.castTime, w.casting(f).castTime);
-    if (overlaps(w.ground(), f.pos, w.def(f.def).width() - .02f, true)) f.pos = freeSpot(w.ground(), f.pos, w.def(f.def).width());
+    if (overlaps(w.ground(), f.pos, w.def(f.def).width() - .005f, true)) f.pos = freeSpot(w.ground(), f.pos, w.def(f.def).width());
   }
   if (!m.dash.over) return;
   if (const Thing* goal = f.health > 0 ? hanging(f, m.goal) : nullptr; goal && glm::distance(goal->pos, f.pos) < .8f) {

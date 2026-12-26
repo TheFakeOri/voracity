@@ -2071,7 +2071,7 @@ TEST(blade, five_tools_with_a_clock_each) {
     CHECK(r.w.wait(r.me(), Skill3, 1) > 10 && r.w.wait(r.me(), Skill3, 0) <= 1);      // only this one is used up
     r.step(130);
     const float damage = 300 - r.foe().health;
-    CHECK(damage > 20 && damage < 32);
+    CHECK(damage > 13 && damage < 20);
     ArenaDef a = flat();
     a.walls = {{{-1, 0}, {.3f, 2}, 0, false, false}};
     Rig q(a, weaver(), 0, {-4, 0}, Brain::Dummy, {2, 0});
