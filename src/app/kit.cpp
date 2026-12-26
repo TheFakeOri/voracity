@@ -12,7 +12,7 @@ class Reader {
 public:
   Reader(Renderer& r, ModelId body, const CharacterDef& def, Kit& kit) : r_(r), body_(body), def_(def), kit_(kit) {}
   void read(const Node& n) {
-    n.known({"folder", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider"});
+    n.known({"folder", "coil", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider"});
     n.get("folder", folder_);
     n.get("strafe", kit_.strafe);
     kit_.upperNode = node(n, "upper");
@@ -40,6 +40,15 @@ public:
       }
     }
     kit_.source = node(n, "source");
+    if (n.has("coil")) {
+      const Node coil = n.at("coil").object();
+      coil.known({"pieces", "tail", "neck", "radius", "length", "head", "lift", "low"});
+      CoilLook& c = kit_.coil;
+      jsonio::each(coil, "pieces", [&](const Node& p) { if (const ModelId id = modelOf(p.string()); id >= 0) c.pieces.push_back(id); });
+      c.tail = model(coil, "tail"), c.neck = node(coil, "neck");
+      coil.get("radius", c.radius, .01f, 10); coil.get("length", c.length, .01f, 20); coil.get("lift", c.lift, -2, 5); coil.get("low", c.low, -2, 5);
+      if (coil.has("head")) { const Node h = coil.at("head"); if (h.array() != 2) h.fail("must be two numbers: on the smallest one and on the largest one"); c.head = {h.at(0).number(.05f, 10), h.at(1).number(.05f, 10)}; }
+    }
     kit_.tear = model(n, "tear"), kit_.glider = model(n, "glider");
     if (n.has("edge")) {
       const Node edge = n.at("edge").object();

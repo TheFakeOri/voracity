@@ -27,7 +27,11 @@ EffectKind kindOf(const Node& n) {
   if (key == "recall") return EffectKind::Recall;
   if (key == "reap") return EffectKind::Reap;
   if (key == "rift") return EffectKind::Rift;
-  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap or rift");
+  if (key == "touch") return EffectKind::Touch;
+  if (key == "feed") return EffectKind::Feed;
+  if (key == "drag") return EffectKind::Drag;
+  if (key == "sprint") return EffectKind::Sprint;
+  n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap, rift, touch, feed, drag or sprint");
 }
 
 DamageType readType(const Node& n) {
@@ -185,6 +189,10 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Lob: need("range", e.range); need("speed", e.speed); need("radius", e.radius); if (e.burn > 0) need("burnDamage", e.burnDamage); break;
     case EffectKind::Beam: need("range", e.range); need("radius", e.radius); need("duration", e.duration); break;
     case EffectKind::Rays: need("range", e.range); need("radius", e.radius); break;
+    case EffectKind::Touch: need("damage", e.damage); break;
+    case EffectKind::Feed: need("range", e.range); break;
+    case EffectKind::Drag: need("range", e.range); need("speed", e.speed); need("duration", e.duration); break;
+    case EffectKind::Sprint: need("speed", e.speed); break;
     case EffectKind::Recall: need("speed", e.speed); need("radius", e.radius); break;
     case EffectKind::Place: case EffectKind::Trigger: case EffectKind::Summon: case EffectKind::Become: case EffectKind::Reap: n.at("what").string(); break;
     case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: break;
@@ -424,7 +432,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased", "coil"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -531,6 +539,22 @@ void readCharacter(const Node& n, CharacterDef& c) {
     g.get("dive", c.glide.dive, .2f, 50);
     g.get("speed", c.glide.speed, .5f, 50);
   }
+  if (n.has("coil")) {
+    const Node g = n.at("coil").object();
+    g.known({"most", "start", "length", "thick", "turn", "stronger", "again", "farther", "reach", "apart", "left"});
+    CoilDef& k = c.coil;
+    const auto pair = [&](const char* key, float (&to)[2], float lo, float hi, float scale = 1) {
+      if (!g.has(key)) return;
+      if (g.at(key).array() != 2) g.at(key).fail("must hold two numbers: for no size at all, and for the full one");
+      for (size_t i = 0; i < 2; ++i) to[i] = g.at(key).at(i).number(lo, hi) * scale;
+    };
+    k.most = g.at("most").number(1, 1000);
+    g.get("start", k.start, 0, k.most);
+    pair("length", k.length, 1, 40), pair("thick", k.thick, .1f, 1.5f), pair("turn", k.turn, 30, 1440, kDeg);
+    g.get("stronger", k.stronger, 0, 10), g.get("again", k.again, .1f, 10), g.get("farther", k.farther, 0, 2);
+    g.get("reach", k.reach, .3f, 10), g.get("apart", k.apart, 1.5f, 50), g.get("left", k.left, 0, 1);
+    if (c.eyes.exists()) n.at("coil").fail("doesn't go with \"eyes\"");
+  }
   if (n.has("grow")) {
     const Node g = n.at("grow").object();
     g.known({"thing", "cooldown", "stack", "most", "reach", "near", "stronger", "farther"});
@@ -577,6 +601,12 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)
     if (e.kind == EffectKind::Rift && (s != Ult || !c.glide.exists())) abilities.at(names[s]).fail("may only hold a rift if it is \"ult\" and the character has \"glide\"");
+  // The body is the weapon and the sprint is held, so both keys work without a cast. The rest of these effects need the body.
+  for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects) {
+    const bool touch = e.kind == EffectKind::Touch, sprint = e.kind == EffectKind::Sprint;
+    if ((touch || sprint || e.kind == EffectKind::Feed || e.kind == EffectKind::Drag) && !c.coil.exists()) abilities.at(names[s]).fail("holds an effect that needs a character with \"coil\"");
+    if (c.coil.exists() && (touch != (s == Attack) || sprint != (s == Dash))) abilities.at(names[s]).fail("is not what \"coil\" needs: \"attack\" is a touch, \"dash\" a sprint, and no other ability is one of those");
+  }
   if (n.has("deck")) {
     const Node d = n.at("deck").object();
     d.known({"start", "hand", "opening", "most", "copies", "every", "first", "offer", "decide", "cards", "art"});

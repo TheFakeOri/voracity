@@ -417,7 +417,8 @@ Input World::Ops::think(const Fighter& self) {
   const glm::vec2 to = m.seenPos - self.pos, dir = norm(to, dirOf(self.facing));
   const float dist = glm::length(to), foeRadius = w.def(foe->def).radius;
   const float body = me.radius - .03f;
-  const bool sight = self.bore > 0 || sees(self.pos, m.seenPos);      // nothing is in the way of a shot
+  float upTo = 1; glm::vec2 beside{0};
+  const bool sight = self.bore > 0 || (sees(self.pos, m.seenPos) && !w.scales(self.team, self.pos, m.seenPos, .1f, upTo, beside));      // nothing is in the way of a shot
   const bool open = !sweepCircle(w.ground(), self.pos, m.seenPos, body, true).hit;
 
   // A change of mind now and then.
@@ -521,6 +522,10 @@ Input World::Ops::think(const Fighter& self) {
   for (const Thing& t : w.things_)                // and where a piece is about to come down
     if (const ThingDef& k = w.kind(t); !me.blind && t.team != self.team && k.orders.exists() && !k.effects.empty() && (t.age < k.arm || (k.orders.leaps && t.ride > 0)) && !(h.blindTo && t.id % h.blindTo == 0))
       if (k.effects.front().kind == EffectKind::AreaBurst) dangers.push_back({t.ride > 0 ? t.goal : t.pos, k.effects.front().radius * t.extent.size});
+  if (!me.blind) {                               // nobody touches a long body if they can help it
+    for (const Fighter& o : w.fighters_) if (o.team != self.team && o.act != Act::Dead && !o.trail.empty() && glm::distance(o.pos, self.pos) < 24)
+      for (size_t i = 3; i < o.trail.size(); i += 2) if (glm::distance(o.trail[i], self.pos) < 4) dangers.push_back({o.trail[i], w.thickness(o) + .15f});
+  }
   const auto burning = [&](glm::vec2 p, float margin) -> const Danger* {
     for (const Danger& z : dangers) if (glm::distance(z.pos, p) < z.radius + margin) return &z;
     return nullptr;
@@ -542,6 +547,12 @@ Input World::Ops::think(const Fighter& self) {
     fleeing = true;
   }
   else if (blind) m.evadeDir = turned(-dir, m.strafe * .7f), m.evade = std::max(m.evade, .1f);   // back off until the eyes recover
+
+  if (me.coil.exists()) {
+    slither(self, *foe, in);
+    if (fleeing || blind) in.move = m.evadeDir;
+    return in;
+  }
 
   // Loot lying about is worth a detour when nobody is close. Whoever needs things that have to be found looks for them, at first above all.
   const Thing* want = nullptr;

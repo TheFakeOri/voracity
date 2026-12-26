@@ -587,7 +587,7 @@ std::vector<CharacterDef> shipped();
 TEST(cast, one_click_is_one_attack) {
   const auto defs = shipped();
   for (size_t d = 0; d < defs.size(); ++d) {
-    if (defs[d].hidden || defs[d].summon.life > 0) continue;
+    if (defs[d].hidden || defs[d].summon.life > 0 || defs[d].coil.exists()) continue;      // a long body needs no click
     const AbilityDef& a = defs[d].ability(Attack, 0);
     if (a.cooldown < .3f && a.castTime + a.recover < .3f) continue;      // an automatic weapon
     for (const int held : {1, 3, 6, 9}) {
@@ -3500,7 +3500,7 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -4011,6 +4011,7 @@ TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap"
 TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
 TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
 TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "doorman", "last_word", "sounding_stake", "red_draw", "quickwire", "deadhand", "core_rounds", "slide", "way_out"}); }
+TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow"}); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -4556,6 +4557,155 @@ TEST(bots, busy_world_with_many_fighters) {
   for (int i = 0; i < 60 * 240; ++i) w.step({}), rounds += count(w, EventKind::RoundWon);
   CHECK(rounds >= 2);
   CHECK(w.addFighter(99, 0, Brain::Bot, {0, 0}) == -1);
+}
+
+// ---- a long body
+TEST(coil, crawls_and_drags_its_body_along) {
+  Rig r(flat(), first("vorago"), 1, {-8, 0}, Brain::Dummy, {12, 8});
+  const CoilDef& c = r.w.def(0).coil;
+  CHECK(r.w.coils(r.me()) && r.me().bulk >= c.start);
+  r.in.aim = {12, 0};
+  r.step(60);
+  CHECK(r.me().pos.x > -5 && r.me().vel.x > 4);                  // without any key
+  NEAR(r.w.length(r.me()), c.at(c.length, r.me().bulk), .3);
+  for (float far = .5f; far < 3; far += .5f) CHECK(std::abs(World::along(r.me(), far).x - (r.me().pos.x - far)) < .1f);
+  r.in.aim = r.me().pos + vec2(-10, .1f);                        // no turn on the spot
+  float most = 0;
+  for (int i = 0; i < 90; ++i) { const float before = r.me().facing; r.step(); most = std::max(most, std::abs(std::remainder(r.me().facing - before, 2 * kPi))); }
+  CHECK(most <= c.turn[0] * World::kStep + 1e-3f);
+  CHECK(std::abs(r.me().pos.y) > .8f && r.me().vel.x < -4);
+  r.in.move = {0, 1};                                            // keys go before the pointer
+  r.step(60);
+  CHECK(r.me().vel.y > 4);
+}
+TEST(coil, never_ends_up_in_a_wall) {
+  World w(pit(), first("vorago"), 9);
+  w.addFighter(0, 0, Brain::Bot, w.arena().spawns[0]), w.addFighter(0, 1, Brain::Bot, w.arena().spawns[1]);
+  int in = 0;
+  for (int i = 0; i < 60 * 90; ++i) {
+    w.step({});
+    for (const Fighter& f : w.fighters()) for (const vec2& p : f.trail) in += overlaps({w.arena()}, p, .1f, true);
+  }
+  CHECK(in == 0);
+}
+TEST(coil, orbs_make_it_grow) {
+  Rig r(flat(), first("vorago"), 1, {-8, 0}, Brain::Dummy, {12, 8});
+  const size_t before = r.w.orbs().size();
+  CHECK(before >= 12);
+  const float at = r.me().bulk, length = r.w.length(r.me());
+  float eaten = 0;
+  for (int i = 0; i < 240; ++i) {
+    r.in.aim = r.me().pos + vec2(cos(float(i) * .02f), sin(float(i) * .02f)) * 5.f;
+    r.step();
+    for (const Event& e : r.w.events()) if (e.kind == EventKind::Ate) eaten += e.amount;
+  }
+  CHECK(eaten >= 2);
+  NEAR(r.me().bulk, at + eaten, .01);
+  CHECK(r.w.length(r.me()) > length);
+  Rig other(flat(), brawler(), {0, 0}, Brain::Dummy, {5, 0});    // nobody there who eats them
+  other.step(30);
+  CHECK(other.w.orbs().empty());
+}
+TEST(coil, windfall_lies_ahead) {
+  Rig r(flat(), first("vorago"), 1, {-10, 0}, Brain::Dummy, {12, 8});
+  r.in.aim = {12, 0};
+  const float before = r.me().bulk;
+  r.tap(Skill);
+  r.step(8);
+  const auto big = std::find_if(r.w.orbs().begin(), r.w.orbs().end(), [](const Orb& o) { return o.worth > 1; });
+  CHECK(big != r.w.orbs().end());
+  if (big != r.w.orbs().end()) CHECK(big->pos.x > r.me().pos.x + 1);
+  r.step(60);
+  CHECK(r.me().bulk >= before + first(r, Skill).amount);
+}
+TEST(coil, the_body_hurts_and_the_head_does_not) {
+  Rig r(flat(), first("vorago"), 1, {-8, 0}, Brain::Dummy, {-2, .75f});
+  r.in.aim = {12, 0};
+  int early = 0;
+  while (r.me().pos.x < -1.6f) r.step(), early += r.hits;
+  CHECK(early == 0);                                             // the head goes by
+  r.step(50);
+  CHECK(r.hits >= 1);
+  NEAR(lost(r), r.hits * first(r, Attack).damage * r.w.touch(r.me()), first(r, Attack).damage * .2);
+  CHECK(r.foe().pos.y > .8f && r.me().health == r.w.most(r.me()));
+}
+TEST(coil, shots_stop_at_the_body_and_hurt_the_head) {
+  for (const bool head : {false, true}) {
+    World w(flat(), first("vorago"), 5);
+    w.addFighter(0, 0, Brain::Human, {-8, -3}), w.addFighter(1, 1, Brain::Human, {-2, 1});
+    Input in[2];
+    in[0].aim = {12, -3};
+    while (w.phase() == Phase::Countdown) w.step(in, 2);
+    int turned = 0, hits = 0;
+    for (int i = 0; i < 240; ++i) {
+      const Fighter& f = w.fighters()[0];
+      in[1].aim = head ? f.pos + f.vel * .43f : World::along(f, 2.4f) + f.vel * .43f;
+      in[1].hold[Skill] = f.pos.x > -4 && i % 2;
+      if (f.pos.x > 2) break;
+      w.step(in, 2), turned += count(w, EventKind::Turned), hits += count(w, EventKind::Hit, 1);
+    }
+    CHECK(head ? hits > 0 : turned > 0 && hits == 0);
+    CHECK((w.fighters()[0].health < w.most(w.fighters()[0])) == head);
+  }
+}
+TEST(coil, a_sprint_costs_size) {
+  Rig r(flat(), first("vorago"), 1, {-12, 0}, Brain::Dummy, {12, 8});
+  r.in.aim = {12, 0};
+  r.step(30);
+  const float before = r.me().bulk, usual = glm::length(r.me().vel);
+  r.in.hold[Dash] = true;
+  r.step(30);
+  CHECK(r.me().sprinting && glm::length(r.me().vel) > usual * 1.4f && r.me().bulk < before);
+  const_cast<Fighter&>(r.me()).bulk = 0;
+  r.step(2);
+  CHECK(!r.me().sprinting || r.me().bulk > 0);
+  r.in.hold[Dash] = false;
+  r.step(2);
+  CHECK(!r.me().sprinting);
+}
+TEST(coil, undertow_reaches_farther_when_it_is_long) {
+  for (const bool large : {false, true}) for (const float far : {4.5f, 11.5f}) {        // it crawls on while it pulls
+    Rig r(flat(), first("vorago"), 1, {-10, 0}, Brain::Dummy, {-10 + far + .4f, 0});
+    if (large) const_cast<Fighter&>(r.me()).bulk = r.w.def(0).coil.most;
+    r.in.aim = {12, 0};
+    const float before = glm::distance(r.me().pos, r.foe().pos);
+    r.tap(Skill2);
+    r.step(50);
+    const bool dragged = glm::distance(r.me().pos, r.foe().pos) < std::min(1.8f, before - 2);
+    CHECK(dragged == (large || far < 5));
+  }
+}
+TEST(coil, whoever_is_dragged_meets_the_body) {
+  Rig r(flat(), first("vorago"), 1, {0, 0}, Brain::Dummy, {0, 4.4f});
+  const_cast<Fighter&>(r.me()).bulk = 50;
+  for (int i = 0; i < 160; ++i) r.in.aim = r.me().pos + dirOf(r.me().facing + 1.2f) * 5.f, r.step();      // a ring around itself
+  const int before = r.hits;
+  r.tap(Skill2);
+  r.step(48);
+  CHECK(r.hits > before);
+}
+TEST(coil, is_part_of_a_saved_world) {
+  Rig r(flat(), first("vorago"), 1, {-8, 0}, Brain::Dummy, {2, 1});
+  r.in.aim = {12, 0}, r.in.hold[Dash] = true;
+  r.step(45);
+  r.tap(Skill2);
+  World other(flat(), first("vorago"), 7);
+  other.addFighter(0, 0, Brain::Human, {-8, 0}), other.addFighter(1, 1, Brain::Dummy, {2, 1});
+  CHECK(other.load(r.w.save()) && other.checksum() == r.w.checksum());
+  for (int i = 0; i < 120; ++i) r.w.step(r.in), other.step(r.in);
+  CHECK(other.checksum() == r.w.checksum());
+}
+TEST(coil, bad_coils) {
+  const std::string good = slurp(VOR_ASSETS "/characters/vorago.json");
+  const auto with = [&](const std::string& a, const std::string& b) {
+    std::string s = good;
+    const size_t at = s.find(a);
+    CHECK(at != std::string::npos);
+    return at == std::string::npos ? s : s.replace(at, a.size(), b);
+  };
+  rejects(true, with("\"length\": [4, 16]", "\"length\": [4]"), "length");
+  rejects(true, with("\"kind\": \"sprint\"", "\"kind\": \"aid\""), "dash");
+  rejects(true, with("\"coil\": {", "\"coli\": {"), "coli");
 }
 
 // Groups of wild creatures in the arena.

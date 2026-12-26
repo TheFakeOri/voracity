@@ -2,7 +2,7 @@
 // face: what the portrait shows, metres to the side, height and size (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.635, 0.56],
@@ -165,6 +165,19 @@
         "skill2": ["Three Needles", "Hold to choose: heal and be slow, run and be fragile, or hit hard and walk."]
       },
       "note": "You see the fight through his eyes, everybody else sees it from above. What is behind you, you have to hear."
+    },
+    "vorago": {
+      "face": [0.12, 1.42, 2.2],
+      "title": "The Long Hunger", "role": "Serpent",
+      "about": "When the river took the abbey, something under it opened its mouth and swallowed the bells, the lamps and everybody who still sang. It has been hungry ever since. On quiet nights you can hear them ring inside it.",
+      "weight": 4, "reach": 4, "speed": 4, "trick": 4,
+      "moves": {
+        "long_body": "Always on the move. Whoever touches the body gets hurt, and shots stop at it. Only the head can be hurt.",
+        "windfall": "A huge orb appears in front of the head. Eat it and grow at once.",
+        "undertow": "Drags everybody near to the head, or into the body. The bigger it is, the farther it reaches.",
+        "glowrun": "Hold to sprint. The body glows, and shrinks for as long as it lasts."
+      },
+      "note": "Eat the small lights on the ground to grow. Nobody else can see them."
     }
   }
 }

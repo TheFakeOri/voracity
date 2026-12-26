@@ -234,6 +234,8 @@ void World::step(const Input* byFighter, size_t count) {
   }
   for (size_t i = 0; i < fighters_.size(); ++i) ops.control(fighters_[i], inputs[i]);
   ops.separate();
+  for (Fighter& f : fighters_) if (def(f.def).coil.exists()) ops.coil(f);
+  ops.orbs();
   ops.beams();
   size_t kept = 0;
   for (size_t i = 0; i < projectiles_.size(); ++i) {
@@ -312,6 +314,7 @@ void World::Ops::toHome(Fighter& f) {
   m = Memory{};
   m.level = level, m.order = order;
   if (f.brain == Brain::Creature) return;
+  f.bulk = w.def(f.def).coil.start;
   equip(f);
   for (int s = 0; s < SlotCount; ++s) f.cooldown[s] = w.def(f.def).abilities[s].warmup;
   m.think = random(.15f, .5f);  // nobody reacts to the gong instantly
@@ -345,6 +348,7 @@ void World::Ops::resetRound(std::vector<Event>& out) {
   w.things_.clear();
   w.noises_.clear();
   w.boards_.clear();
+  w.orbs_.clear();
   w.late_.clear();
   w.rebuild();
   w.phase_ = Phase::Countdown;
@@ -469,6 +473,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
     for (const int pressed : order) {
       const int s = pressed == Slot::Attack && f.swapped ? int(Slot::AltAttack) : pressed;
       const AbilityDef& a = w.ability(f, s);
+      if (d.coil.exists() && (pressed == Slot::Attack || pressed == Slot::Dash)) continue;      // both only make it sprint, see crawl()
       if (m.buffer[pressed] <= 0 || !a.exists() || a.charge.exists() || !w.ready(f, s) || (f.charging > 0 && pressed == Slot::Attack)) continue;
       if (f.swapped && (s == Slot::Ult || (s == Slot::AltAttack && f.shots <= 0))) continue;
       if ((a.needsRage && !f.enraged) || (a.shells > 0 && f.shells <= 0)) continue;
@@ -478,11 +483,13 @@ void World::Ops::control(Fighter& f, const Input& in) {
       m.spent[pressed] = pressed != Slot::Attack;
       Input to = in;
       if (a.onRelease) to.aim = m.wish[pressed];
+      if (d.coil.exists()) to.aim = f.pos + dirOf(f.facing) * 4.f;      // the pointer only steers
       startCast(f, s, to);
       break;
     }
   }
-  move(f, in, canAct);
+  if (d.coil.exists() && !f.dashing) crawl(f, in, canAct);
+  else move(f, in, canAct);
 }
 
 // The part of a move after its blow only holds up the same move and further attacks: any ability flows out of it, and an attack flows
@@ -707,7 +714,17 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     case EffectKind::Summon: return summon(f, e);
     case EffectKind::Become: return become(f, e.index, e.lasts);
     case EffectKind::Squares: return squares(f.id, f.team, f.castSlot, f.pos, e);
-    case EffectKind::Rays: return;               // only for things
+    case EffectKind::Rays: case EffectKind::Touch: case EffectKind::Sprint: return;      // for things, and for a body that is always there
+    case EffectKind::Feed: case EffectKind::Drag: {
+      glm::vec2 at = f.pos;
+      if (e.kind == EffectKind::Feed) at += dirOf(f.facing) * (e.range * sweepCircle(w.ground(), f.pos, f.pos + dirOf(f.facing) * e.range, radius, true).t), drop(at, float(e.amount));
+      Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
+      ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.range, ev.pos = at;
+      if (e.kind == EffectKind::Feed) return;
+      Event& all = emit(EventKind::Dragged, f, f.castDir, f.castSlot);
+      all.fx = e.fx, all.amount = e.range;
+      return;
+    }
     case EffectKind::Rift:
       f.rift = w.def(f.def).glide.inside, f.castSlot = -1, f.castTime = 0, f.vel = f.knock = {0, 0};
       f.invulnerable = std::max(f.invulnerable, f.rift + kStep);
@@ -893,6 +910,12 @@ bool World::Ops::advance(Projectile& p, float distance) {
     if (!p.level && high + (low - high) * at > std::max(1.2f, k.radius * 2)) continue;
     wall = {true, at, {0, 0}, -1}, thing = &t;
   }
+  if (float at = 0; p.bore != 2)                 // a long body in the way stops it, unless it flies over
+    if (glm::vec2 away{0}; const Fighter* body = w.scales(p.team, from, to, p.radius, at, away))
+      if ((!wall.hit || at < wall.t) && (p.level || high + (low - high) * at < 2 * w.thickness(*body) + p.radius)) {
+        wall = {true, at, away, -1}, thing = nullptr;
+        if (Event& ev = emit(EventKind::Turned, w.fighters_[size_t(p.owner)], away, p.slot); true) ev.other = body->id, ev.pos = from + (to - from) * at, ev.fx = p.effect.fx;
+      }
   const auto ends = [&](Shot::Ends end) { if (p.shot) shots.push_back({p.owner, p.shot, end}); };
   const auto left = [&](float t) { return p.effect.drop.at(p.travelled + distance * t); };      // of its damage, that part of this step on
   const auto hit = [&](const Fighter& t, float at) {
@@ -1082,6 +1105,15 @@ void World::Ops::endDash(Fighter& f) {
   }
 }
 
+float World::Ops::gait(Fighter& f) {
+  const CharacterDef& d = w.def(f.def);
+  float speed = d.speed * (1 - std::max(f.slowAmount, f.mud)) * (f.swapped ? d.swap.speed : 1.f) * (f.enraged ? d.rage.speed : 1.f) * (1 + std::max(f.haste, f.ground) + w.stats(f).speed + (f.sheathed ? d.sheath.speed : 0.f)) * (1 + strides(f));
+  if (f.castSlot >= 0 && f.castTime < w.casting(f).castTime - kEps) speed *= w.casting(f).moveScale;
+  if (f.sights > 0) speed *= 1 - (1 - w.ability(f, Slot::Attack).sights.move) * f.sights;
+  if (f.charging > 0 && f.chargeSlot >= 0) speed *= w.ability(f, f.chargeSlot).charge.move;
+  return speed;
+}
+
 void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
   Memory& m = w.memory_[size_t(f.id)];
   const CharacterDef& d = w.def(f.def);
@@ -1117,11 +1149,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     if (f.air > 0) f.air = std::max(kEps, m.dashLeft);
     if (m.dashLeft < kEps) endDash(f);
   } else if (f.perch == 0) {
-    float speed = d.speed * (1 - std::max(f.slowAmount, f.mud)) * (f.swapped ? d.swap.speed : 1.f) * (f.enraged ? d.rage.speed : 1.f) * (1 + std::max(f.haste, f.ground) + w.stats(f).speed + (f.sheathed ? d.sheath.speed : 0.f)) * (1 + strides(f));
-    if (f.castSlot >= 0 && f.castTime < w.casting(f).castTime - kEps) speed *= w.casting(f).moveScale;
-    if (f.sights > 0) speed *= 1 - (1 - w.ability(f, Slot::Attack).sights.move) * f.sights;
-    if (f.charging > 0 && f.chargeSlot >= 0) speed *= w.ability(f, f.chargeSlot).charge.move;
-    const glm::vec2 goal = want * speed;
+    const glm::vec2 goal = want * gait(f);
     const bool braking = glm::dot(goal, goal) < glm::dot(f.vel, f.vel);
     f.vel = approach(f.vel, goal, d.speed * (braking ? 14.f : 11.f) * kStep);
     if (d.summon.flies) f.pos = glm::clamp(f.pos + (f.vel + f.knock) * kStep, -w.arena().half + radius, w.arena().half - radius);
@@ -1151,7 +1179,8 @@ void World::Ops::separate() {
         a.pos -= aside, b.pos += aside;
         continue;
       }
-      const float ra = w.def(a.def).radius, rb = w.def(b.def).radius, overlap = ra + rb - glm::distance(a.pos, b.pos);
+      const auto wide = [&](const CharacterDef& d) { return d.coil.exists() ? d.radius * .55f : d.radius; };      // a head on the ground slips past, so that the body behind it can touch
+      const float ra = wide(da), rb = wide(db), overlap = ra + rb - glm::distance(a.pos, b.pos);
       if (overlap <= 0) continue;
       const glm::vec2 push = norm(b.pos - a.pos, dirOf(float(i + 3 * j))) * std::min(overlap * .4f, .11f);
       const bool heavyA = da.summon.boss && !db.summon.boss, heavyB = db.summon.boss && !da.summon.boss;   // a boss doesn't budge

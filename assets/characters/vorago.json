@@ -1,0 +1,34 @@
+{
+  "id": "vorago", "name": "Vorago", "model": "models/vorago/vorago.glb", "health": 165, "speed": 5.3, "radius": 0.45, "tall": 1.3, "color": [1.0, 0.66, 0.24],
+  "clips": { "idle": "idle", "run": "crawl", "attack": "crawl", "dash": "crawl", "cast": "spit", "maw": "maw", "hit": "hit", "death": "death" },
+  "coil": {
+    "most": 80, "start": 15, "length": [4, 16], "thick": [0.28, 0.5], "turn": [230, 165],
+    "stronger": 0.6, "again": 0.5, "farther": 1.2, "reach": 1.3, "apart": 3, "left": 0.5
+  },
+  "abilities": {
+    "attack": {
+      "id": "long_body", "name": "The Long Body", "clip": "attack", "fx": "scale_scrape", "cooldown": 0.5, "castTime": 0,
+      "icon": "ui/vorago/long_body.png",
+      "effects": [ { "kind": "touch", "damage": 25, "knockback": 7, "fx": "scale_scrape" } ],
+      "about": "Whoever touches the body behind the head gets hurt and thrown back, and shots stop at it. Only the head can be hurt. It grows with every orb eaten."
+    },
+    "skill": {
+      "id": "windfall", "name": "Windfall", "clip": "cast", "fx": "windfall", "cooldown": 10, "castTime": 0.12, "recover": 0.1,
+      "icon": "ui/vorago/windfall.png",
+      "effects": [ { "kind": "feed", "at": 0.08, "amount": 12, "range": 3, "fx": "windfall" } ],
+      "about": "A huge orb appears right in front of the head. Eat it and grow at once."
+    },
+    "skill2": {
+      "id": "undertow", "name": "Undertow", "clip": "maw", "fx": "undertow", "cooldown": 7, "castTime": 0.8, "recover": 0.1,
+      "icon": "ui/vorago/undertow.png",
+      "effects": [ { "kind": "drag", "at": 0.1, "duration": 0.7, "range": 5.5, "speed": 15, "fx": "undertow" } ],
+      "about": "The jaws open, and everybody close by is dragged to the head, or against the body if that is in between. The bigger the body, the farther it reaches."
+    },
+    "dash": {
+      "id": "glowrun", "name": "Glowrun", "clip": "dash", "cooldown": 0.1, "castTime": 0,
+      "icon": "ui/vorago/glowrun.png",
+      "effects": [ { "kind": "sprint", "speed": 1.6, "amount": 7 } ],
+      "about": "Hold to sprint. The body burns bright and shrinks for as long as it lasts, and leaves small orbs behind."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "folder": "models/vorago/",
+  "coil": { "pieces": ["vorago_body_c", "vorago_body_a", "vorago_body_c", "vorago_body_b"], "tail": "vorago_tail", "neck": "neck", "radius": 0.4, "length": 1.36, "head": [0.80, 1.18], "lift": 0.12, "low": -0.14 },
+  "stances": { "coil": { "idle": "idle", "run": "crawl", "strides": [4.2, 4.2, 4.2, 4.2] } },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "hit",
+  "enter": { "clip": "roar" },
+  "win": { "clip": "roar" },
+  "abilities": {
+    "windfall": { "clip": "spit", "strike": 0.2 },
+    "undertow": { "clip": "maw", "strike": 0.1 }
+  }
+}

@@ -123,10 +123,11 @@ struct Teller {
           case EffectKind::Recall: how = "to every enemy on its way back to you"; break;
           case EffectKind::Beam: how = "to the first enemy in its way, for " + seconds(e.duration); break;
           case EffectKind::Rays: how = times > 1 ? each : "to every enemy the rays touch"; break;
+          case EffectKind::Touch: how = "to whoever touches your body"; break;
           case EffectKind::Squares: how = e.once ? "to every enemy on the squares" : "for each square somebody steps on"; break;
           default: how = "to every enemy within " + metres(e.radius); break;
         }
-        damage(e.type, e.damage * float(times), strength, how, e.kind == EffectKind::Beam);
+        damage(e.type, e.damage * float(times), strength * (e.kind == EffectKind::Touch && w && f && f->def == def ? w->touch(*f) : 1.f), how, e.kind == EffectKind::Beam);
         if (e.echo > 0) damage(e.type, e.damage, strength, "again from your shadow, which follows " + seconds(e.echo) + " later");
       }
       if (e.drop.exists()) note("Full damage up to " + metres(e.drop.from) + ", then less and less: " + percent(e.drop.least) + " from " + metres(e.drop.to) + " on");
@@ -140,6 +141,10 @@ struct Teller {
         case EffectKind::Summon: summoned(e.index, e.count); break;
         case EffectKind::Become: if (e.lasts > 0) note("Lasts " + seconds(e.lasts * (1 + has.abilities))); break;
         case EffectKind::SwapWeapon: if (e.shots > 0) other(e.shots); break;
+        case EffectKind::Touch: note(percent(defs[size_t(def)].coil.stronger) + " more damage when you are full-grown"); break;
+        case EffectKind::Feed: note("Worth " + plain(float(e.amount)) + " small orbs. You are full-grown with " + plain(defs[size_t(def)].coil.most)); break;
+        case EffectKind::Drag: note("Drags for " + seconds(e.duration)), note("Reaches " + metres(list[i].range * (1 + defs[size_t(def)].coil.farther)) + " when you are full-grown"); break;
+        case EffectKind::Sprint: note(percent(e.speed - 1) + " faster"), note("Costs " + plain(float(e.amount)) + " size a second. " + percent(defs[size_t(def)].coil.left) + " of that stays behind as orbs"); break;
         case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;
         default: break;
       }
@@ -299,7 +304,7 @@ struct Teller {
     if (slot == Ult && d.beam.charge > 0 && d.beam.idle > 0) {
       out.facts.push_back("Charges in " + seconds(wait / d.beam.idle));
       note("Charges faster with every stack of light on an enemy, in " + seconds(wait / d.beam.most) + " at best");
-    } else if (!a.free() && wait > 0) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
+    } else if (!a.free() && wait > 0 && list.front().kind != EffectKind::Sprint) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
     if (a.missed > 0) note("If it meets nothing: ready again after " + seconds(a.missed));
     float reach = 0;
     for (const Effect& e : list) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, scaled(e, extent).range);

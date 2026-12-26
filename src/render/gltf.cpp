@@ -669,6 +669,12 @@ void evaluateLayers(const ModelData& m, const std::vector<ClipLayer>& layers, co
 }
 
 bool poseInstance(const ModelData& m, const Instance& in, PoseScratch& s) {
+  if (!in.bones.empty() && !m.skins.empty()) {
+    s.globals = m.restGlobals;
+    const std::vector<int>& joints = m.skins.front().joints;
+    for (size_t i = 0; i < std::min(joints.size(), in.bones.size()); ++i) s.globals[size_t(joints[i])] = in.bones[i];
+    return true;
+  }
   if (m.clips.empty()) return false;
   if (!in.layers.empty()) { evaluateLayers(m, in.layers, in.turns, s); return true; }
   if (in.clipA < 0 && in.clipB < 0) return false;

@@ -94,6 +94,8 @@ TEST(cues, every_character_is_covered) {
           used |= a.has(e.kind == EffectKind::Dash ? "dash" : e.kind == EffectKind::Lob ? "boom" : "fire", e.fx);
           if (e.damage > 0) need("hit", e.fx);
           if (e.kind == EffectKind::Dash) need("dash", e.fx);
+          if (e.kind == EffectKind::Touch) used |= a.has("hit", e.fx);
+          if (e.kind == EffectKind::Sprint) need("sprinted", c.id), need("sprinting", c.id), used = true;
           if (e.kind == EffectKind::Projectile) need("wall", e.fx);
           if (e.kind == EffectKind::Lob) need("boom", e.fx);
           if (e.burn > 0) need("zone", e.fx);

@@ -188,7 +188,7 @@ void abilities_reach_farther() {
   const std::vector<CharacterDef> all = cast();
   int grown = 0;
   for (const CharacterDef& c : all) {
-    if (c.summon.life > 0 || c.hidden) continue;
+    if (c.summon.life > 0 || c.hidden || c.coil.exists()) continue;        // what crawls hurts with its body, wherever that has got to by then
     for (const int slot : {int(Skill), int(Skill2), int(Skill3), int(Ult)}) {
       if (!c.abilities[slot].exists()) continue;
       const auto far = [&](bool larger) {

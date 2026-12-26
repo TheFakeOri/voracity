@@ -722,7 +722,8 @@ void Game::handle(const Event& e) {
         effects_.muzzle(style.gun ? f.pos : e.pos, e.dir, muzzleOf(e.fighter), style);   // a gun is measured from the body
         if (style.gun && e.fighter == me_) camera_.shake(style.gun == 2 ? .28f : style.gun == 3 ? .16f : .05f);
         if (effect->splash > 0) camera_.shake(.12f * nearness(e.pos));
-      } else if (effect->kind == EffectKind::AreaBurst) {
+      } else if (effect->kind == EffectKind::Feed) { if (world_->coils(me())) effects_.windfall(e.pos); }
+      else if (effect->kind == EffectKind::AreaBurst) {
         effects_.burst(e.pos, e.amount, style);
         camera_.shake(.22f * style.weight * nearness(e.pos));
       }
@@ -738,6 +739,7 @@ void Game::handle(const Event& e) {
       FighterView& t = views_[size_t(e.other)];
       const float heavy = saturate(e.amount / 24.f);
       if (shown) effects_.hit(e.pos, e.dir, style, heavy);
+      if (shown && e.fx == "scale_scrape") effects_.scrape(e.pos, e.dir, heavy);
       if (inEyes()) {
         const Fighter& victim = fighters[size_t(e.other)];
         if (e.other == me_ && valid(e.fighter) && e.fighter != me_) eyes_.hurt(safeDir(fighters[size_t(e.fighter)].pos - victim.pos, -e.dir), heavy);
@@ -882,6 +884,14 @@ void Game::handle(const Event& e) {
     case EventKind::Bounced:
       if (e.fx == "blade_throw") { if (inView(e.pos) || e.fighter == me_) effects_.ricochet(e.pos, e.dir, style), camera_.shake(.06f * nearness(e.pos)); break; }
       if (inView(e.pos)) effects_.wallHit(e.pos, -e.dir, styleFor("dust", EffectKind::Projectile, {1, 1, 1})), effects_.thud(e.pos, .5f), camera_.shake(.05f); break;
+    case EventKind::Ate: {
+      if (v.coils.exists() && (e.amount > 3 || v.coils.gulps.size() < 6)) v.coils.gulps.push_back({0, std::min(.55f, .12f + .055f * e.amount)});
+      if (shown && (e.fighter == me_ || v.seen > .5f)) effects_.swallow(ground(f.pos + dirOf(f.facing) * .5f, .62f), world_->coils(me()) ? orbColor(int(e.amount)) : def.color * .6f, e.amount);
+      if (e.fighter == me_ && e.amount > 3) camera_.shake(.12f);
+      break;
+    }
+    case EventKind::Turned: if (inView(e.pos)) effects_.deflect(e.pos, e.dir, style.color); break;
+    case EventKind::Sprinted: case EventKind::Dragged: break;                 // seen for as long as they last
     case EventKind::Struck: if (inView(e.pos)) effects_.wallHit(e.pos, e.dir, styleFor("bullet", EffectKind::Projectile, {1, 1, 1})); break;
     case EventKind::Reflected:
       if (!inView(e.pos) && e.fighter != me_) break;
@@ -1236,6 +1246,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
       if (v.streak > .045f && v.dashStyle.stuff != FxStyle::Dust && world_->def(f.def).summon.hover <= 0) { v.streak = 0; addGhost(i); }
     }
     threads(i, dt);
+    if (world_->coils(f)) coil(i, dt);
     if (f.castSlot >= 0 && f.castSlot != Dash && v.seen > .5f) {
       const AbilityDef& a = world_->casting(f);
       const EffectKind kind = a.effects.front().kind;
@@ -1477,11 +1488,14 @@ Instance Game::fighterInstance(size_t index) const {
   i.model = look.model;
   float up = risen(index);
   if (v.actor.ready()) up += v.actor.height();
+  const float large = v.coils.exists() ? v.coils.head : 1;
+  if (v.coils.exists()) up += v.coils.rise;
   glm::mat4 m = glm::translate(glm::mat4(1), ground(v.pos + v.jolt, up));
   const glm::vec2 over = v.lean + v.tilt;
   if (float l = glm::length(over); l > 1e-3f) m = glm::rotate(m, l, glm::vec3(over.y / l, 0, -over.x / l));
   if (v.actor.ready()) {
-    i.transform = glm::scale(glm::rotate(m, v.actor.facing() + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
+    i.transform = glm::scale(glm::rotate(m, v.actor.facing() + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale * large));
+    if (v.coils.exists()) i.glow = v.coils.glow;
     v.actor.pose(i);
     return i;
   }
@@ -1989,6 +2003,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     const float fall = kit(i) ? std::clamp(kit(i)->death.length, .6f, 1.6f) : look.clips.death >= 0 ? std::clamp(look.info[size_t(look.clips.death)].duration, .6f, 1.2f) : .15f;
     if (f.act == Act::Dead) body.dissolve = saturate((v.dead - fall) / kDissolve);
     else body.dissolve = 1 - v.appear;
+    if (world_->coils(f)) coil(scene, i, body);     // what of it can be seen, even if its head can't
     if (v.seen < 1) { body.tint.a = v.seen; body.castShadow = false; }
     if (v.seen <= 0 || Rifts::gone(f)) continue;
     if (f.cover && f.team == fighters[size_t(me_)].team) body.tint.a *= .8f;       // out of sight, as long as it keeps still
@@ -2079,6 +2094,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (lens) for (Rifts::Body& b : flying) b.seen = 1;
   rifts_.emit(scene, *world_, flying, lens ? -1 : me_, lens || padded_ || steers_ ? nullptr : &aim_);
   if (!posed) carried(scene);
+  if (!posed && !lens) orbs(scene);
   if (!lens) preview(scene);
   for (const Remains& r : remains_) if (r.team == fighters[size_t(me_)].team || inView(r.pos)) scene.instances.push_back(r.instance);
   squares(scene);

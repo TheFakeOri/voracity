@@ -37,6 +37,7 @@ struct Instance {
   std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
   std::vector<NodeTurn> turns;                 // only together with layers
   std::vector<int> hidden;                     // nodes whose meshes are not drawn
+  std::vector<glm::mat4> bones;                // where the joints of its skin are, in their order and relative to `transform`, instead of any clip
   int parent = -1, parentNode = -1;            // rides on this node of an earlier instance in the scene; `transform` is then relative to the node
 };
 struct PointLight { glm::vec3 pos{0}; float radius = 5; glm::vec3 color{1}; };  // HDR colour

@@ -130,6 +130,15 @@ struct World::Ops {
   bool nudge(Projectile&, Thing& with, glm::vec2 dir);   // a shot of its owner runs into it. True if the shot goes on
   void ring(Fighter&, const Effect&);
   void haul(Fighter&);                              // the way of a dash that carries
+  // A long body (coil.cpp)
+  float gait(Fighter&);                             // how fast anybody runs just now
+  void crawl(Fighter&, const Input&, bool canAct);  // takes the place of move()
+  void coil(Fighter&);                              // the body follows and hurts whoever touches it
+  void uncoil(Fighter&);                            // lies down behind the head, for want of a way it took
+  void drag(Fighter&);                              // pulls opponents to the head
+  void drop(glm::vec2 pos, float worth);            // an orb
+  void orbs();
+  void slither(const Fighter& self, const Fighter& foe, Input&);     // a bot with such a body
   // Pieces and squares
   void command(Fighter&, const Input&);             // orders for the pieces
   void ride(Thing&);
