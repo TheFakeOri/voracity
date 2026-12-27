@@ -4,7 +4,9 @@ A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable 
 
 ## Play
 
-Run `voracity.exe` in this folder. If you downloaded the project from GitHub there is no `voracity.exe` yet, so build it first (see below). It needs Windows 10 or 11 (64-bit) and a graphics driver with Vulkan 1.3. Nothing has to be installed.
+If you got the small zip, unpack it and start `Play Voracity.exe`. The first time it downloads the rest of the game, and it goes on where it stopped if you close it or lose the connection. After that it starts the game at once.
+
+Otherwise run `voracity.exe` in this folder. If you downloaded the project from GitHub there is no `voracity.exe` yet, so build it first (see below). It needs Windows 10 or 11 (64-bit) and a graphics driver with Vulkan 1.3. Nothing has to be installed.
 
 | Control | Action |
 |---|---|
@@ -216,7 +218,7 @@ Whenever somebody who is lit is behind him, his neck gets cold and he runs 27% f
 
 His ultimate charges by light. Without any it charges at a quarter of the usual speed. Every stack of Lit on any opponent makes it faster, up to three times the usual speed. The box of the ultimate shows how far it is, and glows while it charges faster than usual.
 
-The searchlight adds a stack of Lit for every quarter of a second in it. The stacks wear off one by one, one every 3 seconds. With each you take 0.5% more magic damage from everybody. Each also makes your noises carry 5% farther and lets the Hush hurt you 2% more, but only the first 20 count for that. The Hush hears lit opponents breathe. At 60 stacks you are stunned for 2 seconds, and then all of them are gone.
+The searchlight adds a stack of Lit for every quarter of a second in it. The stacks wear off one by one, one every 3 seconds. With each you take 0.5% more magic damage from everybody. Each also makes your noises carry 5% farther and lets the Hush hurt you 2% more, but only the first 20 count for that. The Hush hears lit opponents breathe. At 40 stacks, about 10 seconds of light, you are stunned for 2 seconds, and then all of them are gone.
 
 Orsin plays with a deck. It is put together at random when the match starts: six monsters, three traps and three spells. He holds up to five cards, begins each round with four and draws one every 5 seconds. A used card goes to the discards, which are shuffled into a new pile when the old one is empty. Every 18 seconds he is offered three new cards. Hold G and turn the wheel to choose one, or the marked one joins the deck after 12 seconds. The deck keeps its new cards for the whole match, up to 24.
 
@@ -516,7 +518,7 @@ Twenty items with a rule of their own, marked with a small golden claw in the sh
 | II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
 | II | Body | Bitter Kettle | Active, 8 s | +5 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3 metres. Best against those who fight up close. |
 | II | Abilities | Moth Jar | Passive | Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds. |
-| II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
+| II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Adds half as many stacks again to every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
 | II | Abilities | Slowing Hex | Active, 70 s | +8% magical damage. Hexes the opponent closest to your aim, up to 10 metres away, for 7 seconds: they are 20% slower and can't dash, leap or use anything else that moves them. |
 | III | Weapon | Late Shadow | Passive | +5% physical damage. A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage. |
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
@@ -595,6 +597,8 @@ You need CMake 3.21 or later and a C++20 compiler. The libraries are in `third_p
     cmake --build build --config Release
 
 With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay tests with `ctest --test-dir build -C Release`.
+
+To give the game to somebody, merge into `main` first, build that, and run `python tools/make_download.py build voracity.zip`. The zip is a few megabytes: Play Voracity fetches the assets from this repository, so it has to stay public. Whoever has an older version nearby on the PC only downloads what changed.
 
 ## Add a character
 

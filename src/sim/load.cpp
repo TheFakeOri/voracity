@@ -890,7 +890,7 @@ TrickDef readTrick(const Node& n) {
     case Trick::Thread: need({"time", "amount", "most", "range"}); break;
     case Trick::Mark: need({"apply"}); break;
     case Trick::Scars: need({"most"}); if (t.most > .99f) n.at("most").fail("must not be more than 0.99"); break;
-    case Trick::Double: need({"range"}); break;
+    case Trick::Double: need({"range", "amount"}); break;
     case Trick::Streak: need({"most", "stats"}); break;
     case Trick::Arsenal: need({"time", "amount", "stats"}); break;
     case Trick::Expose: need({"apply"}); break;
