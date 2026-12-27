@@ -499,7 +499,7 @@ void World::Ops::release(Fighter& f, int place, glm::vec2 aim, int other) {
   if (p.strikes && other >= 0) {
     const glm::vec2 at = w.fighters_[size_t(other)].pos;
     for (const Fighter& t : w.fighters_)
-      if (canHit(f.team, t) && (t.id == other || (p.strike.radius > 0 && !t.up() && glm::distance(t.pos, at) <= p.strike.radius + w.def(t.def).radius && w.clearSight(at, t.pos))))
+      if (canHit(f.team, t) && (t.id == other || (p.strike.radius > 0 && !t.up() && glm::distance(w.flesh(t, at), at) <= p.strike.radius + w.def(t.def).radius && w.clearSight(at, t.pos))))
         hits.push_back({f.id, t.id, -1, norm(t.pos - f.pos, dirOf(f.facing)), p.strike});
   }
   item = before;

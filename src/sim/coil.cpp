@@ -5,7 +5,9 @@
 namespace vor {
 namespace {
 constexpr float kStep = World::kStep, kEps = 1e-4f, kTwoPi = 6.2831853f, kLink = Fighter::kLink;
-constexpr float kNeck = .8f;          // the first metres behind the head neither hurt nor shield, so that the head can be hit from the side
+constexpr float kNeck = .3f;          // the first metres behind the skull neither hurt nor shield
+constexpr float kFlare = 1.1f;        // over so many metres behind that the neck narrows from the width of the head to that of the body
+constexpr float kSnout = .62f;        // how thick a long head is at its tip, of its radius
 constexpr float kShut = .15f;         // the plates around the head when it is shut
 constexpr float kOver = .6f;          // seconds that anybody has at least to climb over the body once it has hurt them
 constexpr float kBreath = 1.5f;       // orbs it has to have to begin a sprint
@@ -18,15 +20,15 @@ glm::vec2 closest(glm::vec2 a, glm::vec2 b, glm::vec2 p) {
   return l < 1e-8f ? a : a + ab * std::clamp(glm::dot(p - a, ab) / l, 0.f, 1.f);
 }
 glm::vec2 turned(glm::vec2 v, float a) { return {v.x * cosOf(a) - v.y * sinOf(a), v.y * cosOf(a) + v.x * sinOf(a)}; }
-// The place on the body, neck aside, that is closest to p. False if there is no body yet.
-bool nearestScale(const Fighter& f, glm::vec2 p, glm::vec2& at, float neck = kNeck) {
-  float best = 1e9f, far = glm::distance(f.pos, f.trail.front());
+// The place on the body, neck aside, that is closest to p, and how far behind the head it is. Below zero if there is no body yet.
+float nearestScale(const Fighter& f, glm::vec2 p, glm::vec2& at, float neck) {
+  float where = -1, best = 1e9f, far = glm::distance(f.pos, f.trail.front());
   for (size_t i = 0; i + 1 < f.trail.size(); ++i, far += kLink) {
     if (far < neck) continue;
     const glm::vec2 c = closest(f.trail[i], f.trail[i + 1], p);
-    if (const float d = glm::dot(p - c, p - c); d < best) best = d, at = c;
+    if (const float d = glm::dot(p - c, p - c); d < best) best = d, at = c, where = far;
   }
-  return best < 1e9f;
+  return where;
 }
 }  // namespace
 
@@ -34,6 +36,38 @@ float World::length(const Fighter& f) const {
   if (f.trail.empty()) return 0;
   const CoilDef& c = def(f.def).coil;
   return std::min(c.at(c.length, f.bulk), glm::distance(f.pos, f.trail.front()) + float(f.trail.size() - 1) * kLink);
+}
+World::Skull World::skull(const Fighter& f) const {
+  const CoilDef& c = def(f.def).coil;
+  if (c.ahead[1] <= 0 && c.behind[1] <= 0) return {f.pos, f.pos};
+  const auto to = [&](float far) { const glm::vec2 end = f.pos + dirOf(f.facing) * far; return f.pos + (end - f.pos) * sweepCircle(ground(), f.pos, end, .1f, false).t; };
+  return {to(-c.at(c.behind, f.bulk)), to(c.at(c.ahead, f.bulk))};
+}
+glm::vec2 World::flesh(const Fighter& f, glm::vec2 p) const {
+  if (!def(f.def).coil.exists()) return f.pos;
+  const Skull s = skull(f);
+  const glm::vec2 at = closest(s.back, s.front, p);
+  const float front = glm::dot(at - f.pos, dirOf(f.facing)), slim = def(f.def).radius * (1 - kSnout) * std::clamp(front / std::max(.1f, def(f.def).coil.at(def(f.def).coil.ahead, f.bulk)), 0.f, 1.f);
+  return at - norm(p - at, {0, 0}) * slim;                  // the snout is narrower than what everybody takes for the radius
+}
+bool World::brushes(glm::vec2 a, glm::vec2 b, float radius, const Fighter& f, float& t, float share) const {
+  const float wide = def(f.def).radius * share;
+  if (!def(f.def).coil.exists()) return sweepHits(a, b, radius, f.pos, wide, t);
+  const Skull s = skull(f);
+  const int n = std::max(1, int(std::ceil(glm::distance(s.back, s.front) / .15f)));
+  bool any = false;
+  const float most = std::max(.1f, def(f.def).coil.at(def(f.def).coil.ahead, f.bulk));
+  for (int i = 0; i <= n; ++i) {
+    const glm::vec2 p = s.back + (s.front - s.back) * (float(i) / float(n));
+    const float slim = 1 - (1 - kSnout) * std::clamp(glm::dot(p - f.pos, dirOf(f.facing)) / most, 0.f, 1.f);
+    if (float at = 0; sweepHits(a, b, radius, p, wide * slim, at) && (!any || at < t)) t = at, any = true;
+  }
+  return any;
+}
+float World::thickness(const Fighter& f, float far) const {
+  const CoilDef& c = def(f.def).coil;
+  const float body = thickness(f), t = std::clamp((far - c.at(c.behind, f.bulk)) / kFlare, 0.f, 1.f);
+  return c.behind[1] <= 0 ? body : std::max(body, def(f.def).radius * .85f + (body - def(f.def).radius * .85f) * t * t * (3 - 2 * t));
 }
 glm::vec2 World::along(const Fighter& f, float far) {
   glm::vec2 from = f.pos;
@@ -49,15 +83,18 @@ const Fighter* World::scales(int team, glm::vec2 from, glm::vec2 to, float radiu
   at = 1;
   for (const Fighter& f : fighters_) {
     if (f.trail.empty() || f.team == team || f.act == Act::Dead || f.aloft()) continue;
-    const float thick = thickness(f), neck = f.hood > 0 ? 0.f : kNeck;
+    const float neck = f.hood > 0 ? 0.f : def(f.def).coil.at(def(f.def).coil.behind, f.bulk) + kNeck;
     float far = glm::distance(f.pos, f.trail.front());
     const auto meets = [&](glm::vec2 p, float wide) {
       if (glm::dot(to - from, p - from) > 0)                       // what flies away from it is let go
         if (float t = 0; sweepHits(from, to, radius, p, wide, t) && t < at) at = t, first = &f, normal = norm(from + (to - from) * t - p, norm(from - to, {0, 1}));
     };
-    if (f.hood > 0) meets(f.pos, def(f.def).radius + kShut);
+    if (float t = 0; f.hood > 0 && brushes(from, to, radius + kShut, f, t)) {
+      const glm::vec2 way = from + (to - from) * t, p = flesh(f, way);
+      if (glm::dot(to - from, p - from) > 0 && t < at) at = t, first = &f, normal = norm(way - p, norm(from - to, {0, 1}));
+    }
     for (const glm::vec2& p : f.trail) {
-      if (far >= neck) meets(p, thick);
+      if (far >= neck) meets(p, thickness(f, far));
       far += kLink;
     }
   }
@@ -86,6 +123,8 @@ void World::Ops::crawl(Fighter& f, const Input& in, bool canAct) {
   const float fast = can ? gait(f) * (f.sprinting ? sprint.speed : 1.f) : 0.f, now = glm::length(f.vel);
   const float next = now + std::clamp(fast - now, -d.speed * 9 * kStep, d.speed * 7 * kStep);
   f.vel = dirOf(f.facing) * next;
+  if (const glm::vec2 snout = f.pos + dirOf(f.facing) * c.at(c.ahead, f.bulk); c.ahead[1] > 0)      // it doesn't push its snout into a wall, but slides along
+    if (const Sweep s = sweepCircle(w.ground(), f.pos, snout, d.radius * kSnout * .8f, true); s.hit) f.vel -= s.normal * std::min(0.f, glm::dot(f.vel, s.normal));
   glm::vec2 ran = f.vel;                         // a wall takes the way, not the will
   slide(w.ground(), f.pos, (f.vel + f.knock) * kStep, d.width(), &ran, &f.knock);
   f.knock *= .8607079764f;                       // as in move()
@@ -131,7 +170,8 @@ void World::Ops::coil(Fighter& f) {
 
   Effect touch = w.def(f.def).abilities[Slot::Attack].effects.front();
   touch.damage *= w.touch(f);
-  const float thick = w.thickness(f), again = std::max(kOver, c.again / (1 + w.stats(f).rate));
+  const float neck = c.at(c.behind, f.bulk) + kNeck;
+  const float again = std::max(kOver, c.again / (1 + w.stats(f).rate));
   for (Fighter& t : w.fighters_) {
     if (t.team == f.team || t.act == Act::Dead || t.up() || t.aloft() || t.entering > 0 || w.def(t.def).summon.flies) continue;
     // Whoever has paid for it may climb over: it holds nobody up, so that it can't lock anybody in.
@@ -139,17 +179,16 @@ void World::Ops::coil(Fighter& f) {
     if (wait > 0 || !canHit(f.team, t)) continue;
     const float wide = w.def(t.def).radius;
     glm::vec2 at = f.pos;
-    bool met = f.hood > 0 && glm::distance(f.pos, t.pos) < wide + w.def(f.def).radius + kShut;
-    if (!met) met = nearestScale(f, t.pos, at) && glm::distance(at, t.pos) < wide + thick;
+    bool met = f.hood > 0 && glm::distance(at = w.flesh(f, t.pos), t.pos) < wide + w.def(f.def).radius + kShut;
+    if (!met) if (const float far = nearestScale(f, t.pos, at, neck); far >= 0) met = glm::distance(at, t.pos) < wide + w.thickness(f, far);
     if (met) wait = again, hits.push_back({f.id, t.id, Slot::Attack, norm(t.pos - at, dirOf(f.facing)), touch});
   }
   if (f.grind > 0) return;                       // what others have built gives way
   for (Thing& t : w.things_) {
     if (t.gone || t.team == f.team || w.kind(t).health <= 0) continue;
-    const glm::vec2 head = nearest(t, f.pos);
-    glm::vec2 at = f.pos;
-    bool met = glm::distance(head, f.pos) < w.def(f.def).radius + .12f;
-    if (!met && nearestScale(f, t.pos, at)) met = glm::distance(nearest(t, at), at) < thick + .05f;
+    glm::vec2 at = w.skull(f).front;
+    bool met = glm::distance(nearest(t, at), at) < w.def(f.def).radius + .12f || glm::distance(nearest(t, f.pos), at = f.pos) < w.def(f.def).radius + .12f;
+    if (!met) if (const float far = nearestScale(f, t.pos, at, neck); far >= 0) met = glm::distance(nearest(t, at), at) < w.thickness(f, far) + .05f;
     if (met && strike(t, f, touch.damage, nearest(t, at), norm(t.pos - at, dirOf(f.facing)))) f.grind = kGrind;
   }
 }
@@ -161,9 +200,9 @@ void World::Ops::drag(Fighter& f) {
     const Effect e = scaled(each, w.extent(f, f.castSlot));
     for (Fighter& t : w.fighters_) {
       if (!canHit(f.team, t) || t.up() || t.aloft() || t.dashing || w.def(t.def).summon.boss) continue;
-      const glm::vec2 way = f.pos - t.pos;
+      const glm::vec2 way = w.flesh(f, t.pos) - t.pos;           // the nearest part of the head
       const float far = glm::length(way), gap = far - w.def(f.def).radius - w.def(t.def).radius;
-      if (gap <= 0 || far > e.range + w.def(t.def).radius || !w.clearSight(f.pos, t.pos)) continue;
+      if (gap <= 0 || glm::distance(f.pos, t.pos) > e.range + w.def(t.def).radius || !w.clearSight(f.pos, t.pos)) continue;
       const glm::vec2 step = way * (std::min(gap, e.speed * kStep) / far);
       if (w.def(t.def).summon.flies) t.pos += step; else slide(w.ground(), t.pos, step, w.def(t.def).width());
       w.memory_[size_t(t.id)].lastHitBy = f.id;
@@ -240,10 +279,11 @@ void World::Ops::orbs() {
     const CoilDef& c = w.def(f.def).coil;
     if (!c.exists() || f.act == Act::Dead || f.aloft()) continue;
     const float mouth = w.def(f.def).radius;
+    const glm::vec2 jaws = w.skull(f).front;
     std::erase_if(w.orbs_, [&](Orb& o) {
-      const glm::vec2 way = f.pos - o.pos;
+      const glm::vec2 way = jaws - o.pos;          // it comes from anywhere around the head, and is eaten at the front
       const float far = glm::length(way), wide = mouth + .12f * std::sqrt(o.worth);
-      if (far > c.reach + wide || o.age < .12f) return false;
+      if (o.age < .12f || (far > wide && glm::distance(w.flesh(f, o.pos), o.pos) > c.reach + wide)) return false;
       if (far > wide) { o.pos += way * (std::min(far, (kOrbSpeed + glm::length(f.vel)) * kStep) / far); return false; }
       f.bulk = std::min(c.most, f.bulk + o.worth);
       Event& e = emit(EventKind::Ate, f, dirOf(f.facing));
@@ -257,11 +297,11 @@ void World::Ops::orbs() {
 void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
   Memory& m = w.memory_[size_t(self.id)];
   const CharacterDef& me = w.def(self.def);
-  const float full = self.bulk / me.coil.most, body = me.width() - .03f, dist = glm::distance(m.seenPos, self.pos);
+  const float full = self.bulk / me.coil.most, body = me.width() - .03f, dist = glm::distance(m.seenPos, self.pos), snout = me.coil.at(me.coil.ahead, self.bulk);
   const glm::vec2 ahead = dirOf(self.facing);
   glm::vec2 want = ahead;
   const glm::vec2 apart = norm(self.pos - m.seenPos, ahead);
-  const bool shy = m.visible && full < .5f && dist < 10 && self.storm <= 0;       // too small to close around anybody: it eats with its back to them, as shots stop at the body
+  const bool shy = m.visible && full < .9f && dist < 10 && self.storm <= 0;       // not large enough yet to risk its long head: it eats with its back to them, as shots stop at the body
   const bool hunts = m.visible && !shy && dist < 14;
   const auto clear = [&](glm::vec2 to) { return !sweepCircle(w.ground(), self.pos, to, body, true).hit; };
   if (hunts && clear(m.seenPos)) {
@@ -269,7 +309,7 @@ void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
     float blade = 0;                             // the head stays out of its reach
     for (const Effect& e : w.ability(foe, Slot::Attack).effects) if (e.kind == EffectKind::MeleeCone) blade = std::max(blade, e.range);
     const glm::vec2 foePos = m.seenPos + m.seenVel * (.25f * m.lead), off = self.pos - foePos, out = norm(off, -ahead);
-    const float far = glm::length(off), ring = blade > 0 ? std::clamp(w.length(self) / 6.6f, blade + .9f, blade + 2.f) : std::clamp(w.length(self) / 7.2f, 1.f, 1.8f);
+    const float far = glm::length(off), ring = blade > 0 ? std::clamp(w.length(self) / 6.6f, blade + .9f + snout * .7f, blade + 2.f + snout * .7f) : std::clamp(w.length(self) / 7.2f, 1.f, 1.8f);
     glm::vec2 round{out.y, -out.x};
     if (const float turns = glm::dot(round, ahead); std::abs(turns) > .15f ? turns < 0 : m.strafe < 0) round = -round;
     want = round + out * std::clamp((ring - far) * .8f, -2.2f, 1.2f);
@@ -277,14 +317,14 @@ void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
   } else if (shy) {
     want = apart + ahead * .4f;
     in.hold[Slot::Dash] = dist < 4;
-  } else if (m.visible || full > .42f) {         // big enough to go looking for somebody
+  } else if (m.visible || full > .8f) {         // big enough to go looking for somebody
     m.pathTime -= kStep;
     if (m.pathTime <= 0 || glm::distance(self.pos, m.waypoint) < .6f) m.pathTime = .25f, m.waypoint = waypoint(self.pos, m.seenPos, body);
     want = m.waypoint - self.pos;
   }
   if (!hunts || full < .5f) {                    // food on the way, and any food at all while it is small
     const Orb* best = nullptr;
-    float least = hunts ? 2.2f : full > .42f ? 4.f : 16.f;
+    float least = hunts ? 2.2f : full > .8f ? 4.f : 16.f;
     for (const Orb& o : w.orbs_) {
       const glm::vec2 to = o.pos - self.pos;
       const float d = glm::length(to), cost = d * (1.6f - .6f * glm::dot(norm(to, ahead), ahead)) - o.worth * .5f;
@@ -307,10 +347,10 @@ void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
     for (const Projectile& p : w.projectiles_) if (p.team != self.team && glm::length(p.vel) > 1 && p.travelled > glm::length(p.vel) * .18f) {
       const glm::vec2 way = self.pos - p.pos, dir = norm(p.vel, ahead);
       const float along = glm::dot(way, dir);
-      if (along > 0 && along < glm::length(p.vel) * .4f && std::abs(way.x * dir.y - way.y * dir.x) < me.radius + p.radius + .3f) return true;
+      if (along > 0 && along < glm::length(p.vel) * .4f && std::abs(way.x * dir.y - way.y * dir.x) < me.radius + p.radius + .3f + snout * .5f) return true;
     }
     if (!m.visible || foe.castSlot < 0 || foe.castTime < .1f || foe.castTime > w.casting(foe).castTime) return false;
-    for (const Effect& e : w.castEffects(foe)) if ((e.kind == EffectKind::MeleeCone && dist < e.range + me.radius + .5f) || (e.kind == EffectKind::Dash && e.hitOnPass && dist < e.range)) return true;
+    for (const Effect& e : w.castEffects(foe)) if ((e.kind == EffectKind::MeleeCone && dist < e.range + me.radius + .5f + snout * .5f) || (e.kind == EffectKind::Dash && e.hitOnPass && dist < e.range)) return true;
     return false;
   };
   // Where a storm would press the opponent against something soonest.
@@ -328,7 +368,7 @@ void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
     if (e.kind == EffectKind::Hood && threatened()) return void(in.hold[s] = true);
     if (glm::vec2 d = ahead; e.kind == EffectKind::Storm && m.visible && foe.height <= 0 && dist < 12 && lee(d)) { in.hold[s] = true, in.aim = self.pos + d * 4.f; return; }
     if (e.kind == EffectKind::Feed && full < .9f && clear(self.pos + ahead * e.range)) return void(in.hold[s] = true);
-    if (e.kind == EffectKind::Drag && m.visible && foe.height <= 0 && dist > 1.8f && dist < e.range * w.extent(self, s).range * .92f && w.clearSight(self.pos, m.seenPos)) return void(in.hold[s] = true);
+    if (e.kind == EffectKind::Drag && m.visible && foe.height <= 0 && dist > 1.4f + snout && dist < e.range * w.extent(self, s).range * .92f && w.clearSight(self.pos, m.seenPos)) return void(in.hold[s] = true);
   }
 }
 }  // namespace vor

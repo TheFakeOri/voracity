@@ -159,7 +159,7 @@ bool World::Ops::roam(Projectile& p, float distance) {
   for (const Fighter& t : w.fighters_) {
     float at = 0;
     if (glm::distance(t.pos, from) > kLeftBehind) p.hitMask &= ~bit(t.id);
-    if ((p.hitMask & bit(t.id)) || !canHit(p.team, t) || t.up() || !sweepHits(from, to, p.radius, t.pos, w.def(t.def).radius, at) || (wall.hit && at > wall.t)) continue;
+    if ((p.hitMask & bit(t.id)) || !canHit(p.team, t) || t.up() || !w.brushes(from, to, p.radius, t, at) || (wall.hit && at > wall.t)) continue;
     p.hitMask |= bit(t.id), hits.push_back({p.owner, t.id, p.slot, dir, p.effect});
   }
   p.pos = from + (to - from) * wall.t + (wall.hit ? wall.normal * .02f : glm::vec2(0)), p.travelled += distance;      // clear of the wall, or it would meet it again at once
@@ -191,7 +191,7 @@ float World::ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int t
   glm::vec2 away{0};
   if (float at = 1; scales(team, from, to, radius, at, away)) t = std::min(t, at);
   for (const Fighter& f : fighters_)
-    if (float at = 0; f.team != team && f.act != Act::Dead && f.health > 0 && f.invulnerable <= 0 && !f.up() && sweepHits(from, to, radius, f.pos, def(f.def).radius * .8f, at) && at < t) {
+    if (float at = 0; f.team != team && f.act != Act::Dead && f.health > 0 && f.invulnerable <= 0 && !f.up() && brushes(from, to, radius, f, at, .8f) && at < t) {
       t = at;
       if (struck) *struck = f.id;
     }
@@ -237,7 +237,7 @@ void World::Ops::rays(const Thing& t, const Effect& e) {
     ev.other = t.id, ev.pos = t.pos, ev.amount = far, ev.fx = e.fx;
     for (const Fighter& f : w.fighters_) {
       float at = 0;
-      if ((struck & bit(f.id)) || !canHit(t.team, f) || f.up() || !sweepHits(t.pos, end, e.radius, f.pos, w.def(f.def).radius, at)) continue;
+      if ((struck & bit(f.id)) || !canHit(t.team, f) || f.up() || !w.brushes(t.pos, end, e.radius, f, at)) continue;
       struck |= bit(f.id);
       if (guarding(f.pos - dir * .5f, dir, t.team) == &f) met(f);
       else hits.push_back({t.owner, f.id, t.slot, dir, e});

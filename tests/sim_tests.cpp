@@ -5260,14 +5260,13 @@ TEST(coil, a_sprint_costs_size) {
   CHECK(!r.me().sprinting);
 }
 TEST(coil, undertow_reaches_farther_when_it_is_long) {
-  for (const bool large : {false, true}) for (const float far : {4.5f, 11.5f}) {        // it crawls on while it pulls
+  for (const bool large : {false, true}) for (const float far : {3.4f, 8.4f}) {        // it crawls on while it pulls
     Rig r(flat(), first("vorago"), 1, {-10, 0}, Brain::Dummy, {-10 + far + .4f, 0});
     if (large) const_cast<Fighter&>(r.me()).bulk = r.w.def(0).coil.most;
     r.in.aim = {12, 0};
-    const float before = glm::distance(r.me().pos, r.foe().pos);
     r.tap(Skill2);
     r.step(50);
-    const bool dragged = glm::distance(r.me().pos, r.foe().pos) < std::min(1.8f, before - 2);
+    const bool dragged = glm::distance(r.w.flesh(r.me(), r.foe().pos), r.foe().pos) < 1.2f;
     CHECK(dragged == (large || far < 5));
   }
 }
@@ -5307,6 +5306,26 @@ TEST(coil, the_head_is_soft) {
     const float lost = w.most(w.fighters()[0]) - w.fighters()[0].health;
     CHECK(lost > 0);
     if (soft > 0) NEAR(lost, usual * 1.5f, .02); else usual = lost;
+  }
+}
+TEST(coil, the_whole_long_head_can_be_hit) {
+  World w(flat(), first("vorago"), 5);
+  w.addFighter(0, 0, Brain::Human, {-8, 0}), w.addFighter(1, 1, Brain::Human, {8, 0});
+  w.step(nullptr, 0);
+  Fighter& f = const_cast<Fighter&>(w.fighters()[0]);
+  for (const float size : {0.f, w.def(0).coil.most}) {
+    f.bulk = size;
+    const World::Skull s = w.skull(f);
+    const CoilDef& c = w.def(0).coil;
+    NEAR(glm::distance(s.front, f.pos), c.at(c.ahead, size), .01);
+    NEAR(glm::distance(s.back, f.pos), c.at(c.behind, size), .01);
+    const glm::vec2 way = dirOf(f.facing), side{-way.y, way.x};
+    float at = 0;
+    CHECK(w.brushes(s.front + side * 3.f, s.front - side * 3.f, .1f, f, at));           // across the snout, far in front of where it stands
+    CHECK(w.brushes(s.back + side * 3.f, s.back - side * 3.f, .1f, f, at));
+    CHECK(!w.brushes(s.front + way * .6f + side * 3.f, s.front + way * .6f - side * 3.f, .1f, f, at));
+    CHECK(!w.brushes(s.front + side * .5f - way * .15f, s.front + side * .5f + way, .1f, f, at));   // the snout is narrower than the cheeks
+    CHECK(w.brushes(f.pos + side * .5f - way * .1f, f.pos + side * .5f + way * .1f, .1f, f, at));
   }
 }
 TEST(coil, carapace_shuts_the_head) {

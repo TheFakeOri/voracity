@@ -281,6 +281,7 @@ void a_hex_holds_everybody() {
           while (w.phase() == Phase::Countdown) w.step(in, 2);
           for (int i = 0; i < 3600 && w.wait(w.fighters()[1], slot) > 0; ++i) w.step(in, 2);
           in[1].aim = {5, 0};
+          if (c.coil.exists()) const_cast<Fighter&>(w.fighters()[1]).pos = {0, 0};       // it has crawled about meanwhile, out of reach of the hex
           for (int i = 0; i < pick; ++i) in[1].turn = 1, in[1].hold[slot] = true, w.step(in, 2), in[1].turn = 0, in[1].hold[slot] = false, w.step(in, 2);
           if (hexed) { in[0].order = buying(w.shop().find("slowing_hex")), w.step(in, 2), in[0].order = 0, w.step(in, 2), in[0].use[0] = true, w.step(in, 2), in[0].use[0] = false; if (w.anchored(w.fighters()[1]) < 6) ++failures, std::printf("  %s, %s: not hexed\n", c.id.c_str(), c.ability(slot, pick).name.c_str()); }
           const vec2 from = w.fighters()[1].pos;
