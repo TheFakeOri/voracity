@@ -261,7 +261,7 @@ void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type)
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -275,6 +275,7 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.get("recover", a.recover, 0, 10);
   n.get("moveScale", a.moveScale, 0, 2);
   n.get("track", a.track);
+  n.get("inLeap", a.inLeap);
   n.get("warmup", a.warmup, 0, 600);
   n.get("icon", a.icon);
   n.get("about", a.about);
@@ -727,6 +728,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     c.abilities[s] = readAbility(one, c, type);
     if (s != Attack && c.abilities[s].missed > 0) abilities.at(names[s]).at("missed").fail("only works for \"attack\"");
     if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
+    if (c.abilities[s].inLeap && (s != AltAttack || c.abilities[Dash].hop.window <= 0)) abilities.at(names[s]).at("inLeap").fail("only works for \"alt_attack\" of a character whose \"dash\" has \"hop\"");
     for (const Effect& e : c.abilities[s].effects) {
       if (e.kind != EffectKind::SwapWeapon) continue;
       const bool out = s == Ult || s == Skill || s == Skill2 || s == Skill3;

@@ -28,6 +28,8 @@ struct World::Ops {
   void control(Fighter&, const Input&);  // timers, buffer, casting, movement
   void startCast(Fighter&, int slot, const Input&, int hops = 0, int pick = -1);   // pick: this choice, whatever the key would do
   void hop(Fighter&, const Input&, bool pressed);   // chaining leaps
+  void shootInLeap(Fighter&, const Input&);         // the other weapon, see AbilityDef::inLeap
+  void tally(Fighter&);                             // one more attack, for Trick::Count
   bool gives(const Fighter&, int slot) const;       // whether the move that is going on makes way for this one
   void breakOff(Fighter&);                          // ends a cast; what it cost comes back if nothing has come of it yet
   void fireEffects(Fighter&);

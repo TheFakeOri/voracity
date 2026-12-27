@@ -176,6 +176,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   bool free() const { return from != From::Anywhere && from != From::Away && from != From::Sheathed && from != From::Fitted; }
   bool chosen() const { return from == From::Anywhere; }   // one of those the player turns through
   bool wields = false;                          // needs the weapon in hand
+  bool inLeap = false;                          // AltAttack: also goes off during a leap that can be chained (HopDef), at once and without ending it
   bool forward = false;                         // goes where the nose points instead of towards the aim, see CharacterDef::flat
   float rest = 0;                               // this choice alone can't be used again for so long, while `cooldown` holds for the whole key
   float missed = 0;                             // Attack: the same after a blow that met nothing: no opponent, nothing that can be broken, and no shot that it sent back. 0 = off

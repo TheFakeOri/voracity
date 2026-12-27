@@ -4256,6 +4256,59 @@ TEST(kit, well_timed_leaps_chain_and_speed_up) {
   for (int i = 0; i < 60 * 3; ++i) h.step(), leaps += count(h.w, EventKind::DashStart, 0);
   CHECK(leaps == 1);
 }
+TEST(kit, the_other_weapon_shoots_in_the_middle_of_a_leap) {
+  struct Run { int shots = 0, inAir = 0, hops = 0, leaps = 0, late = 0, back = 0; float gap = 100, off = 0, hurt = 0; };
+  // Takes the other weapon out, then hops to the right in good time with the attack held down, aiming at somebody below.
+  const auto run = [](bool allowed) {
+    ArenaDef wide = flat();
+    wide.half = {90, 10};
+    CharacterDef c = shooter();
+    c.abilities[AltAttack].inLeap = allowed;
+    for (Effect& e : c.abilities[AltAttack].effects) e.spread = e.moveSpread = 0;
+    Rig r(wide, c, {-80, 0}, Brain::Dummy, {-72, 5});
+    r.step(90);
+    r.tap(Ult);
+    r.step(60);
+    CHECK(r.me().swapped && r.me().shots == 5);
+    Run got;
+    r.in.move = {1, 0}, r.in.hold[Attack] = false;
+    r.tap(Dash);
+    float last = -100, now = 0;
+    const float whole = r.foe().health;
+    for (int i = 0; i < 60 * 9 && !got.back; ++i) {
+      r.in.aim = r.foe().pos, r.in.hold[Attack] = true;
+      r.in.hold[Dash] = r.me().air > 0 && std::lround(r.me().air * 60) == 3;
+      const bool air = r.me().air > 0;
+      const glm::vec2 way = glm::normalize(r.in.aim - r.me().pos);
+      r.step(), now += World::kStep;
+      for (const Event& e : r.w.events()) {
+        if (e.kind == EventKind::DashStart) ++got.leaps, got.hops = std::max(got.hops, int(e.amount));
+        if (e.kind == EventKind::WeaponSwap) ++got.back;
+        if (e.kind != EventKind::EffectFired || e.slot != AltAttack) continue;
+        ++got.shots, got.inAir += air && r.me().castSlot == Dash && r.me().dashing;
+        got.gap = std::min(got.gap, now - last), last = now, got.off = std::max(got.off, glm::distance(e.dir, way));
+      }
+      if (got.shots == 5 && !got.late) got.late = 1, r.in.move = {0, 0};
+    }
+    got.hurt = whole - r.foe().health;
+    return got;
+  };
+  const Run yes = run(true), no = run(false);
+  CHECK(yes.shots == 5 && yes.inAir == 5 && yes.off < .05f && yes.hurt > 0);        // where the pointer is, not where the leap goes
+  CHECK(yes.leaps > 10 && yes.hops == 4);                                         // and the chain never broke
+  CHECK(yes.gap > shooter().abilities[AltAttack].cooldown - .04f);                // no faster than on the ground
+  CHECK(no.inAir == 0);
+  // A shot from the ground, then a leap, and the next shot has to wait as usual. A key that is not pressed shoots nothing.
+  CharacterDef c = shooter();
+  c.abilities[AltAttack].inLeap = true;
+  Rig r(flat(), c, {-8, 0}, Brain::Dummy, {8, 0});
+  r.step(90), r.tap(Ult), r.step(60), r.tap(Attack), r.step(12);
+  CHECK(r.me().shots == 4 && r.me().castSlot == AltAttack);
+  r.in.move = {0, 1}, r.tap(Dash), r.step(4);
+  CHECK(r.me().castSlot == Dash && r.me().dashing);
+  r.tap(Attack), r.step(2);
+  CHECK(r.me().shots == 4);
+}
 TEST(kit, bad_kits) {
   const std::string good = slurp(VOR_TEST_DATA "/shooter.json");
   const auto with = [&](const std::string& a, const std::string& b) {
@@ -4267,6 +4320,7 @@ TEST(kit, bad_kits) {
   rejects(true, with("\"shots\": 5", "\"shots\": 0"), "ult");
   rejects(true, with("\"window\": 0.1", "\"window\": 0.5"), "window");
   rejects(true, with("\"swap_back\"", "\"swap_bakc\""), "swap_bakc");
+  rejects(true, with("\"swap_back\": {", "\"swap_back\": { \"inLeap\": true,"), "inLeap");
 }
 
 TEST(kit, a_burst_ends_where_the_magazine_does) {
@@ -4551,7 +4605,7 @@ TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "do
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace", "dry_river"}, .2); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
-TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "cluster_boom", "swarm_rack", "sun_lance", "afterburner", "hangar"}); }
+TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "swarm_rack", "sun_lance", "afterburner", "hangar"}); }      // cluster_boom has a test of its own: bots build it in and set it off in hardly one fight of 500
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);

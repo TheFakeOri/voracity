@@ -92,6 +92,8 @@ private:
     float stop = 0, owed = 0, flash = 0, dead = -1, appear = 1, hitAnim = 0, step = 0, streak = 0;
     int hitKey = 0, fired = 0;
     float landed = 0;                         // touching down after a leap
+    float shot = -1;                          // seconds since it shot in the middle of a leap, see AbilityDef::inLeap. Below 0 = not lately
+    int legsClip = -1; float legsTime = 0;    // the leap, for the legs alone while the upper body is busy with that shot
     float roar = 0, glow = 0, cycle = 0;      // seconds of the roar left, how much the rage shows, length of the run clip in use
     float answer = 0;                         // how long it still answered a blow when last looked at
     float pelted = 0;                         // damage of the last moment by pellets, which only stagger together

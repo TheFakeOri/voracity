@@ -697,6 +697,7 @@ Input World::Ops::think(const Fighter& self) {
     // Bots keep a rhythm too, and sometimes lose it.
     if (self.air > 0 && self.air <= hop.window * .6f && m.hopping && travelling) in.hold[Slot::Dash] = !m.held[Slot::Dash];
     if (self.air > 0 && self.air <= kDt * 1.5f) m.hopping = random() < h.rhythm;
+    if (self.swapped && w.ability(self, Slot::AltAttack).inLeap && m.attack && inReach(attack)) in.hold[Slot::Attack] = true;
   } else if (hop.window > 0 && m.hopping && travelling && !blind && dist > 5 && glm::length(in.move) > .1f && self.cooldown[Slot::Dash] <= 0) {
     in.hold[Slot::Dash] = true;
   } else if (m.visible && m.dashOut && dist < (ranged ? attack.reach * .35f : attack.reach + 1.f) && self.cooldown[Slot::Dash] <= 0) {
