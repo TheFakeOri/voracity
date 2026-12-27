@@ -1814,6 +1814,14 @@ TEST(night, no_light_reaches_a_glider_up_high) {
   r.step(60);
   CHECK(r.foe(1).lit > 0);
 }
+TEST(night, three_cameras_one_after_another) {
+  Night r({{8, 8}});
+  for (int n = 0; n < 4; ++n) {                                                         // the fourth has to wait
+    r.in[0].aim = {n == 1 ? -10.f : 10.f, n == 2 ? 10.f : 0.f}, r.step(10), r.tap(Skill2), r.step(60);
+    CHECK(int(r.w.things().size()) == std::min(n + 1, 3));
+  }
+  CHECK(r.me().stock[Skill2] < 1);
+}
 TEST(night, light_on_everybody_charges_the_ultimate) {
   Night r({{-6, 3}, {-6, -3}, {-6, 0}});
   const BeamDef& b = r.w.def(5).beam;
