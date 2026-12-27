@@ -4821,7 +4821,8 @@ TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "do
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace"}, .15); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
-TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
+// Weak on purpose as well: short guns that soon get hot.
+TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}, .15); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -5881,22 +5882,22 @@ TEST(hangar, the_guns_get_hot_and_only_rockets_run_out) {
     if (seized == 0) ++first;
     for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0;
   }
-  CHECK(straight && !loading && shots > 45 && r.w.ammo(r.me(), 0) == 0);
-  NEAR(first / 60.f, 5, .5);                                 // too hot after five seconds, and silent for three
-  CHECK(seized == 2 && silent <= seized);
+  CHECK(straight && !loading && shots > 35 && r.w.ammo(r.me(), 0) == 0);
+  NEAR(first / 60.f, 3, .3);                                 // too hot after three seconds, and silent for three
+  CHECK(seized == 3 && silent <= seized);
   r.in.hold[Attack] = false, r.step(4 * 60);
   CHECK(r.me().heat == 0 && !r.me().seized);
   // Whoever lets go in time never gets there.
   bool hot = false;
   shots = 0;
-  for (int i = 0; i < 900; ++i) r.in.hold[Attack] = i % 300 < 180, r.step(), hot |= r.me().seized, shots += count(r.w, EventKind::EffectFired, 0);
+  for (int i = 0; i < 900; ++i) r.in.hold[Attack] = i % 240 < 120, r.step(), hot |= r.me().seized, shots += count(r.w, EventKind::EffectFired, 0);
   CHECK(!hot && shots > 35);
   // Faster guns get more shots out of the same time.
   r.in.hold[Attack] = false, install(r, "hot_barrels"), r.step(4 * 60);
   const auto burst = [&] { int n = 0; r.in.hold[Attack] = true; for (int i = 0; i < 600 && !r.me().seized; ++i) r.step(), n += count(r.w, EventKind::CastStart); r.in.hold[Attack] = false, r.step(4 * 60); return n; };
   const int usual = burst();
   const_cast<Fighter&>(r.me()).fitted[refit(r.w, "hot_barrels")] = 3;
-  CHECK(usual > 20 && burst() > usual + 3);
+  CHECK(usual > 12 && burst() > usual + 3);
   r.in.hold[Attack] = false, r.step(30);
   const auto salvo = [&] { int n = 0; for (int i = 0; i < 4 * 60; ++i) { r.in.hold[Skill] = i % 2 == 0; r.step(); for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.slot == Skill; } r.in.hold[Skill] = false; return n; };
   CHECK(r.w.charges(r.me(), Skill) == 3 && r.me().stock[Skill] == 3);
@@ -5980,9 +5981,11 @@ TEST(hangar, refits_do_what_they_say) {
   install(r, "third_barrel");
   r.in.aim = {6, 0}, r.step(70), r.tap(Attack), r.step(2);
   CHECK(r.w.projectiles().size() == 3);
+  // Its rocket bends just enough for a near miss, and not for a bad shot.
+  const auto rocket = [&](float off) { r.step(6 * 60), r.in.aim = r.me().pos + vec2(10, off), r.tap(Skill), r.hits = 0, r.step(110); return r.hits; };
+  CHECK(rocket(1.3f) == 0);
   install(r, "seeker_head");
-  r.step(60), r.in.aim = r.me().pos + vec2(6, 2.5f), r.tap(Skill), r.hits = 0, r.step(110);
-  CHECK(r.hits == 1);
+  CHECK(rocket(1.3f) == 1 && rocket(4) == 0);
   install(r, "swarm_rack");
   CHECK(r.w.ability(r.me(), Skill3).id == "swarm_rack" && r.w.ready(r.me(), Skill3));
   install(r, "cluster_boom");

@@ -111,7 +111,7 @@ Creatures turns them on and off, where you choose the fighters or, for a lobby, 
 
 ## Ammo
 
-Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo. Fulmar's guns have no rounds to count, but they heat the engine: the bar above the health shows how much. After five seconds of firing without a pause it is too hot, and the guns are silent for three seconds. Whoever lets go in time has a cold engine again after about two. Fulmar's rockets are counted, and come back one at a time.
+Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo. Fulmar's guns have no rounds to count, but they heat the engine: the bar above the health shows how much. After three seconds of firing without a pause it is too hot, and the guns are silent for three seconds. Whoever lets go in time has a cold engine again after about two. Fulmar's rockets are counted, and come back one at a time.
 
 | Weapon | Max ammo | Reload |
 |---|---|---|
@@ -435,7 +435,7 @@ The plane moves in all directions, but its guns only fire where the nose points.
 
 | Ability | What it does |
 |---|---|
-| Nose Guns (left click) | Two rounds at a time, always straight ahead. No ammo and no reload, but they get hot: five seconds of firing without a pause, and they are silent for three. |
+| Nose Guns (left click) | Two rounds at a time, always straight ahead, up to 8 metres. No ammo and no reload, but they get hot: three seconds of firing without a pause, and they are silent for three. |
 | Heavy Rocket (1 or right click) | A slow, heavy rocket towards the pointer, whichever way the nose looks. It bursts at whatever it meets. The plane carries three; one comes back every 5 seconds. |
 | Air Storm (2) | The plane rolls for two seconds. The wind pushes everybody within 5 metres the way the nose points, hurts whoever it presses against something, and sends shots back. The guns keep firing. Ready again after 30 seconds. |
 | Rocket Boom (3) | Sets off the rocket wherever it is, in a wide blast. Without a rocket in the air it does nothing and costs nothing. Three upgrades put something else on this key. |
@@ -455,7 +455,7 @@ Off the Page is ready for the first time after 30 seconds of a round, and again 
 | Bigger Engine | Flies 7% faster, and the afterburner is ready 15% sooner. Up to 2 times. |
 | Warhead | The heavy rocket does 20% more damage in a blast 20% wider. Up to 2 times. |
 | Twin Rack | Two heavy rockets at once. Setting them off sets off both. |
-| Seeker Head | The heavy rocket turns towards an opponent ahead of it. |
+| Seeker Head | The heavy rocket bends a little towards an opponent ahead of it, by 15 degrees a second. That helps a near miss, and is easy to dodge. |
 | Eye of the Storm | The air storm reaches 20% farther, hurts 25% more, and is ready 12% sooner. Up to 2 times. |
 | Cluster Boom | In the place of your third ability: the rocket goes off and throws eight hot splinters to all sides. |
 | Swarm Rack | In the place of your third ability: five small rockets that find their own way. |
