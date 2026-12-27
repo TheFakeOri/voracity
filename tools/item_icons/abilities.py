@@ -285,3 +285,16 @@ def _crown():
     plate([(-.46, -.30), (.46, -.30), (.56, .30), (.27, .04), (0, .46), (-.27, .04), (-.56, .30)], .16, m, bevel=.045, at=(0, -.28, 0)); box(1.0, .20, .15, m, bevel=.04, at=(0, -.30, -.36)); [ball(.075, m, at=(x, -.30, z), seg=24) for x, z in ((-.57, .35), (0, .52), (.57, .35))]
     [ball(.065, mat(rgb(c), 0, .05, coat=1, glow=rgb(c), power=.4), at=(x, -.40, -.36), size=(1.2, .6, .9), seg=24) for x, c in ((-.32, "30b0e0"), (0, "e02030"), (.32, "30b0e0"))]; ball(.085, mat(rgb("e02030"), 0, .05, coat=1, glow=rgb("e02030"), power=.4), at=(0, -.37, .06), size=(1, .6, 1.3), seg=24)
 sealed("crown_seal", _crown)
+
+@item("slowing_hex")
+def _():
+    # an anchor chained to a six-sided tablet
+    t = mat(rgb("5a4a86"), .2, .45, dark=.45, vary=.8, scale=2, bump=.16, wear=rgb("a898d0"), wide=.05); six = lambda r: [(r * math.sin(math.pi / 3 * i), r * math.cos(math.pi / 3 * i)) for i in range(6)]
+    plate(six(1.42), .30, IRON, bevel=.05, at=(0, .30, 0)); plate(six(1.20), .20, t, bevel=.04, at=(0, .10, 0)); [rivet(.09, STEEL, at=(x * .93, .10, z * .93)) for x, z in six(1.42)]
+    cyl(.15, 1.75, STEEL, at=(0, -.22, .02), bevel=.03); box(1.05, .21, .21, STEEL, bevel=.05, at=(0, -.22, .56)); [ball(.13, STEEL, at=(x, -.22, .56), seg=24) for x in (-.54, .54)]; ring(.21, .065, STEEL, at=(0, -.22, 1.06))
+    tube([(.80 * math.cos(a), -.22, .06 + .92 * math.sin(a)) for a in np.linspace(math.pi * 1.06, math.pi * 1.94, 22)], [.08, .19, .08], STEEL)
+    for s in (-1, 1): plate([(s * .80, .34), (s * 1.10, -.28), (s * .78, -.14), (s * .44, -.24)], .16, STEEL, bevel=.04, at=(0, -.22, .02))
+    path = [(.10, -.30, 1.16), (.42, -.36, 1.34), (.86, -.30, 1.14), (1.16, -.22, .72), (1.30, -.18, .22), (1.42, -.16, -.34), (1.30, -.14, -.86)]; p = np.array(smooth_line(path, 6)); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    for i, q in enumerate(np.arange(.08, d[-1] - .05, .215)):
+        a, b = (np.array([np.interp(v, d, p[:, k]) for k in range(3)]) for v in (q, q + .05)); link(.20, .33, .052, BRASS, at=tuple(a), rot=(0, 90 - math.degrees(math.atan2(b[2] - a[2], b[0] - a[0])), 90 * (i % 2)))
+item.pose(tilt=8, turn=-14, bright=.10)

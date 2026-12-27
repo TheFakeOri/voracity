@@ -17,6 +17,7 @@ constexpr float kDissolve = 0.65f, kAppear = 0.4f, kGhostLife = 0.26f;
 constexpr size_t kMaxGhosts = 8;
 constexpr float kSteers = .25f, kOrders = 14;         // with a controller: seconds a button is held until the stick moves its goal, and how far away an opponent may be for a piece to be sent there
 constexpr float kSprung = 1.5f;           // metres up in the middle of a jump from a spring pad
+const glm::vec3 kHexed(.34f, .16f, .72f);         // whoever can't use what moves them
 constexpr float kRoarSkip = .25f, kEchoWait = .22f;   // the roar starts a little into its clip; how long before it runs a shadow can be seen
 bool projected(const Camera& c, glm::vec3 world, glm::vec2 screen, glm::vec2& out) {        // pixels, top-left origin
   const glm::vec4 p = glm::perspective(c.fovY, screen.x / screen.y, c.nearZ, c.farZ) * glm::lookAt(c.eye, c.target, glm::vec3(0, 1, 0)) * glm::vec4(world, 1);
@@ -496,7 +497,7 @@ void Game::refuse(int slot) {
   const float left = world_->wait(f, slot);
   const std::string near = !a.needed.empty() && a.needed.front() <= OfThing ? "No " + world_->def(f.def).things[size_t(OfThing - a.needed.front())].name + " near" : "";
   const char* why = !world_->owns(f, slot) ? (world_->def(f.def).deck.exists() ? "No card" : "None left") : a.needsRage && !f.enraged ? "Needs rage"
-      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
+      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : world_->barred(f, slot, world_->choice(f, slot)) ? "Hexed" : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
   if (!why) return;
   hud_.refuse(slot, why);
   if (sounds_) sounds_->refused();
@@ -1529,6 +1530,11 @@ void Game::threads(size_t index, float dt) {
   if (v.seen > .5f && f.act != Act::Dead && f.rooted > 0)
     for (const Status& s : f.lasting) if (world_->lasting(s.kind).id == "snagged")
       effects_.bound(v.pos, styleFor("", EffectKind::MeleeCone, world_->def(world_->fighters()[size_t(std::max(0, int(s.by)))].def).color), saturate(f.rooted / .2f));
+  if (const float held = world_->anchored(f); held > 0 && v.seen > .5f && f.act != Act::Dead) {
+    FxStyle hexed;
+    hexed.color = kHexed;
+    effects_.bound(v.pos, hexed, .8f * saturate(held / .3f));
+  }
   if (!k || v.seen <= .5f || f.act == Act::Dead) return;
   const FxStyle style = styleFor("", EffectKind::MeleeCone, world_->def(f.def).color);
   const bool blade = k->edged >= 0 && size_t(v.held) < k->weapons.size() && k->weapons[size_t(v.held)].model == k->edged && !v.actor.bare();
@@ -1895,12 +1901,13 @@ void Game::itemEvent(const Event& e, bool shown) {
   }
   if (d.trick.kind == Trick::Moths) return;                       // they are seen anyway
   const glm::vec3 color = world_->def(f.def).color;
-  if ((p.strikes || d.trick.kind == Trick::Double) && e.other >= 0) {
+  if ((p.strikes || d.trick.kind == Trick::Double || d.trick.kind == Trick::Hex) && e.other >= 0) {
     const glm::vec2 at = world_->fighters()[size_t(e.other)].pos;
     const FxStyle style = styleFor(p.strike.fx, EffectKind::AreaBurst, color);
     if (p.strike.radius > 0) effects_.burst(at, p.strike.radius, style);
     if (d.trick.kind == Trick::Mirror) effects_.dashStart(at, e.dir, style), effects_.dashStart(e.pos, -e.dir, style);
     if (d.trick.kind == Trick::Double) effects_.aura(at, style.color), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Doubled");
+    if (d.trick.kind == Trick::Hex) effects_.aura(at, kHexed), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Hexed");
     if (d.trick.kind == Trick::Thread) effects_.aura(at, style.color), effects_.aura(e.pos, style.color);
   }
   for (const Effect& x : p.effects) if (x.kind == EffectKind::Aid) {

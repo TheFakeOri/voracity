@@ -481,6 +481,7 @@
     "item.crooked_coin": [{"play": "clink", "pitch": 1.45}, {"play": "clink", "at": 0.1, "volume": -3, "pitch": 1.6}],
     "fire.bone_moth": [{"play": "moth_wings", "volume": -8, "pitch": 1.6}],
     "hit.bone_moth": [{"play": "hit_bullet", "volume": -6}],
+    "item.slowing_hex": [{"play": "chain_drop", "volume": 1, "pitch": 0.75}, {"play": "mirror_ring", "at": 0.05, "volume": -10, "pitch": 0.6}],
     "item.trading_mirror": [{"play": "mirror_ring", "pitch": 1.1}],
     "hit.shadow_mirror": [{"play": "hit_bullet", "volume": -6}],
     "item.red_thread": [{"play": "branches", "volume": -6, "pitch": 1.3}, {"play": "swing_blade", "pitch": 1.2}],

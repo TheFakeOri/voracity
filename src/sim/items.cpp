@@ -149,6 +149,20 @@ float World::reloadTime(const Fighter& f, int pick) const {
   const CharacterDef& d = def(f.def);
   return d.ability(Slot::Attack, pick).reload / (f.enraged ? d.rage.reload : 1.f) / std::max(1.f, pace(f, Slot::Attack));      // a slower trigger doesn't make for slower hands
 }
+bool World::moves(int def, int slot, int pick) const {
+  const CharacterDef& d = this->def(def);
+  const AbilityDef& a = d.ability(slot, pick);
+  const std::vector<Effect>& other = d.abilities[Slot::AltAttack].effects;
+  const bool trades = std::any_of(other.begin(), other.end(), [](const Effect& e) { return e.trade; });
+  for (const std::vector<Effect>* list : {&a.effects, &a.raged, &a.last, &a.charge.peak, &a.near, &a.sharp})
+    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Sprint || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
+  return false;
+}
+bool World::stuck(const Fighter& f, int place) const {
+  const ItemDef* d = item(f, place);
+  if (!d || anchored(f) <= 0) return false;
+  return d->trick.kind == Trick::Mirror || (d->trick.kind == Trick::Lantern && f.itemTime[place] > 0) || std::any_of(d->power.effects.begin(), d->power.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Dash; });
+}
 int World::burden(const Fighter& f) const {
   int n = 0;
   for (const Status& s : f.lasting) if (const LastingDef& k = lasting(s.kind); !k.good && k.most > 1) n += s.stacks;
@@ -439,7 +453,7 @@ void World::Ops::items(Fighter& f, const Input& in, bool canAct) {
     if (!in.use[k]) { m.used[k] = false; continue; }
     if (m.used[k] || !fighting || f.entering > 0 || f.aloft()) continue;
     const int place = w.keyed(f, k);
-    if (place < 0 || f.itemWait[place] > 0 || !(canAct || w.item(f, place)->power.stunned)) continue;
+    if (place < 0 || f.itemWait[place] > 0 || !(canAct || w.item(f, place)->power.stunned) || w.stuck(f, place)) continue;
     if (w.item(f, place)->trick.kind != Trick::None) { m.used[k] = pull(f, place, in.aim); continue; }
     m.used[k] = true;                                  // once for each press; one that comes too early waits for as long as the key is held
     release(f, place, in.aim, -1);
@@ -545,6 +559,13 @@ bool World::Ops::pull(Fighter& f, int place, glm::vec2 aim) {
       if (!o || w.burden(*o) == 0) return false;
       const std::vector<Status> all = o->lasting;
       for (const Status& s : all) if (const LastingDef& k = w.lasting(s.kind); !k.good && k.most > 1) inflict(*o, s.kind, s.stacks, kStep, s.power, s.by, s.slot, s.type);      // so short that it doesn't last any longer for it
+      other = o->id;
+      break;
+    }
+    case Trick::Hex: {
+      Fighter* o = mark(f, aim, t.range);
+      if (!o) return false;
+      for (const Apply& a : t.apply) inflict(*o, a, f.id, -1, DamageType::Magical);
       other = o->id;
       break;
     }
@@ -667,7 +688,7 @@ void World::Ops::late() {
     Fighter& f = w.fighters_[size_t(a.owner)];
     if (f.act == Act::Dead || w.phase_ != Phase::Fighting) continue;
     if (a.here) {
-      if (f.stunned > 0 || f.def != f.self || int(a.pick) >= w.def(f.def).choices(a.slot)) continue;
+      if (f.stunned > 0 || (a.effect.kind == EffectKind::Dash && w.anchored(f) > 0) || f.def != f.self || int(a.pick) >= w.def(f.def).choices(a.slot)) continue;
       const glm::vec2 way = a.effect.kind == EffectKind::Dash ? a.aim : dirOf(f.facing);
       if (a.first) { Event& e = emit(EventKind::ItemSprung, f, way); e.item = a.item, e.fx = w.shop().items[size_t(a.item)].id; }
       perform(f, a.effect, f.pos + way * std::max(.1f, a.pos.x), a.slot, a.pick);
@@ -731,6 +752,7 @@ void World::Ops::press(const Fighter& self, Input& in) {
     else if (t.kind == Trick::Kettle) wants = near && dist < p.range && tally > t.most * .5f;
     else if (t.kind == Trick::Egg) wants = false;                                    // it does that in the shop, where nobody disturbs it
     else if (t.kind == Trick::Double) wants = near && m.skill && dist < t.range && w.burden(w.fighters_[size_t(m.target)]) >= 5;
+    else if (t.kind == Trick::Hex) wants = near && m.skill && dist < t.range && w.anchored(w.fighters_[size_t(m.target)]) <= 0;
     else switch (p.bot) {
       case PowerDef::Bot::Near: wants = near && m.skill && dist < p.range; break;
       case PowerDef::Bot::Far: wants = near && m.skill && dist > p.range && self.castSlot < 0; break;

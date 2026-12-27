@@ -404,6 +404,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const Box b{{x + std::sin(shake * 19) * 5 * shake, base - size}, glm::vec2(size)};
     if (world.owns(f, i, pick)) spots.push_back({{{x, base - size}, glm::vec2(size)}, i, pick, key, clear});
     const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && (!world.affords(f, i, pick) || (a.wields && world.away(f)));
+    const bool barred = !armed && !empty && !locked && f.act != Act::Dead && world.barred(f, i, pick);
     const int have = a.found > 0 && i < kInputSlots && pick < kCarried ? f.bag[i][pick] : 0, rarity = i == Attack ? have : 0;
     const bool missed = world.missed(f, i, pick) > 0, cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i || (f.songSlot == i && f.act != Act::Dead), next = slot < kInputSlots && mode.queued[slot] && !casting;
     const bool on = f.vivid && std::any_of(a.effects.begin(), a.effects.end(), [&](const Effect& e) { return e.kind == EffectKind::Trigger && def.things[size_t(e.index)].glare.exists(); });      // a switch
@@ -411,7 +412,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const int icon = look.iconOf(i, pick);
     if (casting || special) ui.soft(b, with(kBrass, .35f), 12, 3);
     ui.rect(b.grown(2), with(kInk, .92f), 4);
-    const float tone = f.act == Act::Dead ? .30f : locked || empty || lacking ? .32f : cooling && (slot != Attack || missed) ? .42f : 1.f;
+    const float tone = f.act == Act::Dead ? .30f : locked || empty || lacking || barred ? .32f : cooling && (slot != Attack || missed) ? .42f : 1.f;
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
     if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick), missed ? a.missed : 0.f}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
@@ -434,6 +435,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       ui.text(b.mid(), text, {size * (i == Ult && def.beam.charge > 0 ? .36f : .46f), pace > 1 ? kGlow : kBone, kNarrow, 0, 1});
       if (pace > 1) ui.soft(b, with(kGlow, .16f + .07f * std::sin(time_ * 5)), 12, 3);       // somebody is lit
     }
+    if (barred) ui.rect({{b.pos.x, b.bottom() - 20}, {size, 20}}, with(kInk, .82f)), ui.text({b.mid().x, b.bottom() - 10}, "HEXED", {15, {.74f, .64f, .90f, 1}, kNarrow, .06f, 1});
     if (on) ui.rect({{b.pos.x, b.bottom() - 20}, {size, 20}}, with(kInk, .78f)), ui.text({b.mid().x, b.bottom() - 10}, "ON", {17, kGlow, kNarrow, .1f, 1});
     if (armed) ui.text(b.mid(), std::to_string(f.shots), {size * .46f, kBone, kNarrow, 0, 1});
     // Shots, shells and charges as marks along the foot of the box
@@ -547,7 +549,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     const float left = f.itemWait[i], tally = f.itemTally[i];
     const bool cooling = left > 0 && d->trick.kind != Trick::Moths && d->trick.kind != Trick::Arsenal && d->trick.kind != Trick::Expose, on = f.itemTime[i] > 0 && (d->trick.kind == Trick::Lantern || d->trick.kind == Trick::Arsenal || d->trick.kind == Trick::Thread || d->trick.kind == Trick::Egg);
     const bool rooted = d->trick.kind == Trick::Root && tally >= d->trick.time;
-    drawItem(ui, content, f.items[i] - 1, b, f.act == Act::Dead ? .3f : cooling ? .45f : 1.f, on || rooted);
+    drawItem(ui, content, f.items[i] - 1, b, f.act == Act::Dead || world.stuck(f, i) ? .3f : cooling ? .45f : 1.f, on || rooted);
     if (cooling) {
       ui.wedge(b, {0, 0, 0, .60f}, left / std::max(.01f, f.itemFor[i]), 4);
       if (!on && (left > .95f || d->power.cooldown > 2)) ui.text(b.mid(), whole(left), {23, kBone, kNarrow, 0, 1});
