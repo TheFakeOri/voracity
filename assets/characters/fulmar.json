@@ -27,7 +27,7 @@
     "skill2": {
       "id": "air_storm", "name": "Air Storm", "clip": "storm", "icon": "ui/fulmar/air_storm.png",
       "about": "Roll for two seconds. The wind of it pushes everybody around you the way the nose points, hurts those it presses against a wall, and sends shots back. The guns keep firing.",
-      "cooldown": 12, "castTime": 0.12, "recover": 0.04, "moveScale": 1, "forward": true,
+      "cooldown": 30, "castTime": 0.12, "recover": 0.04, "moveScale": 1, "forward": true,
       "effects": [{"kind": "storm", "at": 0.04, "damage": 3, "speed": 6.5, "range": 5.2, "duration": 2, "guard": 2, "guardReach": 1.9, "guardAngle": 180, "fx": "air_storm"}]
     },
     "skill3": [
@@ -68,7 +68,7 @@
     "ult": {
       "id": "hangar", "name": "Off the Page", "clip": "ult", "icon": "ui/fulmar/hangar.png",
       "about": "Fade out of the world, where nothing reaches you. Take one of three upgrades within seven seconds, then choose where to come back, inside a small circle around the place you left. Upgrades last for the whole match. The damage you deal makes this ready sooner.",
-      "cooldown": 30, "warmup": 15, "castTime": 0.4, "recover": 0, "moveScale": 0.6,
+      "cooldown": 60, "warmup": 30, "castTime": 0.4, "recover": 0, "moveScale": 0.6,
       "effects": [{"kind": "refit", "at": 0.36, "fx": "off_the_page"}]
     }
   },
