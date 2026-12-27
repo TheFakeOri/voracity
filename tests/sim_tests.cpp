@@ -1854,7 +1854,7 @@ TEST(night, light_on_everybody_charges_the_ultimate) {
   r.light(2, 10), r.light(3, 10);
   NEAR(one, b.idle + 10 * b.charge, 1e-5);
   NEAR(r.w.charging(r.me()), b.idle + 30 * b.charge, 1e-5);
-  r.light(1, 59), r.light(2, 59), r.light(3, 59);
+  r.light(1, 39), r.light(2, 39), r.light(3, 39);
   NEAR(r.w.charging(r.me()), b.most, 1e-5);
   before = r.me().cooldown[Ult];
   r.step(30);
@@ -1985,22 +1985,22 @@ TEST(lasting, some_only_come_now_and_then) {
   const int got = r.foe().lasting.empty() ? 0 : r.foe().lasting[0].stacks;
   CHECK(got > 8 && got < 30);
 }
-TEST(lasting, sixty_in_the_light_are_a_stun) {
-  Curse r({{"lit", -1, 21}});
+TEST(lasting, forty_in_the_light_are_a_stun) {
+  Curse r({{"lit", -1, 14}});
   r.blow(), r.blow();
-  CHECK(r.foe().lit == 42 && r.foe().stunned == 0);
+  CHECK(r.foe().lit == 28 && r.foe().stunned == 0);
   r.blow();
-  CHECK(r.foe().lit == 60 && r.foe().lasting.size() == 2);
+  CHECK(r.foe().lit == 40 && r.foe().lasting.size() == 2);
   NEAR(r.foe().stunned, 2, .02);
   r.blow();                                                                      // nothing is added or renewed meanwhile
-  CHECK(r.foe().lit == 60 && r.foe().stunned < 2 - .4f);
+  CHECK(r.foe().lit == 40 && r.foe().stunned < 2 - .4f);
   const float left = r.foe().stunned;
   r.step(int(left * 60) - 2);
-  CHECK(r.foe().lit == 60 && r.foe().stunned > 0);
+  CHECK(r.foe().lit == 40 && r.foe().stunned > 0);
   r.step(4);
   CHECK(r.foe().lit == 0 && r.foe().stunned == 0 && r.foe().lasting.empty());   // both end together
   r.blow();
-  CHECK(r.foe().lit == 21);                                                      // and it starts from the beginning
+  CHECK(r.foe().lit == 14);                                                      // and it starts from the beginning
 }
 TEST(lasting, light_lets_in_more_magic) {
   for (const DamageType type : {DamageType::Physical, DamageType::Magical})
@@ -2500,8 +2500,9 @@ TEST(items, stacks_scars_and_streaks) {
   { CharacterDef a = c; a.abilities[Attack].effects[0].bleed = 1, a.abilities[Attack].effects[0].bleedTime = 8; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); const int i = b.w.keyed(b.at(0), 0);
     b.use(0); CHECK(b.at(0).itemWait[i] == 0);                                  // nothing to double, so it stays ready
     const auto quick = [&] { b.tap(0, Attack, 35); };
-    quick(), quick(); CHECK(stacks(b, 1, "bleed") == 2); const float left = b.at(1).lasting[0].left; b.use(0); CHECK(stacks(b, 1, "bleed") == 4 && b.at(1).lasting[0].left < left); NEAR(b.at(0).itemWait[i], 120, .1); }
-  { CharacterDef a = c; Effect lamp = effect(EffectKind::Projectile); lamp.light = 35; a.abilities[Skill].effects = {lamp}; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); b.tap(0, Skill, 20); CHECK(b.at(1).lit == 35); b.use(0); CHECK(b.at(1).lit == 60 && b.at(1).stunned > 1.8f); }
+    quick(), quick(); CHECK(stacks(b, 1, "bleed") == 2); const float left = b.at(1).lasting[0].left; b.use(0); CHECK(stacks(b, 1, "bleed") == 3 && b.at(1).lasting[0].left < left); NEAR(b.at(0).itemWait[i], 120, .1); }
+  { CharacterDef a = c; Effect lamp = effect(EffectKind::Projectile); lamp.light = 20; a.abilities[Skill].effects = {lamp}; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); b.tap(0, Skill, 20); CHECK(b.at(1).lit == 20); b.use(0); CHECK(b.at(1).lit == 30 && b.at(1).stunned == 0); }
+  { CharacterDef a = c; Effect lamp = effect(EffectKind::Projectile); lamp.light = 27; a.abilities[Skill].effects = {lamp}; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); b.tap(0, Skill, 20); b.use(0); CHECK(b.at(1).lit == 40 && b.at(1).stunned > 1.5f); }
   CharacterDef gun = c;
   gun.abilities[Attack] = once("gun", effect(EffectKind::Projectile), .2f);
   gun.abilities[Attack].shells = 100, gun.abilities[Attack].reload = 1;
@@ -4083,7 +4084,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         if (e.kind == EventKind::Summoned) ++t.called;
         if (e.kind == EventKind::Became) ++t.changed;
         if (e.kind == EventKind::Afflicted && e.fx == "bleed") t.wounds = std::max(t.wounds, int(e.amount));
-        if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += e.amount >= 60, brightest = std::max(brightest, int(e.amount));
+        if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += int(e.amount) >= w.lasting(Lit).most, brightest = std::max(brightest, int(e.amount));
         if (e.kind == EventKind::Struck) ++t.struck;
         if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot], t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
         if (e.kind == EventKind::Hit && e.fighter < 2 && e.slot >= 0) ++t.hits[e.fighter][e.slot];
@@ -5259,14 +5260,13 @@ TEST(coil, a_sprint_costs_size) {
   CHECK(!r.me().sprinting);
 }
 TEST(coil, undertow_reaches_farther_when_it_is_long) {
-  for (const bool large : {false, true}) for (const float far : {4.5f, 11.5f}) {        // it crawls on while it pulls
+  for (const bool large : {false, true}) for (const float far : {3.4f, 8.4f}) {        // it crawls on while it pulls
     Rig r(flat(), first("vorago"), 1, {-10, 0}, Brain::Dummy, {-10 + far + .4f, 0});
     if (large) const_cast<Fighter&>(r.me()).bulk = r.w.def(0).coil.most;
     r.in.aim = {12, 0};
-    const float before = glm::distance(r.me().pos, r.foe().pos);
     r.tap(Skill2);
     r.step(50);
-    const bool dragged = glm::distance(r.me().pos, r.foe().pos) < std::min(1.8f, before - 2);
+    const bool dragged = glm::distance(r.w.flesh(r.me(), r.foe().pos), r.foe().pos) < 1.2f;
     CHECK(dragged == (large || far < 5));
   }
 }
@@ -5306,6 +5306,26 @@ TEST(coil, the_head_is_soft) {
     const float lost = w.most(w.fighters()[0]) - w.fighters()[0].health;
     CHECK(lost > 0);
     if (soft > 0) NEAR(lost, usual * 1.5f, .02); else usual = lost;
+  }
+}
+TEST(coil, the_whole_long_head_can_be_hit) {
+  World w(flat(), first("vorago"), 5);
+  w.addFighter(0, 0, Brain::Human, {-8, 0}), w.addFighter(1, 1, Brain::Human, {8, 0});
+  w.step(nullptr, 0);
+  Fighter& f = const_cast<Fighter&>(w.fighters()[0]);
+  for (const float size : {0.f, w.def(0).coil.most}) {
+    f.bulk = size;
+    const World::Skull s = w.skull(f);
+    const CoilDef& c = w.def(0).coil;
+    NEAR(glm::distance(s.front, f.pos), c.at(c.ahead, size), .01);
+    NEAR(glm::distance(s.back, f.pos), c.at(c.behind, size), .01);
+    const glm::vec2 way = dirOf(f.facing), side{-way.y, way.x};
+    float at = 0;
+    CHECK(w.brushes(s.front + side * 3.f, s.front - side * 3.f, .1f, f, at));           // across the snout, far in front of where it stands
+    CHECK(w.brushes(s.back + side * 3.f, s.back - side * 3.f, .1f, f, at));
+    CHECK(!w.brushes(s.front + way * .6f + side * 3.f, s.front + way * .6f - side * 3.f, .1f, f, at));
+    CHECK(!w.brushes(s.front + side * .5f - way * .15f, s.front + side * .5f + way, .1f, f, at));   // the snout is narrower than the cheeks
+    CHECK(w.brushes(f.pos + side * .5f - way * .1f, f.pos + side * .5f + way * .1f, .1f, f, at));
   }
 }
 TEST(coil, carapace_shuts_the_head) {
@@ -5529,6 +5549,26 @@ TEST(hangar, a_button_turns_the_nose_by_a_quarter) {
   CHECK(glm::distance(dirOf(r.me().facing), vec2(1, 0)) < .01f);
   turn(-1), turn(-1);
   CHECK(r.me().nose == 2 && glm::distance(dirOf(r.me().facing), vec2(-1, 0)) < .01f);
+}
+TEST(hangar, only_the_rockets_run_out) {
+  Rig r = ship({0, 0}, Brain::Dummy, {0, 9});
+  install(r, "third_barrel"), r.step(60);
+  r.in.aim = r.me().pos + vec2(5, 3), r.in.hold[Attack] = true;      // the pointer has no say in where the guns shoot
+  bool straight = true, loading = false;
+  int shots = 0;
+  for (int i = 0; i < 900; ++i) {
+    r.step(), shots += count(r.w, EventKind::EffectFired, 0), loading |= r.me().reload > 0;
+    for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0;
+  }
+  CHECK(straight && !loading && shots > 90 && r.w.ammo(r.me(), 0) == 0);
+  r.in.hold[Attack] = false, r.step(30);
+  const auto salvo = [&] { int n = 0; for (int i = 0; i < 4 * 60; ++i) { r.in.hold[Skill] = i % 2 == 0; r.step(); for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.slot == Skill; } r.in.hold[Skill] = false; return n; };
+  CHECK(r.w.charges(r.me(), Skill) == 3 && r.me().stock[Skill] == 3);
+  CHECK(salvo() == 3 && r.me().stock[Skill] == 0);
+  r.step(20 * 60);
+  CHECK(r.me().stock[Skill] == 3);
+  install(r, "spare_rocket"), const_cast<Fighter&>(r.me()).fitted[refit(r.w, "spare_rocket")] = 2, r.step(12 * 60);
+  CHECK(r.w.charges(r.me(), Skill) == 5 && r.me().stock[Skill] == 5);
 }
 TEST(hangar, a_rocket_is_set_off_in_the_air) {
   Rig r = ship({-6, 0}, Brain::Dummy, {1, 2.6f});

@@ -261,7 +261,7 @@ void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type)
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap", "ammo"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -310,6 +310,8 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   }
   if (n.has("found")) a.found = int(n.at("found").number(1, 99));
   if (n.has("charges")) a.charges = int(n.at("charges").number(1, 20));
+  n.get("ammo", a.ammo);
+  if (a.ammo && a.charges < 2) n.at("ammo").fail("needs \"charges\"");
   const auto read = [&](const Node& list, std::vector<Effect>& to) {
     if (list.array() == 0) list.fail("must hold at least one effect");
     for (size_t i = 0; i < list.j->size(); ++i) to.push_back(readEffect(list.at(i), a.castTime, type));
@@ -674,7 +676,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("coil")) {
     const Node g = n.at("coil").object();
-    g.known({"most", "start", "length", "thick", "turn", "stronger", "again", "farther", "reach", "apart", "left", "soft"});
+    g.known({"most", "start", "length", "thick", "ahead", "behind", "turn", "stronger", "again", "farther", "reach", "apart", "left", "soft"});
     CoilDef& k = c.coil;
     const auto pair = [&](const char* key, float (&to)[2], float lo, float hi, float scale = 1) {
       if (!g.has(key)) return;
@@ -683,7 +685,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     };
     k.most = g.at("most").number(1, 1000);
     g.get("start", k.start, 0, k.most);
-    pair("length", k.length, 1, 40), pair("thick", k.thick, .1f, 1.5f), pair("turn", k.turn, 30, 1440, kDeg);
+    pair("length", k.length, 1, 40), pair("thick", k.thick, .1f, 1.5f), pair("ahead", k.ahead, 0, 4), pair("behind", k.behind, 0, 4), pair("turn", k.turn, 30, 1440, kDeg);
     g.get("stronger", k.stronger, 0, 10), g.get("again", k.again, .1f, 10), g.get("farther", k.farther, 0, 2);
     g.get("reach", k.reach, .3f, 10), g.get("apart", k.apart, 1.5f, 50), g.get("left", k.left, 0, 1), g.get("soft", k.soft, 0, 3);
     if (c.eyes.exists()) n.at("coil").fail("doesn't go with \"eyes\"");
@@ -727,6 +729,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     }
     c.abilities[s] = readAbility(one, c, type);
     if (s != Attack && c.abilities[s].missed > 0) abilities.at(names[s]).at("missed").fail("only works for \"attack\"");
+    if (c.abilities[s].ammo && (s == Attack || c.rockets() != s || c.abilities[Attack].shells > 0)) abilities.at(names[s]).at("ammo").fail("only works for a single ability, of a character whose \"attack\" needs no ammo");
     if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
     if (c.abilities[s].inLeap && (s != AltAttack || c.abilities[Dash].hop.window <= 0)) abilities.at(names[s]).at("inLeap").fail("only works for \"alt_attack\" of a character whose \"dash\" has \"hop\"");
     for (const Effect& e : c.abilities[s].effects) {
@@ -887,7 +890,7 @@ TrickDef readTrick(const Node& n) {
     case Trick::Thread: need({"time", "amount", "most", "range"}); break;
     case Trick::Mark: need({"apply"}); break;
     case Trick::Scars: need({"most"}); if (t.most > .99f) n.at("most").fail("must not be more than 0.99"); break;
-    case Trick::Double: need({"range"}); break;
+    case Trick::Double: need({"range", "amount"}); break;
     case Trick::Streak: need({"most", "stats"}); break;
     case Trick::Arsenal: need({"time", "amount", "stats"}); break;
     case Trick::Expose: need({"apply"}); break;

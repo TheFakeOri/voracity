@@ -987,7 +987,7 @@ void Game::handle(const Event& e) {
       if (inView(e.pos)) effects_.wallHit(e.pos, -e.dir, styleFor("dust", EffectKind::Projectile, {1, 1, 1})), effects_.thud(e.pos, .5f), camera_.shake(.05f); break;
     case EventKind::Ate: {
       if (v.coils.exists() && (e.amount > 3 || v.coils.gulps.size() < 6)) v.coils.gulps.push_back({0, std::min(.55f, .12f + .055f * e.amount)});
-      if (shown && (e.fighter == me_ || v.seen > .5f)) effects_.swallow(ground(f.pos + dirOf(f.facing) * .5f, .62f), world_->coils(me()) ? orbColor(int(e.amount)) : def.color * .6f, e.amount);
+      if (shown && (e.fighter == me_ || v.seen > .5f)) effects_.swallow(ground(world_->skull(f).front, .62f), world_->coils(me()) ? orbColor(int(e.amount)) : def.color * .6f, e.amount);
       if (e.fighter == me_ && e.amount > 3) camera_.shake(.12f);
       break;
     }
@@ -1972,7 +1972,7 @@ void Game::itemEvent(const Event& e, bool shown) {
     const FxStyle style = styleFor(p.strike.fx, EffectKind::AreaBurst, color);
     if (p.strike.radius > 0) effects_.burst(at, p.strike.radius, style);
     if (d.trick.kind == Trick::Mirror) effects_.dashStart(at, e.dir, style), effects_.dashStart(e.pos, -e.dir, style);
-    if (d.trick.kind == Trick::Double) effects_.aura(at, style.color), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Doubled");
+    if (d.trick.kind == Trick::Double) effects_.aura(at, style.color), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Worsened");
     if (d.trick.kind == Trick::Hex) effects_.aura(at, kHexed), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Hexed");
     if (d.trick.kind == Trick::Thread) effects_.aura(at, style.color), effects_.aura(e.pos, style.color);
   }

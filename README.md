@@ -4,7 +4,9 @@ A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable 
 
 ## Play
 
-Run `voracity.exe` in this folder. If you downloaded the project from GitHub there is no `voracity.exe` yet, so build it first (see below). It needs Windows 10 or 11 (64-bit) and a graphics driver with Vulkan 1.3. Nothing has to be installed.
+If you got the small zip, unpack it and start `Play Voracity.exe`. The first time it downloads the rest of the game, and it goes on where it stopped if you close it or lose the connection. After that it starts the game at once.
+
+Otherwise run `voracity.exe` in this folder. If you downloaded the project from GitHub there is no `voracity.exe` yet, so build it first (see below). It needs Windows 10 or 11 (64-bit) and a graphics driver with Vulkan 1.3. Nothing has to be installed.
 
 | Control | Action |
 |---|---|
@@ -91,7 +93,7 @@ Creatures turns them on and off, where you choose the fighters or, for a lobby, 
 
 ## Ammo
 
-Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo.
+Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo. Fulmar's guns never run out either; it is the rockets that are limited, and they come back one at a time.
 
 | Weapon | Max ammo | Reload |
 |---|---|---|
@@ -106,7 +108,7 @@ Everyone who attacks from afar has a limited number of shots. The counter to the
 | Hask, Pistol | 8 | 1.5 s |
 | Orsin, Card throw | 10 | 1.4 s |
 | Maud, Pawns | 8 | 1.8 s |
-| Fulmar, Nose Guns | 36 | 1.2 s |
+| Fulmar, Heavy Rocket | 3 | 5 s for each |
 
 Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless Belt (120%). The most is then shown in green.
 
@@ -216,7 +218,7 @@ Whenever somebody who is lit is behind him, his neck gets cold and he runs 27% f
 
 His ultimate charges by light. Without any it charges at a quarter of the usual speed. Every stack of Lit on any opponent makes it faster, up to three times the usual speed. The box of the ultimate shows how far it is, and glows while it charges faster than usual.
 
-The searchlight adds a stack of Lit for every quarter of a second in it. The stacks wear off one by one, one every 3 seconds. With each you take 0.5% more magic damage from everybody. Each also makes your noises carry 5% farther and lets the Hush hurt you 2% more, but only the first 20 count for that. The Hush hears lit opponents breathe. At 60 stacks you are stunned for 2 seconds, and then all of them are gone.
+The searchlight adds a stack of Lit for every quarter of a second in it. The stacks wear off one by one, one every 3 seconds. With each you take 0.5% more magic damage from everybody. Each also makes your noises carry 5% farther and lets the Hush hurt you 2% more, but only the first 20 count for that. The Hush hears lit opponents breathe. At 40 stacks, about 10 seconds of light, you are stunned for 2 seconds, and then all of them are gone.
 
 Orsin plays with a deck. It is put together at random when the match starts: six monsters, three traps and three spells. He holds up to five cards, begins each round with four and draws one every 5 seconds. A used card goes to the discards, which are shuffled into a new pile when the old one is empty. Every 18 seconds he is offered three new cards. Hold G and turn the wheel to choose one, or the marked one joins the deck after 12 seconds. The deck keeps its new cards for the whole match, up to 24.
 
@@ -319,9 +321,9 @@ Vorago always crawls on. It turns towards the pointer, or to where the move keys
 
 | Ability | What it does |
 |---|---|
-| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which takes 20% more damage. A full-grown body is 16 metres long and hurts 60% more. |
+| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which is long and takes 20% more damage. A full-grown body is 16 metres long and hurts 60% more. |
 | Windfall (1) | A big orb appears right in front of the head, worth twelve small ones. |
-| Undertow (2) | The jaws open and everybody close by is dragged to the head, or against the body if that is in between. Reaches 5.5 metres, more than twice as far when full-grown. |
+| Undertow (2) | The jaws open and everybody close by is dragged to the head, or against the body if that is in between. Reaches 4 metres, more than twice as far when full-grown. |
 | Carapace (3) | Plates snap shut around the head for 1.2 seconds. Nothing hurts it, shots stop at it, and touching it hurts like touching the body. Every 16 seconds. |
 | Glowrun (hold Space or left click) | Sprints at 1.6 times the speed. The body glows and shrinks for as long as it lasts, and half of what it loses stays behind as orbs. |
 | The Dry River (R) | A sandstorm blows towards the pointer for five seconds. It carries every enemy within 20 metres that way, and Vorago too. Whoever it presses against something is ground down until they get away. |
@@ -404,8 +406,8 @@ The plane moves in all directions, but its guns only fire where the nose points.
 
 | Ability | What it does |
 |---|---|
-| Nose Guns (left click) | Two rounds at a time, straight ahead. |
-| Heavy Rocket (1 or right click) | A slow, heavy rocket towards the pointer, whichever way the nose looks. It bursts at whatever it meets. |
+| Nose Guns (left click) | Two rounds at a time, always straight ahead. They need no ammo and no reload. |
+| Heavy Rocket (1 or right click) | A slow, heavy rocket towards the pointer, whichever way the nose looks. It bursts at whatever it meets. The plane carries three; one comes back every 5 seconds. |
 | Air Storm (2) | The plane rolls for two seconds. The wind pushes everybody within 5 metres the way the nose points, hurts whoever it presses against something, and sends shots back. The guns keep firing. |
 | Rocket Boom (3) | Sets off the rocket wherever it is, in a wide blast. Without a rocket in the air it does nothing and costs nothing. Three upgrades put something else on this key. |
 | Afterburner (Space) | A short burst of speed. Nothing can hit it on the way. |
@@ -415,10 +417,10 @@ Off the Page is ready again after 30 seconds, and a second sooner for every 10 d
 
 | Upgrade | What it does |
 |---|---|
-| Another Barrel | The nose guns fire one more round at a time, and spread a little wider. Up to 2 times. |
+| Another Barrel | The nose guns fire one more round at a time, side by side. Up to 2 times. |
 | Hot Barrels | The nose guns fire 15% faster. Up to 3 times. |
 | Heavy Rounds | The nose guns hit 15% harder. Up to 3 times. |
-| Long Belts | 40% more rounds before a reload. Up to 2 times. |
+| Spare Rocket | Carry one more heavy rocket. Up to 2 times. |
 | Plating | 18 more health. Up to 3 times. |
 | Patch Crew | The hull closes by itself: 0.9 health per second. Up to 2 times. |
 | Bigger Engine | Flies 7% faster, and the afterburner is ready 15% sooner. Up to 2 times. |
@@ -516,7 +518,7 @@ Twenty items with a rule of their own, marked with a small golden claw in the sh
 | II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
 | II | Body | Bitter Kettle | Active, 8 s | +5 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3 metres. Best against those who fight up close. |
 | II | Abilities | Moth Jar | Passive | Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds. |
-| II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
+| II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Adds half as many stacks again to every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
 | II | Abilities | Slowing Hex | Active, 70 s | +8% magical damage. Hexes the opponent closest to your aim, up to 10 metres away, for 7 seconds: they are 20% slower and can't dash, leap or use anything else that moves them. |
 | III | Weapon | Late Shadow | Passive | +5% physical damage. A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage. |
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
@@ -596,9 +598,11 @@ You need CMake 3.21 or later and a C++20 compiler. The libraries are in `third_p
 
 With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay tests with `ctest --test-dir build -C Release`.
 
+To give the game to somebody, merge into `main` first, build that, and run `python tools/make_download.py build voracity.zip`. The zip is a few megabytes: Play Voracity fetches the assets from this repository, so it has to stay public. Whoever has an older version nearby on the PC only downloads what changed.
+
 ## Add a character
 
-Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `warmup` is how many seconds of a round have to pass before an ability can be used for the first time. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. `"inLeap": true` on `alt_attack` lets the other weapon shoot in the middle of a leap with `hop`, without ending the chain. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
+Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `warmup` is how many seconds of a round have to pass before an ability can be used for the first time. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. If something else than the attack is what runs out, such as Fulmar's rockets, that ability gets `"charges"` and `"ammo": true`: the counter shows it, and items for max ammo add to it. `"inLeap": true` on `alt_attack` lets the other weapon shoot in the middle of a leap with `hop`, without ending the chain. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
 
 Any effect of an ability can also leave lasting effects, in stacks if you like:
 

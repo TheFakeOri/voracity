@@ -428,7 +428,7 @@ void World::Ops::goOff(Thing& t, const Effect& does) {
       ev.kind = EventKind::Detonated, ev.fighter = t.owner, ev.slot = t.slot, ev.pos = t.pos, ev.dir = dirOf(t.angle), ev.amount = e.radius, ev.fx = e.fx;
       w.events_.push_back(std::move(ev));
       for (const Fighter& f : w.fighters_)
-        if (canHit(t.team, f) && !f.up() && glm::distance(f.pos, t.pos) <= e.radius + w.def(f.def).radius && w.clearSight(t.pos, f.pos))
+        if (canHit(t.team, f) && !f.up() && glm::distance(w.flesh(f, t.pos), t.pos) <= e.radius + w.def(f.def).radius && w.clearSight(t.pos, f.pos))
           hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, dirOf(t.angle)), e});
       break;
     }

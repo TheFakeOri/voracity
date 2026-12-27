@@ -11,6 +11,7 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
   - `front` title, main menu, choosing fighters, versus, results. `online_menu` the lobby. `menu` the pause menu. `pages` what they share: settings, controls, lists of abilities.
   - `stage` the 3D scene behind the menus and the camera shots on it. `hud` everything over the fight. `match_stats` counts for the results. `pad_reader` reads the controllers, on Windows in a process of its own that must start before Steam; `gamepad` chooses among what both processes see.
   - `ui` draws and handles all of them: the palette (`tone`), `Ui` for shapes and text in units of its own, `Focus` for choosing with pointer or keys. Menus are laid out on 1600 x 900 and scaled.
+- `src/launcher` executable `Play Voracity`, Windows only and on its own: downloads the assets and starts the game. See "The download".
 - `assets/ui/roster.json` texts for the menus. `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
 - `assets/kits/<character id>.json` how a character with a richer set of animations moves and what it shows. Optional.
 - `assets/arena/*.json` arena layout: walls, props, spawn points, lights.
@@ -109,6 +110,7 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   A cast keeps the choice it began with (`castPick`), whatever is in hand by then. `charges` saves up uses, `shells` is a magazine per weapon.
 - **Ammo.** `shells` in the JSON is the plain number; `World::ammo` is the most a fighter's weapon holds with items (`Stats::ammo`, rounded up, at most `kMostAmmo`) and `World::reloadTime` how long filling it takes. Always ask those two, never `shells` itself.
   A cast costs one shell. With `perShot` every projectile of the cast costs one, and the burst ends where the magazine does. `load()` in `world.cpp` reloads by itself, and stands still while another weapon is in hand (`swapped`). When items change the number, `Ops::fill` fills up.
+  Whose attack needs none may have `"ammo": true` on one ability with `charges` instead (`CharacterDef::rockets`, Fulmar): `World::charges` is the most of them with items, each comes back after the cooldown, and the counter shows those. Always ask `World::charges`, never `charges` itself.
   `World::suits` keeps items with `ammo` away from the draft and the bots of fighters without a gun; the shop sells them anyway, with a note. `Hud::ammo` draws the counter, for Orsin above his cards. A clip for the magazine needs a bone of its own, such as `weapon_ak_mag`.
 - **Things** (`ThingDef`, `Thing`, `things.cpp`): walls, traps, cameras, chests, loot, smoke, spells that stay. A thing arms, waits for its trigger, fires its
   effects, can be shot to pieces and wears off. A thing with `loot` throws other things out: after arming, or, if it has a `trigger`, once somebody who
@@ -163,6 +165,8 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **Eyes elsewhere.** `sight` of a thing shows its owner everybody within that distance. With `piercing`, walls don't matter, and `World::canSee` counts them as seen; the app draws them through the stone.
 - **Loading at once.** `loads` of an `aid` effect fills the weapon in hand (1) or all of them (2).
 - **Long bodies** (`coil.cpp`, `CoilDef`, app `serpent.cpp`). With `coil` in its JSON the fighter itself, with its `radius`, is only the head. `Fighter::trail` is the way it took, a point every `kLink` metres, and `World::along` walks back on it.
+  A long head reaches `ahead` and `behind` of where the fighter stands: `World::skull` is its middle line, cut off at walls. Whatever hurts by touching a fighter asks `World::brushes` (shots) or `World::flesh` (areas and blades) and not `pos`,
+  which for everybody else is the same. Keep both in line with the model and the `head` pair in the kit.
   `Fighter::bulk` is the size in orbs; everything given as a pair (`length`, `thick`, `turn`) lies between no size and `most`. `Ops::crawl` replaces `move`: always onwards, the aim or the move keys only steer.
   The attack has a `touch` effect, which is what the body does to whoever it meets (again after `again` seconds); it is never cast, and its key sprints. `World::scales` finds the first body in the way of a shot. Anything that moves the head more than `kLeap` at once lays the body out anew (`Ops::uncoil`).
   `feed` lays an orb ahead, `drag` pulls opponents in and reaches farther with size (`World::extent`), `sprint` belongs on the dash and is held.
@@ -186,7 +190,7 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **What abilities say about themselves** (`src/app/ability_info.cpp`). `describe` turns the effects of an ability into lines, notes and facts; `drawAbility` and `drawMoveDetails` in `pages.cpp` draw them.
   It uses the same factors as `Ops::applyHits`, except those that depend on who is hit. A new field of `Effect`, or a new way to deal more damage, belongs there too:
   `ability_tests.cpp` compares what is told with what arrives.
-- **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 60 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
+- **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 40 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
   With `dark` the character sees opponents only in its beam, closer than `near` or where one of its team's cameras lights up (`World::canSee`). `charge`, `idle` and `most` of a beam make the
   ultimate charge by the stacks on all opponents together (`World::charging`). `chased` is a lasting effect for as long as somebody lit is behind the character.
 - **Cameras.** A thing with `glare` can be looked through. An ability with a `trigger` for it is a switch (`Fighter::vivid`): while it is on, every such thing of the fighter lights up what lies
@@ -311,3 +315,12 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 - **The second picture.** `Renderer::draw` takes an inset, a small scene of its own that the interface shows as `kInset`. It has no sun and no shadows, and is redrawn 16 times a second (`Game::inset`). `Game::compose` puts both pictures together, seen from above or through a camera (`Lens`).
 - **Measuring.** `Renderer::report()` has the time of every part of the picture. `BENCH=40 QUALITY=medium map_view assets out 960x540 name,0,6` prints it for a moving camera; `VALIDATE=1` checks the use of Vulkan. `voracity --speed-test speed.txt` plays a match between bots on each level and writes how fast it ran. F3 shows the same in plain words, and F4 copies it.
 Only the chosen characters, with their creatures and forms, are loaded (`Content::prepare`). Together they would not fit on many graphics cards.
+
+## The download
+
+`tools/make_download.py` packs `Play Voracity.exe` and a folder `game` with the program and `files.txt`: the address of one commit on raw.githubusercontent.com, and the git name (SHA-1), size and path of every asset.
+
+- `files.cpp` compares the folder with the list. A file with the right content is kept, one from an older copy nearby is copied, the rest is needed. It has no Windows in it and is tested by `launcher_files`.
+- `download.cpp` fetches with WinHTTP on six threads. A file grows as `.part`, goes on with a `Range` request, and gets its name only once its SHA-1 is right. A lost connection, or a server that asks for a break, is waited out for as long as it takes.
+- `installed.txt` is the list of the last finished download. If it matches `files.txt` and the sizes are right, the game starts without a window. It also tells which files an update has to remove, because the game reads whole folders.
+- `logo.ttf` is written by `tools/make_logo.py`.

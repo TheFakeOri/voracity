@@ -30,7 +30,7 @@ EYES = {
     "holgrun": {"file": "rival.glb", "kind": "slide", "at": [[.050, 1.907], [-.050, 1.907]], "before": .004, "up": .026, "out": .004, "like": [.052, 1.870], "fine": 1, "z": [.118, .015],
                 "top": [[.028, 1.911], [.050, 1.920], [.074, 1.915]], "foot": [[.028, 1.901], [.050, 1.895], [.074, 1.903]]},
     # turn: how far the bowl turns back over the eyeball
-    "vorago": {"file": "vorago/vorago.glb", "kind": "shell", "at": [[.237, .71, .1365], [-.237, .71, .1365]], "turn": 2.2, "like": [.29, .66, .22]},
+    "vorago": {"file": "vorago/vorago.glb", "kind": "shell", "at": [[.26, .717, -.05], [-.26, .717, -.05]], "turn": 2.2, "like": [.313, .667, .034]},
     "maud": {"file": "maud/maud.glb", "kind": "skin", "at": [[-.031, 1.622], [.031, 1.622]]},
 }
 TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}

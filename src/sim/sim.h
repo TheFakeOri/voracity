@@ -162,6 +162,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   bool perShot = false;                         // each shot of a burst takes one of them, not the whole cast
   bool onRelease = false;                       // starts when the key is let go; until then the player sees where it will go and can choose
   int charges = 1;                              // can be saved up; the cooldown is what one of them takes to come back
+  bool ammo = false;                            // they are the ammo of somebody whose attack needs none, such as rockets: whatever adds max ammo adds to them, see World::charges
   std::string about{};                          // a line or two for the player
   // What is given up for it: creatures of these characters or of this kind (SummonDef::kind), "any" creature, a "trap" (something lying there with this in its group) or a "card" from
   // the hand. The name of a thing asks for one of the caster's own close by. `needs` is always asked for, `early` only from somebody who doesn't wait for the cooldown. link() fills in the numbers.
@@ -238,6 +239,7 @@ struct ChasedDef { std::string what; int index = -1; float halfAngle = 0; };   /
 // where the move keys point. Pairs of numbers are for no size at all and for the full one.
 struct CoilDef { float most = 0, start = 0;    // its full size, and that at the start of a round, in orbs
   float length[2]{4, 16}, thick[2]{.3f, .5f};  // metres; thick: from the middle of the body to its side
+  float ahead[2]{0, 0}, behind[2]{0, 0};       // a long head: how far the middle line of it reaches in front of where it stands and behind that. `radius` is its thickness
   float turn[2]{4, 3};                         // radians per second
   float stronger = 0;                          // the touch of a full-grown one does this fraction more damage
   float again = .5f;                           // seconds until the same opponent is hurt by it again
@@ -366,7 +368,8 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   MusicDef music;
   int pack = 1;                                // this many creatures at once, not counting a boss
   std::vector<LastingDef> lasting;             // its own lasting effects
-  bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return false; }    // has a weapon that needs ammo
+  bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return rockets() >= 0; }    // has something that needs ammo
+  int rockets() const { for (int s = 0; s < kInputSlots; ++s) if (abilities[s].ammo) return s; return -1; }      // the Slot of AbilityDef::ammo, -1 = none
   bool blind = false;                          // sees no opponents and nothing of theirs, only the noise they make (see Noise)
   float bonus[kDamageTypes]{}, resist[kDamageTypes]{}, leech[kDamageTypes]{};   // by DamageType: a fraction more damage dealt, less taken, and how much of the damage dealt comes back as health
   // The weapon can be put away, and is at the start of a round. Abilities say when it goes in and comes out (Effect::blade).
@@ -397,7 +400,7 @@ enum class Trick : uint8_t { None,
   Thread,      // the key ties that opponent to its owner for `time` seconds: gets `amount` of the damage the owner takes, and is pulled back beyond `most` metres
   Mark,        // every hit of the weapon that deals physical damage leaves what `apply` says
   Scars,       // the share of health that is missing counts as resistance to magical damage, up to `most`
-  Double,      // the key doubles the stacks of every harmful effect on the opponent closest to the aim, within `range`. No effect gets more than it can have
+  Double,      // the key adds `amount` times the stacks of every harmful effect on the opponent closest to the aim, within `range`, and at least one. No effect gets more than it can have
   Streak,     // its `stats` count once for each shot in a row that hit an opponent, up to `most` times. For weapons that need ammo
   Arsenal,     // each time its power goes off its `stats` count for `time` seconds, and every shot of the weapon does `amount` more, as magical damage
   Expose,      // whoever its owner does magical damage to, in whatever way, gets what `apply` says. Its power (When::Own) says how long until the next one; everybody who is struck in the same step gets it
@@ -730,7 +733,12 @@ public:
   bool coils(const Fighter& f) const { return def(f.def).coil.exists() && !f.trail.empty(); }
   float length(const Fighter& f) const;                      // metres, of as much of it as there is
   float thickness(const Fighter& f) const { const CoilDef& c = def(f.def).coil; return c.at(c.thick, f.bulk); }
+  float thickness(const Fighter& f, float far) const;        // so many metres behind where it stands: a long head has a neck to match
   float touch(const Fighter& f) const { const CoilDef& c = def(f.def).coil; return 1 + c.stronger * std::clamp(f.bulk / std::max(1.f, c.most), 0.f, 1.f); }     // factor on what its body does
+  struct Skull { glm::vec2 back{0}, front{0}; };
+  Skull skull(const Fighter& f) const;                       // the middle line of a long head, as far as no wall is in its way
+  glm::vec2 flesh(const Fighter& f, glm::vec2 p) const;      // where it can be hurt closest to p, less its radius: where it stands, or a point of its skull
+  bool brushes(glm::vec2 a, glm::vec2 b, float radius, const Fighter& f, float& t, float share = 1) const;    // sweepHits() against that; share: of its radius
   static glm::vec2 along(const Fighter& f, float far);       // the point of the body that is so many metres behind the head
   // The first body of another team in the way of something `radius` wide, or null. at: which part of the way it gets; normal: away from that body
   static constexpr float kScour = .4f;
@@ -778,6 +786,7 @@ public:
   float rest(const Fighter& f, int slot, int pick) const;    // the same for a choice with a clock of its own
   int ammo(const Fighter& f, int pick) const;                // the max ammo of one of its weapons, with its items. 0 = needs none
   float reloadTime(const Fighter& f, int pick) const;
+  int charges(const Fighter& f, int slot) const;             // how many of that ability can be saved up
   float pace(const Fighter& f, int slot) const { return slot == Attack || slot == AltAttack ? 1 + stats(f).rate : 1.f; }    // of the clock of a cast
   // A fraction more damage of this type dealt, and less taken: the character file, items and lasting effects.
   float bonus(const Fighter& f, DamageType type) const { return def(f.def).bonus[size_t(type)] + stats(f).damage[size_t(type)]; }

@@ -318,8 +318,8 @@ def halden_painting(p):
 # Vorago: what came up from under the abbey, still full of lamps.
 @shot
 def vorago_shot(Shot):
-    s = Shot('vorago/vorago', 'maw', .25, ('head', 0, -.35, .10), see=1.75, yaw=38, pitch=-10, lens=48, where=(.5, .46), glow=.75, sky=(1, .8, .55))
-    s.light(-35, 40, WARM, 110, .6, 2.2)
+    s = Shot('vorago/vorago', 'maw', .13, ('head', 0, -.35, .10), see=2.45, yaw=43, pitch=-7, lens=48, where=(.66, .42), glow=.75, sky=(1, .8, .55))
+    s.light(-35, 30, WARM, 150, .6, 2.2)
     s.light(150, 30, GOLD, 330, .7, 2.2)
     s.light(-145, 20, (1, .5, .2), 170, .7, 2.2)
     s.bulb(0, -.15, .1, (1, .55, .18), 18, .15)

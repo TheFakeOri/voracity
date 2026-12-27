@@ -461,7 +461,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     if (a.charges > 1) {                             // how many are saved up, and how far the next one is
       const int there = int(f.stock[i] + .001f);
       const float next = 1 - saturate(f.cooldown[i] / std::max(.01f, world.cooldown(f, i, pick)));
-      marks(a.charges, [&](int m) { return m < there; }, [&](int m) { return m == there ? next : 0.f; });
+      marks(world.charges(f, i), [&](int m) { return m < there; }, [&](int m) { return m == there ? next : 0.f; });
     }
     if (f.charging > 0 && f.chargeSlot == i) {       // how much strength is gathered
       const float full = saturate(f.charging / a.charge.full);
@@ -511,15 +511,16 @@ void Hud::guns(Ui& ui, const World& world, const Fighter& f, const CharacterLook
 }
 void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner, float wide) const {
   const CharacterDef& def = world.def(f.def);
-  const int pick = f.pick[Attack], most = f.swapped ? def.abilities[def.swap.slot].effects.front().shots : world.ammo(f, pick), left = std::min(most, f.swapped ? f.shots : f.shells);
+  const int pick = f.pick[Attack], own = f.swapped ? -1 : def.rockets();      // whose attack needs none, but something else does
+  const int most = f.swapped ? def.abilities[def.swap.slot].effects.front().shots : own >= 0 ? world.charges(f, own) : world.ammo(f, pick), left = std::min(most, f.swapped ? f.shots : own >= 0 ? int(f.stock[own] + .001f) : f.shells);
   if (most <= 0) return;                         // a sword
   const bool loading = !f.swapped && f.reload > 0, dead = f.act == Act::Dead, low = !dead && left * 4 <= most;
   const float beat = .5f + .5f * std::sin(time_ * 9), x = corner.x;
   const std::string now = std::to_string(left), all = std::to_string(most);
   const Letters large{50, dead ? kFaint : glm::mix(low ? glm::mix(kBad, kBone, left ? 0.f : .35f * beat) : loading ? kDim : kBone, kGlow, loaded_), kNarrow, 0};
-  const Letters small{24, !f.swapped && most > def.ability(Attack, pick).shells ? kGood : kDim, kNarrow, 0};      // green once items have added to it
+  const Letters small{24, !f.swapped && most > (own >= 0 ? def.abilities[own].charges : def.ability(Attack, pick).shells) ? kGood : kDim, kNarrow, 0};      // green once items have added to it
   ui.shade({{x - 10, corner.y - 72}, {wide + 30, 76}}, with(kInk, .62f), with(kInk, 0), {1, 0}, 4);          // the ground may be bright
-  ui.text({x, corner.y - 58}, Ui::fit(loading ? "Reloading" : (f.swapped ? def.abilities[AltAttack] : def.ability(Attack, pick)).name, wide + 20, {16, kBone, kNarrow, .04f}), {16, loading ? kGlow : kDim, kNarrow, .04f});
+  ui.text({x, corner.y - 58}, Ui::fit(loading ? "Reloading" : (f.swapped ? def.abilities[AltAttack] : own >= 0 ? def.abilities[own] : def.ability(Attack, pick)).name, wide + 20, {16, kBone, kNarrow, .04f}), {16, loading ? kGlow : kDim, kNarrow, .04f});
   ui.text({x, corner.y - 26}, now, large);
   const float after = x + Ui::width(now, large) + 7;
   ui.text({after, corner.y - 20}, "/", {24, kFaint, kNarrow, 0});
@@ -527,6 +528,8 @@ void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner, f
   if (def.flat && !dead) hints(ui, {x + 96, corner.y - 92}, {{"V", "Turn"}});
   const Box bar{{x, corner.y - 3}, {wide, 4}};
   ui.rect(bar.grown(1), with(kInk, .8f), 1);
+  const float next = own >= 0 && left < most ? 1 - saturate(f.cooldown[own] / std::max(.01f, world.cooldown(f, own, 0))) : 0.f;      // on its way
+  if (next > 0) ui.rect({bar.pos, {wide * (float(left) + next) / float(most), 4}}, with(kBrass, .8f), 1);
   const float full = loading ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : float(left) / float(most);
   if (full > 0) ui.rect({bar.pos, {wide * full, 4}}, loading ? kBrass : low ? kBad : glm::mix(kBone, kGlow, .5f), 1);
 }

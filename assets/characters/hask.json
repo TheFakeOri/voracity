@@ -1,6 +1,6 @@
 {
   "id": "hask", "name": "Hask", "model": "models/hask/hask.glb", "health": 150, "speed": 4.9, "radius": 0.45, "color": [1.0, 0.82, 0.5],
-  "beam": { "length": 11, "halfAngle": 21, "dark": true, "near": 1.8, "charge": 0.045, "idle": 0.25, "most": 3 },
+  "beam": { "length": 11, "halfAngle": 21, "dark": true, "near": 1.8, "charge": 0.06, "idle": 0.25, "most": 3 },
   "chased": { "what": "cold_neck", "halfAngle": 80 },
   "lasting": { "cold_neck": { "name": "Cold neck", "icon": "ui/lasting/cold_neck.png", "good": true, "haste": 0.27, "time": 0.35 } },
   "clips": {

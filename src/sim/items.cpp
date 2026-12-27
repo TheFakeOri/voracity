@@ -147,6 +147,10 @@ int World::ammo(const Fighter& f, int pick) const {
   const int usual = def(f.def).ability(Slot::Attack, pick).shells;
   return usual <= 0 ? 0 : std::clamp(int(std::ceil(float(usual) * (1 + stats(f).ammo) - .001f)), 1, kMostAmmo);      // rounded up, so that a gun with two shells gets something out of it as well
 }
+int World::charges(const Fighter& f, int slot) const {
+  const AbilityDef& a = def(f.def).abilities[slot];
+  return a.ammo ? std::clamp(int(std::ceil(float(a.charges) * (1 + stats(f).ammo) - .001f)), 1, kMostAmmo) : a.charges;
+}
 float World::reloadTime(const Fighter& f, int pick) const {
   const CharacterDef& d = def(f.def);
   return d.ability(Slot::Attack, pick).reload / (f.enraged ? d.rage.reload : 1.f) / std::max(1.f, pace(f, Slot::Attack));      // a slower trigger doesn't make for slower hands
@@ -495,7 +499,7 @@ void World::Ops::release(Fighter& f, int place, glm::vec2 aim, int other) {
   if (p.strikes && other >= 0) {
     const glm::vec2 at = w.fighters_[size_t(other)].pos;
     for (const Fighter& t : w.fighters_)
-      if (canHit(f.team, t) && (t.id == other || (p.strike.radius > 0 && !t.up() && glm::distance(t.pos, at) <= p.strike.radius + w.def(t.def).radius && w.clearSight(at, t.pos))))
+      if (canHit(f.team, t) && (t.id == other || (p.strike.radius > 0 && !t.up() && glm::distance(w.flesh(t, at), at) <= p.strike.radius + w.def(t.def).radius && w.clearSight(at, t.pos))))
         hits.push_back({f.id, t.id, -1, norm(t.pos - f.pos, dirOf(f.facing)), p.strike});
   }
   item = before;
@@ -562,7 +566,7 @@ bool World::Ops::pull(Fighter& f, int place, glm::vec2 aim) {
       Fighter* o = mark(f, aim, t.range);
       if (!o || w.burden(*o) == 0) return false;
       const std::vector<Status> all = o->lasting;
-      for (const Status& s : all) if (const LastingDef& k = w.lasting(s.kind); !k.good && k.most > 1) inflict(*o, s.kind, s.stacks, kStep, s.power, s.by, s.slot, s.type);      // so short that it doesn't last any longer for it
+      for (const Status& s : all) if (const LastingDef& k = w.lasting(s.kind); !k.good && k.most > 1) inflict(*o, s.kind, int(std::ceil(float(s.stacks) * t.amount - kEps)), kStep, s.power, s.by, s.slot, s.type);      // so short that it doesn't last any longer for it
       other = o->id;
       break;
     }

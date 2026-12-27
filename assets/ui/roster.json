@@ -95,7 +95,7 @@
         "vivid_mode": "A switch. While it is on, all his cameras light up everything in front of them, wherever he is.",
         "turn_hush": "Becomes the Hush for twelve seconds, a blind wolf that hunts by ear and hurts lit opponents more. Charges faster the more light is on his opponents."
       },
-      "note": "With somebody lit behind him he runs faster. The Hush sees no opponents, only the lights of what it hears; whoever stands still can't be found. Every stack of light lets in more magic damage, and sixty stun."
+      "note": "With somebody lit behind him he runs faster. The Hush sees no opponents, only the lights of what it hears; whoever stands still can't be found. Every stack of light lets in more magic damage, and forty stun."
     },
     "orsin": {
       "face": [0.046, 1.702, 0.355], "close": [0.51, 0.48, 0.48],
@@ -168,7 +168,7 @@
       "note": "You see the fight through his eyes, everybody else sees it from above. What is behind you, you have to hear."
     },
     "vorago": {
-      "face": [0.15, 1.37, 1.98], "close": [0.5, 0.47, 0.94],
+      "face": [0.10, 1.42, 2.75], "close": [0.53, 0.5, 0.94],
       "title": "The Long Hunger", "role": "Serpent",
       "about": "When the river took the abbey, something under it opened its mouth and swallowed the bells, the lamps and everybody who still sang. It has been hungry ever since. On quiet nights you can hear them ring inside it.",
       "weight": 2, "reach": 4, "speed": 4, "trick": 5,
@@ -219,7 +219,7 @@
       "about": "The mail plane went into the weather over Knellwater and came out on the wrong side of height. To the pilot the whole world is a drawing now, and there are still letters to deliver.",
       "weight": 2, "reach": 4, "speed": 5, "trick": 5,
       "moves": {
-        "nose_guns": "Rounds straight ahead, wherever the nose points: up, left, down or right.",
+        "nose_guns": "Rounds straight ahead, wherever the nose points. They never run out.",
         "turn": "A quarter turn: up, left, down, right. It never turns by itself.",
         "heavy_rocket": "A slow, heavy rocket towards the pointer. It bursts at whatever it meets.",
         "air_storm": "Two seconds of wind that throws everybody forward, into walls, and turns shots around.",
