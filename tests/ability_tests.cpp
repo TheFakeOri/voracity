@@ -183,6 +183,11 @@ void the_clouds_are_told() {
   CHECK(std::any_of(swap.notes.begin(), swap.notes.end(), [](const std::string& n) { return n.find("change places") != std::string::npos; }));
   CHECK(gate.lines.empty() && gate.notes.size() >= 3 && std::any_of(orb.notes.begin(), orb.notes.end(), [](const std::string& n) { return n.starts_with("100% more damage"); }));
 }
+void the_other_form_is_told() {
+  Trial t("hask", 4);
+  const std::vector<std::string> notes = t.info(Ult).notes;
+  for (const char* said : {"In that form you take 40% less damage", "In that form you heal by 30% of your damage"}) CHECK(std::find(notes.begin(), notes.end(), said) != notes.end());
+}
 void what_an_item_counts() {
   Trial t("orrek", 1.4f);
   t.give("whetstone");
@@ -297,7 +302,7 @@ void a_hex_holds_everybody() {
     ++failures, std::printf("  %s has no %s\n", who, id);
     return false;
   };
-  CHECK(moves("phase", "switcharoo") && moves("maud", "marshal_leap") && moves("vorago", "glowrun") && moves("hush", "launch") && !moves("phase", "displacement") && !moves("hask", "turn_hush"));
+  CHECK(moves("phase", "switcharoo") && moves("maud", "marshal_leap") && moves("vorago", "glowrun") && moves("hush", "launch") && moves("fulmar", "hangar") && !moves("phase", "displacement") && !moves("hask", "turn_hush"));
 }
 void everything_is_told() {
   const std::vector<CharacterDef> all = cast();
@@ -325,7 +330,7 @@ void everything_is_told() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"songs", the_songs_are_told}, {"counting", what_an_item_counts}, {"clouds", the_clouds_are_told}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"hexed", a_hex_holds_everybody}, {"everything", everything_is_told}};
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"songs", the_songs_are_told}, {"counting", what_an_item_counts}, {"clouds", the_clouds_are_told}, {"form", the_other_form_is_told}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"hexed", a_hex_holds_everybody}, {"everything", everything_is_told}};
   int ran = 0;
   for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
   std::printf("%d failures\n", failures);

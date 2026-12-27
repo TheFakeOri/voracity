@@ -3,6 +3,8 @@
   "color": [0.5, 0.75, 1.0],
   "blind": true,
   "beam": { "hunts": 0.02 },
+  "resist": { "physical": 0.4, "magical": 0.4 },
+  "leech": { "physical": 0.3, "magical": 0.3 },
   "clips": {
     "idle": "idle", "run": "run", "attack": "claw_left", "cast": "launch_air", "dash": "launch_air", "hit": "hit", "death": "death",
     "listen": "listen_ping", "howl": "howl", "turn": "recede"

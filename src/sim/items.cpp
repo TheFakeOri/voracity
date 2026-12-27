@@ -157,7 +157,7 @@ bool World::moves(int def, int slot, int pick) const {
   const std::vector<Effect>& other = d.abilities[Slot::AltAttack].effects;
   const bool trades = std::any_of(other.begin(), other.end(), [](const Effect& e) { return e.trade; });
   for (const std::vector<Effect>* list : {&a.effects, &a.raged, &a.last, &a.charge.peak, &a.near, &a.sharp})
-    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Sprint || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
+    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Refit || e.kind == EffectKind::Sprint || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
   return false;
 }
 bool World::stuck(const Fighter& f, int place) const {

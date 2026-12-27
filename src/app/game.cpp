@@ -28,7 +28,7 @@ bool projected(const Camera& c, glm::vec3 world, glm::vec2 screen, glm::vec2& ou
   return true;
 }
 constexpr int kEchoKey = 1000, kThingKey = 900;          // slashes of shadows and of things, apart from those of the fighters
-enum Pose { PoseIdle = 1, PoseRun, PoseDead, PoseLand, PoseReload, PoseRoar, PoseEnter, PoseHit = 1000, PoseCast = 100000 };
+enum Pose { PoseIdle = 1, PoseRun, PoseDead, PoseLand, PoseReload, PoseRoar, PoseEnter, PoseShot, PoseHit = 1000, PoseCast = 100000 };
 }
 
 Game::Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds) : content_(content), roster_(roster), sounds_(sounds), versusBot_(versusBot), log_(log), level_(level), seed_(seed) {
@@ -690,6 +690,7 @@ void Game::handle(const Event& e) {
       const AbilityDef& a = def.ability(e.slot, e.pick);
       if (e.fighter == me_) latched_[e.slot < kInputSlots ? e.slot : int(Attack)] = 0;
       v.landed = v.roar = 0;
+      if (e.slot != Dash) v.shot = -1;
       v.castSlot = e.slot; v.castShown = 0; v.fired = 0; ++v.castKey;
       const float quick = std::max(.05f, world_->pace(f, e.slot));       // items speed attacks up
       v.castFor = a.castTime + a.recover;
@@ -726,6 +727,8 @@ void Game::handle(const Event& e) {
       // Which effect of the ability this is: the next one in order that carries the same fx id.
       const std::vector<Effect>& list = def.ability(std::max(0, e.slot), e.pick).list(f.castRaged, f.castLast, f.charged >= 1, f.castBeat);
       const Effect* effect = e.item >= 0 ? effectOf(e) : nullptr;
+      const bool aside = e.item < 0 && e.slot == AltAttack && f.castSlot == Dash && def.abilities[AltAttack].inLeap;      // from the middle of a leap, which goes on
+      if (aside) { v.shot = 0, v.fired = 0; if (e.fighter == me_) latched_[Attack] = 0; }
       if (e.item < 0) for (size_t i = size_t(v.fired); i < list.size() && !effect; ++i)
         if (list[i].kind != EffectKind::Dash && list[i].fx == e.fx) { effect = &list[i]; v.fired = int(i) + 1; }
       if (!effect && e.item < 0) effect = effectOf(e);      // a note
@@ -1163,6 +1166,12 @@ void Game::animate(size_t index, float dt) {
     }
   }
   v.legs += (wanted - v.legs) * damp(16, dt);
+  // A shot in the middle of a leap: the upper body goes through the shot and works the bolt, the legs go on leaping or running.
+  const ClipSet::Action& aimed = clips.ability[AltAttack];
+  if (v.shot >= 0) v.shot += adt;
+  if (!f.swapped || f.act == Act::Dead || f.stunned > 0 || (f.castSlot >= 0 && !leaping) || aimed.clip < 0 || aimed.strike + v.shot >= aimed.duration) v.shot = -1;
+  const bool shooting = v.shot >= 0;
+  v.legsClip = -1;
   float rate = 1;
   constexpr float kStrikeFade = .06f, kSettle = .17f;      // a move starts at once and dies away softly
   const float settle = v.anim.key() >= PoseHit ? kSettle : Animator::kFade;
@@ -1172,6 +1181,17 @@ void Game::animate(size_t index, float dt) {
   } else if (f.entering > 0 && clips.enter.clip >= 0) {
     v.anim.play(clips.enter.clip, PoseEnter, clips.enter.duration, false);
     v.anim.setTime(saturate(1 - f.entering / std::max(.01f, world_->def(f.def).summon.enter)) * clips.enter.duration);
+    rate = 0;
+  } else if (shooting) {
+    if (leaping && f.dashing) {
+      const ClipSet::Action& leap = f.hops > 0 ? clips.chain : clips.ability[Dash];
+      v.castShown = std::max(0.f, f.castTime - (1 - alpha_) * World::kStep);
+      v.legsClip = leap.clip, v.legsTime = std::min(.999f, v.castShown / std::max(.05f, world_->castEffects(f).front().duration)) * leap.duration;
+    } else if (v.landed > 0 && clips.land.clip >= 0 && (leaping || speed < .4f)) {
+      v.legsClip = clips.land.clip, v.legsTime = std::min(.25f - v.landed, clips.land.duration * .999f);
+    }
+    v.anim.play(aimed.clip, PoseShot, aimed.duration, false, aimed.strike, kStrikeFade);
+    v.anim.setTime(aimed.strike + v.shot);
     rate = 0;
   } else if (v.landed > 0 && clips.land.clip >= 0 && (leaping ? !f.dashing : f.castSlot < 0 && glm::length(f.vel) < .4f)) {
     v.anim.play(clips.land.clip, PoseLand, clips.land.duration, false);
@@ -1653,6 +1673,7 @@ Instance Game::fighterInstance(size_t index) const {
   if (world_->def(f.def).rage.exists()) i.glow = v.glow;
   if (const ClipSet& clips = clipsOf(f); v.running > .01f && clips.run >= 0)
     i.clipLegs = clips.run, i.timeLegs = v.stride, i.legs = v.running;
+  if (v.legsClip >= 0) i.clipLegs = v.legsClip, i.timeLegs = v.legsTime, i.legs = 1;
   return i;
 }
 std::vector<Rifts::Body> Game::riders() const {
@@ -1824,7 +1845,7 @@ void Game::throws(FrameScene& scene) const {
   for (size_t n = 0; n < fighters.size(); ++n) {
     const Fighter& f = fighters[n];
     const FighterView& v = views_[n];
-    if (!f.swapped || f.shots <= 0 || f.act == Act::Dead || v.seen <= .5f || f.castSlot == world_->def(f.def).swap.slot || f.castSlot == Dash) continue;
+    if (!f.swapped || f.shots <= 0 || f.act == Act::Dead || v.seen <= .5f || f.castSlot == world_->def(f.def).swap.slot || (f.castSlot == Dash && !world_->def(f.def).abilities[AltAttack].inLeap)) continue;
     const glm::vec2 dir = int(n) == me_ ? safeDir(aim_ - v.pos, dirOf(v.facing)) : dirOf(v.facing);
     const float reach = clearDistance(v.pos, dir, world_->def(f.def).abilities[AltAttack].effects.front().range, .05f);
     scene.decals.push_back({DecalShape::Line, v.pos + dir * .8f, angleOf(dir), {std::max(.1f, reach - .8f), .035f}, glm::vec4(world_->def(f.def).abilities[AltAttack].effects.front().trade ? glm::vec3(.05f, .42f, .62f) : glm::vec3(.70f, .13f, .09f), .7f * v.seen), 1});

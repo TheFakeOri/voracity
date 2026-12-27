@@ -68,7 +68,7 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 ### Finding each other
 
@@ -87,7 +87,7 @@ Small groups of weak creatures live in the arena: crabs that moved into broken c
 
 There are six groups of three or four, the same on both sides of the map. Whoever strikes the last blow gets the gold, also through a called creature, and can spend it in the next shop. A group comes back 30 seconds after its last one died. In a draft gold is worth nothing, so a kill gives back 5 or 11 health instead. Tollcrabs don't count for the round or for the damage in the results, and they fill no rage meter.
 
-"Creatures: On / Off" turns them off, where you choose the opponent or, for a lobby, among the host's rules. In training there are none.
+Creatures turns them on and off, where you choose the fighters or, for a lobby, among the host's rules. In training there are none.
 
 ## Ammo
 
@@ -116,7 +116,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 |---|---|
 | Orrek | Quick sword fighter. His blows leave Hollow Cuts that do nothing until he puts the sword away: then all of them open at once, wherever the opponent is. With the sword in its sheath he runs faster, and the next blow is a long, strong quick draw. |
 | Holgrun | Slow, tough axe fighter who makes his own battlefield. He pulls boulders out of the ground, hides behind them, bats them at people with his axe, carries people into them, and eats them. |
-| Strafe | Shooter with an AK-47 that holds 30 rounds, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. |
+| Strafe | Shooter with an AK-47 that holds 30 rounds, a grenade, a flash and a molotov. His ultimate swaps the rifle for an AWP with five shots. Press Space again just as he lands to chain leaps; every well-timed hop is faster than the last, up to six. The AWP also shoots in the middle of a leap, and the chain goes on; it is as inaccurate as while running. |
 | Grudge | Rage brawler with a sawed-off shotgun and a knife. Dealing damage fills his rage meter. A full meter makes him run and reload faster and upgrades every ability for about six seconds, and only then can he use his ultimate, a leap that finishes off anyone it leaves with little health. |
 | Tack | Scavenger and builder. Starts every round with only a maul. Chests turn up at random places on the map, and everything else has to come out of them: six guns in four rarities, traps, grenades, bandages. He can always put up walls. |
 | Hask | Night warden with a pistol and a strong searchlight, who sees nothing outside its beam. Whoever stands in his light gets lit, more and more. He watches the rest of the arena through his trail cameras. Then he turns into the Hush, a blind wolf that hunts by ear and hurts lit opponents more. |
@@ -204,7 +204,7 @@ Hask's abilities, and what they are while he is the Hush:
 | 2 | Trail camera: three to place one after another, and each comes back after 8 seconds. Up to three stand at once. You see the picture of one of them at the side of the screen | Listen: you hear everything everywhere for a few seconds, even somebody who stands still |
 | 3 | Vivid mode on or off: while it is on, all his cameras light up everything in front of them | Howl: slows opponents and makes him faster |
 | Space | Dodge | Slip away |
-| R | Hush form: turns into the wolf for 12 seconds | Turn back |
+| R | Hush form: turns into the wolf for 12 seconds. The wolf takes 40% less damage, and 30% of the damage it deals comes back as health | Turn back |
 
 The Hush is blind. You see the arena dimly, but no opponents, shots or traps. Every noise puts a light on the place where it was made, and the light fades within a second or two. Steps carry about 8 metres, blows and dashes 14, and shots, thrown knives and explosions the whole arena. Whoever stands still and does nothing can't be found. When somebody hunts you as the Hush, pale rings on the ground show which of your noises he has just heard. A bot that plays the Hush knows no more than you would.
 
@@ -467,9 +467,9 @@ Forty regular items:
 | I | Weapon | Quick Strap | Passive | +10% attack speed. |
 | I | Weapon | Spare Pouch | Passive | +5% physical damage, +30% max ammo. |
 | I | Weapon | Barbed Edge | Passive, 6 s | Your next weapon hit makes them bleed for 8 damage over 4 seconds. |
-| I | Body | Thick Hide | Passive | +20 health. |
-| I | Body | Worn Boots | Passive | +6% run speed. |
-| I | Body | Field Dressing | Passive | +1 health per second, +15% healing received. |
+| I | Body | Thick Hide | Passive | +22 health. Best early on, against everybody. |
+| I | Body | Worn Boots | Passive | +12% run speed, -10% dash cooldown. Best if you keep your distance. |
+| I | Body | Field Dressing | Passive | +1 health per second, +30% healing received. Best in long fights, and if you heal yourself. |
 | I | Abilities | Chipped Focus | Passive | +10% magical damage. |
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
@@ -480,10 +480,10 @@ Forty regular items:
 | II | Weapon | Butcher's Hone (from Whetstone) | Passive | +20% physical damage, 6% of physical damage dealt back as health. |
 | II | Weapon | Hair Trigger (from Quick Strap) | Passive, 7 s | +16% attack speed. After a dash you deal 20% more damage for 2.5 seconds. |
 | II | Weapon | Throwing Hatchet | Active, 14 s | +8% physical damage. Throw it for 18 damage. It slows by 40% for 1.5 seconds. |
-| II | Body | Iron Ribs (from Thick Hide) | Passive | +30 health, -12% physical damage taken. |
-| II | Body | Warded Cloak | Passive | +15 health, -18% magical damage taken, effects on you end 15% sooner. |
-| II | Body | Runner's Greaves (from Worn Boots) | Passive, 10 s | +8% run speed, -20% dash cooldown. When you are hit, you run 30% faster for 2 seconds. |
-| II | Body | Effect Veiler | Active, 90 s | +9% max health, +7% magical damage. Takes every harmful effect and all of its stacks off you, even while you are stunned. |
+| II | Body | Iron Ribs (from Thick Hide) | Passive | +10 health, -30% physical damage taken. Best against guns and blades. |
+| II | Body | Warded Cloak | Passive | -38% magical damage taken, effects on you end 15% sooner. Best against magic. |
+| II | Body | Runner's Greaves (from Worn Boots) | Passive, 8 s | +12% run speed, -30% dash cooldown. When you are hit, you run 40% faster for 2 seconds. Best against those who have to get close. |
+| II | Body | Effect Veiler | Active, 45 s | +9% max health, +7% magical damage. Takes every harmful effect and all of its stacks off you, even while you are stunned. Best against stacks, bleeding and slows. |
 | II | Abilities | Grim Primer (from Chipped Focus) | Passive | +26% magical damage, 10% of magical damage dealt back as health. |
 | II | Abilities | Tide Glass (from Clockwork Charm) | Passive | -18% ability cooldowns, -12% dash cooldown, -12% item cooldowns. |
 | II | Abilities | Drowned Compass (from Brass Spyglass) | Passive | +10% magical damage, +10% ability size, +30% ability range. |
@@ -491,15 +491,15 @@ Forty regular items:
 | III | Weapon | Thunder Nail (from Barbed Edge) | Passive, 7 s | +12% physical damage. Your next weapon hit strikes everybody around them for 11 damage and stuns for 0.25 seconds. |
 | III | Weapon | War Drum | Active, 24 s | +12% attack speed. Beat it to run 25% faster and deal 30% more damage for 5 seconds. |
 | III | Weapon | Endless Belt (from Drum Magazine) | Passive | +12% physical damage, +15% attack speed, +120% max ammo. |
-| III | Body | Last Flask (from Field Dressing) | Passive, 40 s | +15 health, +1 health per second, +20% healing received. Below 30% health it heals you for 28. |
-| III | Body | Shackle Breaker | Active, 22 s | +20 health, effects on you end 30% sooner. Break free of every bad effect, even while stunned, and run 30% faster for 2 seconds. |
+| III | Body | Last Flask (from Field Dressing) | Passive, 40 s | +1 health per second, +40% healing received. Below 30% health it heals you for 28. Best in long fights, and if you heal yourself. |
+| III | Body | Shackle Breaker | Active, 14 s | +15 health, effects on you end 50% sooner. Break free of every bad effect, even while stunned, get back 25 health and run 40% faster for 2 seconds. Best against stuns and slows. |
 | III | Abilities | Endless Wick (from Long Candle) | Passive, 8 s | -8% ability cooldowns, effects you cause last 35% longer, shields, fire, traps, creatures and forms last 35% longer. Using an ability gives you a shield of 15 for 3 seconds. |
 | III | Abilities | Widening Echo (from Spilled Ink) | Passive | +20 health, +35% ability size. |
 | III | Abilities | Rift Stone | Active, 15 s | -10% ability cooldowns, -10% dash cooldown. Slip up to 5.5 metres towards your aim. Nothing hits you on the way. |
 | IV | Weapon | Gallows Edge (from Butcher's Hone) | Passive, 3 s | +25 health, +45% physical damage, 15% of physical damage dealt back as health. A weapon hit that leaves them below 15% health kills them. |
 | IV | Weapon | Iron Storm (from Hair Trigger) | Passive, 3.5 s | +12% physical damage, +32% attack speed, +6% run speed. Your next weapon hit tears at everybody around them for 13 damage. |
-| IV | Body | Grave Refusal (from Last Flask) | Passive, once a round | +20 health, +1.5 health per second, +20% healing received. A blow that would kill you leaves you with 30% health and shoves everybody away. |
-| IV | Body | Colossus Plate (from Iron Ribs) | Passive, 6 s | +45 health, -15% damage taken. Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds. |
+| IV | Body | Grave Refusal (from Last Flask) | Passive, once a round | +1.5 health per second, +25% healing received. A blow that would kill you leaves you with 35% health and shoves everybody away. Best if one mistake is enough to kill you. |
+| IV | Body | Colossus Plate (from Iron Ribs) | Passive, 6 s | +10 health, -40% physical damage taken. Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds. Best against guns and blades. |
 | IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +35% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
 | IV | Abilities | Boundless Eye (from Drowned Compass) | Passive | +30% magical damage, -10% ability cooldowns, +50% ability size, +50% ability range. |
@@ -509,24 +509,24 @@ Twenty items with a rule of their own, marked with a small golden claw in the sh
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
 | I | Weapon | Seventh Toll | Passive | Every seventh attack deals double damage. |
-| I | Body | Stubborn Root | Passive | Stand still for 0.8 seconds to take root: until you move, you take 30% less damage and heal 2 health per second. |
+| I | Body | Stubborn Root | Passive | Stand still for half a second to take root: until you move, you take 45% less damage and heal 3 health per second. Best if you shoot from one spot. |
 | I | Abilities | Nest Egg | Active, 1 s | +0.5 health per second, -35% damage, +4% run speed. It is worth half its price and gains 8 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones. |
 | I | Abilities | Crooked Coin | Passive | An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate. |
 | II | Weapon | Winner's Ledger | Passive | +8% damage. Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines. |
 | II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
-| II | Body | Bitter Kettle | Active, 8 s | +20 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3.5 metres. |
+| II | Body | Bitter Kettle | Active, 8 s | +5 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3 metres. Best against those who fight up close. |
 | II | Abilities | Moth Jar | Passive | Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds. |
 | II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Adds half as many stacks again to every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
 | II | Abilities | Slowing Hex | Active, 70 s | +8% magical damage. Hexes the opponent closest to your aim, up to 10 metres away, for 7 seconds: they are 20% slower and can't dash, leap or use anything else that moves them. |
 | III | Weapon | Late Shadow | Passive | +5% physical damage. A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage. |
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
 | III | Weapon | Giant Killer | Passive | +10% physical damage. Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most. |
-| III | Body | Way Lantern | Active, 22 s | +25 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 60% of the health you lost since. |
+| III | Body | Way Lantern | Active, 22 s | +15 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 75% of the health you lost since. Best to rush in and get out again. |
 | III | Abilities | Escalating Exposure | Passive | +10% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, with no limit. For each one they take 1% more magical damage. All stacks go once no new one came for 20 seconds. |
 | III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds. |
 | IV | Weapon | Edge of Ruin | Passive | +15% damage, 8% of damage dealt back as health. The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed. |
-| IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. |
-| IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +20% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. |
+| IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. Best if you turn it at the right moment. |
+| IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +25% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. Best against magic. |
 | IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
 
 Three that depend on numbers:
@@ -546,12 +546,12 @@ Nine imbue items. Each is bound to one ability of yours, and changes only that o
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
-| I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 7. |
+| I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 9. Best on an ability you use all the time. |
 | I | Abilities | Ember Seal | Imbue | The imbued ability: +20% damage. |
 | II | Abilities | Hollow Seal (from Clockwork Charm) | Imbue | The imbued ability: -40% cooldown. -8% ability cooldowns. |
 | II | Abilities | Vast Seal (from Spilled Ink) | Imbue | The imbued ability: +60% size, +40% range. |
 | III | Weapon | Magical Arsenal | Imbue, 0.5 s | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
-| III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +20 health. Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds. |
+| III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +10 health. Using the imbued ability gives you a shield of 30 for 3 seconds, and you run 25% faster for 2 seconds. Best to rush in with an ability. |
 | III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +30% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
 | III | Abilities | Car Battery | Imbue | The imbued ability goes off twice, +50% cooldown, +15% magical damage. When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that. |
 | IV | Abilities | Crown Seal (from Hollow Seal) | Imbue | The imbued ability: +50% damage, 35% of damage dealt back as health, -40% cooldown. +35 health, +10% damage. |
@@ -598,7 +598,7 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 
 ## Add a character
 
-Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `warmup` is how many seconds of a round have to pass before an ability can be used for the first time. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
+Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `warmup` is how many seconds of a round have to pass before an ability can be used for the first time. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. `"inLeap": true` on `alt_attack` lets the other weapon shoot in the middle of a leap with `hop`, without ending the chain. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
 
 Any effect of an ability can also leave lasting effects, in stacks if you like:
 
@@ -610,13 +610,13 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
 
 `stacks` is how many fit on one fighter; with 1, a new one only renews the old, and with `"any"` there is no limit. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `"weak": { "magical": 0.005 }` is like `frail`, but for only one type of damage. `stun`, `blind`, `root` (can neither walk nor dash) and `anchor` (can walk, but use nothing that moves whoever uses it) are `true` or `false`, and `good` marks what helps. `"full": { "what": "stun", "time": 3.5 }` sets off another effect when all stacks are there; when that is over, the stacks are gone. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
 
-Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that, also for what a shot leaves behind. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less.
+Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that, also for what a shot leaves behind. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less, and with `"leech": { "physical": 0.3 }` three tenths of the damage dealt come back as health.
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `phase.json` shows portals, a weapon that leaves clouds and a pistol that is only drawn for one shot. `DESIGN.md` explains all of it.
 
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell and Fulmar into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
 
-`assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
+`assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows, with a fourth number for how far the fighter turns if something hides their face. `voracity --portraits FOLDER` takes pictures of everybody, and `python tools/cut_portraits.py FOLDER assets/ui/portraits [ID]` makes portraits with nothing behind them out of these. The menu lays them over the fighter's `color`.
 
 Whoever points at an ability gets a sheet with its damage type, its damage at that moment, stuns, slows, cooldown and range. The game reads all of that from the effects, so there is nothing to write twice. Only the description is yours: `"about"` of the ability in the character's file, or else the line for it in `roster.json`.
 
@@ -629,7 +629,7 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
     {"id": "iron_nail", "name": "Iron Nail", "tier": 2, "group": "weapon", "from": "whetstone", "about": "Your next weapon hit slows by 30% for 1 second.",
      "stats": {"damage": {"physical": 0.15}}, "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"slow": 0.3, "slowTime": 1, "fx": "steel_nail"}}}
 
-- `group` is `weapon`, `body` or `abilities`. `from` names the cheaper item it is built from. `about` describes the power; the shop writes the lines about `stats` by itself.
+- `group` is `weapon`, `body` or `abilities`. `from` names the cheaper item it is built from. `about` describes the power; the shop writes the lines about `stats` by itself. `best` says in a few words when the item pays off ("against magic"); the shop puts "Best" in front of it.
 - `stats`: `health` and `regen` in points; as fractions `vigor` (more of the full health), `speed`, `damage`, `resist` and `leech` (one number, or one for `physical` and one for `magical`), `rate` (attacks and reloads), `ammo` (max ammo, rounded up; such an item is only offered to fighters who need ammo), `cooldown`, `dash` and `items` (shorter waits), `effects` (what you put on others lasts longer), `abilities` (shields, fire, traps, creatures and forms last longer), `size` and `range` (abilities are larger and reach farther; not the weapon), `tough` (what others put on you ends sooner), `mend` (healing received) and `monsters` (damage to every creature; only offered where there are some). Several items add up.
 - `power` is what it does now and then. `when` is `key` for an active item, or what sets a passive one off: `hit`, `weapon_hit`, `ability_hit`, `hurt`, `low` (below `share` of the health), `fatal` (a blow that would kill leaves `share` of the health), `cast`, `dash` or `start`. `cooldown` is in seconds. `effects` are done by the owner and are written like those of an ability. `strike` is one effect for whoever was hit, or who hit the owner; with a `radius` it also reaches everybody around them. `stunned` lets the key work during a stun. `bot` says when a bot presses it: `near`, `far`, `hurt` or `held`, with a `range`.
 - `lasting` at the top of the file defines new lasting effects, as in a character.

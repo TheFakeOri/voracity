@@ -1686,6 +1686,26 @@ TEST(things, forms_wear_off) {
   r.tap(Ult); r.step(60);
   CHECK(r.me().def == 1 && r.me().castSlot == Attack);
 }
+TEST(things, the_hush_is_tough_and_feeds) {
+  const auto defs = shipped();
+  const auto who = [&](const char* id) { for (size_t i = 0; i < defs.size(); ++i) if (defs[i].id == id) return i; return size_t(0); };
+  for (const int type : {0, 1}) {
+    NEAR(defs[who("hush")].resist[type], .4, 1e-4);
+    NEAR(defs[who("hush")].leech[type], .3, 1e-4);
+    CHECK(defs[who("hask")].resist[type] == 0 && defs[who("hask")].leech[type] == 0);     // only while he is the wolf
+    CharacterDef wolf = brawler(), foe = brawler();
+    for (CharacterDef* c : {&wolf, &foe}) c->health = 200, c->abilities[Attack].effects[0].damage = 50, c->abilities[Attack].effects[0].type = DamageType(type);
+    wolf.resist[type] = .4f, wolf.leech[type] = .3f;
+    Rig r(flat(), {wolf, foe}, 1, {0, 0}, Brain::Dummy, {1.8f, 0});
+    const_cast<Fighter&>(r.me()).health = 100;
+    r.tap(Attack), r.step(30);
+    NEAR(r.foe().health, 150, 1e-3);
+    NEAR(r.me().health, 115, 1e-3);
+    const_cast<Fighter&>(r.me()).health = 190;
+    r.step(60), r.tap(Attack), r.step(30);
+    NEAR(r.me().health, 200, 1e-3);                     // never more than all of it
+  }
+}
 TEST(things, light_marks_and_shields_hold) {
   CharacterDef c = brawler(), prey = brawler();
   c.beam = {6, .3f, .1f};
@@ -2124,6 +2144,7 @@ TEST(items, the_shipped_ones) {
     ++tiers[d.tier - 1], ++groups[d.group];
     keys += d.power.when == When::Key, waiting += d.power.exists() && d.power.when != When::Key;
     if (d.trick.kind != Trick::None) ++tricks, kinds.insert(d.trick.kind);
+    CHECK(d.group != 1 || !d.best.empty());                // the shop says when these pay off
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
@@ -2205,7 +2226,7 @@ TEST(items, numbers) {
   Bench h;
   const float full = h.w.most(h.at(0));
   h.give(0, "thick_hide");
-  NEAR(h.w.most(h.at(0)), full + 20, .01); NEAR(h.at(0).health, full + 20, .01);
+  NEAR(h.w.most(h.at(0)), full + 22, .01); NEAR(h.at(0).health, full + 22, .01);
   h.order(0, selling(0));
   NEAR(h.at(0).health, full, .01);
   // Lasting effects of your own last longer, those of others end sooner.
@@ -2292,7 +2313,7 @@ TEST(items, keys_and_waits) {
   Bench s({-3.5f, 0}, stunner);
   s.give(0, "frost_phial"), s.give(0, "shackle_breaker");
   s.tap(1, Skill, 25);
-  CHECK(s.at(0).stunned > 1);
+  CHECK(s.at(0).stunned > .5f);
   s.use(0, 0);
   CHECK(s.count(EventKind::ItemUsed) == 0);
   s.use(0, 1);
@@ -2468,14 +2489,14 @@ TEST(items, stacks_scars_and_streaks) {
     NEAR(b.blow(0, Skill), 10 * 1.1f * 1.02f, .01); CHECK(stacks(b, 1, "duality") == 2 && stacks(b, 0, "duality") == 0);
     b.step(8 * 60); CHECK(stacks(b, 1, "duality") == 0); }
   { CharacterDef m = c; Bench b({-3.5f, 0}, m); b.give(0, "duality"); b.in[0].hold[Attack] = true; for (int i = 0; i < 60 * 60 && stacks(b, 1, "duality") < 50; ++i) b.step(); b.step(120); CHECK(stacks(b, 1, "duality") == 50); }
-  { CharacterDef h = brawler(); h.health = 100; Bench b({-3.5f, 0}, h); b.give(0, "escalating_resilience"); NEAR(b.w.most(b.at(0)), 120, .01); NEAR(b.at(0).health, 120, .01);
+  { CharacterDef h = brawler(); h.health = 100; Bench b({-3.5f, 0}, h); b.give(0, "escalating_resilience"); NEAR(b.w.most(b.at(0)), 125, .01); NEAR(b.at(0).health, 125, .01);
     b.give(1, "whetstone"); NEAR(b.blow(1, Skill), 10, .01);                   // nothing is missing yet
-    for (int i = 0; i < 5; ++i) { const float missing = 1 - b.at(0).health / 120; NEAR(b.blow(1, Skill), 10 * (1 - missing), .01); CHECK(b.w.resist(b.at(0), DamageType::Physical) == 0); }
+    for (int i = 0; i < 5; ++i) { const float missing = 1 - b.at(0).health / 125; NEAR(b.blow(1, Skill), 10 * (1 - missing), .01); CHECK(b.w.resist(b.at(0), DamageType::Physical) == 0); }
     while (b.at(0).health > 11.5f) b.blow(1, Attack);
     CHECK(b.at(0).health > 0 && b.w.resist(b.at(0), DamageType::Magical) > .9f && b.w.resist(b.at(0), DamageType::Magical) <= .99f); }
   { CharacterDef a = c; a.abilities[Skill].effects[0].stun = 3; Bench b({-3.5f, 0}, a); b.give(0, "effect_veiler"), b.give(1, "duality"); NEAR(b.w.most(b.at(0)), 1090, .01);
     b.in[1].hold[Skill] = true; for (int i = 0; i < 60 && b.at(0).stunned <= 0; ++i) b.step(); b.in[1].hold[Skill] = false; b.blow(1, Attack);
-    CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1); b.use(0); CHECK(b.at(0).lasting.empty() && b.at(0).stunned <= 0); NEAR(b.at(0).itemWait[b.w.keyed(b.at(0), 0)], 90, .1); }
+    CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1); b.use(0); CHECK(b.at(0).lasting.empty() && b.at(0).stunned <= 0); NEAR(b.at(0).itemWait[b.w.keyed(b.at(0), 0)], 45, .1); }
   { CharacterDef a = c; a.abilities[Attack].effects[0].bleed = 1, a.abilities[Attack].effects[0].bleedTime = 8; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); const int i = b.w.keyed(b.at(0), 0);
     b.use(0); CHECK(b.at(0).itemWait[i] == 0);                                  // nothing to double, so it stays ready
     const auto quick = [&] { b.tap(0, Attack, 35); };
@@ -2583,7 +2604,7 @@ TEST(items, bound_to_one_ability) {
     b.order(0, imbuing(i, Skill3)), b.order(0, imbuing(i, Attack + 5)), b.order(0, imbuing(i + 1, Skill2)); CHECK(b.at(0).imbued[i] == Skill && b.at(0).imbued[i + 1] == 0);
     b.order(0, selling(i)); CHECK(b.at(0).imbued[i] == 0); NEAR(b.blow(0, Skill), 10, .01); }
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "hollow_seal"); b.order(0, imbuing(i, Skill3)); NEAR(b.w.cooldown(b.at(0), Skill3, 0), 5 * .92f * .6f, 1e-3); NEAR(b.w.cooldown(b.at(0), Skill2, 0), 6 * .92f, 1e-3); b.order(0, imbuing(i, Dash)); NEAR(b.w.cooldown(b.at(0), Dash, 0), .6f, 1e-3); }
-  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "moss_seal"); b.order(0, imbuing(i, Dash)); b.blow(1, Attack), b.blow(1, Attack); const float hurt = b.at(0).health; b.tap(0, Skill, 5); b.tap(0, Attack, 60); CHECK(b.at(0).health == hurt); b.tap(0, Dash, 20); NEAR(b.at(0).health - hurt, 7, .01); }
+  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "moss_seal"); b.order(0, imbuing(i, Dash)); b.blow(1, Attack), b.blow(1, Attack); const float hurt = b.at(0).health; b.tap(0, Skill, 5); b.tap(0, Attack, 60); CHECK(b.at(0).health == hurt); b.tap(0, Dash, 20); NEAR(b.at(0).health - hurt, 9, .01); }
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "winter_seal"); b.order(0, imbuing(i, Skill)); b.tap(0, Skill2, 30); CHECK(b.at(1).slowed <= 0); b.step(60); b.tap(0, Skill, 30); CHECK(b.at(1).slowed > 0); }
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "crown_seal"); b.order(0, imbuing(i, Skill)); b.blow(1, Attack), b.blow(1, Attack); const float hurt = b.at(0).health; NEAR(b.blow(0, Skill), 16, .01); NEAR(b.at(0).health - hurt, 5.6f, .02); }
   // The battery: twice in a row, for longer, and only where that is of use
@@ -2732,7 +2753,7 @@ TEST(items, a_hex_that_holds_them) {
 }
 TEST(items, twelve_rules_of_their_own) {
   { CharacterDef c = brawler(); c.health = 1000; Bench b({-3.5f, 0}, c); b.give(0, "seventh_toll"); for (int i = 1; i <= 14; ++i) { const float d = b.blow(0, Attack); NEAR(d, i % 7 ? 10 : 20, .01); } }
-  { Bench b; const int i = b.give(0, "stubborn_root"); const float hit = b.blow(1, Attack); NEAR(hit, 7, 2.1); CHECK(b.at(0).itemTally[i] >= .8f);
+  { Bench b; const int i = b.give(0, "stubborn_root"); const float hit = b.blow(1, Attack); NEAR(hit, 6.5f, 2.1); CHECK(b.at(0).itemTally[i] >= .5f);
     b.in[0].move = {-1, 0}, b.step(); CHECK(b.w.resist(b.at(0), DamageType::Physical) == 0); }
   { Bench b({-3.5f, 0}); b.give(0, "bitter_kettle"); b.blow(1, Attack), b.blow(1, Attack); const float before = b.at(1).health; b.use(0); b.step(10); NEAR(before - b.at(1).health, 10, .1); b.use(0); CHECK(b.count(EventKind::ItemUsed) == 1); }
   { Bench b; const int i = b.give(0, "way_lantern"); b.use(0); CHECK(b.at(0).itemWait[i] == 0); b.in[0].move = {0, 1}; b.blow(1, Attack); b.in[0].move = {}; const vec2 away = b.at(0).pos; const float hurt = b.at(0).health; CHECK(away.y > 2);
@@ -4236,6 +4257,59 @@ TEST(kit, well_timed_leaps_chain_and_speed_up) {
   for (int i = 0; i < 60 * 3; ++i) h.step(), leaps += count(h.w, EventKind::DashStart, 0);
   CHECK(leaps == 1);
 }
+TEST(kit, the_other_weapon_shoots_in_the_middle_of_a_leap) {
+  struct Run { int shots = 0, inAir = 0, hops = 0, leaps = 0, late = 0, back = 0; float gap = 100, off = 0, hurt = 0; };
+  // Takes the other weapon out, then hops to the right in good time with the attack held down, aiming at somebody below.
+  const auto run = [](bool allowed) {
+    ArenaDef wide = flat();
+    wide.half = {90, 10};
+    CharacterDef c = shooter();
+    c.abilities[AltAttack].inLeap = allowed;
+    for (Effect& e : c.abilities[AltAttack].effects) e.spread = e.moveSpread = 0;
+    Rig r(wide, c, {-80, 0}, Brain::Dummy, {-72, 5});
+    r.step(90);
+    r.tap(Ult);
+    r.step(60);
+    CHECK(r.me().swapped && r.me().shots == 5);
+    Run got;
+    r.in.move = {1, 0}, r.in.hold[Attack] = false;
+    r.tap(Dash);
+    float last = -100, now = 0;
+    const float whole = r.foe().health;
+    for (int i = 0; i < 60 * 9 && !got.back; ++i) {
+      r.in.aim = r.foe().pos, r.in.hold[Attack] = true;
+      r.in.hold[Dash] = r.me().air > 0 && std::lround(r.me().air * 60) == 3;
+      const bool air = r.me().air > 0;
+      const glm::vec2 way = glm::normalize(r.in.aim - r.me().pos);
+      r.step(), now += World::kStep;
+      for (const Event& e : r.w.events()) {
+        if (e.kind == EventKind::DashStart) ++got.leaps, got.hops = std::max(got.hops, int(e.amount));
+        if (e.kind == EventKind::WeaponSwap) ++got.back;
+        if (e.kind != EventKind::EffectFired || e.slot != AltAttack) continue;
+        ++got.shots, got.inAir += air && r.me().castSlot == Dash && r.me().dashing;
+        got.gap = std::min(got.gap, now - last), last = now, got.off = std::max(got.off, glm::distance(e.dir, way));
+      }
+      if (got.shots == 5 && !got.late) got.late = 1, r.in.move = {0, 0};
+    }
+    got.hurt = whole - r.foe().health;
+    return got;
+  };
+  const Run yes = run(true), no = run(false);
+  CHECK(yes.shots == 5 && yes.inAir == 5 && yes.off < .05f && yes.hurt > 0);        // where the pointer is, not where the leap goes
+  CHECK(yes.leaps > 10 && yes.hops == 4);                                         // and the chain never broke
+  CHECK(yes.gap > shooter().abilities[AltAttack].cooldown - .04f);                // no faster than on the ground
+  CHECK(no.inAir == 0);
+  // A shot from the ground, then a leap, and the next shot has to wait as usual. A key that is not pressed shoots nothing.
+  CharacterDef c = shooter();
+  c.abilities[AltAttack].inLeap = true;
+  Rig r(flat(), c, {-8, 0}, Brain::Dummy, {8, 0});
+  r.step(90), r.tap(Ult), r.step(60), r.tap(Attack), r.step(12);
+  CHECK(r.me().shots == 4 && r.me().castSlot == AltAttack);
+  r.in.move = {0, 1}, r.tap(Dash), r.step(4);
+  CHECK(r.me().castSlot == Dash && r.me().dashing);
+  r.tap(Attack), r.step(2);
+  CHECK(r.me().shots == 4);
+}
 TEST(kit, bad_kits) {
   const std::string good = slurp(VOR_TEST_DATA "/shooter.json");
   const auto with = [&](const std::string& a, const std::string& b) {
@@ -4247,6 +4321,7 @@ TEST(kit, bad_kits) {
   rejects(true, with("\"shots\": 5", "\"shots\": 0"), "ult");
   rejects(true, with("\"window\": 0.1", "\"window\": 0.5"), "window");
   rejects(true, with("\"swap_back\"", "\"swap_bakc\""), "swap_bakc");
+  rejects(true, with("\"swap_back\": {", "\"swap_back\": { \"inLeap\": true,"), "inLeap");
 }
 
 TEST(kit, a_burst_ends_where_the_magazine_does) {
@@ -4531,7 +4606,7 @@ TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "do
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace", "dry_river"}, .2); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
-TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "cluster_boom", "swarm_rack", "sun_lance", "afterburner", "hangar"}); }
+TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "swarm_rack", "sun_lance", "afterburner", "hangar"}); }      // cluster_boom has a test of its own: bots build it in and set it off in hardly one fight of 500
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);

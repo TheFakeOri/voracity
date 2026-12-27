@@ -29,7 +29,7 @@ struct MoveList {
 void drawAbility(Ui&, const AbilityInfo&, const std::string& key, glm::vec2 foot);
 // The same beside a line of a MoveList, for the line under the pointer. For a key with several choices it lists them all. fighter: who has
 // these abilities in that world, for the numbers of the moment; both may be null.
-void drawMoveDetails(Ui&, const Content&, const RosterEntry&, const std::vector<Box>&, glm::vec2 pointer, const World*, const Fighter*);      // pointer: in pixels
+void drawMoveDetails(Ui&, const Content&, const RosterEntry&, const std::vector<Box>&, glm::vec2 pointer, const World*, const Fighter*, bool words = false);      // pointer: in pixels. words: what the line says too, for lists that leave it out
 void drawControls(Ui&, glm::vec2 at, float width);                                                       // the keys that are the same for everybody, or the buttons of the controller in use
 void drawPortrait(Ui&, const Content&, const RosterEntry&, Box, float bright = 1, float radius = 2);
 }

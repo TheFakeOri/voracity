@@ -38,13 +38,16 @@ private:
   Ask confirm();                                // the fighter that is shown, and on to the next screen
   std::vector<Button> buttons(const Ui&) const;
   Box forward(const Ui&) const;                 // the large button that leads on
-  std::vector<Box> strip(const Ui&) const;
+  std::vector<Box> cards(const Ui&) const;      // one for every fighter, then the die
+  float wordsEnd() const;                       // where the words about the one that is shown end
   std::vector<Box> moves(const Ui&) const;
   const RosterEntry& shown() const { return roster_.list[size_t(shown_)]; }
   float in(float after, float takes = .45f) const { return ease((age_ - after) / takes); }     // how far something has come in
   void drawTitle(Ui&) const;
   void drawMain(Ui&) const;
   void drawChoice(Ui&) const;
+  void drawCard(Ui&, int index, Box) const;
+  void drawFighter(Ui&) const;                  // the column about the one that is shown
   void drawVersus(Ui&) const;
   void drawResults(Ui&) const;
   void drawDuel(Ui&) const;                     // the two side by side

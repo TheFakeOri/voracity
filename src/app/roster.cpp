@@ -38,7 +38,7 @@ Roster loadRoster(Content& c) {
     r.title = text(j, "title"), r.role = text(j, "role"), r.about = text(j, "about"), r.note = text(j, "note"), r.win = text(j, "win");
     for (const auto& [key, to] : {std::pair{"weight", &r.weight}, std::pair{"reach", &r.reach}, std::pair{"speed", &r.speed}, std::pair{"trick", &r.trick}})
       if (const auto it = j.find(key); it != j.end() && it->is_number()) *to = std::clamp(it->get<int>(), 1, 5);
-    if (const auto it = j.find("face"); it != j.end() && it->is_array() && it->size() == 3 && (*it)[0].is_number() && (*it)[1].is_number() && (*it)[2].is_number()) r.face = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()};
+    if (const auto it = j.find("face"); it != j.end() && it->is_array() && (it->size() == 3 || it->size() == 4) && (*it)[0].is_number() && (*it)[1].is_number() && (*it)[2].is_number()) r.face = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()}, r.turn = it->size() == 4 && (*it)[3].is_number() ? (*it)[3].get<float>() : 0;
     std::string problem;
     r.portrait = c.renderer->loadPicture("ui/portraits/" + d.id + ".png", problem, 2, 2);
     if (r.portrait < 0) logLine("no portrait of " + d.name + ": " + problem);

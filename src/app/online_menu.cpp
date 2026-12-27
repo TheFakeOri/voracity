@@ -12,7 +12,7 @@ namespace {
 constexpr size_t kGames = 9, kFriends = 8;    // rows that fit
 constexpr double kSearchAgain = 8, kInviteAgain = 10;
 constexpr float kEdge = 88, kWord = 5;        // kWord: seconds a line about somebody stays
-constexpr float kCardHigh = 158, kRuleWide = 186;
+constexpr float kCardHigh = 158, kRuleWide = 186, kFighters = 620;     // kFighters: how wide the two rows of fighters are
 std::string places(int now, int of) { return std::to_string(now) + " of " + std::to_string(of); }
 }
 
@@ -124,17 +124,16 @@ std::vector<OnlineMenu::Button> OnlineMenu::buttons(const Ui& ui) const {
   }
   const Seat& me = session_.me();
   const bool hosting = session_.hosting(), teams = session_.rules().teams, sheeted = friendsOpen();
-  const float low = ui.room.y - 78;
   add({{ui.room.x - kEdge - 304, ui.room.y - 152}, {304, 116}}, Do::Ready, me.ready ? "Ready" : "Ready up", session_.obstacle().empty() && !me.playing);
   for (size_t i = 0; i < roster_.list.size(); ++i) {        // one's own fighter
-    const float n = float(roster_.list.size()), w = std::min(66.f, (ui.room.x - 2 * kEdge - 340) / n - 6);
-    add({{kEdge + (w + 6) * float(i), ui.room.y - 152}, {w, 62}}, Do::Fighter, "", true, "", uint64_t(i));
+    const size_t across = (roster_.list.size() + 1) / 2;
+    const float w = std::min(84.f, (kFighters + 6) / float(across) - 6);
+    add({{kEdge + (w + 6) * float(i % across), ui.room.y - 152 + 61 * float(i / across)}, {w, 55}}, Do::Fighter, "", true, "", uint64_t(i));
   }
-  float x = kEdge;
-  const auto small = [&](Do what, const std::string& text, float w, bool enabled = true) { add({{x, low}, {w, 42}}, what, text, enabled); x += w + 10; };
-  small(Do::Leave, hosting && session_.company() ? "Close the lobby" : "Leave", 170);
-  small(Do::Practise, "Practise while waiting", 230, !me.ready);
-  if (!session_.local()) small(Do::Friends, sheeted ? "Hide friends" : "Invite friends", 170);
+  const float x = kEdge + kFighters + 30, wide = ui.room.x - kEdge - 304 - 30 - x, half = (wide - 8) / 2;       // between one's own fighter and Ready
+  add({{x, ui.room.y - 152}, {wide, 55}}, Do::Practise, "Practise while waiting", !me.ready);
+  if (!session_.local()) add({{x, ui.room.y - 91}, {half, 55}}, Do::Friends, sheeted ? "Hide friends" : "Invite friends");
+  add({{session_.local() ? x : x + half + 8, ui.room.y - 91}, {session_.local() ? wide : half, 55}}, Do::Leave, hosting && session_.company() ? "Close the lobby" : "Leave");
   if (hosting) for (int i = 0; i < RuleCount; ++i) {
     const Box b = rule(ui, i);
     if (i == Items && session_.rules().market == Market::Closed) continue;
@@ -384,7 +383,7 @@ void OnlineMenu::drawButton(Ui& ui, const Button& b) const {
     case Do::Fighter: {
       const RosterEntry& r = roster_.list[size_t(b.who)];
       const bool now = r.def == session_.me().character;
-      drawPortrait(ui, content_, r, b.box, now || on ? 1.f : .55f);
+      drawPortrait(ui, content_, r, b.box, now || on ? 1.f : .72f);
       ui.frame(b.box, on ? kGlow : now ? kOwn : with(kBone, .18f), on || now ? 2.f : 1.f, 2);
       if (on) {
         const Letters l{16, kBone, kNarrow, .04f, 1, 0};

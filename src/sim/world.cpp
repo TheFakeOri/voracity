@@ -504,6 +504,11 @@ void World::Ops::control(Fighter& f, const Input& in) {
       if (f.swapped && (s == d.swap.slot || (s == Slot::AltAttack && f.shots <= 0))) continue;
       if ((a.needsRage && !f.enraged) || (a.shells > 0 && f.shells <= 0)) continue;
       if (f.rooted > 0 && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Dash; })) continue;
+      if (a.inLeap && f.castSlot == Slot::Dash && w.casting(f).hop.window > 0) {
+        m.buffer[pressed] = m.queue[pressed] = 0;
+        shootInLeap(f, in);
+        break;
+      }
       if (!(s == Slot::Dash && w.beam(f)) && !gives(f, s)) continue;        // a dash cuts a beam short
       m.buffer[pressed] = m.queue[pressed] = 0;
       m.spent[pressed] = pressed != Slot::Attack;
@@ -611,6 +616,32 @@ void World::Ops::hop(Fighter& f, const Input& in, bool pressed) {
   startCast(f, Slot::Dash, in, hops);
 }
 
+// The leap stays what the fighter is doing, so that the chain goes on. The shot leaves at once and in every other way is the usual one.
+void World::Ops::shootInLeap(Fighter& f, const Input& in) {
+  Memory& m = w.memory_[size_t(f.id)];
+  const Fighter leap = f;
+  const size_t next = m.nextEffect;
+  m.peace = 0;
+  --f.shots;
+  f.cooldown[Slot::AltAttack] = w.cooldown(f, Slot::AltAttack, 0);
+  f.castSlot = Slot::AltAttack, f.castPick = 0, f.castDir = norm(in.aim - f.pos, dirOf(f.facing)), f.castRise = f.rise;
+  f.castRaged = f.enraged, f.castLast = false, f.castBeat = Unheard, f.charged = 0;
+  f.castTime = w.casting(f).castTime, m.nextEffect = 0;      // so late in the cast that all of it is due
+  tally(f);
+  fireEffects(f);
+  f.castSlot = leap.castSlot, f.castPick = leap.castPick, f.castDir = leap.castDir, f.castRise = leap.castRise;
+  f.castRaged = leap.castRaged, f.castLast = leap.castLast, f.castBeat = leap.castBeat, f.charged = leap.charged;
+  f.castTime = leap.castTime, m.nextEffect = decltype(m.nextEffect)(next);
+}
+
+void World::Ops::tally(Fighter& f) {
+  const int i = trick(f, Trick::Count);
+  if (i < 0) return;
+  const float most = w.item(f, i)->trick.most;
+  f.itemTally[i] = f.itemTally[i] >= most ? 1.f : f.itemTally[i] + 1;
+  if (f.itemTally[i] >= most) { Event& ev = emit(EventKind::ItemSprung, f, f.castDir); ev.item = f.items[i] - 1, ev.fx = w.item(f, i)->id; }
+}
+
 void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int pick) {
   Memory& m = w.memory_[size_t(f.id)];
   if (pick < 0) pick = w.choice(f, slot);
@@ -674,11 +705,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   e.def = f.def, e.pick = pick;
   e.amount = effects.empty() ? 0 : effects.front().at / w.pace(f, slot);
   const bool weapon = slot == Slot::Attack || slot == Slot::AltAttack;
-  if (const int i = weapon ? trick(f, Trick::Count) : -1; i >= 0) {
-    const float most = w.item(f, i)->trick.most;
-    f.itemTally[i] = f.itemTally[i] >= most ? 1.f : f.itemTally[i] + 1;
-    if (f.itemTally[i] >= most) { Event& ev = emit(EventKind::ItemSprung, f, f.castDir); ev.item = f.items[i] - 1, ev.fx = w.item(f, i)->id; }
-  }
+  if (weapon) tally(f);
   fireEffects(f);
   if (slot == Slot::Dash) trigger(f, When::Dash);
   if (!weapon && slot < kInputSlots) trigger(f, When::Cast, -1, slot);
@@ -1314,7 +1341,7 @@ void World::Ops::applyHits() {
       float& wait = gains.cooldown[Slot::Ult];             // but not sooner than the first ultimate of a round may come
       wait = std::max({0.f, std::min(wait, w.def(gains.self).abilities[Slot::Ult].warmup - w.phaseTime_), wait - sooner * std::min(before, damage)});
     }
-    if (const float back = damage * (w.stats(gains).leech[size_t(e.type)] + gift.leech[size_t(e.type)]); back > 0 && gains.act != Act::Dead && gains.health > 0) gains.health = std::min(w.most(gains), gains.health + std::min(back, before));
+    if (const float back = damage * (w.def(gains.def).leech[size_t(e.type)] + w.stats(gains).leech[size_t(e.type)] + gift.leech[size_t(e.type)]); back > 0 && gains.act != Act::Dead && gains.health > 0) gains.health = std::min(w.most(gains), gains.health + std::min(back, before));
     if (const int i = damage > 0 && e.type == DamageType::Magical ? trick(gains, Trick::Expose) : -1; i >= 0) {      // burning, items and creatures count as well
       const auto did = [&](int whom) { return std::any_of(exposed.begin(), exposed.end(), [&](const std::pair<int, int>& x) { return x.first == gains.id && (whom < 0 || x.second == whom); }); };
       if ((gains.itemWait[i] <= 0 || did(-1)) && !did(t.id)) {

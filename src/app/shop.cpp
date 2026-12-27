@@ -211,6 +211,7 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     y += 38;
     y += ui.paragraph({x, y}, wide, d.about, {16, kBone}, 1.4f) + 6;
   }
+  if (!d.best.empty()) y += 6 + ui.paragraph({x, y + 6}, wide, "Best " + d.best + ".", {16, kGood, kNarrow, .03f}, 1.3f) + 4;
   const auto kin = [&](const char* what, int other) {
     y += 8;
     const Box b{{x, y}, {34, 34}};

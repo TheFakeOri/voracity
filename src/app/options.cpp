@@ -23,7 +23,7 @@ const char* usage() {
          "  --real-time            with --script, keep to the clock and use Steam\n"
          "  --draw-every N         with --script, draw only every Nth step\n"
          "  --sound-out FILE       with --script, write the sound to this .wav file\n"
-         "  --portraits DIR        write a picture of every fighter into this folder and stop\n"
+         "  --portraits DIR        write pictures of every fighter into this folder and stop, for tools/cut_portraits.py\n"
          "  --speed-test FILE      play a fight at every picture quality, write how fast each was and stop\n"
          "  --mute                 play without sound\n"
          "  --log                  print hits, deaths and rounds to stdout\n"

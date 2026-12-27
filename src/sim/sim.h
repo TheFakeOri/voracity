@@ -176,6 +176,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   bool free() const { return from != From::Anywhere && from != From::Away && from != From::Sheathed && from != From::Fitted; }
   bool chosen() const { return from == From::Anywhere; }   // one of those the player turns through
   bool wields = false;                          // needs the weapon in hand
+  bool inLeap = false;                          // AltAttack: also goes off during a leap that can be chained (HopDef), at once and without ending it
   bool forward = false;                         // goes where the nose points instead of towards the aim, see CharacterDef::flat
   float rest = 0;                               // this choice alone can't be used again for so long, while `cooldown` holds for the whole key
   float missed = 0;                             // Attack: the same after a blow that met nothing: no opponent, nothing that can be broken, and no shot that it sent back. 0 = off
@@ -367,7 +368,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   std::vector<LastingDef> lasting;             // its own lasting effects
   bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return false; }    // has a weapon that needs ammo
   bool blind = false;                          // sees no opponents and nothing of theirs, only the noise they make (see Noise)
-  float bonus[kDamageTypes]{}, resist[kDamageTypes]{};   // by DamageType: a fraction more damage dealt, and less taken
+  float bonus[kDamageTypes]{}, resist[kDamageTypes]{}, leech[kDamageTypes]{};   // by DamageType: a fraction more damage dealt, less taken, and how much of the damage dealt comes back as health
   // The weapon can be put away, and is at the start of a round. Abilities say when it goes in and comes out (Effect::blade).
   struct Sheath { bool there = false; float speed = 0; bool exists() const { return there; } } sheath;   // speed: a fraction faster while it is in there
   bool hidden = false;                         // can't be chosen: a creature, or another form of somebody
@@ -415,7 +416,7 @@ struct PowerDef { When when = When::Never; float cooldown = 10, share = 0;
   // When a bot presses the key: an opponent is closer than `range`, farther away, the bot is badly hurt, or something holds it.
   enum class Bot : uint8_t { Near, Far, Hurt, Held } bot = Bot::Near; float range = 5;
   bool exists() const { return when != When::Never; } };
-struct ItemDef { std::string id, name, icon, about; int tier = 1, group = 0;    // group: 0 weapon, 1 body, 2 abilities
+struct ItemDef { std::string id, name, icon, about, best; int tier = 1, group = 0;    // group: 0 weapon, 1 body, 2 abilities
   std::string from; int part = -1;             // made out of this item of a lower tier, which then counts towards the price
   Stats stats; PowerDef power; TrickDef trick;
   // An item that is bound to one ability of whoever buys it, see Fighter::imbued. `gift` counts for that one alone (its damage, leech, cooldown, effects and abilities),

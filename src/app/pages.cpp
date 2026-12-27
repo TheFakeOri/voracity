@@ -175,7 +175,7 @@ void drawAbility(Ui& ui, const AbilityInfo& info, const std::string& key, glm::v
   abilitySheet(ui, info, key, at, true);
 }
 
-void drawMoveDetails(Ui& ui, const Content& content, const RosterEntry& r, const std::vector<Box>& rows, glm::vec2 pointer, const World* world, const Fighter* fighter) {
+void drawMoveDetails(Ui& ui, const Content& content, const RosterEntry& r, const std::vector<Box>& rows, glm::vec2 pointer, const World* world, const Fighter* fighter, bool words) {
   for (size_t i = 0; i < rows.size() && i < r.moves.size(); ++i) {
     if (!pixels(ui, rows[i]).has(pointer)) continue;
     const RosterMove& m = r.moves[i];
@@ -197,12 +197,15 @@ void drawMoveDetails(Ui& ui, const Content& content, const RosterEntry& r, const
       return;
     }
     constexpr float kLine = 27;
-    const float tall = 2 * kPad + 30 + kLine * float(choices.size());
+    const Letters small{15, kDim, kPlain};
+    const float said = words && !m.text.empty() ? float(Ui::wrap(m.text, kSheet - 2 * kPad, small).size()) * small.size * 1.35f + 8 : 0;
+    const float tall = 2 * kPad + 30 + said + kLine * float(choices.size());
     const glm::vec2 at = place(tall);
     sheet(ui, {at, {kSheet, tall}});
     ui.text({at.x + kPad, at.y + kPad + 9}, m.name, {23, kBone, kNarrow, .03f});
     ui.key({at.x + kSheet - kPad - Ui::keyWidth(m.key, 23), at.y + kPad + 9}, m.key, 23, .9f);
-    float y = at.y + kPad + 30 + kLine / 2;
+    if (said > 0) ui.paragraph({at.x + kPad, at.y + kPad + 36}, kSheet - 2 * kPad, m.text, small, 1.35f);
+    float y = at.y + kPad + 30 + said + kLine / 2;
     for (const int n : choices) {
       const AbilityInfo info = describe(content.defs, kinds, r.def, m.slot, n, world, fighter);
       const std::string text = brief(info);
@@ -243,11 +246,12 @@ void drawControls(Ui& ui, glm::vec2 at, float width) {
 
 void drawPortrait(Ui& ui, const Content& c, const RosterEntry& r, Box b, float bright, float radius) {
   const CharacterDef& d = c.defs[size_t(r.def)];
-  ui.shade(b, {glm::mix(glm::vec3(.05f), d.color * .30f, .7f) * bright, 1}, {.022f, .023f, .028f, 1}, {0, 1}, radius);
+  const glm::vec3 calm = glm::mix(d.color, glm::vec3((d.color.r + d.color.g + d.color.b) / 3), .42f);
+  ui.shade(b, {(calm * .40f + .02f) * bright, 1}, {(calm * .07f + .02f) * bright, 1}, {0, 1}, radius);
   if (r.portrait >= 0) {
-    // As much of the square picture as fits the shape of the box, from the top.
+    // As much of the square picture as fits the shape of the box, in a low box from the forehead down.
     const float aspect = b.size.x / b.size.y;
-    const glm::vec4 part = aspect < 1 ? glm::vec4(.5f - aspect / 2, 0, .5f + aspect / 2, 1) : glm::vec4(0, 0, 1, 1 / aspect);
+    const glm::vec4 part = aspect < 1 ? glm::vec4(.5f - aspect / 2, 0, .5f + aspect / 2, 1) : glm::vec4(0, (1 - 1 / aspect) * .45f, 1, 1 / aspect + (1 - 1 / aspect) * .45f);
     ui.picture(r.portrait, b, {bright, bright, bright, 1}, radius, part);
   } else ui.text(b.mid(), d.name.substr(0, 1), {b.size.y * .6f, {bright * kBone.r, bright * kBone.g, bright * kBone.b, 1}, kTitle, 0, 1, 0});
 }

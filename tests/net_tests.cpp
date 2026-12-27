@@ -480,7 +480,7 @@ TEST(session, lobby_match_and_back) {
   p.run(5, true);
   CHECK(p.host.match() && p.host.match()->steps() > 250 && p.host.match()->lastCheck().step > 200);
   CHECK(p.guest.match() && p.guest.match()->agrees(p.host.match()->lastCheck()));
-  for (int i = 0; i < 60 && p.host.stage() == Stage::Match; ++i) p.run(10, true);
+  for (int i = 0; i < 180 && p.host.stage() == Stage::Match; ++i) p.run(10, true);      // two who wander about blindly may need the hunger, and a draw or two
   CHECK(p.host.stage() == Stage::Lobby && !p.host.me().ready && p.host.company());
   p.run(1, true);
   CHECK(p.guest.stage() == Stage::Lobby && !p.guest.me().ready && p.guest.result().there && p.host.result().there && p.guest.result().won != p.host.result().won);

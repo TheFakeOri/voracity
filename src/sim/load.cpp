@@ -261,7 +261,7 @@ void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type)
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -275,6 +275,7 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.get("recover", a.recover, 0, 10);
   n.get("moveScale", a.moveScale, 0, 2);
   n.get("track", a.track);
+  n.get("inLeap", a.inLeap);
   n.get("warmup", a.warmup, 0, 600);
   n.get("icon", a.icon);
   n.get("about", a.about);
@@ -547,7 +548,7 @@ void readHangar(const Node& n, HangarDef& g) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit", "flat", "hangar",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased", "coil", "music"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "leech", "eyes", "tall", "sheath", "glide", "chased", "coil", "music"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -606,6 +607,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   n.get("tall", c.tall, .2f, 20);
   byType(n, "bonus", c.bonus, -.9f, 10);
   byType(n, "resist", c.resist, -10, .9f);
+  byType(n, "leech", c.leech, 0, 10);
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) c.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
   n.get("girth", c.girth, 0, 3);
   if (n.has("beam")) {
@@ -726,6 +728,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     c.abilities[s] = readAbility(one, c, type);
     if (s != Attack && c.abilities[s].missed > 0) abilities.at(names[s]).at("missed").fail("only works for \"attack\"");
     if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
+    if (c.abilities[s].inLeap && (s != AltAttack || c.abilities[Dash].hop.window <= 0)) abilities.at(names[s]).at("inLeap").fail("only works for \"alt_attack\" of a character whose \"dash\" has \"hop\"");
     for (const Effect& e : c.abilities[s].effects) {
       if (e.kind != EffectKind::SwapWeapon) continue;
       const bool out = s == Ult || s == Skill || s == Skill2 || s == Skill3;
@@ -966,12 +969,12 @@ void readShop(const Node& n, ShopDef& s) {
     s.boons.push_back(std::move(b));
   });
   each(n, "items", [&](const Node& one) {
-    one.object().known({"id", "name", "icon", "about", "tier", "group", "from", "stats", "power", "trick", "imbue"});
+    one.object().known({"id", "name", "icon", "about", "best", "tier", "group", "from", "stats", "power", "trick", "imbue"});
     ItemDef d;
     d.id = one.at("id").string(), d.name = one.at("name").string();
     if (s.find(d.id) >= 0) one.at("id").fail("is used twice");
     d.icon = "ui/items/" + d.id + ".png";
-    one.get("icon", d.icon), one.get("about", d.about), one.get("from", d.from);
+    one.get("icon", d.icon), one.get("about", d.about), one.get("best", d.best), one.get("from", d.from);
     d.tier = int(one.at("tier").number(1, float(kTiers)));
     const std::string group = one.at("group").string();
     if (group != "weapon" && group != "body" && group != "abilities") one.at("group").fail("must be weapon, body or abilities");

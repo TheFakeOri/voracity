@@ -10,6 +10,7 @@ struct RosterEntry {
   std::string title, role, about, note, win;    // win: a clip to celebrate with, for characters without a kit
   int weight = 3, reach = 3, speed = 3, trick = 3;    // 1 to 5
   glm::vec3 face{0, 0, 0};                      // see Stage::face; 0 = guess
+  float turn = 0;                               // for the portrait: how far the fighter turns for it
   int portrait = -1;                            // for UiRect::icon
   std::vector<RosterMove> moves;
   std::string special;                          // what the right button does, for those who grow cards or give orders

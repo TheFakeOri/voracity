@@ -1,5 +1,5 @@
 // What the menu says about the fighters. Only words and pictures; everything that decides a fight is in assets/characters.
-// face: what the portrait shows, metres to the side, height and size (see --portraits).
+// face: what the portrait shows, metres to the side, height and size, then how far the fighter turns for it if at all (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
   "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar"],
@@ -65,7 +65,7 @@
       "note": "Dealing damage fills his rage. At full rage every ability gets stronger for about six seconds."
     },
     "tack": {
-      "face": [-0.005, 1.635, 0.4],
+      "face": [-0.005, 1.635, 0.4, -0.75],
       "title": "The Barricade", "role": "Scavenger",
       "about": "He walks in with a maul and walks out with other people's guns. Give him five seconds and there will be a wall.",
       "weight": 3, "reach": 4, "speed": 3, "trick": 5,
@@ -182,7 +182,7 @@
       "note": "Small and fragile at first. Eat the lights on the ground to grow; nobody else can see them."
     },
     "pell": {
-      "face": [0.0, 1.79, 0.42],
+      "face": [0.0, 1.79, 0.50],
       "title": "The Unresolved", "role": "Rhythm fighter",
       "about": "He was one chord from the end of the piece when the water came into Knellwater's church. He tore out what he could carry and played on. He has been looking for that last chord ever since.",
       "weight": 3, "reach": 4, "speed": 3, "trick": 5,
