@@ -123,7 +123,7 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   listChoices(list, ui, w, f, builds);
   for (int i = 0; i < kItems; ++i) list.push_back({kPlaces + i, pixels(ui, slot(i).grown(4)), f.items[i] > 0});
   list.push_back({kReady, pixels(ui, done()), true});
-  for (int t = 0; t < kTabs; ++t) list.push_back({kTab + t, pixels(ui, tabBox(t)), true});
+  for (int t = 0; t < kTabs; ++t) if (const Box b = pixels(ui, tabBox(t)); b.has(pointer) || focus_.on == kTab + t) list.push_back({kTab + t, b, true});      // for the pointer; keys and controllers have Q and E, and shouldn't end up here on their way
   if (held_ >= 0) return holds(in, ui, w, f, builds);
   const Focus::Did did = focus_.update(in, pointer, list);
   focus_.tick(dt);
@@ -348,7 +348,7 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press B", on == kReady, focus_.lit, time_);
   else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
   else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
-  std::vector<std::pair<std::string, std::string>> ways{{controllerPrompts() ? "Enter" : "LMB", plans ? builds.placeIn(w.def(f.self).id, looked) >= 0 ? "Take out" : "Add" : "Buy or sell"}, {"Esc", free ? "Close" : "Menu"}};
+  std::vector<std::pair<std::string, std::string>> ways{{controllerPrompts() ? "Enter" : "LMB", plans ? builds.placeIn(w.def(f.self).id, looked) >= 0 ? "Take out" : "Add" : looked >= 0 ? "Buy or sell" : "Choose"}, {"Esc", free ? "Close" : "Menu"}};
   if (!free) ways.insert(ways.begin(), {"R", f.done ? "Not ready" : "Ready"});
   if (looked >= 0 && !plans) ways.insert(ways.begin(), {"RMB", builds.placeIn(w.def(f.self).id, looked) >= 0 ? "Take out of my build" : "Add to my build"});
   hints(ui, {1540, 852}, ways);
