@@ -224,6 +224,7 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     return Ask::None;
   }
   if (choosing) {
+    if (in.readied()) return confirm();
     const int n = int(roster_.list.size());
     // With the keys the marked fighter steps forward at once. The pointer has to click, as it crosses other cards on its way to the button.
     if (focus_.on <= n && focus_.on != before && !in.mouseMoved()) want_ = focus_.on, wait_ = .02f;
@@ -395,7 +396,7 @@ void Front::drawChoice(Ui& ui) const {
     ui.sign(Sign::Left, {b.box.pos.x + 20, b.box.mid().y}, 7, focus_.on == b.id ? kGlow : kDim);
     ui.sign(Sign::Right, {b.box.right() - 20, b.box.mid().y}, 7, focus_.on == b.id ? kGlow : kDim);
   }
-  hints(ui, {ui.room.x - kEdge, ui.room.y - 32}, {{"Enter", rival ? "Start" : "Next"}, {"Esc", "Back"}});
+  hints(ui, {ui.room.x - kEdge, ui.room.y - 32}, {{"R", rival ? "Start" : "Next"}, {"Enter", "Select"}, {"Esc", "Back"}});
   const int level = focus_.on >= IdLevel && focus_.on < IdLevel + 4 ? focus_.on - IdLevel : plan.level;
   if (rival && !plan.training && focus_.on == IdItems) ui.text({kEdge, ui.room.y - 32}, plan.draft ? "Draft: before each round you choose one of four items" : "Shop: before each round you get gold to buy items with", {17, kDim, kNarrow, .04f});
   else if (rival && !plan.training && focus_.on == IdCamps) ui.text({kEdge, ui.room.y - 32}, !plan.camps ? "Nobody but the two of you in the arena" : plan.draft ? "Groups of small creatures in the arena. Killing one gives some health back" : "Groups of small creatures in the arena. Killing one gives gold", {17, kDim, kNarrow, .04f});

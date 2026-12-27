@@ -736,6 +736,8 @@ void Game::handle(const Event& e) {
         if (style.gun && e.fighter == me_) camera_.shake(style.gun == 2 ? .28f : style.gun == 3 ? .16f : .05f);
         if (effect->splash > 0) camera_.shake(.12f * nearness(e.pos));
       } else if (effect->kind == EffectKind::Feed) { if (world_->coils(me())) effects_.windfall(e.pos); }
+      else if (effect->kind == EffectKind::Hood) effects_.shut(ground(e.pos, .7f), v.coils.head, true), camera_.shake(.08f * nearness(e.pos));
+      else if (effect->kind == EffectKind::Storm) camera_.shake(.6f * nearness(e.pos));
       else if (effect->kind == EffectKind::Place && e.fx == "organ_rises") effects_.pipes(e.pos, 2.2f, style), camera_.shake(.5f * nearness(e.pos));
       else if (e.fx.starts_with("water_")) {
         effects_.tide(e.pos, e.amount, style, e.fx == "water_finale" ? 1.f : e.fx == "water_ring" ? .45f : 0.f);
@@ -759,6 +761,7 @@ void Game::handle(const Event& e) {
       const float heavy = saturate(e.amount / 24.f);
       if (shown) effects_.hit(e.pos, e.dir, style, heavy);
       if (shown && e.fx == "scale_scrape") effects_.scrape(e.pos, e.dir, heavy);
+      if (shown && e.fx == "dry_river") effects_.grind(e.pos, e.dir);
       if (inEyes()) {
         const Fighter& victim = fighters[size_t(e.other)];
         if (e.other == me_ && valid(e.fighter) && e.fighter != me_) eyes_.hurt(safeDir(fighters[size_t(e.fighter)].pos - victim.pos, -e.dir), heavy);
@@ -1268,6 +1271,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
   watch(dt);
+  sand_ = 0;
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
     FighterView& v = views_[i];
@@ -2090,6 +2094,10 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const float low = !posed && playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
   scene.env = placeLight(content_.arena, content_.covered);
   if (const float far = glm::distance(scene.camera.eye, scene.camera.target); far > 40) scene.env.fogDensity *= 40 / far;      // or a look at the whole arena would show nothing but air
+  if (sand_ > 0 && !lens) {                       // the air is full of sand
+    scene.env.fogColor = glm::mix(scene.env.fogColor, glm::vec3(.50f, .335f, .17f) * (.35f + .65f * saturate(glm::length(scene.env.sunColor) / 3)), .9f * sand_);
+    scene.env.fogDensity *= 1 + 2.2f * sand_, scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(.82f, .62f, .40f), sand_), scene.env.vignette += .12f * sand_;
+  }
   scene.vision = {}, scene.vision.eye = door ? door->pos : views_[size_t(me_)].pos, scene.vision.strength = fog_;
   scene.lens = {};
   if (lens) {

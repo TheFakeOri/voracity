@@ -18,11 +18,13 @@ struct Ground;
 // Reap takes all stacks of the lasting effect `what` that the caster has put on anybody, and does its damage and heal once for each of them.
 // Touch, Feed, Drag and Sprint are for somebody with a long body, see CoilDef. Touch is what the body does to whoever it touches; Feed lays an orb worth `amount`
 // down `range` metres ahead; Drag pulls opponents within `range` to the head for `duration`; Sprint makes it `speed` times as fast for `amount` of its size a second.
+// Hood closes over the head for `duration`, which then is as hard as the body; Storm is a wind around the fighter that carries it and all opponents within `range`
+// along at `speed` for `duration`, and does `damage` every World::kScour seconds to those it presses against something.
 // Damage of weapons is physical, damage of abilities and of whatever they put into the world is magical, unless an effect says something else.
 // Anything that makes a fighter stronger or tougher against only one of them goes through World::bonus and World::resist.
 enum class DamageType : uint8_t { Physical, Magical };
 constexpr int kDamageTypes = 2;
-enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint };
+enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint, Hood, Storm };
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
 enum class Wear : uint8_t { Together, OneByOne };   // Together: one clock for all stacks. A new stack renews it, and at the end they all go. OneByOne: each time the clock runs out, one stack goes
@@ -234,6 +236,7 @@ struct CoilDef { float most = 0, start = 0;    // its full size, and that at the
   float farther = 0;                           // a full-grown one drags from this fraction farther away
   float reach = 1.2f;                          // orbs this close to the middle of the head come to it
   float apart = 3;                             // metres between two orbs, more or less
+  float soft = 0;                              // whatever hits the head does this fraction more damage
   float left = .5f;                            // the share of what a sprint costs that stays behind as orbs
   bool exists() const { return most > 0; }
   float at(const float (&pair)[2], float size) const { return pair[0] + (pair[1] - pair[0]) * std::clamp(size / std::max(1.f, most), 0.f, 1.f); } };
@@ -494,8 +497,10 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t magazine[8]{};                                   // what is left in the weapons that aren't in hand
   uint8_t bag[kInputSlots][kCarried]{};                    // what was found in this round: of the attack the Rarity of each weapon, of the others how many are left
   // A long body: how many orbs it is worth, the way the head took with the newest point first, kLink apart, whether it sprints, how much of an orb the sprint
-  // has cost since the last one it left, seconds until it breaks things again, and until each fighter can be hurt by it again.
+  // has cost since the last one it left, seconds until it breaks things again, and until each fighter can be hurt by it again: until then it doesn't hold them up either.
   float bulk = 0; std::vector<glm::vec2> trail; bool sprinting = false; float spilt = 0, grind = 0; std::vector<float> stung;
+  // Seconds for which its head is still shut, and its storm still blows, and where to; how long that has pressed each fighter against something.
+  float hood = 0, storm = 0; glm::vec2 wind{0}; std::vector<float> scoured;
   static constexpr float kLink = .25f;
   int through = 0;                                         // the portal it came out of and still stands in, an id, 0 = none
   float height = 0, rift = 0;                              // metres above the ground on the way down from a rift; seconds until it lets go of the fighter
@@ -692,6 +697,9 @@ public:
   float touch(const Fighter& f) const { const CoilDef& c = def(f.def).coil; return 1 + c.stronger * std::clamp(f.bulk / std::max(1.f, c.most), 0.f, 1.f); }     // factor on what its body does
   static glm::vec2 along(const Fighter& f, float far);       // the point of the body that is so many metres behind the head
   // The first body of another team in the way of something `radius` wide, or null. at: which part of the way it gets; normal: away from that body
+  static constexpr float kScour = .4f;
+  float stormReach(const Fighter& f) const;                  // metres around it
+  const Fighter* stormOver(const Fighter& f) const;          // whose storm carries it along, or null
   const Fighter* scales(int team, glm::vec2 from, glm::vec2 to, float radius, float& at, glm::vec2& normal) const;
   const Thing* piece(const Fighter&, glm::vec2 aim) const;   // the one that would take an order now, or null
   glm::vec2 bound(const Thing&, glm::vec2 aim) const;        // where that order would take it

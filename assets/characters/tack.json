@@ -1,5 +1,5 @@
 {
-  "id": "tack", "name": "Tack", "model": "models/tack/tack.glb", "health": 134, "speed": 5.3, "radius": 0.45, "color": [1.0, 0.62, 0.24],
+  "id": "tack", "name": "Tack", "model": "models/tack/tack.glb", "health": 134, "speed": 4.9, "radius": 0.45, "color": [1.0, 0.62, 0.24],
   "clips": {
     "idle": "Pistol_Idle", "run": "Pistol_Run_F", "attack": "Pistol_Fire", "cast": "Throw", "dash": "Dodge_Roll", "hit": "Hit", "death": "Eliminated",
     "swing": "Harvest_Swing", "build": "Build_Place", "drink": "Drink_Shield", "bandage": "Use_Bandage", "trap": "Place_Spike_Trap",

@@ -31,6 +31,8 @@ EffectKind kindOf(const Node& n) {
   if (key == "feed") return EffectKind::Feed;
   if (key == "drag") return EffectKind::Drag;
   if (key == "sprint") return EffectKind::Sprint;
+  if (key == "hood") return EffectKind::Hood;
+  if (key == "storm") return EffectKind::Storm;
   n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap, rift, touch, feed, drag or sprint");
 }
 
@@ -200,11 +202,14 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Feed: need("range", e.range); break;
     case EffectKind::Drag: need("range", e.range); need("speed", e.speed); need("duration", e.duration); break;
     case EffectKind::Sprint: need("speed", e.speed); break;
+    case EffectKind::Hood: need("duration", e.duration); break;
+    case EffectKind::Storm: need("range", e.range); need("speed", e.speed); need("duration", e.duration); need("damage", e.damage); break;
     case EffectKind::Recall: need("speed", e.speed); need("radius", e.radius); break;
     case EffectKind::Place: case EffectKind::Trigger: case EffectKind::Summon: case EffectKind::Become: case EffectKind::Reap: n.at("what").string(); break;
     case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: break;
   }
-  if (e.at + e.duration > castTime + 1e-4f)
+  const bool lasts = e.kind == EffectKind::Hood || e.kind == EffectKind::Storm;       // whatever its fighter does next
+  if (e.at + (lasts ? 0.f : e.duration) > castTime + 1e-4f)
     n.fail("ends after the castTime of its ability (" + Node::text(castTime) + " s); effects must fit inside it");
   return e;
 }
@@ -616,7 +621,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("coil")) {
     const Node g = n.at("coil").object();
-    g.known({"most", "start", "length", "thick", "turn", "stronger", "again", "farther", "reach", "apart", "left"});
+    g.known({"most", "start", "length", "thick", "turn", "stronger", "again", "farther", "reach", "apart", "left", "soft"});
     CoilDef& k = c.coil;
     const auto pair = [&](const char* key, float (&to)[2], float lo, float hi, float scale = 1) {
       if (!g.has(key)) return;
@@ -627,7 +632,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     g.get("start", k.start, 0, k.most);
     pair("length", k.length, 1, 40), pair("thick", k.thick, .1f, 1.5f), pair("turn", k.turn, 30, 1440, kDeg);
     g.get("stronger", k.stronger, 0, 10), g.get("again", k.again, .1f, 10), g.get("farther", k.farther, 0, 2);
-    g.get("reach", k.reach, .3f, 10), g.get("apart", k.apart, 1.5f, 50), g.get("left", k.left, 0, 1);
+    g.get("reach", k.reach, .3f, 10), g.get("apart", k.apart, 1.5f, 50), g.get("left", k.left, 0, 1), g.get("soft", k.soft, 0, 3);
     if (c.eyes.exists()) n.at("coil").fail("doesn't go with \"eyes\"");
   }
   if (n.has("grow")) {
@@ -681,8 +686,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
   // The body is the weapon and the sprint is held, so both keys work without a cast. The rest of these effects need the body.
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects) {
     const bool touch = e.kind == EffectKind::Touch, sprint = e.kind == EffectKind::Sprint;
-    if ((touch || sprint || e.kind == EffectKind::Feed || e.kind == EffectKind::Drag) && !c.coil.exists()) abilities.at(names[s]).fail("holds an effect that needs a character with \"coil\"");
-    if (c.coil.exists() && (touch != (s == Attack) || sprint != (s == Dash))) abilities.at(names[s]).fail("is not what \"coil\" needs: \"attack\" is a touch, \"dash\" a sprint, and no other ability is one of those");
+    if (e.kind >= EffectKind::Touch && !c.coil.exists()) abilities.at(names[s]).fail("holds an effect that needs a character with \"coil\"");
+    if (c.coil.exists() && (touch != (s == Attack) || sprint != (s == Dash) || (e.kind == EffectKind::Storm && (s != Ult || &e != &c.ability(s, i).effects.front())))) abilities.at(names[s]).fail("is not what \"coil\" needs: \"attack\" is a touch, \"dash\" a sprint, a storm is the first effect of \"ult\", and no other ability is one of those");
   }
   if (n.has("deck")) {
     const Node d = n.at("deck").object();

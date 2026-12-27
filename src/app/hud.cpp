@@ -656,7 +656,8 @@ void Hud::cards(Ui& ui, const World& world, const Fighter& f, const CharacterLoo
       ui.picture(face, {{pos.x + w * (1 - wide) / 2, pos.y}, {w * wide, h}});
     } else card(ui, pos, w, look.cardOf(c.code), tone, now ? kGlow : chosen ? idle : kind(c.code) * glm::vec4(.75f, .75f, .75f, 1), 2);
     spots.push_back({{pos, {w, h}}, slot, pick, kKeys[slot], table.pos.y - 12});
-    ui.text({pos.x + w / 2, top + h + 14}, promptName(kKeys[slot]), {18, now ? kGlow : kDim, kNarrow, 0, 1});
+    if (controllerPrompts()) ui.key({pos.x + w / 2 - Ui::keyWidth(kKeys[slot], 19) / 2, top + h + 14}, kKeys[slot], 19, now ? 1.f : .6f);
+    else ui.text({pos.x + w / 2, top + h + 14}, kKeys[slot], {18, now ? kGlow : kDim, kNarrow, 0, 1});
   }
   for (const Held& c : played_) {
     const float t = c.age / kPlayed;

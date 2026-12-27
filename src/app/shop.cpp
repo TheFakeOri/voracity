@@ -15,6 +15,7 @@ namespace {
 constexpr int kPlaces = 1000, kReady = 2000;       // ids of choices, besides the items
 constexpr float kPitch = 88, kIcon = 68, kRow = 112, kLeft = 118, kTop = 190, kBetweenGroups = 26;
 constexpr const char* kGroups[kItemGroups] = {"Weapon", "Body", "Abilities"};
+constexpr float kArrive = .5f;                  // seconds until the ready button counts, so that nobody presses it with the last move of a fight
 const glm::vec4 kGroupColors[kItemGroups] = {{.80f, .47f, .34f, 1}, {.58f, .68f, .46f, 1}, {.62f, .60f, .82f, 1}};
 std::string gold(int v) { std::string s = std::to_string(v); if (s.size() > 3) s.insert(s.size() - 3, ","); return s; }
 std::string percent(float v) { char t[24]; std::snprintf(t, sizeof t, "%g%%", double(std::round(std::abs(v) * 1000) / 10)); return t; }
@@ -125,7 +126,7 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   const Focus::Did did = focus_.update(in, pointer, list);
   focus_.tick(dt);
   if (did.moved) sound_ = "move";
-  if (did.pressed == kReady) {
+  if (did.pressed == kReady || (in.readied() && time_ > kArrive)) {
     if (w.market() == Market::Open) left_ = true;
     else orders_.push_back(f.done ? kNotDone : kDone);
     sound_ = "lock";
@@ -301,7 +302,9 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press B", on == kReady, focus_.lit, time_);
   else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
   else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
-  hints(ui, {1540, 852}, {{controllerPrompts() ? "Enter" : "LMB", "Buy or sell"}, {"Esc", free ? "Close" : "Menu"}});
+  std::vector<std::pair<std::string, std::string>> ways{{controllerPrompts() ? "Enter" : "LMB", "Buy or sell"}, {"Esc", free ? "Close" : "Menu"}};
+  if (!free) ways.insert(ways.begin(), {"R", f.done ? "Not ready" : "Ready"});
+  hints(ui, {1540, 852}, ways);
   drawImbue(ui, content, roster, w, f);
 }
 }

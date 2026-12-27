@@ -144,6 +144,7 @@ struct World::Ops {
   void crawl(Fighter&, const Input&, bool canAct);  // takes the place of move()
   void coil(Fighter&);                              // the body follows and hurts whoever touches it
   void uncoil(Fighter&);                            // lies down behind the head, for want of a way it took
+  void blow(Fighter&);                              // its storm
   void drag(Fighter&);                              // pulls opponents to the head
   void drop(glm::vec2 pos, float worth);            // an orb
   void orbs();
