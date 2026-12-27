@@ -109,7 +109,7 @@ void Renderer::Impl::put(DrawItem& it, const Box& box, float scale, bool inView,
     const float away = std::max(glm::length(views.eye - glm::clamp(views.eye, box.lo, box.hi)), .3f), pixel = views.perPixel * away;
     if (glm::length(span) < level().speck * pixel) inView = false;
     else {
-      choose(level().stray * pixel, &Simpler::error);
+      choose(level().stray * pixel * std::min(std::exp((fd.fog.w + (views.eye.y < 8 ? .022f * fd.air.y : 0.f)) * away), 2.5f), &Simpler::error);      // the less the air lets through, the less anybody sees of it
       it.key |= uint64_t(it.dynamic) << 63;
       uint32_t mask = 0;
       for (size_t i = 0; i < lightList.size(); ++i) {
@@ -194,7 +194,7 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform)
 }
 
 void Renderer::Impl::setScenery(const std::vector<Instance>& all) {
-  props.clear(), squares.clear(), ++sceneryNumber;
+  props.clear(), squares.clear(), hiding.clear(), ++sceneryNumber;
   constexpr float kSide = 12;
   std::map<std::pair<int, int>, std::vector<Prop>> sorted;
   for (const Instance& in : all) {
@@ -207,7 +207,7 @@ void Renderer::Impl::setScenery(const std::vector<Instance>& all) {
       o.box = transformed(g.data.prims[size_t(mn.prim)].bounds, world);
       o.item.dynamic = g.dynamic;
       o.cutOut = describe(g, in.model, mn, in, world, o.item);
-      o.scale = scaleOf(world), o.reach = in.reach, o.shadow = in.castShadow && in.tint.a >= .999f;
+      o.world = world, o.scale = scaleOf(world), o.reach = in.reach, o.shadow = in.castShadow && in.tint.a >= .999f;
       const glm::vec3 c = (o.box.lo + o.box.hi) * .5f;
       sorted[{int(std::floor(c.x / kSide)), int(std::floor(c.z / kSide))}].push_back(std::move(o));
     }
@@ -218,18 +218,49 @@ void Renderer::Impl::setScenery(const std::vector<Instance>& all) {
     for (Prop& o : list) q.box.add(o.box), props.push_back(std::move(o));
     squares.push_back(q);
   }
+  for (size_t i = 0; i < props.size(); ++i) {
+    const DrawItem& it = props[i].item;
+    if (!it.dynamic && !it.blend && !props[i].cutOut && !it.model->solids[it.prim].versions.empty() && props[i].box.hi.y > 1.1f) hiding.push_back(uint32_t(i));
+  }
+}
+// Whether some of a box may be thinned out so that it doesn't hide the player, see solidBefore in common.glsl.
+bool Renderer::Impl::inTheWay(const Box& b) const {
+  const glm::vec3 chest(fd.vision.x, 1, fd.vision.y), way = glm::normalize(chest - views.eye + glm::vec3(0, 1e-4f, 0)), from = views.eye - way * 2.f;
+  const float room = 2;                          // a little more than where it starts
+  float in = 0, out = glm::length(chest - from);
+  for (int i = 0; i < 3; ++i) {
+    if (std::fabs(way[i]) < 1e-5f) { if (from[i] < b.lo[i] - room || from[i] > b.hi[i] + room) return false; continue; }
+    const float x = (b.lo[i] - room - from[i]) / way[i], y = (b.hi[i] + room - from[i]) / way[i];
+    in = std::max(in, std::min(x, y)), out = std::min(out, std::max(x, y));
+  }
+  return in <= out;
+}
+// From the height of a person walls hide much of what lies behind them; from above there is nothing to gain.
+void Renderer::Impl::drawBlinds(const FrameScene& s) {
+  blinds.close();
+  if (views.eye.y > 5 || hiding.empty()) return;
+  pieces.clear();
+  for (const uint32_t i : hiding) {
+    const Prop& o = props[i];
+    if (o.reach > 0 || !visible(o.box, views.camera, 6)) continue;
+    if (s.sceneryThins && o.item.rec.flashDissolve.w < 0 && inTheWay(o.box)) continue;
+    pieces.push_back({&o.item.model->solids[o.item.prim], &o.world, &o.box, o.scale});
+  }
+  blinds.open(fd.vp[0], views.eye, 2 * std::tan(s.camera.fovY * .5f));
+  blinds.draw(pieces);
 }
 void Renderer::Impl::addScenery(const FrameScene& s) {
   const bool sun = fd.sunColor.w > 0 && !stillFresh;
+  drawBlinds(s);
   for (const Square& q : squares) {
-    const bool seen = visible(q.box, views.camera, 6), shines = sun && visible(q.box, views.sun, 4);
+    const bool seen = visible(q.box, views.camera, 6) && !blinds.hides(q.box), shines = sun && visible(q.box, views.sun, 4);
     if (!seen && !shines) continue;
     for (uint32_t i = q.first; i < q.first + q.count; ++i) {
       const Prop& o = props[i];
-      const bool inView = seen && visible(o.box, views.camera, 6) && (o.reach <= 0 || glm::length((o.box.lo + o.box.hi) * .5f - views.eye) < o.reach), inSun = shines && o.shadow && visible(o.box, views.sun, 4);
+      const bool inView = seen && visible(o.box, views.camera, 6) && (o.reach <= 0 || glm::length((o.box.lo + o.box.hi) * .5f - views.eye) < o.reach) && !blinds.hides(o.box), inSun = shines && o.shadow && visible(o.box, views.sun, 4);
       if (!inView && !inSun) continue;
       DrawItem it = o.item;
-      if (!s.sceneryThins && it.rec.flashDissolve.w < 0) it.rec.flashDissolve.w = 0, it.masked = o.cutOut;
+      if (it.rec.flashDissolve.w < 0 && !(s.sceneryThins && inTheWay(o.box))) it.rec.flashDissolve.w = 0, it.masked = o.cutOut;       // a solid thing is quicker to draw
       put(it, o.box, o.scale, inView, inSun, true);
     }
   }

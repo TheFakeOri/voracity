@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, eleven fighters, a training dummy, a bot, and online matches for up to six through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, fourteen fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -30,7 +30,7 @@ Otherwise run `voracity.exe` in this folder. If you downloaded the project from 
 | Any ability during another move | Waits for its turn and starts as soon as the move is over. Its box glows meanwhile. Abilities start right after the blow of an attack |
 | Tab | In training: switch between the dummy and the bot |
 | Backspace | In training: restart |
-| M | Sound on or off. The volume is in the menu |
+| M | Sound on or off. The volume is in the settings, with one more each for the fight, the surroundings and the menus |
 
 ### With a controller
 
@@ -60,7 +60,7 @@ The game says so when it finds a controller, and the settings name the one that 
 
 ### If the game runs slowly
 
-On the first start the game measures the graphics card and picks a quality level. It goes down a level by itself if fights stay slow, until you choose one in the settings. Low is made for weak and built-in graphics, and shows as far as High. F3 shows how fast the game runs and whether the graphics card or the processor holds it up, and F4 copies that text. `voracity.exe --speed-test speed.txt` measures all three levels in about half a minute and writes them to a file.
+On the first start the game measures the graphics card and picks a quality level. It goes down a level by itself if fights stay slow, until you choose one in the settings. Low is made for weak and built-in graphics, and shows as far as High. F3 shows how fast the game runs and whether the graphics card or the processor holds it up, and F4 copies that text. Under Picture, the settings also have the picture scale (less is faster and softer; Auto lowers it only when it must), vertical sync and a frame limit. `voracity.exe --speed-test speed.txt` measures all three levels in about half a minute and writes them to a file.
 
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
@@ -441,7 +441,7 @@ Before each round the shop opens. Both players get gold and spend it: 1,000 befo
 - You carry up to six items, three of them active. Active items go on the keys Z, X and C in the order of their places. Passive items work by themselves, many of them with a cooldown.
 - Some are built from a cheaper item. If you have that one, you only pay the difference and it makes room for the new one.
 - Click your own items to sell them: for the full price while the shop you bought them in is open, later for 60% of it.
-- Against the bot the shop stays open until you press Ready. Online it closes after 40 seconds (60 before the first round), or as soon as everybody is ready. You see what the others buy.
+- Against the bot the shop stays open until you press Ready. If you could still buy something that suits your fighter, the first press only says so and the second one starts. Online it closes after 40 seconds (60 before the first round), or as soon as everybody is ready. You see what the others buy.
 - In training everything is free. B opens the shop at any time, and the fight waits.
 
 The shop has five pages, and Q and E go through them:

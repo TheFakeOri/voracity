@@ -8,7 +8,7 @@ class Speed {
 public:
   void frame(float ms, float waited);         // once per frame: how long it took, and how much of that was only waiting for the graphics card or the screen
   void clear();
-  std::string words(const Renderer&, bool automatic) const;     // a few lines, the important ones first
+  std::string words(const Renderer&, bool automatic, int limit) const;     // a few lines, the important ones first. limit: see Settings
 private:
   std::vector<float> last_;                   // milliseconds of the latest frames, a ring
   size_t at_ = 0;

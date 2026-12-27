@@ -67,7 +67,8 @@ void Performer::update(const Content& c, float dt, float facing) {
     }
   } else if (def_ >= 0) shown_ = std::min(1.f, shown_ + dt / .45f);
   if (def_ < 0) return;
-  if (cue_ != Cue::None && (shown_ > .25f || cue_ == Cue::Fall)) perform(c);
+  const bool turns = cue_ == Cue::Win && c.defs[size_t(def_)].flat;               // a plane is seen the right way up before it loops
+  if (cue_ != Cue::None && (shown_ > (turns ? .99f : .25f) || cue_ == Cue::Fall)) perform(c);
   const CharacterLook& look = c.looks[size_t(def_)];
   if (actor_.ready()) {
     std::vector<Actor::Cue> ignored;
@@ -145,13 +146,15 @@ Stage::View Stage::viewOf(Shot s) const {
     case Shot::Versus: return {{0, 1.05f, 6.1f}, {0, 1.32f, 0}, .52f, 0};
     case Shot::Lobby: return {{0, 1.35f, 10.2f}, {0, .78f, 0}, .52f, 0};       // above the cards, see kPerMetre and kFeet
     case Shot::Portrait: { const glm::vec3 at(face.x, kSlab + face.y, 0); return {at + glm::vec3(0, .06f, 3.4f), at, 2 * std::atan(face.z / 2 / 3.4f), 0}; }
-    case Shot::Results: return {{.5f, .95f, 4.7f}, {0, 1.28f, 0}, .56f, .46f};
+    case Shot::Results:
+      if (roomy_) return {{.7f, 1.35f, 6.6f}, {0, 1.62f, 0}, .56f, .46f};             // room for a loop
+      return {{.5f, .95f, 4.7f}, {0, 1.28f, 0}, .56f, .46f};
   }
   return {};
 }
-void Stage::shot(Shot s, bool cut) {
+void Stage::shot(Shot s, bool cut, bool roomy) {
   if (s == shot_ && !cut) return;
-  shot_ = s;
+  shot_ = s, roomy_ = roomy;
   from_ = now_;
   moved_ = cut ? 1 : 0;
   if (cut) now_ = from_ = viewOf(s);

@@ -69,6 +69,7 @@ int main(int argc, char** argv) {
     if (far > 40) s.env.fogDensity *= 40 / far;           // as the game does it
     if (std::string(name).rfind("eyes", 0) == 0) {
       s.camera.eye = {x, 1.62f, z}, s.camera.target = s.camera.eye + glm::vec3(std::sin(y) * std::cos(p), -std::sin(p), std::cos(y) * std::cos(p));
+      s.sceneryThins = false;
       s.camera.fovY = .95f, s.camera.nearZ = .05f, s.camera.farZ = 170;
     } else if (std::string(name).rfind("free", 0) != 0) {
       s.vision = {{x, z}, 1};
@@ -80,15 +81,18 @@ int main(int argc, char** argv) {
     }
     if (!r.draw(s, error) || !r.screenshot(out + "/" + name + ".png")) { std::printf("%s: %s\n", name, error.c_str()); return 1; }
     std::printf("%s.png (%.1f s)\n", name, since());
-    const double begun = since();
+    std::vector<double> took;
     for (int i = 1; i <= bench; ++i) {
+      const double begun = since();
       s.time += 1 / 60.f;
       const glm::vec3 step(5 / 60.f, 0, 0);
       s.camera.target += step; s.camera.eye += step; s.vision.eye += glm::vec2(step.x, 0);
       if (s.instances.size() > base.instances.size()) s.instances.back().transform[3] += glm::vec4(step, 0);
       if (!r.draw(s, error)) { std::printf("%s\n", error.c_str()); return 1; }
+      took.push_back((since() - begun) * 1000);
     }
-    if (bench) std::printf("%.1f ms per picture\n%s\n", (since() - begun) * 1000 / bench, r.report().c_str()), r.screenshot(out + "/" + name + "_moved.png");
+    std::sort(took.begin(), took.end());
+    if (bench) std::printf("%.1f ms per picture\n%s\n", took[took.size() / 2], r.report().c_str()), r.screenshot(out + "/" + name + "_moved.png");
   }
   return r.validationErrors() ? 1 : 0;
 }

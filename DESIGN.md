@@ -10,6 +10,7 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
 - `src/app`    executable `voracity`: window, input, camera, HUD, turning sim state into a render scene.
   - `front` title, main menu, choosing fighters, versus, results. `online_menu` the lobby. `menu` the pause menu. `pages` what they share: settings, controls, lists of abilities.
   - `stage` the 3D scene behind the menus and the camera shots on it. `hud` everything over the fight. `match_stats` counts for the results. `pad_reader` reads the controllers, on Windows in a process of its own that must start before Steam; `gamepad` chooses among what both processes see.
+  - `Hud::draw` starts with what belongs to places in the world (names, bars, numbers) and puts everything with a place of its own on a layer above. `HudMode::under` fades the abilities while a fighter the player can see stands behind them; it must never react to one who can't be seen.
   - `ui` draws and handles all of them: the palette (`tone`), `Ui` for shapes and text in units of its own, `Focus` for choosing with pointer or keys. Menus are laid out on 1600 x 900 and scaled.
 - `src/launcher` executable `Play Voracity`, Windows only and on its own: downloads the assets and starts the game. See "The download".
 - `assets/ui/roster.json` texts for the menus. `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
@@ -41,6 +42,7 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 - **Fog of war counts.** An event of an opponent who can't be seen makes no sound, or it would give the place away.
 - **Loudness.** Files are levelled to -16 dB (gun shots and blasts -13, loops -24) and cue and sound volumes set the mix from there.
   A limiter keeps the sum below -1 dB. It should hardly work: `--sound-out` prints how far it had to go down.
+  `Audio::levels` sets the three buses (fight, surroundings, menus) as the player wants them, under the volume of everything.
 - **Checks.** `voracity --script a.txt --sound-out fight.wav` writes what would have been heard. The `audio` tests fail when a character
   has an ability without a sound, or when a file is missing or never played.
 
@@ -308,6 +310,9 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 - **Picking a level.** On first start `Renderer::suggested()` picks one from the kind of card, its memory and a short measurement (`probe.frag`). While the player has not chosen, the game goes one level down between fights when the lowest resolution is still too slow.
 - **Simpler models.** `simplify` (`lod.cpp`, with meshoptimizer) gives every model up to four simpler versions while loading. They are extra index ranges, and mostly share the vertices. `scene.cpp` takes the roughest one whose error stays under a part of a pixel.
 - **Scenery** goes to the renderer once, with `setScenery`. It is sorted into squares of 12 m, and squares and props out of view cost nothing. `Instance::reach` ends small things such as grass at a distance.
+- **Behind walls.** At the height of a person (`Renderer::Impl::drawBlinds`), the big still parts in view are drawn into a depth picture of 256 by 144 on the processor (`hide.cpp`), and scenery that lies wholly behind it is left out. It may only ever leave out what nobody could see: a new kind of part that is not solid must not get into `solidsOf`.
+- **Under the fog of war** `forward.frag` works out the light only roughly, as next to nothing of it gets through the veil. `allFour` keeps the four pixels of a block on the same way through a branch, which textures need.
+- **Thinning.** Walls that open up in front of the player (`Instance::seeThrough`) are only drawn that way where they can be in the way (`inTheWay`), and never in first person.
 - **Kept shadows.** Instances marked `still` are drawn into a shadow map of their own, and only again when the light's view moves on by a stride. Each frame mends the map in use where something moved and draws the moving things over it. Mark nothing `still` that moves.
 - **Occluders** for the fog of war and the lamps are picked per instance (`nearOccluders`), so a pixel looks at a few instead of 64.
 - **The dark** is laid over the finished picture in `composite.frag` (`underLamps`): `Vision::lamps` are the cones of light in which something is seen, each with the walls that can stand in it. A lamp with `beyond` lifts the fog of war too.

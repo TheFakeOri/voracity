@@ -224,6 +224,20 @@ TEST(mix, hush_pause_and_volume) {
   a.cue("fire", "buckshot", at(0, 0));
   CHECK(listen(a, 1.5f).peak < 1e-3f);
 }
+TEST(mix, levels) {
+  Audio& a = shipped();
+  a.volume(1);
+  const auto loud = [&](const char* object, const char* verb) { a.hush(-1); listen(a, .3f); a.cue(object, verb, flat()); return listen(a, .5f).peak; };
+  a.levels(0, 1, 1);
+  listen(a, .3f);
+  CHECK(loud("fire", "buckshot") < 1e-3f);     // the fight is off, the menus are not
+  CHECK(loud("menu", "press") > .01f);
+  a.levels(1, 1, 0);
+  listen(a, .3f);
+  CHECK(loud("menu", "press") < 1e-3f);
+  CHECK(loud("fire", "buckshot") > .1f);
+  a.levels(1, 1, 1);
+}
 TEST(mix, same_input_same_sound) {
   std::vector<float> out[2];
   for (auto& o : out) {

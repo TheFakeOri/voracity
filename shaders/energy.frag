@@ -57,7 +57,8 @@ vec4 doorway(E e, float behind) {
   return vec4(col + light, a) * here;
 }
 
-// Poisoned air: a low heap of vapour that glows from the inside.
+// Poisoned air: a low bank of vapour. It is dense along the edge, where the danger begins, and thin in the middle, so that whoever stands in it is seen.
+const float kDanger = 1.0 / 1.34;   // of the radius of the heap, see Props::emit
 vec4 vapour(E e, vec3 eye, vec3 ray, float stop) {
   float R = e.shape.x, H = e.shape.y, t = F.eyeTime.w, seed = e.core.w;
   vec3 c = e.posKind.xyz, squash = vec3(1.0 / R, 1.0 / H, 1.0 / R), o = (eye - c) * squash, d = ray * squash;
@@ -77,10 +78,12 @@ vec4 vapour(E e, vec3 eye, vec3 ray, float stop) {
     if (LEVEL > 0u) q += 0.55 * vec3(valueNoise(q * 0.9 + 11.0), valueNoise(q * 0.9 + 23.0), valueNoise(q * 0.9 + 37.0));       // so that it curls
     float n = LEVEL == 0u ? valueNoise(q * 1.4) : cloudy(q * 2.1);
     float body = saturate((n * 2.1 - 0.52 - far * 0.55) * 1.9) * smoothstep(1.0, 0.45, far) * smoothstep(-1.0, -0.2, l.y) * fill;
+    float out_ = length(l.xz) / kDanger;
+    body *= mix(0.05, 1.25, smoothstep(0.64, 0.96, out_)) * (1.0 - smoothstep(1.0, 1.16, out_));
     if (body <= 0.0) continue;
     float gone = 1.0 - exp(-body * len * 4.2);
-    float hot = saturate(1.0 - far * 1.35) * smoothstep(0.42, 0.72, n), vein = pow(saturate(1.0 - abs(n - 0.56) * 11.0), 3.0);
-    vec3 lit = e.color.rgb * (0.06 + 0.80 * pow(saturate(l.y * 0.6 + 0.45), 1.5)) * (0.25 + 1.2 * n * n * 1.6) + e.core.rgb * (hot * hot * 0.34 + vein * 0.42 * (1.0 - far) * (0.65 + 0.35 * sin(t * 3.0 + n * 20.0 + seed)));
+    float hot = smoothstep(0.55, 1.0, out_) * smoothstep(0.42, 0.72, n), vein = pow(saturate(1.0 - abs(n - 0.56) * 11.0), 3.0);
+    vec3 lit = e.color.rgb * (0.06 + 0.80 * pow(saturate(l.y * 0.6 + 0.45), 1.5)) * (0.25 + 1.2 * n * n * 1.6) + e.core.rgb * (hot * hot * 0.34 + vein * 0.42 * smoothstep(0.3, 0.9, out_) * (0.65 + 0.35 * sin(t * 3.0 + n * 20.0 + seed)));
     sum += left * gone * lit;
     left *= 1.0 - gone;
   }

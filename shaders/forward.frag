@@ -200,6 +200,27 @@ vec4 water(vec3 V, uint lightMask, uvec2 near) {
   float a = max(max(1.0 - luma(through), fresnel), foam);
   return vec4(color, saturate(a));
 }
+// True if it is true for all four pixels of a block, so that both ways through a branch can still tell how fast a texture runs by.
+bool allFour(bool one) {
+  float k = one ? 1.0 : 0.0;
+  k *= dFdxFine(k) == 0.0 ? 1.0 : 0.0;
+  return k > 0.0 && dFdyFine(k) == 0.0;
+}
+// What the fog of war leaves of a colour: grey and flat, unlike a sun shadow.
+vec3 veiled(vec3 color) {
+  float t = F.eyeTime.w;
+  float mist = LEAN ? 0.5 : valueNoise(vec3(vWorld.xz * 0.55 + vec2(t * 0.16, t * 0.07), t * 0.10)) * 0.65 + valueNoise(vec3(vWorld.xz * 1.4 - vec2(t * 0.12, -t * 0.09), t * 0.14)) * 0.35;
+  return vec3(min(luma(color), 0.6)) * vec3(0.15, 0.175, 0.205) + vec3(0.015, 0.0185, 0.0235) * (0.25 + 2.2 * mist * mist);
+}
+// The end of every colour that belongs to the arena: the shade outside, the air in between and the fog of war.
+vec3 throughAir(vec3 color, uint kind) {
+  if (F.stage.x > 0.0 && kind != 1u) {   // the ground outside the arena falls into shade and leads the eye inwards
+    float outside = length(max(abs(vWorld.xz) - F.stage.xy - 0.6, vec2(0)));
+    color *= mix(vec3(1), vec3(0.54, 0.61, 0.74), smoothstep(0.0, 6.0, outside));
+  }
+  float fog = 1.0 - exp(-F.fog.w * length(F.eyeTime.xyz - vWorld));
+  return mix(color, F.fog.rgb, fog);
+}
 void main() {
   InstanceRec r = inst[vInst];
   if (THROUGH(r)) {
@@ -227,6 +248,25 @@ void main() {
   float facing = gl_FrontFacing ? 1.0 : -1.0;
   N *= facing;
   vec3 Ng = N;
+  bool settles = F.cover.w > 0.5 && KIND(r) == 0u && M.flags.x == 0u && M.flags.y == 0u && M.flags.w == 0u;
+  float rim = 0.0, hidden = 0.0;
+  if (KIND(r) != 1u) {   // fog of war; the game itself fades fighters it hides
+    bool whole = SMALL(r) && vWorld.y > 0.08;   // a small prop is in the fog or out of it, never cut in half
+    hidden = whole ? hiddenFromPlayer(vec3(r.row0.w, 1.0, r.row2.w), 1.0, r.near.xy, rim) : hiddenFromPlayer(vWorld, 2.1, r.near.xy, rim);
+    if (whole) rim = 0.0;
+  }
+  if (allFour(hidden > 0.998 && settles && alpha >= 1.0 && r.flashDissolve.w <= 0.0)) {   // of what the fog covers only a little grey gets through: no use in working out how it shines
+    float rough = 0.8, metal = 0.0, occ = 1.0, shade = saturate(luma(vColor.rgb) * 1.4);
+    if (RICH) settle(vColor.a, Ng, shade, base.rgb, N, rough, metal, occ); else settleLean(vColor.a, Ng, shade, base.rgb, N, rough, metal, occ);
+    vec3 L = F.sunDir.xyz;
+    float g = saturate(dot(Ng, L)), open = mix(coverAt(vWorld.xz).a, 1.0, smoothstep(0.05, 1.6, vWorld.y)), ssao = LEAN ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
+    vec3 lit = irradiance(N) * F.sky.rgb * (F.params.x * open * ssao);
+    if (g > 0.0 && luma(F.sunColor.rgb) > 0.0) lit += F.sunColor.rgb * sunShadow(vWorld, Ng, g) * (canopyLight(vWorld) * saturate(dot(N, L)) * smoothstep(0.0, 0.1, g) / PI);
+    vec3 color = veiled(throughAir(base.rgb * lit * mix(1.0, ssao, 0.35), 0u));
+    if (LEAN) { vec4 air = haze(vWorld); color = color * (1.0 - air.a) + air.rgb; }
+    oColor = vec4(color, 1.0);
+    return;
+  }
   if (M.tex[2].o.w > 0.5) {
     vec3 T = vTangent.xyz - vNormal * dot(vNormal, vTangent.xyz);
     float tl = dot(T, T);
@@ -250,7 +290,7 @@ void main() {
   metal = saturate(metal);
   bool wet = M.flags.w == 1u;
   float mirror = 0.0;
-  if (F.cover.w > 0.5 && KIND(r) == 0u && M.flags.x == 0u && M.flags.y == 0u && M.flags.w == 0u) mirror = !RICH ? settleLean(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ) : settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
+  if (settles) mirror = !RICH ? settleLean(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ) : settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
   rough = clamp(rough, KIND(r) == 2u ? 0.8 : 0.05, 1.0);   // moving leaves must not glitter
   // Widen the lobe where normals vary within a pixel, which stops sparkling highlights (Tokuyoshi & Kaplanyan).
   vec3 dx = dFdx(N), dy = dFdy(N);
@@ -317,23 +357,8 @@ void main() {
     vec3 hot = dot(r.rimScale.rgb, vec3(1)) > 0.0 ? r.rimScale.rgb / max(max(r.rimScale.r, max(r.rimScale.g, r.rimScale.b)), 1e-3) : vec3(0.8, 0.45, 0.22);
     color = mix(color, color * 0.15, saturate(dissolveEdge * 2.0)) + mix(hot, vec3(1), dissolveEdge * dissolveEdge * 0.5) * (dissolveEdge * dissolveEdge * 1.6);
   }
-  if (F.stage.x > 0.0 && KIND(r) != 1u) {   // the ground outside the arena falls into shade and leads the eye inwards
-    float outside = length(max(abs(vWorld.xz) - F.stage.xy - 0.6, vec2(0)));
-    color *= mix(vec3(1), vec3(0.54, 0.61, 0.74), smoothstep(0.0, 6.0, outside));
-  }
-  float fog = 1.0 - exp(-F.fog.w * length(F.eyeTime.xyz - vWorld));
-  color = mix(color, F.fog.rgb, fog);
-  if (KIND(r) != 1u) {   // fog of war; the game itself fades fighters it hides
-    bool whole = SMALL(r) && vWorld.y > 0.08;   // a small prop is in the fog or out of it, never cut in half
-    float rim, hidden = whole ? hiddenFromPlayer(vec3(r.row0.w, 1.0, r.row2.w), 1.0, r.near.xy, rim) : hiddenFromPlayer(vWorld, 2.1, r.near.xy, rim);
-    if (whole) rim = 0.0;
-    if (hidden > 0.0) {
-      float t = F.eyeTime.w;
-      float mist = LEAN ? 0.5 : valueNoise(vec3(vWorld.xz * 0.55 + vec2(t * 0.16, t * 0.07), t * 0.10)) * 0.65 + valueNoise(vec3(vWorld.xz * 1.4 - vec2(t * 0.12, -t * 0.09), t * 0.14)) * 0.35;
-      vec3 veil = vec3(min(luma(color), 0.6)) * vec3(0.15, 0.175, 0.205) + vec3(0.015, 0.0185, 0.0235) * (0.25 + 2.2 * mist * mist);   // grey and flat, unlike a sun shadow
-      color = mix(color, veil, hidden) + vec3(0.030, 0.040, 0.052) * (rim * (1.0 - smoothstep(0.15, 0.4, vWorld.y)));                    // a thin line shows where sight ends
-    }
-  }
+  color = throughAir(color, KIND(r));
+  if (hidden > 0.0) color = mix(color, veiled(color), hidden) + vec3(0.030, 0.040, 0.052) * (rim * (1.0 - smoothstep(0.15, 0.4, vWorld.y)));   // a thin line shows where sight ends
   if (LEAN && !IN_HAND(r)) { vec4 air = haze(vWorld); color = color * (1.0 - air.a) + air.rgb; }
   oColor = vec4(min(color, vec3(200.0)) * alpha, alpha);
 }
