@@ -2127,9 +2127,9 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 68 && tricks == 20 && kinds.size() == 20);
-  CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 28);
-  CHECK(tiers[0] == 18 && tiers[1] == 20 && tiers[2] == 18 && tiers[3] == 12);
+  CHECK(s.items.size() == 69 && tricks == 21 && kinds.size() == 21);
+  CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 29);
+  CHECK(tiers[0] == 18 && tiers[1] == 21 && tiers[2] == 18 && tiers[3] == 12);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 9);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
@@ -2166,6 +2166,8 @@ TEST(items, bad_files_are_refused) {
   reads(R"("trick":{"kind":"egg","start":0.5,"amount":4,"time":2,"most":0})", "most");
   reads(R"("trick":{"kind":"scars","most":1})", "most");
   reads(R"("trick":{"kind":"mark"})", "apply");
+  reads(R"("trick":{"kind":"hex","range":9,"apply":[{"what":"stun","time":2}]})", "power");
+  reads(R"("trick":{"kind":"hex","apply":[{"what":"stun","time":2}]},"power":{"when":"key","cooldown":3,"bot":{"when":"near"},"effects":[{"kind":"aid"}]})", "range");
   const auto lasting = [&](const char* one, const char* mention) {
     std::ofstream(path) << R"({"lasting":{"rot":{"weak":{"magical":0.01},)" << one << R"(}},"items":[{"id":"a","name":"A","tier":1,"group":"body","stats":{"health":5}}]})";
     ShopDef s;
@@ -2176,6 +2178,7 @@ TEST(items, bad_files_are_refused) {
   };
   lasting(R"("stacks":"any")", nullptr);
   lasting(R"("stacks":"many")", "stacks");
+  lasting(R"("anchor":3)", "anchor");
   lasting(R"("stacks":100)", "stacks");
   lasting(R"("stacks":"any","full":{"what":"stun","time":1})", "full");
   reads(R"("imbue":{"damage":{"magical":0.2}})", nullptr);
@@ -2711,6 +2714,20 @@ TEST(items, more_against_monsters) {
   NEAR(hurt(false, true), 10, .01); NEAR(hurt(true, true), 14.5f, .01); NEAR(hurt(true, false), 10, .01);
   Bench b;
   CHECK(!b.w.prey(b.at(0)) && !b.w.suits(b.at(0), b.w.shop().find("monster_rounds")));
+}
+TEST(items, a_hex_that_holds_them) {
+  CharacterDef c = brawler();
+  c.speed = 5;
+  const auto anchored = [](const Bench& b) { return b.w.anchored(b.at(1)); };
+  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "slowing_hex"); b.use(0); NEAR(anchored(b), 7, .05); NEAR(b.at(0).itemWait[i], 70, .1); CHECK(b.w.anchored(b.at(0)) == 0 && b.count(EventKind::ItemUsed) == 1);
+    b.in[1].move = {1, 0}; b.step(30); vec2 from = b.at(1).pos; b.step(60); NEAR(glm::distance(b.at(1).pos, from), c.speed * .8f, .1);       // 20% slower, but walking
+    b.in[1].move = {}; b.step(30); from = b.at(1).pos; b.tap(1, Dash, 40); CHECK(!b.w.ready(b.at(1), Dash) && glm::distance(b.at(1).pos, from) < .1f && b.at(1).cooldown[Dash] <= 0);
+    const float before = b.at(0).health; b.in[1].aim = b.at(0).pos; b.tap(1, Skill, 90); CHECK(b.at(0).health <= before && b.w.wait(b.at(1), Skill) > 0);      // everything else works
+    World copy(b.w); CHECK(copy.load(b.w.save()) && copy.checksum() == b.w.checksum() && copy.anchored(copy.fighters()[1]) > 0);
+    b.step(5 * 60); CHECK(anchored(b) == 0 && b.w.ready(b.at(1), Dash)); from = b.at(1).pos; b.tap(1, Dash, 40); CHECK(glm::distance(b.at(1).pos, from) > 1); }
+  { Bench b({6, 0}); const int i = b.give(0, "slowing_hex"); b.use(0); CHECK(b.count(EventKind::ItemUsed) == 0 && b.at(0).itemWait[i] == 0 && anchored(b) == 0); }       // nobody within 10 metres
+  // Neither can items move them, and trying costs nothing.
+  for (const char* id : {"rift_stone", "trading_mirror"}) { Bench b({-2, 0}); b.give(0, "slowing_hex"); const int i = b.give(1, id); b.use(0); const vec2 from = b.at(1).pos; b.use(1); b.step(30); CHECK(b.w.stuck(b.at(1), i) && b.at(1).itemWait[i] == 0 && glm::distance(b.at(1).pos, from) < .1f); b.step(7 * 60); b.use(1); b.step(30); CHECK(b.at(1).itemWait[i] > 0 && glm::distance(b.at(1).pos, from) > 1); }
 }
 TEST(items, twelve_rules_of_their_own) {
   { CharacterDef c = brawler(); c.health = 1000; Bench b({-3.5f, 0}, c); b.give(0, "seventh_toll"); for (int i = 1; i <= 14; ++i) { const float d = b.blow(0, Attack); NEAR(d, i % 7 ? 10 : 20, .01); } }

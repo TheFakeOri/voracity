@@ -39,6 +39,7 @@ struct LastingDef { std::string id, name, icon;
   float boost = 0, frail = 0;                  // a fraction more damage dealt, and taken
   float weak[kDamageTypes]{};                  // by DamageType: a fraction more damage of only that type taken
   bool stun = false, blind = false, root = false;   // root: can neither walk nor dash, but do everything else
+  bool anchor = false;                         // can walk, but use nothing that moves whoever uses it: see World::moves() and World::stuck()
   // With all its stacks it sets off another effect for so long. Until that is over it neither grows nor wears off, then all its stacks are gone.
   std::string full; int fullIndex = -1; float fullTime = 0; };
 // Louder steps and the hunter's extra damage grow only up to this many stacks of Lit.
@@ -376,8 +377,9 @@ enum class Trick : uint8_t { None,
   Arsenal,     // each time its power goes off its `stats` count for `time` seconds, and every shot of the weapon does `amount` more, as magical damage
   Expose,      // whoever its owner does magical damage to, in whatever way, gets what `apply` says. Its power (When::Own) says how long until the next one; everybody who is struck in the same step gets it
   Giant,       // every bullet of the weapon that hits does `amount` of the opponent's full health more, but all pellets of one shot together no more than `most` bullets. For weapons that need ammo
-  Egg };       // worth `start` of its price, and `amount` gold more for each second of a round. Hatching it, with the key within `time` seconds or by selling it, pays that and
+  Egg,         // worth `start` of its price, and `amount` gold more for each second of a round. Hatching it, with the key within `time` seconds or by selling it, pays that and
                // gives one of ShopDef::boons for every `most` gold it has gained. It is used up by that. Nothing for a draft, where there is no gold
+  Hex };       // the key puts what `apply` says on the opponent closest to the aim, within `range`
 struct TrickDef { Trick kind = Trick::None; float amount = 0, time = 0, most = 0, range = 0, start = 0; Stats stats, other; std::vector<Apply> apply; };
 // What sets a power off. Hit: any blow lands, Blow: one of the weapon, Spell: one of an ability or a creature. Hurt: takes a blow. Low: falls
 // below `share` of its health. Fatal: would have died, and stands with `share` of its health instead. Cast: uses a skill or the ultimate. Start: of a round.
@@ -742,6 +744,10 @@ public:
   float pace(const Fighter& f, int slot) const { return slot == Attack || slot == AltAttack ? 1 + stats(f).rate : 1.f; }    // of the clock of a cast
   // A fraction more damage of this type dealt, and less taken: the character file, items and lasting effects.
   float bonus(const Fighter& f, DamageType type) const { return def(f.def).bonus[size_t(type)] + stats(f).damage[size_t(type)]; }
+  float anchored(const Fighter& f) const { float left = 0; for (const Status& s : f.lasting) if (lasting(s.kind).anchor) left = std::max(left, s.left); return left; }   // for so long nothing it uses can move it
+  bool moves(int def, int slot, int pick) const;             // a dash, a leap, a flight, a sprint, or a shot that changes places
+  bool barred(const Fighter& f, int slot, int pick) const { return anchored(f) > 0 && moves(f.def, slot, pick); }
+  bool stuck(const Fighter& f, int place) const;             // the same for the key of an item
   float resist(const Fighter& f, DamageType type) const {
     const Stats mine = stats(f);
     float all = std::min(mine.bound[size_t(type)], def(f.def).resist[size_t(type)] + mine.resist[size_t(type)]);
@@ -779,7 +785,7 @@ public:
   bool pays(const Fighter& f, const std::vector<int>& needed, int keep = kNoCard, Price* what = nullptr) const;   // whether everything is there; keep: the card that is played
   bool affords(const Fighter& f, int slot, int pick) const;  // everything it needs is there
   bool sooner(const Fighter& f, int slot) const;             // it would have to wait, but what it asks for instead is there
-  bool ready(const Fighter& f, int slot) const { return owns(f, slot) && affords(f, slot, choice(f, slot)) && (wait(f, slot) <= 0 || sooner(f, slot)) && !(ability(f, slot).wields && away(f)); }
+  bool ready(const Fighter& f, int slot) const { return owns(f, slot) && affords(f, slot, choice(f, slot)) && (wait(f, slot) <= 0 || sooner(f, slot)) && !(ability(f, slot).wields && away(f)) && !barred(f, slot, choice(f, slot)); }
   bool fits(const Fighter& f, int code) const;               // may be added to the deck
   struct Spot { glm::vec2 pos{0}; float angle = 0; int def = -1, kind = -1; Extent extent{}; };
   bool spot(const Fighter& f, int slot, glm::vec2 aim, Spot& out) const;   // where the thing of this ability would go

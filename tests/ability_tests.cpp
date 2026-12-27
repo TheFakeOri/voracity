@@ -257,6 +257,48 @@ void abilities_reach_farther() {
   for (int i = 0; i < 120; ++i) copy.step(t.in, 2), t.step();
   CHECK(copy.checksum() == t.w.checksum());
 }
+// Whoever is hexed stays where they stand, whatever they press. Without the hex the same presses do move them.
+void a_hex_holds_everybody() {
+  const std::vector<CharacterDef> all = cast();
+  int moved = 0;
+  for (const CharacterDef& c : all) {
+    if (c.summon.life > 0 || c.hidden) continue;
+    for (int slot = 0; slot < kInputSlots; ++slot)
+      for (int pick = 0; pick < c.choices(slot); ++pick) {
+        if (!c.ability(slot, pick).exists() || (pick > 0 && !c.ability(slot, pick).chosen())) continue;
+        const auto far = [&](bool hexed) {
+          std::vector<CharacterDef> cast = Trial::with(all);
+          World w(Trial::flat(), cast, 7, Trial::shelf());
+          w.addFighter(int(cast.size()) - 1, 0, Brain::Human, {5, 0}), w.addFighter(find(cast, c.id), 1, Brain::Human, {0, 0});
+          w.market(Market::Open);
+          Input in[2];
+          in[0].aim = {0, 0}, in[1].aim = {-5, 0};      // Hask's light would stun the other one meanwhile
+          while (w.phase() == Phase::Countdown) w.step(in, 2);
+          for (int i = 0; i < 3600 && w.wait(w.fighters()[1], slot) > 0; ++i) w.step(in, 2);
+          in[1].aim = {5, 0};
+          for (int i = 0; i < pick; ++i) in[1].turn = 1, in[1].hold[slot] = true, w.step(in, 2), in[1].turn = 0, in[1].hold[slot] = false, w.step(in, 2);
+          if (hexed) { in[0].order = buying(w.shop().find("slowing_hex")), w.step(in, 2), in[0].order = 0, w.step(in, 2), in[0].use[0] = true, w.step(in, 2), in[0].use[0] = false; if (w.anchored(w.fighters()[1]) < 6) ++failures, std::printf("  %s, %s: not hexed\n", c.id.c_str(), c.ability(slot, pick).name.c_str()); }
+          const vec2 from = w.fighters()[1].pos;
+          float most = 0;
+          for (int i = 0; i < 380; ++i) in[1].hold[slot] = i % 60 < 30, w.step(in, 2), most = std::max(most, glm::distance(w.fighters()[1].pos, from));
+          return most;
+        };
+        const float free = far(false), held = far(true);
+        if (c.coil.exists()) continue;           // never stands still
+        moved += free > 1.2f && held < .1f;
+        if (free > 1.2f && held > .1f) ++failures, std::printf("  %s, %s: %g m, hexed %g m\n", c.id.c_str(), c.ability(slot, pick).name.c_str(), double(free), double(held));
+      }
+  }
+  CHECK(moved >= 16);
+  const World w(Trial::flat(), all, 7, Trial::shelf());
+  const auto moves = [&](const char* who, const char* id) {
+    const int d = find(all, who);
+    for (int s = 0; s < SwapBack; ++s) for (int i = 0; i < all[size_t(d)].choices(s); ++i) if (all[size_t(d)].ability(s, i).id == id) return w.moves(d, s, i);
+    ++failures, std::printf("  %s has no %s\n", who, id);
+    return false;
+  };
+  CHECK(moves("phase", "switcharoo") && moves("maud", "marshal_leap") && moves("vorago", "glowrun") && moves("hush", "launch") && !moves("phase", "displacement") && !moves("hask", "turn_hush"));
+}
 void everything_is_told() {
   const std::vector<CharacterDef> all = cast();
   const std::vector<LastingDef> kinds = lastingOf(all);
@@ -283,7 +325,7 @@ void everything_is_told() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"songs", the_songs_are_told}, {"counting", what_an_item_counts}, {"clouds", the_clouds_are_told}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"everything", everything_is_told}};
+  const struct { const char* name; void (*run)(); } tests[] = {{"numbers", numbers_are_those_of_the_fight}, {"tools", the_blade_and_the_tools}, {"wasps", the_wasps_are_told}, {"songs", the_songs_are_told}, {"counting", what_an_item_counts}, {"clouds", the_clouds_are_told}, {"cuts", the_cuts_are_counted}, {"imbued", what_an_imbued_ability_gains}, {"farther", abilities_reach_farther}, {"hexed", a_hex_holds_everybody}, {"everything", everything_is_told}};
   int ran = 0;
   for (const auto& t : tests) if (argc < 2 || std::strcmp(argv[1], t.name) == 0) { std::printf("%s\n", t.name); t.run(); ++ran; }
   std::printf("%d failures\n", failures);

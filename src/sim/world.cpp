@@ -598,6 +598,7 @@ void World::Ops::hop(Fighter& f, const Input& in, bool pressed) {
       m.hopQueued = !f.hopMissed;
     }
   }
+  if (w.anchored(f) > 0) m.hopQueued = false;
   if (f.dashing || !m.hopQueued) return;
   const int hops = std::min(f.hops + 1, h.max);
   startCast(f, Slot::Dash, in, hops);
@@ -775,6 +776,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     }
     default: break;
   }
+  if (e.kind == EffectKind::Dash && w.casting(f).from == AbilityDef::From::Answer && w.anchored(f) > 0) return;
   if (e.kind == EffectKind::Dash) {
     if (f.dashing) endDash(f);
     f.dashing = true;
@@ -978,7 +980,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
   if (first) {
     p.pos = from + (to - from) * firstT;
     if (first->team != p.team) hit(*first, firstT);
-    if (Fighter& shooter = w.fighters_[size_t(p.owner)]; p.effect.trade && shooter.act != Act::Dead && !shooter.aloft()) change(shooter, w.fighters_[size_t(first->id)], p.slot, p.effect.fx);
+    if (Fighter& shooter = w.fighters_[size_t(p.owner)]; p.effect.trade && shooter.act != Act::Dead && !shooter.aloft() && w.anchored(shooter) <= 0) change(shooter, w.fighters_[size_t(first->id)], p.slot, p.effect.fx);
     burst(p, first->id);
     return false;
   }
@@ -1004,7 +1006,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
   if (wall.hit) {
     if (thing && thing->owner == p.owner && p.effect.heavy && !w.kind(*thing).roll.empty()) { ends(Shot::Struck); return nudge(p, *thing, dir); }
     if (thing) strike(*thing, w.fighters_[size_t(p.owner)], thing->team == p.team ? 0.f : blow, p.pos, dir), ends(Shot::Struck);
-    if (Fighter& shooter = w.fighters_[size_t(p.owner)]; thing && p.effect.trade && loose(*thing) && shooter.act != Act::Dead && !shooter.aloft()) change(shooter, *thing, p.slot, p.effect.fx);
+    if (Fighter& shooter = w.fighters_[size_t(p.owner)]; thing && p.effect.trade && loose(*thing) && shooter.act != Act::Dead && !shooter.aloft() && w.anchored(shooter) <= 0) change(shooter, *thing, p.slot, p.effect.fx);
     if (p.travelled < p.effect.range - kEps && rebound(p, wall.normal)) return true;
     burst(p, -1);
     mark();

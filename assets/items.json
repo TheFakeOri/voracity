@@ -10,6 +10,7 @@
     "brand": {"name": "Branded", "icon": "ui/items/black_sun.png", "time": 5, "weak": {"magical": 0.18}},
     "duality": {"name": "Duality", "icon": "ui/items/duality.png", "stacks": 50, "time": 8, "weak": {"magical": 0.01}},
     "exposure": {"name": "Exposed", "icon": "ui/items/escalating_exposure.png", "stacks": "any", "time": 20, "weak": {"magical": 0.01}},
+    "hexed": {"name": "Hexed", "icon": "ui/items/slowing_hex.png", "time": 7, "slow": 0.2, "anchor": true},
     "momentum": {"name": "Momentum", "icon": "ui/items/hair_trigger.png", "good": true, "time": 2.5, "boost": 0.2}
   },
   // What comes out of a Nest Egg, for the rest of the match. A quarter more with every round, up to twice as much. "odds" compare them with each other.
@@ -146,6 +147,9 @@
     {"id": "seeing_double", "name": "Seeing Double", "tier": 2, "group": "abilities", "from": "long_candle", "about": "Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have.",
      "stats": {"effects": 0.15}, "trick": {"kind": "double", "range": 9},
      "power": {"when": "key", "cooldown": 120, "bot": {"when": "near", "range": 9}, "effects": [{"kind": "aid", "fx": "hex_double"}]}},
+    {"id": "slowing_hex", "name": "Slowing Hex", "tier": 2, "group": "abilities", "about": "Hexes the opponent closest to your aim, up to 10 metres away, for 7 seconds: they are 20% slower and can't dash, leap or use anything else that moves them.",
+     "stats": {"damage": {"magical": 0.08}}, "trick": {"kind": "hex", "range": 10, "apply": [{"what": "hexed"}]},
+     "power": {"when": "key", "cooldown": 70, "bot": {"when": "near", "range": 10}, "effects": [{"kind": "aid", "fx": "hex_slow"}]}},
     {"id": "trading_mirror", "name": "Trading Mirror", "tier": 3, "group": "abilities", "about": "Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds.",
      "stats": {"cooldown": 0.12}, "trick": {"kind": "mirror", "range": 9},
      "power": {"when": "key", "cooldown": 18, "bot": {"when": "far", "range": 4}, "strike": {"damage": 8, "slow": 0.4, "slowTime": 1.5, "fx": "shadow_mirror"}}},

@@ -56,6 +56,7 @@ struct Teller {
     const auto tell = [&](const std::string& what) { note(maybe + what + " for " + seconds(lasts)); };
     if (k.stun) tell("Stuns");
     if (k.root) tell("Holds them in place");
+    if (k.anchor) tell("Keeps them from using anything that moves them");
     if (k.blind) tell("Blinds");
     if (k.slow > 0) tell("Slows by " + percent(std::min(.95f, k.slow * strong)));
     if (k.haste > 0) tell("You run " + percent(k.haste * strong) + " faster");
