@@ -16,6 +16,29 @@ glm::vec3 mixed(const std::vector<glm::vec3>& p, const std::vector<float>& far, 
 }
 }
 
+// The rows follow each other from the neck to the snout, each sliding out from under the one behind it.
+void emitHood(const Renderer& renderer, const CoilLook& look, const Instance& head, float shut, std::vector<Instance>& out) {
+  glm::mat4 skull;
+  if (look.hood < 0 || shut <= 0 || !renderer.nodeTransform(head, look.skull, skull)) return;
+  Instance rest;                                 // both as they were made
+  rest.model = head.model;
+  glm::mat4 made;
+  if (!renderer.nodeTransform(rest, look.skull, made)) return;
+  Instance i = head;
+  i.layers.clear(), i.turns.clear(), i.hidden.clear(), i.clipA = i.clipB = i.clipOld = i.clipLegs = -1, i.twist = 0;
+  i.model = look.hood, i.transform = glm::mat4(1), i.glow = .5f + 7.f * std::exp(-shut * 3.2f) * shut, i.flash = head.flash;
+  const glm::mat4 to = skull * glm::inverse(made);
+  rest.model = look.hood;
+  for (int k = 0; k < CoilLook::kPlates; ++k) {
+    glm::mat4 row;
+    if (!renderer.nodeTransform(rest, renderer.node(look.hood, "row" + std::to_string(k)), row)) return;
+    const float t = saturate(shut * (1 + .5f * float(CoilLook::kPlates - 1)) - .5f * float(k)), wide = t <= 0 ? .001f : .55f + .45f * smooth(t) + .16f * std::sin(t * kPi);
+    row = glm::translate(glm::mat4(1), glm::vec3(0, 0, -.34f * (1 - smooth(t)))) * row;
+    i.bones.push_back(to * row * glm::scale(glm::mat4(1), glm::vec3(wide, wide, t <= 0 ? .001f : .4f + .6f * smooth(t))));
+  }
+  out.push_back(std::move(i));
+}
+
 glm::vec3 orbColor(int look) {                   // the lights of a drowned abbey: candles, stained glass, lamps under water
   static const glm::vec3 all[] = {{1.f, .56f, .15f}, {1.f, .74f, .34f}, {.24f, .80f, .56f}, {.26f, .58f, 1.f}, {.86f, .24f, .30f}, {.66f, .44f, .95f}};
   return all[size_t(look) % std::size(all)];
@@ -109,7 +132,17 @@ void Game::coil(size_t index, float dt) {
   follow(c.glow, dead ? .15f : runs ? 13.f + 1.5f * std::sin(time_ * 21) : f.castSlot == Skill2 ? 2.6f : .5f, runs ? 9.f : 4.f);
   for (glm::vec2& g : c.gulps) g.x += kGulp * dt, g.y *= std::exp(-dt * .9f);
   std::erase_if(c.gulps, [&](const glm::vec2& g) { return g.x > c.length || g.y < .02f; });
+  const float was = c.shut;
+  c.shut = dead ? 0.f : approach(c.shut, f.hood > .12f ? 1.f : 0.f, dt / (f.hood > .12f ? .14f : .18f));
+  if (was >= 1 && c.shut < 1 && !dead && v.seen > .5f) effects_.shut(ground(v.pos, .7f), c.head, false);
+  c.storm = approach(c.storm, f.storm > .5f ? 1.f : 0.f, dt / (f.storm > .5f ? .45f : .9f));
   const Fighter& me = world_->fighters()[size_t(me_)];
+  if (c.storm > 0) {                             // it can be felt by everybody in it, whether they see where it comes from or not
+    const float reach = world_->stormReach(f), far = glm::distance(views_[size_t(me_)].pos, v.pos);
+    sand_ = std::max(sand_, c.storm * (1 - smooth((far - reach + 2) / 4)));
+    effects_.sandstorm(v.pos, reach, f.wind, views_[size_t(me_)].pos, c.storm, dt);
+    if (far < reach) camera_.shake(.035f * c.storm);
+  }
   const bool open = f.team == me.team || fog_ < .5f;
   c.seen.resize(size_t(std::max(1.f, std::ceil(c.length))) + 1, 0.f);
   for (size_t i = 0; i < c.seen.size(); ++i) {
@@ -152,8 +185,12 @@ void Game::coil(FrameScene& scene, size_t index, const Instance& head) const {
   lie.heat = glm::vec3(1.f, .36f, .07f) * (.13f * burn);
   const size_t first = scene.instances.size();
   emitBody(*content_.renderer, k->coil, head, lie, scene.instances);
+  if (v.seen > .02f) emitHood(*content_.renderer, k->coil, head, c.shut, scene.instances);
   if (f.act == Act::Dead || first == scene.instances.size() || posing()) return;
   const glm::vec3 team = colorOf(f);
+  if (c.storm > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {world_->stormReach(f), .10f}, glm::vec4(.86f, .60f, .30f, .45f * c.storm), 1});
+  if (f.castSlot == Ult && f.storm <= 0 && f.castTime < world_->casting(f).castTime) scene.decals.push_back({DecalShape::Arrow, v.pos, angleOf(f.castDir), {5.5f, .8f}, glm::vec4(.95f, .66f, .32f, .8f), saturate(f.castTime / .4f)});
+  if (c.shut > 0) scene.lights.push_back({ground(v.pos, 1.1f), 2.8f, glm::vec3(1.f, .55f, .18f) * 4.f * c.shut * (1.3f - c.shut)});
   for (float at = .9f; at + .5f < c.length; at += 1) {           // whose it is, and where it hurts
     const float seen = lie.seen(at);
     if (seen <= .02f) continue;
@@ -203,6 +240,52 @@ void Effects::swallow(glm::vec3 mouth, glm::vec3 color, float worth) {
   for (int i = 0; i < count; ++i) spark(mouth + rng_.inSphere() * .22f, rng_.inSphere() * (worth > 3 ? 3.4f : 1.5f), glm::mix(color, glm::vec3(1), .3f) * 2.6f, .05f, .01f, rng_.range(.16f, .36f), 1.2f, 3);
   spark(mouth, {}, color * (worth > 3 ? 3.f : 1.1f), worth > 3 ? .9f : .34f, .06f, worth > 3 ? .26f : .14f);
   glow(mouth, color * (worth > 3 ? 14.f : 2.6f), worth > 3 ? 4.5f : 2.f, .28f);
+}
+void Effects::shut(glm::vec3 pos, float size, bool closes) {
+  const glm::vec3 c(1.f, .60f, .22f);
+  for (int i = 0, n = closes ? 34 : 14; i < n; ++i) {
+    const glm::vec3 d = glm::normalize(rng_.inSphere() + glm::vec3(0, .2f, 0));
+    spark(pos + d * size * .55f, d * rng_.range(1.5f, closes ? 6.f : 3.f), c * 4.f, .045f, .008f, rng_.range(.16f, .42f), -7, 2.f, .05f);
+  }
+  if (closes) spark(pos, {}, c * 2.6f, .5f, 1.9f, .16f), glow(pos, c * 16.f, 4.5f, .24f), mark(DecalShape::Ring, {pos.x, pos.z}, 0, {.6f, .10f}, {1.7f, .03f}, glm::vec4(c * 1.5f, .9f), .28f);
+  dust({pos.x, pos.z}, {0, 0}, .8f, .3f);
+}
+void Effects::sandstorm(glm::vec2 pos, float reach, glm::vec2 wind, glm::vec2 middle, float strength, float dt) {
+  const glm::vec2 side(-wind.y, wind.x);
+  const auto inside = [&](glm::vec2 p) { return glm::distance(p, pos) < reach; };
+  const auto each = [&](float rate, auto&& make) { for (float n = dt * rate * strength; n > 0; n -= 1) if (n >= 1 || rng_.unit() < n) make(); };
+  const auto anywhere = [&] { return middle + wind * rng_.range(-15.f, 9.f) + side * rng_.range(-15.f, 15.f); };
+  each(165, [&] {                                // sheets of dust that roll over the ground
+    const glm::vec2 p = anywhere();
+    if (!inside(p)) return;
+    const float high = rng_.unit() * rng_.unit();
+    puff(ground(p, .25f + 2.4f * high), ground(wind * rng_.range(6.f, 10.f) + side * rng_.range(-.8f, .8f), rng_.range(-.1f, .4f)), glm::vec3(.74f, .53f, .30f) * (rng_.unit() < .3f ? rng_.range(.45f, .6f) : rng_.range(.8f, 1.25f)), rng_.range(.34f, .56f) + .14f * (1 - high), rng_.range(.7f, 1.2f), rng_.range(1.8f, 3.4f), rng_.range(.9f, 1.4f), 0, .1f);
+  });
+  each(850, [&] {                                // grains
+    const glm::vec2 p = anywhere();
+    if (inside(p)) spark(ground(p, rng_.range(.05f, 2.6f)), ground(wind * rng_.range(11.f, 19.f) + side * rng_.range(-1.f, 1.f), rng_.range(-.5f, .7f)), glm::vec3(1.f, .72f, .40f) * rng_.range(.5f, 1.7f), rng_.range(.014f, .034f), .010f, rng_.range(.35f, .7f), 0, .2f, .075f);
+  });
+  each(45, [&] {                                 // its edge, where one can see that it ends
+    const glm::vec2 p = pos + dirOf(rng_.range(0, 2 * kPi)) * reach * rng_.range(.95f, 1.03f);
+    if (glm::distance(p, middle) < 18) puff(ground(p, rng_.range(.3f, 1.6f)), ground(wind * rng_.range(2.f, 5.f), rng_.range(.2f, .7f)), glm::vec3(.60f, .42f, .24f) * rng_.range(.7f, 1.2f), .55f, 1.f, rng_.range(2.f, 3.f), rng_.range(.7f, 1.1f), 0, .5f);
+  });
+  for (int i = 0; i < 16 && wires_.size() < 60; ++i) {           // gusts that snake along the ground
+    const float turn = time_ * .85f + float(i) * .618f, run = turn - std::floor(turn), row = std::fmod((float(i) * .618f + std::floor(turn) * .381f), 1.f) * 26 - 13;
+    const float fade = std::sin(run * kPi);
+    Trail t; t.color = glm::vec4(glm::vec3(.95f, .66f, .36f) * (.11f * strength * fade), 1);
+    for (int k = 0; k <= 16; ++k) {
+      const float q = float(k) / 16, along = -17 + 30 * run - 6.5f * q;
+      const glm::vec2 p = middle + wind * along + side * (row + .28f * std::sin(along * .42f + float(i) * 2));
+      if (inside(p)) t.points.push_back(glm::vec4(ground(p, .12f + .10f * float(i % 4)), (.05f + .05f * float(i % 3)) * std::sin(q * kPi)));
+    }
+    if (t.points.size() > 2) wires_.push_back(std::move(t));
+  }
+}
+void Effects::grind(glm::vec2 pos, glm::vec2 wind) {
+  const glm::vec2 side(-wind.y, wind.x);
+  for (int i = 0; i < 26; ++i) spark(ground(pos + side * rng_.range(-.4f, .4f), rng_.range(.2f, 1.7f)), ground(side * rng_.range(-6.f, 6.f) - wind * rng_.range(0.f, 2.5f), rng_.range(-.5f, 4.f)), glm::vec3(1.f, .68f, .34f) * 2.2f, .034f, .008f, rng_.range(.2f, .5f), -6, 2, .05f);
+  for (int i = 0; i < 6; ++i) puff(ground(pos + wind * .3f, rng_.range(.3f, 1.5f)), ground(side * rng_.range(-3.f, 3.f), rng_.range(.2f, 1.2f)), glm::vec3(.60f, .43f, .25f), .42f, .35f, rng_.range(.9f, 1.4f), rng_.range(.4f, .7f), .3f, 2);
+  drops(ground(pos, 1.f), wind, 4);
 }
 void Effects::sprint(glm::vec2 pos, float thick, float dt) {
   for (float n = dt * 24.f; n > 0; n -= 1) {

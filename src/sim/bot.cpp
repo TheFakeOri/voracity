@@ -548,8 +548,8 @@ Input World::Ops::think(const Fighter& self) {
   for (const Thing& t : w.things_)                // and where a piece is about to come down
     if (const ThingDef& k = w.kind(t); !me.blind && t.team != self.team && k.orders.exists() && !k.effects.empty() && (t.age < k.arm || (k.orders.leaps && t.ride > 0)) && !(h.blindTo && t.id % h.blindTo == 0))
       if (k.effects.front().kind == EffectKind::AreaBurst) dangers.push_back({t.ride > 0 ? t.goal : t.pos, k.effects.front().radius * t.extent.size});
-  if (!me.blind) {                               // nobody touches a long body if they can help it
-    for (const Fighter& o : w.fighters_) if (o.team != self.team && o.act != Act::Dead && !o.trail.empty() && glm::distance(o.pos, self.pos) < 24)
+  if (!me.blind) {                               // nobody touches a long body if they can help it, but who has just been hurt by it gets across
+    for (const Fighter& o : w.fighters_) if (o.team != self.team && o.act != Act::Dead && !o.trail.empty() && !(size_t(self.id) < o.stung.size() && o.stung[size_t(self.id)] > .2f) && glm::distance(o.pos, self.pos) < 24)
       for (size_t i = 3; i < o.trail.size(); i += 2) if (glm::distance(o.trail[i], self.pos) < 4) dangers.push_back({o.trail[i], w.thickness(o) + .15f});
   }
   const auto burning = [&](glm::vec2 p, float margin) -> const Danger* {

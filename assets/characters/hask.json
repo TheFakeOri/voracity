@@ -30,7 +30,7 @@
     },
     "skill2": {
       "id": "trail_camera", "name": "Trail camera", "clip": "camera", "cooldown": 8, "castTime": 0.6, "recover": 0.15, "moveScale": 0.3,
-      "onRelease": true, "charges": 2, "icon": "ui/hask/trail_camera.png",
+      "onRelease": true, "charges": 3, "icon": "ui/hask/trail_camera.png",
       "effects": [ { "kind": "place", "at": 0.5, "range": 2.5, "what": "camera", "fx": "set_camera" } ]
     },
     "skill3": {

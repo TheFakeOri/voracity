@@ -13,6 +13,7 @@ struct Lie {
   std::vector<glm::vec2> gulps;                   // what it has swallowed: metres behind the neck, and how much it bulges
 };
 void emitBody(const Renderer&, const CoilLook&, const Instance& head, const Lie&, std::vector<Instance>& out);
+void emitHood(const Renderer&, const CoilLook&, const Instance& head, float shut, std::vector<Instance>& out);
 glm::vec3 orbColor(int look);
 
 // What the picture remembers of a long body.
@@ -20,6 +21,7 @@ struct Coils {
   std::vector<float> seen;                        // every metre of it, 0 hidden .. 1 in view
   std::vector<glm::vec2> gulps;
   float head = 1, rise = 0, glow = 1, thick = .3f, length = 0, trailing = 0;
+  float shut = 0, storm = 0;                      // how far the plates around its head are shut, and how strong its storm blows
   bool on = false;
   bool exists() const { return on; }
 };
