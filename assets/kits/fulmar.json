@@ -1,0 +1,28 @@
+{
+  "folder": "models/fulmar/",
+  "strafe": true,
+  "upper": "arms",
+  "hand": "muzzle",
+  "source": "muzzle",
+  "stances": {
+    "flight": { "idle": "idle", "run": ["run", "run_left", "run_back", "run_right"], "strides": [5.5, 5.5, 5.5, 5.5] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "stunned",
+  "enter": { "clip": "enter" },
+  "win": { "clip": "win" },
+  "weapons": [
+    { "stance": "flight", "fire": { "clip": "guns", "upper": true } }
+  ],
+  "abilities": {
+    "heavy_rocket": { "clip": "rocket", "strike": 0.12, "shot": "fulmar_rocket", "shotScale": 1.7 },
+    "air_storm": { "clip": "roll" },
+    "rocket_boom": { "clip": "boom" },
+    "cluster_boom": { "clip": "boom" },
+    "swarm_rack": { "clip": "boom", "shot": "fulmar_rocket", "shotScale": 0.85 },
+    "sun_lance": { "clip": "boom" },
+    "afterburner": { "clip": "burner", "fit": true },
+    "hangar": { "clip": "fade" }
+  }
+}

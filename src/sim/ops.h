@@ -149,6 +149,16 @@ struct World::Ops {
   void drop(glm::vec2 pos, float worth);            // an orb
   void orbs();
   void slither(const Fighter& self, const Fighter& foe, Input&);     // a bot with such a body
+  // A ship that is rebuilt on the way (hangar.cpp)
+  void hangar(Fighter&, const Input&);              // takes the place of control() while it is in there
+  void dock(Fighter&);                              // goes in
+  void fit(Fighter&, int which);                    // builds one in
+  void launch(Fighter&);                            // sets out for the chosen place
+  void heading(Fighter&, const Input&);
+  void detonate(Fighter&, const Effect&);
+  void seek(Projectile&);
+  void choose(const Fighter&, Input&);              // a bot in the hangar
+  void pilot(const Fighter& self, const Fighter& foe, Input&, bool sight);     // and a bot that only shoots to the left and to the right
   // Portals and the like (warp.cpp)
   void bring(Fighter&, glm::vec2 to, int by, int slot, const std::string& fx, bool on);   // on: it goes on with what it was doing
   void portals();

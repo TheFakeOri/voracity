@@ -166,5 +166,13 @@
       "great_organ": {},
       "loose_bone": {"texture": 256}
     }
+  },
+  "fulmar": {
+    "from": "fulmar/models",
+    "defaults": {"texture": 2048, "quality": 88},
+    "files": {
+      "fulmar": {},
+      "fulmar_rocket": {"texture": 512}
+    }
   }
 }

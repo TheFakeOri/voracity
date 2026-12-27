@@ -302,7 +302,7 @@ void a_hex_holds_everybody() {
     ++failures, std::printf("  %s has no %s\n", who, id);
     return false;
   };
-  CHECK(moves("phase", "switcharoo") && moves("maud", "marshal_leap") && moves("vorago", "glowrun") && moves("hush", "launch") && !moves("phase", "displacement") && !moves("hask", "turn_hush"));
+  CHECK(moves("phase", "switcharoo") && moves("maud", "marshal_leap") && moves("vorago", "glowrun") && moves("hush", "launch") && moves("fulmar", "hangar") && !moves("phase", "displacement") && !moves("hask", "turn_hush"));
 }
 void everything_is_told() {
   const std::vector<CharacterDef> all = cast();

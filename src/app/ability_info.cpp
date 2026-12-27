@@ -134,6 +134,7 @@ struct Teller {
           case EffectKind::Rays: how = times > 1 ? each : "to every enemy the rays touch"; break;
           case EffectKind::Touch: how = "to whoever touches your body"; break;
           case EffectKind::Storm: how = "every " + seconds(World::kScour) + " to enemies it presses against something"; break;
+          case EffectKind::Detonate: how = "to every enemy within " + metres(e.radius) + " of your rocket"; break;
           case EffectKind::Squares: how = e.once ? "to every enemy on the squares" : "for each square somebody steps on"; break;
           default: how = "to every enemy within " + metres(e.radius); break;
         }
@@ -141,6 +142,7 @@ struct Teller {
         if (e.echo > 0) damage(e.type, e.damage, strength, "again from your shadow, which follows " + seconds(e.echo) + " later");
       }
       if (e.drop.exists()) note("Full damage up to " + metres(e.drop.from) + ", then less and less: " + percent(e.drop.least) + " from " + metres(e.drop.to) + " on");
+      if (e.seek > 0) note("Turns towards enemies ahead of it");
       if (e.burn > 0) damage(e.type, e.burnDamage, 1, "to every enemy in the fire, for " + seconds(e.burn * (weapon ? 1 : 1 + has.abilities)), true);
       rest(e, true);
       switch (e.kind) {
@@ -171,8 +173,15 @@ struct Teller {
         case EffectKind::Feed: note("Worth " + plain(float(e.amount)) + " small orbs. You are full-grown with " + plain(defs[size_t(def)].coil.most)); break;
         case EffectKind::Drag: note("Drags for " + seconds(e.duration)), note("Reaches " + metres(list[i].range * (1 + defs[size_t(def)].coil.farther)) + " when you are full-grown"); break;
         case EffectKind::Hood: note("Shuts for " + seconds(e.duration)); break;
-        case EffectKind::Storm: note("Blows for " + seconds(e.duration) + " towards the pointer, up to " + metres(e.range) + " around you"); break;
+        case EffectKind::Storm: note("Blows for " + seconds(e.duration) + (defs[size_t(def)].flat ? " the way the nose points, up to " : " towards the pointer, up to ") + metres(e.range) + " around you"); break;
         case EffectKind::Sprint: note(percent(e.speed - 1) + " faster"), note("Costs " + plain(float(e.amount)) + " size a second. " + percent(defs[size_t(def)].coil.left) + " of that stays behind as orbs"); break;
+        case EffectKind::Refit: {
+          const HangarDef& h = defs[size_t(def)].hangar;
+          note(seconds(h.choose) + " to take one of " + std::to_string(kOffered) + " upgrades, then " + seconds(h.place) + " to choose where you come back. If you wait too long, it is chosen for you");
+          if (h.charge > 0) note("Every 10 damage you deal make it ready " + seconds(h.charge * 10) + " sooner");
+          if (h.keeps) note("Upgrades last for the whole match");
+          break;
+        }
         case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;
         default: break;
       }
@@ -415,6 +424,7 @@ AbilityInfo describeSpecial(const std::vector<CharacterDef>& defs, const std::ve
     t.out.facts.push_back("Cooldown " + seconds(d.grow.cooldown));
     return t.done();
   }
+  if (d.flat) { t.out.name = "Turn"; return t.done(); }
   t.out.name = "Order";
   for (const ThingDef& k : d.things) {
     if (!k.orders.exists()) continue;

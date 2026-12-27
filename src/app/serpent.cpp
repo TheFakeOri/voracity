@@ -186,6 +186,7 @@ void Game::coil(FrameScene& scene, size_t index, const Instance& head) const {
   const size_t first = scene.instances.size();
   emitBody(*content_.renderer, k->coil, head, lie, scene.instances);
   if (v.seen > .02f) emitHood(*content_.renderer, k->coil, head, c.shut, scene.instances);
+  for (size_t n = first; n < scene.instances.size(); ++n) scene.instances[n].fromAbove = true;
   if (f.act == Act::Dead || first == scene.instances.size() || posing()) return;
   const glm::vec3 team = colorOf(f);
   if (c.storm > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {world_->stormReach(f), .10f}, glm::vec4(.86f, .60f, .30f, .45f * c.storm), 1});

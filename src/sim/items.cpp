@@ -62,7 +62,7 @@ bool grows(const CharacterDef& c, const Effect& e, bool size) {
     case EffectKind::MeleeCone: case EffectKind::Projectile: case EffectKind::Lob: case EffectKind::Beam: return size || aimed;
     case EffectKind::AreaBurst: return size || aimed;
     case EffectKind::Dash: return size ? e.hitOnPass : aimed;
-    case EffectKind::Squares: return size;
+    case EffectKind::Squares: case EffectKind::Detonate: return size;
     case EffectKind::Summon: case EffectKind::Drag: case EffectKind::Storm: return !size && aimed;
     default: return false;
   }
@@ -119,6 +119,8 @@ Stats World::stats(const Fighter& f) const {
       default: break;
     }
   }
+  const std::vector<RefitDef>& refits = def(whose.self).hangar.refits;
+  for (size_t r = 0; r < refits.size(); ++r) if (whose.fitted[r]) add(all, refits[r].stats, float(whose.fitted[r]));
   for (size_t b = 0; b < shop().boons.size(); ++b) if (whose.boons[b]) add(all, shop().boons[b].stats, float(whose.boons[b]) / 4);
   if (ruined || scarred) {                               // none of these change the full health
     const float missing = std::clamp(1 - whose.health / whole(whose, all), 0.f, 1.f);
@@ -155,7 +157,7 @@ bool World::moves(int def, int slot, int pick) const {
   const std::vector<Effect>& other = d.abilities[Slot::AltAttack].effects;
   const bool trades = std::any_of(other.begin(), other.end(), [](const Effect& e) { return e.trade; });
   for (const std::vector<Effect>* list : {&a.effects, &a.raged, &a.last, &a.charge.peak, &a.near, &a.sharp})
-    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Sprint || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
+    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Refit || e.kind == EffectKind::Sprint || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
   return false;
 }
 bool World::stuck(const Fighter& f, int place) const {
@@ -174,6 +176,8 @@ Stats World::gift(const Fighter& f, int slot) const {
   Stats all;
   if (slot <= Slot::Attack || slot >= kInputSlots || f.owner >= 0 || f.def != f.self) return all;       // the keys of another form do other things
   for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->imbue && int(f.imbued[i]) == slot) add(all, d->gift);
+  const std::vector<RefitDef>& refits = def(f.self).hangar.refits;
+  for (size_t r = 0; r < refits.size(); ++r) if (f.fitted[r] && refits[r].slot == slot) add(all, refits[r].gift, float(f.fitted[r]));
   return all;
 }
 Extent World::extent(const Fighter& f, int slot) const {

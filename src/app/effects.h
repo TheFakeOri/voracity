@@ -13,6 +13,7 @@ struct FxStyle {
   int gun = 0;                   // 1 rifle, 2 sniper, 3 shotgun: tracers and muzzle flashes instead of magic
   enum Stuff { Light, Steel, Blood, Dust, Rubble, Tone } stuff = Light;   // what flies about; Rubble is dust that leaves a crater, Tone is sound: waves in the air
   bool glowing = true;           // the crater
+  bool burns = false;            // flies on a flame and trails smoke
   float lift = 0;                // upward acceleration of its sparks: positive burns, negative falls
 };
 // Known words in the fx id pick a look ("frost_nova", "fire_slash"); anything else uses the character colour.
@@ -99,6 +100,10 @@ public:
   void windfall(glm::vec2 pos);                                                         // the big orb is there
   void scrape(glm::vec2 pos, glm::vec2 dir, float strength);                            // scales tear past somebody
   void deflect(glm::vec2 pos, glm::vec2 dir, glm::vec3 color);                          // a shot meets them
+  // A ship, in wing.cpp. Those with `dt` are for every frame.
+  void fold(glm::vec2 pos, glm::vec3 color, bool away);                                 // it folds up like paper and is gone, or unfolds
+  void exhaust(int key, glm::vec3 at, glm::vec3 dir, float power, float dt);            // power 0 idles, 1 flies, above burns
+  void gale(int key, glm::vec2 pos, float reach, glm::vec2 wind, float age, float strength, float dt);
   // Music, in song_effects.cpp
   void blast(glm::vec3 at, glm::vec2 dir, const FxStyle&);                              // out of the pipes
   void tide(glm::vec2 pos, float radius, const FxStyle&, float strength);               // a ring of dark water that rolls out; strength 0..1

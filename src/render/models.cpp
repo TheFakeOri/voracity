@@ -210,6 +210,28 @@ bool Renderer::Impl::loadCover(const std::string& rel, std::string& error) {
   return load(rel, false, cover) && load("models/tex/moss_base.jpg", true, moss) && load("models/tex/moss_normal.jpg", false, mossNormal) && load("models/tex/ripple.png", false, ripple);
 }
 
+bool Renderer::Impl::loadPage(const Page& p, std::string& error) {
+  if (p.width <= 0 || p.height <= 0 || p.walls.size() != size_t(p.width) * size_t(p.height) * 4) { error = "The plan of the walls is incomplete."; return false; }
+  Image plan, back, stone;
+  const auto load = [&](const std::string& file, Image& to) {
+    ImageData im;
+    if (!loadImageFile(assetPath(file), true, im)) { error = "The picture " + file + " could not be read."; return false; }
+    pack(im, gpu.compressed);
+    if (!uploadTexture(im, to)) { error = "The picture " + file + " doesn't fit in the graphics card's memory."; return false; }
+    return true;
+  };
+  if (!load(p.bays, back) || !load(p.rubble, stone) || !uploadImage(p.walls.data(), uint32_t(p.width), uint32_t(p.height), VK_FORMAT_R8G8B8A8_UNORM, 4, false, plan)) {
+    if (error.empty()) error = "The plan of the walls doesn't fit in the graphics card's memory.";
+    for (Image* im : {&plan, &back, &stone}) gpu.destroyImage(*im);
+    return false;
+  }
+  vkDeviceWaitIdle(gpu.device);
+  for (Image* im : {&walls, &bays, &rubble}) gpu.destroyImage(*im);
+  walls = plan, bays = back, rubble = stone;
+  page = {1, .5f / p.half.x, .5f / p.half.y, p.reach};
+  return true;
+}
+
 void Renderer::Impl::destroyModel(GpuModel& g) {
   for (auto& im : g.images) gpu.destroyImage(im);
   for (Buffer* b : {&g.vertices, &g.skin, &g.indices, &g.materials, &g.staging}) gpu.destroyBuffer(*b);

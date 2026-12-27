@@ -90,5 +90,12 @@
     "core": ["grim_primer", "thunder_nail"],
     "late": ["black_sun", "last_flask", "drowned_compass", "boundless_eye"],
     "other": [{"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "iron_storm", "when": "If you shoot a lot"}, {"item": "frost_phial", "when": "To hold them in clouds"}, {"item": "slowing_hex", "when": "Against dashing"}]
+  },
+  "fulmar": {
+    "tip": "The guns do most of the work: hits that bleed and stun. Then plates, because you are made of cloth.",
+    "start": ["whetstone", "barbed_edge"],
+    "core": ["butchers_hone", "thunder_nail"],
+    "late": ["gallows_edge", "iron_storm", "giant_killer"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "endless_belt", "when": "For more rounds"}, {"item": "grim_primer", "when": "For stronger rockets"}, {"item": "frost_phial", "when": "To slow them"}, {"item": "slowing_hex", "when": "Against dashing"}]
   }
 }

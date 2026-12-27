@@ -1,4 +1,5 @@
 #include "content.h"
+#include "flat_view.h"
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -409,6 +410,10 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
       look.icon[s] = iconOf(def.abilities[s], s);
       if (s < kInputSlots) for (const AbilityDef& a : def.more[s]) look.choices[s].push_back(iconOf(a, s));
     }
+    for (const RefitDef& r : def.hangar.refits) {
+      look.refits.push_back(r.icon.empty() ? -1 : renderer.loadPicture(r.icon, problem));
+      if (look.refits.back() < 0) look.refits.back() = 1, logLine("the upgrade " + r.id + " goes without its picture: " + problem);
+    }
     if (const std::string& art = def.deck.art; !art.empty()) {
       look.cards.assign(size_t(kInputSlots) * kCarried, -1);
       const auto card = [&](const std::string& name) {
@@ -478,6 +483,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   if (!placed) buildPlainScenery(renderer, assetDir, c);
   renderer.setScenery(c.scenery);
   if (!a.look.cover.empty() && !(c.covered = renderer.loadCover(a.look.cover, problem))) logLine("the ground stays bare: " + problem);
+  if (!renderer.loadPage(flat::page(a), problem)) logLine("the flat world stays empty: " + problem);
   if (!a.look.chart.empty() && (c.chart = renderer.loadPicture(a.look.chart, problem, 4, 3)) < 0) logLine("there is no map in the corner: " + problem);
   if (!a.environment.empty() && !renderer.loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
   return true;
