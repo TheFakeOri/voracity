@@ -151,7 +151,7 @@ int run(const Options& options) {
     if ((quality = settings.quality) < 0 && (settings.suits < 0 || settings.card != renderer.deviceName())) settings.suits = int(renderer.suggested()), settings.card = renderer.deviceName(), settings.changed = true;
     renderer.setQuality(Quality(quality < 0 ? settings.suits : quality));
   };
-  setQuality();                           // before the textures, which follow it
+  if (options.portraits.empty()) setQuality();   // before the textures, which follow it
   Content content;
   if (!loadContent(renderer, assets, content, error)) { showError(error); return 1; }
 

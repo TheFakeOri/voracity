@@ -215,7 +215,7 @@ void Stage::build(FrameScene& s, const Content& c, glm::vec2 screen) const {
     m = glm::scale(m, glm::vec3(1 + .9f * smooth(crewShown_), 1, 1 + .15f * smooth(crewShown_)));
   }
   const bool portrait = shot_ == Shot::Portrait;
-  if (portrait) s.instances.clear(), e.vignette = 0, e.fogDensity = 0;
+  if (portrait) s.instances.clear(), e.vignette = 0, e.fogDensity = 0, e.sunDir = glm::normalize(glm::vec3(turn < 0 ? .60f : -.60f, -.55f, -.85f)), e.sunColor *= 1.12f, e.skyTint = {.95f, 1.f, 1.12f}, e.iblIntensity = .20f;      // plain daylight, low and from the side they look to, so that brows don't hide the eyes
   const float beat = 1 + .10f * wobble(time_ * 7, 3) + .05f * wobble(time_ * 17, 8);
   // Fire from below behind the teeth, a cold edge from the left and a warm one from the right.
   s.lights.push_back({{0, .5f, -5.6f}, 9.5f, glm::vec3(5.2f, 1.75f, .52f) * 2.6f * beat});

@@ -112,7 +112,7 @@ void main() {
     u.color = mix(u.color, u.color2, t);
   }
   if (u.p.z > 63.5) {
-    vec4 t = picture(u.uv, vPos / u.rect.zw, u.rect.zw);
+    vec4 t = picture(u.uv, vPos / u.rect.zw, u.rect.zw * 1.3);      // a little sharper than one texel for each pixel
     oColor = vec4(t.rgb * u.color.rgb, t.a) * (a * u.color.a);
     return;
   }

@@ -328,7 +328,7 @@ void Front::drawCard(Ui& ui, int i, Box b) const {
   const int n = int(roster_.list.size());
   const bool die = i == n, lit = want_ >= 0 ? i == want_ : i == (die_ ? n : shown_), on = focus_.on == i;
   const bool mine = !die && screen_ == Screen::Rival && roster_.list[size_t(i)].def == plan.me;
-  const float glow = on ? ease(focus_.lit) : 0.f, rise = in(.022f * float(i)), bright = lit ? 1.f : .84f + .12f * glow;
+  const float glow = on ? ease(focus_.lit) : 0.f, rise = in(.022f * float(i)), bright = lit ? 1.f : .90f + .08f * glow;
   b.pos.y += 26 * (1 - rise);
   b = b.grown(lit ? 3.f : 2.f * glow);
   ui.alpha = rise;

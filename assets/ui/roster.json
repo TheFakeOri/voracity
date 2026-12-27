@@ -5,7 +5,7 @@
   "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar"],
   "fighters": {
     "orrek": {
-      "face": [-0.02, 1.635, 0.56],
+      "face": [-0.02, 1.625, 0.559],
       "title": "The Hollow Blade", "role": "Duelist",
       "about": "He sold his heart for a sword that never dulls. Now he walks from fight to fight, looking for anything that fills the gap.",
       "weight": 3, "reach": 3, "speed": 5, "trick": 4,
@@ -22,7 +22,7 @@
       "note": "Hollow Cuts do nothing until he puts his sword away. Then all of them open at once, and the next blow out of the sheath is his best."
     },
     "holgrun": {
-      "face": [-0.155, 1.77, 0.52],
+      "face": [-0.105, 1.737, 0.497],
       "title": "The Quarry King", "role": "Bruiser",
       "about": "Forty years under the mountain left him deaf, patient and very hard to move. The axe was his foreman's.",
       "weight": 5, "reach": 3, "speed": 2, "trick": 3,
@@ -37,7 +37,7 @@
       "note": "Boulders are his ammunition, his cover and his dinner. One that rolls into another passes the push on."
     },
     "strafe": {
-      "face": [-0.108, 1.61, 0.44],
+      "face": [-0.088, 1.605, 0.439],
       "title": "The Last Contract", "role": "Gunner",
       "about": "Paid in full and never late. He counts his bullets out loud, and he has never once run out first.",
       "weight": 3, "reach": 5, "speed": 4, "trick": 4,
@@ -51,7 +51,7 @@
       }
     },
     "grudge": {
-      "face": [-0.065, 1.575, 0.44],
+      "face": [-0.05, 1.575, 0.449],
       "title": "The Slow Burn", "role": "Brawler",
       "about": "Nobody remembers what was done to him. He does, every word of it, and he brought the shotgun.",
       "weight": 4, "reach": 2, "speed": 4, "trick": 3,
@@ -65,7 +65,7 @@
       "note": "Dealing damage fills his rage. At full rage every ability gets stronger for about six seconds."
     },
     "tack": {
-      "face": [-0.005, 1.635, 0.4, -0.75],
+      "face": [-0.035, 1.607, 0.407, -0.6],
       "title": "The Barricade", "role": "Scavenger",
       "about": "He walks in with a maul and walks out with other people's guns. Give him five seconds and there will be a wall.",
       "weight": 3, "reach": 4, "speed": 3, "trick": 5,
@@ -82,7 +82,7 @@
       "note": "He opens a chest by walking into it. Marks at the edge of the screen show the way to the nearest ones."
     },
     "hask": {
-      "face": [0.056, 1.62, 0.41],
+      "face": [0.056, 1.592, 0.375],
       "title": "The Night Warden", "role": "Hunter",
       "about": "He kept the forest's gates for thirty winters. Something in there kept him in return.",
       "weight": 3, "reach": 3, "speed": 3, "trick": 4,
@@ -97,7 +97,7 @@
       "note": "With somebody lit behind him he runs faster. The Hush sees no opponents, only the lights of what it hears; whoever stands still can't be found. Every stack of light lets in more magic damage, and sixty stun."
     },
     "orsin": {
-      "face": [0.046, 1.745, 0.41],
+      "face": [0.046, 1.702, 0.355],
       "title": "The House Always", "role": "Card duelist",
       "about": "He has never lost a game, only the people he played with. The deck keeps them all.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
@@ -115,7 +115,7 @@
       "note": "He holds up to five cards and draws one every five seconds. Now and then he may add a new one to his deck."
     },
     "maud": {
-      "face": [0.03, 1.615, 0.46],
+      "face": [0.05, 1.575, 0.391],
       "title": "The Last Arbiter", "role": "Siege master",
       "about": "For eleven winters the lords of Calder let a board decide their siege, so that nobody had to die. She kept the pieces and the rules. When the last lord cheated, the pieces stopped waiting for a hand to move them.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
@@ -133,7 +133,7 @@
       "note": "Being in check makes every hit count for more and adds up to three times. Set the board first, then drive them across it."
     },
     "ismene": {
-      "face": [0.03, 1.60, 0.54],
+      "face": [0.03, 1.57, 0.412],
       "title": "The Unpicked", "role": "Blade weaver",
       "about": "She wove the deaths of a whole city into one tapestry, and found her own in the last row. She cut that thread. The loom she was sitting at kept the half of her it already had.",
       "weight": 3, "reach": 4, "speed": 4, "trick": 5,
@@ -150,7 +150,7 @@
       "note": "Throw the blade past them, then stand so that it has to come back through them. Without it in hand you send nothing back."
     },
     "halden": {
-      "face": [-0.02, 1.625, 0.45],
+      "face": [0.01, 1.588, 0.383],
       "title": "The Last One Out", "role": "First-person shooter",
       "about": "He made his living in the buildings that everybody else was running from. Forty-one times he was the last one out. He stopped counting when nobody was left to tell.",
       "weight": 3, "reach": 5, "speed": 3, "trick": 4,
@@ -167,7 +167,7 @@
       "note": "You see the fight through his eyes, everybody else sees it from above. What is behind you, you have to hear."
     },
     "vorago": {
-      "face": [0.12, 1.42, 2.2],
+      "face": [0.15, 1.37, 1.98],
       "title": "The Long Hunger", "role": "Serpent",
       "about": "When the river took the abbey, something under it opened its mouth and swallowed the bells, the lamps and everybody who still sang. It has been hungry ever since. On quiet nights you can hear them ring inside it.",
       "weight": 2, "reach": 4, "speed": 4, "trick": 5,
@@ -182,7 +182,7 @@
       "note": "Small and fragile at first. Eat the lights on the ground to grow; nobody else can see them."
     },
     "pell": {
-      "face": [0.0, 1.79, 0.50],
+      "face": [0.01, 1.75, 0.442],
       "title": "The Unresolved", "role": "Rhythm fighter",
       "about": "He was one chord from the end of the piece when the water came into Knellwater's church. He tore out what he could carry and played on. He has been looking for that last chord ever since.",
       "weight": 3, "reach": 4, "speed": 3, "trick": 5,
@@ -197,7 +197,7 @@
       "note": "Listen to the beat and press with it, never hold. Notes in a row make everything hit harder, up to a fifth more. One wrong key costs a stage of that."
     },
     "phase": {
-      "face": [-0.02, 1.62, 0.62],
+      "face": [0.02, 1.62, 0.608],
       "title": "The Wrong Side of the Door", "role": "Portal fighter",
       "about": "The test was meant to send a coin across a room. It sent the whole laboratory, and only Phase came back out. The suit is sealed for everybody else's sake.",
       "weight": 2, "reach": 4, "speed": 4, "trick": 5,
@@ -213,7 +213,7 @@
       "note": "Clouds don't care about walls and the orb gets worse in a portal. Set the doors first, then move people to where it hurts."
     },
     "fulmar": {
-      "face": [0.03, 1.06, 1.16],
+      "face": [0.1, 1.06, 1.195],
       "title": "The Flat Horizon", "role": "Flat flyer",
       "about": "The mail plane went into the weather over Knellwater and came out on the wrong side of height. To the pilot the whole world is a drawing now, and there are still letters to deliver.",
       "weight": 2, "reach": 4, "speed": 5, "trick": 5,

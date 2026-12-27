@@ -56,7 +56,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     o.direct |= a == "--script" || a == "--character" || a == "--versus" || a == "--opponent" || a == "--zoom" || a == "--rounds" || a == "--level";
     if (a == "--script") o.script = v;
     else if (a == "--assets") o.assets = v;
-    else if (a == "--portraits") o.portraits = v, o.width = o.height = 512;
+    else if (a == "--portraits") o.portraits = v, o.width = o.height = 1024;
     else if (a == "--speed-test") o.speedTest = v, o.direct = o.versusBot = o.mute = true;
     else if (a == "--join") o.join = v;
     else if (a == "--character") o.character = v;
