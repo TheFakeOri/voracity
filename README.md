@@ -149,7 +149,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
 | Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice close by. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 30 for Fulmar, 15 for Grudge, Ambrose Pell and Vorago and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
@@ -354,7 +354,7 @@ With a controller: left stick to steer, RB for Windfall, LB for Undertow, LT for
 
 | Ability | What it does |
 |---|---|
-| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 12 seconds. Both do magical damage. Up to 15 clouds at a time, six canisters before a reload. |
+| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 12 seconds. Both do magical damage. Up to 10 clouds at a time, one more replaces the oldest; six canisters before a reload. |
 | Displacement (1) | A charge that goes off at the pointer, or against the first thing it hits. Everybody within 3.2 metres is moved to that spot at once and slowed for a moment. That includes friends, and Phase when close enough. |
 | Portal (2) | Puts up one end of a portal, then the other. Each shows what is on the other side. Anybody who touches one, from any side, comes out on the far side of the other with the same speed. Every shot goes through as well. They stay for 30 seconds, and a third one replaces the oldest. |
 | Switcharoo (3) | Draws a pistol with one shot. Phase and whoever it hits change places. Friends are not hurt by it. |

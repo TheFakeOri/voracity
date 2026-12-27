@@ -7,7 +7,7 @@ namespace {
 constexpr float kStep = World::kStep, kEps = 1e-4f, kTwoPi = 6.2831853f, kLink = Fighter::kLink;
 constexpr float kNeck = .3f;          // the first metres behind the skull neither hurt nor shield
 constexpr float kFlare = 1.1f;        // over so many metres behind that the neck narrows from the width of the head to that of the body
-constexpr float kSnout = .62f;        // how thick a long head is at its tip, of its radius
+constexpr float kSnout = .72f;        // how thick a long head is at its tip, of its radius
 constexpr float kShut = .15f;         // the plates around the head when it is shut
 constexpr float kOver = .6f;          // seconds that anybody has at least to climb over the body once it has hurt them
 constexpr float kBreath = 1.5f;       // orbs it has to have to begin a sprint
@@ -47,27 +47,29 @@ glm::vec2 World::flesh(const Fighter& f, glm::vec2 p) const {
   if (!def(f.def).coil.exists()) return f.pos;
   const Skull s = skull(f);
   const glm::vec2 at = closest(s.back, s.front, p);
-  const float front = glm::dot(at - f.pos, dirOf(f.facing)), slim = def(f.def).radius * (1 - kSnout) * std::clamp(front / std::max(.1f, def(f.def).coil.at(def(f.def).coil.ahead, f.bulk)), 0.f, 1.f);
-  return at - norm(p - at, {0, 0}) * slim;                  // the snout is narrower than what everybody takes for the radius
+  return at - norm(p - at, {0, 0}) * (def(f.def).radius - cheek(f, at));      // the head is slimmer than what everybody takes for the radius
 }
 bool World::brushes(glm::vec2 a, glm::vec2 b, float radius, const Fighter& f, float& t, float share) const {
-  const float wide = def(f.def).radius * share;
-  if (!def(f.def).coil.exists()) return sweepHits(a, b, radius, f.pos, wide, t);
+  if (!def(f.def).coil.exists()) return sweepHits(a, b, radius, f.pos, def(f.def).radius * share, t);
   const Skull s = skull(f);
   const int n = std::max(1, int(std::ceil(glm::distance(s.back, s.front) / .15f)));
   bool any = false;
-  const float most = std::max(.1f, def(f.def).coil.at(def(f.def).coil.ahead, f.bulk));
   for (int i = 0; i <= n; ++i) {
     const glm::vec2 p = s.back + (s.front - s.back) * (float(i) / float(n));
-    const float slim = 1 - (1 - kSnout) * std::clamp(glm::dot(p - f.pos, dirOf(f.facing)) / most, 0.f, 1.f);
-    if (float at = 0; sweepHits(a, b, radius, p, wide * slim, at) && (!any || at < t)) t = at, any = true;
+    if (float at = 0; sweepHits(a, b, radius, p, cheek(f, p) * share, at) && (!any || at < t)) t = at, any = true;
   }
   return any;
+}
+// From the middle line of the head to its side, at a point of that line.
+float World::cheek(const Fighter& f, glm::vec2 at) const {
+  const CharacterDef& d = def(f.def);
+  const float wide = d.coil.head[1] > 0 ? d.coil.at(d.coil.head, f.bulk) : d.radius;
+  return wide * (1 - (1 - kSnout) * std::clamp(glm::dot(at - f.pos, dirOf(f.facing)) / std::max(.1f, d.coil.at(d.coil.ahead, f.bulk)), 0.f, 1.f));
 }
 float World::thickness(const Fighter& f, float far) const {
   const CoilDef& c = def(f.def).coil;
   const float body = thickness(f), t = std::clamp((far - c.at(c.behind, f.bulk)) / kFlare, 0.f, 1.f);
-  return c.behind[1] <= 0 ? body : std::max(body, def(f.def).radius * .85f + (body - def(f.def).radius * .85f) * t * t * (3 - 2 * t));
+  return c.behind[1] <= 0 ? body : std::max(body, cheek(f, f.pos) + (body - cheek(f, f.pos)) * t * t * (3 - 2 * t));
 }
 glm::vec2 World::along(const Fighter& f, float far) {
   glm::vec2 from = f.pos;
@@ -124,7 +126,7 @@ void World::Ops::crawl(Fighter& f, const Input& in, bool canAct) {
   const float next = now + std::clamp(fast - now, -d.speed * 9 * kStep, d.speed * 7 * kStep);
   f.vel = dirOf(f.facing) * next;
   if (const glm::vec2 snout = f.pos + dirOf(f.facing) * c.at(c.ahead, f.bulk); c.ahead[1] > 0)      // it doesn't push its snout into a wall, but slides along
-    if (const Sweep s = sweepCircle(w.ground(), f.pos, snout, d.radius * kSnout * .8f, true); s.hit) f.vel -= s.normal * std::min(0.f, glm::dot(f.vel, s.normal));
+    if (const Sweep s = sweepCircle(w.ground(), f.pos, snout, w.cheek(f, snout), true); s.hit) f.vel -= s.normal * std::min(0.f, glm::dot(f.vel, s.normal));
   glm::vec2 ran = f.vel;                         // a wall takes the way, not the will
   slide(w.ground(), f.pos, (f.vel + f.knock) * kStep, d.width(), &ran, &f.knock);
   f.knock *= .8607079764f;                       // as in move()

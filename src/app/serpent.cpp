@@ -68,7 +68,7 @@ void emitBody(const Renderer& renderer, const CoilLook& look, const Instance& he
     const float hold = 1 - smooth(at / lie.neck);
     p += off * hold;
     p.y = glm::mix(p.y + radius(at, all) * .90f, from.y, hold);
-    if (const float straight = 1 - smooth(at / (lie.head * .5f)); straight > 0) p = glm::mix(p, from + back * at, straight);      // it leaves the head the way that points
+    if (const float straight = 1 - smooth(at / (lie.head * .9f)); straight > 0) p = glm::mix(p, from + back * at, straight);      // it leaves the head the way that points
     far.push_back(line.empty() ? 0.f : far.back() + glm::distance(line.back(), p));
     line.push_back(p);
     if (at >= all) break;
@@ -78,7 +78,7 @@ void emitBody(const Renderer& renderer, const CoilLook& look, const Instance& he
     const glm::vec3 p = mixed(line, far, at);
     const glm::vec3 way = mixed(line, far, at - reach) - mixed(line, far, at + reach);
     glm::vec3 z = glm::length(way) > 1e-4f ? glm::normalize(way) : -back;
-    const float held = 1 - smooth(at / (lie.head * .45f));
+    const float held = 1 - smooth(at / (lie.head * .8f));
     z = glm::normalize(glm::mix(z, -back, held));
     glm::vec3 y = glm::mix(glm::vec3(0, 1, 0), top, 1 - smooth(at / lie.head));
     y -= z * glm::dot(y, z);
@@ -175,7 +175,7 @@ void Game::coil(FrameScene& scene, size_t index, const Instance& head) const {
   Lie lie;
   lie.line = [&](float at) { return ground(World::along(f, at + late) + off * std::exp(-at * 1.5f), 0); };
   lie.length = c.length, lie.thick = c.thick, lie.head = c.head, lie.gulps = c.gulps;
-  lie.neck = 1.5f * c.head;
+  lie.neck = 2.6f * c.head;
   lie.seen = [&](float at) { const float x = std::clamp(at, 0.f, float(c.seen.size() - 1)); const size_t i = std::min(size_t(x), c.seen.size() - 1); return glm::mix(c.seen[i], c.seen[std::min(i + 1, c.seen.size() - 1)], x - float(i)); };
   const float fall = std::clamp(k->death.length, .6f, 1.6f);
   if (f.act == Act::Dead) lie.gone = [&, fall](float at) { return saturate((v.dead - fall * (.95f - .75f * at / std::max(1.f, c.length))) / kDissolve); };      // from the tail to the head

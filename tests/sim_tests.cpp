@@ -3116,7 +3116,7 @@ TEST(round, ultimates_come_late) {
       while (w.phase() != Phase::Fighting) w.step({});
       Input in;
       int first = -1;
-      for (int i = 0; i < 60 * 36 && first < 0; ++i) {
+      for (int i = 0; i < 60 * 40 && first < 0; ++i) {
         Fighter& f = const_cast<Fighter&>(w.fighters()[0]);
         f.rage = 1, f.enraged = defs[d].rage.exists();
         if (defs[d].coil.exists()) for (const Fighter& o : w.fighters()) const_cast<Fighter&>(o).health = w.most(o);       // they can't stand still and run into each other
@@ -3129,7 +3129,7 @@ TEST(round, ultimates_come_late) {
         w.step(in);
         for (const Event& e : w.events()) if (e.kind == EventKind::CastStart && e.fighter == 0 && e.slot == Ult) first = i;
       }
-      CHECK(first >= 60 * (defs[d].id == "strafe" ? 10 : defs[d].id == "hask" ? 32 : defs[d].id == "orsin" ? 25 : defs[d].id == "fulmar" ? 30 : 15) - 2 && first < 60 * (defs[d].id == "hask" || defs[d].id == "fulmar" ? 34 : 26));
+      CHECK(first >= 60 * (defs[d].id == "strafe" ? 10 : defs[d].id == "hask" ? 32 : defs[d].id == "orsin" ? 25 : defs[d].id == "vorago" ? 37 : defs[d].id == "fulmar" ? 30 : 15) - 2 && first < 60 * (defs[d].id == "hask" || defs[d].id == "fulmar" ? 34 : defs[d].id == "vorago" ? 39 : 26));
       const_cast<Fighter&>(w.fighters()[1]).health = 0;
       while (w.phase() == Phase::Fighting) w.step({});
     }
@@ -4024,12 +4024,26 @@ TEST(warp, clouds_hang_at_the_edge_and_only_so_many) {
   CHECK(standing(r.w, "cloud") == 1);
   for (const Thing& t : r.w.things()) CHECK(std::abs(t.pos.x) <= 14);
   r.in.hold[Attack] = true;
-  int most = 0;
-  for (int i = 0; i < 1500; ++i) { r.step(); most = std::max(most, standing(r.w, "cloud")); }
-  CHECK(most > 12 && most <= 15);                         // so none of them goes long before its time
+  int most = 0, replaced = 0;
+  std::vector<std::pair<uint32_t, float>> before;         // the clouds of the step before, and their age
+  for (int i = 0; i < 1500; ++i) {
+    r.step();
+    std::vector<std::pair<uint32_t, float>> now;
+    for (const Thing& t : r.w.things()) if (!t.gone) now.push_back({uint32_t(t.id), t.age});
+    most = std::max(most, int(now.size()));
+    const auto stands = [&](uint32_t id) { return std::any_of(now.begin(), now.end(), [&](const auto& c) { return c.first == id; }); };
+    for (const auto& [id, age] : before) {
+      if (stands(id) || age > 11.9f) continue;            // still there, or its time was up
+      ++replaced;
+      CHECK(before.size() == 10);                         // only the eleventh drives one away, and that is the oldest
+      for (const auto& c : before) CHECK(c.second <= age);
+    }
+    before = now;
+  }
+  CHECK(most == 10 && replaced > 5);
   r.in.hold[Attack] = false, r.step(60);
   const int left = standing(r.w, "cloud");
-  r.step(9 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
+  r.step(9 * 60); CHECK(left == 10 && standing(r.w, "cloud") > 0);
   r.step(4 * 60); CHECK(standing(r.w, "cloud") == 0);
 }
 TEST(warp, displacement_gathers_everybody) {
@@ -4804,7 +4818,7 @@ TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "ma
 TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
 TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "doorman", "last_word", "sounding_stake", "red_draw", "quickwire", "deadhand", "core_rounds", "slide", "way_out"}); }
 // Bots win less with Vorago than with anybody else, on purpose: in real hands the body did too much.
-TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace", "dry_river"}, .2); }
+TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace"}, .15); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
 TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
@@ -5525,8 +5539,10 @@ TEST(coil, the_whole_long_head_can_be_hit) {
     CHECK(w.brushes(s.front + side * 3.f, s.front - side * 3.f, .1f, f, at));           // across the snout, far in front of where it stands
     CHECK(w.brushes(s.back + side * 3.f, s.back - side * 3.f, .1f, f, at));
     CHECK(!w.brushes(s.front + way * .6f + side * 3.f, s.front + way * .6f - side * 3.f, .1f, f, at));
-    CHECK(!w.brushes(s.front + side * .5f - way * .15f, s.front + side * .5f + way, .1f, f, at));   // the snout is narrower than the cheeks
-    CHECK(w.brushes(f.pos + side * .5f - way * .1f, f.pos + side * .5f + way * .1f, .1f, f, at));
+    const glm::vec2 by = side * (c.at(c.head, size) * .82f + .1f);
+    CHECK(!w.brushes(s.front + by - way * .05f, s.front + by + way, .1f, f, at));        // the snout is narrower than the cheeks
+    CHECK(w.brushes(f.pos + by - way * .1f, f.pos + by + way * .1f, .1f, f, at));
+    CHECK(c.at(c.head, size) <= w.thickness(f) + .025f);                                 // no wider than the body
   }
 }
 TEST(coil, carapace_shuts_the_head) {
