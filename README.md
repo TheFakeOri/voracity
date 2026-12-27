@@ -336,7 +336,7 @@ With a controller: left stick to steer, RB for Windfall, LB for Undertow, LT for
 
 | Ability | What it does |
 |---|---|
-| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 15 seconds. Both do magical damage. Up to 15 clouds at a time, six canisters before a reload. |
+| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 12 seconds. Both do magical damage. Up to 15 clouds at a time, six canisters before a reload. |
 | Displacement (1) | A charge that goes off at the pointer, or against the first thing it hits. Everybody within 3.2 metres is moved to that spot at once and slowed for a moment. That includes friends, and Phase when close enough. |
 | Portal (2) | Puts up one end of a portal, then the other. Each shows what is on the other side. Anybody who touches one, from any side, comes out on the far side of the other with the same speed. Every shot goes through as well. They stay for 30 seconds, and a third one replaces the oldest. |
 | Switcharoo (3) | Draws a pistol with one shot. Phase and whoever it hits change places. Friends are not hurt by it. |

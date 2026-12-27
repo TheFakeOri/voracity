@@ -10,7 +10,7 @@
       "track": true, "icon": "ui/orsin/card_throw.png", "shells": 10, "reload": 1.4,
       "effects": [
         {
-          "kind": "projectile", "at": 0.19, "damage": 5.2, "knockback": 1, "speed": 20, "range": 9.5, "radius": 0.16, "fx": "card_throw",
+          "kind": "projectile", "at": 0.19, "damage": 4.8, "knockback": 1, "speed": 20, "range": 9.5, "radius": 0.16, "fx": "card_throw",
           "apply": [ { "what": "paper_cut", "chance": 0.35 } ]
         }
       ]

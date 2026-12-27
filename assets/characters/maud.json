@@ -1,5 +1,5 @@
 {
-  "id": "maud", "name": "Maud Tessary", "model": "models/maud/maud.glb", "health": 88, "speed": 5.0, "radius": 0.45, "color": [0.38, 0.80, 0.62],
+  "id": "maud", "name": "Maud Tessary", "model": "models/maud/maud.glb", "health": 92, "speed": 5.0, "radius": 0.45, "color": [0.38, 0.80, 0.62],
   "clips": {
     "idle": "idle", "run": "run", "attack": "fling", "cast": "set_piece", "dash": "step", "hit": "hit", "death": "death",
     "raise": "raise", "ride": "ride", "shove": "shove", "split": "split", "crown": "crown"
