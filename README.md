@@ -430,9 +430,9 @@ Forty regular items:
 | I | Weapon | Quick Strap | Passive | +10% attack speed. |
 | I | Weapon | Spare Pouch | Passive | +5% physical damage, +30% max ammo. |
 | I | Weapon | Barbed Edge | Passive, 6 s | Your next weapon hit makes them bleed for 8 damage over 4 seconds. |
-| I | Body | Thick Hide | Passive | +20 health. |
-| I | Body | Worn Boots | Passive | +6% run speed. |
-| I | Body | Field Dressing | Passive | +1 health per second, +15% healing received. |
+| I | Body | Thick Hide | Passive | +28 health. |
+| I | Body | Worn Boots | Passive | +10 health, +8% run speed. |
+| I | Body | Field Dressing | Passive | +8 health, +1.2 health per second, +20% healing received. |
 | I | Abilities | Chipped Focus | Passive | +10% magical damage. |
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
@@ -443,10 +443,10 @@ Forty regular items:
 | II | Weapon | Butcher's Hone (from Whetstone) | Passive | +20% physical damage, 6% of physical damage dealt back as health. |
 | II | Weapon | Hair Trigger (from Quick Strap) | Passive, 7 s | +16% attack speed. After a dash you deal 20% more damage for 2.5 seconds. |
 | II | Weapon | Throwing Hatchet | Active, 14 s | +8% physical damage. Throw it for 18 damage. It slows by 40% for 1.5 seconds. |
-| II | Body | Iron Ribs (from Thick Hide) | Passive | +30 health, -12% physical damage taken. |
-| II | Body | Warded Cloak | Passive | +15 health, -18% magical damage taken, effects on you end 15% sooner. |
-| II | Body | Runner's Greaves (from Worn Boots) | Passive, 10 s | +8% run speed, -20% dash cooldown. When you are hit, you run 30% faster for 2 seconds. |
-| II | Body | Effect Veiler | Active, 90 s | +9% max health, +7% magical damage. Takes every harmful effect and all of its stacks off you, even while you are stunned. |
+| II | Body | Iron Ribs (from Thick Hide) | Passive | +40 health, -16% physical damage taken. |
+| II | Body | Warded Cloak | Passive | +25 health, -22% magical damage taken, effects on you end 20% sooner. |
+| II | Body | Runner's Greaves (from Worn Boots) | Passive, 8 s | +20 health, +10% run speed, -25% dash cooldown. When you are hit, you run 40% faster for 2 seconds. |
+| II | Body | Effect Veiler | Active, 60 s | +18% max health, +7% magical damage. Takes every harmful effect and all of its stacks off you, even while you are stunned. |
 | II | Abilities | Grim Primer (from Chipped Focus) | Passive | +26% magical damage, 10% of magical damage dealt back as health. |
 | II | Abilities | Tide Glass (from Clockwork Charm) | Passive | -18% ability cooldowns, -12% dash cooldown, -12% item cooldowns. |
 | II | Abilities | Drowned Compass (from Brass Spyglass) | Passive | +10% magical damage, +10% ability size, +30% ability range. |
@@ -454,15 +454,15 @@ Forty regular items:
 | III | Weapon | Thunder Nail (from Barbed Edge) | Passive, 7 s | +12% physical damage. Your next weapon hit strikes everybody around them for 11 damage and stuns for 0.25 seconds. |
 | III | Weapon | War Drum | Active, 24 s | +12% attack speed. Beat it to run 25% faster and deal 30% more damage for 5 seconds. |
 | III | Weapon | Endless Belt (from Drum Magazine) | Passive | +12% physical damage, +15% attack speed, +120% max ammo. |
-| III | Body | Last Flask (from Field Dressing) | Passive, 40 s | +15 health, +1 health per second, +20% healing received. Below 30% health it heals you for 28. |
-| III | Body | Shackle Breaker | Active, 22 s | +20 health, effects on you end 30% sooner. Break free of every bad effect, even while stunned, and run 30% faster for 2 seconds. |
+| III | Body | Last Flask (from Field Dressing) | Passive, 40 s | +25 health, +1.2 health per second, +25% healing received. Below 30% health it heals you for 32. |
+| III | Body | Shackle Breaker | Active, 18 s | +40 health, effects on you end 40% sooner. Break free of every bad effect, even while stunned, get back 20 health and run 40% faster for 2 seconds. |
 | III | Abilities | Endless Wick (from Long Candle) | Passive, 8 s | -8% ability cooldowns, effects you cause last 35% longer, shields, fire, traps, creatures and forms last 35% longer. Using an ability gives you a shield of 15 for 3 seconds. |
 | III | Abilities | Widening Echo (from Spilled Ink) | Passive | +20 health, +35% ability size. |
 | III | Abilities | Rift Stone | Active, 15 s | -10% ability cooldowns, -10% dash cooldown. Slip up to 5.5 metres towards your aim. Nothing hits you on the way. |
 | IV | Weapon | Gallows Edge (from Butcher's Hone) | Passive, 3 s | +25 health, +45% physical damage, 15% of physical damage dealt back as health. A weapon hit that leaves them below 15% health kills them. |
 | IV | Weapon | Iron Storm (from Hair Trigger) | Passive, 3.5 s | +12% physical damage, +32% attack speed, +6% run speed. Your next weapon hit tears at everybody around them for 13 damage. |
-| IV | Body | Grave Refusal (from Last Flask) | Passive, once a round | +20 health, +1.5 health per second, +20% healing received. A blow that would kill you leaves you with 30% health and shoves everybody away. |
-| IV | Body | Colossus Plate (from Iron Ribs) | Passive, 6 s | +45 health, -15% damage taken. Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds. |
+| IV | Body | Grave Refusal (from Last Flask) | Passive, once a round | +35 health, +1.5 health per second, +25% healing received. A blow that would kill you leaves you with 35% health and shoves everybody away. |
+| IV | Body | Colossus Plate (from Iron Ribs) | Passive, 6 s | +55 health, -18% damage taken. Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds. |
 | IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +35% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
 | IV | Abilities | Boundless Eye (from Drowned Compass) | Passive | +30% magical damage, -10% ability cooldowns, +50% ability size, +50% ability range. |
@@ -472,24 +472,24 @@ Twenty items with a rule of their own, marked with a small golden claw in the sh
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
 | I | Weapon | Seventh Toll | Passive | Every seventh attack deals double damage. |
-| I | Body | Stubborn Root | Passive | Stand still for 0.8 seconds to take root: until you move, you take 30% less damage and heal 2 health per second. |
+| I | Body | Stubborn Root | Passive | +15 health. Stand still for half a second to take root: until you move, you take 35% less damage and heal 3 health per second. |
 | I | Abilities | Nest Egg | Active, 1 s | +0.5 health per second, -35% damage, +4% run speed. It is worth half its price and gains 8 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones. |
 | I | Abilities | Crooked Coin | Passive | An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate. |
 | II | Weapon | Winner's Ledger | Passive | +8% damage. Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines. |
 | II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
-| II | Body | Bitter Kettle | Active, 8 s | +20 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3.5 metres. |
+| II | Body | Bitter Kettle | Active, 8 s | +30 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3.5 metres. |
 | II | Abilities | Moth Jar | Passive | Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds. |
 | II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
 | II | Abilities | Slowing Hex | Active, 70 s | +8% magical damage. Hexes the opponent closest to your aim, up to 10 metres away, for 7 seconds: they are 20% slower and can't dash, leap or use anything else that moves them. |
 | III | Weapon | Late Shadow | Passive | +5% physical damage. A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage. |
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
 | III | Weapon | Giant Killer | Passive | +10% physical damage. Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most. |
-| III | Body | Way Lantern | Active, 22 s | +25 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 60% of the health you lost since. |
+| III | Body | Way Lantern | Active, 22 s | +40 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 70% of the health you lost since. |
 | III | Abilities | Escalating Exposure | Passive | +10% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, with no limit. For each one they take 1% more magical damage. All stacks go once no new one came for 20 seconds. |
 | III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds. |
 | IV | Weapon | Edge of Ruin | Passive | +15% damage, 8% of damage dealt back as health. The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed. |
-| IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. |
-| IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +20% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. |
+| IV | Body | Turncoat | Active, 1.5 s | +60 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. |
+| IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +35% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. |
 | IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
 
 Three that depend on numbers:
@@ -509,12 +509,12 @@ Nine imbue items. Each is bound to one ability of yours, and changes only that o
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
-| I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 7. |
+| I | Body | Moss Seal | Imbue, 5 s | +10 health. Using the imbued ability heals you for 9. |
 | I | Abilities | Ember Seal | Imbue | The imbued ability: +20% damage. |
 | II | Abilities | Hollow Seal (from Clockwork Charm) | Imbue | The imbued ability: -40% cooldown. -8% ability cooldowns. |
 | II | Abilities | Vast Seal (from Spilled Ink) | Imbue | The imbued ability: +60% size, +40% range. |
 | III | Weapon | Magical Arsenal | Imbue, 0.5 s | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
-| III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +20 health. Using the imbued ability gives you a shield of 24 for 3 seconds, and you run 20% faster for 2 seconds. |
+| III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +35 health. Using the imbued ability gives you a shield of 30 for 3 seconds, and you run 25% faster for 2 seconds. |
 | III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +30% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
 | III | Abilities | Car Battery | Imbue | The imbued ability goes off twice, +50% cooldown, +15% magical damage. When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that. |
 | IV | Abilities | Crown Seal (from Hollow Seal) | Imbue | The imbued ability: +50% damage, 35% of damage dealt back as health, -40% cooldown. +35 health, +10% damage. |
