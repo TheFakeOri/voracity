@@ -306,7 +306,7 @@ void World::Ops::toHome(Fighter& f) {
   if (f.wild()) fresh.respawn = .8f + .15f * float(f.id % 7);      // one after the other, once the fight is on
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth), std::copy(std::begin(f.imbued), std::end(f.imbued), fresh.imbued);
   fresh.gold = f.gold, fresh.vivid = f.vivid;
-  std::copy(std::begin(f.verses), std::end(f.verses), fresh.verses);                  // songs go on where they were
+  fresh.speed = f.speed, fresh.touch = f.touch, fresh.songs = f.songs;
   std::copy(std::begin(f.boons), std::end(f.boons), fresh.boons);
   const HangarDef& hangar = w.def(f.self).hangar;
   if (hangar.keeps) std::copy(std::begin(f.fitted), std::end(f.fitted), fresh.fitted);
@@ -406,9 +406,10 @@ void World::Ops::control(Fighter& f, const Input& in) {
     if (!f.wild() && (f.life <= 0 || w.fighters_[size_t(f.owner)].act == Act::Dead)) return dismiss(f);
   }
   const CharacterDef& d = w.def(f.def);
-  keepTime(f);
+  keepTime(f, in);
   if (!waiting)
     for (int s = 0; s < SlotCount; ++s) {
+      if (s == f.songSlot) continue;             // the wait for a song begins when it ends
       if (s != d.swap.slot || !f.swapped) countDown(f.cooldown[s], (1 + f.quick) * (s == Slot::Ult ? w.charging(f) : 1.f));   // what took the other weapon out recharges once that is put away
       countDown(f.rest[s]);
       const float most = s < kInputSlots ? float(w.charges(f, s)) : 1.f;
@@ -454,13 +455,13 @@ void World::Ops::control(Fighter& f, const Input& in) {
     const bool pressed = in.hold[s] && !m.held[s];
     if (d.music.exists()) {
       const int key = s == Slot::Skill ? 0 : s == Slot::Skill2 ? 1 : s == Slot::Skill3 ? 2 : -1;
-      if (pressed && !f.playing()) {             // of several presses for one blow the worst counts, or hammering would find the beat by itself
+      if (pressed && (!f.playing() || key < 0)) {      // of several presses for one blow the worst counts, or hammering would find the beat by itself
         const uint8_t now = uint8_t(w.judged(f, w.toBeat(f)));
         m.beat[s] = m.beat[s] != Unheard && m.buffer[s] > 0 ? std::min(m.beat[s], now) : now;
       }
-      if ((f.playing() && (key >= 0 || s == Slot::Attack)) || (f.hush > 0 && key >= 0)) {       // both hands are on the keys
-        if (f.playing() && key >= 0 && !waiting) playKey(f, key, pressed, in);
-        m.buffer[s] = m.queue[s] = 0, m.held[s] = in.hold[s], m.spent[s] = key >= 0 && in.hold[s];
+      if (key >= 0 && (f.playing() || f.hush > 0)) {       // they are the keys of the organ now
+        if (f.playing() && !waiting) playKey(f, key, pressed, in);
+        m.buffer[s] = m.queue[s] = 0, m.held[s] = m.spent[s] = in.hold[s];
         continue;
       }
     }
@@ -733,7 +734,7 @@ void World::Ops::fireEffects(Fighter& f) {
   if (f.castSlot >= 0 && w.casting(f).from == AbilityDef::From::OffCard) strength *= 1 + w.def(f.def).grow.stronger * float(std::max(0, m.leapt - 1));
   const bool weapon = f.castSlot == Slot::Attack || f.castSlot == Slot::AltAttack;
   if (const MusicDef& music = w.def(f.def).music; music.exists()) {
-    strength *= 1 + music.boost(f.run);
+    strength *= w.flair(f);
     if (weapon && f.castBeat >= Near) strength *= 1 + std::max(0.f, w.stats(f).rate);      // the beat can't come sooner, so quicker hands hit harder
   }
   const Extent extent = w.extent(f, f.castSlot);

@@ -95,6 +95,8 @@ public:
   void setLook(float speed) { look_ = speed; }
   void setAspect(float aspect) { camera_.setAspect(aspect_ = aspect); }
   void setBeat(int milliseconds) { beat_ = milliseconds; }       // how much earlier notes are shown and heard, see Settings::beat
+  void setSongs(int choice) { songs_ = choice; }                 // the speed and the notes that the player likes, as in Input::tune but from 0
+  int songs() const { return songs_; }
   void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
   void build(FrameScene&, glm::vec2 screen, bool showHud) const;
   const std::vector<FrameScene>& views(FrameScene&, glm::vec2 screen);      // what is seen through the doorways of this scene, see Renderer::draw
@@ -275,6 +277,9 @@ private:
   Hud hud_;
   SongView song_;
   int beat_ = 0;
+  int songs_ = MusicDef::kHands;              // see setSongs()
+  float end_ = 0;                             // seconds that a press to end the song is remembered
+  void chooseSongs(const InputLayer&, int by);
   ShopPage page_;
   Builds builds_;
   bool browsing_ = false;

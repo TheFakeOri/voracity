@@ -31,6 +31,7 @@ struct HudMode {
   struct Mark { glm::vec2 pos; glm::vec4 color; std::string name; float seconds; };   // a place that the player knows about, and until something happens there
   std::vector<Mark> marks{};
   std::string replay{};                                // whose side the last seconds are seen from once more
+  int songs = 0;                                       // the speed and the notes chosen for the next one, see Game::setSongs
   float under = 0;                                     // 0..1, how much of a fighter in view the abilities at the bottom would hide, see Hud::hides
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
   bool practice = false;                               // a panel of its own is where the title would be
@@ -71,6 +72,7 @@ private:
   void ammo(Ui&, const World&, const Fighter&, glm::vec2 corner, float wide) const;         // what is left in the weapon in hand and the most it holds; corner: the lower left one
   void guns(Ui&, const World&, const Fighter&, const CharacterLook&, glm::vec2 corner) const;      // corner: the lower right one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
+  void music(Ui&, Box, const World&, const Fighter&, const HudMode&) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
   void chart(Ui&, const Content&, const World&, const Fighter&, const HudMode&) const;                       // the whole map in the lower left corner

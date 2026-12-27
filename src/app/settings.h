@@ -22,6 +22,7 @@ struct Settings {
   Bindings keys;                           // what the player presses in a fight
   bool aimHelp = true;                     // a controller's aim bends towards an opponent close to it
   int beat = 0;                            // milliseconds that the picture and the music run ahead of the notes, for slow screens and speakers, -100 to 150
+  int songs = 2;                           // how somebody who plays songs likes them, see Game::setSongs
   int rounds = 3, level = 1;               // the last choice for a match against the bot
   bool draft = false;                      // and how one gets items in it
   bool camps = true;                       // and whether wild creatures are about

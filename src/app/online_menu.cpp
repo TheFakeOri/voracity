@@ -88,7 +88,7 @@ std::vector<OnlineMenu::Column> OnlineMenu::columns(const Ui& ui) const {
   if (teams) std::stable_sort(order.begin(), order.end(), [](const Seat* a, const Seat* b) { return a->side < b->side; });
   const size_t split = teams ? size_t(std::count_if(seats.begin(), seats.end(), [](const Seat& s) { return s.side == 0; })) : 0;
   const bool parted = split > 0 && split < order.size();
-  while (int(order.size()) < session_.rules().places) order.push_back(nullptr);
+  while (!session_.draft().on() && int(order.size()) < session_.rules().places) order.push_back(nullptr);
   const float gap = parted ? 40.f : 0.f, each = std::min(268.f, (ui.room.x - 2 * kEdge + 14 - gap) / float(order.size()));
   float x = ui.room.x / 2 - (each * float(order.size()) + gap) / 2 + 7;
   std::vector<Column> out;

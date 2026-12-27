@@ -111,7 +111,7 @@
     {"event": "noted", "slot": "attack", "least": 2, "count": 4, "say": "Press {attack} with the beat, four times.", "why": "The rings close around him on every beat. Press, never hold."},
     {"cast": "skill", "say": "Begin a song with {skill}."},
     {"event": "noted", "least": 2, "count": 6, "say": "Hit six notes of a song as they reach the circle: {skill} {skill2} {skill3}.", "why": "Notes in a row make everything hit harder."},
-    {"event": "sung", "say": "Play a song to its end."},
+    {"event": "sung", "say": "Play on, or end the song with {card}: its last chord falls at once.", "why": "A song grows stronger and faster the longer you play it. The wheel sets how fast it begins."},
     {"cast": "dash", "say": "Step aside with {dash}.", "why": "It works in the middle of a song. On the beat nothing can hit you."},
     {"cast": "ult", "say": "Raise the great organ: {ult}."}
   ],

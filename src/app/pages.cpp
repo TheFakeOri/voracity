@@ -348,7 +348,7 @@ void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
   const auto has = [&](bool there) { return !own || there; };
   const auto changes = [&] { for (int s = 0; s < kInputSlots; ++s) if (own->choices(s) > 1) return true; return false; };
   const bool night = has(own && std::any_of(own->things.begin(), own->things.end(), [](const ThingDef& t) { return t.glare.exists(); })), deck = has(own && own->deck.exists()), eyes = has(own && own->eyes.exists()),
-             turns = has(own && own->flat), orders = has(own && std::any_of(own->things.begin(), own->things.end(), [](const ThingDef& t) { return t.orders.exists(); }));
+             turns = has(own && own->flat), songs = has(own && own->music.exists()), orders = has(own && std::any_of(own->things.begin(), own->things.end(), [](const ThingDef& t) { return t.orders.exists(); }));
   const auto only = [&](const char* name, const char* what) { return own ? std::string(1, char(std::toupper(static_cast<unsigned char>(what[0])))) + (what + 1) : std::string(name) + " only: " + what; };
   const float pitch = 45;
   const auto line = [&](float used, const std::string& what) {      // two lines rather than one that leaves the screen
@@ -400,6 +400,8 @@ void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
   else if (!own || changes()) row({"Wheel"}, eyes && own ? "Change weapon" : "Change weapon, or choose while a skill's key is held");
   row({"Z", "X", "C"}, "Use items");
   if (deck) row({"G"}, only("Orsin Vale", "hold to pick a new card"));
+  if (songs) row({"G"}, only("Ambrose Pell", "easy or hard notes, or end a song"));
+  if (own && songs) row({"Wheel"}, "Speed of the songs. Also V");
   if (night) row({"T"}, only("Hask", "a camera's picture on the whole screen"));
   if (!own) {
     chosen.emplace(true);

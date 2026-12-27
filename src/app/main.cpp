@@ -223,6 +223,7 @@ int run(const Options& options) {
   game.keep(&progress);
   Game again(content, roster, &sounds);      // plays the last seconds of a round once more
   bool showing = false;
+  game.setSongs(settings.songs);
   Builds& builds = game.builds();
   if (!content.shop.items.empty() && !loadAdvice(assets + "/builds.json", content.shop, builds.advice, error)) logLine("no items are recommended for anybody: " + error);
   const std::string own = scripted ? "" : settingsFolder();      // as with the settings
@@ -454,6 +455,7 @@ int run(const Options& options) {
     if (staged) stage.update(content, dt, input.padded() ? glm::vec2(0) : ndc), sounds.menuFrame(dt);
     setVolume();
     game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp), game.setLook(float(settings.look) / 100), game.setBeat(settings.beat);
+    if (settings.songs != game.songs()) settings.songs = game.songs(), settings.changed = true;
     const bool pointing = anyMenu || game.shopping();
     const bool capture = !pointing && window.live && game.looking();
     if (aiming == pointing || cursorless != input.padded() || captured != capture) {
