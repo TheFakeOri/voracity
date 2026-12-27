@@ -1834,7 +1834,7 @@ TEST(night, light_on_everybody_charges_the_ultimate) {
   r.light(2, 10), r.light(3, 10);
   NEAR(one, b.idle + 10 * b.charge, 1e-5);
   NEAR(r.w.charging(r.me()), b.idle + 30 * b.charge, 1e-5);
-  r.light(1, 59), r.light(2, 59), r.light(3, 59);
+  r.light(1, 39), r.light(2, 39), r.light(3, 39);
   NEAR(r.w.charging(r.me()), b.most, 1e-5);
   before = r.me().cooldown[Ult];
   r.step(30);
@@ -1965,22 +1965,22 @@ TEST(lasting, some_only_come_now_and_then) {
   const int got = r.foe().lasting.empty() ? 0 : r.foe().lasting[0].stacks;
   CHECK(got > 8 && got < 30);
 }
-TEST(lasting, sixty_in_the_light_are_a_stun) {
-  Curse r({{"lit", -1, 21}});
+TEST(lasting, forty_in_the_light_are_a_stun) {
+  Curse r({{"lit", -1, 14}});
   r.blow(), r.blow();
-  CHECK(r.foe().lit == 42 && r.foe().stunned == 0);
+  CHECK(r.foe().lit == 28 && r.foe().stunned == 0);
   r.blow();
-  CHECK(r.foe().lit == 60 && r.foe().lasting.size() == 2);
-  NEAR(r.foe().stunned, 3.5, .02);
+  CHECK(r.foe().lit == 40 && r.foe().lasting.size() == 2);
+  NEAR(r.foe().stunned, 2, .02);
   r.blow();                                                                      // nothing is added or renewed meanwhile
-  CHECK(r.foe().lit == 60 && r.foe().stunned < 3.5f - .4f);
+  CHECK(r.foe().lit == 40 && r.foe().stunned < 2 - .4f);
   const float left = r.foe().stunned;
   r.step(int(left * 60) - 2);
-  CHECK(r.foe().lit == 60 && r.foe().stunned > 0);
+  CHECK(r.foe().lit == 40 && r.foe().stunned > 0);
   r.step(4);
   CHECK(r.foe().lit == 0 && r.foe().stunned == 0 && r.foe().lasting.empty());   // both end together
   r.blow();
-  CHECK(r.foe().lit == 21);                                                      // and it starts from the beginning
+  CHECK(r.foe().lit == 14);                                                      // and it starts from the beginning
 }
 TEST(lasting, light_lets_in_more_magic) {
   for (const DamageType type : {DamageType::Physical, DamageType::Magical})
@@ -2479,8 +2479,9 @@ TEST(items, stacks_scars_and_streaks) {
   { CharacterDef a = c; a.abilities[Attack].effects[0].bleed = 1, a.abilities[Attack].effects[0].bleedTime = 8; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); const int i = b.w.keyed(b.at(0), 0);
     b.use(0); CHECK(b.at(0).itemWait[i] == 0);                                  // nothing to double, so it stays ready
     const auto quick = [&] { b.tap(0, Attack, 35); };
-    quick(), quick(); CHECK(stacks(b, 1, "bleed") == 2); const float left = b.at(1).lasting[0].left; b.use(0); CHECK(stacks(b, 1, "bleed") == 4 && b.at(1).lasting[0].left < left); NEAR(b.at(0).itemWait[i], 120, .1); }
-  { CharacterDef a = c; Effect lamp = effect(EffectKind::Projectile); lamp.light = 35; a.abilities[Skill].effects = {lamp}; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); b.tap(0, Skill, 20); CHECK(b.at(1).lit == 35); b.use(0); CHECK(b.at(1).lit == 60 && b.at(1).stunned > 3); }
+    quick(), quick(); CHECK(stacks(b, 1, "bleed") == 2); const float left = b.at(1).lasting[0].left; b.use(0); CHECK(stacks(b, 1, "bleed") == 3 && b.at(1).lasting[0].left < left); NEAR(b.at(0).itemWait[i], 120, .1); }
+  { CharacterDef a = c; Effect lamp = effect(EffectKind::Projectile); lamp.light = 20; a.abilities[Skill].effects = {lamp}; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); b.tap(0, Skill, 20); CHECK(b.at(1).lit == 20); b.use(0); CHECK(b.at(1).lit == 30 && b.at(1).stunned == 0); }
+  { CharacterDef a = c; Effect lamp = effect(EffectKind::Projectile); lamp.light = 27; a.abilities[Skill].effects = {lamp}; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); b.tap(0, Skill, 20); b.use(0); CHECK(b.at(1).lit == 40 && b.at(1).stunned > 1.5f); }
   CharacterDef gun = c;
   gun.abilities[Attack] = once("gun", effect(EffectKind::Projectile), .2f);
   gun.abilities[Attack].shells = 100, gun.abilities[Attack].reload = 1;
@@ -4062,7 +4063,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         if (e.kind == EventKind::Summoned) ++t.called;
         if (e.kind == EventKind::Became) ++t.changed;
         if (e.kind == EventKind::Afflicted && e.fx == "bleed") t.wounds = std::max(t.wounds, int(e.amount));
-        if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += e.amount >= 60, brightest = std::max(brightest, int(e.amount));
+        if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += int(e.amount) >= w.lasting(Lit).most, brightest = std::max(brightest, int(e.amount));
         if (e.kind == EventKind::Struck) ++t.struck;
         if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot], t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
         if (e.kind == EventKind::Hit && e.fighter < 2 && e.slot >= 0) ++t.hits[e.fighter][e.slot];

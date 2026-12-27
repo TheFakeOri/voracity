@@ -372,7 +372,7 @@ enum class Trick : uint8_t { None,
   Thread,      // the key ties that opponent to its owner for `time` seconds: gets `amount` of the damage the owner takes, and is pulled back beyond `most` metres
   Mark,        // every hit of the weapon that deals physical damage leaves what `apply` says
   Scars,       // the share of health that is missing counts as resistance to magical damage, up to `most`
-  Double,      // the key doubles the stacks of every harmful effect on the opponent closest to the aim, within `range`. No effect gets more than it can have
+  Double,      // the key adds `amount` times the stacks of every harmful effect on the opponent closest to the aim, within `range`, and at least one. No effect gets more than it can have
   Streak,     // its `stats` count once for each shot in a row that hit an opponent, up to `most` times. For weapons that need ammo
   Arsenal,     // each time its power goes off its `stats` count for `time` seconds, and every shot of the weapon does `amount` more, as magical damage
   Expose,      // whoever its owner does magical damage to, in whatever way, gets what `apply` says. Its power (When::Own) says how long until the next one; everybody who is struck in the same step gets it

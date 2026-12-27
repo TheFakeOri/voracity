@@ -185,7 +185,7 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **What abilities say about themselves** (`src/app/ability_info.cpp`). `describe` turns the effects of an ability into lines, notes and facts; `drawAbility` and `drawMoveDetails` in `pages.cpp` draw them.
   It uses the same factors as `Ops::applyHits`, except those that depend on who is hit. A new field of `Effect`, or a new way to deal more damage, belongs there too:
   `ability_tests.cpp` compares what is told with what arrives.
-- **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 60 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
+- **Light.** `beam` lights opponents up, a stack of Lit after the other. Each lets in more magic damage (`LastingDef::weak`), and all 40 together stun (`LastingDef::full`). `hunts` characters hurt them more for every stack.
   With `dark` the character sees opponents only in its beam, closer than `near` or where one of its team's cameras lights up (`World::canSee`). `charge`, `idle` and `most` of a beam make the
   ultimate charge by the stacks on all opponents together (`World::charging`). `chased` is a lasting effect for as long as somebody lit is behind the character.
 - **Cameras.** A thing with `glare` can be looked through. An ability with a `trigger` for it is a switch (`Fighter::vivid`): while it is on, every such thing of the fighter lights up what lies
