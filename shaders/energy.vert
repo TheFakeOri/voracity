@@ -16,6 +16,7 @@ void main() {
   if (e.posKind.w < 0.5) {                                 // upright, leaning back a little
     float s = sin(e.shape.z), c = cos(e.shape.z), lean = 0.5;
     vec3 side = vec3(c, 0, -s), rise = normalize(vec3(-s * lean, 0.87, -c * lean));
+    if (F.page.x > 0.0) side = vec3(1, 0, 0), rise = vec3(0, 0, -1);
     q *= 1.5;
     vec2 size = e.shape.xy * vec2(sqrt(max(e.shape.w, 0.0)), max(e.shape.w, 0.0));
     w = at + rise * (e.shape.y * 1.02) + side * q.x * size.x + rise * q.y * size.y;

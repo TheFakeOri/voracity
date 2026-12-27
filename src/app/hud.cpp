@@ -1,3 +1,4 @@
+#include "hangar_view.h"
 #include "hud.h"
 #include <algorithm>
 #include <cctype>
@@ -312,6 +313,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   for (float tick = 25; tick < most - 1; tick += 25) ui.rect({hb.pos + glm::vec2(hb.size.x * tick / most, hb.size.y * .55f), {1, hb.size.y * .45f}}, {0, 0, 0, .5f});
   ui.text({hb.pos.x + 9, hb.mid().y}, whole(f.health), {18, kBone, kNarrow, .02f});
   ui.text({hb.right() - 8, hb.mid().y}, whole(most), {14, with(kBone, .70f), kNarrow, .02f, 2});
+  if (def.hangar.exists()) hangar_view::fitted(ui, content, world, f, {hb.pos.x - 16, hb.bottom() + 5}, 26);
   float over = hb.pos.y - 8;
   if (f.form > 0) {         // how long it stays in this form
     const float longest = std::max(f.form, world.def(f.self).abilities[Ult].effects.front().lasts);
@@ -1126,6 +1128,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   const std::vector<Box> rows = mode.moves ? MoveList::layout(listed, {26, 118}, 390) : std::vector<Box>();
   const bool more = people(world).size() > 2;
   std::vector<Spot> spots;
+  if (Bay bay = me.bay; bay == Bay::Choosing || bay == Bay::Placing) { hangar_view::draw(ui, content, world, me, time_); if (mode.versus) clock(ui, world); return; }
   if (mode.watching >= 0 && !world.matchOver()) watching(ui, content, roster, world, player, mode);
   else if (!world.matchOver()) {
     finds(ui, camera, screen, world, me, content.kits[size_t(me.def)].get(), rows.empty() ? Box{} : Box{rows.front().pos, {rows.front().size.x, rows.back().bottom() + 44 - rows.front().pos.y}});

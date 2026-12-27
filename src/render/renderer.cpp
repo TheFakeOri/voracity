@@ -129,7 +129,7 @@ void Renderer::Impl::destroy() {
     for (auto& s : shared) gpu.destroyImage(s.second);
     shared.clear();
     forgetShared();
-    for (Image* im : {&shadowMap, &stillShadow, &glassMap, &brdfLut, &font, &icons, &white, &flatNormal, &cover, &moss, &mossNormal, &ripple, &env.cube}) gpu.destroyImage(*im);
+    for (Image* im : {&shadowMap, &stillShadow, &glassMap, &brdfLut, &font, &icons, &white, &flatNormal, &cover, &moss, &mossNormal, &ripple, &walls, &bays, &rubble, &env.cube}) gpu.destroyImage(*im);
     for (VkSampler s : {linearClamp, linearRepeat, nearest, shadowSampler}) vkDestroySampler(gpu.device, s, nullptr);
     destroyPipelines();
   }
@@ -357,6 +357,9 @@ void Renderer::Impl::writeFrameSet(Frame& f) {
   img(BRipple, wrap, ripple.view ? ripple.view : flatNormal.view, kReadLayout);
   img(BGlass, nearest, glassMap.view, kReadLayout);
   img(BInset, linearClamp, insetThere && !insetNow ? insetTargets.ldr.view : white.view, kReadLayout);
+  img(BWalls, linearClamp, walls.view ? walls.view : white.view, kReadLayout);
+  img(BBays, linearClamp, bays.view ? bays.view : white.view, kReadLayout);
+  img(BRubble, wrap, rubble.view ? rubble.view : white.view, kReadLayout);
   vkUpdateDescriptorSets(gpu.device, BCount, w, 0, nullptr);
 }
 
@@ -529,7 +532,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   beginPass(cmd, rt.size, &ca, &da);
   push(view, meshLayout);
   drawMeshes(cmd, solidBatches, 2, 0);
-  vkCmdBindPipeline(cmd, G, pipes.sky);
+  vkCmdBindPipeline(cmd, G, fd.page.x > 0 ? pipes.page : pipes.sky);
   vkCmdDraw(cmd, 3, 1, 0, 0);
   if (!decals.empty()) { vkCmdBindPipeline(cmd, G, pipes.decal); vkCmdDraw(cmd, 4, uint32_t(decals.size()), 0, 0); }
   drawMeshes(cmd, solidBatches, 2, 1);
@@ -824,6 +827,10 @@ bool Renderer::fetched(const std::string& rel) const {
 bool Renderer::loadCover(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
   try { return p->loadCover(rel, error); } catch (const std::exception&) { error = "The picture " + rel + " could not be loaded because memory ran out."; return false; }
+}
+bool Renderer::loadPage(const Page& page, std::string& error) {
+  if (!p->ready) { error = "The graphics system isn't running."; return false; }
+  try { return p->loadPage(page, error); } catch (const std::exception&) { error = "The pictures of the flat world could not be loaded because memory ran out."; return false; }
 }
 bool Renderer::loadEnvironment(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }

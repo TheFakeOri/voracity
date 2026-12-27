@@ -23,7 +23,7 @@ struct FrameData {
   GpuLight sounds[kMaxSounds];
   glm::vec4 cover, air, window; glm::uvec4 sight; glm::vec4 detail;
   struct { glm::vec4 at, reach; glm::uvec4 walls; } lamps[kMaxLamps];
-  glm::vec4 dark, lens;
+  glm::vec4 dark, lens, page;
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
@@ -52,7 +52,7 @@ struct Batch { const GpuModel* model; uint32_t prim, indices, from, first, count
 // One part of the scenery, ready to be drawn, and the squares it is sorted into.
 struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; };   // cutOut: masked even where nothing thins out
 struct Square { Box box; uint32_t first = 0, count = 0; };
-enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BCount };
+enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BWalls, BBays, BRubble, BCount };
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
@@ -85,7 +85,7 @@ struct Renderer::Impl {
   struct Pipes {
     // [skinned]
     VkPipeline shadow[2]{}, shadowMasked[2]{}, depth[2]{}, depthMasked[2]{}, solid[2]{}, equal[2]{}, blend[2]{}, glass[2]{};
-    VkPipeline sky{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, energy{}, ui{}, prefilter{}, probe{}, brdf{};
+    VkPipeline sky{}, page{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, energy{}, ui{}, prefilter{}, probe{}, brdf{};
   } pipes;
   VkFormat presentFormat = VK_FORMAT_UNDEFINED;
   VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};
@@ -96,7 +96,7 @@ struct Renderer::Impl {
   struct View { Frame frames[kFrames]; Targets targets; bool there = false; glm::mat4 through{1}; } doors[kViews];
   static constexpr VkExtent2D kDoorSize{448, 448}; bool doorNow = false; bool drawDoor(const FrameScene&, Frame& f, View&);
   struct { glm::mat4 vp{1}, mat{1}; float texel = 0, on = 0; } lastShade;
-  Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple; Environment3d env;
+  Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple, walls, bays, rubble; Environment3d env;
   std::unordered_map<std::string, Image> shared;                            // textures that several models use, by name
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
   // Models on their way in, by path. `model` is empty afterwards if the file couldn't be used.
@@ -117,6 +117,8 @@ struct Renderer::Impl {
   bool createBrdf(); bool buildEnvironment(std::vector<glm::vec4> pixels, int w, int h); bool defaultEnvironment();
   // models.cpp
   bool loadCover(const std::string&, std::string& error); bool stageModel(GpuModel&); bool finishModel(GpuModel&); void destroyModel(GpuModel&);
+  bool loadPage(const Page&, std::string& error);
+  glm::vec4 page{0};                  // where its picture of the walls lies, see FrameData
   void readModel(const std::string& rel, Loading&); void readNext(); bool uploadTexture(const ImageData&, Image&);
   bool uploadImage(const void* px, uint32_t w, uint32_t h, VkFormat, uint32_t pixelBytes, bool mips, Image&);
   // scene.cpp

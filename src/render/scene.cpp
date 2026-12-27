@@ -27,7 +27,7 @@ bool finite(const glm::mat4& m) { for (int c = 0; c < 4; ++c) for (int r = 0; r 
 void Renderer::Impl::buildShadow(const FrameScene& s) {
   const glm::vec3 dir = glm::length(s.env.sunDir) > 1e-4f ? glm::normalize(s.env.sunDir) : glm::vec3(0, -1, 0);
   fd.sunDir = glm::vec4(-dir, 0);
-  fd.sunColor = glm::vec4(glm::max(s.env.sunColor, 0.f), dir.y < -.02f && glm::length(s.env.sunColor) > 0 ? 1.f : 0.f);
+  fd.sunColor = glm::vec4(glm::max(s.env.sunColor, 0.f), dir.y < -.02f && glm::length(s.env.sunColor) > 0 && !s.page ? 1.f : 0.f);
   const glm::vec3 eye = s.camera.eye;
   glm::vec3 pts[8];
   constexpr float kTop = 3.5f;
@@ -455,6 +455,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   }
 
   fd.cover = {.5f / glm::max(e.coverHalf, 1.f), e.lake, e.cover && cover.view ? 1.f : 0.f};
+  fd.page = s.page && walls.view ? page : glm::vec4(0);
   fd.air = {std::max(e.mist, 0.f), std::max(e.shafts, 0.f), 0, 0};
 
   const size_t sounds = std::min<size_t>(s.hearing.sounds.size(), kMaxSounds);

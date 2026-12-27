@@ -32,6 +32,7 @@ struct Instance {
   bool shadowOnly = false;                     // only its shadow is there
   bool inHand = false;                         // held up to the camera: in front of everything, so that it never sinks into a wall
   bool throughWalls = false;                   // only an outline in the colour of `rim`, which nothing covers but what is `inHand`
+  bool fromAbove = false;                      // in the flat view, see FrameScene::page: shown from above, where others are seen from the front
   bool seeThrough = false;                     // thins out where it stands between the camera and the vision's eye
   float reach = 0;                             // metres from the camera after which it is not drawn any more; 0 = however far
   std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
@@ -84,6 +85,9 @@ struct Environment {
 };
 // An upright pillar or box that throws shadows from point lights and, if it blocks sight, hides ground in the fog of war.
 struct Occluder { glm::vec2 center{0}, half{.5f}; float angle = 0, height = 2; bool circle = true, sight = false; };
+// The arena as a flat page. walls: four bytes for every place, row by row from north to south: how far it is to the nearest tall and to the nearest low wall,
+// 0 = `reach` metres inside, 255 = as far outside. bays: a picture of what stands behind the open space, rubble: one of what the walls are made of.
+struct Page { std::vector<uint8_t> walls; int width = 0, height = 0; glm::vec2 half{1}; float reach = 2; std::string bays, rubble; };
 // Light that falls on the ground in one direction. It matters in the dark, and with `beyond` it lifts the fog of war.
 struct Lamp { glm::vec2 pos{0}; float angle = 0, length = 5, halfAngle = .5f, strength = 1, glow = 0; bool beyond = false; };   // glow: how much warmer and brighter it makes what it falls on
 struct Vision { glm::vec2 eye{0}; float strength = 0;     // fog of war seen from `eye`; strength 0 = off
@@ -100,6 +104,7 @@ struct FrameScene {
   struct UiLayer { size_t rects, texts; };
   std::vector<UiLayer> layers;                     // see layer()
   void layer() { layers.push_back({rects.size(), texts.size()}); }   // texts cover rectangles; whatever comes after this call covers both
+  bool page = false;                               // seen as a flat page (Renderer::loadPage), straight from above: the walls are cut open and there is a ruin behind them
   std::vector<Occluder> occluders; Vision vision;  // the 64 occluders nearest to the camera's target count
   Lens lens; Hearing hearing;                                 // the first 24 sounds count
 };
@@ -121,6 +126,7 @@ public:
   bool fetched(const std::string& relPath) const;  // loadModel won't have to wait: it is loaded, read, or was never asked for
   // One picture for the whole ground: red moss, green water, blue mist, alpha how open the sky is there. Optional.
   bool loadCover(const std::string& relPng, std::string& error);
+  bool loadPage(const Page&, std::string& error);       // for FrameScene::page
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
   // Everything that stands around for good, handed over once instead of in every scene. It is sorted into squares, so what is out of view costs nothing.
   // Animation, dissolving, parents and the like are ignored. Replaces what was there before; call it when the models are loaded.
