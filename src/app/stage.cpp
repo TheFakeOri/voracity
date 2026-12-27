@@ -86,7 +86,7 @@ void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at,
   if (def_ < 0 || shown_ <= 0) return;
   const CharacterLook& look = c.looks[size_t(def_)];
   Instance i;
-  i.model = look.model, i.rim = rim, i.dissolve = 1 - shown_;
+  i.model = look.model, i.rim = rim, i.dissolve = 1 - shown_, i.dye = dyeOf(dye_);
   i.blink = fell_ ? 1.f : blinking(idle_, eyes_);
   const float up = actor_.ready() ? std::min(.8f, actor_.height()) : 0.f, facing = actor_.ready() ? actor_.facing() : facing_;
   i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), at + glm::vec3(0, up, 0)), facing + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));

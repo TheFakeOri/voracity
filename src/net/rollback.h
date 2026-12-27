@@ -50,6 +50,13 @@ public:
   Command mine(int number) const { return known(me_, number); }
   Command known(int player, int number) const { return of(player).commands[at(number)]; }     // one of the last kKeep, to pass it on
 
+  // For whoever wants to play the same steps again: what everybody did in this one, and who had gone and left their fighter to a bot. Steps below final() only, and not far back.
+  struct Taken { std::vector<Input> in; std::vector<int> gone; };
+  Taken taken(int step) const;
+  const World* before(int step) const;            // the world before it, null if that is too long ago
+  int loads() const { return loads_; }            // how often the host has set the world right
+  static constexpr BotLevel kStandIn = BotLevel::Normal;            // plays for whoever has left
+
   // Every kCheck steps the state both sides must agree on.
   static constexpr int kCheck = 30;
   struct Check { int step = -1; uint32_t sum = 0; };
@@ -78,6 +85,6 @@ private:
   std::vector<Event> log_[kKeep];                 // events of each step as last played
   std::vector<Shown> shown_;
   Check check_, checks_[8];
-  int checked_ = 0;
+  int checked_ = 0, loads_ = 0;
 };
 }

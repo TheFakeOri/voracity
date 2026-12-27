@@ -248,6 +248,29 @@ TEST(mix, levels) {
   CHECK(loud("fire", "buckshot") > .1f);
   a.levels(1, 1, 1);
 }
+TEST(mix, the_music_of_a_fight) {
+  Audio& a = shipped();
+  double now = 0;
+  const auto loudness = [&](std::vector<const char*> layers) {
+    const auto play = [&] { for (size_t i = 0; i < layers.size(); ++i) a.follow(40 + i, "music", layers[i], flat(), now); now += 1 / 60.; };
+    listen(a, 1, play);
+    const Heard h = listen(a, 3, play);
+    return 10 * std::log10((h.left + h.right) / (2 * 3 * 48000) + 1e-12f);
+  };
+  const float calm = loudness({"calm"}), all = loudness({"calm", "pulse", "drive", "last"});
+  listen(a, 1);
+  int i = 0;
+  const Heard shots = listen(a, 4, [&] { if (i++ % 30 == 0) a.cue("fire", "buckshot", at(1, 0)); });
+  const float fight = 10 * std::log10((shots.left + shots.right) / (2 * 4 * 48000) + 1e-12f);
+  std::printf("  calm %.1f dB, all layers %.1f dB, a shotgun twice a second %.1f dB\n", double(calm), double(all), double(fight));
+  CHECK(calm > -50 && all > calm + 6 && all < fight - 6);
+  a.pause(true), listen(a, .3f);
+  CHECK(loudness({"calm", "pulse"}) < -70);    // stands still with the fight
+  a.pause(false);
+  a.levels(1, 1, 1, 0), listen(a, .3f);
+  CHECK(loudness({"calm", "pulse"}) < -60);    // and has a volume of its own
+  a.levels(1, 1, 1), listen(a, 1);
+}
 TEST(mix, same_input_same_sound) {
   std::vector<float> out[2];
   for (auto& o : out) {

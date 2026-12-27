@@ -8,6 +8,7 @@
 #include <thread>
 #include <chrono>
 #include "net/rollback.h"
+#include "net/tape.h"
 #include "net/session.h"
 #include "sim/collide.h"
 using namespace vor;
@@ -312,7 +313,7 @@ TEST(rollback, notes_are_heard_once) { replayed(10, 2); }
 
 // Up to six in one match. The first one hosts and passes on what the others do. Now and then somebody leaves and a bot plays on.
 namespace {
-struct Crowd { int steps = 0, replays = 0, stalls = 0, deaths = 0, bots = 0; };
+struct Crowd { int again = 0, steps = 0, replays = 0, stalls = 0, deaths = 0, bots = 0; };
 Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length, bool leaving, Market market) {
   static const ArenaDef arena = place();
   static const std::vector<CharacterDef> defs = shipped();
@@ -328,6 +329,7 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
   start.seat();
   start.playTo(2, 40);
   std::vector<Rollback> side;
+  std::vector<Tape> tapes(static_cast<size_t>(people));
   std::vector<std::mt19937> minds;
   for (int p = 0; p < people; ++p) side.emplace_back(start, p), minds.emplace_back(seed + unsigned(p));
   std::mt19937 rng(seed);
@@ -379,6 +381,7 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
       if (r.steps() < length) {
         if (r.canStep()) r.step(pack(wild(r.world(), p, minds[size_t(p)])), events), ++o.steps;
         else ++o.stalls;
+        tapes[size_t(p)].follow(r);
       }
       sure(p, events);
       for (int to = p ? 0 : 1; to < (p ? 1 : people); ++to) {
@@ -399,6 +402,16 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
     CHECK(side[size_t(p)].steps() == length && side[size_t(p)].final() == length);
     CHECK(side[size_t(p)].world().checksum() == side[0].world().checksum());
     CHECK(certain[size_t(p)] == certain[0]);
+    // The last seconds, played again from the tape, end the same way.
+    tapes[size_t(p)].follow(side[size_t(p)]);
+    CHECK(tapes[size_t(p)].steps() == length);
+    int step = 0;
+    if (World again = start; tapes[size_t(p)].from(length, again, step)) {
+      CHECK(step < length && step > length - 600);                 // later than asked for if a round has only just begun
+      while (tapes[size_t(p)].play(again, step)) {}
+      CHECK(step == length && again.checksum() == side[0].world().checksum());
+      ++o.again;
+    }
   }
   o.deaths = int(certain[0].size());
   for (const Fighter& f : side[0].world().fighters()) o.bots += f.brain == Brain::Bot;
@@ -407,7 +420,7 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
 }
 TEST(rollback, up_to_six_see_the_same_fight) {
   const Net nets[] = {{1, 0, 0}, {4, 3, 5}, {9, 3, 10}};
-  int deaths = 0;
+  int deaths = 0, again = 0;
   for (int people = 2; people <= 6; ++people) {
     const Net n = nets[people % 3];
     const bool leaving = people > 2, teams = people % 2 == 0;
@@ -415,9 +428,9 @@ TEST(rollback, up_to_six_see_the_same_fight) {
     std::printf("  %d players%s, delay %d-%d steps, %d%% lost: %.0f%% of steps corrected, %.2f%% waited, %d deaths and wins, %d bots at the end\n", people, teams ? " in teams" : "", n.delay, n.delay + n.jitter, n.loss,
                 100. * o.replays / o.steps, 100. * o.stalls / o.steps, o.deaths, o.bots);
     CHECK(o.bots == (6 - people > 1 ? 1 : 0) + leaving);
-    deaths += o.deaths;
+    deaths += o.deaths, again += o.again;
   }
-  CHECK(deaths > 4);
+  CHECK(deaths > 4 && again > 5);
 }
 
 namespace {
@@ -589,6 +602,54 @@ TEST(session, many_with_bots_and_teams) {
   for (int i = 0; i < 30 && host.stage() == Stage::Match; ++i) p.run(10);
   p.run(1);
   CHECK(host.stage() == Stage::Lobby && p[1].stage() == Stage::Lobby && host.result().there && !p[2].matchIsOn() && host.result().won == p[1].result().won);
+}
+TEST(session, bans_and_picks) {
+  using Stage = Session::Stage;
+  Party p(3, 28119);
+  Session& host = p[0];
+  for (int i = 1; i < 3; ++i) p[i].joinLocal("127.0.0.1:28119");
+  p.run(.4);
+  host.addBot();
+  Session::Rules r = host.rules();
+  r.teams = true, r.picks = true, r.rounds = 1;
+  host.setRules(r);
+  p[1].wear(2, 3);
+  p.run(.3);
+  CHECK(p[2].rules().picks && host.seats()[1].dye == 2 && p[2].seats()[1].title == 3);
+  p.ready();
+  p.run(3.4);
+  CHECK(host.draft().on() && p[1].draft().turns.size() == 8 && host.stage() == Stage::Lobby && !host.match());
+  std::set<int> banned, taken;
+  for (int i = 0; i < 400 && host.stage() == Stage::Lobby; ++i) {
+    for (int k = 0; k < 3; ++k) {
+      Session& s = p[k];
+      if (!s.myTurn() || k == 2) continue;         // the third never does anything
+      const bool ban = s.draft().now()->ban;
+      s.choose(3), s.ready(false);                 // too late for that
+      if (!banned.empty()) s.pick(*banned.begin());      // nobody gets one of those
+      int c = 0;
+      while (!s.unclaimed(c)) ++c;
+      s.pick(c);
+      if (ban) banned.insert(c);
+    }
+    p.run(.2);
+    if (i == 5) { Session late(place(), shipped(), "same", goods()); late.joinLocal("127.0.0.1:28119"); for (int n = 0; n < 20; ++n) late.update(p.now), p.run(.02); CHECK(late.stage() == Stage::Lobby && late.draft().on()); }      // comes, and goes again
+  }
+  p.run(.2);
+  CHECK(host.match() && p[1].match() && p[2].match() && !host.draft().on() && !p[1].draft().on());
+  if (!host.match() || !p[1].match()) return;
+  const auto& all = host.match()->world().fighters();
+  for (int i = 0; i < 4; ++i) CHECK(!banned.count(all[size_t(i)].self) && taken.insert(all[size_t(i)].self).second && p[1].match()->world().fighters()[size_t(i)].self == all[size_t(i)].self);
+  CHECK(host.shown()[1].dye == 2 && p[2].shown()[1].title == 3);
+  p.run(2);
+  host.endMatch();
+  p.run(.3);
+  p.ready();
+  p.run(3.6);
+  CHECK(host.draft().on());
+  p[2].leave();                                     // somebody it was about: all have to be ready again
+  p.run(.5);
+  CHECK(!host.draft().on() && host.stage() == Stage::Lobby && !p[1].draft().on() && !p[1].me().ready);
 }
 TEST(session, alone_with_bots) {
   Party p(1, 28117);

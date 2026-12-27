@@ -81,7 +81,7 @@ struct Audio::Impl {
       s.volume = loud(number(o, "volume", 0)); s.vary = number(o, "vary", .03f); s.reach = std::max(.5f, number(o, "reach", 11)); s.gap = number(o, "gap", 0);
       s.voices = std::max(1, int(number(o, "voices", 4)));
       s.loop = o.contains("loop") && o["loop"] == true;
-      if (o.contains("bus")) s.bus = o["bus"] == "air" ? Bus::Air : o["bus"] == "menu" ? Bus::Menu : Bus::World;
+      if (o.contains("bus")) s.bus = o["bus"] == "air" ? Bus::Air : o["bus"] == "menu" ? Bus::Menu : o["bus"] == "music" ? Bus::Music : Bus::World;
       if (o.contains("files") && o["files"].is_array())
         for (const Json& f : o["files"]) {
           if (!f.is_string()) continue;
@@ -281,9 +281,9 @@ void Audio::update(float dt) {
   }
 }
 void Audio::volume(float v) { Order o; o.kind = Order::Volume; o.left = std::clamp(v, 0.f, 1.f); if (!impl_->silent) impl_->mixer.send(o); }
-void Audio::levels(float world, float air, float menu) {
+void Audio::levels(float world, float air, float menu, float music) {
   Order o;
-  o.kind = Order::Levels, o.left = std::clamp(world, 0.f, 1.f), o.right = std::clamp(air, 0.f, 1.f), o.dull = std::clamp(menu, 0.f, 1.f);
+  o.kind = Order::Levels, o.left = std::clamp(world, 0.f, 1.f), o.right = std::clamp(air, 0.f, 1.f), o.dull = std::clamp(menu, 0.f, 1.f), o.rate = std::clamp(music, 0.f, 1.f);
   if (!impl_->silent) impl_->mixer.send(o);
 }
 void Audio::pause(bool on) { Order o; o.kind = Order::Pause; o.loop = on; if (!impl_->silent) impl_->mixer.send(o); }

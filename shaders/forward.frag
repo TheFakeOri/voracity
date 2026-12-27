@@ -234,6 +234,12 @@ void main() {
   float alpha = (M.flags.x == 2u || r.tint.a < 0.999) ? saturate(base.a) : 1.0;
   if (alpha < 0.002) discard;
   if (KIND(r) == 1u) base.rgb = pow(base.rgb, vec3(0.8));   // lifts dark armour off the ground without bleaching light skin
+  if (DYE(r) != 0u) {   // skin and leather keep their colour: red over green over blue, and neither grey nor glaring
+    vec3 dye = vec3(DYE(r) >> 11, (DYE(r) >> 5) & 63u, DYE(r) & 31u) / vec3(31.0, 63.0, 31.0);
+    float strong = (base.r - base.b) / max(base.r, 1e-3), between = (base.g - base.b) / max(base.r - base.b, 1e-3), l = luma(base.rgb);
+    float skin = smoothstep(0.24, 0.36, strong) * (1.0 - smoothstep(0.80, 0.92, strong)) * smoothstep(0.12, 0.24, between) * (1.0 - smoothstep(0.62, 0.74, between)) * step(base.g, base.r) * smoothstep(0.05, 0.12, l);
+    base.rgb = mix(base.rgb, dye * (l / max(luma(dye), 0.05)), 0.82 * (1.0 - skin));
+  }
   float dissolveEdge = 0.0;
   if (r.flashDissolve.w > 0.0) {
     float n = dissolveNoise(vLocal);

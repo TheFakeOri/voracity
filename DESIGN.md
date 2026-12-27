@@ -12,8 +12,9 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
   - `stage` the 3D scene behind the menus and the camera shots on it. `hud` everything over the fight. `match_stats` counts for the results. `pad_reader` reads the controllers, on Windows in a process of its own that must start before Steam; `gamepad` chooses among what both processes see.
   - `Hud::draw` starts with what belongs to places in the world (names, bars, numbers) and puts everything with a place of its own on a layer above. `HudMode::under` fades the abilities while a fighter the player can see stands behind them; it must never react to one who can't be seen.
   - `ui` draws and handles all of them: the palette (`tone`), `Ui` for shapes and text in units of its own, `Focus` for choosing with pointer or keys. Menus are laid out on 1600 x 900 and scaled.
+  - `lesson` and `lesson_view` the practice of a fighter, `progress` levels, challenges, colours and titles, `replay` the last blow once more, `bindings` the keys the player has chosen, `middle_view` the prize and the calls on the screen.
 - `src/launcher` executable `Play Voracity`, Windows only and on its own: downloads the assets and starts the game. See "The download".
-- `assets/ui/roster.json` texts for the menus. `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
+- `assets/ui/roster.json` texts for the menus. `lessons.json` the steps of each practice, `mastery.json` what can be earned. `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
 - `assets/kits/<character id>.json` how a character with a richer set of animations moves and what it shows. Optional.
 - `assets/arena/*.json` arena layout: walls, props, spawn points, lights.
 - `assets/sounds/sounds.json` which recordings there are, and what plays when. See README.md.
@@ -41,6 +42,7 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
   never decide anything in the fight by a sound. Steps, reloads and loops come from the fighters' state in `Sounds::frame`.
 - **Things can hum.** The cue `lies.ID` plays for as long as a thing with that id lies there and can be seen.
 - **Fog of war counts.** An event of an opponent who can't be seen makes no sound, or it would give the place away.
+- **Music in the fight.** Four loops of the same length play together (`Sounds::score`); only how loud each one is changes, so they never fall out of step. They follow what the player can see and nothing else: music that grew when somebody hidden comes close would tell where they are.
 - **Loudness.** Files are levelled to -16 dB (gun shots and blasts -13, loops -24) and cue and sound volumes set the mix from there.
   A limiter keeps the sum below -1 dB. It should hardly work: `--sound-out` prints how far it had to go down.
   `Audio::levels` sets the three buses (fight, surroundings, menus) as the player wants them, under the volume of everything.
@@ -52,6 +54,7 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 - **One place.** Everything arrives in `InputLayer`. Menus ask it for `confirmed()`, `back()`, `readied()` (Y or R, for the one big button of a screen) and `way()`, never for single keys, so they work with every device.
 - **Prompts.** Always give `Ui::key` and `hints` the name of the key ("LMB", "1", "Wheel"). While a controller is in use they draw its button instead, see `knobOf` in `ui.cpp`.
   In texts for the player leave out keys, "click" and "wheel". The signs are our own drawings in the game's colours; a PlayStation controller gets plain shapes, stick presses are filled and named (L3, LS), and Nintendo's buttons are shown by their place.
+- **Chosen keys.** The fight goes on asking for the standard keys. `Bindings::translate` turns the input into one in which the chosen keys are the standard ones, and `Ui::key` shows the chosen one wherever a `FightKeys` is in scope. A new key needs a line in the table in `bindings.cpp` and nothing else. A name that starts with "=" is shown as it is.
 - **Aim.** `PadAim` turns the right stick into the point on the ground that the mouse would give. The simulation doesn't know which device it comes from. The aim help only
   gets opponents the player can see. An ability with a place of its own starts at a sensible spot (`PadAim::start`), so that a tap is enough, and while its button is held the stick moves
   that spot. The same goes for orders (`Game::proposal`). Buttons under the right thumb hand the left stick over once they are held, see `kSteers`. The mouse has no part in any of this.
@@ -66,6 +69,7 @@ messages) over a `Transport` (Steam relay, or UDP in the local network). Only co
   to find each other and to invite.
 - **Seats and wishes.** The host owns the list of seats (`Session::seats`) and the rules. A guest sends what it wants (`Wish`: fighter, side,
   ready) and shows it at once; the host's list counts. Changing a rule takes back everybody's "ready" (`edition_`).
+- **Bans and picks** (`picking.cpp`) happen in the lobby. The host keeps the turns and the time, the others get them with the rest of the lobby and send only their own choice. If one of those it is about leaves, everybody has to be ready again.
 - **Leaving.** The host names a step from which a bot plays the fighter (`World::leaveTo`), the same one for everybody. When the host goes, the match ends.
 - **Sides.** `Fighter::team` is below `kTeams` (8). Everyone alone means a team each. `World::places` finds the places to start: two teams face each
   other, more stand in a circle and move on by one place each round.
@@ -102,6 +106,13 @@ An arena's optional `look` block sets sun, sky, fog and water (`LookDef` in `sim
 - **Chart.** `look.chart` is the picture for the small map (`Hud::chart`); `chart()` in `tools/knellwater/build.py` draws it from the same plan as the walls.
 - **Props** may have `"shadow": false`, and `"thin": true` turns them see-through when a fighter is behind them.
 - **Fires.** A light with `flicker` and a radius of 6 m or more is a brazier with flames and sound. Smaller ones are candles.
+
+## Practice, mastery and the replay
+
+- **Nothing in the simulation knows of them.** A practice step or a challenge names an event of the world ("hit with the ultimate", "a song has ended with this much"), and `LessonStep::counts` looks for it. `app_lessons` lets bots fight until every step and every challenge has happened at least once, so a changed ability that makes one impossible fails there.
+- **The replay is played, not filmed.** `Tape` keeps the world as it was at some moments and all commands since. A second `Game` starts from one of them and runs the same steps again, seen by whoever struck the last blow. It works online too, because by then all commands are known to everybody. The rest between two rounds is longer online (`World::rest`), so that nobody has to wait for the replay.
+- **Colours** are a dye in `Instance::dye`: the shader recolours clothes and metal and leaves what looks like skin or leather. What somebody wears online is in their seat of the lobby and never reaches the world.
+- **The prize and calls between teammates** are part of the simulation (`prize.cpp`), as bots go for them. Calls are two values of `Input::order`.
 
 ## Characters with more to them
 

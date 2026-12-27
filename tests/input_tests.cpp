@@ -1,8 +1,10 @@
 // What a controller does to the input of the game: presses, dead zones, menus, changing between devices, and the aim of the right stick.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <GLFW/glfw3.h>
+#include "app/bindings.h"
 #include "app/gamepad.h"
 #include "app/input.h"
 #include "app/mathx.h"
@@ -248,9 +250,52 @@ void spots() {
   wall.way = PadAim::Way::Wall, wall.held = wall.exact = true, wall.reach = 2.4f, wall.id = 3;
   CHECK(glm::distance(settle(f, wall, foe, 1), glm::normalize(foe[0].pos) * 2.4f) < .01f);
 }
+int action(const char* id) { for (size_t i = 0; i < Bindings::actions().size(); ++i) if (!std::strcmp(Bindings::actions()[i].id, id)) return int(i); return -1; }
+void chosen() {
+  constexpr int kRight = InputLayer::kMouse + GLFW_MOUSE_BUTTON_RIGHT;
+  Bindings keys;
+  InputLayer in;
+  in.key(GLFW_KEY_Q, true);
+  CHECK(keys.translate(in, false).keyDown(GLFW_KEY_Q));                       // as long as nothing is changed, nothing is touched
+  keys.set(action("dash"), GLFW_KEY_Q);                                       // it was only a second key for the first skill, which keeps its own
+  CHECK(keys.of(action("skill_1")) == GLFW_KEY_1 && keys.of(action("eyes_skill_1")) == GLFW_KEY_SPACE);
+  InputLayer out = keys.translate(in, false);
+  CHECK(out.keyPressed(GLFW_KEY_SPACE) && !out.keyDown(GLFW_KEY_Q) && !out.keyDown(GLFW_KEY_1));
+  in = {}, in.key(GLFW_KEY_SPACE, true);
+  CHECK(!keys.translate(in, false).keyDown(GLFW_KEY_SPACE) && keys.translate(in, true).keyDown(GLFW_KEY_Q));
+  in = {}, in.key(GLFW_KEY_LEFT_SHIFT, true);
+  CHECK(keys.translate(in, false).keyDown(GLFW_KEY_SPACE));                   // still does what it did
+  CHECK(keys.shown("Space", false) == "Q" && keys.shown("1", false) == "1" && keys.shown("Q", true) == "Space" && keys.shown("Esc", true) == "Esc");
+  // Two keys change places, also with the mouse, and a key of everybody meets those of both kinds of fighters.
+  keys.reset(), keys.set(action("attack"), kRight);
+  CHECK(keys.of(action("second")) == InputLayer::kMouse && keys.of(action("eyes_sights")) == InputLayer::kMouse);
+  in = {}, in.button(GLFW_MOUSE_BUTTON_LEFT, true);
+  out = keys.translate(in, true);
+  CHECK(!out.buttonDown(GLFW_MOUSE_BUTTON_LEFT) && out.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT));
+  keys.set(action("attack"), InputLayer::kMouse);
+  CHECK(keys.standard());
+  keys.set(action("dash"), GLFW_KEY_ESCAPE);
+  CHECK(keys.standard());
+  // Whatever is chosen, no two actions of one fighter ever share a key, and it survives being saved.
+  uint32_t dice = 7;
+  const int count = int(Bindings::actions().size());
+  for (int i = 0; i < 400; ++i) {
+    dice = dice * 1664525u + 1013904223u;
+    keys.set(int(dice >> 8) % count, i % 9 ? 'A' + int(dice >> 20) % 26 : InputLayer::kMouse + int(dice >> 20) % 5);
+    for (const int kind : {Bindings::Usual, Bindings::Eyes}) {
+      std::vector<int> all;
+      for (int a = 0; a < count; ++a) if (Bindings::actions()[size_t(a)].who & (Bindings::Everybody | kind) && keys.of(a) != Bindings::kNone) all.push_back(keys.of(a));
+      std::sort(all.begin(), all.end());
+      CHECK(std::adjacent_find(all.begin(), all.end()) == all.end());
+    }
+  }
+  Bindings again;
+  again.take(keys.chosen());
+  for (int a = 0; a < count; ++a) CHECK(again.of(a) == keys.of(a));
+}
 }
 int main(int argc, char** argv) {
-  const struct { const char* name; void (*run)(); } all[] = {{"presses", presses}, {"dead_zones", deadZones}, {"menus", menus}, {"devices", devices}, {"echoes", echoes}, {"choosing", choosing}, {"shared", shared}, {"aim", aim}, {"help", help}, {"spots", spots}};
+  const struct { const char* name; void (*run)(); } all[] = {{"presses", presses}, {"dead_zones", deadZones}, {"menus", menus}, {"devices", devices}, {"echoes", echoes}, {"choosing", choosing}, {"shared", shared}, {"aim", aim}, {"help", help}, {"spots", spots}, {"chosen", chosen}};
   for (const auto& t : all) if (argc < 2 || !std::strcmp(argv[1], t.name)) { std::printf("%s\n", t.name); t.run(); }
   if (failures) std::printf("%d failed\n", failures); else std::printf("all passed\n");
   return failures ? 1 : 0;
