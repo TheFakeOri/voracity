@@ -13,7 +13,7 @@
         "about": "An automatic rifle that is good at every distance. Look down its sights to keep it on target. Weaker from far away.",
         "sights": { "zoom": 1.45, "time": 0.18, "steady": 0.25, "move": 0.65 },
         "effects": [
-          { "kind": "projectile", "at": 0, "damage": 2.4, "speed": 55, "drop": { "from": 8, "to": 18, "least": 0.4 }, "radius": 0.09, "spread": 1, "moveSpread": 3.2, "head": 1.6, "fx": "bullet_levy" }
+          { "kind": "projectile", "at": 0, "damage": 2.15, "speed": 55, "drop": { "from": 8, "to": 18, "least": 0.4 }, "radius": 0.09, "spread": 1, "moveSpread": 3.2, "head": 1.6, "fx": "bullet_levy" }
         ]
       },
       {
@@ -44,7 +44,7 @@
         "sights": { "zoom": 4, "time": 0.28, "steady": 0, "move": 0.4, "scope": true },
         "effects": [
           {
-            "kind": "projectile", "at": 0, "damage": 15, "speed": 95, "drop": { "from": 14, "to": 32, "least": 0.5 }, "radius": 0.09, "knockback": 5, "spread": 4, "moveSpread": 6, "pierce": true, "head": 1.6,
+            "kind": "projectile", "at": 0, "damage": 13.5, "speed": 95, "drop": { "from": 14, "to": 32, "least": 0.5 }, "radius": 0.09, "knockback": 5, "spread": 4, "moveSpread": 6, "pierce": true, "head": 1.6,
             "fx": "bullet_last_word"
           }
         ]
