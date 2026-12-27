@@ -1,4 +1,4 @@
-add_library(vor_net STATIC channel.cpp rollback.cpp tape.cpp udp.cpp steam.cpp session.cpp wire.h channel.h rollback.h tape.h transport.h steam.h session.h)
+add_library(vor_net STATIC channel.cpp rollback.cpp tape.cpp udp.cpp steam.cpp session.cpp picking.cpp wire.h channel.h rollback.h tape.h transport.h steam.h session.h)
 target_include_directories(vor_net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(vor_net PUBLIC vor_sim ${CMAKE_DL_LIBS})
 if(WIN32)

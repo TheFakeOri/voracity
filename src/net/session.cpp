@@ -142,6 +142,7 @@ void Session::leave(const std::string& why) {
   links_.clear();
   wire_.reset();
   seats_.clear();
+  draft_ = {};
   myId_ = 0;
   running_ = false;
   startsAt_ = -1;
@@ -169,7 +170,9 @@ void Session::drop(const Address& who, const std::string& why) {
       for (auto& each : links_) if (each->fighter >= 0) each->channel.reliable(Writer().u8(Gone).u8(matchId_).u8(uint8_t(fighter)).u32(uint32_t(step)).text(why).out);
     }
   }
-  changed(false);
+  const bool drafted = std::any_of(draft_.turns.begin(), draft_.turns.end(), [&](const Turn& t) { return t.seat == id; });
+  if (drafted) draft_ = {};                         // one of those it was about is missing: from the start
+  changed(drafted);
 }
 
 int Session::smallerSide() const {
@@ -185,7 +188,7 @@ std::string Session::obstacle() const {
 bool Session::everybodyReady() const { return std::all_of(seats_.begin(), seats_.end(), [](const Seat& s) { return s.bot || (s.ready && !s.playing); }); }
 
 void Session::choose(int character) {
-  if (defs_.empty()) return;
+  if (defs_.empty() || draft_.on()) return;
   const int n = int(defs_.size());
   const int step = character < me().character ? n - 1 : 1;
   character = (character % n + n) % n;
@@ -198,28 +201,28 @@ void Session::choose(int character) {
 }
 void Session::side(int to) {
   Seat* s = seatOf(myId_);
-  if (!s || stage_ != Stage::Lobby || !rules_.teams || s->side == (to & 1)) return;
+  if (!s || stage_ != Stage::Lobby || draft_.on() || !rules_.teams || s->side == (to & 1)) return;
   s->side = to & 1, s->ready = false;
   if (hosting_) changed(false); else wish();
 }
 void Session::ready(bool on) {
   Seat* s = seatOf(myId_);
-  if (!s || stage_ != Stage::Lobby || s->ready == on) return;
+  if (!s || stage_ != Stage::Lobby || draft_.on() || s->ready == on) return;
   s->ready = on;
   if (hosting_) changed(false); else wish();
 }
 void Session::wish() {
   const Seat& s = me();
-  if (!links_.empty()) links_[0]->channel.reliable(Writer().u8(Wish).u8(++wish_).u8(uint8_t(s.character)).u8(uint8_t(s.side)).u8(s.ready).u8(edition_).out);
+  if (!links_.empty()) links_[0]->channel.reliable(Writer().u8(Wish).u8(++wish_).u8(uint8_t(s.character)).u8(uint8_t(s.side)).u8(s.ready).u8(edition_).u8(s.dye).u8(s.title).out);
 }
 
 void Session::setRules(Rules r) {
-  if (!hosting_ || stage_ != Stage::Lobby) return;
+  if (!hosting_ || stage_ != Stage::Lobby || draft_.on()) return;
   r.places = std::clamp(r.places, std::max(2, people()), kPlaces);
   if (shop_.items.empty()) r.market = Market::Closed;
   r.map = std::clamp(r.map, 0, maps() - 1);
   if (r == rules_) return;
-  const bool sides = r.teams && !rules_.teams, agreeAgain = r.rounds != rules_.rounds || r.teams != rules_.teams || r.market != rules_.market || r.camps != rules_.camps || r.map != rules_.map;
+  const bool sides = r.teams && !rules_.teams, agreeAgain = r.rounds != rules_.rounds || r.teams != rules_.teams || r.market != rules_.market || r.camps != rules_.camps || r.map != rules_.map || r.picks != rules_.picks;
   if (sides) for (size_t i = 0; i < seats_.size(); ++i) seats_[i].side = int(i % 2);
   if (r.places != rules_.places && !local_) steam::setSeats(r.places);
   rules_ = r;
@@ -227,7 +230,7 @@ void Session::setRules(Rules r) {
   changed(agreeAgain);
 }
 void Session::addBot() {
-  if (!hosting_ || int(seats_.size()) >= rules_.places) return;
+  if (!hosting_ || draft_.on() || int(seats_.size()) >= rules_.places) return;
   Seat s;
   s.id = nextId_++, s.bot = true, s.ready = true;
   s.side = smallerSide();
@@ -246,14 +249,14 @@ void Session::addBot() {
 }
 void Session::setBot(int id, int character, int level) {
   Seat* s = seatOf(id);
-  if (!hosting_ || !s || !s->bot || !playable(character)) return;
+  if (!hosting_ || draft_.on() || !s || !s->bot || !playable(character)) return;
   s->character = character, s->level = std::clamp(level, 0, 3), s->name = botName(s->level);
   changed(false);
 }
 void Session::setSide(int id, int to) {
   if (id == myId_) { side(to); return; }
   Seat* s = seatOf(id);
-  if (!hosting_ || !s || !rules_.teams) return;
+  if (!hosting_ || draft_.on() || !s || !rules_.teams) return;
   s->side = to & 1;
   if (!s->bot) s->ready = false;
   changed(false);
@@ -261,6 +264,7 @@ void Session::setSide(int id, int to) {
 void Session::remove(int id) {
   const Seat* s = seatOf(id);
   if (!hosting_ || !s || id == myId_) return;
+  if (s->bot && draft_.on()) return;
   if (s->bot) { std::erase_if(seats_, [&](const Seat& each) { return each.id == id; }); changed(false); return; }
   if (Link* l = linkOf(id)) {
     refuse(l->channel, l->peer, "The host took you out of the lobby.");
@@ -281,10 +285,11 @@ void Session::tellAll() {
   for (const auto& l : links_) if (Seat* s = seatOf(l->id)) s->ping = int(std::lround(l->channel.roundTrip() * 1000));
   for (const auto& l : links_) {
     Writer w;
-    w.u8(LobbyIs).u8(uint8_t(l->id)).u8(uint8_t(l->echo)).u8(edition_).u8(rules_.teams).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.places)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(uint8_t(rules_.map)).u8(running_);
+    w.u8(LobbyIs).u8(uint8_t(l->id)).u8(uint8_t(l->echo)).u8(edition_).u8(rules_.teams).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.places)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(uint8_t(rules_.map)).u8(rules_.picks).u8(running_);
     w.u8(startsAt_ < 0 ? uint8_t(255) : uint8_t(std::clamp(int(startsIn() * 10), 0, 250))).u8(uint8_t(seats_.size()));
     for (const Seat& s : seats_)
-      w.u8(uint8_t(s.id)).u8(uint8_t(s.bot | s.ready << 1 | s.playing << 2)).u8(uint8_t(s.character)).u8(uint8_t(s.side)).u8(uint8_t(s.level)).u16(uint16_t(std::clamp(s.ping, 0, 9999))).u8(uint8_t(s.wins)).text(s.name);
+      w.u8(uint8_t(s.id)).u8(uint8_t(s.bot | s.ready << 1 | s.playing << 2)).u8(uint8_t(s.character)).u8(uint8_t(s.side)).u8(uint8_t(s.level)).u16(uint16_t(std::clamp(s.ping, 0, 9999))).u8(uint8_t(s.wins)).u8(s.dye).u8(s.title).text(s.name);
+    putDraft(w);
     l->channel.reliable(w.out);
   }
 }
@@ -294,7 +299,7 @@ void Session::readLobby(Reader& r) {
   Rules rules;
   rules.teams = r.u8() != 0, rules.rounds = r.u8(), rules.places = r.u8();
   const uint8_t market = r.u8();
-  rules.camps = r.u8() != 0, rules.map = r.u8();
+  rules.camps = r.u8() != 0, rules.map = r.u8(), rules.picks = r.u8() != 0;
   const bool running = r.u8() != 0;
   const int starts = r.u8();
   std::vector<Seat> seats(r.u8());
@@ -305,17 +310,18 @@ void Session::readLobby(Reader& r) {
     s.id = r.u8();
     const uint8_t is = r.u8();
     s.bot = is & 1, s.ready = is & 2, s.playing = is & 4;
-    s.character = r.u8(), s.side = r.u8() & 1, s.level = std::min<int>(r.u8(), 3), s.ping = r.u16(), s.wins = r.u8();
+    s.character = r.u8(), s.side = r.u8() & 1, s.level = std::min<int>(r.u8(), 3), s.ping = r.u16(), s.wins = r.u8(), s.dye = r.u8(), s.title = r.u8();
     s.name = cut(r.text());
     if (!playable(s.character)) return;
     there |= s.id == id;
   }
-  if (!r.done() || !there) return;
+  Draft draft;
+  if (!takeDraft(r, draft) || !r.done() || !there) return;
   const Seat was = me();
   const bool known = seat(myId_) != nullptr;
-  seats_ = std::move(seats), myId_ = id, rules_ = rules, edition_ = edition, running_ = running;
+  seats_ = std::move(seats), myId_ = id, rules_ = rules, edition_ = edition, running_ = running, draft_ = std::move(draft);
   startsAt_ = starts == 255 ? -1 : now_ + starts * .1;
-  if (Seat& s = *seatOf(myId_); known && uint8_t(echo) != wish_) s.character = was.character, s.side = was.side, s.ready = was.ready;      // the host hasn't heard yet what we want
+  if (Seat& s = *seatOf(myId_); known && uint8_t(echo) != wish_) s.side = was.side, s.ready = was.ready, s.dye = was.dye, s.title = was.title, s.character = draft_.on() ? s.character : was.character;      // the host hasn't heard yet what we want
   self_.character = me().character;
   if (stage_ == Stage::Joining) stage_ = Stage::Lobby, since_ = now_, status_.clear();
 }
@@ -366,7 +372,7 @@ void Session::events() {
 }
 
 void Session::update(double now) {
-  now_ = now;
+  const double was = std::exchange(now_, now);
   steam::poll();
   events();
   if (invitation_ && now_ > invitation_->until) dismiss();
@@ -383,14 +389,16 @@ void Session::update(double now) {
     drop(l.peer, hosting_ ? (s ? s->name : "A guest") + " lost the connection." : "Lost the connection to " + (s ? s->name : "the host") + ".");
     if (stage_ == Stage::Off) return;
   }
-  if (stage_ == Stage::Lobby && hosting_) {
+  if (stage_ == Stage::Lobby && hosting_ && draft_.on()) draw();
+  else if (stage_ == Stage::Lobby && hosting_) {
     if (!everybodyReady() || !obstacle().empty()) { if (startsAt_ >= 0) startsAt_ = -1, tellAll(); }
     else if (startsAt_ < 0) startsAt_ = now_ + (company() ? kCount : 0), tellAll();
-    if (startsAt_ >= 0 && now_ >= startsAt_) begin();
+    if (startsAt_ >= 0 && now_ >= startsAt_) { if (rules_.picks) beginDraft(); else begin(); }
   }
   if (hosting_ && company() && now_ - toldAt_ > kPings) tellAll();
   if (stage_ == Stage::Match && hosting_)
     if (const World& w = match_->world(); w.matchOver() && w.phaseTime() >= kResults) endMatch();
+  if (!hosting_ && draft_.on()) draft_.left = std::max(0.f, draft_.left - float(now - was));      // until the host says it again
   for (auto& l : links_) flush(*l);
 }
 
@@ -453,9 +461,11 @@ void Session::read(Link& l, const Bytes& m) {
       Seat* s = hosting_ ? seatOf(l.id) : nullptr;
       const int wish = r.u8(), character = r.u8(), side = r.u8();
       const bool ready = r.u8() != 0;
-      const uint8_t edition = r.u8();
+      const uint8_t edition = r.u8(), dye = r.u8(), title = r.u8();
       if (!s || !r.done()) break;
       l.echo = wish;
+      s->dye = dye, s->title = title;
+      if (draft_.on() || (s->character == character && s->side == (rules_.teams ? side & 1 : s->side) && s->ready == (ready && edition == edition_ && !s->playing))) { tellAll(); break; }
       if (playable(character)) s->character = character;
       if (rules_.teams) s->side = side & 1;
       s->ready = ready && edition == edition_ && !s->playing;
@@ -485,6 +495,7 @@ void Session::read(Link& l, const Bytes& m) {
       start(seed, list);
       break;
     }
+    case kPick: readPick(l, r); break;
     case Commands: readCommands(l, r); break;
     case Gone: {
       if (hosting_ || !match_ || r.u8() != matchId_) break;
@@ -523,16 +534,17 @@ void Session::read(Link& l, const Bytes& m) {
 void Session::begin() {
   const uint32_t seed = std::random_device{}();
   std::vector<Entry> list;
-  for (const Seat& s : seats_) list.push_back({s.id, s.bot, s.character, rules_.teams ? s.side : int(list.size()), s.level, s.name});
+  for (const Seat& s : seats_) if (!draft_.on() || std::any_of(draft_.turns.begin(), draft_.turns.end(), [&](const Turn& t) { return t.seat == s.id; })) list.push_back({s.id, s.bot, s.character, rules_.teams ? s.side : int(list.size()), s.level, s.name});
   ++matchId_;
   Writer w;
   w.u8(Go).u8(matchId_).u32(seed).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(uint8_t(rules_.map)).u8(uint8_t(list.size()));
   for (const Entry& e : list) w.u8(uint8_t(e.seat)).u8(e.bot).u8(uint8_t(e.character)).u8(uint8_t(e.team)).u8(uint8_t(e.level)).text(e.name);
-  for (auto& l : links_) l->channel.reliable(w.out);
+  for (auto& l : links_) if (std::any_of(list.begin(), list.end(), [&](const Entry& e) { return e.seat == l->id; })) l->channel.reliable(w.out);      // whoever came during the picks waits for the next one
   start(seed, list);
   changed(false);
 }
 void Session::start(uint32_t seed, const std::vector<Entry>& list) {
+  draft_ = {};
   World w(arenas_[size_t(rules_.map)], defs_, seed, shop_);
   w.market(rules_.market);
   w.camps(rules_.camps), w.prizes(rules_.camps);
@@ -569,6 +581,11 @@ void Session::start(uint32_t seed, const std::vector<Entry>& list) {
   sentAt_ = 0, sentSteps_ = -1;
   askedAt_ = -10;
   status_.clear();
+}
+std::vector<Session::Shown> Session::shown() const {
+  std::vector<Shown> out;
+  for (const Entry& e : entries_) { const Seat* s = e.bot ? nullptr : seat(e.seat); out.push_back({e.character, s ? s->dye : uint8_t(0), s ? s->title : uint8_t(0)}); }
+  return out;
 }
 void Session::endMatch() {
   if (!hosting_ || !match_) return;

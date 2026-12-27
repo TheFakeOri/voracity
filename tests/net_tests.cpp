@@ -602,6 +602,54 @@ TEST(session, many_with_bots_and_teams) {
   p.run(1);
   CHECK(host.stage() == Stage::Lobby && p[1].stage() == Stage::Lobby && host.result().there && !p[2].matchIsOn() && host.result().won == p[1].result().won);
 }
+TEST(session, bans_and_picks) {
+  using Stage = Session::Stage;
+  Party p(3, 28119);
+  Session& host = p[0];
+  for (int i = 1; i < 3; ++i) p[i].joinLocal("127.0.0.1:28119");
+  p.run(.4);
+  host.addBot();
+  Session::Rules r = host.rules();
+  r.teams = true, r.picks = true, r.rounds = 1;
+  host.setRules(r);
+  p[1].wear(2, 3);
+  p.run(.3);
+  CHECK(p[2].rules().picks && host.seats()[1].dye == 2 && p[2].seats()[1].title == 3);
+  p.ready();
+  p.run(3.4);
+  CHECK(host.draft().on() && p[1].draft().turns.size() == 8 && host.stage() == Stage::Lobby && !host.match());
+  std::set<int> banned, taken;
+  for (int i = 0; i < 400 && host.stage() == Stage::Lobby; ++i) {
+    for (int k = 0; k < 3; ++k) {
+      Session& s = p[k];
+      if (!s.myTurn() || k == 2) continue;         // the third never does anything
+      const bool ban = s.draft().now()->ban;
+      s.choose(3), s.ready(false);                 // too late for that
+      if (!banned.empty()) s.pick(*banned.begin());      // nobody gets one of those
+      int c = 0;
+      while (!s.unclaimed(c)) ++c;
+      s.pick(c);
+      if (ban) banned.insert(c);
+    }
+    p.run(.2);
+    if (i == 5) { Session late(place(), shipped(), "same", goods()); late.joinLocal("127.0.0.1:28119"); for (int n = 0; n < 20; ++n) late.update(p.now), p.run(.02); CHECK(late.stage() == Stage::Lobby && late.draft().on()); }      // comes, and goes again
+  }
+  p.run(.2);
+  CHECK(host.match() && p[1].match() && p[2].match() && !host.draft().on() && !p[1].draft().on());
+  if (!host.match() || !p[1].match()) return;
+  const auto& all = host.match()->world().fighters();
+  for (int i = 0; i < 4; ++i) CHECK(!banned.count(all[size_t(i)].self) && taken.insert(all[size_t(i)].self).second && p[1].match()->world().fighters()[size_t(i)].self == all[size_t(i)].self);
+  CHECK(host.shown()[1].dye == 2 && p[2].shown()[1].title == 3);
+  p.run(2);
+  host.endMatch();
+  p.run(.3);
+  p.ready();
+  p.run(3.6);
+  CHECK(host.draft().on());
+  p[2].leave();                                     // somebody it was about: all have to be ready again
+  p.run(.5);
+  CHECK(!host.draft().on() && host.stage() == Stage::Lobby && !p[1].draft().on() && !p[1].me().ready);
+}
 TEST(session, alone_with_bots) {
   Party p(1, 28117);
   p[0].addBot(), p[0].addBot();

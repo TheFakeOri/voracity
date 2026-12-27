@@ -239,7 +239,7 @@ int run(const Options& options) {
   PauseMenu menu;
   net::Session session(content.arenas[0], content.defs, net::versionOf(content.rules, content.arenas[0], content.defs, content.shop), content.shop);
   for (size_t i = 1; i < content.arenas.size(); ++i) session.alsoAt(content.arenas[i]);
-  OnlineMenu lobby(session, content, roster, stage);
+  OnlineMenu lobby(session, content, roster, stage, mastery);
   session.update(glfwGetTime());
   session.choose(chosen[0]);
   if (options.host) session.hostLocal(options.host);
@@ -323,10 +323,14 @@ int run(const Options& options) {
     // What the other players and Steam have to say. A match opens and closes by itself.
     using Stage = net::Session::Stage;
     session.update(now);
+    { const Look look = progress.look(session.me().character); session.wear(look.dye, look.title); }
     const auto openLobby = [&] { menu.hide(); front.close(); lobby.show(game.online() ? game.character() : front.plan.me); input.releaseAll(); };
     if (net::Rollback* match = session.match(); match && session.number() != matchNumber) {
       matchNumber = session.number();
       game.startOnline(*match, session.names());
+      std::vector<Game::Worn> worn;
+      for (const net::Session::Shown& s : session.shown()) worn.push_back({mastery.color(s.dye), mastery.title(s.character, s.title)});
+      game.wear(std::move(worn));
       menu.hide(); lobby.hide(); front.close();
       input.releaseAll();
       accumulator = waiting = 0;

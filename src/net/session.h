@@ -26,6 +26,7 @@ public:
     int character = 0, side = 0, level = 1;         // side: 0 or 1, when there are teams. level: of a bot, see BotLevel
     bool ready = false, playing = false;            // playing: in the match that is on
     int ping = 0, wins = 0;                         // milliseconds to the host; matches won in this lobby
+    uint8_t dye = 0, title = 0;                     // what their player has earned with the character and shows, see app/progress.h. Changes nothing
   };
   struct Rules {
     bool teams = false;                             // two sides, or everybody alone
@@ -33,7 +34,16 @@ public:
     Market market = Market::Rounds;
     bool camps = true;                              // wild creatures live in the arena
     int map = 0;                                    // which arena
+    bool picks = false;                             // fighters are banned and picked in turn before each match
     bool operator==(const Rules&) const = default;
+  };
+  struct Turn { int seat = 0; bool ban = false; int chosen = -1; bool done = false; };      // chosen: a character, -1 = nobody (yet)
+  struct Draft {                                    // the bans and picks that are going on
+    std::vector<Turn> turns;
+    size_t at = 0;
+    float left = 0;                                 // seconds of this turn
+    bool on() const { return !turns.empty(); }
+    const Turn* now() const { return at < turns.size() ? &turns[at] : nullptr; }      // null: all have chosen, the match is about to start
   };
   struct Invitation { uint64_t lobby = 0; std::string from; double until = 0; };
 
@@ -67,6 +77,11 @@ public:
   float startsIn() const { return startsAt_ < 0 ? -1.f : std::max(0.f, float(startsAt_ - now_)); }     // seconds until the match, -1 = not everybody is ready
   bool matchIsOn() const { return running_; }       // in this lobby, with us or without us
   void choose(int character);
+  void wear(uint8_t dye, uint8_t title);            // with the character of now
+  const Draft& draft() const { return draft_; }
+  bool myTurn() const { return draft_.now() && draft_.now()->seat == myId_; }
+  bool unclaimed(int character) const;              // neither banned nor taken yet
+  void pick(int character);                         // to ban or to play, whichever it is my turn for
   void side(int);
   void ready(bool);
   // For the host only
@@ -88,6 +103,8 @@ public:
   // While Stage::Match
   Rollback* match() { return match_.get(); }
   const std::vector<std::string>& names() const { return names_; }           // of the fighters
+  struct Shown { int character = 0; uint8_t dye = 0, title = 0; };
+  std::vector<Shown> shown() const;                 // by fighter, see Seat::dye
   void send();                                      // after the steps of a frame
   float pace() const;                               // how fast to run: whoever is ahead slows down a little
   int number() const { return number_; }            // of the matches so far, to notice a new one
@@ -120,6 +137,13 @@ private:
   void tellAll();
   void tellSteam();
   void changed(bool agreeAgain);                    // the host did something to the lobby
+  static constexpr uint8_t kPick = 'P';             // the first byte of a guest's choice, among those in session.cpp
+  void beginDraft();                                // picking.cpp, down to takeDraft
+  void draw();
+  void settle(int character);
+  void readPick(const Link&, Reader&);
+  void putDraft(Writer&) const;
+  bool takeDraft(Reader&, Draft&) const;
   void begin();
   void start(uint32_t seed, const std::vector<Entry>&);
   void finish();
@@ -143,6 +167,8 @@ private:
   std::vector<Seat> seats_;
   int myId_ = 0, nextId_ = 1;
   Rules rules_;
+  Draft draft_;
+  double turnAt_ = 0;                               // when this turn began, for the host
   uint8_t edition_ = 0;                             // of the rules: being ready counts for one edition only
   uint8_t wish_ = 0;                                // counts what a guest asked for, so that older news don't undo it
   double now_ = 0, since_ = 0, toldAt_ = 0, startsAt_ = -1;    // since_: when the stage began
