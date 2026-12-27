@@ -474,7 +474,7 @@ struct ArenaDef { std::string title;         // the name people read
   struct Camp { glm::vec2 pos{0}; std::vector<std::string> who; std::vector<int> index; }; std::vector<Camp> camps;
   std::vector<LightDef> lights; std::vector<glm::vec2> spawns;           // where the two of a duel start, or two teams; see World::places() for more
   float knell = 0;                             // on a large arena: a bell shows everybody where the others are, every so many seconds of a round. 0 = never
-  float limit = 90;                            // seconds of a round until the hunger begins
+  float limit = 90;                            // seconds of a round until nothing is left of the safe area
   float stride = 0; };                         // and whoever has been out of the fight for a while runs this fraction faster
 // Which walls of an arena are near a place: the arena in squares, each with the walls that touch it, in their order.
 struct WallMap {
@@ -667,7 +667,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "haste", "hear", "loaded" or "bore".
 //              fx = "found": slot and pick tell what it was, amount = its rarity (attack) or how many there are now
 //  ShieldBroke fighter
-//  Hunger      it begins
+//  Hunger      pick = the stage of the safe area, pos = the middle of what it closes to, amount = 1 it begins to close, 0 it is known where to
 //  Drew        fighter, slot, pick: the card, amount = cards in the hand now. Discarded: the same for one that was given up
 //  Offered     fighter: new cards to choose from. Drafted: slot, pick = the one that was taken
 //  Grown       fighter, other = the thing that hangs there now, pos, amount = its storeys
@@ -730,8 +730,8 @@ public:
   void seat();                                           // makes room for the creatures of the fighters; to be called after the last addFighter, or the first step does it
   void step(const Input& human);                         // advance exactly kStep; clears and refills events
   void step(const Input* byFighter, size_t count);       // the same with an input for each fighter; only Brain::Human ones are used
-  // Whoever wins this many rounds wins the match, 0 = it never ends. After `limit` seconds of a round the hunger wears everybody down
-  // until one of them falls, 0 = it never comes.
+  // Whoever wins this many rounds wins the match, 0 = it never ends. The safe area of a round closes until nothing is left of it after `limit` seconds,
+  // 0 = it never does.
   void playTo(int rounds, float limit = 0) { toWin_ = rounds, limit_ = limit; }
   void opening(float seconds) { phaseTime_ = -seconds; } // before the first countdown everybody stands still for that long
   void skipOpening() { if (phase_ == Phase::Countdown) phaseTime_ = std::max(phaseTime_, 0.f); }
@@ -878,7 +878,17 @@ public:
   bool deciding() const { return toWin_ > 0 && std::any_of(std::begin(score_), std::end(score_), [&](int s) { return s >= toWin_ - 1; }); }   // the next round may be the last
   int round() const { return round_; }                        // the first one is 1
   float roundLimit() const { return limit_; }
-  bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }
+  // The safe area, see maw.cpp. It keeps its last size until the next round.
+  struct Ring { glm::vec2 pos{0}; float radius = 0; };
+  bool shrinks() const { return maw_.stage >= 0; }           // there is one in this round
+  const Ring& safe() const { return maw_.now; }
+  const Ring& safeNext() const { return maw_.next; }         // what it closes to; everybody may know
+  float closesIn() const;                                    // seconds until it begins to, zero or less while it does
+  float closedIn() const;                                    // and until it has
+  bool outside(glm::vec2 p) const { return shrinks() && glm::distance(p, maw_.now.pos) > maw_.now.radius; }
+  bool bitten(const Fighter&) const;                         // loses health now
+  float bite() const;                                        // the share of the full health that this takes every second
+  bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }     // nothing of it is left
   bool matchOver() const { return toWin_ > 0 && bestOf(-1) >= toWin_; }   // stays in RoundOver from then on
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
   bool inBeam(const Fighter& f, glm::vec2 p, float radius = 0) const;   // whether the light in this hand falls that way, walls aside
@@ -911,6 +921,7 @@ private:
   Ground ground() const;
   std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
   bool wild_ = false;                                    // see camps()
+  struct Maw { int8_t stage = -1; Ring last, next, now; } maw_;     // from last to next; now: in between
   Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app

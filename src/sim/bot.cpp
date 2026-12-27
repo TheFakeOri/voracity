@@ -440,6 +440,9 @@ Input World::Ops::think(const Fighter& self) {
       m.seenPos = freeSpot(w.ground(), {random(lo.x, hi.x), random(lo.y, hi.y)}, me.radius + .1f);
       m.lost = 0;
     }
+    // Nobody waits outside the safe area for long, so there is no use in looking there.
+    if (const Ring& next = w.maw_.next; w.shrinks() && next.radius > 0 && (w.outside(m.seenPos) || (m.lost <= 0 && glm::distance(m.seenPos, next.pos) > next.radius)))
+      m.seenPos = freeSpot(w.ground(), next.pos + norm(m.seenPos - next.pos, {0, 1}) * (next.radius * random(.2f, .9f)), me.radius + .1f);
   }
   const glm::vec2 to = m.seenPos - self.pos, dir = norm(to, dirOf(self.facing));
   const float dist = glm::length(to), foeRadius = w.def(foe->def).radius;
@@ -575,14 +578,25 @@ Input World::Ops::think(const Fighter& self) {
   }
   else if (blind) m.evadeDir = turned(-dir, m.strafe * .7f), m.evade = std::max(m.evade, .1f);   // back off until the eyes recover
 
+  // Into the safe area: at once when its edge comes close, otherwise as soon as nobody is there to be fought.
+  glm::vec2 haven{0};
+  bool hurry = false;
+  const bool leaves = this->haven(self, haven, hurry) && (hurry || !m.visible);
+  const auto homewards = [&] {
+    m.pathTime -= kDt;
+    if (m.pathTime <= 0 || glm::distance(self.pos, m.waypoint) < .25f) m.pathTime = .2f, m.waypoint = waypoint(self.pos, haven, body);
+    return norm(m.waypoint - self.pos, norm(haven - self.pos, dir));
+  };
   if (me.coil.exists()) {
     slither(self, *foe, in);
     if (fleeing || blind) in.move = m.evadeDir;
+    else if (leaves) in.move = homewards();
     return in;
   }
   if (me.flat) {
     if (m.evade > 0) in.move = m.evadeDir;
     pilot(self, *foe, in, sight);
+    if (leaves && m.evade <= 0) in.move = homewards();
     if (blind) in.hold[Slot::Attack] = in.hold[Slot::Skill] = false;
     if (self.cooldown[Slot::Dash] <= 0 && self.castSlot < 0 && glm::length(in.move) > .1f && (panic || (m.dashOut && m.visible && dist < 2.6f))) in.hold[Slot::Dash] = !m.held[Slot::Dash], m.dashOut = false;
     return in;
@@ -590,7 +604,7 @@ Input World::Ops::think(const Fighter& self) {
 
   // Loot lying about is worth a detour when nobody is close. Whoever needs things that have to be found looks for them, at first above all.
   const Thing* want = nullptr;
-  {
+  if (!leaves) {
     const bool forages = me.finds.exists(), armed = !forages || std::any_of(std::begin(self.bag[Slot::Attack]), std::end(self.bag[Slot::Attack]), [](uint8_t r) { return r > 0; });
     const float danger = m.visible ? dist : 99.f;
     const float most = !forages ? (danger > 4 ? 5.f : 0.f) : !armed ? (danger > 3 ? 60.f : 2.5f) : danger > 9 ? 16.f : danger > 5 ? 9.f : 2.5f;
@@ -598,14 +612,14 @@ Input World::Ops::think(const Fighter& self) {
     for (const Thing& t : w.things_) {
       const ThingDef& k = w.kind(t);
       const bool chest = w.opens(self, t);
-      if (t.gone || !(chest || (k.pickup && (k.anyone || t.team == self.team) && useful(t, self)))) continue;
+      if (t.gone || w.outside(t.pos) || !(chest || (k.pickup && (k.anyone || t.team == self.team) && useful(t, self)))) continue;
       const float far = glm::distance(t.pos, self.pos) + (chest ? 1.f : 0.f);
       if (far < least && (forages || !sweepCircle(w.ground(), self.pos, t.pos, body, true).hit)) want = &t, least = far;
     }
   }
 
   // Its own way out: there when it opens, or as soon as things go badly.
-  if (!want && me.eyes.exists())
+  if (!want && !leaves && me.eyes.exists())
     for (const Thing& t : w.things_)
       if (const ThingDef& k = w.kind(t); t.owner == self.id && k.own && k.trigger > 0 && t.uses < k.uses && (k.arm - t.age) * me.speed < glm::distance(t.pos, self.pos) + 2) want = &t;
 
@@ -614,6 +628,9 @@ Input World::Ops::think(const Fighter& self) {
   bool walkPath = false;
   if (m.evade > 0) {
     desire = m.evadeDir;
+  } else if (leaves) {
+    desire = homewards();
+    walkPath = true;
   } else if (want && sweepCircle(w.ground(), self.pos, want->pos, body, true).hit) {
     m.pathTime -= kDt;
     if (m.pathTime <= 0 || glm::distance(self.pos, m.waypoint) < .25f) m.pathTime = .2f, m.waypoint = waypoint(self.pos, want->pos, body);
@@ -648,6 +665,7 @@ Input World::Ops::think(const Fighter& self) {
       const glm::vec2 moved = (end - self.pos) / probe;
       float score = glm::dot(moved, wish) + .15f * glm::dot(d, m.heading) - (1 - std::min(1.f, glm::length(moved))) * .9f;
       if (burning(end, me.radius) && !burning(self.pos, 0)) score -= 1.6f;
+      if (w.outside(end) && !w.outside(self.pos) && !w.hunger()) score -= 1.6f;
       if (score > bestScore + 1e-4f) best = d, bestScore = score;
     }
     return best;

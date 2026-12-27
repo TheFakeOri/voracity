@@ -192,6 +192,7 @@ private:
   void carried(FrameScene&) const;
   void coil(size_t index, float dt);          // long bodies, in serpent.cpp: every frame
   void coil(FrameScene&, size_t index, const Instance& head) const;
+  float bitten_ = 0;                          // 0..1, whoever the camera follows is outside the safe area
   float sand_ = 0;                            // how much of a storm the player is in
   void orbs(FrameScene&) const;               // for whoever eats them
   Instance fighterInstance(size_t index) const;

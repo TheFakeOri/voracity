@@ -167,9 +167,10 @@ void World::Ops::choose(const Fighter& self, Input& in) {
   for (const float x : {-9.f, -7.f, -5.5f, 5.5f, 7.f, 9.f}) {
     const glm::vec2 at = m.seenPos + glm::vec2(x, 0);
     if (std::abs(at.x) > w.arena().half.x - 1 || overlaps(w.ground(), at, w.def(self.def).width() + .1f, true)) continue;
-    const float worth = (w.clearSight(at, m.seenPos) ? 20.f : 0.f) + std::abs(x);
+    const float worth = (w.clearSight(at, m.seenPos) ? 20.f : 0.f) + (w.outside(at) ? 0.f : 40.f) + std::abs(x);
     if (worth > best) best = worth, in.aim = at;
   }
+  if (w.outside(in.aim) && !w.hunger()) in.aim = w.maw_.next.pos;
   in.hold[Slot::Attack] = g.place - self.bayTime > .9f && !m.held[Slot::Attack];
 }
 

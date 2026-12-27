@@ -9,6 +9,7 @@
 #include "input.h"
 #include "look.h"
 #include "mathx.h"
+#include "maw_view.h"
 #include "platform.h"
 #include "shop.h"
 #include "sounds.h"
@@ -690,7 +691,7 @@ void Game::handle(const Event& e) {
     return;
   }
   if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
-  if (e.kind == EventKind::Hunger) { camera_.shake(.5f); return; }
+  if (e.kind == EventKind::Hunger) { if (e.amount > 0) camera_.shake(.4f), hud_.closes(e.pick); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
   if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.reset(); idle(); return; }
   if (!valid(e.fighter)) return;
@@ -1341,6 +1342,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
   watch(dt);
+  bitten_ = approach(bitten_, fighters[size_t(eye_)].act != Act::Dead && world_->phase() == Phase::Fighting && world_->bitten(fighters[size_t(eye_)]) ? 1.f : 0.f, dt / .3f);
   sand_ = 0;
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
@@ -2205,7 +2207,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const auto close = [&](glm::vec3 body) { return !eyes && opening() && world_->def(me().def).eyes.exists() && glm::distance(scene.camera.eye, body) < .75f; };      // the camera is about to go in
   for (const Wall& w : content_.arena.walls) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
-  scene.env.hurt = posed ? 0.f : std::max(hurt_ * .3f, low);
+  scene.env.hurt = posed ? 0.f : std::max({hurt_ * .3f, low, bitten_ * (.19f + .06f * std::sin(time_ * 7))});
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
     if (absent(f)) continue;
@@ -2337,6 +2339,8 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (world_->def(me().def).eyes.exists() && out_ < .7f && !posed) emitEyes(scene);
   if (lens) for (Instance& i : scene.instances) i.seeThrough = false;
   if (page) flat::lay(scene);
+  if (!posed) scene.maw = maw::edge(*world_);
+  if (!posed && !page) maw::teeth(scene, content_.fang, glm::vec2(scene.camera.target.x, scene.camera.target.z));
   if (page && docked(fighters[size_t(me_)])) {      // from out there it shows only what always stands there
     scene.vision.strength = 0;
     if (fighters[size_t(me_)].bay == Bay::Placing) {
