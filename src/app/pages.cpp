@@ -249,9 +249,11 @@ void drawPortrait(Ui& ui, const Content& c, const RosterEntry& r, Box b, float b
   const glm::vec3 calm = glm::mix(d.color, glm::vec3((d.color.r + d.color.g + d.color.b) / 3), .42f);
   ui.shade(b, {(calm * .40f + .02f) * bright, 1}, {(calm * .07f + .02f) * bright, 1}, {0, 1}, radius);
   if (r.portrait >= 0) {
-    // As much of the square picture as fits the shape of the box, in a low box from the forehead down.
-    const float aspect = b.size.x / b.size.y;
-    const glm::vec4 part = aspect < 1 ? glm::vec4(.5f - aspect / 2, 0, .5f + aspect / 2, 1) : glm::vec4(0, (1 - 1 / aspect) * .45f, 1, 1 / aspect + (1 - 1 / aspect) * .45f);
+    // A card shows the fighter in their scene with the face above the name, a small box the face alone. The part has the shape of the box.
+    const bool small = b.size.y < 80;
+    const float aspect = b.size.x / b.size.y, tall = (small ? r.close.z : std::max(.86f, r.close.z)) / std::max(aspect, 1.f), wide = tall * aspect;
+    const glm::vec2 from = glm::clamp(glm::vec2((small ? r.close.x : (r.close.x + .5f) / 2) - wide / 2, r.close.y - tall * (small ? .5f : .44f)), glm::vec2(0), glm::vec2(1 - wide, 1 - tall));
+    const glm::vec4 part(from, from + glm::vec2(wide, tall));
     ui.picture(r.portrait, b, {bright, bright, bright, 1}, radius, part);
   } else ui.text(b.mid(), d.name.substr(0, 1), {b.size.y * .6f, {bright * kBone.r, bright * kBone.g, bright * kBone.b, 1}, kTitle, 0, 1, 0});
 }

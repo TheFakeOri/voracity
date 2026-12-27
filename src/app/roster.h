@@ -12,6 +12,7 @@ struct RosterEntry {
   glm::vec3 face{0, 0, 0};                      // see Stage::face; 0 = guess
   float turn = 0;                               // for the portrait: how far the fighter turns for it
   int portrait = -1;                            // for UiRect::icon
+  glm::vec3 close{.5f, .42f, .62f};             // where the face is in it, and how much around it a small portrait shows; parts of its size
   std::vector<RosterMove> moves;
   std::string special;                          // what the right button does, for those who grow cards or give orders
 };

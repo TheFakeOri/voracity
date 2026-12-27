@@ -39,6 +39,10 @@ Roster loadRoster(Content& c) {
     for (const auto& [key, to] : {std::pair{"weight", &r.weight}, std::pair{"reach", &r.reach}, std::pair{"speed", &r.speed}, std::pair{"trick", &r.trick}})
       if (const auto it = j.find(key); it != j.end() && it->is_number()) *to = std::clamp(it->get<int>(), 1, 5);
     if (const auto it = j.find("face"); it != j.end() && it->is_array() && (it->size() == 3 || it->size() == 4) && (*it)[0].is_number() && (*it)[1].is_number() && (*it)[2].is_number()) r.face = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()}, r.turn = it->size() == 4 && (*it)[3].is_number() ? (*it)[3].get<float>() : 0;
+    if (const auto it = j.find("close"); it != j.end() && it->is_array() && it->size() == 3 && (*it)[0].is_number() && (*it)[1].is_number() && (*it)[2].is_number()) {
+      r.close = {(*it)[0].get<float>(), (*it)[1].get<float>(), std::clamp((*it)[2].get<float>(), .1f, 1.f)};
+      for (int k = 0; k < 2; ++k) r.close[k] = std::clamp(r.close[k], r.close.z / 2, 1 - r.close.z / 2);
+    }
     std::string problem;
     r.portrait = c.renderer->loadPicture("ui/portraits/" + d.id + ".png", problem, 3, 3);
     if (r.portrait < 0) logLine("no portrait of " + d.name + ": " + problem);
