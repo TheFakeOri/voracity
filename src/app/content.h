@@ -45,6 +45,7 @@ struct Content {
   std::vector<ArenaDef> arenas;         // where one can fight, the largest first
   int place = 0;                        // the one that stands
   ArenaDef arena;                       // which is this
+  ModelId fang = -1;                    // a tooth of the edge of the safe area
   int chart = -1;                       // picture of the whole arena for the corner of the screen, -1 = none
   std::string rules;                    // the text of all files that decide how a fight goes, to compare with another player's
   std::vector<Instance> scenery;

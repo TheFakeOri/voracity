@@ -57,6 +57,7 @@ void Game::updateMiddle(float dt) {
   if (world_->phase() != Phase::Fighting) prize_ = 0, prizeSoon_ = 0, pings_.clear();
   prizeSoon_ = std::max(0.f, prizeSoon_ - dt), prizeTaken_ = std::max(0.f, prizeTaken_ - dt / .8f), calling_ = std::max(0.f, calling_ - dt);
   if (prize_ && world_->phase() == Phase::Fighting && prizeInView()) prize_ = world_->prize().kind;       // somebody was here before
+  if (prize_ && world_->outside(world_->arena().prize.pos)) prize_ = 0;      // the hunger has it
   prizeShown_ = approach(prizeShown_, prize_ ? 1.f : 0.f, dt / .5f);
   if (prize_) prizeColor_ = shine(prize_);
   for (Ping& p : pings_) p.age += dt;

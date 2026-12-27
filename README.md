@@ -76,7 +76,7 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. The arena does not stay whole: the hunger closes in from the edge in four stages, and only the circle in the middle is safe. Whoever stands outside loses health, more with every stage. The clock at the top counts down to the next change, the small map shows the circle and the next one, and a line under the clock says how far it is when you are outside the next one. The middle is somewhere else each round. After two and a half minutes nothing is safe any more, so a round always ends. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 While you fight there is music that grows with the danger: calm on your own, more once somebody is close, and all of it when the round is about to be decided. It is silent while Ambrose Pell plays, because he needs his own beat. Music in the settings makes it softer or turns it off.
 
@@ -88,7 +88,7 @@ Knellwater is large, with places to hide and creatures to hunt. The Ruined Court
 
 ### The prize in the middle
 
-Every 45 seconds (40 in the courtyard) something worth fighting for appears in the middle of the map. A light and the small map say so ten seconds before. Stand next to it for three seconds, with no opponent there, to take it. It is a hoard or a shrine, by turns. The hoard has 400 gold, and half as much for each of your team. The shrine gives back 30% of your health and makes you 15% stronger and faster for 15 seconds. In a draft, where gold is worth nothing, it is always a shrine. The switch for the creatures turns it on and off too.
+Every 45 seconds (40 in the courtyard) something worth fighting for appears in the middle of the map. A light and the small map say so eight seconds before. Stand next to it for three seconds, with no opponent there, to take it. None comes where the safe area is about to close, and one that lies outside is lost. It is a hoard or a shrine, by turns. The hoard has 400 gold, and half as much for each of your team. The shrine gives back 30% of your health and makes you 15% stronger and faster for 15 seconds. In a draft, where gold is worth nothing, it is always a shrine. The switch for the creatures turns it on and off too.
 
 ### Finding each other
 
@@ -354,7 +354,7 @@ With a controller: left stick to steer, RB for Windfall, LB for Undertow, LT for
 
 | Ability | What it does |
 |---|---|
-| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 15 seconds. Both do magical damage. Up to 15 clouds at a time, six canisters before a reload. |
+| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 12 seconds. Both do magical damage. Up to 15 clouds at a time, six canisters before a reload. |
 | Displacement (1) | A charge that goes off at the pointer, or against the first thing it hits. Everybody within 3.2 metres is moved to that spot at once and slowed for a moment. That includes friends, and Phase when close enough. |
 | Portal (2) | Puts up one end of a portal, then the other. Each shows what is on the other side. Anybody who touches one, from any side, comes out on the far side of the other with the same speed. Every shot goes through as well. They stay for 30 seconds, and a third one replaces the oldest. |
 | Switcharoo (3) | Draws a pistol with one shot. Phase and whoever it hits change places. Friends are not hurt by it. |
@@ -705,7 +705,7 @@ Scripts make the whole map from nothing: textures, models, ground, sky and layou
 
 `assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`.
 
-Large arenas may also have `knell` (every so many seconds a bell shows everybody where the others are), `stride` (how much faster somebody runs who is alone, 0.35 = 35%), `limit` (seconds until the hunger comes) and `look.chart` (the picture for the map in the corner). A prop with `reach` is left out of the picture further than that many metres from the camera; small things on the ground have it. `ruins.json` has none of these. The game falls back to it if Knellwater is missing.
+Large arenas may also have `knell` (every so many seconds a bell shows everybody where the others are), `stride` (how much faster somebody runs who is alone, 0.35 = 35%), `limit` (seconds until the safe area has closed completely) and `look.chart` (the picture for the map in the corner). A prop with `reach` is left out of the picture further than that many metres from the camera; small things on the ground have it. `ruins.json` has none of these. The game falls back to it if Knellwater is missing.
 
 `camps` in the arena's file says where groups of creatures live: `{"at": [0, -8.9], "who": ["tollcrab", "great_tollcrab"]}`. Up to eight fit in a group, and a match has room for 64 fighters and creatures in all. For Knellwater the list is in `tools/knellwater/build.py`. A creature for a camp is a file in `assets/characters` like any other, with `"creature": {"life": 3600, "enter": 1.1, "kind": "wild", "gold": 50}`. `tools/make_tollcrabs.py` makes the models of the tollcrabs with Blender's Python module (`pip install bpy`).
 
@@ -732,7 +732,7 @@ Nobody has decided these yet. Each one is a guess.
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Builds | The recommended items, chosen after bot fights with every item, twelve places in a build, one build for each fighter, and sharing as a line of text. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
-| Round clock | After `limit` seconds (in the file of the arena, 120 for Knellwater, 90 if it says nothing) both fighters lose health until one falls. The numbers are in `Ops::hunger`. |
+| Safe area | It closes in four stages and is gone after `limit` seconds (in the file of the arena, 150 for Knellwater, 90 if it says nothing). Outside, a fighter loses 2, 4, 7 and 10% of full health per second, whatever shields it has. When each stage comes, how far it goes and what it costs are in `kStages` in `src/sim/maw.cpp`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
 | Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |

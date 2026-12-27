@@ -202,7 +202,9 @@ struct World::Ops {
   void bleed(Fighter&);
   void applyHits();
   void deaths();
-  void hunger();                                    // once a round has taken too long
+  // The safe area (maw.cpp)
+  void hunger();                                    // closes it and bites whoever is outside
+  bool haven(const Fighter&, glm::vec2& to, bool& hurry) const;     // a bot's part in that
   void rounds();
   void prize();                                     // see PrizeDef
   bool prizeCalls(const Fighter& bot, glm::vec2& to) const;

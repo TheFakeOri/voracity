@@ -96,11 +96,12 @@ template <class A> void fields(A& a, Thing& t) {
 template <class A> void fields(A& a, Board& b) { each(a, b.id, b.owner, b.team, b.slot, b.pos, b.age, b.effect, b.cells, b.hitMask); }
 template <class A> void fields(A& a, Orb& o) { each(a, o.pos, o.worth, o.age, o.look); }
 template <class A> void fields(A& a, Again& l) { each(a, l.owner, l.item, l.left, l.pos, l.aim, l.effect, l.slot, l.pick, l.here, l.first); }
+template <class A> void fields(A& a, World::Ring& r) { each(a, r.pos, r.radius); }
 template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z.slot, z.pos, z.radius, z.age, z.life, z.next, z.effect); }
 }  // namespace
 
 template <class A> bool World::all(A& a, World& w) {
-  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.rest_, w.market_, w.wild_, w.prizes_, w.prize_.kind, w.prize_.team, w.prize_.held, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_, w.orbs_);
+  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.rest_, w.market_, w.wild_, w.prizes_, w.prize_.kind, w.prize_.team, w.prize_.held, w.prize_.due, w.maw_.stage, w.maw_.last, w.maw_.next, w.maw_.now, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_, w.orbs_);
   uint32_t n = uint32_t(w.memory_.size());
   one(a, n);
   if (n != w.memory_.size()) return false;
@@ -150,7 +151,7 @@ bool World::sane() const {
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
   const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Refit && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
   const int characters = int(fixed_->defs.size());
-  if (phase_ > Phase::Shop || market_ > Market::Draft || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ >= kTeams || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || rng_ == 0) return false;
+  if (phase_ > Phase::Shop || market_ > Market::Draft || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ >= kTeams || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || maw_.stage < -1 || maw_.stage > 3 || !(maw_.now.radius >= 0) || !(maw_.next.radius >= 0) || rng_ == 0) return false;
   if (prize_.kind > Prize::Shrine || prize_.team < -1 || prize_.team >= kTeams || !(prize_.held >= 0 && prize_.held <= Prize::kHold)) return false;
   for (const int n : made_) if (n < 0) return false;
   for (size_t i = 0; i < fighters_.size(); ++i) {

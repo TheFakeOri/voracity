@@ -53,6 +53,7 @@ public:
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
   void herald(const std::string& what, const std::string& line, glm::vec4 color) { herald_ = {what, line, color, 0}; }      // news for everybody, across the top
+  void closes(int stage) { closes_ = 0, stage_ = stage; }      // the safe area begins to shrink
   void knell();                                        // the bell shows where everybody is, see ArenaDef::knell
   void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
   void update(float dt, const World&, int player);
@@ -107,7 +108,9 @@ private:
   float loaded_ = 0; bool wasLoading_ = false;         // flash: the weapon has just been loaded
   float purse_ = 0;                                    // since gold was earned, 1 -> 0
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
-  float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since it began; knell_: since the bell, and its strokes so far
+  float closes_ = 99; int stage_ = 0;                    // seconds since the safe area began to shrink, and for which time
+  void haven(Ui&, const World&, const Fighter&) const;   // which way it is, for whoever is outside or soon will be
+  float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since nothing is safe any more; knell_: since the bell, and its strokes so far
   struct Known { float health = 1, chip = 1, seen = 1;};      // health: when last seen; seen: how clearly it is in view
   std::vector<Known> known_;                           // by fighter
   struct Fallen { std::string by, who; glm::vec4 byColor, whoColor; float age = 0; };

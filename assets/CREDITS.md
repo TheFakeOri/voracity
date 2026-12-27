@@ -117,6 +117,7 @@ Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halde
 Every file in `sounds/` was cut, cleaned, layered and levelled for this project from the recordings below by `tools/make_sounds.py`.
 The exceptions are the sounds of the menus and the match (`menu_drone`, `menu_back`, `menu_lock`, `drum_far`, `drum_big`, `count`, `rise`, `hunger`): `tools/make_menu_sounds.py` calculates them, no recording is involved.
 The music of a fight (`fight_*`) is composed for this game and calculated by `tools/make_fight_music.py`, no recording is involved.
+The sounds of the edge of the safe area (`hunger_*`) are calculated by `tools/make_hunger_sounds.py`.
 The sounds of Maud and her pieces (`pawn_*`, `piece_*`, `square*`, `tower*`, `tempo_*`, `queen_*`) are calculated by `tools/make_maud_sounds.py`. Her voice (`maud_*`) is made from Orsin's with the same script.
 The sounds of Ismene and her tools (`thread_*`, `taut_*`, `blade_*`, `hole_*`, `beam_*`, `snag_*`, `star_*`, `line_*`, `wasp_*` and the others in `tools/make_ismene_sounds.py`) are calculated by that script, and her voice (`ismene_*`) is made from Orsin's there.
 The sounds of Halden, his guns and devices are made by `tools/make_halden_sounds.py` out of the finished sounds in this folder, so they come from the same recordings.

@@ -363,6 +363,7 @@ void World::Ops::resetRound(std::vector<Event>& out) {
   w.phase_ = Phase::Countdown;
   w.phaseTime_ = 0;
   w.shopped_ = false;
+  w.maw_ = {};
   if (w.sides() > 2) {                           // everybody starts where another one did, so that nobody has the best place for the whole match
     Fighter* last = nullptr;
     glm::vec2 first{0};
@@ -1416,16 +1417,6 @@ void World::Ops::deaths() {
     }
   }
   if (!hits.empty()) applyHits(), deaths();
-}
-
-// Takes the same share of everybody's health, so whoever is worse off falls first, and more of it the longer it goes on.
-void World::Ops::hunger() {
-  constexpr float kFirst = .02f, kMore = .006f;      // of the full health per second, and how much that grows every second
-  if (!w.hunger()) return;
-  const float since = std::max(0.f, w.phaseTime_ - w.limit_);
-  if (w.phaseTime_ < w.limit_ + kStep / 2) { Event e; e.kind = EventKind::Hunger; w.events_.push_back(e); }
-  for (Fighter& f : w.fighters_)
-    if (f.act != Act::Dead && f.brain != Brain::Dummy && f.brain != Brain::Creature) f.health = std::max(0.f, f.health - w.most(f) * (kFirst + kMore * since) * kStep);
 }
 
 // On a large arena nobody can hide for long.

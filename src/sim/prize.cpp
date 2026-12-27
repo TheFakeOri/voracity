@@ -17,6 +17,11 @@ bool World::prizeIn(float seconds) const {
   const float at = phaseTime_ + seconds;
   return prizes_ && phase_ == Phase::Fighting && d.exists() && !hunger() && at >= d.first - kStep / 2 && std::fmod(at - d.first + kStep / 2, d.every) < kStep;
 }
+// It has to be worth the way: the safe area leaves the middle alone, or only comes for it when there was time to take it.
+bool World::prizeFits() const {
+  const glm::vec2 at = arena().prize.pos;
+  return !shrinks() || (!outside(at) && (glm::distance(at, maw_.next.pos) <= maw_.next.radius || closesIn() > kPrizeWarning + 12));
+}
 int World::inPrize(const Fighter& f) const { return prize_.kind && f.act != Act::Dead && f.brain != Brain::Creature && f.brain != Brain::Dummy && f.bay == Bay::Out && glm::distance(f.pos, arena().prize.pos) <= arena().prize.radius; }
 
 void World::Ops::prize() {
@@ -27,13 +32,14 @@ void World::Ops::prize() {
     if (who) e.fighter = who->id;
     w.events_.push_back(e);
   };
-  if (w.prizeIn(kPrizeWarning)) tell(EventKind::Promised, nullptr);
+  if (w.prizeIn(kPrizeWarning) && w.prizeFits()) w.prize_.due = true, tell(EventKind::Promised, nullptr);
+  if (w.prize_.kind && w.outside(d.pos)) w.prize_ = {};      // nobody can want it there any more
   // It comes at fixed times, whether or not the last one was taken, so its coming says nothing about where anybody is.
   if (w.prizeIn(0)) {
+    const bool comes = !w.outside(d.pos) && (w.prize_.due || (w.phaseTime_ < kPrizeWarning && w.prizeFits()));      // or it is too early for a warning
     const int before = int((w.phaseTime_ - d.first + kStep) / d.every);
     w.prize_ = {};
-    w.prize_.kind = w.market_ == Market::Rounds && (w.round_ + before) % 2 ? Prize::Hoard : Prize::Shrine;
-    tell(EventKind::Prized, nullptr);
+    if (comes) w.prize_.kind = w.market_ == Market::Rounds && (w.round_ + before) % 2 ? Prize::Hoard : Prize::Shrine, tell(EventKind::Prized, nullptr);
   }
   Prize& p = w.prize_;
   if (!p.kind || w.phase_ != Phase::Fighting) return;
@@ -51,7 +57,7 @@ void World::Ops::prize() {
   const Fighter taker = *holder;
   const uint8_t kind = p.kind;
   tell(EventKind::Claimed, holder);
-  p = {};
+  p = {};                                        // the next one is promised later than this
   for (Fighter& f : w.fighters_) {
     if (f.team != taker.team || f.brain == Brain::Creature || f.act == Act::Dead) continue;
     if (kind == Prize::Hoard) { earn(f, f.id == taker.id ? d.gold : int(float(d.gold) * kMates), d.pos); continue; }
@@ -67,7 +73,7 @@ bool World::Ops::prizeCalls(const Fighter& f, glm::vec2& to) const {
   if (!w.prizes_ || !d.exists() || w.hunger()) return false;
   if (!w.prize_.kind) {
     const float next = w.phaseTime_ < d.first ? d.first - w.phaseTime_ : d.every - std::fmod(w.phaseTime_ - d.first, d.every);
-    if (next > kLeaves + glm::distance(f.pos, d.pos) / 9) return false;
+    if (!w.prize_.due || next > kLeaves + glm::distance(f.pos, d.pos) / 9) return false;
   }
   if (f.health < w.most(f) * .3f && w.prize_.kind != Prize::Shrine) return false;
   const glm::vec2 out = f.pos - d.pos;

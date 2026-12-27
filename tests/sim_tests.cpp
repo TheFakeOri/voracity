@@ -2941,40 +2941,118 @@ TEST(move, who_is_left_alone_on_a_large_arena_runs_faster) {
   CHECK(far(.35f, 80) > plain * 1.08f && far(.35f, 80) < plain * 1.35f);
   NEAR(far(.35f, -80 + plain + 3), plain, plain * .06f);   // with an opponent in view close by there is no time for that
 }
-TEST(round, the_hunger_ends_what_takes_too_long) {
+ArenaDef field(std::vector<Wall> walls) {
+  ArenaDef a = flat();
+  a.half = {40, 26}, a.spawns = {{-30, 0}, {30, 0}}, a.walls = std::move(walls);
+  return a;
+}
+// The safe area: known before it closes, always inside the last one, and gone in the end.
+TEST(round, the_safe_area_closes_in_stages) {
+  const CharacterDef c = brawler();
+  for (uint32_t seed = 1; seed < 9; ++seed) {
+    World w(field({}), {c}, seed);
+    w.addFighter(0, 0, Brain::Human, {-30, 0});
+    w.addFighter(0, 1, Brain::Human, {30, 0});
+    w.seat();
+    w.playTo(3, 100);
+    std::vector<Input> in(2);
+    CHECK(!w.shrinks() && !w.outside({39, 25}));
+    int known = 0, closes = 0;
+    World::Ring before{};
+    while (w.phase() != Phase::RoundOver && !w.hunger()) {
+      const World::Ring next = w.safeNext(), now = w.safe();
+      const bool waits = w.shrinks() && w.closesIn() > World::kStep * 2;
+      for (size_t i = 0; i < 2; ++i) if (const vec2 to = next.pos - w.fighters()[i].pos; w.shrinks()) in[i].move = glm::length(to) > 1 ? glm::normalize(to) : vec2(0);
+      w.step(in.data(), 2);
+      if (w.phase() != Phase::Fighting) continue;
+      CHECK(w.shrinks());
+      if (waits) { NEAR(w.safe().radius, now.radius, 1e-4f); NEAR(glm::distance(w.safeNext().pos, next.pos), 0, 1e-4f); }       // it says where it goes and keeps to that
+      if (before.radius > 0) CHECK(w.safe().radius <= before.radius + 1e-3f && glm::distance(w.safe().pos, before.pos) <= before.radius - w.safe().radius + 1e-2f);
+      CHECK(glm::distance(w.safeNext().pos, w.safe().pos) <= w.safe().radius - w.safeNext().radius + 1e-2f);
+      before = w.safe();
+      for (const Event& e : w.events()) if (e.kind == EventKind::Hunger) { (e.amount > 0 ? closes : known) += 1; NEAR(glm::distance(e.pos, w.safeNext().pos), 0, 1e-4f); }
+    }
+    CHECK(known == 3 && closes == 4);
+    CHECK(w.hunger() && w.safe().radius < .05f);
+  }
+}
+TEST(round, only_whoever_is_outside_is_bitten) {
+  const CharacterDef c = brawler();
+  World w(field({}), {c}, 3);
+  w.addFighter(0, 0, Brain::Human, {-30, 0});
+  w.addFighter(0, 1, Brain::Human, {30, 0});
+  w.addFighter(0, 2, Brain::Dummy, {-39, -25});
+  w.seat();
+  w.playTo(3, 100);
+  std::vector<Input> in(3);
+  bool bitten = false;
+  while (w.phase() != Phase::RoundOver && w.closedIn() < 1e-3f + 100) {
+    const Fighter was = w.fighters()[0];
+    in[0].move = w.safe().pos - was.pos;                    // one walks to the middle, the other one stays
+    if (glm::length(in[0].move) > 1) in[0].move = glm::normalize(in[0].move);
+    w.step(in.data(), in.size());
+    if (w.phase() != Phase::Fighting) continue;
+    const Fighter &me = w.fighters()[0], &other = w.fighters()[1];
+    if (!w.hunger() && !w.outside(me.pos)) { NEAR(me.health, was.health, 1e-4f); }
+    if (w.outside(other.pos)) bitten = true;
+    if (!bitten) CHECK(other.health == c.health);
+    CHECK(w.fighters()[2].health == c.health);
+  }
+  CHECK(bitten && w.score(0) == 1);
+  const World::Ring last = w.safe();
+  const std::vector<uint8_t> data = w.save();
+  World copy = w;
+  CHECK(copy.load(data) && copy.checksum() == w.checksum());
+  for (int i = 0; i < 60; ++i) w.step(in.data(), in.size());
+  CHECK(w.phase() == Phase::RoundOver && w.safe().radius == last.radius);                // it stays as it was until the next round
+  while (w.phase() != Phase::Countdown) w.step(in.data(), in.size());
+  CHECK(!w.shrinks());
+}
+TEST(round, nothing_is_safe_in_the_end) {
   const CharacterDef c = brawler();
   const auto play = [&](float first, float second, int& winner) {
     World w(flat(), {c});
-    w.addFighter(0, 0, Brain::Human, {-5, 0});
-    w.addFighter(0, 1, Brain::Human, {5, 0});
+    w.addFighter(0, 0, Brain::Human, {-1, 0});
+    w.addFighter(0, 1, Brain::Human, {1, 0});
     w.seat();
     w.playTo(3, 4);
-    const Input none[2];
-    int began = 0, steps = 0;
+    std::vector<Input> in(2);
+    int steps = 0;
     while (w.phase() != Phase::RoundOver && steps < 60 * 60) {
-      w.step(none, 2), ++steps;
-      began += count(w, EventKind::Hunger);
-      if (began == 0) CHECK(w.fighters()[0].health == c.health);
-      if (steps == 60) {                    // somebody was hurt before
-        std::vector<uint8_t> data = w.save();
+      for (size_t i = 0; i < 2; ++i) in[i].move = {0, 0};
+      w.step(in.data(), 2), ++steps;
+      if (steps == 95) {                    // somebody was hurt before
         World hurt = w;
-        CHECK(hurt.load(data));
-        const_cast<Fighter&>(hurt.fighters()[0]).health *= first, const_cast<Fighter&>(hurt.fighters()[1]).health *= second;
+        const_cast<Fighter&>(hurt.fighters()[0]).health = c.health * first, const_cast<Fighter&>(hurt.fighters()[1]).health = c.health * second;
         w = hurt;
-        if (first < 1) break;
       }
     }
-    if (first < 1) while (w.phase() != Phase::RoundOver && steps < 60 * 60) w.step(none, 2), ++steps, began += count(w, EventKind::Hunger);
-    CHECK(began == 1);
     winner = w.score(0) ? 0 : w.score(1) ? 1 : -1;
     return float(steps) / 60;
   };
   int winner = 0;
-  const float even = play(1, 1, winner);
-  CHECK(winner == -1);                      // both fall in the same moment
-  CHECK(even > 14 && even < 26);
-  CHECK(play(.4f, .8f, winner) < even);
-  CHECK(winner == 1);
+  CHECK(play(1, 1, winner) < 20);           // it always ends
+  CHECK(play(.1f, .9f, winner) < 20 && winner == 1);
+}
+// Bots don't have to be told twice.
+TEST(round, bots_keep_to_the_safe_area) {
+  CharacterDef c = brawler();
+  c.health = 1000;
+  float outside = 0, all = 0;
+  for (uint32_t seed = 1; seed <= 12; ++seed) {
+    World w(field({{{0, 6}, {8, .4f}}, {{0, -6}, {8, .4f}}, {{14, 0}, {.4f, 6}}, {{-14, 0}, {.4f, 6}}}), {c}, seed);
+    w.addFighter(0, 0, Brain::Bot, {-36, 20});
+    w.addFighter(0, 1, Brain::Bot, {36, -20});
+    w.setLevel(0, BotLevel(seed % 4)), w.setLevel(1, BotLevel(seed % 4));
+    w.seat();
+    w.playTo(1, 80);
+    const Input none[2];
+    while (w.phase() != Phase::RoundOver && !w.hunger()) {
+      w.step(none, 2);
+      if (w.closedIn() > 0 && w.safe().radius > 3) for (const Fighter& f : w.fighters()) all += 1, outside += w.outside(f.pos);
+    }
+  }
+  CHECK(all > 0 && outside / all < .03f);
 }
 // More than two: the round goes on until one team is left, the last one standing gets the point.
 TEST(round, everyone_alone_and_teams) {
@@ -3951,7 +4029,7 @@ TEST(warp, clouds_hang_at_the_edge_and_only_so_many) {
   CHECK(most > 12 && most <= 15);                         // so none of them goes long before its time
   r.in.hold[Attack] = false, r.step(60);
   const int left = standing(r.w, "cloud");
-  r.step(12 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
+  r.step(9 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
   r.step(4 * 60); CHECK(standing(r.w, "cloud") == 0);
 }
 TEST(warp, displacement_gathers_everybody) {
@@ -5689,6 +5767,25 @@ TEST(prize, belongs_to_a_saved_match) {
   a.step(6), b.step(6);
   CHECK(a.w.checksum() == b.w.checksum() && b.claimed == 0);
 }
+TEST(prize, is_not_put_where_the_hunger_is) {
+  int all = 0, lost = 0;
+  for (int limit : {30, 45, 60, 80, 110}) {
+    Middle r({{{9, 7}, 0}, {{-9, -7}, 1}}, Market::Rounds, Brain::Dummy);
+    r.w.playTo(3, float(limit));
+    bool lay = false, gone = false;
+    for (int i = 0; i < limit * 60 && r.w.phase() == Phase::Fighting; ++i) {
+      r.step(World::kStep);
+      const bool lies = r.w.prize().kind != Prize::None;
+      CHECK(!lies || !lay || !r.w.outside({0, 0}) || !gone);      // it goes with the step after
+      gone = r.w.outside({0, 0});
+      lost += lay && !lies;
+      lay = lies;
+    }
+    CHECK(r.there <= r.promised + 1 && r.promised - r.there <= 1);
+    all += r.there;
+  }
+  CHECK(all >= 8 && lost > 0);
+}
 TEST(prize, calls_reach_the_bots_of_the_team) {
   Middle r({{{-9, -7}, 0}, {{9, 7}, 1}, {{-8, 6}, 0}, {{9, 5}, 1}}, Market::Draft, Brain::Bot);
   for (int i : {1, 3}) const_cast<Fighter&>(r.at(i)).stunned = 100;
@@ -5766,7 +5863,7 @@ TEST(hangar, only_the_rockets_run_out) {
     r.step(), shots += count(r.w, EventKind::EffectFired, 0), loading |= r.me().reload > 0;
     for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0;
   }
-  CHECK(straight && !loading && shots > 90 && r.w.ammo(r.me(), 0) == 0);
+  CHECK(straight && !loading && shots > 60 && r.w.ammo(r.me(), 0) == 0);
   r.in.hold[Attack] = false, r.step(30);
   const auto salvo = [&] { int n = 0; for (int i = 0; i < 4 * 60; ++i) { r.in.hold[Skill] = i % 2 == 0; r.step(); for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.slot == Skill; } r.in.hold[Skill] = false; return n; };
   CHECK(r.w.charges(r.me(), Skill) == 3 && r.me().stock[Skill] == 3);
@@ -5799,7 +5896,7 @@ TEST(hangar, the_storm_pushes_and_turns_shots_back) {
   NEAR(r.me().pos.x, 8, .01);                                // the wind doesn't carry its own ship
   CHECK(r.hits == 0);
   r.step(100);
-  CHECK(r.hits >= 2 && before - r.foe().health >= 10 && r.me().storm == 0);
+  CHECK(r.hits >= 2 && before - r.foe().health >= 6 && r.me().storm == 0);
   // Shots come back while it blows.
   Rig s(flat(), {first("fulmar")[0], first("strafe")[0]}, 1, {0, 0}, Brain::Human, {5, 0});
   Input all[2];

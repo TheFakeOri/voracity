@@ -516,6 +516,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   }
   c.arena = c.arenas[0];                // a place to begin with; somebody still has to enter() one
   c.place = -1;
+  if ((c.fang = renderer.loadModel("models/menu/fang.glb", problem)) < 0) logLine("the edge of the safe area goes without its teeth: " + problem);
   return true;
 }
 }
