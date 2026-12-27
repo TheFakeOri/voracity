@@ -147,6 +147,10 @@ int World::ammo(const Fighter& f, int pick) const {
   const int usual = def(f.def).ability(Slot::Attack, pick).shells;
   return usual <= 0 ? 0 : std::clamp(int(std::ceil(float(usual) * (1 + stats(f).ammo) - .001f)), 1, kMostAmmo);      // rounded up, so that a gun with two shells gets something out of it as well
 }
+int World::charges(const Fighter& f, int slot) const {
+  const AbilityDef& a = def(f.def).abilities[slot];
+  return a.ammo ? std::clamp(int(std::ceil(float(a.charges) * (1 + stats(f).ammo) - .001f)), 1, kMostAmmo) : a.charges;
+}
 float World::reloadTime(const Fighter& f, int pick) const {
   const CharacterDef& d = def(f.def);
   return d.ability(Slot::Attack, pick).reload / (f.enraged ? d.rage.reload : 1.f) / std::max(1.f, pace(f, Slot::Attack));      // a slower trigger doesn't make for slower hands

@@ -398,7 +398,8 @@ struct Teller {
     float reach = 0;
     for (const Effect& e : list) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, scaled(e, extent).range);
     if (reach >= kEndless) out.facts.push_back("No maximum range"); else if (reach > 0) out.facts.push_back("Range " + metres(reach));
-    if (a.charges > 1) out.facts.push_back(std::to_string(a.charges) + " charges");
+    if (a.ammo) out.facts.push_back("Max ammo " + std::to_string(here ? w->charges(*f, slot) : a.charges));
+    else if (a.charges > 1) out.facts.push_back(std::to_string(a.charges) + " charges");
     if (a.shells > 0) {
       out.facts.push_back("Max ammo " + std::to_string(here ? w->ammo(*f, pick) : a.shells));
       out.facts.push_back("Reload " + seconds(here ? w->reloadTime(*f, pick) : a.reload));

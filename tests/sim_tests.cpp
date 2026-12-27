@@ -5530,6 +5530,26 @@ TEST(hangar, a_button_turns_the_nose_by_a_quarter) {
   turn(-1), turn(-1);
   CHECK(r.me().nose == 2 && glm::distance(dirOf(r.me().facing), vec2(-1, 0)) < .01f);
 }
+TEST(hangar, only_the_rockets_run_out) {
+  Rig r = ship({0, 0}, Brain::Dummy, {0, 9});
+  install(r, "third_barrel"), r.step(60);
+  r.in.aim = r.me().pos + vec2(5, 3), r.in.hold[Attack] = true;      // the pointer has no say in where the guns shoot
+  bool straight = true, loading = false;
+  int shots = 0;
+  for (int i = 0; i < 900; ++i) {
+    r.step(), shots += count(r.w, EventKind::EffectFired, 0), loading |= r.me().reload > 0;
+    for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0;
+  }
+  CHECK(straight && !loading && shots > 90 && r.w.ammo(r.me(), 0) == 0);
+  r.in.hold[Attack] = false, r.step(30);
+  const auto salvo = [&] { int n = 0; for (int i = 0; i < 4 * 60; ++i) { r.in.hold[Skill] = i % 2 == 0; r.step(); for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.slot == Skill; } r.in.hold[Skill] = false; return n; };
+  CHECK(r.w.charges(r.me(), Skill) == 3 && r.me().stock[Skill] == 3);
+  CHECK(salvo() == 3 && r.me().stock[Skill] == 0);
+  r.step(20 * 60);
+  CHECK(r.me().stock[Skill] == 3);
+  install(r, "spare_rocket"), const_cast<Fighter&>(r.me()).fitted[refit(r.w, "spare_rocket")] = 2, r.step(12 * 60);
+  CHECK(r.w.charges(r.me(), Skill) == 5 && r.me().stock[Skill] == 5);
+}
 TEST(hangar, a_rocket_is_set_off_in_the_air) {
   Rig r = ship({-6, 0}, Brain::Dummy, {1, 2.6f});
   r.in.aim = {6, 0};

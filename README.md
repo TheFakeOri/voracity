@@ -91,7 +91,7 @@ Creatures turns them on and off, where you choose the fighters or, for a lobby, 
 
 ## Ammo
 
-Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo.
+Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo. Fulmar's guns never run out either; it is the rockets that are limited, and they come back one at a time.
 
 | Weapon | Max ammo | Reload |
 |---|---|---|
@@ -106,7 +106,7 @@ Everyone who attacks from afar has a limited number of shots. The counter to the
 | Hask, Pistol | 8 | 1.5 s |
 | Orsin, Card throw | 10 | 1.4 s |
 | Maud, Pawns | 8 | 1.8 s |
-| Fulmar, Nose Guns | 36 | 1.2 s |
+| Fulmar, Heavy Rocket | 3 | 5 s for each |
 
 Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless Belt (120%). The most is then shown in green.
 
@@ -404,8 +404,8 @@ The plane moves in all directions, but its guns only fire where the nose points.
 
 | Ability | What it does |
 |---|---|
-| Nose Guns (left click) | Two rounds at a time, straight ahead. |
-| Heavy Rocket (1 or right click) | A slow, heavy rocket towards the pointer, whichever way the nose looks. It bursts at whatever it meets. |
+| Nose Guns (left click) | Two rounds at a time, always straight ahead. They need no ammo and no reload. |
+| Heavy Rocket (1 or right click) | A slow, heavy rocket towards the pointer, whichever way the nose looks. It bursts at whatever it meets. The plane carries three; one comes back every 5 seconds. |
 | Air Storm (2) | The plane rolls for two seconds. The wind pushes everybody within 5 metres the way the nose points, hurts whoever it presses against something, and sends shots back. The guns keep firing. |
 | Rocket Boom (3) | Sets off the rocket wherever it is, in a wide blast. Without a rocket in the air it does nothing and costs nothing. Three upgrades put something else on this key. |
 | Afterburner (Space) | A short burst of speed. Nothing can hit it on the way. |
@@ -415,10 +415,10 @@ Off the Page is ready again after 30 seconds, and a second sooner for every 10 d
 
 | Upgrade | What it does |
 |---|---|
-| Another Barrel | The nose guns fire one more round at a time, and spread a little wider. Up to 2 times. |
+| Another Barrel | The nose guns fire one more round at a time, side by side. Up to 2 times. |
 | Hot Barrels | The nose guns fire 15% faster. Up to 3 times. |
 | Heavy Rounds | The nose guns hit 15% harder. Up to 3 times. |
-| Long Belts | 40% more rounds before a reload. Up to 2 times. |
+| Spare Rocket | Carry one more heavy rocket. Up to 2 times. |
 | Plating | 18 more health. Up to 3 times. |
 | Patch Crew | The hull closes by itself: 0.9 health per second. Up to 2 times. |
 | Bigger Engine | Flies 7% faster, and the afterburner is ready 15% sooner. Up to 2 times. |
@@ -598,7 +598,7 @@ With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay
 
 ## Add a character
 
-Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `warmup` is how many seconds of a round have to pass before an ability can be used for the first time. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. `"inLeap": true` on `alt_attack` lets the other weapon shoot in the middle of a leap with `hop`, without ending the chain. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
+Put a model in `assets/models` and copy `assets/characters/hero.json` under a new name. The JSON sets health, speed, colours, animation clips and three to six abilities. Each ability is a list of timed effects: `melee_cone`, `projectile`, `dash`, `area_burst`, `lob` (grenades, flashes and fire) or `swap_weapon`. `strafe.json` shows them all. `warmup` is how many seconds of a round have to pass before an ability can be used for the first time. `grudge.json` shows a rage meter, abilities that change at full rage, a gun that reloads, bleeding and delayed damage. Characters built from these need no C++. Every attack from afar should have ammo: `shells` is how much the weapon holds and `reload` how many seconds it takes to fill again. An attack that fires several bullets a click also gets `"perShot": true`, so that each bullet counts. If something else than the attack is what runs out, such as Fulmar's rockets, that ability gets `"charges"` and `"ammo": true`: the counter shows it, and items for max ammo add to it. `"inLeap": true` on `alt_attack` lets the other weapon shoot in the middle of a leap with `hop`, without ending the chain. The game loads every JSON file in that folder, and Page Up steps through them. `DESIGN.md` has the model requirements.
 
 Any effect of an ability can also leave lasting effects, in stacks if you like:
 

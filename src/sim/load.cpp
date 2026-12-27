@@ -261,7 +261,7 @@ void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type)
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap", "ammo"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -310,6 +310,8 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   }
   if (n.has("found")) a.found = int(n.at("found").number(1, 99));
   if (n.has("charges")) a.charges = int(n.at("charges").number(1, 20));
+  n.get("ammo", a.ammo);
+  if (a.ammo && a.charges < 2) n.at("ammo").fail("needs \"charges\"");
   const auto read = [&](const Node& list, std::vector<Effect>& to) {
     if (list.array() == 0) list.fail("must hold at least one effect");
     for (size_t i = 0; i < list.j->size(); ++i) to.push_back(readEffect(list.at(i), a.castTime, type));
@@ -727,6 +729,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     }
     c.abilities[s] = readAbility(one, c, type);
     if (s != Attack && c.abilities[s].missed > 0) abilities.at(names[s]).at("missed").fail("only works for \"attack\"");
+    if (c.abilities[s].ammo && (s == Attack || c.rockets() != s || c.abilities[Attack].shells > 0)) abilities.at(names[s]).at("ammo").fail("only works for a single ability, of a character whose \"attack\" needs no ammo");
     if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
     if (c.abilities[s].inLeap && (s != AltAttack || c.abilities[Dash].hop.window <= 0)) abilities.at(names[s]).at("inLeap").fail("only works for \"alt_attack\" of a character whose \"dash\" has \"hop\"");
     for (const Effect& e : c.abilities[s].effects) {

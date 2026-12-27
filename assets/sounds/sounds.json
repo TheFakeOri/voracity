@@ -1294,7 +1294,6 @@
     "fire.nose_round": ["nose_gun"],
     "hit.nose_round": ["hit_bullet"],
     "wall.nose_round": ["bullet_wall"],
-    "reload.nose_guns": [{"play": "mag_out", "of": 0.12, "pitch": 0.9}, {"play": "part_fitted", "of": 0.35, "volume": -8, "pitch": 1.5}, {"play": "mag_in", "of": 0.7, "pitch": 0.9}, {"play": "slide_back", "of": 1, "at": -0.25, "pitch": 0.9}],
     "fire.heavy_rocket": ["rocket_away"],
     "fly.heavy_rocket": ["rocket_flies"],
     "boom.heavy_rocket": ["rocket_bursts"],

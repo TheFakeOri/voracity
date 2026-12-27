@@ -337,7 +337,7 @@ void World::Ops::equip(Fighter& f) {
   for (int s = 0; s < kInputSlots; ++s) {
     if (int(f.pick[s]) >= d.choices(s)) f.pick[s] = 0;
     if (!w.owns(f, s, f.pick[s])) { f.pick[s] = 0; for (int i = d.choices(s); --i >= 0;) if (w.owns(f, s, i)) f.pick[s] = uint8_t(i); }
-    f.stock[s] = float(d.abilities[s].charges);
+    f.stock[s] = float(w.charges(f, s));
   }
   fill(f);
 }
@@ -406,8 +406,9 @@ void World::Ops::control(Fighter& f, const Input& in) {
     for (int s = 0; s < SlotCount; ++s) {
       if (s != d.swap.slot || !f.swapped) countDown(f.cooldown[s], (1 + f.quick) * (s == Slot::Ult ? w.charging(f) : 1.f));   // what took the other weapon out recharges once that is put away
       countDown(f.rest[s]);
-      const float most = float(d.abilities[s].charges);
-      if (s < kInputSlots && most > 1 && f.stock[s] < most && f.cooldown[s] <= 0) {
+      const float most = s < kInputSlots ? float(w.charges(f, s)) : 1.f;
+      if (most > 1 && f.stock[s] > most) f.stock[s] = most;              // sold what held the others
+      if (most > 1 && f.stock[s] < most && f.cooldown[s] <= 0) {
         f.stock[s] += 1;
         if (f.stock[s] < most) f.cooldown[s] = w.cooldown(f, s, 0);
       }
@@ -544,7 +545,7 @@ void World::Ops::breakOff(Fighter& f) {
     if (slot < kInputSlots) f.again[slot] = a.from == AbilityDef::From::Again ? kAgainAnew : 0;
     if (slot < kInputSlots && f.castPick < kCarried) f.rack[slot][f.castPick] = std::min(f.rack[slot][f.castPick], kAfterBreak);
     if (!m.early && !a.free()) {
-      if (a.charges > 1) f.stock[slot] = std::min(float(a.charges), f.stock[slot] + 1);
+      if (a.charges > 1) f.stock[slot] = std::min(float(w.charges(f, slot)), f.stock[slot] + 1);
       else f.cooldown[slot] = std::min(f.cooldown[slot], kAfterBreak);
     }
     Event& e = emit(EventKind::Broken, f, f.castDir, slot);
@@ -669,7 +670,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   m.goal = a.from == AbilityDef::From::ToCard ? f.foothold : 0, m.leapt = f.lift;
   if (m.early || a.free()) {
   } else if (a.charges > 1) {
-    if (f.stock[slot] >= float(a.charges)) f.cooldown[slot] = w.cooldown(f, slot, pick);
+    if (f.stock[slot] >= float(w.charges(f, slot))) f.cooldown[slot] = w.cooldown(f, slot, pick);
     f.stock[slot] -= 1;
   } else {
     f.cooldown[slot] = w.cooldown(f, slot, pick);
@@ -710,7 +711,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   if (slot == Slot::Dash) trigger(f, When::Dash);
   if (!weapon && slot < kInputSlots) trigger(f, When::Cast, -1, slot);
   if (const int i = slot == Slot::Skill || slot == Slot::Skill2 || slot == Slot::Skill3 ? trick(f, Trick::Coin) : -1; i >= 0 && random() < w.item(f, i)->trick.amount) {
-    if (a.charges > 1) f.stock[slot] = std::min(float(a.charges), f.stock[slot] + 1);
+    if (a.charges > 1) f.stock[slot] = std::min(float(w.charges(f, slot)), f.stock[slot] + 1);
     else f.cooldown[slot] = std::min(f.cooldown[slot], .4f);
     if (pick < kCarried) f.rack[slot][pick] = std::min(f.rack[slot][pick], .4f);
     Event& ev = emit(EventKind::ItemSprung, f, f.castDir);

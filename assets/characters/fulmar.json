@@ -14,14 +14,14 @@
   "abilities": {
     "attack": {
       "id": "nose_guns", "name": "Nose Guns", "clip": "attack", "icon": "ui/fulmar/nose_guns.png",
-      "about": "Two guns in the nose. They only fire where it points, and only you turn it: up, left, down or right. Get in line with whoever you want to hit.",
-      "cooldown": 0.14, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "shells": 36, "reload": 1.2, "forward": true,
+      "about": "Two guns in the nose. They only fire where it points, and only you turn it: up, left, down or right. Get in line with whoever you want to hit. They never run out of rounds.",
+      "cooldown": 0.14, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "forward": true,
       "effects": [{"kind": "projectile", "damage": 1.6, "speed": 27, "range": 11.5, "radius": 0.16, "count": 2, "apart": 0.46, "fx": "nose_round"}]
     },
     "skill": {
       "id": "heavy_rocket", "name": "Heavy Rocket", "clip": "cast", "icon": "ui/fulmar/heavy_rocket.png",
-      "about": "A heavy rocket towards the pointer. It is slow, and it bursts at whatever it meets. While it flies you can set it off.",
-      "cooldown": 4.2, "castTime": 0.14, "recover": 0.08, "moveScale": 0.95,
+      "about": "A heavy rocket towards the pointer. It is slow, and it bursts at whatever it meets. While it flies you can set it off. You carry three, and each one takes a while to come back.",
+      "cooldown": 5, "rest": 0.6, "charges": 3, "ammo": true, "castTime": 0.14, "recover": 0.08, "moveScale": 0.95,
       "effects": [{"kind": "projectile", "at": 0.08, "damage": 15, "knockback": 5, "speed": 10, "range": 16, "radius": 0.28, "splash": 1.5, "fx": "heavy_rocket"}]
     },
     "skill2": {
@@ -75,10 +75,10 @@
   "hangar": {
     "choose": 5, "place": 4, "arrive": 0.8, "charge": 0.1, "keeps": true,
     "refits": [
-      {"id": "third_barrel", "name": "Another Barrel", "icon": "ui/fulmar/third_barrel.png", "about": "The nose guns fire one more round at a time, and spread a little wider.", "most": 2, "for": "attack", "count": 1, "fan": 7},
+      {"id": "third_barrel", "name": "Another Barrel", "icon": "ui/fulmar/third_barrel.png", "about": "The nose guns fire one more round at a time, side by side.", "most": 2, "for": "attack", "count": 1},
       {"id": "hot_barrels", "name": "Hot Barrels", "icon": "ui/fulmar/hot_barrels.png", "about": "The nose guns fire 15% faster.", "most": 3, "stats": {"rate": 0.15}},
       {"id": "heavy_rounds", "name": "Heavy Rounds", "icon": "ui/fulmar/heavy_rounds.png", "about": "The nose guns hit 15% harder.", "most": 3, "stats": {"damage": {"physical": 0.15}}},
-      {"id": "long_belts", "name": "Long Belts", "icon": "ui/fulmar/long_belts.png", "about": "40% more rounds before a reload.", "most": 2, "weight": 0.7, "stats": {"ammo": 0.4}},
+      {"id": "spare_rocket", "name": "Spare Rocket", "icon": "ui/fulmar/spare_rocket.png", "about": "Carry one more heavy rocket.", "most": 2, "weight": 0.8, "stats": {"ammo": 0.33}},
       {"id": "plating", "name": "Plating", "icon": "ui/fulmar/plating.png", "about": "18 more health.", "most": 3, "stats": {"health": 18}},
       {"id": "patch_crew", "name": "Patch Crew", "icon": "ui/fulmar/patch_crew.png", "about": "The hull closes by itself: 0.9 health per second.", "most": 2, "weight": 0.8, "stats": {"regen": 0.9}},
       {"id": "big_engine", "name": "Bigger Engine", "icon": "ui/fulmar/big_engine.png", "about": "Flies 7% faster, and the afterburner is ready 15% sooner.", "most": 2, "stats": {"speed": 0.07, "dash": 0.15}},
