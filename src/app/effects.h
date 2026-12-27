@@ -13,6 +13,7 @@ struct FxStyle {
   int gun = 0;                   // 1 rifle, 2 sniper, 3 shotgun: tracers and muzzle flashes instead of magic
   enum Stuff { Light, Steel, Blood, Dust, Rubble, Tone } stuff = Light;   // what flies about; Rubble is dust that leaves a crater, Tone is sound: waves in the air
   bool glowing = true;           // the crater
+  bool burns = false;            // flies on a flame and trails smoke
   float lift = 0;                // upward acceleration of its sparks: positive burns, negative falls
 };
 // Known words in the fx id pick a look ("frost_nova", "fire_slash"); anything else uses the character colour.

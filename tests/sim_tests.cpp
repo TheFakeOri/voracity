@@ -5402,6 +5402,22 @@ TEST(hangar, the_nose_points_left_or_right) {
   CHECK(r.w.projectiles().size() == 1);
   if (!r.w.projectiles().empty()) NEAR(r.w.projectiles()[0].vel.x / r.w.projectiles()[0].vel.y, .5, .02);
 }
+TEST(hangar, a_button_turns_the_nose_up_and_down) {
+  Rig r = ship({0, 0}, Brain::Dummy, {0, -6});
+  const auto turn = [&](int by) { r.in.turn = by, r.step(), r.in.turn = 0, r.step(15); };
+  r.in.aim = {5, 1}, r.step(10);
+  const vec2 round[] = {{0, -1}, {-1, 0}, {0, 1}, {1, 0}};
+  for (const vec2 d : round) { turn(1); CHECK(glm::distance(dirOf(r.me().facing), d) < .01f && glm::distance(r.me().ahead(), d) < 1e-6f); }
+  turn(1);
+  r.in.aim = {-5, 1}, r.step(10);                            // up it stays up, wherever the aim goes
+  CHECK(glm::distance(dirOf(r.me().facing), vec2(0, -1)) < .01f);
+  r.in.hold[Attack] = true, r.step(40), r.in.hold[Attack] = false;
+  CHECK(r.hits > 4);
+  turn(-1);                                                   // the other way round
+  CHECK(glm::distance(dirOf(r.me().facing), vec2(1, 0)) < .01f);
+  r.in.aim = {5, 1}, r.step(10), r.in.aim = {-5, 1}, r.step(15);
+  CHECK(glm::distance(dirOf(r.me().facing), vec2(-1, 0)) < .01f);
+}
 TEST(hangar, a_rocket_is_set_off_in_the_air) {
   Rig r = ship({-6, 0}, Brain::Dummy, {1, 2.6f});
   r.in.aim = {6, 0};

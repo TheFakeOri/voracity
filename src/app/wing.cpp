@@ -13,7 +13,7 @@ void Game::wing(size_t index, float dt) {
   if (f.act == Act::Dead || docked(f) || v.seen < .5f) return;
   if (f.bay == Bay::Arriving) return;
   const float up = onPage() ? v.climb : 0.f;
-  const glm::vec3 nose = ground(dirOf(v.actor.ready() ? v.actor.facing() : v.facing) * std::cos(up), std::sin(up));
+  const glm::vec3 nose = ground(dirOf(onPage() ? v.side : v.actor.ready() ? v.actor.facing() : v.facing) * std::cos(up), std::sin(up));
   const float speed = glm::length(f.vel) / std::max(.1f, world_->def(f.def).speed);
   effects_.exhaust(f.id, ground(v.pos, kHull + v.up) - nose * kTail, nose, f.dashing ? 2.4f : f.stunned > 0 ? 0.f : .35f + .65f * std::min(1.f, speed), dt);
   if (f.storm <= 0) return;

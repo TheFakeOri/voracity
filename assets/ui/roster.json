@@ -2,7 +2,7 @@
 // face: what the portrait shows, metres to the side, height and size (see --portraits).
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.635, 0.56],
@@ -211,6 +211,28 @@
         "singularity": "A slow ball of ruin. Through a portal it does twice the damage."
       },
       "note": "Clouds don't care about walls and the orb gets worse in a portal. Set the doors first, then move people to where it hurts."
+    },
+    "fulmar": {
+      "face": [0.03, 1.06, 1.16],
+      "title": "The Flat Horizon", "role": "Flat flyer",
+      "about": "The mail plane went into the weather over Knellwater and came out on the wrong side of height. To the pilot the whole world is a drawing now, and there are still letters to deliver.",
+      "weight": 2, "reach": 4, "speed": 5, "trick": 5,
+      "moves": {
+        "nose_guns": "Rounds straight ahead, wherever the nose points. It looks to the side your pointer is on.",
+        "turn": "Turns the plane by a quarter: up, left, down, right. Up or down it stays that way until you turn it on. Guns, wind and lance follow the nose.",
+        "heavy_rocket": "A slow, heavy rocket towards the pointer. It bursts at whatever it meets.",
+        "air_storm": "Two seconds of rolling. The wind throws everybody forward, hurts them against walls and turns shots around.",
+        "rocket_boom": "Sets off your rocket wherever it is, in a wide blast. Upgrades can put something else here.",
+        "cluster_boom": "Sets off your rocket, and eight hot splinters fly to all sides.",
+        "swarm_rack": "Five small rockets that find their own way.",
+        "sun_lance": "After a moment, a lance of light straight ahead, through everybody.",
+        "afterburner": "A short burst of speed. Nothing can hit you on the way.",
+        "hangar": "Fade out of the world, take one of three upgrades, then choose where on the map you come back."
+      },
+      "keys": {
+        "skill3": ["Rocket Boom", "Sets off your rocket in a wide blast. Upgrades can put a cluster blast, a swarm of small rockets or a lance of light here instead."]
+      },
+      "note": "You see the world flat, like a drawing, and only you do. Damage brings the next upgrade sooner, and upgrades last for the whole match."
     }
   }
 }

@@ -14,7 +14,7 @@
   "abilities": {
     "attack": {
       "id": "nose_guns", "name": "Nose Guns", "clip": "attack", "icon": "ui/fulmar/nose_guns.png",
-      "about": "Two guns in the nose. They only fire where it points, straight to the left or to the right, so get level with whoever you want to hit.",
+      "about": "Two guns in the nose. They only fire where it points: to the side your pointer is on, or up and down once you have turned it. Get in line with whoever you want to hit.",
       "cooldown": 0.14, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "shells": 36, "reload": 1.2, "forward": true,
       "effects": [{"kind": "projectile", "damage": 1.6, "speed": 27, "range": 11.5, "radius": 0.16, "count": 2, "apart": 0.46, "fx": "nose_round"}]
     },
@@ -33,7 +33,7 @@
     "skill3": [
       {
         "id": "rocket_boom", "name": "Rocket Boom", "clip": "boom", "icon": "ui/fulmar/rocket_boom.png",
-        "about": "Sets off your rocket wherever it is, in a wide blast. Without a rocket in the air there is nothing to set off. A refit can put something else in its place.",
+        "about": "Sets off your rocket wherever it is, in a wide blast. Without a rocket in the air there is nothing to set off. An upgrade can put something else in its place.",
         "cooldown": 5, "castTime": 0.06, "recover": 0.06, "moveScale": 1,
         "effects": [{"kind": "detonate", "damage": 22, "knockback": 10, "radius": 3.1, "fx": "rocket_boom"}]
       },
@@ -67,7 +67,7 @@
     },
     "ult": {
       "id": "hangar", "name": "Off the Page", "clip": "ult", "icon": "ui/fulmar/hangar.png",
-      "about": "Fade out of the world, where nothing reaches you. Take one of three refits within five seconds, then choose where on the map you come back. Refits last for the whole match. The damage you deal makes this ready sooner.",
+      "about": "Fade out of the world, where nothing reaches you. Take one of three upgrades within five seconds, then choose where on the map you come back. Upgrades last for the whole match. The damage you deal makes this ready sooner.",
       "cooldown": 30, "warmup": 15, "castTime": 0.4, "recover": 0, "moveScale": 0.6,
       "effects": [{"kind": "refit", "at": 0.36, "fx": "off_the_page"}]
     }

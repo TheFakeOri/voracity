@@ -357,7 +357,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
   std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
   std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil; HangarDef hangar;
-  bool flat = false;                           // its player sees the world from the side, as a flat picture: it only ever looks to the left or to the right (-x or x), whichever side the aim is on
+  bool flat = false;                           // its player sees the world from the side, as a flat picture: it looks to the left or to the right (-x or x) and turns around when the aim changes sides, and Input::turn turns it by a quarter, up and down as well
   EyesDef eyes; float tall = 1.8f;             // tall: metres, for shots that can miss above it
   MusicDef music;
   int pack = 1;                                // this many creatures at once, not counting a boss
@@ -533,6 +533,8 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   // The hangar: where in it, seconds left there, the refits to choose from (places in HangarDef::refits, kNoCard = none) and the marked one of them, where it
   // will come back, and how many times each refit is built in.
   Bay bay = Bay::Out; float bayTime = 0; uint8_t refits[kOffered]{kNoCard, kNoCard, kNoCard}, refit = 0; glm::vec2 landing{0}; uint8_t fitted[kRefits]{};
+  uint8_t nose = 0; int8_t aside = 1;          // of a flat one: where the nose points, in quarter turns from the right over the top; the side its aim was on last, -1 or 1
+  glm::vec2 ahead() const { constexpr float kX[] = {1, 0, -1, 0}, kY[] = {0, -1, 0, 1}; return {kX[nose & 3], kY[nose & 3]}; }
   bool aloft() const { return height > 0 || rift > 0 || bay != Bay::Out; }     // not on the ground, or not in the world at all
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts

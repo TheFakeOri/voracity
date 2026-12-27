@@ -154,6 +154,7 @@ struct World::Ops {
   void dock(Fighter&);                              // goes in
   void fit(Fighter&, int which);                    // builds one in
   void launch(Fighter&);                            // sets out for the chosen place
+  void heading(Fighter&, const Input&);
   void detonate(Fighter&, const Effect&);
   void seek(Projectile&);
   void choose(const Fighter&, Input&);              // a bot in the hangar

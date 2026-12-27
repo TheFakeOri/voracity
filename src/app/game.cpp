@@ -359,6 +359,7 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   const bool grows = eyes || world_->def(me.def).grow.exists() || world_->commands(me.def);      // then the right button belongs to that
   if (eyes) {}
   else if (grows) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB});
+  else if (world_->def(me.def).flat) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB}, GLFW_MOUSE_BUTTON_RIGHT);        // X turns it
   else keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB, Pad::X}, GLFW_MOUSE_BUTTON_RIGHT);
   const bool orders = !eyes && !world_->def(me.def).grow.exists() && world_->commands(me.def);       // a controller has its own way for those
   input_.grow = eyes ? in.keyDown(GLFW_KEY_R) || in.padDown(Pad::B) : grows && (in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padDown(Pad::X)));
@@ -378,6 +379,10 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   const int steps = int(std::trunc(wheel_));
   wheel_ -= float(steps);
   turns_ = std::clamp(turns_ + steps + int(in.keyPressed(GLFW_KEY_V)) + int(in.padPressed(Pad::Right)) - int(in.padPressed(Pad::Left)), -4, 4);
+  if (world_->def(me.def).flat) {
+    turns_ = std::clamp(turns_ + int(in.padPressed(Pad::X)) - 2 * int(in.padPressed(Pad::Right)) + 2 * int(in.padPressed(Pad::Left)), -4, 4);       // to the right is clockwise
+    if (docked(me)) turns_ = 0;
+  }
   if (eyes) { lookAround(in, dt); return; }
   if (!cameras().empty()) {                      // the wheel goes through the cameras then
     if (const int by = turns_; by != 0) turnToCamera(by), turns_ = 0;
@@ -1325,7 +1330,11 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const float speed = glm::length(f.vel);
     const glm::vec2 lean = f.act == Act::Dead ? glm::vec2(0) : f.vel / std::max(speed, 1.f) * (f.dashing ? .3f : std::min(speed, 6.f) * .016f);
     v.lean += (lean - v.lean) * damp(14, dt);
-    if (const CharacterDef& d = world_->def(f.def); d.flat) v.climb += (-.42f * f.vel.y / std::max(1.f, d.speed) - v.climb) * damp(9, dt);
+    if (const CharacterDef& d = world_->def(f.def); d.flat) {
+      if (!(f.nose & 1)) v.side += ((f.nose ? -kPi : kPi) / 2 - v.side) * damp(24, dt);
+      const float up = f.nose & 1 ? (f.nose == 1 ? 1.f : -1.f) : 0.f, lean = .42f / std::max(1.f, d.speed);       // it leans into the way it flies
+      v.climb += (up * kPi / 2 - lean * (up != 0 ? up * f.vel.x * (v.side > 0 ? 1.f : -1.f) : f.vel.y) - v.climb) * damp(up != 0 || std::abs(v.climb) > .5f ? 20.f : 9.f, dt);
+    }
     v.jolt *= std::exp(-16.f * dt);
     for (int k = 0; k < 4; ++k) {
       const float step = std::min(dt, .1f) / 4;
@@ -1625,8 +1634,9 @@ Instance Game::fighterInstance(size_t index) const {
   const glm::vec2 over = v.lean + v.tilt;
   if (float l = glm::length(over); l > 1e-3f) m = glm::rotate(m, l, glm::vec3(over.y / l, 0, -over.x / l));
   if (v.actor.ready()) {
-    i.transform = glm::scale(glm::rotate(m, v.actor.facing() + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale * large));
-    if (v.climb != 0 && onPage())              // where there is no height, up the page is up
+    const bool page = world_->def(f.def).flat && onPage();
+    i.transform = glm::scale(glm::rotate(m, (page ? v.side : v.actor.facing()) + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale * large));
+    if (page)                                  // where there is no height, up the page is up
       i.transform = glm::translate(glm::rotate(glm::translate(i.transform, glm::vec3(0, 1.05f, 0)), -v.climb, glm::vec3(1, 0, 0)), glm::vec3(0, -1.05f, 0));
     if (v.coils.exists()) i.glow = v.coils.glow;
     v.actor.pose(i);

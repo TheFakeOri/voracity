@@ -108,6 +108,17 @@ void World::Ops::hangar(Fighter& f, const Input& in) {
 }
 
 // ---- shots
+// Somebody flat turns around when the aim changes sides, and by a quarter whenever its player says so. Pointing up or down it stays that way until then.
+void World::Ops::heading(Fighter& f, const Input& in) {
+  constexpr float kPast = .3f;                   // how far to the other side the aim has to be
+  if (f.act == Act::Dead || f.stunned > 0 || f.entering > 0) return;
+  if (const float off = in.aim.x - f.pos.x; off * float(f.aside) < -kPast) {
+    f.aside = int8_t(-f.aside);
+    if (!(f.nose & 1)) f.nose = f.aside > 0 ? 0 : 2;
+  }
+  if (in.turn != 0 && !in.draft) f.nose = uint8_t((f.nose + (in.turn > 0 ? 1 : 3)) & 3);
+}
+
 void World::Ops::detonate(Fighter& f, const Effect& e) {
   Memory& m = w.memory_[size_t(f.id)];
   uint64_t struck = 0;                           // everybody once, however many go off
@@ -115,7 +126,7 @@ void World::Ops::detonate(Fighter& f, const Effect& e) {
     if (!bursts(f, p)) continue;
     m.boom = p.pos;
     const glm::vec2 way = norm(p.vel, f.castDir), c = p.pos - way * .1f;
-    Event& ev = emit(EventKind::EffectFired, f, way, f.castSlot);
+    Event& ev = emit(EventKind::Detonated, f, way, f.castSlot);
     ev.pos = p.pos, ev.amount = e.radius, ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick;
     for (Thing& t : w.things_) if (const glm::vec2 near = nearest(t, c); glm::distance(near, c) <= e.radius) strike(t, f, e.damage, near, norm(near - c, way));
     for (const Fighter& t : w.fighters_) {
@@ -172,7 +183,8 @@ void World::Ops::pilot(const Fighter& self, const Fighter& foe, Input& in, bool 
   Memory& m = w.memory_[size_t(self.id)];
   const CharacterDef& me = w.def(self.def);
   const float body = me.width() - .03f;
-  const glm::vec2 to = m.seenPos - self.pos;
+  const glm::vec2 to = m.seenPos - self.pos, nose = self.ahead();
+  const float along = glm::dot(to, nose), across = std::abs(to.x * nose.y - to.y * nose.x);
   const float dist = glm::length(to), side = to.x < 0 ? -1.f : 1.f, wide = w.def(foe.def).radius;
   const Effect& shot = w.ability(self, Slot::Attack).effects.front();
   const auto clear = [&](glm::vec2 at) { return !sweepCircle(w.ground(), self.pos, at, body, true).hit; };
@@ -202,6 +214,11 @@ void World::Ops::pilot(const Fighter& self, const Fighter& foe, Input& in, bool 
   if (glm::length(in.move) < .1f || self.stunned > 0 || glm::distance(self.pos, m.stuckPos) > .3f) m.stuckTime = 0, m.stuckPos = self.pos;
   if (m.stuckTime > .6f) m.stuckTime = 0, m.evadeDir = dirOf(random(0, kTwoPi)), m.evade = .3f, m.pathTime = 0;
   in.aim = self.pos + glm::vec2((m.visible ? side : in.move.x < -.1f ? -1.f : in.move.x > .1f ? 1.f : sinOf(self.facing)) * 5.f, m.visible ? to.y : 0.f);
+  if (m.visible) {                               // up or down only for somebody who is right there, and not at once
+    const bool upright = std::abs(to.x) < wide + .5f && std::abs(to.y) > 1.6f * std::abs(to.x) + .8f;
+    const int by = ((upright ? (to.y < 0 ? 1 : 3) : to.x < 0 ? 2 : 0) - self.nose + 4) % 4;
+    if (by != 0 && random(0, 1) < (upright ? .07f : .16f)) in.turn = by == 3 ? -1 : 1;
+  }
   if (self.castSlot >= 0 && self.castSlot != Slot::Attack) return;
   const auto can = [&](int s) { return me.abilities[s].exists() && w.ready(self, s) && !m.held[s]; };
   const float reach = w.stormReach(self);
@@ -223,12 +240,12 @@ void World::Ops::pilot(const Fighter& self, const Fighter& foe, Input& in, bool 
       if (m.skill && (!m.visible || self.health < w.most(self) * .6f || dist > 5)) return void(in.hold[s] = true);
     } else if (m.skill && m.visible && sight && foe.height < Fighter::kHigh) {
       const bool ahead = w.ability(self, s).forward;
-      if (dist > e.range * by.range * .85f || (ahead && std::abs(to.y) > wide + e.radius * .7f)) continue;
+      if (dist > e.range * by.range * .85f || (ahead && (along < 0 || across > wide + e.radius * .7f))) continue;
       const glm::vec2 at = m.seenPos + m.seenVel * (dist / std::max(1.f, e.speed) * m.lead) - self.pos;
       if (!ahead) in.aim = self.pos + glm::vec2(at.x * cosOf(m.aimError) - at.y * sinOf(m.aimError), at.y * cosOf(m.aimError) + at.x * sinOf(m.aimError));
       return void(in.hold[s] = true);
     }
   }
-  if (m.attack && m.visible && sight && foe.height < Fighter::kHigh && std::abs(to.y) < wide + .45f + std::abs(m.aimError) && std::abs(to.x) < shot.range * .95f) in.hold[Slot::Attack] = true;
+  if (m.attack && m.visible && sight && foe.height < Fighter::kHigh && along > 0 && across < wide + .45f + std::abs(m.aimError) && along < shot.range * .95f) in.hold[Slot::Attack] = true;
 }
 }  // namespace vor

@@ -8,7 +8,6 @@ namespace {
 constexpr float kPi = 3.14159265f, kEps = 1e-4f, kKnockKeep = .8607079764f /* exp(-9 * kStep) */, kMaxKnock = 24.f, kFlinch = .2f;
 constexpr float kReloadIdle = 1.2f;   // a gun that isn't empty is topped up after this long without a shot
 constexpr float kZoneTick = .25f, kLobRadius = .12f, kBlindSight = .3f, kAirTurn = 3.2f;
-constexpr float kNose = .3f;               // how far to the other side the aim has to be until somebody flat turns around
 constexpr float kUnderRoof = 2.4f, kFormOver = .001f;
 constexpr float kFollowThrough = .1f;      // seconds a fighter keeps facing its blow after it fell
 constexpr float kBatted = 12;              // how far off the pointer counts for the way something is knocked
@@ -291,7 +290,7 @@ void World::Ops::faceEnemy(Fighter& f) {
   for (const Fighter& o : w.fighters_)
     if (o.team != f.team && o.act != Act::Dead && (!best || glm::distance(o.pos, f.pos) < glm::distance(best->pos, f.pos))) best = &o;
   glm::vec2 dir = norm(best ? best->pos - f.pos : -f.pos, {0, 1});
-  if (w.def(f.def).flat) dir = {dir.x < 0 ? -1.f : 1.f, 0};
+  if (w.def(f.def).flat) f.nose = dir.x < 0 ? 2 : 0, f.aside = dir.x < 0 ? -1 : 1, dir = f.ahead();
   f.facing = angleOf(dir);
   f.castDir = dir;
 }
@@ -426,7 +425,8 @@ void World::Ops::control(Fighter& f, const Input& in) {
   rage(f);
   if (f.bay != Bay::Out) return hangar(f, in);
   if (f.aloft()) return glide(f, in);
-  if (in.turn != 0 && !in.draft) turn(f, in);
+  if (d.flat) heading(f, in);
+  else if (in.turn != 0 && !in.draft) turn(f, in);
   cards(f, in);
   grow(f, in);
   command(f, in);
@@ -648,7 +648,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   const Thing* goal = hanging(f, m.goal);
   const glm::vec2 toAim = (goal ? goal->pos : in.aim) - f.pos;
   f.castDir = hops > 0 ? f.castDir : norm(toAim, dirOf(f.facing));
-  if (a.forward) f.castDir = {std::abs(toAim.x) > kNose ? (toAim.x < 0 ? -1.f : 1.f) : sinOf(f.facing) < 0 ? -1.f : 1.f, 0};
+  if (a.forward) f.castDir = f.ahead();
   if (slot == Slot::Dash && !a.free() && !web && glm::length(in.move) > .1f) f.castDir = glm::normalize(in.move);  // dash where you run
   const float farther = w.extent(f, slot).range;
   float reach = 0;
@@ -1215,8 +1215,8 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
   f.knock *= kKnockKeep;
   if (glm::length(f.knock) < .05f) f.knock = {0, 0};
 
-  if (d.flat) {                                  // which only has two sides
-    if (const float off = in.aim.x - f.pos.x; f.stunned <= 0 && f.entering <= 0) face(f, {std::abs(off) > kNose ? off : sinOf(f.facing), 0}, 26.f);
+  if (d.flat) {
+    if (f.stunned <= 0 && f.entering <= 0) face(f, f.ahead(), 26.f);
     return;
   }
   // Everyone looks where they aim. Only a blow on its way, or a dash, holds its own direction.

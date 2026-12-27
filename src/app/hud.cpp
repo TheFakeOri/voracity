@@ -522,6 +522,7 @@ void Hud::ammo(Ui& ui, const World& world, const Fighter& f, glm::vec2 corner, f
   const float after = x + Ui::width(now, large) + 7;
   ui.text({after, corner.y - 20}, "/", {24, kFaint, kNarrow, 0});
   ui.text({after + 13, corner.y - 20}, all, small);
+  if (def.flat && !dead) hints(ui, {x + 96, corner.y - 92}, {{"V", "Turn"}});
   const Box bar{{x, corner.y - 3}, {wide, 4}};
   ui.rect(bar.grown(1), with(kInk, .8f), 1);
   const float full = loading ? 1 - saturate(f.reload / std::max(.01f, f.reloadFor)) : float(left) / float(most);
