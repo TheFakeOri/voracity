@@ -125,7 +125,7 @@ void World::Ops::detonate(Fighter& f, const Effect& e) {
     ev.pos = p.pos, ev.amount = e.radius, ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick;
     for (Thing& t : w.things_) if (const glm::vec2 near = nearest(t, c); glm::distance(near, c) <= e.radius) strike(t, f, e.damage, near, norm(near - c, way));
     for (const Fighter& t : w.fighters_) {
-      if ((struck >> unsigned(t.id) & 1) || !canHit(f.team, t) || t.up() || glm::distance(t.pos, c) > e.radius + w.def(t.def).radius || !sees(c, t.pos)) continue;
+      if ((struck >> unsigned(t.id) & 1) || !canHit(f.team, t) || t.up() || glm::distance(w.flesh(t, c), c) > e.radius + w.def(t.def).radius || !sees(c, t.pos)) continue;
       struck |= uint64_t(1) << unsigned(t.id);
       hits.push_back({f.id, t.id, f.castSlot, norm(t.pos - c, way), e});
     }

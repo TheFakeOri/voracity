@@ -321,9 +321,9 @@ Vorago always crawls on. It turns towards the pointer, or to where the move keys
 
 | Ability | What it does |
 |---|---|
-| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which takes 20% more damage. A full-grown body is 16 metres long and hurts 60% more. |
+| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which is long and takes 20% more damage. A full-grown body is 16 metres long and hurts 60% more. |
 | Windfall (1) | A big orb appears right in front of the head, worth twelve small ones. |
-| Undertow (2) | The jaws open and everybody close by is dragged to the head, or against the body if that is in between. Reaches 5.5 metres, more than twice as far when full-grown. |
+| Undertow (2) | The jaws open and everybody close by is dragged to the head, or against the body if that is in between. Reaches 4 metres, more than twice as far when full-grown. |
 | Carapace (3) | Plates snap shut around the head for 1.2 seconds. Nothing hurts it, shots stop at it, and touching it hurts like touching the body. Every 16 seconds. |
 | Glowrun (hold Space or left click) | Sprints at 1.6 times the speed. The body glows and shrinks for as long as it lasts, and half of what it loses stays behind as orbs. |
 | The Dry River (R) | A sandstorm blows towards the pointer for five seconds. It carries every enemy within 20 metres that way, and Vorago too. Whoever it presses against something is ground down until they get away. |

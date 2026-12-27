@@ -62,7 +62,7 @@ void World::Ops::ride(Thing& t) {
   if (!k.orders.leaps)
     for (const Fighter& f : w.fighters_) {
       float at = 0;
-      if ((t.hitMask & bit(f.id)) || !canHit(t.team, f) || f.up() || !sweepHits(from, t.pos, k.radius, f.pos, w.def(f.def).radius, at)) continue;
+      if ((t.hitMask & bit(f.id)) || !canHit(t.team, f) || f.up() || !w.brushes(from, t.pos, k.radius, f, at)) continue;
       t.hitMask |= bit(f.id);
       for (const Effect& e : k.orders.pass) hits.push_back({t.owner, f.id, t.slot, dirOf(t.angle), e});
     }
@@ -127,7 +127,7 @@ bool World::Ops::rebound(Projectile& p, glm::vec2 normal) {
 void World::Ops::settle(const Projectile& p) {
   const Fighter& by = w.fighters_[size_t(p.owner)];
   const float room = w.def(p.def).things[size_t(p.effect.index)].radius;
-  if (!p.effect.through) for (const Fighter& f : w.fighters_) if (f.act != Act::Dead && f.team == p.team && glm::distance(f.pos, p.pos) < room + w.def(f.def).radius) {   // never on its own side's toes
+  if (!p.effect.through) for (const Fighter& f : w.fighters_) if (f.act != Act::Dead && f.team == p.team && glm::distance(w.flesh(f, p.pos), p.pos) < room + w.def(f.def).radius) {   // never on its own side's toes
     if (!p.effect.brittle) return;
     Event e;
     e.kind = EventKind::WallHit, e.fighter = p.owner, e.pos = p.pos, e.dir = norm(p.vel, {0, 1}), e.fx = p.effect.fx;

@@ -192,7 +192,8 @@ void Game::coil(FrameScene& scene, size_t index, const Instance& head) const {
   if (c.storm > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {world_->stormReach(f), .10f}, glm::vec4(.86f, .60f, .30f, .45f * c.storm), 1});
   if (f.castSlot == Ult && f.storm <= 0 && f.castTime < world_->casting(f).castTime) scene.decals.push_back({DecalShape::Arrow, v.pos, angleOf(f.castDir), {5.5f, .8f}, glm::vec4(.95f, .66f, .32f, .8f), saturate(f.castTime / .4f)});
   if (c.shut > 0) scene.lights.push_back({ground(v.pos, 1.1f), 2.8f, glm::vec3(1.f, .55f, .18f) * 4.f * c.shut * (1.3f - c.shut)});
-  for (float at = .9f; at + .5f < c.length; at += 1) {           // whose it is, and where it hurts
+  const CoilDef& def = world_->def(f.def).coil;
+  for (float at = def.at(def.behind, f.bulk) + .5f; at + .5f < c.length; at += 1) {           // whose it is, and where it hurts
     const float seen = lie.seen(at);
     if (seen <= .02f) continue;
     const glm::vec2 a = World::along(f, at + late), b = World::along(f, at + late + 1.02f), way = b - a;

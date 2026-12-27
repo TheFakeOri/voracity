@@ -861,13 +861,13 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     for (const Fighter& t : w.fighters_) {
       if (!canHit(f.team, t) || t.up()) continue;
       const float tr = w.def(t.def).radius;
-      const glm::vec2 to = t.pos - f.pos;
+      const glm::vec2 at = w.flesh(t, f.pos), to = at - f.pos;
       const float d = glm::length(to);
       if (d - tr > e.range) continue;
       // Touching the edge of the cone is enough: widen the angle by the size of the target.
       const float widen = d > tr ? asinOf(tr / d) : kPi;
       if (std::abs(std::remainder(angleOf(to) - angleOf(f.castDir), 2 * kPi)) > e.halfAngle + widen) continue;
-      if (sees(f.pos, t.pos)) any = true, hits.push_back({f.id, t.id, f.castSlot, norm(to, f.castDir), e});
+      if (sees(f.pos, at)) any = true, hits.push_back({f.id, t.id, f.castSlot, norm(to, f.castDir), e});
     }
     if (any && f.castSlot == Slot::Attack) met(f);
     if (e.bats) bat(f, e);
@@ -882,7 +882,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     for (Thing& t : w.things_) if (const glm::vec2 near = nearest(t, c); glm::distance(near, c) <= e.radius) strike(t, f, e.damage, near, norm(near - c, f.castDir));
     const bool buried = overlaps(w.ground(), c, 0, false);
     for (const Fighter& t : w.fighters_) {
-      if (!canHit(f.team, t) || t.up() || glm::distance(t.pos, c) > e.radius + w.def(t.def).radius) continue;
+      if (!canHit(f.team, t) || t.up() || glm::distance(w.flesh(t, c), c) > e.radius + w.def(t.def).radius) continue;
       if (buried || sees(c, t.pos)) hits.push_back({f.id, t.id, f.castSlot, norm(t.pos - c, f.castDir), e});
     }
   } else if (e.kind == EffectKind::Lob) {
@@ -959,7 +959,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
     p.vel = norm(way, {0, 1}) * p.effect.speed, p.travelled += step;
     p.pos = far <= step ? owner.pos : from + way * (step / far);
     for (const Fighter& t : w.fighters_)
-      if (float at = 0; !(p.hitMask & bit(t.id)) && canHit(p.team, t) && !t.up() && sweepHits(from, p.pos, p.radius, t.pos, w.def(t.def).radius, at)) p.hitMask |= bit(t.id), hits.push_back({p.owner, t.id, p.slot, norm(p.vel, {0, 1}), p.effect});
+      if (float at = 0; !(p.hitMask & bit(t.id)) && canHit(p.team, t) && !t.up() && w.brushes(from, p.pos, p.radius, t, at)) p.hitMask |= bit(t.id), hits.push_back({p.owner, t.id, p.slot, norm(p.vel, {0, 1}), p.effect});
     if (glm::distance(p.pos, owner.pos) > w.def(owner.def).radius) return true;
     for (float& t : owner.again) t = 0;
     emit(EventKind::Returned, owner, norm(p.vel, {0, 1}), p.slot);
@@ -1013,7 +1013,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
     float at = 0;
     const bool friendly = p.effect.trade && t.team == p.team && t.id != p.owner && t.act != Act::Dead && !t.aloft() && t.entering <= 0;
     if ((p.hitMask & bit(t.id)) || (!canHit(p.team, t) && !friendly)) continue;
-    if (!sweepHits(from, to, p.radius, t.pos, w.def(t.def).radius, at) || (wall.hit && at > wall.t && (p.bore != 1 || wall.border)) || struck(p, t, from, dir) <= 0) continue;
+    if (!w.brushes(from, to, p.radius, t, at) || (wall.hit && at > wall.t && (p.bore != 1 || wall.border)) || struck(p, t, from, dir) <= 0) continue;
     if (p.bore == 1 && wall.hit && at > wall.t) p.bore = 2, p.effect.damage *= p.effect.boreLeft;
     if (p.effect.pierce) hit(t, at);
     else if (at < firstT) first = &t, firstT = at;
@@ -1071,7 +1071,7 @@ void World::Ops::burst(const Projectile& p, int struck) {
   w.events_.push_back(std::move(e));
   const glm::vec2 c = p.pos - norm(p.vel, {0, 1}) * .1f;
   for (const Fighter& t : w.fighters_)
-    if (t.id != struck && canHit(p.team, t) && glm::distance(t.pos, c) <= p.effect.splash + w.def(t.def).radius && sees(c, t.pos))
+    if (t.id != struck && canHit(p.team, t) && glm::distance(w.flesh(t, c), c) <= p.effect.splash + w.def(t.def).radius && sees(c, t.pos))
     {
       hits.push_back({p.owner, t.id, p.slot, norm(t.pos - c, norm(p.vel, {0, 1})), p.effect});
       if (p.shot) shots.push_back({p.owner, p.shot, Shot::Hit});
@@ -1095,8 +1095,9 @@ bool World::Ops::fly(Lob& l) {
   if (e.index >= 0) put(w.fighters_[size_t(l.owner)], e.index, l.to, angleOf(norm(l.to - l.from, {0, 1})), l.slot, -1, l.def);
   for (Thing& t : w.things_) if (const glm::vec2 near = nearest(t, l.to); e.damage > 0 && glm::distance(near, l.to) <= e.radius) strike(t, w.fighters_[size_t(l.owner)], e.damage, near, norm(near - l.to, {0, 1}));
   for (Fighter& t : w.fighters_) {
-    const float d = glm::distance(t.pos, l.to);
-    if (!canHit(l.team, t) || d > e.radius + w.def(t.def).radius || !w.clearSight(l.to, t.pos)) continue;
+    const glm::vec2 at = w.flesh(t, l.to);
+    const float d = glm::distance(at, l.to);
+    if (!canHit(l.team, t) || d > e.radius + w.def(t.def).radius || !w.clearSight(l.to, at)) continue;
     if (e.damage > 0 || e.stun > 0 || e.slow > 0 || !e.apply.empty()) hits.push_back({l.owner, t.id, l.slot, norm(t.pos - l.to, dirOf(t.facing)), e});
     if (e.blind > 0 && !w.def(t.def).blind) {
       const bool looking = d < .5f || glm::dot(dirOf(t.facing), (l.to - t.pos) / d) > -.2f;
@@ -1124,7 +1125,7 @@ bool World::Ops::burn(Zone& z) {
   if (z.next < kEps) {
     z.next += kZoneTick;
     for (const Fighter& t : w.fighters_)
-      if (canHit(z.team, t) && t.air <= 0 && glm::distance(t.pos, z.pos) < z.radius + w.def(t.def).radius * .5f && w.clearSight(z.pos, t.pos))   // hopping over it is safe
+      if (canHit(z.team, t) && t.air <= 0 && glm::distance(w.flesh(t, z.pos), z.pos) < z.radius + w.def(t.def).radius * .5f && w.clearSight(z.pos, w.flesh(t, z.pos)))   // hopping over it is safe
         hits.push_back({z.owner, t.id, z.slot, norm(t.pos - z.pos, {0, 1}), z.effect, false, false, true});
   }
   return z.age < z.life - kEps;
@@ -1145,7 +1146,7 @@ bool World::Ops::retrace(Echo& x) {
   for (const Fighter& t : w.fighters_) {
     float at = 0;
     if ((x.hitMask & bit(t.id)) || !canHit(x.team, t) || t.up()) continue;
-    if (!sweepHits(from, to, x.radius, t.pos, w.def(t.def).radius, at) || !sees(to, t.pos)) continue;
+    if (!w.brushes(from, to, x.radius, t, at) || !sees(to, t.pos)) continue;
     x.hitMask |= bit(t.id);
     hits.push_back({x.owner, t.id, x.slot, dir, x.effect});
   }
@@ -1228,7 +1229,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
       for (const Fighter& t : w.fighters_) {
         float at = 0;
         if ((m.dashHits & bit(t.id)) || !canHit(f.team, t) || t.up()) continue;
-        if (!sweepHits(from, f.pos, std::max(m.dash.radius, radius), t.pos, w.def(t.def).radius, at) || !sees(f.pos, t.pos)) continue;
+        if (!w.brushes(from, f.pos, std::max(m.dash.radius, radius), t, at) || !sees(f.pos, t.pos)) continue;
         m.dashHits |= bit(t.id);
         hits.push_back({f.id, t.id, m.dashSlot, norm(f.castDir + .5f * norm(t.pos - from, f.castDir), f.castDir), m.dash});
       }
@@ -1271,9 +1272,10 @@ void World::Ops::separate() {
         continue;
       }
       const auto wide = [&](const CharacterDef& d) { return d.coil.exists() ? d.radius * .55f : d.radius; };      // a head on the ground slips past, so that the body behind it can touch
-      const float ra = wide(da), rb = wide(db), overlap = ra + rb - glm::distance(a.pos, b.pos);
+      const glm::vec2 pa = w.flesh(a, b.pos), pb = w.flesh(b, pa);
+      const float ra = wide(da), rb = wide(db), overlap = ra + rb - glm::distance(pa, pb);
       if (overlap <= 0) continue;
-      const glm::vec2 push = norm(b.pos - a.pos, dirOf(float(i + 3 * j))) * std::min(overlap * .4f, .11f);
+      const glm::vec2 push = norm(pb - pa, dirOf(float(i + 3 * j))) * std::min(overlap * .4f, .11f);
       const bool heavyA = da.summon.boss && !db.summon.boss, heavyB = db.summon.boss && !da.summon.boss;   // a boss doesn't budge
       if (!heavyA) slide(w.ground(), a.pos, -push, da.width());
       if (!heavyB) slide(w.ground(), b.pos, push, db.width());
@@ -1403,7 +1405,7 @@ void World::Ops::deaths() {
       Event& ev = emit(EventKind::Detonated, f, dirOf(f.facing));
       ev.fighter = f.owner, ev.amount = e.radius, ev.fx = e.fx;
       for (const Fighter& o : w.fighters_)
-        if (canHit(f.team, o) && !o.up() && glm::distance(o.pos, f.pos) <= e.radius + w.def(o.def).radius && w.clearSight(f.pos, o.pos))
+        if (canHit(f.team, o) && !o.up() && glm::distance(w.flesh(o, f.pos), f.pos) <= e.radius + w.def(o.def).radius && w.clearSight(f.pos, o.pos))
           hits.push_back({f.owner, o.id, -1, norm(o.pos - f.pos, dirOf(f.facing)), e});
     }
   }

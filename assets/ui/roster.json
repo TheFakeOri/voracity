@@ -167,7 +167,7 @@
       "note": "You see the fight through his eyes, everybody else sees it from above. What is behind you, you have to hear."
     },
     "vorago": {
-      "face": [0.12, 1.42, 2.2],
+      "face": [0.10, 1.42, 2.75],
       "title": "The Long Hunger", "role": "Serpent",
       "about": "When the river took the abbey, something under it opened its mouth and swallowed the bells, the lamps and everybody who still sang. It has been hungry ever since. On quiet nights you can hear them ring inside it.",
       "weight": 2, "reach": 4, "speed": 4, "trick": 5,
