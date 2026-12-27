@@ -13,7 +13,7 @@ const std::vector<LastingDef>& common() {        // in the order of enum Shared
     one(Stun, "stun", "Stunned").stun = true, c[Stun].time = 1;
     one(Slow, "slow", "Slowed").slow = 1;
     one(Blind, "blind", "Blinded").blind = true, c[Blind].time = 2;
-    one(Bleed, "bleed", "Bleeding").damage = 1, c[Bleed].most = 6, c[Bleed].time = 8;
+    one(Bleed, "bleed", "Bleeding").damage = 1, c[Bleed].most = kNoLimit, c[Bleed].time = 8;
     one(Lit, "lit", "Lit").most = 60, c[Lit].weak[size_t(DamageType::Magical)] = .005f, c[Lit].time = 3, c[Lit].wear = Wear::OneByOne, c[Lit].full = "stun", c[Lit].fullIndex = Stun, c[Lit].fullTime = 3.5f;
     one(Haste, "haste", "Faster").haste = 1, c[Haste].good = true;
     one(Boost, "boost", "Stronger").boost = 1, c[Boost].good = true;
