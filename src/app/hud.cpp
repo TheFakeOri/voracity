@@ -264,6 +264,45 @@ void Hud::choices(Ui& ui, glm::vec2 bottom, const World& world, const Fighter& f
 }
 
 // What works for or against the player at the moment.
+// Between the songs: how fast the next one is and which notes it has. During a song: its parts, how strong it has become, and what its chord would be worth now.
+void Hud::music(Ui& ui, Box b, const World& world, const Fighter& f, const HudMode& mode) const {
+  const MusicDef& m = world.def(f.def).music;
+  const float y = b.mid().y;
+  const auto percent = [](float more) { return "+" + whole(std::max(0.f, more) * 100) + "%"; };
+  ui.rect(b, with(kInk, .80f), 3);
+  if (f.playing()) {
+    const SongDef& song = world.song(f);
+    const int parts = int(song.parts.size());
+    const float earned = world.earned(f), wide = 156 / float(parts);
+    for (int i = 0; i < parts; ++i) {
+      const Box part{{b.pos.x + 10 + wide * float(i), y - 4}, {wide - 5, 8}};
+      const float over = saturate(world.played(f) * float(parts) - float(i));
+      ui.rect(part, with(kBone, .16f), 1);
+      if (over > 0) ui.shade({part.pos, {part.size.x * over, part.size.y}}, kBrass, kGlow, {1, 0}, 1);
+    }
+    ui.text({b.pos.x + 176, y}, percent(world.flair(f) - 1), {19, f.level > 0 ? kGlow : kBone, kNarrow, .02f});
+    const std::string worth = whole(earned * 100) + "%";
+    const Letters what{16, kDim, kNarrow, .03f}, much{19, earned > .5f ? kGlow : kBone, kNarrow, .02f, 2};
+    ui.text({b.right() - 10, y}, worth, much);
+    const float right = b.right() - 56 - Ui::width("End with a chord", what);
+    ui.text({right, y}, "End with a chord", what), ui.key({right - 8 - Ui::keyWidth("G", 21), y}, "G", 21);
+    return;
+  }
+  const int speed = std::min(mode.songs / MusicDef::kHands, int(m.speeds.size()) - 1), hand = mode.songs % MusicDef::kHands;
+  float x = b.pos.x + 9;
+  const auto choice = [&](const std::string& name, bool on) {
+    const Letters l{17, on ? kGlow : with(kDim, .62f), kNarrow, .03f};
+    const float w = ui.text({x, y}, name, l);
+    if (on) ui.rect({{x, y + 10}, {w, 2}}, kBrass);
+    x += w + 11;
+  };
+  x += ui.key({x, y}, "Wheel", 21) + 8;
+  for (int i = 0; i < int(m.speeds.size()); ++i) choice(m.speeds[size_t(i)].name, i == speed);
+  x += 9;
+  x += ui.key({x, y}, "G", 21) + 8;
+  for (int i = 0; i < MusicDef::kHands; ++i) choice(m.hands[i].name, i == hand);
+  ui.text({b.right() - 10, y}, percent(m.power(speed, hand) * m.levels[f.level] * (1 + m.boost(f.run)) - 1), {19, f.level > 0 ? kGlow : kBone, kNarrow, .02f, 2});
+}
 void Hud::state(Ui& ui, glm::vec2 centre, const Content& content, const World& world, const Fighter& f) const {
   struct Chip { std::string text; glm::vec4 color; int icon = -1; };
   std::vector<Chip> list;
@@ -341,8 +380,9 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     ui.text({strip.right() + 12, strip.mid().y}, whole(f.bulk), {17, grown >= 1 ? kGlow : kBone, kNarrow, .02f});
     over -= 20;
   }
-  state(ui, {cx, over - 14}, content, world, f);
-  float up = over - 50;                            // the newest find is the lowest
+  if (def.music.exists()) music(ui, {{hb.pos.x - 3, over - 30}, {hb.size.x + 6, 28}}, world, f, mode), over -= 36;
+  state(ui, {f.playing() ? cx - 290 : cx, over - 14}, content, world, f);            // the lanes of the notes stand in the middle
+  float up = over - (f.playing() ? 400.f : 50.f);                            // the newest find is the lowest
   if ((mode.held >= 0 && !def.deck.exists()) || turned_ > 0) up -= 92;
   for (size_t n = notes_.size(); n-- > 0; up -= 28) {
     const Note& note = notes_[n];

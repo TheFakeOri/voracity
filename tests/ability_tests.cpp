@@ -138,8 +138,9 @@ void the_songs_are_told() {
   const AbilityInfo blow = t.info(Attack);
   CHECK(blow.lines.size() == 1);
   const AbilityDef& def = t.w.def(t.me().def).abilities[Attack];
-  const int beat = t.w.def(t.me().def).music.beat;
-  const struct { int late; float damage; } blows[] = {{0, blow.lines[0].amount}, {5, def.near[0].damage}, {13, def.effects[0].damage}};      // right on the beat, close to it, and off it
+  const int beat = t.w.beat(t.me());
+  const float more = t.w.flair(t.me());
+  const struct { int late; float damage; } blows[] = {{0, blow.lines[0].amount}, {8, def.near[0].damage * more}, {14, def.effects[0].damage * more}};      // right on the beat, close to it, and off it
   for (const auto& b : blows) {
     bool typed = true;
     for (int k = 0; k < 60 || (t.me().pulse + 1 - b.late) % beat != 0; ++k) t.step();
@@ -148,7 +149,20 @@ void the_songs_are_told() {
   const auto says = [](const AbilityInfo& info, const char* what) { return std::any_of(info.notes.begin(), info.notes.end(), [&](const std::string& n) { return n.find(what) != std::string::npos; }); };
   for (int slot : {Skill, Skill2, Skill3, Ult}) {
     const AbilityInfo info = t.info(slot);
-    CHECK(info.lines.size() >= 2 && says(info, "beat"));
+    CHECK(info.lines.size() >= 2 && says(info, "beat") && says(info, "faster, and stronger") && says(info, "End it early"));
+  }
+  // A note does what it says, with the speed and the notes that were chosen.
+  for (int hand = 0; hand < MusicDef::kHands; ++hand) {
+    Trial n("pell", 3);
+    n.in[0].tune = uint8_t(1 + 2 * MusicDef::kHands + hand), n.step(), n.in[0].tune = 0;
+    for (int i = 0; i < 60 * 16; ++i) n.step();
+    const AbilityInfo info = n.info(Skill);
+    n.in[0].hold[Skill] = true, n.step(), n.in[0].hold[Skill] = false;
+    while (!n.me().playing() || n.me().songAt < -1) n.step();
+    float done = 0;
+    n.in[0].hold[Skill] = true;                       // it begins with the first key
+    for (int i = 0; i < 12; ++i) { n.step(); for (const Event& e : n.w.events()) if (e.kind == EventKind::Hit && e.fighter == 0) done += e.amount; }
+    CHECK(n.me().touch == hand && n.me().speed == 2 && std::abs(done - info.lines[0].amount) < .02f);
   }
 }
 // Orrek's cuts: told for one, and all of them together while they are there.

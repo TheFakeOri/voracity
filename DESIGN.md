@@ -213,15 +213,20 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **A hangar** (`HangarDef`, `hangar.cpp`). The effect `refit` takes a fighter out of the world (`Fighter::bay`): `Choosing` one of `kOffered` cards, `Placing` the spot, `Arriving`. Meanwhile it is `aloft`, nobody sees it, and its player sees no opponents
   (`Game::docked`), so that choosing a place is no way to look at the map. `refits` in the character's file are `stats` for the fighter, a `gift` for one `slot`, more shots, or with `use` another choice for a key; those choices are written with
   `"from": "fitted"`. `charge` is the time a point of damage takes off the wait. `detonate` sets off the fighter's own shots with a `splash`, wherever they are.
-- **Music** (`song.cpp`, `MusicDef`, `SongDef`). A character with `music` has a beat of `beat` steps that runs through the round (`Fighter::pulse`). Time is counted in steps, never in seconds of sound, so a press is judged the same on
+- **Music** (`song.cpp`, `MusicDef`, `SongDef`). A character with `music` has a beat that runs through the round: every `World::beat` steps of `Fighter::pulse`. Time is counted in steps, never in seconds of sound, so a press is judged the same on
   every PC and in a rollback. `World::judged` turns steps beside the beat into a `Verdict`: `Sharp`, `Near` or `Off`. An ability with `near` and `sharp` does something else for each (`AbilityDef::list`). The verdict belongs to the press and not to the
   blow that follows; of several presses for one blow the worst counts, and a key that is only held counts as off.
-  A `song` opens on the next beat after its cast, at least `lead` beats later. `verses` take turns; a note is `[beat, key 1 to 3, tone]`, or with a fourth number for how many beats it is held. While `Fighter::playing()`, the three skill keys go to
-  `Ops::playKey` and the attack rests. `keys` are the effects for a note of each key, `sustain` those of every half beat it is held, `finale` those of the last note, times `World::melody` (0 to 1, how well it went). Notes don't hold the fighter up: they
-  go through `Ops::sing` and not through a cast. A stun silences the keys, but the song goes on. `stages` make a run of notes worth more.
-  The app gets `Noted`, `Missed` and `Sung` events. `SongView` draws the notes on the ground and their heads and keys on the display, `Sounds::music` keeps the loops `pulse.ID_N` and `song.ABILITY_N` at the place where the beat is (`Audio::follow`),
+  The player chooses one of `speeds` (steps for each beat, one number for each level) and of `hands` (easy or hard notes, and how far beside them a press may be). The choice travels as `Input::tune`, always the whole of it and until the rules agree, so a lost
+  or repeated command does no harm. It waits for the end of a song, and the pace only changes on a beat, when `pulse` begins again from 0: nothing brings a beat closer.
+  A `song` opens on the next beat after its cast, at least `lead` beats later. `parts` says which of its `verses` are played one after the other. A verse has `easy` and `hard` notes, `[beat, key 1 to 3, tone]`, or with a fourth number for how many beats it is held.
+  The loader refuses easy notes that sound together, and makes a `Sheet` in steps for each hand and pace; `Sheet::worth` lets few notes do as much as many. While `Fighter::playing()`, the three skill keys go to `Ops::playKey`, everything else works as always.
+  A part of which `good` was played raises `Fighter::level` (faster, and stronger by `levels`), one below `poor` ends the song. The next part begins a few steps before its first beat, with `songAt` below 0, as a key may be early.
+  `keys` are the effects for a note of each key, `sustain` those of every half beat it is held, `finale` those of the last chord, times `World::earned` (0 to 1: how much of the song was played, and how well). `kEndSong` sounds that chord at any time.
+  The wait stands still during a song and starts from `cut` of it for a song that ends at once. The level lasts `carry` seconds. Notes don't hold the fighter up: they go through `Ops::sing` and not through a cast. A stun silences the keys, but the song goes on.
+  `World::flair` is what choice, level and the run of notes (`stages`) do to all damage and healing.
+  The app gets `Noted`, `Missed` and `Sung` events. `SongView` draws the falling notes, `Hud::music` the choice and the parts, `Sounds::music` keeps the loops `pulse.ID_N_PACE` and `song.ABILITY_VERSE_PACE` at the place where the beat is (`Audio::follow`),
   and `note.ABILITY_TONE` is the note itself. The setting "Beat timing" moves only picture and music (`Game::ahead`), never the rules.
-  Bots play from the notes, a little beside them: `kLoose` and `kForgets` in `accompany` for each level. `DecalShape::Arc` is a piece of a ring that gets thinner towards its ends.
+  Bots play from the notes, a little beside them, and choose by their level: `kHabits` in `accompany`. `DecalShape::Arc` is a piece of a ring that gets thinner towards its ends.
 
 ## How moves follow each other
 

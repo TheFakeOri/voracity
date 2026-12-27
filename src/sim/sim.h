@@ -140,16 +140,19 @@ struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land;
 // ---- Music. A character with a beat keeps time in steps, so that a press can be judged to the step on every PC. See song.cpp.
 enum Verdict : uint8_t { Unheard = 0, Off = 1, Near = 2, Sharp = 3 };   // of a press: nobody asks, off the beat, close to it, right on it
 // A song is played with the keys of the three skills: each of its notes has a moment and a key, and whoever hits it gets the effects of that key.
+// It has several parts. Each one that goes well makes the next one faster and stronger, and the song can be ended with its last chord at any time.
 struct SongDef {
   struct Note { int at = 0; uint8_t key = 0; int held = 0; std::string tone; };   // steps after the first beat; 0..2; steps it has to be held, 0 = a tap; what it sounds like, for the app
-  struct Verse { int length = 0; std::vector<Note> notes; };                      // steps; in the order they are played
-  int lead = 0;                                // steps of warning before the first note, at least
-  std::vector<Verse> verses;                   // one each time, the next one the time after
+  struct Sheet { int length = 0; std::vector<Note> notes; float worth = 1; };     // steps; in the order they are played; what one note counts, so that few notes do as much as many
+  struct Verse { int beats = 0; std::vector<Sheet> sheets; };                     // for each hand, at each of MusicDef::tempos
+  int lead = 0;                                // beats of warning before the first note, at least
+  std::vector<Verse> verses;
+  std::vector<uint8_t> parts;                  // the verses in the order they are played
   std::vector<Effect> keys[3];                 // for a note right on the beat. One that is only close to it does `World::kNearly` as much
   std::vector<Effect> sustain;                 // each half beat that a note is held
-  std::vector<Effect> finale;                  // with the last note, for as much of the verse as was played well
+  std::vector<Effect> finale;                  // the last chord, for as much of the song as was played, and played well
   float spread = 0;                            // metres that the notes of the outer keys land to the left and to the right of the pointer
-  float encore = 0;                            // a verse without a mistake takes this share off what is left of the wait
+  float encore = 0;                            // a whole song without a mistake takes this share off the wait
   bool exists() const { return !verses.empty(); }
 };
 struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime = 0, recover = 0, moveScale = 1; std::vector<Effect> effects;
@@ -218,12 +221,25 @@ struct RageDef { float full = 0;               // damage that fills it, 0 = this
   std::string clipPrefix, meter;               // clips with this prefix replace the normal ones; meter: pictures for the HUD
   bool exists() const { return full > 0; } };
 // The beat a character lives by. Playing in time makes a run of notes, and a long run makes everything it does stronger.
-struct MusicDef { int beat = 0;                // steps from one beat to the next, 0 = no music
-  int sharp = 3, near = 6, late = 1;           // steps that a press may be off, to either side; `late` more are forgiven afterwards, as pictures and sounds arrive late
+struct MusicDef {
+  // What a player can choose: how fast the songs are, and which of two versions of their notes. Harder choices do more.
+  struct Speed { std::string name; float power = 1; std::vector<int> beats; };    // steps from one beat to the next, for each level
+  struct Hand { std::string name; float power = 1; int sharp = 3, near = 6, late = 1; };   // steps that a press may be off, to either side; `late` more are forgiven afterwards, as pictures and sounds arrive late
+  static constexpr int kHands = 2;             // Easy never asks for two notes at once
+  std::vector<Speed> speeds; Hand hands[kHands];
+  std::vector<int> tempos;                     // all the beats in `speeds`, each once
+  std::vector<float> levels;                   // how strong everything is on each level. A part played well leads to the next one
+  float good = .5f, poor = .25f;               // the share of a part that has to be played for that, and to go on at all
+  float carry = 2.5f;                          // seconds that the level lasts after a song, for the next one to start from
+  float cut = .3f;                             // the share of the wait that is left for a song that ends at once
   int jam = 14;                                // steps for which a key is stuck after a wrong note
   float calm = 4;                              // seconds without a note until the run begins to fade
   struct Stage { int run = 0; float boost = 0; }; std::vector<Stage> stages;   // from so many notes in a row on: a fraction more damage. A mistake costs one stage
-  bool exists() const { return beat > 0; }
+  bool exists() const { return !speeds.empty(); }
+  int choices() const { return int(speeds.size()) * kHands; }
+  float power(int speed, int hand) const { return speeds[size_t(speed)].power * hands[hand].power; }
+  size_t tempo(int beat) const { size_t n = 0; while (n + 1 < tempos.size() && tempos[n] != beat) ++n; return n; }
+  const SongDef::Sheet& sheet(const SongDef& s, int part, int hand, int beat) const { return s.verses[s.parts[size_t(part)]].sheets[size_t(hand) * tempos.size() + tempo(beat)]; }
   int stage(int run) const { int n = 0; while (n < int(stages.size()) && run >= stages[size_t(n)].run) ++n; return n; }
   float boost(int run) const { const int n = stage(run); return n > 0 ? stages[size_t(n - 1)].boost : 0.f; } };
 struct GritDef { float share = 0, time = 0; };  // this share of the damage taken arrives late, spread over `time` seconds
@@ -476,8 +492,10 @@ bool loadArena(const std::string& path, ArenaDef&, std::string& error);
 // Fills in Effect::index and its like once all characters are known. False if somebody asks for a thing or a character that isn't there.
 bool link(std::vector<CharacterDef>&, std::string& error);
 
+constexpr uint8_t kEndSong = 255;
 struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; int turn = 0; bool grow = false, draft = false; bool use[kItemKeys]{}; uint8_t order = 0;
-  float rise = 0; bool sights = false; uint8_t refit = 0; };  // refit: in the hangar, 1 to kOffered for the refit that the pointer is on; the attack takes it.
+  float rise = 0; bool sights = false; uint8_t refit = 0, tune = 0; };  // refit: in the hangar, 1 to kOffered for the refit that the pointer is on; the attack takes it.
+  // tune: for a character with music, 1 + speed * kHands + hand to choose those, kEndSong to end the song it plays
   // for a fighter with eyes: how steeply it looks up (metres for each metre forward), and whether it looks down the sights. `grow` loads its weapon  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack; draft: held to choose among the new cards, taken when it is let go; use: keys of the items; order: see buying()
 enum class Bay : uint8_t { Out, Choosing, Placing, Arriving };    // of a fighter with a hangar: in the world, choosing a refit, choosing a place, on the way there
 enum class BotLevel : uint8_t { Easy, Normal, Hard, Brutal };  // how well a bot plays, see kHabits in bot.cpp
@@ -504,16 +522,21 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float rise = 0, castRise = 0;                // how steeply it looks up, and did when the current cast began, see EyesDef
   float sights = 0;                            // 0..1, how far the weapon is up at the eye
   float bore = 0, boreLeft = 1;                // seconds its shots go through walls, see Effect::bore
-  int pulse = 0;                               // steps since the round began, for a character with music: a beat falls on every `beat`th
+  int pulse = 0;                               // steps since the beat last changed its pace, for a character with music: a beat falls on every World::beat()th
+  int beat = 0;                                // steps from one beat to the next, 0 = not begun yet
+  uint8_t speed = 1, touch = 0;                // what the player chose: of MusicDef::speeds and hands
+  uint8_t level = 0; float carry = 0;          // of MusicDef::levels, and seconds it lasts between two songs
   int run = 0; float calm = 0;                 // notes in a row, and seconds since the last one
   uint8_t castBeat = Unheard;                  // how well the current cast was in time
-  // The song it plays: the Slot, or -1; the choice of that key and the verse; steps since its first beat, below zero while it leads in.
-  int8_t songSlot = -1; uint8_t songPick = 0, songVerse = 0; int songAt = 0;
-  uint64_t songDone = 0;                       // a bit for each note that is over, hit or not
-  int songSharp = 0, songNear = 0, songWrong = 0;   // notes right on the beat, close to it, and mistakes
+  // The song it plays: the Slot, or -1; the choice of that key and the part; steps since the first beat of that part, below zero while it leads in, and its pace.
+  int8_t songSlot = -1; uint8_t songPick = 0, songPart = 0; int songAt = 0, songBeat = 0;
+  uint64_t songDone = 0;                       // a bit for each note of the part that is over, hit or not
+  int songSharp = 0, songNear = 0, songWrong = 0;   // in this part: notes right on the beat, close to it, and mistakes
+  int songFaults = 0; float songGood = 0;      // of the parts before: mistakes, and how well each went, added up
+  bool songChord = false;                      // the last chord has sounded
+  uint8_t songs = 0;                           // counts them, for the bots
   uint8_t sustained[3]{}, jammed[3]{};         // for each key: the note it holds + 1; steps for which it is stuck
   uint8_t hush = 0;                            // steps after a song in which its keys do nothing, so that a late press doesn't begin another one
-  uint8_t verses[kInputSlots]{};               // the verse that comes next, for each key
   bool playing() const { return songSlot >= 0; }
   bool sheathed = false; float answer = 0;     // the weapon is in its sheath; seconds in which a blow is answered
   int hops = 0; float air = 0; bool hopMissed = false;    // chained hops so far, seconds until the feet touch the ground, pressed too early
@@ -804,10 +827,16 @@ public:
   int stacks(const Fighter& f, int kind) const { for (const Status& s : f.lasting) if (s.kind == kind) return s.stacks; return 0; }
   const ThingDef& kind(const Thing& t) const { return def(t.def).things[size_t(t.kind)]; }
   // Music
-  const SongDef::Verse& verse(const Fighter& f) const { return def(f.def).ability(f.songSlot, f.songPick).song.verses[f.songVerse]; }   // the one being played
+  const SongDef& song(const Fighter& f) const { return def(f.def).ability(f.songSlot, f.songPick).song; }                     // the one being played
+  const SongDef::Sheet& sheet(const Fighter& f) const { return def(f.def).music.sheet(song(f), f.songPart, f.touch, f.songBeat); }    // the part of it that is on
+  int beat(const Fighter& f) const { const MusicDef& m = def(f.def).music; return f.beat > 0 ? f.beat : m.speeds[f.speed].beats[f.level]; }
+  const MusicDef::Hand& hand(const Fighter& f) const { return def(f.def).music.hands[f.touch]; }
   int toBeat(const Fighter& f) const;                        // steps to the closest beat, below zero if it is over
   Verdict judged(const Fighter& f, int off) const;           // a press that many steps before its moment
-  float melody(const Fighter& f) const;                      // how well the song went so far, 0..1
+  float melody(const Fighter& f) const;                      // how well this part went so far, 0..1
+  float earned(const Fighter& f) const;                      // what the last chord would be worth now, 0..1: how much of the song was played, and how well
+  float played(const Fighter& f) const;                      // how far the song is, 0..1
+  float flair(const Fighter& f) const;                       // how much stronger the choice, the level and the run make everything
   const AbilityDef& casting(const Fighter& f) const { return def(f.def).ability(f.castSlot, f.castPick); }   // the cast in progress
   const std::vector<Effect>& castEffects(const Fighter& f) const { return casting(f).list(f.castRaged, f.castLast, f.charged >= 1, f.castBeat); }
   const Thing* atHand(const Fighter& f, int kind) const;     // the closest of its own things of this kind within kAtHand, or null

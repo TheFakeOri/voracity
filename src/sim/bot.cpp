@@ -31,7 +31,7 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     float heals = 0;
     const std::vector<Effect> all = gist(a);
     for (const Effect& e : all) range = std::max(range, goodFor(e) + (e.kind == EffectKind::AreaBurst ? e.radius : 0.f)), heals += e.heal;
-    return heals > 0 ? Special{Purpose::Mend, 0, heals / 3 * float(a.song.verses.front().notes.size()), -1, true} : Special{Purpose::Blow, range, 0, -1};
+    return heals > 0 ? Special{Purpose::Mend, 0, heals / 3 * float(a.song.verses.front().sheets.back().notes.size()), -1, true} : Special{Purpose::Blow, range, 0, -1};
   }
   for (const Effect& e : a.effects) if (e.kind == EffectKind::Reap || e.answer > 0) return {Purpose::Own, e.range, 0, -1};
   if (!a.needed.empty() && a.needed.front() <= OfThing) return {Purpose::Own, 0, 0, -1};

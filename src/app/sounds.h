@@ -49,7 +49,7 @@ private:
   bool opening_ = false; int count_ = -1;   // what the clock last showed
   float ahead_ = 0; int me_ = 0;
   float gnawed_ = 0;                        // time until the next bite outside the safe area is heard
-  std::vector<int> stage_;                  // per fighter: of its run of notes, see MusicDef
+  std::vector<int> stage_, level_;          // per fighter: of its run of notes and of its songs, see MusicDef
   std::vector<float> pain_;                 // per fighter: damage since the last cry
 };
 }

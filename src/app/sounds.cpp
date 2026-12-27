@@ -13,6 +13,7 @@ void Sounds::newMatch(const World& w) {
   pain_.assign(w.fighters().size(), 0.f); audio_.reset();
   count_ = -1;
   stage_.assign(w.fighters().size(), 0);
+  level_.assign(w.fighters().size(), 0);
   opening_ = w.phase() == Phase::Countdown && w.phaseTime() < 0 && w.round() == 1;
   if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
 }
@@ -185,20 +186,30 @@ void Sounds::fighter(const World& w, const Fighter& f) {
 // The beat goes on for as long as the round does, and a song plays over it. Both are heard where the picture shows them.
 void Sounds::music(const World& w, const Fighter& f) {
   const CharacterDef& d = w.def(f.def);
-  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0);
-  const int stage = d.music.stage(f.run), before = std::exchange(stage_[size_t(f.id)], stage);
+  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0), level_.resize(w.fighters().size(), 0);
+  const int stage = d.music.stage(f.run), before = std::exchange(stage_[size_t(f.id)], stage), was = std::exchange(level_[size_t(f.id)], int(f.level));
   if (w.phase() != Phase::Fighting) return;
   Play p; p.pos = f.pos; p.owner = f.id;
-  if (stage > before) audio_.cue("stage", d.id + "_" + std::to_string(stage), p);
+  if (const int up = std::max(stage > before ? stage : 0, f.level > was ? int(f.level) : 0); up > 0) audio_.cue("stage", d.id + "_" + std::to_string(std::min(up, 3)), p);
   if (f.id != me_) p.volume = f.playing() ? .6f : .35f;      // somebody else's beat is only a warning
   const uint32_t who = uint32_t(f.id) << 8;
   const float at = float(f.songAt) + ahead_;
+  const auto pulse = [&](int n) { audio_.follow(PulseKey | who | uint32_t(n) | uint32_t(w.beat(f)) << 20, "pulse", d.id + "_" + std::to_string(n) + "_" + std::to_string(w.beat(f)), p, double(float(f.pulse) + ahead_) * World::kStep); };
   if (f.playing()) {
-    const std::string& song = d.ability(f.songSlot, f.songPick).id;
-    for (uint32_t k = 0; k < 3; ++k) if (f.sustained[k] > 0) audio_.hold(NoteKey | who | k << 6 | f.sustained[k], "sustain", song + "_" + w.verse(f).notes[size_t(f.sustained[k] - 1)].tone, p);
-    if (at >= 0) { audio_.follow(SongKey | who | uint32_t(f.songSlot) << 4 | f.songVerse, "song", song + "_" + std::to_string(f.songVerse + 1), p, double(at) * World::kStep); return; }
+    const SongDef& song = w.song(f);
+    const std::string& name = d.ability(f.songSlot, f.songPick).id;
+    for (uint32_t k = 0; k < 3; ++k) if (f.sustained[k] > 0) audio_.hold(NoteKey | who | k << 6 | f.sustained[k], "sustain", name + "_" + w.sheet(f).notes[size_t(f.sustained[k] - 1)].tone, p);
+    // The part before goes on until the first beat of the new one.
+    const int part = at >= 0 ? f.songPart : f.songPart - 1, beat = at >= 0 ? f.songBeat : w.beat(f);
+    if (part >= 0) {
+      const int verse = song.parts[size_t(part)];
+      if (f.level >= 2) pulse(2);                            // the drums come in
+      audio_.follow(SongKey | who | uint32_t(f.songSlot) << 4 | uint32_t(part & 15) | uint32_t(beat) << 20, "song", name + "_" + std::to_string(verse + 1) + "_" + std::to_string(beat), p,
+                    double(at >= 0 ? at : at + float(song.verses[size_t(verse)].beats * beat)) * World::kStep);
+      return;
+    }
   }
-  for (int n = 0; n <= (f.playing() ? 0 : stage); ++n) audio_.follow(PulseKey | who | uint32_t(n), "pulse", d.id + "_" + std::to_string(n), p, double(float(f.pulse) + ahead_) * World::kStep);
+  for (int n = 0; n <= (f.playing() ? 0 : stage); ++n) pulse(n);
 }
 void Sounds::end(const World& w, float dt) {
   Play flat; flat.placed = false;
