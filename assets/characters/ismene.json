@@ -28,9 +28,9 @@
   "abilities": {
     "attack": [
       {
-        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 0.58, "castTime": 0.33, "recover": 0.15, "moveScale": 0.6,
+        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 1.45, "castTime": 0.55, "recover": 0.35, "moveScale": 0.6,
         "missed": 0, "wields": true, "icon": "ui/ismene/selvage.png",
-        "effects": [ { "kind": "melee_cone", "at": 0.18, "damage": 14.5, "knockback": 9, "range": 2.7, "halfAngle": 62, "guard": 0.1, "guardReach": 1.6, "guardAngle": 50, "fx": "thread_cut" } ],
+        "effects": [ { "kind": "melee_cone", "at": 0.3, "damage": 20, "knockback": 9, "range": 2.7, "halfAngle": 62, "guard": 0.1, "guardReach": 1.6, "guardAngle": 50, "fx": "thread_cut" } ],
         "about": "A bow of bone strung with burning thread. It swings slowly and hits hard. A shot that meets the blade just as it strikes flies back at whoever fired it."
       },
       {
