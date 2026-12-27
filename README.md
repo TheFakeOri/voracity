@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: one arena, fourteen fighters, a training dummy, a bot, and online matches for up to six through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: two arenas, fourteen fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -30,7 +30,10 @@ Otherwise run `voracity.exe` in this folder. If you downloaded the project from 
 | Any ability during another move | Waits for its turn and starts as soon as the move is over. Its box glows meanwhile. Abilities start right after the blow of an attack |
 | Tab | In training: switch between the dummy and the bot |
 | Backspace | In training: restart |
+| B, N | Tell your team: "go there", at the pointer, or "help me". Bots in your team follow it. With a controller: hold View and press A or B |
 | M | Sound on or off. The volume is in the settings, with one more each for the fight, the surroundings and the menus |
+
+All keys of the fight can be changed under Keys in the settings, one set for most fighters and one for Halden, who plays in first person. A key that something else had already is swapped. The game shows your keys everywhere.
 
 ### With a controller
 
@@ -64,13 +67,28 @@ On the first start the game measures the graphics card and picks a quality level
 
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
-- **Play** against the bot: choose your fighter and press Next, then choose the opponent, the bot's level and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
+- **Play** against bots: choose your fighter and press Next, then choose the opponent, the bot's level, the map and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
 - **Online**: up to six players, see below.
+  Match says how many come: a duel, everybody against everybody with three to six, or two teams of two or three with bots on your side. Every place can be chosen or left to chance.
+- **Practice**, on the screen where you choose your fighter: five to nine short steps against a dummy that show what each ability is for. The game offers it the first time you take somebody new, and Enter skips a step.
+- **Mastery**, on the same screen: every match with a fighter brings points, more against better bots and people. Levels bring colours for their clothes and titles, and each fighter has three challenges with a title of their own. Others see both online. None of it makes anybody stronger. It is kept in `progress.json` next to the settings.
 - **Training**: no rounds and no clock, against a dummy that stands still or the bot. Another character's models load while the game goes on; the switch happens as soon as they are there.
 
 ## A match
 
 A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+
+While you fight there is music that grows with the danger: calm on your own, more once somebody is close, and all of it when the round is about to be decided. It is silent while Ambrose Pell plays, because he needs his own beat. Music in the settings makes it softer or turns it off.
+
+If somebody else struck the last blow of a round, you see it once more from their side. Any key goes on, and Replays in the settings turns it off. The last blow of a match is always shown again.
+
+### The two maps
+
+Knellwater is large, with places to hide and creatures to hunt. The Ruined Courtyard is a small yard where you meet at once, for quick matches.
+
+### The prize in the middle
+
+Every 45 seconds (40 in the courtyard) something worth fighting for appears in the middle of the map. A light and the small map say so ten seconds before. Stand next to it for three seconds, with no opponent there, to take it. It is a hoard or a shrine, by turns. The hoard has 400 gold, and half as much for each of your team. The shrine gives back 30% of your health and makes you 15% stronger and faster for 15 seconds. In a draft, where gold is worth nothing, it is always a shrine. The switch for the creatures turns it on and off too.
 
 ### Finding each other
 
@@ -583,7 +601,9 @@ Up to six play together, through Steam lobbies: everyone alone, or in two teams.
 3. "Quick match" joins an open game, or opens one if there is none. You can also host a game for everyone or only for friends, or join one from the list. Everybody in a lobby can invite friends who are online. They see the invitation in the game and accept it with J, or View on a controller.
 4. In the lobby, choose your fighter and press "Ready up". The match starts a few seconds after everybody is ready.
 
-The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, whether there is a shop or a draft before each round, and whether tollcrabs live in the arena. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
+The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, whether there is a shop or a draft before each round, the map, and whether tollcrabs live in the arena and a prize comes to its middle. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
+
+With "Ban and pick" on, everybody first takes one fighter out of the match, one after the other, and then in the opposite order chooses one of those that are left. Nobody can play the same as another. There are 20 seconds for a ban and 30 for a pick; whoever does nothing bans nobody and gets the fighter they stood there with, or another that is free.
 
 - With more than two, a round ends when one player or one team is left. Whoever has fallen watches the others; a click goes to the next one.
 - In teams nobody can hurt their own side.
@@ -705,7 +725,10 @@ Nobody has decided these yet. Each one is a guess.
 |---|---|
 | Online | Up to six in one match, everyone alone or in two teams, as the host likes. Bots take over for whoever leaves. |
 | Platform | Windows PC first, with mouse and keyboard or a controller. |
-| Match format | First to 3 rounds, a round ends when one side is left, no lanes or shrinking zone. Against the bot it is one against one. |
+| Match format | First to 3 rounds, a round ends when one side is left, no lanes. Against bots up to six, as online. |
+| Prize | Every 45 seconds from the 30th on, three seconds to take it, 400 gold. `prize` in the file of the arena, the rest at the top of `src/sim/prize.cpp`. |
+| Mastery | Ten levels, five colours, three titles and three challenges for each fighter, in `assets/ui/mastery.json`. How many points a match brings is in `src/app/progress.cpp`. |
+| Ban and pick | One ban for each, picks in the opposite order, and the seconds for both. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Builds | The recommended items, chosen after bot fights with every item, twelve places in a build, one build for each fighter, and sharing as a line of text. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
@@ -716,7 +739,7 @@ Nobody has decided these yet. Each one is a guess.
 | Controls | Direct WASD movement, not click to move. |
 | Abilities | Basic attack, a dash and one to three skills per character, and an ultimate for some. |
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
-| Sound | Real recordings, and a dark drone behind the menus. No music in the fight, except what Ambrose Pell plays. An opponent hidden by the fog of war is silent too. |
+| Sound | Real recordings, and a dark drone behind the menus. The music in the fight is calculated by `tools/make_fight_music.py`. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
 | Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase and Fulmar were made for this game. Pell's songs are new too. |
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |

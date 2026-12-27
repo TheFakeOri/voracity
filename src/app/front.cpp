@@ -667,7 +667,7 @@ void Front::drawChoice(Ui& ui) const {
   const bool level = focus_.on >= IdLevel && focus_.on < IdLevel + 4;
   std::string line = controllerPrompts() ? "Turn the fighter with the right stick" : "Drag the fighter to turn them";
   if (focus_.on == IdItems) line = plan.draft ? "Draft: before each round you choose one of four items" : "Shop: before each round you get gold to buy items with";
-  else if (focus_.on == IdCamps) line = !plan.camps ? "Nobody but the two of you in the arena" : plan.draft ? "Small creatures in the arena. Killing one gives some health back" : "Small creatures in the arena. Killing one gives gold";
+  else if (focus_.on == IdCamps) line = !plan.camps ? "Nobody but the fighters in the arena, and no prize in the middle" : std::string("Small creatures that give ") + (plan.draft ? "some health back" : "gold") + ", and every now and then a prize in the middle";
   else if (focus_.on == IdMode) line = plan.mode().teams() ? "You and your bots against as many others. Whoever is left wins the round for the team" : plan.crowd() ? "Everybody against everybody. The last one standing wins the round" : "You against one bot";
   else if (focus_.on == IdMap) line = plan.map == 0 ? "Knellwater: a drowned abbey and all that lies around it" : "The Ruined Courtyard: small, so that you meet at once. For quick matches";
   else if (several() && focus_.on > IdSeat && focus_.on < IdMove) line = "Whoever you leave to chance is drawn when the fight starts";
