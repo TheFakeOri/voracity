@@ -92,6 +92,9 @@ public:
   void dart(glm::vec2 from, glm::vec2 dir, float far, const FxStyle&);                  // the way a pinwasp strikes
   // For somebody with a long body, in serpent.cpp
   void swallow(glm::vec3 mouth, glm::vec3 color, float worth);
+  void shut(glm::vec3 pos, float size, bool closes);                                    // plates snap shut around a head, or open again
+  void sandstorm(glm::vec2 pos, float reach, glm::vec2 wind, glm::vec2 middle, float strength, float dt);      // every frame, for what of it can be seen around `middle`
+  void grind(glm::vec2 pos, glm::vec2 wind);                                            // somebody is pressed against something by it
   void sprint(glm::vec2 pos, float thick, float dt);                                    // every frame, for a few places along the body
   void windfall(glm::vec2 pos);                                                         // the big orb is there
   void scrape(glm::vec2 pos, glm::vec2 dir, float strength);                            // scales tear past somebody

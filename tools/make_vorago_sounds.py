@@ -75,6 +75,20 @@ def glowrun_burns():                        # scales as fast as they go, over a 
     d = 2.4; t = times(d); beat = .7 + .3 * np.sin(2 * np.pi * 5 * t / (d - .25) * round(d - .25))
     return [woven.around(level(level(scales(d, 130, 1500)[:n(d)]) * beat + .8 * level(low(high(noise(d), 90), 520)) + .35 * level(np.sin(2 * np.pi * 73 * t) + .5 * np.sin(2 * np.pi * 110 * t)) * beat))]
 @recipe
+def hood_shuts(): return [halls(put([(metal(330 * r, .55, 9, .9), -4, .09), (metal(520 * r, .35, 14, .9), -7, .05), (wood(150 * r, .20, 30, 1.6), -1, .10), (level(low(noise(.2), 380) * np.exp(-times(.2) * 24)), 0, .10), (drowned(196 * r, .9, 4), -6, .10)] + [(metal(900 + 170 * k, .10, 40, .8), -10, .022 * k) for k in range(5)]), .8, .10) for r in (1, 1.08)]
+@recipe
+def storm_breaks():                         # a long breath in, and then all of it at once
+    d = 2.6; wind = level(low(high(noise(d), 120), 1400)); hiss = level(low(high(noise(d), 1500), 6500))
+    return [halls(put([(swell(wind, .28, .6), 0, 0), (swell(hiss, .35, .6), -8, .1), (swell(throat(1.7, (34, 58), (160, 520), 1.0, .5), .3, .5), -1, .05), (drum(54, 22, 4, .5, .9), 0, .42), (drowned(73, 2.6, 1.0), -6, .42), (drowned(110, 2.2, 1.3), -10, .5)]), 1.6, .18)]
+@loop
+def storm_blows():
+    d = 4.6; t = times(d); gust = low(noise(d), 1.6); gust = .62 + .38 * gust / (np.abs(gust).max() + 1e-9); howl = np.zeros(n(d))
+    for hz in (210, 317, 452): f = low(noise(d), 1.2); f = hz * (1 + .16 * f / (np.abs(f).max() + 1e-9)); howl += np.sin(2 * np.pi * np.cumsum(f) / RATE) * (.4 + .6 * gust) * 210 / hz
+    grains = high(low(noise(d), 8000), 2600) * (np.abs(low(noise(d), 40)) * 6 + .3)
+    return [woven.around(level(level(low(high(noise(d), 90), 900)) * gust + .34 * level(low(high(noise(d), 900), 3600)) * gust ** 2 + .16 * level(howl) + .16 * level(grains)), .5)]
+@recipe
+def storm_grinds(): return [put([(swell(level(low(high(noise(.32), 900), 5200)), .12, .7), -2, 0), (scales(.22, 160, 1500 + 160 * i), -5, .01), (level(low(noise(.2), 340) * np.exp(-times(.2) * 22)), -2, 0)]) for i in range(3)]
+@recipe
 def vorago_hurt(): return [put([(swell(throat(.42 + .05 * i, (150 - 9 * i, 84), (900, 380), .9, .8), .06, .7), 0, 0), (drowned(196 - 12 * i, .7, 5), -12, .02)]) for i in range(4)]
 @recipe
 def vorago_death():                         # the bells come loose in it

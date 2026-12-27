@@ -43,10 +43,11 @@ public:
     kit_.source = node(n, "source");
     if (n.has("coil")) {
       const Node coil = n.at("coil").object();
-      coil.known({"pieces", "tail", "neck", "radius", "length", "head", "lift", "low"});
+      coil.known({"pieces", "tail", "hood", "skull", "neck", "radius", "length", "head", "lift", "low"});
       CoilLook& c = kit_.coil;
       jsonio::each(coil, "pieces", [&](const Node& p) { if (const ModelId id = modelOf(p.string()); id >= 0) c.pieces.push_back(id); });
       c.tail = model(coil, "tail"), c.neck = node(coil, "neck");
+      if (coil.has("hood")) c.hood = model(coil, "hood"), c.skull = node(coil, "skull");
       coil.get("radius", c.radius, .01f, 10); coil.get("length", c.length, .01f, 20); coil.get("lift", c.lift, -2, 5); coil.get("low", c.low, -2, 5);
       if (coil.has("head")) { const Node h = coil.at("head"); if (h.array() != 2) h.fail("must be two numbers: on the smallest one and on the largest one"); c.head = {h.at(0).number(.05f, 10), h.at(1).number(.05f, 10)}; }
     }

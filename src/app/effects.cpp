@@ -2,7 +2,7 @@
 #include <cctype>
 namespace vor {
 namespace {
-constexpr size_t kMaxSparks = 2200, kMaxGlows = 10, kMaxMarks = 72, kMaxSlashes = 12, kMaxRibbons = 40, kMaxRibbonPoints = 22, kEmbers = 30, kMaxPuffs = 320, kMaxStains = 36;
+constexpr size_t kMaxSparks = 2200, kMaxGlows = 10, kMaxMarks = 72, kMaxSlashes = 12, kMaxRibbons = 40, kMaxRibbonPoints = 22, kEmbers = 30, kMaxPuffs = 420, kMaxStains = 36;
 constexpr float kSlashSweep = 0.085f, kChest = 1.0f;
 glm::vec3 unitColor(glm::vec3 c) { float m = std::max(c.x, std::max(c.y, c.z)); return m > 1e-4f ? c / m : glm::vec3(1); }
 glm::vec3 whiter(glm::vec3 c, float k) { return glm::mix(c, glm::vec3(1), k); }

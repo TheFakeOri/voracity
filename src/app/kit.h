@@ -66,7 +66,9 @@ struct Weapon { ModelId model = -1; glm::vec3 offset{0}; int stance = 0; Move fi
 // The body of somebody with a CoilDef: pieces of skin with five joints each that follow one another, and what hangs at the end. The model of the character is its head.
 struct CoilLook {
   std::vector<ModelId> pieces;         // take turns; nothing = it has no such body
-  ModelId tail = -1;
+  ModelId tail = -1, hood = -1;        // hood: plates that shut around the head, kPlates rows with a joint each, made in the space of the head
+  static constexpr int kPlates = 5;
+  int skull = -1;                      // the node of the head they move with
   int neck = -1;                       // the node of the head where the body begins
   float radius = .4f, length = 1.36f;  // of a piece as it was made, metres
   glm::vec2 head{.9f, 1.2f};           // how large the head is on the smallest and on the largest one
