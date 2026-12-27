@@ -38,6 +38,16 @@ void presses() {
   for (const float pull : {.2f, .36f, .30f, .36f, .28f, .4f, .1f}) half.rt = pull, in.pad(half, kFrame), shots += in.padPressed(Pad::RT), in.endFrame();
   CHECK(shots == 1);
 }
+void ready() {
+  InputLayer in;
+  in.pad(with(Pad::Y), kFrame);
+  CHECK(in.readied() && !in.confirmed() && !in.back());
+  in.endFrame(), in.pad(with(Pad::Y), kFrame);
+  CHECK(!in.readied());                                // once for each press
+  in.pad({}, kFrame), in.endFrame();
+  in.key(GLFW_KEY_R, true);
+  CHECK(in.readied() && !in.confirmed());
+}
 void deadZones() {
   InputLayer in;
   in.pad(sticks({.12f, -.1f}, {.15f, 0}), kFrame);

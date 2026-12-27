@@ -294,7 +294,8 @@ int run(const Options& options) {
     if (session.calledAway() || (company && !hadCompany && session.stage() == Stage::Lobby) || (hadToWait && !waitedFor && session.stage() == Stage::Lobby)) openLobby();
     hadCompany = company, hadToWait = waitedFor;
     for (const std::string& line : session.told()) if (game.online()) game.tell(line); else lobby.tell(line);
-    if (lobby.updateInvitation(input)) openLobby();
+    if (const bool invited = session.invitation().has_value(); lobby.updateInvitation(input)) openLobby();
+    else if (invited && !session.invitation() && input.padPressed(Pad::Menu)) input.releaseAll();       // "Not now" doesn't open the menu as well
     const bool online = game.online();
     for (const net::Session::Seat& s : session.seats()) if (content.playable(s.character) && content.state(s.character) == Content::Ready::No) content.begin(s.character);     // the match should not have to wait for them
     if (!scripted) content.proceed(.006f);

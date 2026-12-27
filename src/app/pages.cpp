@@ -218,7 +218,7 @@ void drawMoveDetails(Ui& ui, const Content& content, const RosterEntry& r, const
 
 void drawControls(Ui& ui, glm::vec2 at, float width) {
   if (controllerPrompts()) {
-    const std::pair<std::vector<Knob>, const char*> kRows[] = {{{Knob::LeftStick}, "Move"}, {{Knob::RightStick}, "Aim. Tilt it less to aim closer"}, {{Knob::RT}, "Attack"}, {{Knob::RB, Knob::LB, Knob::LT}, "Skills"}, {{Knob::Y}, "Ultimate"},
+    const std::pair<std::vector<Knob>, const char*> kRows[] = {{{Knob::LeftStick}, "Move"}, {{Knob::RightStick}, "Aim. Tilt it less to aim closer"}, {{Knob::RT}, "Attack"}, {{Knob::RB, Knob::LB, Knob::LT}, "Skills"}, {{Knob::Y}, "Ultimate. In menus: ready, next, start"},
                                                                {{Knob::A, Knob::LeftPress}, "Dash or leap"}, {{Knob::X}, "Grow a card, order a piece, or skill 1"}, {{Knob::Sideways}, "Change weapon, or choose for a held skill"}, {{Knob::Up, Knob::Down, Knob::RightPress}, "Use items"},
                                                                {{Knob::B}, "Orsin Vale: pick a new card. Hask: camera view"}, {{Knob::LT, Knob::B}, "Halden Roe only: look down the sights, reload"}, {{Knob::View}, "Show the abilities during a fight"}, {{Knob::Menu}, "Menu"}};
     for (const auto& [knobs, what] : kRows) {
