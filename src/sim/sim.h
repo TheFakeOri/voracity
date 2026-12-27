@@ -391,7 +391,7 @@ struct PowerDef { When when = When::Never; float cooldown = 10, share = 0;
   // When a bot presses the key: an opponent is closer than `range`, farther away, the bot is badly hurt, or something holds it.
   enum class Bot : uint8_t { Near, Far, Hurt, Held } bot = Bot::Near; float range = 5;
   bool exists() const { return when != When::Never; } };
-struct ItemDef { std::string id, name, icon, about; int tier = 1, group = 0;    // group: 0 weapon, 1 body, 2 abilities
+struct ItemDef { std::string id, name, icon, about, best; int tier = 1, group = 0;    // group: 0 weapon, 1 body, 2 abilities
   std::string from; int part = -1;             // made out of this item of a lower tier, which then counts towards the price
   Stats stats; PowerDef power; TrickDef trick;
   // An item that is bound to one ability of whoever buys it, see Fighter::imbued. `gift` counts for that one alone (its damage, leech, cooldown, effects and abilities),

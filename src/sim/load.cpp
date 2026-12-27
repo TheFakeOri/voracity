@@ -914,12 +914,12 @@ void readShop(const Node& n, ShopDef& s) {
     s.boons.push_back(std::move(b));
   });
   each(n, "items", [&](const Node& one) {
-    one.object().known({"id", "name", "icon", "about", "tier", "group", "from", "stats", "power", "trick", "imbue"});
+    one.object().known({"id", "name", "icon", "about", "best", "tier", "group", "from", "stats", "power", "trick", "imbue"});
     ItemDef d;
     d.id = one.at("id").string(), d.name = one.at("name").string();
     if (s.find(d.id) >= 0) one.at("id").fail("is used twice");
     d.icon = "ui/items/" + d.id + ".png";
-    one.get("icon", d.icon), one.get("about", d.about), one.get("from", d.from);
+    one.get("icon", d.icon), one.get("about", d.about), one.get("best", d.best), one.get("from", d.from);
     d.tier = int(one.at("tier").number(1, float(kTiers)));
     const std::string group = one.at("group").string();
     if (group != "weapon" && group != "body" && group != "abilities") one.at("group").fail("must be weapon, body or abilities");

@@ -4,36 +4,36 @@
     "tip": "Get close, stay alive, and put the sword away often. More magical damage makes every open cut worse.",
     "start": ["field_dressing", "chipped_focus"],
     "core": ["grim_primer", "last_flask"],
-    "late": ["black_sun", "grave_refusal", "colossus_plate"],
-    "other": [{"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "slowing_hex", "when": "Against dashing"}, {"item": "hair_trigger", "when": "For more sword"}, {"item": "still_hour", "when": "For more abilities"}, {"item": "warding_seal", "when": "For more shields"}]
+    "late": ["black_sun", "grave_refusal"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "slowing_hex", "when": "Against dashing"}, {"item": "hair_trigger", "when": "For more sword"}, {"item": "still_hour", "when": "For more abilities"}, {"item": "warding_seal", "when": "For more shields"}]
   },
   "holgrun": {
     "tip": "You are slow, so they will hit you. Take a lot, then make the slams count.",
     "start": ["thick_hide", "field_dressing"],
-    "core": ["iron_ribs", "last_flask"],
-    "late": ["colossus_plate", "grave_refusal", "black_sun", "warding_seal"],
-    "other": [{"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "hair_trigger", "when": "For more axe"}, {"item": "widening_echo", "when": "For larger slams"}, {"item": "frost_phial", "when": "To catch runners"}, {"item": "slowing_hex", "when": "Against dashing"}]
+    "core": ["bitter_kettle", "last_flask"],
+    "late": ["grave_refusal", "black_sun", "warding_seal"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "hair_trigger", "when": "For more axe"}, {"item": "widening_echo", "when": "For larger slams"}, {"item": "frost_phial", "when": "To catch runners"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
   "strafe": {
     "tip": "The rifle does the work: hits that bleed, stun and heal, until one of them finishes the job.",
     "start": ["whetstone", "barbed_edge"],
     "core": ["butchers_hone", "thunder_nail"],
-    "late": ["gallows_edge", "giant_killer", "iron_storm", "colossus_plate"],
-    "other": [{"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "endless_belt", "when": "For long sprays"}, {"item": "magical_arsenal", "when": "If you throw a lot"}, {"item": "frost_phial", "when": "To slow them"}, {"item": "runners_greaves", "when": "To keep away"}, {"item": "slowing_hex", "when": "Against dashing"}]
+    "late": ["gallows_edge", "giant_killer", "iron_storm"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "endless_belt", "when": "For long sprays"}, {"item": "magical_arsenal", "when": "If you throw a lot"}, {"item": "frost_phial", "when": "To slow them"}, {"item": "runners_greaves", "when": "To keep away"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
   "grudge": {
     "tip": "Everything here wants to be close. Kettle pays back what you take, and the shotgun does the rest.",
     "start": ["barbed_edge", "thick_hide"],
-    "core": ["butchers_hone", "bitter_kettle", "thunder_nail", "iron_ribs"],
-    "late": ["gallows_edge", "colossus_plate", "iron_storm"],
-    "other": [{"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "giant_killer", "when": "Against big health"}, {"item": "endless_belt", "when": "For more shells"}, {"item": "seeing_double", "when": "For many knives"}, {"item": "last_flask", "when": "To last longer"}, {"item": "slowing_hex", "when": "Against dashing"}]
+    "core": ["butchers_hone", "bitter_kettle", "thunder_nail"],
+    "late": ["gallows_edge", "iron_storm"],
+    "other": [{"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "giant_killer", "when": "Against big health"}, {"item": "endless_belt", "when": "For more shells"}, {"item": "seeing_double", "when": "For many knives"}, {"item": "last_flask", "when": "To last longer"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
   "tack": {
     "tip": "These help every gun you find. Ammo and attack speed matter most, whatever the chests hold.",
     "start": ["spare_pouch", "quick_strap"],
     "core": ["drum_magazine", "hair_trigger"],
-    "late": ["iron_storm", "endless_belt", "last_flask", "colossus_plate"],
-    "other": [{"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "giant_killer", "when": "Against big health"}, {"item": "butchers_hone", "when": "To heal"}, {"item": "thunder_nail", "when": "For the maul"}]
+    "late": ["iron_storm", "endless_belt", "last_flask"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "giant_killer", "when": "Against big health"}, {"item": "butchers_hone", "when": "To heal"}, {"item": "thunder_nail", "when": "For the maul"}]
   },
   "hask": {
     "tip": "Bleeding and healing carry the pistol through the dark until the Hush can end it.",
@@ -46,22 +46,22 @@
     "tip": "You break easily, your monsters don't care. Stay alive and let them work.",
     "start": ["field_dressing", "chipped_focus"],
     "core": ["grim_primer", "last_flask"],
-    "late": ["black_sun", "grave_refusal", "colossus_plate"],
-    "other": [{"item": "warded_cloak", "when": "Against magic"}, {"item": "monster_rounds", "when": "Against creatures"}, {"item": "endless_wick", "when": "For longer calls"}, {"item": "widening_echo", "when": "For larger traps"}, {"item": "moth_jar", "when": "For more company"}, {"item": "slowing_hex", "when": "Against dashing"}]
+    "late": ["black_sun", "grave_refusal"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "monster_rounds", "when": "Against creatures"}, {"item": "endless_wick", "when": "For longer calls"}, {"item": "widening_echo", "when": "For larger traps"}, {"item": "moth_jar", "when": "For more company"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
   "maud": {
     "tip": "Your pieces fight for you, so buy time first and then damage for all of them.",
     "start": ["field_dressing", "chipped_focus"],
     "core": ["grim_primer", "last_flask"],
-    "late": ["black_sun", "grave_refusal", "widening_echo", "colossus_plate"],
-    "other": [{"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "endless_wick", "when": "For lasting pieces"}, {"item": "still_hour", "when": "For more pieces"}, {"item": "runners_greaves", "when": "To keep away"}, {"item": "slowing_hex", "when": "Against dashing"}]
+    "late": ["black_sun", "grave_refusal", "widening_echo"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "endless_wick", "when": "For lasting pieces"}, {"item": "still_hour", "when": "For more pieces"}, {"item": "runners_greaves", "when": "To keep away"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
   "ismene": {
     "tip": "Her blade is slow, so every hit has to matter. Bleeding, a stun and healing on each of them.",
     "start": ["whetstone", "barbed_edge"],
     "core": ["butchers_hone", "thunder_nail"],
-    "late": ["gallows_edge", "last_flask", "colossus_plate"],
-    "other": [{"item": "warded_cloak", "when": "Against magic"}, {"item": "monster_rounds", "when": "Against Orsin"}, {"item": "hair_trigger", "when": "For more swings"}, {"item": "black_sun", "when": "For wasps and tools"}, {"item": "way_lantern", "when": "To dare more"}]
+    "late": ["gallows_edge", "last_flask"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "monster_rounds", "when": "Against Orsin"}, {"item": "hair_trigger", "when": "For more swings"}, {"item": "black_sun", "when": "For wasps and tools"}, {"item": "way_lantern", "when": "To dare more"}]
   },
   "halden": {
     "tip": "Many small bullets, so whatever counts for each hit counts often. Healing keeps you at the front.",
@@ -74,15 +74,15 @@
     "tip": "Only the head can be hurt, so protect it. The body does the damage by itself.",
     "start": ["whetstone", "moss_seal"],
     "core": ["butchers_hone", "warding_seal"],
-    "late": ["gallows_edge", "last_flask", "colossus_plate"],
-    "other": [{"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "tide_glass", "when": "For more abilities"}, {"item": "red_thread", "when": "To keep them close"}, {"item": "still_hour", "when": "To close the ring"}]
+    "late": ["gallows_edge", "last_flask"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "tide_glass", "when": "For more abilities"}, {"item": "red_thread", "when": "To keep them close"}, {"item": "still_hour", "when": "To close the ring"}]
   },
   "pell": {
     "tip": "Songs need time and quiet. Health first, then magic that heals with every note.",
     "start": ["field_dressing", "thick_hide"],
-    "core": ["iron_ribs", "last_flask"],
-    "late": ["colossus_plate", "grave_refusal", "grim_primer", "black_sun"],
-    "other": [{"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "crown_seal", "when": "For your best song"}, {"item": "trading_mirror", "when": "To get away"}, {"item": "way_lantern", "when": "To dare more"}, {"item": "slowing_hex", "when": "Against dashing"}]
+    "core": ["grim_primer", "last_flask"],
+    "late": ["grave_refusal", "black_sun"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "crown_seal", "when": "For your best song"}, {"item": "trading_mirror", "when": "To get away"}, {"item": "way_lantern", "when": "To dare more"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
   "phase": {
     "tip": "Fallout goes through walls. Larger, farther and stronger is all it needs.",

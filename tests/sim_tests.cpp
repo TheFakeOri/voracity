@@ -2144,6 +2144,7 @@ TEST(items, the_shipped_ones) {
     ++tiers[d.tier - 1], ++groups[d.group];
     keys += d.power.when == When::Key, waiting += d.power.exists() && d.power.when != When::Key;
     if (d.trick.kind != Trick::None) ++tricks, kinds.insert(d.trick.kind);
+    CHECK(d.group != 1 || !d.best.empty());                // the shop says when these pay off
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
@@ -2225,7 +2226,7 @@ TEST(items, numbers) {
   Bench h;
   const float full = h.w.most(h.at(0));
   h.give(0, "thick_hide");
-  NEAR(h.w.most(h.at(0)), full + 28, .01); NEAR(h.at(0).health, full + 28, .01);
+  NEAR(h.w.most(h.at(0)), full + 22, .01); NEAR(h.at(0).health, full + 22, .01);
   h.order(0, selling(0));
   NEAR(h.at(0).health, full, .01);
   // Lasting effects of your own last longer, those of others end sooner.
@@ -2237,7 +2238,7 @@ TEST(items, numbers) {
     if (*other) s.give(1, other);
     s.in[0].hold[Skill] = true;
     for (int i = 0; i < 60 && s.at(1).slowed <= 0; ++i) s.step();
-    NEAR(s.at(1).slowed, 2 * (1 + (*own ? .15f : 0.f) - (*other ? .2f : 0.f)), .03);
+    NEAR(s.at(1).slowed, 2 * (1 + (*own ? .15f : 0.f) - (*other ? .15f : 0.f)), .03);
   }
   // More attacks in the same time, and health back from each.
   const auto many = [](const char* id) { CharacterDef c = brawler(); c.health = 10000; Bench r({-3.5f, 0}, c); if (*id) r.give(0, id); r.in[0].hold[Attack] = true; r.step(400); return r.count(EventKind::CastStart); };
@@ -2312,7 +2313,7 @@ TEST(items, keys_and_waits) {
   Bench s({-3.5f, 0}, stunner);
   s.give(0, "frost_phial"), s.give(0, "shackle_breaker");
   s.tap(1, Skill, 25);
-  CHECK(s.at(0).stunned > .8f);
+  CHECK(s.at(0).stunned > .5f);
   s.use(0, 0);
   CHECK(s.count(EventKind::ItemUsed) == 0);
   s.use(0, 1);
@@ -2488,14 +2489,14 @@ TEST(items, stacks_scars_and_streaks) {
     NEAR(b.blow(0, Skill), 10 * 1.1f * 1.02f, .01); CHECK(stacks(b, 1, "duality") == 2 && stacks(b, 0, "duality") == 0);
     b.step(8 * 60); CHECK(stacks(b, 1, "duality") == 0); }
   { CharacterDef m = c; Bench b({-3.5f, 0}, m); b.give(0, "duality"); b.in[0].hold[Attack] = true; for (int i = 0; i < 60 * 60 && stacks(b, 1, "duality") < 50; ++i) b.step(); b.step(120); CHECK(stacks(b, 1, "duality") == 50); }
-  { CharacterDef h = brawler(); h.health = 100; Bench b({-3.5f, 0}, h); b.give(0, "escalating_resilience"); NEAR(b.w.most(b.at(0)), 135, .01); NEAR(b.at(0).health, 135, .01);
+  { CharacterDef h = brawler(); h.health = 100; Bench b({-3.5f, 0}, h); b.give(0, "escalating_resilience"); NEAR(b.w.most(b.at(0)), 125, .01); NEAR(b.at(0).health, 125, .01);
     b.give(1, "whetstone"); NEAR(b.blow(1, Skill), 10, .01);                   // nothing is missing yet
-    for (int i = 0; i < 5; ++i) { const float missing = 1 - b.at(0).health / 135; NEAR(b.blow(1, Skill), 10 * (1 - missing), .01); CHECK(b.w.resist(b.at(0), DamageType::Physical) == 0); }
+    for (int i = 0; i < 5; ++i) { const float missing = 1 - b.at(0).health / 125; NEAR(b.blow(1, Skill), 10 * (1 - missing), .01); CHECK(b.w.resist(b.at(0), DamageType::Physical) == 0); }
     while (b.at(0).health > 11.5f) b.blow(1, Attack);
     CHECK(b.at(0).health > 0 && b.w.resist(b.at(0), DamageType::Magical) > .9f && b.w.resist(b.at(0), DamageType::Magical) <= .99f); }
-  { CharacterDef a = c; a.abilities[Skill].effects[0].stun = 3; Bench b({-3.5f, 0}, a); b.give(0, "effect_veiler"), b.give(1, "duality"); NEAR(b.w.most(b.at(0)), 1180, .01);
+  { CharacterDef a = c; a.abilities[Skill].effects[0].stun = 3; Bench b({-3.5f, 0}, a); b.give(0, "effect_veiler"), b.give(1, "duality"); NEAR(b.w.most(b.at(0)), 1090, .01);
     b.in[1].hold[Skill] = true; for (int i = 0; i < 60 && b.at(0).stunned <= 0; ++i) b.step(); b.in[1].hold[Skill] = false; b.blow(1, Attack);
-    CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1); b.use(0); CHECK(b.at(0).lasting.empty() && b.at(0).stunned <= 0); NEAR(b.at(0).itemWait[b.w.keyed(b.at(0), 0)], 60, .1); }
+    CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1); b.use(0); CHECK(b.at(0).lasting.empty() && b.at(0).stunned <= 0); NEAR(b.at(0).itemWait[b.w.keyed(b.at(0), 0)], 45, .1); }
   { CharacterDef a = c; a.abilities[Attack].effects[0].bleed = 1, a.abilities[Attack].effects[0].bleedTime = 8; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); const int i = b.w.keyed(b.at(0), 0);
     b.use(0); CHECK(b.at(0).itemWait[i] == 0);                                  // nothing to double, so it stays ready
     const auto quick = [&] { b.tap(0, Attack, 35); };
