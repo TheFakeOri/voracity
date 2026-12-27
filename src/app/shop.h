@@ -2,6 +2,7 @@
 #include <deque>
 #include <string>
 #include <vector>
+#include "builds.h"
 #include "roster.h"
 #include "ui.h"
 #include "sim/sim.h"
@@ -13,21 +14,26 @@ std::vector<std::string> giftLines(const ItemDef&);                    // what t
 std::string powerLine(const ItemDef&, float wait);                     // "Passive, every 7 s"; wait: its cooldown for whoever reads it
 const char* tierName(int tier);                                        // I to IV
 extern const char* const kItemKeyNames[kItemKeys];                     // Z, X, C
+inline constexpr const char* kGroupNames[kItemGroups] = {"Weapon", "Body", "Abilities"};
+inline constexpr glm::vec4 kGroupColors[kItemGroups] = {{.80f, .47f, .34f, 1}, {.58f, .68f, .46f, 1}, {.62f, .60f, .82f, 1}};
+std::string goldText(int);                                             // 1,250
 // Draws the picture of an item with an edge in the colour of its tier. tone: 0 dark .. 1 bright
 void drawItem(Ui&, const Content&, int item, Box, float tone, bool lit = false);
 
-// The shop: everything there is on the left, what the pointer is on at the right, and what one owns below. It only asks for things; whether
-// they happen is up to the world.
+// The shop. On the left one of its pages: what is recommended for the fighter, the player's own build, or the items of one group. On the right
+// what the pointer is on, and below what one owns. It only asks for things; whether they happen is up to the world.
 class ShopPage {
 public:
-  void reset() { *this = {}; }
-  void update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, const World&, int me, float dt);
+  enum Tab { Recommended, Mine, Groups, kTabs = Groups + kItemGroups };                                     // one more for each group of items
+  void reset() { const int tab = tab_; *this = {}; tab_ = tab; }        // the next time it opens where it was left
+  void update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, const World&, int me, Builds&, float dt);
   void ask(uint8_t order) { orders_.push_back(order); }                 // besides what the player clicks
   uint8_t order();                                                     // for the next step of the world, 0 = nothing. Never the same twice in a row
   bool idle() const { return orders_.empty() && last_ == 0; }
+  void letGo() { held_ = -1, dragging_ = false; }                       // of what the pointer holds, because something else opens
   bool back();                                                         // closes what lies over the page. False if there is nothing
   const char* sound();                                                 // once
-  void draw(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const std::vector<std::string>& names) const;       // names: of the fighters
+  void draw(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const Builds&, const std::vector<std::string>& names) const;       // names: of the fighters
   bool left() const { return left_; }                                  // the player is through with it (only where it is always open)
 private:
   // The draft, in draft.cpp: a few large cards instead of the shop.
@@ -41,10 +47,39 @@ private:
   void drawOthers(Ui&, const Content&, const Roster&, const World&, int me, const std::vector<std::string>& names) const;     // who else is in the match, and what they own
   static Box slot(int place);
   static Box done();
-  static std::vector<Box> layout(const ShopDef&);
-  void details(Ui&, const Content&, const World&, const Fighter&, int item, int place) const;
+  static Box tabBox(int tab);
+  struct Tile { int item; Box box; std::string note; };
+  static constexpr int kPlaces = 1000, kReady = 2000, kTab = 3000, kShelf = 3100, kButton = 3200, kPlanned = 3300;       // ids of choices, besides the items: what one owns, the big button, the tabs, the groups of the shelf, the buttons of a page and the items in the build
+  static bool related(const ShopDef&, int item, int looked);           // one is a part of the other
+  static std::vector<Tile> groupTiles(const ShopDef&, int group);
+  void buy(const World&, const Fighter&, int item);
+  void details(Ui&, const Content&, const World&, const Fighter&, const Builds&, int item, int place, bool plans) const;       // plans: a click would put it into the build
+  void drawTabs(Ui&) const;
+  void drawGroup(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
+  void drawMarks(Ui&, const World&, const Fighter&, const Builds&, int item, Box, bool kin) const;       // what lies over the picture of an item: owned, its place in the build and so on
+  // What is recommended, and the player's own build, in build_pages.cpp.
+  static std::vector<Tile> adviceTiles(const Advice&);
+  static std::vector<Tile> shelfTiles(const ShopDef&, int group);
+  static Box planned(size_t place);
+  int landing(size_t length) const;                                    // where in the build what is held would go, -1 = nowhere
+  Build arranged(const Build&) const;                                  // the build as it would be then
+  void listChoices(std::vector<Choice>&, const Ui&, const World&, const Fighter&, const Builds&) const;
+  void pressed(int id, const World&, const Fighter&, Builds&);
+  void holds(const InputLayer&, const Ui&, const World&, const Fighter&, Builds&);
+  void say(const std::string& what) { said_ = what, saidFor_ = 0; }
+  void pasteBuild(const World&, const Fighter&, Builds&);
+  void copyBuild(const World&, const Fighter&, const Builds&);
+  int itemAt(int id, const World&, const Fighter&, const Builds&) const;      // which item a choice stands for, -1 = none
+  void drawAdvice(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
+  void drawMine(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
   void drawOwn(Ui&, const Content&, const World&, const Fighter&) const;                       // the row of one's own items
   Focus focus_, pick_;
+  int tab_ = -1, shelf_ = 0;                                           // -1: not opened yet; shelf_: the group to choose from for the build
+  int held_ = -1, from_ = -1;                                          // the item under a button that is down, and its place in the build, -1 = from the shelf
+  bool dragging_ = false;
+  glm::vec2 pointer_{-1}, grabbed_{0};                                 // in units of the page
+  std::string said_;                                                   // what happened to the build
+  float saidFor_ = 100;
   std::deque<uint8_t> orders_;
   uint8_t last_ = 0;
   const char* sound_ = nullptr;

@@ -513,7 +513,7 @@ void Game::idle() {
 }
 
 void Game::shop(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, float dt) {
-  page_.update(in, pointer, screen, *world_, me_, dt);
+  page_.update(in, pointer, screen, *world_, me_, builds_, dt);
   if (sounds_) sounds_->menu(page_.sound());
   if (page_.left()) browsing_ = false, page_.reset();
 }
@@ -2249,7 +2249,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     scene.rects.push_back(glare);
   }
   if (!showHud) return;
-  if (shopping()) { page_.draw(scene, screen, content_, roster_, *world_, me_, mode_.names); return; }
+  if (shopping()) { page_.draw(scene, screen, content_, roster_, *world_, me_, builds_, mode_.names); return; }
   if (eyes) {
     std::vector<glm::vec2> behind;
     for (size_t i = 0; i < fighters.size(); ++i)

@@ -405,6 +405,16 @@ Before each round the shop opens. Both players get gold and spend it: 1,000 befo
 - Against the bot the shop stays open until you press Ready. Online it closes after 40 seconds (60 before the first round), or as soon as everybody is ready. You see what the others buy.
 - In training everything is free. B opens the shop at any time, and the fight waits.
 
+The shop has five pages, and Q and E go through them:
+
+- **Recommended** has items that suit your fighter: what to buy first, then, and at the end, and some for certain opponents. "Use as my build" makes your own build out of them.
+- **My build** is a list of up to twelve items in the order you want to buy them. Every fighter has one of its own, and the game keeps them. The next item is marked, and a click buys it. Click an item below to add it, drag to change the order, and right-click to take one out. On the other pages a right click adds an item or takes it out, and the number on an item is its place in your build.
+- **Weapon**, **Body** and **Abilities** show the items of one group.
+
+To share a build, choose "Copy to share" (or press Ctrl+C) and send the line of text to a friend. "Paste a build" (Ctrl+V) finds it in whatever text was copied, also when it was made for another fighter. "Undo" brings back what you had before. The builds are in `builds.json` in the folder of the settings, `%APPDATA%\voracity`.
+
+With a controller, LB and RB change the page, X adds an item or takes it out, and LT and RT move the chosen item of the build forwards or back. On the keyboard these are F, Z and X.
+
 In a draft nobody has gold. Before each round you get four items to choose one from, by a click or with the keys 1 to 4: one for the weapon, one for the body, one for the abilities and one of any kind.
 
 - Everybody's four are of the same tier: I before the first round, II before the second, III before the third and fourth, IV after that. Which items they are is different for everybody, and you never get offered what you have or a fourth active item.
@@ -590,6 +600,16 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
 - `trick` picks one of the twenty rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
 - The picture is `assets/ui/items/ID.png`, an ink drawing that `python tools/item_icons/make.py ID` makes from a 3D model: add a function below `@item("ID")` to `weapon.py`, `body.py` or `abilities.py` there. It needs `pip install bpy==5.3.1 scipy scikit-image shapely Pillow opencv-python-headless` (with the Python version bpy asks for) and, once, `python tools/item_icons/models.py`, which downloads the models that some pictures start from. `--size 360 --samples 10 --out FOLDER` gives a quick look. Any square picture will do instead, and without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
+## Recommend items for a fighter
+
+`assets/builds.json` holds what the shop recommends, by the id of the fighter. It is only advice, so two players may have different files.
+
+- `tip` is one line above the items.
+- `start`, `core` and `late` are the three rows, by the ids of the items. In this order they should fit into six places without selling anything, with three active ones at most, and `start` should cost no more than the gold of the first round.
+- `other` are items for certain opponents or plans, each with a few words about `when`.
+
+A fighter without an entry gets plain items that suit everybody. `ctest -R builds` checks the file.
+
 ## Change the arena
 
 The fights take place in Knellwater, an abbey that sank into its lake. Its bell lies cracked where the tower dropped it, in the middle of the map.
@@ -630,6 +650,7 @@ Nobody has decided these yet. Each one is a guess.
 | Platform | Windows PC first, with mouse and keyboard or a controller. |
 | Match format | First to 3 rounds, a round ends when one side is left, no lanes or shrinking zone. Against the bot it is one against one. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
+| Builds | The recommended items, chosen after bot fights with every item, twelve places in a build, one build for each fighter, and sharing as a line of text. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
 | Round clock | After `limit` seconds (in the file of the arena, 120 for Knellwater, 90 if it says nothing) both fighters lose health until one falls. The numbers are in `Ops::hunger`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |

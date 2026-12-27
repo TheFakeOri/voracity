@@ -15,8 +15,6 @@ constexpr int kKeep = 100;                      // id of the button, besides the
 constexpr float kArrive = .5f;                  // seconds until a card can be taken, so that nobody does it with the last click of a fight
 constexpr float kLinger = .4f;                  // a card that was clicked is shown for so long before the others are told
 constexpr float kWide = 316, kHigh = 500, kGap = 32, kUp = 172, kFoot = 734;
-constexpr const char* kGroups[kItemGroups] = {"Weapon", "Body", "Abilities"};
-const glm::vec4 kGroupColors[kItemGroups] = {{.80f, .47f, .34f, 1}, {.58f, .68f, .46f, 1}, {.62f, .60f, .82f, 1}};
 int offered(const Fighter& f) { return int(std::count_if(std::begin(f.choices), std::end(f.choices), [](uint8_t c) { return c > 0; })); }
 bool full(const Fighter& f) { return std::all_of(std::begin(f.items), std::end(f.items), [](uint8_t i) { return i > 0; }); }
 Box card(int i, int of) { return {{800 - (float(of) * (kWide + kGap) - kGap) / 2 + float(i) * (kWide + kGap), kUp}, {kWide, kHigh}}; }
@@ -130,7 +128,7 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
     ui.shade({b.pos, {b.size.x, 190}}, with(tier, .20f + .08f * glow), with(tier, 0), {0, 1}, 6);
     ui.frame(b, won ? kGlow : glm::mix(with(tier, .45f), kBrass, glow), won || on ? 2.f : 1.2f, 6);
     const float cx = b.mid().x, x = b.pos.x + 26, wide = b.size.x - 52;
-    ui.text({x, b.pos.y + 26}, upper(kGroups[d.group]), {15, kGroupColors[d.group], kNarrow, .14f});
+    ui.text({x, b.pos.y + 26}, upper(kGroupNames[d.group]), {15, kGroupColors[d.group], kNarrow, .14f});
     ui.text({b.right() - 26, b.pos.y + 26}, d.power.when == When::Key ? "ACTIVE" : d.imbue ? "IMBUE" : tierName(d.tier), {15, d.power.when == When::Key || d.imbue ? kGlow : tier, kNarrow, .14f, 2});
     drawItem(ui, content, id, {{cx - 52, b.pos.y + 50}, {104, 104}}, 1, won);
     Letters name{29, won ? kGlow : kBone, kNarrow, .02f, 1};

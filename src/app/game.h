@@ -60,6 +60,8 @@ public:
   const World& world() const { return *world_; }
   const Fighter& me() const { return world_->fighters()[size_t(me_)]; }
   bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
+  Builds& builds() { return builds_; }
+  void letGo() { page_.letGo(); }
   bool shopBack() { return page_.back(); }                                 // closes only what lies over the shop
   void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
@@ -219,6 +221,7 @@ private:
   SongView song_;
   int beat_ = 0;
   ShopPage page_;
+  Builds builds_;
   bool browsing_ = false;
   Sounds* sounds_ = nullptr;
   Input input_;
