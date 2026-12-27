@@ -277,7 +277,7 @@ void ShopPage::drawTabs(Ui& ui) const {
   }
   const float y = tabBox(0).mid().y, end = tabBox(kTabs - 1).right() + 12;
   if (controllerPrompts()) ui.knob({64 - Ui::knobWidth(Knob::LB, 25), y}, Knob::LB, 25), ui.knob({end, y}, Knob::RB, 25);
-  else ui.key({64 - Ui::keyWidth("Q", 25), y}, "Q", 25), ui.key({end, y}, "E", 25);
+  else ui.key({64 - Ui::keyWidth("=Q", 25), y}, "=Q", 25), ui.key({end, y}, "=E", 25);
 }
 void ShopPage::drawMarks(Ui& ui, const World& w, const Fighter& f, const Builds& builds, int item, Box b, bool kin) const {
   const ItemDef& d = w.shop().items[size_t(item)];
@@ -360,7 +360,7 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
   else if (warned_ && affords(w, f)) {
     ui.text({done().mid().x, 719}, "You can still buy something", {17, kGlow, kNarrow, .04f, 1, 0});
-    primary(ui, done(), "Start anyway", promptName("R") + " again to start", on == kReady, focus_.lit, time_);
+    primary(ui, done(), "Start anyway", promptName("=R") + " again to start", on == kReady, focus_.lit, time_);
   } else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
   std::vector<std::pair<std::string, std::string>> ways{{controllerPrompts() ? "Enter" : "LMB", plans ? builds.placeIn(w.def(f.self).id, looked) >= 0 ? "Take out" : "Add" : looked >= 0 ? "Buy or sell" : "Choose"}, {"Esc", free ? "Close" : "Menu"}};
   if (!free) ways.insert(ways.begin(), {"R", f.done ? "Not ready" : "Ready"});

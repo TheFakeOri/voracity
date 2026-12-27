@@ -4807,7 +4807,7 @@ TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "do
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace", "dry_river"}, .2); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
-TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "swarm_rack", "sun_lance", "afterburner", "hangar"}); }      // cluster_boom has a test of its own: bots build it in and set it off in hardly one fight of 500
+TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -5693,6 +5693,108 @@ TEST(camps, are_part_of_a_saved_world) {
   a.step(5), b.step(5);
   CHECK(a.w.checksum() == b.w.checksum());
 }
+// ---- the prize in the middle, and calls between teammates
+struct Middle {
+  static ArenaDef field() { ArenaDef a = flat(); a.prize = {{0, 0}, 3, 1, 4, 20, 400}; return a; }
+  World w;
+  std::vector<Input> in;
+  int promised = 0, there = 0, claimed = -1, earned = 0, pinged = -1;
+  vec2 pingedAt{0};
+  Middle(std::vector<std::pair<vec2, int>> who, Market m = Market::Rounds, Brain others = Brain::Human) : w(field(), Wild::defs(), 3, shelf()) {
+    w.market(m), w.prizes(true), w.playTo(3, 300);
+    for (size_t i = 0; i < who.size(); ++i) w.addFighter(0, who[i].second, i ? others : Brain::Human, who[i].first);
+    w.seat();
+    in.resize(who.size());
+    for (int i = 0; i < 4000 && w.phase() != Phase::Fighting; ++i) {
+      for (size_t f = 0; f < in.size(); ++f) in[f].order = w.phase() == Phase::Shop && i % 2 && !w.fighters()[f].done ? kDone : uint8_t(0);
+      w.step(in.data(), in.size());
+    }
+    for (Input& i : in) i.order = 0;
+  }
+  void step(float seconds) {
+    for (int i = int(std::lround(seconds / World::kStep)); i-- > 0;) {
+      w.step(in.data(), in.size());
+      for (const Event& e : w.events()) {
+        promised += e.kind == EventKind::Promised, there += e.kind == EventKind::Prized;
+        if (e.kind == EventKind::Claimed) claimed = e.fighter;
+        if (e.kind == EventKind::Earned) earned += int(e.amount);
+        if (e.kind == EventKind::Pinged) pinged = e.fighter, pingedAt = e.pos;
+      }
+    }
+  }
+  const Fighter& at(int i) const { return w.fighters()[size_t(i)]; }
+};
+TEST(prize, comes_on_time_and_goes_to_whoever_stands_there) {
+  Middle r({{{1, 0}, 0}, {{8, 0}, 1}});
+  r.step(3.5f);
+  CHECK(r.there == 0 && r.w.prize().kind == Prize::None);
+  r.step(1);
+  CHECK(r.there == 1 && r.w.prize().kind == Prize::Hoard);
+  const int before = r.at(0).gold;
+  r.step(2);
+  CHECK(r.claimed < 0);
+  r.step(1);
+  CHECK(r.claimed == 0 && r.w.prize().kind == Prize::None && r.earned == 400);
+  NEAR(r.at(0).gold, before + 400, 0);
+  r.step(8);                                       // the first one came too early to be announced, the next one comes after 24
+  CHECK(r.promised == 0);
+  r.step(9);
+  CHECK(r.promised == 1 && r.there == 2);
+}
+TEST(prize, waits_while_two_fight_over_it) {
+  Middle r({{{1, 0}, 0}, {{-1, 0}, 1}});
+  r.step(12);
+  CHECK(r.there == 1 && r.claimed < 0);
+  r.in[1].move = {-1, 0};
+  r.step(5);
+  CHECK(r.claimed == 0);
+}
+TEST(prize, heals_where_gold_is_worth_nothing) {
+  Middle r({{{1, 0}, 0}, {{8, 0}, 1}}, Market::Draft);
+  const_cast<Fighter&>(r.at(0)).health = 30;
+  r.step(8);
+  CHECK(r.claimed == 0 && r.earned == 0 && r.at(0).health > 45);
+}
+TEST(prize, pays_the_whole_team) {
+  Middle r({{{1, 0}, 0}, {{8, 0}, 1}, {{-8, 0}, 0}});
+  r.step(8);
+  CHECK(r.claimed == 0 && r.earned == 600);
+}
+TEST(prize, belongs_to_a_saved_match) {
+  Middle a({{{1, 0}, 0}, {{8, 0}, 1}}), b({{{1, 0}, 0}, {{8, 0}, 1}});
+  a.step(5);
+  CHECK(b.w.load(a.w.save()));
+  a.step(6), b.step(6);
+  CHECK(a.w.checksum() == b.w.checksum() && b.claimed == 0);
+}
+TEST(prize, is_not_put_where_the_hunger_is) {
+  int all = 0, lost = 0;
+  for (int limit : {30, 45, 60, 80, 110}) {
+    Middle r({{{9, 7}, 0}, {{-9, -7}, 1}}, Market::Rounds, Brain::Dummy);
+    r.w.playTo(3, float(limit));
+    bool lay = false, gone = false;
+    for (int i = 0; i < limit * 60 && r.w.phase() == Phase::Fighting; ++i) {
+      r.step(World::kStep);
+      const bool lies = r.w.prize().kind != Prize::None;
+      CHECK(!lies || !lay || !r.w.outside({0, 0}) || !gone);      // it goes with the step after
+      gone = r.w.outside({0, 0});
+      lost += lay && !lies;
+      lay = lies;
+    }
+    CHECK(r.there <= r.promised + 1 && r.promised - r.there <= 1);
+    all += r.there;
+  }
+  CHECK(all >= 8 && lost > 0);
+}
+TEST(prize, calls_reach_the_bots_of_the_team) {
+  Middle r({{{-9, -7}, 0}, {{9, 7}, 1}, {{-8, 6}, 0}, {{9, 5}, 1}}, Market::Draft, Brain::Bot);
+  for (int i : {1, 3}) const_cast<Fighter&>(r.at(i)).stunned = 100;
+  r.in[0].order = kHelpMe;
+  r.step(.1f);
+  CHECK(r.pinged == 0 && glm::distance(r.pingedAt, r.at(0).pos) < .5f);
+  r.step(2.4f);
+  CHECK(glm::distance(r.at(2).pos, r.at(0).pos) < 5);
+}
 // ---- a ship that sees the world flat, and its hangar
 Rig ship(vec2 me, Brain foe, vec2 at, ArenaDef a = flat()) {
   Rig r(std::move(a), first("fulmar"), 1, me, foe, at);
@@ -5875,6 +5977,28 @@ TEST(hangar, refits_do_what_they_say) {
   const_cast<Fighter&>(r.me()).health = 50;
   r.w.restart(), r.step(5);
   CHECK(r.me().fitted[refit(r.w, "plating")] == 1 && r.w.ability(r.me(), Skill3).id == "cluster_boom" && r.me().health == health + 18);
+}
+TEST(hangar, bots_use_what_is_built_in) {
+  ArenaDef ruins;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
+  const auto defs = shipped();
+  for (const char* id : {"swarm_rack", "sun_lance", "cluster_boom"}) {
+    int used = 0, struck = 0;
+    for (uint32_t seed = 1; seed <= 12; ++seed) {
+      World w(ruins, defs, seed);
+      w.addFighter(26, 0, Brain::Bot, ruins.spawns[0]), w.addFighter(0, 1, Brain::Bot, ruins.spawns[1]);
+      const auto& all = defs[26].hangar.refits;
+      Fighter& f = const_cast<Fighter&>(w.fighters()[0]);
+      for (size_t i = 0; i < all.size(); ++i) if (all[i].id == id) f.fitted[i] = 1, f.pick[Skill3] = uint8_t(all[i].pick);
+      for (int i = 0; i < 60 * 60 && w.phase() != Phase::RoundOver; ++i) {
+        w.step({});
+        for (const Event& e : w.events()) if (e.fighter == 0 && e.slot == Skill3) used += e.kind == EventKind::CastStart, struck += e.kind == EventKind::Hit;
+      }
+    }
+    std::printf("  %s: used %d times, struck %d\n", id, used, struck);
+    CHECK(used > 0 && struck > 0);
+  }
 }
 TEST(hangar, damage_makes_it_ready_sooner) {
   Rig r = ship({0, 0}, Brain::Dummy, {4, 0});

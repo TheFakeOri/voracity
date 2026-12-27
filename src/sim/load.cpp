@@ -890,6 +890,14 @@ void readArena(const Node& n, ArenaDef& a) {
     a.lights.push_back(light);
   });
   n.get("knell", a.knell, 0, 600), n.get("stride", a.stride, 0, 2), n.get("limit", a.limit, 10, 3600);
+  if (n.has("prize")) {
+    const Node p = n.at("prize").object();
+    p.known({"at", "radius", "height", "first", "every", "gold"});
+    a.prize.pos = p.at("at").vec2(-kFar, kFar), a.prize.radius = 3;
+    p.get("radius", a.prize.radius, .5f, 20), p.get("height", a.prize.height, 0, 20), p.get("first", a.prize.first, 1, 3600), p.get("every", a.prize.every, 10, 3600);
+    float gold = float(a.prize.gold);
+    p.get("gold", gold, 0, 10000), a.prize.gold = int(gold);
+  }
   each(n, "camps", [&](const Node& c) {
     c.object().known({"at", "who"});
     ArenaDef::Camp camp;

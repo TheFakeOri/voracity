@@ -72,6 +72,7 @@ void Renderer::Impl::buildShadow(const FrameScene& s) {
 }
 
 // Everything about a part that doesn't depend on the camera. `it.skinned` is set by the caller. True if some of it is cut out.
+uint32_t dyeOf(glm::vec3 c) { const glm::vec3 v = glm::round(glm::clamp(c, 0.f, 1.f) * glm::vec3(31, 63, 31)); return uint32_t(v.r) << 11 | uint32_t(v.g) << 5 | uint32_t(v.b); }
 bool Renderer::Impl::describe(const GpuModel& g, ModelId id, const MeshNode& mn, const Instance& in, const glm::mat4& world, DrawItem& it) {
   const Primitive& p = g.data.prims[size_t(mn.prim)];
   const MaterialData& mat = g.data.materials[size_t(p.material)];
@@ -88,7 +89,7 @@ bool Renderer::Impl::describe(const GpuModel& g, ModelId id, const MeshNode& mn,
   it.rec.tint = in.tint;
   it.rec.flashDissolve = glm::vec4(in.flash, in.dissolve > 0 ? std::min(in.dissolve, 1.f) : in.seeThrough ? -1.f : 0.f);
   it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
-  it.rec.misc = {0, 0, (it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u) | (in.inHand ? 8u : 0u) | (in.throughWalls ? 16u : 0u), glm::floatBitsToUint(std::max(in.glow, 0.f))};
+  it.rec.misc = {0, 0, (it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u) | (in.inHand ? 8u : 0u) | (in.throughWalls ? 16u : 0u) | (in.dye & 0xFFFFu) << 8, glm::floatBitsToUint(std::max(in.glow, 0.f))};
   it.key = uint64_t(it.twoSided) << 60 | (uint64_t(id) & 0xFFF) << 40 | (uint64_t(p.material) & 0xFFF) << 28 | (uint64_t(mn.prim) & 0x1FFFFFF) << 3;
   return mat.alpha == AlphaMode::Mask || it.core;
 }

@@ -150,7 +150,7 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
     const int place = w.placeFor(f, id);
     if (const ItemDef* old = chosen || place < 0 ? nullptr : w.item(f, place)) ui.text({cx, b.bottom() - 48}, Ui::fit("Replaces " + old->name, wide, {16}), {16, kBad, kNarrow, .03f, 1});
     if (won) ui.sign(Sign::Check, {cx, b.bottom() - 24}, 10, kGood);
-    else if (!controllerPrompts()) ui.key({cx - Ui::keyWidth(std::to_string(i + 1), 24) / 2, b.bottom() - 22}, std::to_string(i + 1), 24, on ? 1.f : .6f);
+    else if (!controllerPrompts()) ui.key({cx - Ui::keyWidth("=" + std::to_string(i + 1), 24) / 2, b.bottom() - 22}, "=" + std::to_string(i + 1), 24, on ? 1.f : .6f);
     ui.alpha = 1;
   }
   // One's own
@@ -160,7 +160,7 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
   if (chosen) {
     if (const std::string whom = waitsFor(w, me, names); !whom.empty()) ui.text({1540, kFoot + 35}, Ui::fit("Waiting for " + whom, 330, {21, kDim, kNarrow, .05f}), {21, kDim, kNarrow, .05f, 2});
   } else if (full(f)) button(ui, keep(), "Keep what you have", focus_.on == kKeep, true, focus_.lit);
-  hints(ui, {1540, 852}, {{controllerPrompts() ? "Enter" : "LMB", "Choose"}, {"Esc", "Menu"}});
+  hints(ui, {1540, 852}, {{controllerPrompts() ? "Enter" : "=LMB", "Choose"}, {"Esc", "Menu"}});
   drawImbue(ui, content, roster, w, f);
 }
 }

@@ -5,6 +5,7 @@
 #include "front.h"
 #include "input.h"
 #include "net/steam.h"
+#include "progress.h"
 namespace vor {
 namespace steam = net::steam;
 using namespace tone;
@@ -12,11 +13,16 @@ namespace {
 constexpr size_t kGames = 9, kFriends = 8;    // rows that fit
 constexpr double kSearchAgain = 8, kInviteAgain = 10;
 constexpr float kEdge = 88, kWord = 5;        // kWord: seconds a line about somebody stays
+constexpr int kFirst = 5;                      // rules in the first row
 constexpr float kCardHigh = 158, kRuleWide = 186, kFighters = 620;     // kFighters: how wide the two rows of fighters are
 std::string places(int now, int of) { return std::to_string(now) + " of " + std::to_string(of); }
 }
 
-OnlineMenu::OnlineMenu(net::Session& session, Content& content, const Roster& roster, Stage& stage) : session_(session), content_(content), roster_(roster), stage_(stage) {}
+OnlineMenu::OnlineMenu(net::Session& session, Content& content, const Roster& roster, Stage& stage, const Mastery& mastery) : session_(session), content_(content), roster_(roster), stage_(stage), mastery_(mastery) {}
+bool OnlineMenu::chosen(const Seat& s) const {
+  for (const net::Session::Turn& t : session_.draft().turns) if (t.seat == s.id && !t.ban) return t.done;
+  return !session_.draft().on();
+}
 
 void OnlineMenu::show(int character) {
   using Stage = net::Session::Stage;
@@ -34,15 +40,15 @@ void OnlineMenu::show(int character) {
 void OnlineMenu::setStage(glm::vec2 screen) {
   stage_.shot(inLobby() ? vor::Stage::Shot::Lobby : vor::Stage::Shot::Menu);
   content_.begin(session_.me().character, true);
-  stage_.one.set(session_.me().character);
+  stage_.one.set(session_.me().character), stage_.one.dye(mastery_.color(session_.me().dye));
   if (!inLobby()) return;
   FrameScene unused;
   const Ui ui(unused, screen, menuScale(screen));
   const std::vector<Column> all = columns(ui);
-  const auto there = [&](int id) { return std::any_of(all.begin(), all.end(), [&](const Column& c) { return c.seat && c.seat->id == id; }); };
+  const auto there = [&](int id) { return std::any_of(all.begin(), all.end(), [&](const Column& c) { return c.seat && c.seat->id == id && chosen(*c.seat); }); };
   for (vor::Stage::Place& p : stage_.crew) if (p.seat && !there(p.seat)) p.who.clear(), p.seat = 0;
   for (const Column& c : all) {
-    if (!c.seat) continue;
+    if (!c.seat || !chosen(*c.seat)) continue;
     auto at = std::find_if(stage_.crew.begin(), stage_.crew.end(), [&](const auto& p) { return p.seat == c.seat->id; });
     if (at == stage_.crew.end()) at = std::find_if(stage_.crew.begin(), stage_.crew.end(), [](const auto& p) { return p.seat == 0; });
     if (at == stage_.crew.end()) continue;
@@ -51,15 +57,15 @@ void OnlineMenu::setStage(glm::vec2 screen) {
     at->aim = (c.card.mid().x - ui.room.x / 2) / vor::Stage::kPerMetre;
     at->rim = glm::vec3(tone * tone) * .9f;
     content_.begin(c.seat->character);
-    at->who.set(c.seat->character);
+    at->who.set(c.seat->character), at->who.dye(mastery_.color(c.seat->dye));
   }
 }
 
 // The player blue, a teammate green, everybody else red once there are teams.
 glm::vec4 OnlineMenu::toneOf(const Seat& s) const { return s.id == session_.me().id ? kOwn : !session_.rules().teams ? kBone : s.side == session_.me().side ? kMate : kFoe; }
 
-Box OnlineMenu::sheet(const Ui& ui) { return {{ui.room.x - kEdge - 380, 136}, {380, 560}}; }
-Box OnlineMenu::rule(const Ui& ui, int i) { return {{ui.room.x - kEdge - float(RuleCount - i) * (kRuleWide + 10) + 10, 48}, {kRuleWide, 66}}; }
+Box OnlineMenu::sheet(const Ui& ui) { return {{ui.room.x - kEdge - 380, 198}, {380, 546}}; }
+Box OnlineMenu::rule(const Ui& ui, int i) { return {{ui.room.x - kEdge - float((i < kFirst ? kFirst : int(RuleCount)) - i) * (kRuleWide + 10) + 10, i < kFirst ? 48.f : 122.f}, {kRuleWide, 66}}; }
 std::string OnlineMenu::ruleText(int i) const {
   const net::Session::Rules& r = session_.rules();
   switch (i) {
@@ -67,6 +73,8 @@ std::string OnlineMenu::ruleText(int i) const {
     case Mode: return r.teams ? "Two teams" : "Everyone alone";
     case Rounds: return std::to_string(r.rounds) + (r.rounds == 1 ? " round" : " rounds");
     case Camps: return r.camps ? "On" : "Off";
+    case Picks: return r.picks ? "On" : "Off";
+    case Map: return content_.arenas[size_t(std::clamp(r.map, 0, int(content_.arenas.size()) - 1))].name;
     default: return r.market == Market::Draft ? "Draft" : r.market == Market::Closed ? "None" : "Shop";
   }
 }
@@ -80,7 +88,7 @@ std::vector<OnlineMenu::Column> OnlineMenu::columns(const Ui& ui) const {
   if (teams) std::stable_sort(order.begin(), order.end(), [](const Seat* a, const Seat* b) { return a->side < b->side; });
   const size_t split = teams ? size_t(std::count_if(seats.begin(), seats.end(), [](const Seat& s) { return s.side == 0; })) : 0;
   const bool parted = split > 0 && split < order.size();
-  while (int(order.size()) < session_.rules().places) order.push_back(nullptr);
+  while (!session_.draft().on() && int(order.size()) < session_.rules().places) order.push_back(nullptr);
   const float gap = parted ? 40.f : 0.f, each = std::min(268.f, (ui.room.x - 2 * kEdge + 14 - gap) / float(order.size()));
   float x = ui.room.x / 2 - (each * float(order.size()) + gap) / 2 + 7;
   std::vector<Column> out;
@@ -123,6 +131,17 @@ std::vector<OnlineMenu::Button> OnlineMenu::buttons(const Ui& ui) const {
     return list;
   }
   const Seat& me = session_.me();
+  if (session_.draft().on()) {
+    for (size_t i = 0; i < roster_.list.size(); ++i) {
+      const size_t across = (roster_.list.size() + 1) / 2;
+      const float w = std::min(84.f, (kFighters + 6) / float(across) - 6);
+      add({{kEdge + (w + 6) * float(i % across), ui.room.y - 152 + 61 * float(i / across)}, {w, 55}}, Do::Fighter, "", session_.myTurn() && session_.unclaimed(roster_.list[i].def), "", uint64_t(i));
+    }
+    const float x = kEdge + kFighters + 30;
+    if (session_.myTurn()) add({{ui.room.x - kEdge - 304, ui.room.y - 152}, {304, 116}}, Do::Settle, session_.draft().now()->ban ? "Ban" : "Pick", marked_ >= 0 && session_.unclaimed(marked_));
+    add({{x, ui.room.y - 91}, {200, 55}}, Do::Leave, session_.hosting() ? "Close the lobby" : "Leave");
+    return list;
+  }
   const bool hosting = session_.hosting(), teams = session_.rules().teams, sheeted = friendsOpen();
   add({{ui.room.x - kEdge - 304, ui.room.y - 152}, {304, 116}}, Do::Ready, me.ready ? "Ready" : "Ready up", session_.obstacle().empty() && !me.playing);
   for (size_t i = 0; i < roster_.list.size(); ++i) {        // one's own fighter
@@ -194,7 +213,14 @@ void OnlineMenu::press(const Button& b) {
     case Do::Refresh: steam::search(); searchedAt_ = now_; break;
     case Do::StartSteam: if (steam::start(steamProblem_)) focus_.on = idOf({{}, Do::Quick, "", ""}); break;
     case Do::Join: session_.joinSteam(b.who); focus_.on = idOf({{}, Do::Leave, "", ""}); break;
-    case Do::Fighter: session_.choose(roster_.list[size_t(b.who)].def); break;
+    case Do::Fighter: {
+      const int def = roster_.list[size_t(b.who)].def;
+      if (!session_.draft().on()) session_.choose(def);
+      else if (marked_ == def) session_.pick(def), marked_ = -1, sound_ = "lock";       // twice on the same one
+      else marked_ = def;
+      break;
+    }
+    case Do::Settle: session_.pick(marked_), marked_ = -1, sound_ = "lock"; break;
     case Do::Previous: case Do::Next:
       if (seat && seat->bot) session_.setBot(seat->id, other(seat->character, b.step), seat->level);
       else session_.choose(other(session_.me().character, b.step));
@@ -209,6 +235,8 @@ void OnlineMenu::press(const Button& b) {
       if (b.who == Mode) r.teams = !r.teams;
       if (b.who == Items) r.market = r.market == Market::Draft ? Market::Rounds : Market::Draft;
       if (b.who == Camps) r.camps = !r.camps;
+      if (b.who == Picks) r.picks = !r.picks;
+      if (b.who == Map) r.map = (r.map + b.step + session_.maps()) % session_.maps();
       if (b.who == Rounds) {
         const int n = int(std::size(kChoices)), at = int(std::find(std::begin(kChoices), std::end(kChoices), r.rounds) - std::begin(kChoices));
         r.rounds = kChoices[std::clamp(at + b.step, 0, n - 1)];
@@ -231,15 +259,24 @@ OnlineMenu::Went OnlineMenu::update(const InputLayer& in, glm::vec2 pointer, glm
   age_ += dt, wordAge_ += dt;
   sound_ = nullptr;
   const bool canStart = inLobby() && session_.obstacle().empty();
-  if (inLobby() && (!wasInLobby_ || (canStart && !couldStart_ && focus_.on == idOf({{}, Do::Practise, "", ""})))) focus_.on = idOf({{}, canStart ? Do::Ready : Do::Practise, "", ""});
-  if (!canStart && focus_.on == idOf({{}, Do::Ready, "", ""})) focus_.on = idOf({{}, Do::Practise, "", ""});
+  if (inLobby() && !session_.draft().on() && (!wasInLobby_ || (canStart && !couldStart_ && focus_.on == idOf({{}, Do::Practise, "", ""})))) focus_.on = idOf({{}, canStart ? Do::Ready : Do::Practise, "", ""});
+  if (!canStart && !session_.draft().on() && focus_.on == idOf({{}, Do::Ready, "", ""})) focus_.on = idOf({{}, Do::Practise, "", ""});
   if (inLobby() && !wasInLobby_) wordAge_ = 100;
   if (!inLobby()) friendsOpen_ = friendsOpen_ && waiting();
   wasInLobby_ = inLobby(), couldStart_ = canStart;
   if (session_.stage() == net::Session::Stage::Off && steam::running() && !steam::searching() && now - searchedAt_ > kSearchAgain) steam::search(), searchedAt_ = now;
   setStage(screen);
   const float left = inLobby() ? session_.startsIn() : -1;
+  if (const float mine = session_.myTurn() ? session_.draft().left : 100.f; mine < 5.f && std::ceil(mine) != std::ceil(mine + dt)) sound_ = "move";       // the last seconds
   if (const int n = left < 0 ? -1 : int(std::ceil(left)); n != counted_) counted_ = n, sound_ = n > 0 ? "move" : nullptr;
+  if (const net::Session::Draft& d = session_.draft(); d.on()) {
+    if (turn_ != d.at + 1) {                     // somebody else's turn, or ours
+      turn_ = d.at + 1, marked_ = -1;
+      if (session_.myTurn()) sound_ = "press", focus_.on = -1;
+    }
+    if (marked_ >= 0 && session_.myTurn() && d.left < .4f && session_.unclaimed(marked_)) session_.pick(marked_), marked_ = -1;       // before the time runs out over it
+    if (in.back()) return Went::Nowhere;
+  } else turn_ = 0, marked_ = -1;
   if (in.back()) {       // never leaves a lobby by accident
     sound_ = "back";
     if (waiting()) session_.leave();
@@ -256,6 +293,7 @@ OnlineMenu::Went OnlineMenu::update(const InputLayer& in, glm::vec2 pointer, glm
   const Focus::Did did = focus_.update(in, pointer, choices);
   focus_.tick(dt);
   if (did.moved) sound_ = "move";
+  if (in.readied() && session_.draft().on()) { if (session_.myTurn() && marked_ >= 0) session_.pick(marked_), marked_ = -1, sound_ = "lock"; return Went::Nowhere; }
   if (in.readied() && inLobby() && !friendsOpen()) for (const Button& b : list) if (b.what == Do::Ready && b.enabled) { session_.ready(!session_.me().ready), sound_ = "lock"; return Went::Nowhere; }
   if (did.pressed < 0) return Went::Nowhere;
   sound_ = "press";
@@ -287,37 +325,83 @@ void OnlineMenu::drawColumn(Ui& ui, const Column& c) const {
   const Letters who{19, color, kNarrow, .05f, 1, 0};
   ui.text({x, b.pos.y + 20}, Ui::fit(mine ? s.name + " (you)" : s.name, b.size.x - (crossed ? 68 : 20), who), who);
   Letters name{25, kBone, kTitle, .04f, 1, 0, .2f};
-  const std::string text = upper(content_.defs[size_t(s.character)].name);
+  const bool drafting = session_.draft().on(), there = chosen(s);
+  const net::Session::Turn* turn = session_.draft().now();
+  const bool now = turn && turn->seat == s.id;
+  if (now) ui.frame(b, kGlow, 2, 3);
+  const std::string text = there ? upper(content_.defs[size_t(s.character)].name) : "?";
   name.size *= std::min(1.f, (b.size.x - 74) / Ui::width(text, name));
   ui.text({x, b.pos.y + 52}, text, name);
   std::vector<std::string> facts;
   if (host) facts.push_back("Host");
   if (s.bot && !session_.hosting()) facts.push_back(std::string(kLevels[std::clamp(s.level, 0, 3)].name));
   if (!s.bot && !host && session_.company()) facts.push_back(std::to_string(s.ping) + " ms");
+  if (const std::string title = there ? mastery_.title(s.character, s.title) : ""; !title.empty() && b.size.x > 200) facts.push_back("\"" + title + "\"");
   if (s.wins > 0) facts.push_back(std::to_string(s.wins) + (s.wins == 1 ? " win" : " wins"));
   std::string line;
   for (const std::string& f : facts) line += (line.empty() ? "" : "   ") + f;
   ui.text({x, b.pos.y + 78}, line, {15, kDim, kNarrow, .05f, 1, 0});
-  const std::string state = s.playing ? "IN THE MATCH" : s.bot ? "BOT" : s.ready ? "READY" : "NOT READY";
-  const glm::vec4 tone = s.playing ? kBrass : s.bot ? kFaint : s.ready ? kGood : kFaint;
+  const std::string state = drafting ? now ? turn->ban ? "BANS NOW" : "PICKS NOW" : there ? "PICKED" : "WAITS" : s.playing ? "IN THE MATCH" : s.bot ? "BOT" : s.ready ? "READY" : "NOT READY";
+  const glm::vec4 tone = drafting ? now ? kGlow : there ? kBrass : kFaint : s.playing ? kBrass : s.bot ? kFaint : s.ready ? kGood : kFaint;
   const Letters l{18, tone, kNarrow, .12f, 1, 0};
-  const bool ticked = s.ready && !s.bot && !s.playing;
+  const bool ticked = !drafting && s.ready && !s.bot && !s.playing;
   const float w = ui.text({x + (ticked ? 10.f : 0.f), b.bottom() - 18}, state, l);
   if (ticked) ui.sign(Sign::Check, {x - w / 2 - 8, b.bottom() - 18}, 8, kGood);
 }
 
+void OnlineMenu::drawPicks(Ui& ui) const {
+  const net::Session::Draft& d = session_.draft();
+  const net::Session::Turn* now = d.now();
+  const float cx = ui.room.x / 2;
+  heading(ui, {kEdge, 92}, "BAN AND PICK", "Before the match");
+  // Who is out, in the order of the bans.
+  std::vector<const net::Session::Turn*> bans;
+  for (const auto& t : d.turns) if (t.ban) bans.push_back(&t);
+  const float w = 62, x = ui.room.x - kEdge - float(bans.size()) * (w + 8) + 8;
+  if (!bans.empty()) ui.text({ui.room.x - kEdge, 48}, "BANNED", {16, kBrass, kNarrow, .22f, 2});
+  for (size_t i = 0; i < bans.size(); ++i) {
+    const Box b{{x + float(i) * (w + 8), 64}, {w, w}};
+    if (bans[i]->chosen >= 0) {
+      drawPortrait(ui, content_, roster_.of(bans[i]->chosen), b, .45f, 3);
+      ui.sign(Sign::Cross, b.mid(), 17, kBad);
+    } else ui.rect(b, with(kInk, .7f), 3), ui.text(b.mid(), bans[i]->done ? "None" : "", {16, kFaint, kNarrow, .03f, 1, 0});
+    ui.frame(b, bans[i] == now ? kGlow : with(kBone, .18f), bans[i] == now ? 2.f : 1.f, 3);
+    const Seat* s = session_.seat(bans[i]->seat);
+    const Letters l{13, s ? toneOf(*s) : kFaint, kNarrow, .02f, 1, .6f};
+    if (s) ui.text({b.mid().x, b.bottom() + 12}, Ui::fit(s->id == session_.me().id ? "You" : s->name, w + 4, l), l);
+  }
+  const Seat* s = now ? session_.seat(now->seat) : nullptr;
+  const bool mine = session_.myTurn();
+  const std::string what = !now ? "GET READY" : mine ? now->ban ? "BAN A FIGHTER" : "PICK YOUR FIGHTER" : upper((s ? s->name : "Somebody") + (now->ban ? " bans" : " picks"));
+  Letters l{44, mine || !now ? kGlow : kBone, kTitle, .05f, 1, 1, .25f};
+  l.size *= std::min(1.f, 560 / Ui::width(what, l));
+  ui.soft({{cx - 250, 128}, {500, 70}}, {0, 0, 0, .55f}, 40, 20);
+  ui.text({cx, 152}, what, l);
+  if (now) {
+    const float most = now->ban ? 20.f : 30.f;
+    ui.rect({{cx - 150, 188}, {300, 4}}, with(kBone, .14f), 2);
+    ui.rect({{cx - 150, 188}, {300 * std::clamp(d.left / most, 0.f, 1.f), 4}}, d.left < 5 ? kBad : kBrass, 2);
+    ui.text({cx, 210}, std::to_string(int(std::ceil(d.left))), {20, d.left < 5 ? kBad : kDim, kNarrow, .04f, 1});
+  }
+  for (const Column& c : columns(ui)) if (c.seat) drawColumn(ui, c);
+  const std::string line = wordAge_ < kWord ? word_ : !now ? "Everybody has chosen" : !mine ? "Nobody can play the same fighter as another" : now->ban ? "Nobody can play the fighter you ban, you neither" : "Choose one that is left";
+  ui.text({cx, ui.room.y / 2 + vor::Stage::kFeet + 16 + kCardHigh + (ui.room.y / 2 - 152 - vor::Stage::kFeet - 16 - kCardHigh) / 2}, line, {18, kDim, kNarrow, .03f, 1, 1});
+}
 void OnlineMenu::drawLobby(Ui& ui) const {
+  if (session_.draft().on()) { drawPicks(ui); return; }
   const float cx = ui.room.x / 2;
   const net::Session::Rules& rules = session_.rules();
   const std::string reach = session_.local() ? (session_.hosting() ? "Local network, " + net::localAddress() : "Local network") : session_.hosting() ? (session_.reach() == steam::Reach::Friends ? "For friends" : "Open to everyone") : "Hosted by " + session_.seats().front().name;
   heading(ui, {kEdge, 92}, "LOBBY", Ui::fit(reach, 420, {17, kBrass, kNarrow, .30f}));
   ui.text({kEdge + 262, 98}, places(int(session_.seats().size()), rules.places), {20, kDim, kNarrow, .05f});
-  constexpr const char* kTitles[] = {"PLACES", "WHO FIGHTS WHOM", "FIRST TO", "ITEMS", "CREATURES"};
+  constexpr const char* kTitles[] = {"PLACES", "WHO FIGHTS WHOM", "FIRST TO", "ITEMS", "CREATURES", "MAP", "BAN AND PICK"};
   for (int i = 0; i < RuleCount; ++i) {
     const Box b = rule(ui, i);
     ui.rect({b.pos + glm::vec2(0, 26), {b.size.x, 40}}, with(kInk, .72f), 2), ui.frame({b.pos + glm::vec2(0, 26), {b.size.x, 40}}, with(kBone, .12f), 1, 2);
     ui.text({b.mid().x, b.pos.y + 10}, kTitles[i], {14, kBrass, kNarrow, .16f, 1});
-    ui.text({b.mid().x, b.pos.y + 46}, ruleText(i), {20, kBone, kNarrow, .03f, 1, 0});
+    Letters l{20, kBone, kNarrow, .03f, 1, 0};
+    l.size *= std::min(1.f, (b.size.x - 72) / Ui::width(ruleText(i), l));
+    ui.text({b.mid().x, b.pos.y + 46}, ruleText(i), l);
   }
   for (const Column& c : columns(ui)) drawColumn(ui, c);
   // One line about how things stand, or what has just happened.
@@ -382,8 +466,10 @@ void OnlineMenu::drawButton(Ui& ui, const Button& b) const {
       return;
     case Do::Fighter: {
       const RosterEntry& r = roster_.list[size_t(b.who)];
-      const bool now = r.def == session_.me().character;
-      drawPortrait(ui, content_, r, b.box, now || on ? 1.f : .72f);
+      const bool drafting = session_.draft().on(), gone = drafting && !session_.unclaimed(r.def);
+      const bool now = drafting ? r.def == marked_ : r.def == session_.me().character;
+      drawPortrait(ui, content_, r, b.box, gone ? .22f : now || on ? 1.f : .72f);
+      if (gone) for (const auto& t : session_.draft().turns) if (t.chosen == r.def) ui.sign(t.ban ? Sign::Cross : Sign::Check, b.box.mid(), 13, t.ban ? kBad : kBrass);
       ui.frame(b.box, on ? kGlow : now ? kOwn : with(kBone, .18f), on || now ? 2.f : 1.f, 2);
       if (on) {
         const Letters l{16, kBone, kNarrow, .04f, 1, 0};
@@ -405,6 +491,16 @@ void OnlineMenu::drawButton(Ui& ui, const Button& b) const {
         ui.text({b.box.mid().x, b.box.pos.y + 86}, !b.enabled ? "Nobody to fight yet" : people > 1 ? note : "Press again to wait", {17, b.enabled ? kDim : kFaint, kNarrow, .05f, 1, 0});
       } else primary(ui, b.box, b.text, note, on, focus_.lit, float(now_));
       if (b.enabled) ui.key(b.box.pos + glm::vec2(14, 90), "R", 26);
+      return;
+    }
+    case Do::Settle: {
+      const std::string who = marked_ >= 0 ? content_.defs[size_t(marked_)].name : "Choose a fighter first";
+      if (b.enabled) primary(ui, b.box, b.text, who, on, focus_.lit, float(now_)), ui.key(b.box.pos + glm::vec2(14, 90), "R", 26);
+      else {
+        button(ui, b.box, "", false, false, 0);
+        ui.text({b.box.mid().x, b.box.pos.y + 46}, upper(b.text), {38, kFaint, kTitle, .06f, 1, 0, .2f});
+        ui.text({b.box.mid().x, b.box.pos.y + 86}, who, {17, kFaint, kNarrow, .05f, 1, 0});
+      }
       return;
     }
     case Do::Join: {

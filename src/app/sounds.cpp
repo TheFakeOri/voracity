@@ -4,7 +4,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32, ScoreKey = 19ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
@@ -12,12 +12,15 @@ constexpr float kCry = 14;                  // a fighter cries out after this mu
 void Sounds::newMatch(const World& w) {
   pain_.assign(w.fighters().size(), 0.f); audio_.reset();
   count_ = -1;
+  score_ = 0, met_ = struck_ = 0;
+  for (float& l : layers_) l = 0;
   stage_.assign(w.fighters().size(), 0);
   level_.assign(w.fighters().size(), 0);
   opening_ = w.phase() == Phase::Countdown && w.phaseTime() < 0 && w.round() == 1;
   if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
 }
 
+void Sounds::flat(const char* cue, const char* what) { Play p; p.placed = false; audio_.cue(cue, what, p); }
 void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   const auto& fighters = w.fighters();
   auto known = [&](int id) { return id >= 0 && size_t(id) < fighters.size(); };
@@ -28,6 +31,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   if (e.kind == EventKind::RoundWon) { audio_.cue(w.matchOver() ? "match" : "round", e.fighter < 0 ? "draw" : int(e.amount) == fighters[size_t(me)].team ? "won" : "lost", flat); return; }
   if (e.kind == EventKind::ShopOpened) { audio_.cue("shop", "opened", flat); return; }
   if (!known(e.fighter)) return;
+  if (e.kind == EventKind::Hit && known(e.other) && (e.other == me || e.fighter == me) && !fighters[size_t(e.other == me ? e.fighter : e.other)].wild()) struck_ = met_ = 1;
   pain_.resize(fighters.size(), 0.f);
   const Fighter& f = fighters[size_t(e.fighter)];
   const CharacterDef& def = w.def(f.def);
@@ -191,6 +195,7 @@ void Sounds::music(const World& w, const Fighter& f) {
   if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0), level_.resize(w.fighters().size(), 0);
   const int stage = d.music.stage(f.run), before = std::exchange(stage_[size_t(f.id)], stage), was = std::exchange(level_[size_t(f.id)], int(f.level));
   if (w.phase() != Phase::Fighting) return;
+  pulse_ = true;
   Play p; p.pos = f.pos; p.owner = f.id;
   if (const int up = std::max(stage > before ? stage : 0, f.level > was ? int(f.level) : 0); up > 0) audio_.cue("stage", d.id + "_" + std::to_string(std::min(up, 3)), p);
   if (f.id != me_) p.volume = f.playing() ? .6f : .35f;      // somebody else's beat is only a warning
@@ -213,7 +218,30 @@ void Sounds::music(const World& w, const Fighter& f) {
   }
   for (int n = 0; n <= (f.playing() ? 0 : stage); ++n) pulse(n);
 }
+void Sounds::meets(const World& w, const Fighter& f) {
+  constexpr float kClose = 15;                 // metres: further away it is only somebody in the distance
+  if (w.phase() == Phase::Fighting && glm::distance(f.pos, w.fighters()[size_t(me_)].pos) < kClose) met_ = 1;
+}
+void Sounds::score(const World& w, float dt) {
+  constexpr float kMeets = 7, kStrikes = 9, kGrows = 1.4f, kFades = 4;      // seconds: how long a meeting and a blow go on in the music, and how fast it comes and goes
+  met_ = std::max(0.f, met_ - dt / kMeets), struck_ = std::max(0.f, struck_ - dt / kStrikes);
+  score_ += double(dt);
+  const bool on = w.phase() == Phase::Fighting && size_t(me_) < w.fighters().size() && w.fighters()[size_t(me_)].act != Act::Dead, last = w.roundsToWin() > 0 && w.deciding();
+  const float quiet = w.matchOver() || pulse_ || opening_ ? 0.f : 1.f;
+  const float meets = on && met_ > 0 ? 1.f : 0.f, strikes = on && struck_ > 0 ? 1.f : 0.f;
+  const float want[4] = {quiet * (w.phase() == Phase::Shop ? .6f : 1), quiet * std::max(meets, on && last ? .45f : 0.f), quiet * strikes, quiet * (on && last ? .55f + .45f * meets : 0.f)};
+  constexpr const char* kLayers[] = {"calm", "pulse", "drive", "last"};
+  Play p; p.placed = false;
+  for (uint32_t i = 0; i < 4; ++i) {
+    float& l = layers_[i];
+    l = want[i] > l ? std::min(want[i], l + dt / kGrows) : std::max(want[i], l - dt / (quiet > 0 ? kFades : .8f));
+    p.volume = l * l * (3 - 2 * l);
+    if (l > 0) audio_.follow(ScoreKey | i, "music", kLayers[i], p, score_);
+  }
+  pulse_ = false;
+}
 void Sounds::end(const World& w, float dt) {
+  score(w, dt);
   Play flat; flat.placed = false;
   audio_.hold(AirKey, "ambience", w.arena().name, flat);
   if (opening_ && w.phaseTime() >= 0) opening_ = false, audio_.hush(kStage, .5f);          // it may have been skipped

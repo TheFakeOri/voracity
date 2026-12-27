@@ -65,6 +65,7 @@ Roster loadRoster(Content& c) {
       if (s < kInputSlots) for (AbilityDef& a : own.more[s]) if (a.about.empty()) a.about = text(moves, a.id);
     }
     r.special = text(moves, own.flat ? "turn" : "grow");
+    r.eyes = d.eyes.exists();
     out.list.push_back(std::move(r));
   }
   return out;

@@ -113,13 +113,13 @@ glm::mat4 Eyes::place() const {
   const float same = std::tan(camera_.fovY / 2) / std::tan(kFov / 2);           // looks as large as without the zoom
   return glm::scale(m, glm::vec3(same, same, 1));
 }
-void Eyes::emit(FrameScene& scene) const {
+void Eyes::emit(FrameScene& scene, uint32_t dye) const {
   if (!own_ || scoped()) return;
   const size_t first = scene.instances.size();
   Instance arms;
   arms.model = own_->model;
   arms.transform = glm::translate(place(), glm::vec3(0, -kEyeLevel, 0));
-  arms.castShadow = false, arms.inHand = true;
+  arms.castShadow = false, arms.inHand = true, arms.dye = dye;
   hands_.pose(arms);
   scene.instances.push_back(arms);
   hands_.holding(scene.instances, int(first), {});
