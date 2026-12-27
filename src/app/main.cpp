@@ -163,7 +163,7 @@ int run(const Options& options) {
   if (!options.mute && (!scripted || recorded)) audio.init(assets, !scripted, options.log);
   if (recorded) audio.finishLoading();
   bool away = false;                      // the player has gone to another window, so the game is quiet
-  const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()), audio.levels(Settings::loudness(settings.fight), Settings::loudness(settings.around), Settings::loudness(settings.menus)); };
+  const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()), audio.levels(Settings::loudness(settings.fight), Settings::loudness(settings.around), Settings::loudness(settings.menus), Settings::loudness(settings.music)); };
   setVolume();
   int chosen[] = {0, content.playable(1) ? 1 : 0};
   for (const auto& [id, index] : {std::pair{&options.character, &chosen[0]}, std::pair{&options.versus, &chosen[1]}}) {

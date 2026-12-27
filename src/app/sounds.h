@@ -32,6 +32,7 @@ public:
     for (const Projectile& p : w.projectiles()) if (p.owner == me || inView(p.pos)) flying(p.id, p.pos, p.effect.fx);
     for (const Lob& l : w.lobs()) if (!l.landed() && (l.owner == me || inView(l.pos()))) flying(l.id, l.pos(), l.effect.fx);
     for (const Fighter& f : w.fighters()) if (f.id == me || inView(f.pos)) fighter(w, f);
+    for (const Fighter& f : w.fighters()) if (f.brain != Brain::Creature && f.act != Act::Dead && size_t(me) < w.fighters().size() && f.team != w.fighters()[size_t(me)].team && inView(f.pos)) meets(w, f);
     for (const Thing& t : w.things()) if (!t.gone && w.kind(t).pull > 0 && t.age >= w.kind(t).arm && (t.owner == me || inView(t.pos))) pulling(w, t);
     for (const Thing& t : w.things()) if (!t.gone && (t.owner == me || inView(t.pos))) lying(w, t);
     end(w, dt);
@@ -44,8 +45,14 @@ private:
   void lying(const World&, const Thing&);
   void fighter(const World&, const Fighter&);
   void music(const World&, const Fighter&);
+  void meets(const World&, const Fighter&);      // an opponent the player can see
+  void score(const World&, float dt);       // the music behind the fight
   void end(const World&, float dt);
   Audio& audio_;
+  // The music is one piece in four layers that run side by side all the time, and only grow louder or softer. It never tells more than the player can see or feel.
+  double score_ = 0;                        // where in it we are, seconds
+  float layers_[4]{}, met_ = 0, struck_ = 0;      // how loud each layer is; what is left of the last meeting and of the last blow, 1 -> 0
+  bool pulse_ = false;                      // somebody's own music can be heard in this frame, and two at once are noise
   int rays_ = -1;                           // the thing whose rays were heard last in this frame
   bool opening_ = false; int count_ = -1;   // what the clock last showed
   float ahead_ = 0; int me_ = 0;

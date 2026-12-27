@@ -8,9 +8,9 @@
 namespace vor {
 using namespace tone;
 namespace {
-enum Row { RowShake, RowNumbers, RowReplay, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMenus, RowBeat, RowBack, RowTab, RowKey = 100, RowKeysUsual = 200, RowKeysEyes, RowKeysReset };      // RowTab and up: the tabs
+enum Row { RowShake, RowNumbers, RowReplay, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMusic, RowMenus, RowBeat, RowBack, RowTab, RowKey = 100, RowKeysUsual = 200, RowKeysEyes, RowKeysReset };      // RowTab and up: the tabs
 const std::vector<Row>& rowsOf(int tab) {
-  static const std::vector<Row> kRows[] = {{RowShake, RowNumbers, RowReplay, RowHelp, RowLook}, {}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowAround, RowMenus, RowBeat}};
+  static const std::vector<Row> kRows[] = {{RowShake, RowNumbers, RowReplay, RowHelp, RowLook}, {}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowMusic, RowAround, RowMenus, RowBeat}};
   return kRows[tab];
 }
 constexpr const char* kTabNames[] = {"Game", "Keys", "Picture", "Sound"};
@@ -28,7 +28,7 @@ std::vector<int> keysOf(bool eyes) {
   return out;
 }
 Box control(const Box& row) { return {{row.right() - 270, row.pos.y}, {250, row.size.y}}; }
-int* levelOf(int row, Settings& set) { return row == RowFight ? &set.fight : row == RowAround ? &set.around : row == RowMenus ? &set.menus : nullptr; }
+int* levelOf(int row, Settings& set) { return row == RowFight ? &set.fight : row == RowAround ? &set.around : row == RowMenus ? &set.menus : row == RowMusic ? &set.music : nullptr; }
 int levelOf(int row, const Settings& set) { return row == RowVolume ? (set.muted ? 0 : set.volume) : *levelOf(row, const_cast<Settings&>(set)); }
 bool slides(int row) { return row >= RowVolume && row <= RowMenus; }
 }
@@ -84,7 +84,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
   if (slides(focus_.on) && !turn && clicked) return true;                  // beside the slider
   switch (focus_.on) {
     case RowVolume: set.turn(turn ? turn : 1, !turn); break;
-    case RowFight: case RowAround: case RowMenus: { int& level = *levelOf(focus_.on, set); level = turn ? std::clamp(level + 10 * turn, 0, 100) : level >= 100 ? 0 : level + 10; break; }
+    case RowFight: case RowAround: case RowMusic: case RowMenus: { int& level = *levelOf(focus_.on, set); level = turn ? std::clamp(level + 10 * turn, 0, 100) : level >= 100 ? 0 : level + 10; break; }
     case RowQuality: set.quality = turn ? std::clamp(set.quality + turn, -1, 2) : (set.quality + 2) % 4 - 1; break;
     case RowScale: {                               // Auto, then 50 to 100
       const int now = set.scale ? set.scale / 10 - 4 : 0, next = turn ? std::clamp(now + turn, 0, 6) : (now + 1) % 7;
@@ -130,6 +130,7 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
       case RowVolume: return {"Volume", "Of everything. M turns it off and on"};
       case RowFight: return {"Fight", "Blows, abilities, steps, songs"};
       case RowAround: return {"Surroundings", "Wind, water and the place itself"};
+      case RowMusic: return {"Music", "Grows with a fight. Quiet next to Ambrose Pell"};
       case RowMenus: return {"Menus", "Buttons and the end of a match"};
       case RowBeat: return {"Beat timing", "Ambrose Pell: raise it if you press late"};
       default: return {"", ""};

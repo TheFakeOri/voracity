@@ -21,7 +21,7 @@ void Settings::load() {
   const auto text = [&](const char* key, std::string& to) { if (const auto it = j.find(key); it != j.end() && it->is_string()) to = it->get<std::string>(); };
   number("volume", volume, 100, 10), number("shake", shake, 100, 50), number("look", look, 300, 10), number("rounds", rounds, 10, 1), number("bot", level, 3, 1), number("mode", mode, 6, 1), number("map", map, 9, 1);
   if (const auto it = j.find("beat"); it != j.end() && it->is_number()) beat = int(std::lround(std::clamp(it->get<double>(), -100., 150.) / 10)) * 10;
-  number("fight", fight, 100, 10), number("surroundings", around, 100, 10), number("menus", menus, 100, 10), number("scale", scale, 100, 10), number("limit", limit, 240, 1);
+  number("fight", fight, 100, 10), number("surroundings", around, 100, 10), number("menus", menus, 100, 10), number("music", music, 100, 10), number("scale", scale, 100, 10), number("limit", limit, 240, 1);
   if (scale > 0) scale = std::max(50, scale);
   if (std::find(std::begin(kLimits), std::end(kLimits), limit) == std::end(kLimits)) limit = 0;
   int q = 0;                                // saved one higher, 0 = automatic
@@ -41,7 +41,7 @@ void Settings::load() {
 void Settings::save() {
   if (!changed) return;
   changed = false;
-  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fight", fight}, {"surroundings", around}, {"menus", menus}, {"scale", scale}, {"vsync", vsync}, {"limit", limit}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"beat", beat}, {"quality", quality + 1}, {"suits", suits + 1}, {"card", card}, {"numbers", numbers}, {"replays", replays}, {"frames", frames}, {"aim_help", aimHelp},
+  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fight", fight}, {"surroundings", around}, {"menus", menus}, {"music", music}, {"scale", scale}, {"vsync", vsync}, {"limit", limit}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"beat", beat}, {"quality", quality + 1}, {"suits", suits + 1}, {"card", card}, {"numbers", numbers}, {"replays", replays}, {"frames", frames}, {"aim_help", aimHelp},
                                         {"keys", keys.chosen()}, {"rounds", rounds}, {"bot", level}, {"mode", mode}, {"map", map}, {"draft", draft}, {"camps", camps}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
 }
 void Settings::turn(int steps, bool wrap) {

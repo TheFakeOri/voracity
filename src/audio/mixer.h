@@ -8,7 +8,7 @@ namespace vor {
 constexpr int kSoundRate = 48000;
 struct Clip { std::string path; std::vector<int16_t> pcm; int channels = 1; std::atomic<bool> ready{false};   // pcm is fixed once ready is set
   size_t frames() const { return pcm.size() / size_t(channels); } };
-enum class Bus : uint8_t { World, Air, Menu };          // World stops while the game is paused; Air is the ambience; Menu always plays
+enum class Bus : uint8_t { World, Air, Menu, Music };   // World and Music stop while the game is paused; Air is the ambience; Menu always plays
 struct Order {                                           // from the game thread to the mixer
   enum Kind : uint8_t { Start, Aim, Stop, StopOwner, Volume, Levels, Pause, Deafen } kind = Start;
   Bus bus = Bus::World; bool loop = false;
@@ -34,8 +34,8 @@ private:
   static constexpr int kChunk = 256, kAhead = 192;       // the limiter looks 4 ms ahead
   std::array<Order, kRing> ring_; std::atomic<size_t> head_{0}, tail_{0};
   std::array<Voice, kVoices> voices_;
-  static constexpr int kBuses = 3;
-  std::array<float, kBuses> level_{1, 1, 1}, levelNow_{1, 1, 1};      // of each bus
+  static constexpr int kBuses = 4;
+  std::array<float, kBuses> level_{1, 1, 1, 1}, levelNow_{1, 1, 1, 1};      // of each bus
   float volume_ = 1, volumeNow_ = 1, world_ = 1; bool paused_ = false;
   float deaf_ = 0, deafNow_ = 0, deafL_ = 0, deafR_ = 0;
   std::array<float, kAhead * 2> late_{}; std::array<float, kAhead> need_{}, held_{}; int spot_ = 0; float env_ = 1; double sum_ = kAhead;

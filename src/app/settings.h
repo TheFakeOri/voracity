@@ -6,7 +6,7 @@ namespace vor {
 struct Settings {
   int volume = 80;                         // percent, in steps of ten
   bool muted = false;
-  int fight = 100, around = 100, menus = 100;      // percent of the volume, in steps of ten: what happens in the fight, the surroundings, the menus
+  int fight = 100, around = 100, menus = 100, music = 80;      // percent of the volume, in steps of ten: what happens in the fight, the surroundings, the menus, the music of a fight
   bool fullscreen = false;
   int quality = -1;                        // of the picture: 0 low, 1 medium, 2 high, -1 whatever suits the graphics card
   int suits = -1;                          // what turned out to suit this graphics card, for -1 above; -1 = not known yet
