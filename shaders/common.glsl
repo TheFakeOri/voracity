@@ -45,6 +45,7 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   Lamp lamps[MAX_LAMPS];
   vec4 dark;           // x how dark it is where no lamp shines, y this close around the eye it isn't, z lamp count, w unused
   vec4 lens;           // the picture of a camera: x how much of its look, y its light is on, z disturbance, w unused
+  vec4 page;           // x 1 = the world is a flat page, see page.frag; yz world -> uWalls, w metres its distances reach
 } F;
 
 struct InstanceRec {

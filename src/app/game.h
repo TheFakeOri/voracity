@@ -71,7 +71,7 @@ public:
   void toggleMoves() { moves_ = !moves_; }
   bool looking() const { return inEyes() && !shopping(); }      // the mouse turns the view: the pointer belongs to the game
   void setLook(float speed) { look_ = speed; }
-  void setAspect(float aspect) { camera_.setAspect(aspect); }
+  void setAspect(float aspect) { camera_.setAspect(aspect_ = aspect); }
   void setBeat(int milliseconds) { beat_ = milliseconds; }       // how much earlier notes are shown and heard, see Settings::beat
   void setZoom(float zoom) { zoom_ = zoom; camera_.setZoom(zoom); camera_.snap(views_[size_t(me_)].pos); }
   void build(FrameScene&, glm::vec2 screen, bool showHud) const;
@@ -96,6 +96,7 @@ private:
     float answer = 0;                         // how long it still answered a blow when last looked at
     float pelted = 0;                         // damage of the last moment by pellets, which only stagger together
     glm::vec2 lean{0}, jolt{0}, dashDir{0, 1};
+    float side = kPi / 2, climb = 0;              // of somebody flat, on the page: which way it looks (as `facing`, to the left or to the right), and pi / 2 with the nose up, -pi / 2 with it down
     glm::vec2 tilt{0}, sway{0};               // a blow, a shot or its own swing tips the body over (radians), and a spring rights it again
     FxStyle dashStyle;
     HealthView health;
@@ -161,7 +162,11 @@ private:
   const Effect* effectOf(const Event&, int* from = nullptr) const;      // by its fx id; null if nobody has it. from: the character it belongs to, which isn't the fighter's for a shot that was sent back
   glm::vec3 tipOf(size_t index) const;
   void threads(size_t index, float dt);                 // burning edges, beams and lines
-  bool absent(const Fighter& f) const { return f.brain == Brain::Creature && f.act == Act::Dead; }      // a creature nobody has called
+  static bool docked(const Fighter& f) { return f.bay == Bay::Choosing || f.bay == Bay::Placing; }       // not in this world, see HangarDef
+  bool absent(const Fighter& f) const { return docked(f) || (f.brain == Brain::Creature && f.act == Act::Dead); }      // also a creature nobody has called
+  void wing(size_t index, float dt);                              // a ship and its storm, in wing.cpp
+  void wing(FrameScene&, size_t index) const;
+  bool onPage() const { return world_->def(me().def).flat && eye_ == me_ && !opening() && victor() < 0; }              // sees the world flat, see flat_view.h
   void crumble(const Event&, int kind);
   void leave(const Event&, int def, bool tribute);      // a creature goes
   void hearing(FrameScene&) const;            // the lights of what the player hears
@@ -217,6 +222,7 @@ private:
   glm::vec2 goal_{0}, goalAt_{9};              // where the glider is sent, and where the pointer was on the screen by then
   bool steers_ = false;                        // with the keys instead
   ViewCamera camera_;
+  float aspect_ = 16.f / 9.f; glm::vec2 pointed_{9, 9};      // pointed_: where the pointer was, for the hangar
   Hud hud_;
   SongView song_;
   int beat_ = 0;

@@ -124,6 +124,7 @@ void main() {
     uv = clamp(uv, 0.0, 1.0);
   }
   vec3 c = (LEVEL == 0u ? smoothed(uv) : F.window.x > F.screen.x ? enlarged(uv) : textureLod(uHdr, uv, 0.0).rgb) * F.params.y + textureLod(uBloom, uv, 0.0).rgb * 0.05;
+  if (F.page.x > 0.0) c *= 1.0 - 0.80 * smoothstep(0.35, 1.3, bend(uv, max(1.0, F.screen.y / 900.0)));      // on the flat page everybody is drawn with an outline
   if (F.dark.x > 0.0 || F.dark.z > 0.0) c = underLamps(c, uv);
   vec2 q = vUv * 2.0 - 1.0;
   float r2 = dot(q, q) * 0.5;

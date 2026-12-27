@@ -52,6 +52,7 @@ Roster loadRoster(Content& c) {
       const bool orders = std::any_of(d.things.begin(), d.things.end(), [](const ThingDef& t) { return t.orders.exists(); });
       if (slot == Skill && orders) r.moves.push_back({Skill, "RMB", "Order", text(moves, "grow"), c.looks[size_t(i)].icon[Skill], glm::vec3(1), true});      // for the pieces that stand
       if (slot == Attack && d.grow.exists()) r.moves.push_back({Attack, "RMB", "Grow", text(moves, "grow"), c.looks[size_t(i)].iconOf(Dash, d.choices(Dash) - 1), glm::vec3(1), true});      // done to a shot in flight
+      if (slot == Attack && d.flat) r.moves.push_back({Attack, "V", "Turn", text(moves, "turn"), c.looks[size_t(i)].icon[Attack], glm::vec3(1), true});
     }
     // An ability without words of its own gets those of the menu.
     CharacterDef& own = c.defs[size_t(i)];
@@ -59,7 +60,7 @@ Roster loadRoster(Content& c) {
       if (AbilityDef& a = own.abilities[s]; a.about.empty()) a.about = text(moves, a.id);
       if (s < kInputSlots) for (AbilityDef& a : own.more[s]) if (a.about.empty()) a.about = text(moves, a.id);
     }
-    r.special = text(moves, "grow");
+    r.special = text(moves, own.flat ? "turn" : "grow");
     out.list.push_back(std::move(r));
   }
   return out;

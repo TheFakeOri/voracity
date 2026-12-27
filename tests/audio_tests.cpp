@@ -84,7 +84,8 @@ TEST(cues, every_character_is_covered) {
     CharacterDef c;
     std::string err;
     CHECK(loadCharacter(file.path().string(), c, err));
-    for (const char* kind : {"step", "hurt", "death"}) need(kind, c.id);
+    for (const char* kind : {c.flat ? "engine" : "step", "hurt", "death"}) need(kind, c.id);
+    if (c.hangar.exists()) for (const char* kind : {"refitting", "fitted", "inbound", "arrived"}) need(kind, c.id);
     if (c.rage.full > 0) for (const char* kind : {"rage", "raging", "calm"}) need(kind, c.id);
     for (const AbilityDef& ability : c.abilities) {
       if (!ability.exists()) continue;
@@ -98,7 +99,8 @@ TEST(cues, every_character_is_covered) {
           if (e.kind == EffectKind::Storm) need("storming", c.id);
           if (e.kind == EffectKind::Sprint) need("sprinted", c.id), need("sprinting", c.id), used = true;
           if (e.kind == EffectKind::Projectile) need("wall", e.fx);
-          if (e.kind == EffectKind::Lob) need("boom", e.fx);
+          if (e.kind == EffectKind::Lob || e.kind == EffectKind::Detonate) need("boom", e.fx);
+          if (e.kind == EffectKind::Refit) used = true;
           if (e.burn > 0) need("zone", e.fx);
         }
       if (!used) { ++failures; std::printf("  %s makes no sound\n", ability.id.c_str()); }
