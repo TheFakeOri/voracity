@@ -508,6 +508,11 @@ void World::Ops::control(Fighter& f, const Input& in) {
     for (const int pressed : order) {
       const int s = pressed == Slot::Attack && f.swapped ? int(Slot::AltAttack) : pressed;
       const AbilityDef& a = w.ability(f, s);
+      if (const int turn = pressed == Slot::Attack && m.queue[pressed] > kPatience - kBuffer ? w.between(f) : 0) {      // only for a press of just now, never for a key that is held
+        m.buffer[pressed] = m.queue[pressed] = 0;
+        startCast(f, s, in, 0, turn);
+        break;
+      }
       if (d.coil.exists() && (pressed == Slot::Attack || pressed == Slot::Dash)) continue;      // both only make it sprint, see crawl()
       if (m.buffer[pressed] <= 0 || !a.exists() || a.charge.exists() || !w.ready(f, s) || (f.charging > 0 && pressed == Slot::Attack)) continue;
       if (f.swapped && (s == d.swap.slot || (s == Slot::AltAttack && f.shots <= 0))) continue;
@@ -537,6 +542,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
 bool World::Ops::gives(const Fighter& f, int slot) const {
   if (f.castSlot < 0) return true;
   if (f.dashing || f.castSlot == Slot::SwapBack || f.castTime < w.casting(f).castTime - kEps) return false;
+  if (slot == Slot::Attack && slot == f.castSlot && w.casting(f).from == AbilityDef::From::Between) return true;      // the next blow follows at once
   if (f.castSlot == Slot::Dash) return slot != Slot::Dash || w.casting(f).hop.window > 0;
   return slot != Slot::Attack && slot != Slot::AltAttack && slot != f.castSlot;
 }
@@ -697,6 +703,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
     f.cooldown[slot] = w.cooldown(f, slot, pick);
   }
   if (a.rest > 0 && slot < kInputSlots && pick < kCarried) f.rack[slot][pick] = w.rest(f, slot, pick);
+  if (slot == Slot::Attack) for (int i = 1; i < std::min(kCarried, w.def(f.def).choices(slot)); ++i) if (w.def(f.def).ability(slot, i).from == AbilityDef::From::Between) f.rack[slot][i] = w.rest(f, slot, i);
   f.castSlot = slot, f.castPick = uint8_t(pick), f.castTime = 0, f.actTime = 0;
   f.castRise = f.rise;
   const Thing* goal = hanging(f, m.goal);
@@ -727,7 +734,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   e.def = f.def, e.pick = pick;
   e.amount = effects.empty() ? 0 : effects.front().at / w.pace(f, slot);
   const bool weapon = slot == Slot::Attack || slot == Slot::AltAttack;
-  if (weapon) tally(f);
+  if (weapon && a.from != AbilityDef::From::Between) tally(f);
   fireEffects(f);
   if (slot == Slot::Dash) trigger(f, When::Dash);
   if (!weapon && slot < kInputSlots) trigger(f, When::Cast, -1, slot);

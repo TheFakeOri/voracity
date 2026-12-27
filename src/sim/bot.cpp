@@ -800,7 +800,9 @@ void World::Ops::fence(const Fighter& self, Input& in) {
       if ((through && had) || (dist < 4 ? had : p.travelled > 55)) in.hold[s] = !m.held[s];
     }
   }
-  const AbilityDef& swing = w.ability(self, Slot::Attack);
+  const int turn = w.between(self);
+  if (w.wait(self, Slot::Attack) > World::kSoon && !m.held[Slot::Attack] && w.def(self.def).ability(Slot::Attack, w.def(self.def).choices(Slot::Attack) - 1).from == AbilityDef::From::Between) in.hold[Slot::Attack] = false;      // a new press now would only turn the blade
+  const AbilityDef& swing = turn > 0 ? w.def(self.def).ability(Slot::Attack, turn) : w.ability(self, Slot::Attack);
   const Effect& cut = swing.effects.front();
   const float until = cut.at / w.pace(self, Slot::Attack);         // from the press to the blow
   if (in.hold[Slot::Attack] && swing.missed > 0) {                  // a blow into the air would cost it the next ones
@@ -814,7 +816,7 @@ void World::Ops::fence(const Fighter& self, Input& in) {
     for (const Thing& t : w.things_) meets |= t.team != self.team && !t.gone && w.kind(t).health > 0 && within(nearest(t, self.pos) - self.pos, 0);
     in.hold[Slot::Attack] = meets;
   }
-  if (!wields || !swing.wields || cut.guard <= 0 || self.castSlot >= 0 || w.wait(self, Slot::Attack) > 0 || self.stunned > 0 || m.task >= 0) return;
+  if (!wields || !swing.wields || cut.guard <= 0 || self.castSlot >= 0 || (turn == 0 && w.wait(self, Slot::Attack) > 0) || self.stunned > 0 || m.task >= 0) return;
   for (const Projectile& p : w.projectiles_) {
     if (p.team == self.team || p.home || p.effect.heavy || p.travelled < p.effect.speed * h.notice) continue;
     if (float(uint32_t(p.id) * 2654435761u >> 16 & 255) / 255.f > h.shot * .75f) continue;      // this one isn't seen coming
@@ -823,7 +825,7 @@ void World::Ops::fence(const Fighter& self, Input& in) {
     if (along < 0 || off > p.radius + me.radius + .15f || along - cut.guardReach > p.effect.speed * (until + .05f) || !w.clearSight(self.pos, p.pos)) continue;
     if (swing.missed > 0 && (along - me.radius < p.effect.speed * (until + kDt) || p.effect.range - p.travelled < along - cut.guardReach + .3f)) continue;   // it is here before the blade, or never comes
     for (bool& key : in.hold) key = false;
-    in.hold[Slot::Attack] = true, in.aim = p.pos;
+    in.hold[Slot::Attack] = turn == 0 || !m.held[Slot::Attack], in.aim = p.pos;      // turning the blade takes a new press
     return;
   }
 }

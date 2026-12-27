@@ -28,16 +28,22 @@
   "abilities": {
     "attack": [
       {
-        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 1.45, "castTime": 0.55, "recover": 0.35, "moveScale": 0.6,
+        "id": "selvage", "name": "The Selvage", "clip": "attack", "fx": "thread_cut", "cooldown": 1, "castTime": 0.26, "recover": 0.2, "moveScale": 0.6,
         "missed": 0, "wields": true, "icon": "ui/ismene/selvage.png",
-        "effects": [ { "kind": "melee_cone", "at": 0.3, "damage": 20, "knockback": 9, "range": 2.7, "halfAngle": 62, "guard": 0.1, "guardReach": 1.6, "guardAngle": 50, "fx": "thread_cut" } ],
-        "about": "A bow of bone strung with burning thread. It swings slowly and hits hard. A shot that meets the blade just as it strikes flies back at whoever fired it."
+        "effects": [ { "kind": "melee_cone", "at": 0.12, "damage": 14.5, "knockback": 9, "range": 2.7, "halfAngle": 62, "guard": 0.1, "guardReach": 1.6, "guardAngle": 50, "fx": "thread_cut" } ],
+        "about": "A bow of bone strung with burning thread. A shot that meets the blade just as it strikes flies back at whoever fired it. Click again right after a cut to turn the blade against the next one."
       },
       {
         "id": "spur", "name": "Spur", "clip": "spur", "cooldown": 0.6, "castTime": 0.28, "recover": 0.16, "moveScale": 0.8, "from": "away",
         "icon": "ui/ismene/spur.png",
         "effects": [ { "kind": "melee_cone", "at": 0.14, "damage": 5, "knockback": 3, "range": 1.7, "halfAngle": 40, "fx": "spur" } ],
         "about": "A kick with the front legs while the blade is away. It sends nothing back."
+      },
+      {
+        "id": "turned_blade", "name": "Turn of the blade", "clip": "attack", "fx": "thread_turn", "cooldown": 1, "rest": 0.58, "castTime": 0.22, "recover": 0.1, "moveScale": 0.8, "from": "between", "wields": true,
+        "icon": "ui/ismene/selvage.png",
+        "effects": [ { "kind": "aid", "at": 0.12, "guard": 0.1, "guardReach": 1.6, "guardAngle": 50, "fx": "thread_turn" } ],
+        "about": "A quick turn of the blade before the next cut is ready. It hurts nobody, but a shot that meets it flies back at whoever fired it."
       }
     ],
     "skill": {

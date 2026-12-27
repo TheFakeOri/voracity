@@ -131,6 +131,13 @@ float World::wait(const Fighter& f, int slot, int pick) const {
   if (slot == Slot::Attack && f.seized) return std::max(key, f.heat * a.heat.seize);
   return slot < kInputSlots && pick < kCarried ? std::max(key, f.rack[slot][pick]) : key;
 }
+int World::between(const Fighter& f) const {
+  const std::vector<AbilityDef>& more = def(f.def).more[Slot::Attack];
+  for (size_t i = 0; i < more.size() && i + 1 < size_t(kCarried); ++i)
+    if (more[i].from == AbilityDef::From::Between)
+      return choice(f, Slot::Attack) == f.pick[Slot::Attack] && !f.swapped && f.castSlot < 0 && f.charging <= 0 && f.stunned <= 0 && wait(f, Slot::Attack) > kSoon && f.rack[Slot::Attack][i + 1] <= 0 && !(more[i].wields && away(f)) && !barred(f, Slot::Attack, int(i) + 1) ? int(i) + 1 : 0;
+  return 0;
+}
 bool World::queued(const Fighter& f, int slot) const {
   if (slot == Slot::AltAttack) slot = Slot::Attack;
   if (slot < 0 || slot >= kInputSlots || f.act == Act::Dead || (f.castSlot < 0 && f.stunned <= 0)) return false;
