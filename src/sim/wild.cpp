@@ -29,7 +29,7 @@ void World::Ops::settleCamps() {
 }
 
 void World::Ops::lurk(Fighter& f) {
-  if (w.phase_ != Phase::Fighting || w.hunger() || f.respawn < 0) return;     // below zero: others of the group are still there
+  if (w.phase_ != Phase::Fighting || w.outside(f.home) || f.respawn < 0) return;     // below zero: others of the group are still there
   f.respawn = std::max(0.f, f.respawn - kDt);
   if (f.respawn > 0) return;
   const CharacterDef& d = w.def(f.self);
@@ -102,7 +102,7 @@ void World::Ops::bounty(const Fighter& f) {
 // Early in the round gold is worth a walk. Nobody turns their back on an opponent for it, and it is no reason to keep away from the others for long.
 float World::Ops::worthwhile(const Fighter& bot, const Fighter& wild) const {
   constexpr float kClose = 11, kWalk = 4;
-  if (w.hunger() || wild.entering > 0) return -1;
+  if (w.outside(wild.pos) || wild.entering > 0) return -1;
   const bool bothered = w.memory_[size_t(wild.id)].target == bot.id;
   if (w.market_ != Market::Rounds && !bothered && bot.health > w.most(bot) * .75f) return -1;
   for (const Fighter& o : w.fighters_)

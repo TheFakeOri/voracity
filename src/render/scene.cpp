@@ -468,6 +468,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   const size_t lamps = std::min<size_t>(s.vision.lamps.size(), kMaxLamps);
   fd.dark = {glm::clamp(s.vision.dark, 0.f, 1.f), std::max(s.vision.near, .01f), float(lamps), 0};
   fd.lens = {glm::clamp(s.lens.strength, 0.f, 1.f), glm::clamp(s.lens.light, 0.f, 1.f), glm::clamp(s.lens.disturbed, 0.f, 1.f), 0};
+  fd.maw = {s.maw.pos, std::max(s.maw.radius, 0.f), glm::clamp(s.maw.amount, 0.f, 1.f)}, fd.mawNext = {s.maw.next, std::max(s.maw.nextRadius, 0.f), glm::clamp(s.maw.closing, 0.f, 1.f)};
   fd.sight = glm::uvec4(0);
   for (uint32_t i = 0; i < occluders; ++i) {
     const Occluder& o = occluderList[i];

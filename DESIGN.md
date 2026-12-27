@@ -290,14 +290,25 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 - **Bots.** The grid for `A*` has 128 squares along the longer side at most. A bot that loses sight of its opponent searches around the place where it saw them last.
 - **Finding each other.** Players get no hint where opponents are: a rule of the game. `ArenaDef::knell` is off in Knellwater for that reason; where a file sets it, `Ops::knell` sets everybody's `Fighter::shown` and tells bots where their target is; the event `Knell` rings the bell. `ArenaDef::stride`: `Ops::strides` makes whoever is alone run faster, after 2.5 s without a blow and with no opponent in view within 15 m. `Hud::chart` shows teammates, never opponents.
 - **Chests.** `Ops::stock` keeps the usual number within reach of whoever looks for them, and adds some far off at the start of a round, more on a larger arena.
-- **Time.** `ArenaDef::limit` replaces the usual 90 s.
+- **Time.** `ArenaDef::limit` replaces the usual 90 s. The stages of the safe area are shares of it.
+
+## The safe area
+
+`src/sim/maw.cpp` closes the arena in while a round goes on. Code calls it the maw, players read "the hunger" and "safe area".
+
+- **Stages.** `kStages`: how long each waits, how long it closes, how much radius it leaves and what it bites. At the start of a stage the next circle is drawn and everybody can see it; it always lies inside the one before, and its middle can be walked to. The first one stays near the middle of the arena, or whoever starts on the right side would get it as a gift. At `roundLimit()` nothing is left and the bite grows every second, so a round always ends.
+- **The bite** is a share of full health and passes shields. Dummies and creatures are spared (camps outside just don't come back), and so is whoever is in Fulmar's hangar until the very end.
+- **Asking.** `World::safe`, `safeNext`, `closesIn`, `closedIn`, `outside(place)`, `bitten(fighter)`. Anything that sends somebody to a place should ask `outside` first.
+- **Bots.** `Ops::haven` tells them where to go. They leave in time for the way they have, look for nobody and nothing outside the next circle, and only fight on when the opponent is close.
+- **Events.** `EventKind::Hunger`: `pick` is the stage, `amount` 0 when the next circle is known and 1 when it begins to close, `pos` its middle.
+- **Looks.** `FrameScene::maw` goes to `composite.frag`, which draws the edge from the depth of the picture, so it lies on every ground and costs no geometry: `jaw` the burning line with its cracks and curtain, `eaten` what is outside. Fulmar's flat page gets a row of teeth, the Hush hears the line. `src/app/maw_view.cpp` adds the fangs that rise where the edge is near. All of it is the same at every quality level.
 
 ## Wild creatures
 
 `ArenaDef::camps` says where groups of creatures live that belong to nobody. `World::camps(true)`, before `seat()`, turns them on: `Ops::settleCamps` gives each one a seat for the whole match, behind those of the called creatures, and `wild.cpp` holds the rest.
 
 - **What they are.** A `Fighter` with `Brain::Creature`, the team `kWild`, a `camp` and **no owner**. `Fighter::wild()` asks for that; check it before using `owner`. They are nobody's, so they don't count for a round, fill no rage and don't show up in the results.
-- **Their day.** `lurk` lets them appear, first a moment into the round, then `kCampReturn` after the last of the group died, and never during the hunger. `prey` picks whom they fight: whoever hurt one of the group, or came within `kNear`; beyond `kLeash` from home they let go, walk back and recover (`graze`).
+- **Their day.** `lurk` lets them appear, first a moment into the round, then `kCampReturn` after the last of the group died, and never outside the safe area. `prey` picks whom they fight: whoever hurt one of the group, or came within `kNear`; beyond `kLeash` from home they let go, walk back and recover (`graze`).
 - **Gold.** `bounty` pays the `gold` of the character's file to whoever struck last through `Ops::earn`, or heals it by a tenth as much where there is no shop.
 - **Bots** go for them early in a round and only while no opponent is close and in sight (`worthwhile`), and keep their ultimate and items for people (`spare`).
 - **Online** the switch is `Session::Rules::camps`, sent with the other rules and again when a match begins.
