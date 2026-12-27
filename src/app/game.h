@@ -9,7 +9,7 @@
 #include "eyes.h"
 #include "hud.h"
 #include "match_stats.h"
-#include "net/rollback.h"
+#include "net/tape.h"
 #include "pad_aim.h"
 #include "props.h"
 #include "rift.h"
@@ -25,6 +25,14 @@ class Sounds;
 class Game {
 public:
   Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds = nullptr);
+  Game(Content& content, const Roster& roster, Sounds* sounds);        // only for replay()
+  // The last seconds of a round once more, out of the tape of another game and from the side of whoever struck the last blow. In replay.cpp.
+  bool rerun();                          // now would be the time for it; true only once for each round
+  bool rerunning() const { return world_->phase() == Phase::RoundOver; }      // it may go on
+  bool replay(const Game& of);           // false = there is nothing to be seen
+  bool replaying() const { return shown_ != nullptr; }
+  bool playBack(float dt);               // instead of step() and update(). False once it is over
+  void quiet(bool on) { sounds_ = on ? nullptr : heard_; }      // while a replay is on the screen this match goes on without a sound
   void newMatch();                       // the same again
   void start(const MatchPlan&, bool opening);           // opening: the camera shows both fighters first
   void setRounds(int rounds) { rounds_ = rounds; newMatch(); }  // 0 = play on for as long as you like
@@ -221,6 +229,14 @@ private:
   glm::vec3 teamColor(int team) const;        // your own team is always the blue one
   glm::vec3 colorOf(const Fighter&) const;    // as above, but teammates differ a little from the player
 
+  int striker() const;                        // who struck the last blow, if it should be shown again, or -1
+  void follow();
+  float slowed() const;
+  net::Tape tape_;
+  const net::Tape* shown_ = nullptr;               // a replay of this one
+  int again_ = 0;                             // the last round that was
+  int blow_ = -1, played_ = 0, decided_ = 0;  // blow_: who has killed last; played_: the next step of the tape; decided_: the one with the last blow
+  float owed_ = 0; bool over_ = false;
   Content& content_;
   const Roster& roster_;
   MatchStats stats_;
@@ -245,7 +261,7 @@ private:
   ShopPage page_;
   Builds builds_;
   bool browsing_ = false;
-  Sounds* sounds_ = nullptr;
+  Sounds *sounds_ = nullptr, *heard_ = nullptr;
   Input input_;
   PadAim padAim_;
   glm::vec2 orderAt_{0};                       // where an order given with a controller goes

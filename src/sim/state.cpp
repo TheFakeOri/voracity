@@ -99,7 +99,7 @@ template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z
 }  // namespace
 
 template <class A> bool World::all(A& a, World& w) {
-  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.market_, w.wild_, w.prizes_, w.prize_.kind, w.prize_.team, w.prize_.held, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_, w.orbs_);
+  each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.rest_, w.market_, w.wild_, w.prizes_, w.prize_.kind, w.prize_.team, w.prize_.held, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_, w.orbs_);
   uint32_t n = uint32_t(w.memory_.size());
   one(a, n);
   if (n != w.memory_.size()) return false;

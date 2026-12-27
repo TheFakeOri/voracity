@@ -8,6 +8,7 @@
 #include <thread>
 #include <chrono>
 #include "net/rollback.h"
+#include "net/tape.h"
 #include "net/session.h"
 #include "sim/collide.h"
 using namespace vor;
@@ -311,7 +312,7 @@ TEST(rollback, notes_are_heard_once) { replayed(10, 2); }
 
 // Up to six in one match. The first one hosts and passes on what the others do. Now and then somebody leaves and a bot plays on.
 namespace {
-struct Crowd { int steps = 0, replays = 0, stalls = 0, deaths = 0, bots = 0; };
+struct Crowd { int again = 0, steps = 0, replays = 0, stalls = 0, deaths = 0, bots = 0; };
 Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length, bool leaving, Market market) {
   static const ArenaDef arena = place();
   static const std::vector<CharacterDef> defs = shipped();
@@ -327,6 +328,7 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
   start.seat();
   start.playTo(2, 40);
   std::vector<Rollback> side;
+  std::vector<Tape> tapes(static_cast<size_t>(people));
   std::vector<std::mt19937> minds;
   for (int p = 0; p < people; ++p) side.emplace_back(start, p), minds.emplace_back(seed + unsigned(p));
   std::mt19937 rng(seed);
@@ -378,6 +380,7 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
       if (r.steps() < length) {
         if (r.canStep()) r.step(pack(wild(r.world(), p, minds[size_t(p)])), events), ++o.steps;
         else ++o.stalls;
+        tapes[size_t(p)].follow(r);
       }
       sure(p, events);
       for (int to = p ? 0 : 1; to < (p ? 1 : people); ++to) {
@@ -398,6 +401,16 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
     CHECK(side[size_t(p)].steps() == length && side[size_t(p)].final() == length);
     CHECK(side[size_t(p)].world().checksum() == side[0].world().checksum());
     CHECK(certain[size_t(p)] == certain[0]);
+    // The last seconds, played again from the tape, end the same way.
+    tapes[size_t(p)].follow(side[size_t(p)]);
+    CHECK(tapes[size_t(p)].steps() == length);
+    int step = 0;
+    if (World again = start; tapes[size_t(p)].from(length, again, step)) {
+      CHECK(step <= length - 60 && step > length - 600);
+      while (tapes[size_t(p)].play(again, step)) {}
+      CHECK(step == length && again.checksum() == side[0].world().checksum());
+      ++o.again;
+    }
   }
   o.deaths = int(certain[0].size());
   for (const Fighter& f : side[0].world().fighters()) o.bots += f.brain == Brain::Bot;
@@ -406,7 +419,7 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
 }
 TEST(rollback, up_to_six_see_the_same_fight) {
   const Net nets[] = {{1, 0, 0}, {4, 3, 5}, {9, 3, 10}};
-  int deaths = 0;
+  int deaths = 0, again = 0;
   for (int people = 2; people <= 6; ++people) {
     const Net n = nets[people % 3];
     const bool leaving = people > 2, teams = people % 2 == 0;
@@ -414,9 +427,9 @@ TEST(rollback, up_to_six_see_the_same_fight) {
     std::printf("  %d players%s, delay %d-%d steps, %d%% lost: %.0f%% of steps corrected, %.2f%% waited, %d deaths and wins, %d bots at the end\n", people, teams ? " in teams" : "", n.delay, n.delay + n.jitter, n.loss,
                 100. * o.replays / o.steps, 100. * o.stalls / o.steps, o.deaths, o.bots);
     CHECK(o.bots == (6 - people > 1 ? 1 : 0) + leaving);
-    deaths += o.deaths;
+    deaths += o.deaths, again += o.again;
   }
-  CHECK(deaths > 4);
+  CHECK(deaths > 4 && again > 5);
 }
 
 namespace {

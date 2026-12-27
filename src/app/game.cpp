@@ -31,7 +31,7 @@ constexpr int kEchoKey = 1000, kThingKey = 900;          // slashes of shadows a
 enum Pose { PoseIdle = 1, PoseRun, PoseDead, PoseLand, PoseReload, PoseRoar, PoseEnter, PoseShot, PoseHit = 1000, PoseCast = 100000 };
 }
 
-Game::Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds) : content_(content), roster_(roster), sounds_(sounds), versusBot_(versusBot), log_(log), level_(level), seed_(seed) {
+Game::Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds) : content_(content), roster_(roster), sounds_(sounds), heard_(sounds), versusBot_(versusBot), log_(log), level_(level), seed_(seed) {
   opponent_ = content.playable(1) ? 1 : 0;
   newMatch();
 }
@@ -135,6 +135,7 @@ void Game::start(const MatchPlan& plan, bool opening) {
   opens_ = false;
 }
 int Game::victor() const {
+  if (replaying()) return -1;
   if (!world_->matchOver() || world_->phaseTime() < Hud::kEnding) return -1;
   int best = -1;
   for (const Fighter& f : world_->fighters())
@@ -142,6 +143,7 @@ int Game::victor() const {
   return best;
 }
 float Game::pace() const {
+  if (replaying()) return slowed();
   if (hurry_) return 4;
   if (match_ || !world_->matchOver()) return 1;
   return .24f + .76f * saturate((world_->phaseTime() - .28f) / .20f);
@@ -196,7 +198,9 @@ void Game::begin() {
   prize_ = 0, prizeSoon_ = prizeShown_ = prizeTaken_ = calling_ = 0, order_ = 0, pings_.clear();
   close_ = 0;
   camera_.setZoom(zoom_);
-  if (sounds_) sounds_->newMatch(*world_);
+  if (sounds_ && !replaying()) sounds_->newMatch(*world_);
+  if (!replaying()) tape_.clear();
+  blow_ = -1, again_ = 0;
   hurt_ = 0;
   for (float& l : latched_) l = 0;
   for (float& u : used_) u = 0;
@@ -622,9 +626,11 @@ bool Game::step() {
     match_->step(net::pack(in), fresh);
     show(fresh);
   } else {
+    if (rounds_ > 0) tape_.add(*offline_, {std::vector<Input>{in}, {}});
     offline_->step(in);
     show(offline_->events());
   }
+  if (match_) tape_.follow(*match_);
   stats_.step(*world_);
   return true;
 }
@@ -687,10 +693,10 @@ void Game::handle(const Event& e) {
     t.hitAnim = .28f; ++t.hitKey;
     if (const Kit* k = kit(size_t(id)); k && !t.actor.busy()) t.actor.begin(k->hit, t.actor.facing());
   };
-  if (sounds_) sounds_->event(*world_, e, me_, e.fighter == me_ || e.other == me_ || audible(e.pos));   // what the fog hides is not heard either
+  if (sounds_ && !(replaying() && e.kind == EventKind::RoundWon)) sounds_->event(*world_, e, me_, e.fighter == me_ || e.other == me_ || audible(e.pos));   // what the fog hides is not heard either
   if (e.fighter == me_) song_.event(*world_, e);
   if (e.kind == EventKind::RoundWon) {
-    hud_.roundWon(int(e.amount), fighters[me_].team, e.fighter);
+    if (!replaying()) hud_.roundWon(int(e.amount), fighters[me_].team, e.fighter);
     for (size_t i = 0; i < fighters.size(); ++i)
       if (const Kit* k = kit(i); k && fighters[i].act != Act::Dead && fighters[i].team == int(e.amount)) views_[i].actor.begin(k->win, views_[i].actor.facing());
     return;
@@ -1107,6 +1113,7 @@ void Game::handle(const Event& e) {
       camera_.shake(.6f * nearness(e.pos));
       v.stop = std::max(v.stop, .11f);                 // the last blow is held a little longer than any other
       if (valid(e.other) && e.other != e.fighter) views_[size_t(e.other)].stop = std::max(views_[size_t(e.other)].stop, .09f);
+      blow_ = valid(e.other) && e.other != e.fighter ? e.other : -1;
       if (int by = e.other; crowd()) {
         if (valid(by) && fighters[size_t(by)].brain == Brain::Creature) by = fighters[size_t(by)].owner;
         if (!valid(by) || by == e.fighter) by = -1;
@@ -1490,7 +1497,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   // The view follows the player and the pointer only. Opponents never pull at it, or it would move by itself whenever one comes near.
   glm::vec2 lean(0);
   const glm::vec2 eye = views_[size_t(eye_)].pos;
-  if (world_->matchOver()) {                  // the camera goes to whoever is left
+  if (world_->matchOver() && !replaying()) {  // the camera goes to whoever is left
     int last = -1;
     for (const Fighter& f : fighters) if (f.brain != Brain::Creature && f.act != Act::Dead && (last < 0 || f.id == me_)) last = f.id;
     if (last >= 0) lean = views_[size_t(last)].pos - eye;

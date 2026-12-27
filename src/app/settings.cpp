@@ -29,14 +29,14 @@ void Settings::load() {
   q = 0;
   number("suits", q, 3, 1), suits = q - 1;
   text("card", card);
-  flag("muted", muted), flag("vsync", vsync), flag("fullscreen", fullscreen), flag("numbers", numbers), flag("frames", frames), flag("aim_help", aimHelp), flag("draft", draft), flag("camps", camps);
+  flag("muted", muted), flag("vsync", vsync), flag("fullscreen", fullscreen), flag("numbers", numbers), flag("replays", replays), flag("frames", frames), flag("aim_help", aimHelp), flag("draft", draft), flag("camps", camps);
   text("fighter", fighter), text("rival", rival);
   rounds = std::max(1, rounds), look = std::max(20, look);
 }
 void Settings::save() {
   if (!changed) return;
   changed = false;
-  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fight", fight}, {"surroundings", around}, {"menus", menus}, {"scale", scale}, {"vsync", vsync}, {"limit", limit}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"beat", beat}, {"quality", quality + 1}, {"suits", suits + 1}, {"card", card}, {"numbers", numbers}, {"frames", frames}, {"aim_help", aimHelp},
+  std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fight", fight}, {"surroundings", around}, {"menus", menus}, {"scale", scale}, {"vsync", vsync}, {"limit", limit}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"beat", beat}, {"quality", quality + 1}, {"suits", suits + 1}, {"card", card}, {"numbers", numbers}, {"replays", replays}, {"frames", frames}, {"aim_help", aimHelp},
                                         {"rounds", rounds}, {"bot", level}, {"mode", mode}, {"map", map}, {"draft", draft}, {"camps", camps}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
 }
 void Settings::turn(int steps, bool wrap) {

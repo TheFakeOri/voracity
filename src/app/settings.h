@@ -15,6 +15,7 @@ struct Settings {
   int limit = 0;                           // most pictures a second, one of kLimits; 0 = as many as there are
   int shake = 100;                         // percent of the camera's shaking: 0, 50 or 100
   bool numbers = true;                     // damage as numbers
+  bool replays = true;                     // the last blow of a round is shown again
   bool frames = false;                     // shows how long a frame takes
   int look = 100;                          // percent: how fast the view of a fighter with eyes turns with the mouse or the stick, 20 to 300
   bool aimHelp = true;                     // a controller's aim bends towards an opponent close to it

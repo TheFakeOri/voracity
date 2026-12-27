@@ -209,7 +209,7 @@ void World::step(const Input* byFighter, size_t count) {
     phaseTime_ = 0;
     events_.push_back({EventKind::RoundStart, -1, -1, -1, {0, 0}, {0, 1}, 0, {}});
     for (Fighter& f : fighters_) ops.trigger(f, When::Start);
-  } else if (phase_ == Phase::RoundOver && phaseTime_ >= kRoundOver - kEps && !matchOver()) {
+  } else if (phase_ == Phase::RoundOver && phaseTime_ >= rest_ - kEps && !matchOver()) {
     ++round_;
     ops.resetRound(events_);
     if (toWin_ > 0 && !betweenRounds()) phaseTime_ = -kBetween;
@@ -385,7 +385,10 @@ void World::Ops::resetRound(std::vector<Event>& out) {
 
 void World::Ops::control(Fighter& f, const Input& in) {
   Memory& m = w.memory_[size_t(f.id)];
-  if (in.order != m.order) if (m.order = in.order; in.order == kGoThere || in.order == kHelpMe) ping(f, in.order == kHelpMe, in.aim); else trade(f, in.order);
+  if (in.order != m.order) {
+    m.order = in.order;
+    if (in.order == kGoThere || in.order == kHelpMe) ping(f, in.order == kHelpMe, in.aim); else trade(f, in.order);
+  }
   const bool waiting = w.phase_ == Phase::Countdown || w.phase_ == Phase::Shop;
   if (f.act == Act::Dead) {
     if (f.wild()) return lurk(f);

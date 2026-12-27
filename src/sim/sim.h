@@ -715,6 +715,7 @@ public:
   void step(const Input* byFighter, size_t count);       // the same with an input for each fighter; only Brain::Human ones are used
   // Whoever wins this many rounds wins the match, 0 = it never ends. After `limit` seconds of a round the hunger wears everybody down
   // until one of them falls, 0 = it never comes.
+  void rest(float seconds) { rest_ = seconds; }          // between a round and the next one
   void playTo(int rounds, float limit = 0) { toWin_ = rounds, limit_ = limit; }
   void opening(float seconds) { phaseTime_ = -seconds; } // before the first countdown everybody stands still for that long
   void skipOpening() { if (phase_ == Phase::Countdown) phaseTime_ = std::max(phaseTime_, 0.f); }
@@ -891,7 +892,7 @@ private:
   bool seated_ = false;
   void rebuild();
   Ground ground() const;
-  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
+  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0, rest_ = kRoundOver; uint32_t rng_ = 1;
   int inPrize(const Fighter&) const;                     // stands where it can take the prize
   bool prizes_ = false; Prize prize_;
   bool wild_ = false;                                    // see camps()

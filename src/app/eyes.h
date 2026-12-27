@@ -11,6 +11,7 @@ class Eyes {
 public:
   void reset(const Content::Hands*, float yaw);
   void turn(glm::vec2 pixels, float speed);                    // the mouse; speed: 1 = normal
+  void face(float yaw, float rise) { yaw_ = yaw - kick_.y, pitch_ = std::atan(rise) - kick_.x; }       // looks where somebody else has looked
   void stick(glm::vec2 tilt, float speed, float dt);           // the right stick
   float yaw() const { return yaw_ + kick_.y; }
   glm::vec2 forward() const { return dirOf(yaw()); }

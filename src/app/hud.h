@@ -30,6 +30,7 @@ struct HudMode {
   bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
   struct Mark { glm::vec2 pos; glm::vec4 color; std::string name; float seconds; };   // a place that the player knows about, and until something happens there
   std::vector<Mark> marks{};
+  std::string replay{};                                // whose side the last seconds are seen from once more
   float under = 0;                                     // 0..1, how much of a fighter in view the abilities at the bottom would hide, see Hud::hides
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
 };
@@ -84,6 +85,7 @@ private:
   void watching(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void opening(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void ending(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
+  void replay(Ui&, const HudMode&) const;
   void banners(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void monitor(Ui&, const HudMode&, float top) const;       // the picture of a camera; top: where the side of the screen is free
   std::vector<Number> numbers_;

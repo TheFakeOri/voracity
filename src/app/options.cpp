@@ -22,6 +22,7 @@ const char* usage() {
          "  --seed N               seed for the simulation\n"
          "  --assets DIR           use this assets folder\n"
          "  --script FILE          play back timed input with fixed time steps\n"
+         "  --replays              with --script, show the last blow of a round again\n"
          "  --real-time            with --script, keep to the clock and use Steam\n"
          "  --draw-every N         with --script, draw only every Nth step\n"
          "  --sound-out FILE       with --script, write the sound to this .wav file\n"
@@ -41,6 +42,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
     if (a == "--log") { o.log = true; continue; }
+    if (a == "--replays") { o.replays = true; continue; }
     if (a == "--real-time") { o.realTime = true; continue; }
     if (a == "--validation") { o.validation = true; continue; }
     if (a == "--draft") { o.draft = true; continue; }

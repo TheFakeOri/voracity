@@ -7,9 +7,9 @@
 namespace vor {
 using namespace tone;
 namespace {
-enum Row { RowShake, RowNumbers, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMenus, RowBeat, RowBack, RowTab };      // RowTab and up: the tabs
+enum Row { RowShake, RowNumbers, RowReplay, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMenus, RowBeat, RowBack, RowTab };      // RowTab and up: the tabs
 const std::vector<Row>& rowsOf(int tab) {
-  static const std::vector<Row> kRows[] = {{RowShake, RowNumbers, RowHelp, RowLook}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowAround, RowMenus, RowBeat}};
+  static const std::vector<Row> kRows[] = {{RowShake, RowNumbers, RowReplay, RowHelp, RowLook}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowAround, RowMenus, RowBeat}};
   return kRows[tab];
 }
 constexpr const char* kTabNames[] = {"Game", "Picture", "Sound"};
@@ -74,6 +74,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
     }
     case RowShake: set.shake = turn ? std::clamp(set.shake + 50 * turn, 0, 100) : (set.shake + 50) % 150; break;
     case RowNumbers: set.numbers = !set.numbers; break;
+    case RowReplay: set.replays = !set.replays; break;
     case RowFullscreen: set.fullscreen = !set.fullscreen; break;
     case RowFrames: set.frames = !set.frames; break;
     case RowHelp: set.aimHelp = !set.aimHelp; break;
@@ -92,6 +93,7 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
     switch (r) {
       case RowShake: return {"Camera shake", "How hard blows rattle the view"};
       case RowNumbers: return {"Damage numbers", "Over whoever is hit"};
+      case RowReplay: return {"Replays", "The last blow of a round, from the other side"};
       case RowHelp: return {"Aim help", controllerName().empty() ? "Bends a controller's aim. None is connected" : "Bends the controller's aim to an opponent"};
       case RowLook: return {"Look speed", "Halden Roe only: how fast his view turns"};
       case RowQuality: return {"Picture quality", "Lower is faster. Auto follows your PC"};
@@ -117,7 +119,7 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
       case RowScale: return set.scale ? std::to_string(set.scale) + "%" : "Auto";
       case RowLimit: return set.limit ? std::to_string(set.limit) + " fps" : "None";
       case RowBeat: return (set.beat > 0 ? "+" : "") + std::to_string(set.beat) + " ms";
-      default: return (r == RowNumbers ? set.numbers : r == RowFullscreen ? set.fullscreen : r == RowFrames ? set.frames : r == RowSync ? set.vsync : set.aimHelp) ? "On" : "Off";
+      default: return (r == RowNumbers ? set.numbers : r == RowReplay ? set.replays : r == RowFullscreen ? set.fullscreen : r == RowFrames ? set.frames : r == RowSync ? set.vsync : set.aimHelp) ? "On" : "Off";
     }
   };
   for (int t = 0; t < kTabs; ++t) {

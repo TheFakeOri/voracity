@@ -1199,6 +1199,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     abilities(ui, content, world, me, mode, spots);
     ui.alpha = 1;
   }
+  if (!mode.replay.empty()) { replay(ui, mode); return; }
   if (!world.matchOver() && !mode.through && !mode.moves) chart(ui, content, world, me, mode);       // the list of abilities needs its place
   const float cx = ui.room.x / 2;
   if (mode.versus && more) crowd(ui, content, roster, world, player, mode);
@@ -1256,6 +1257,16 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   hovered(ui, content, roster, world, me, spots, mode.pointer);
   if (!mode.loading.empty()) note("Loading " + mode.loading, 122);
   if (mode.waiting > .4f) note("Waiting for " + mode.whom, ui.room.y * .5f - 110);
+}
+
+// The last seconds once more, under a dark edge like that of a film, so that nobody takes it for the fight itself.
+void Hud::replay(Ui& ui, const HudMode& mode) const {
+  const float cx = ui.room.x / 2, tall = 74 * ease(time_ / .25f);
+  ui.layer();
+  ui.rect({{0, 0}, {ui.room.x, tall}}, with(kInk, .94f)), ui.rect({{0, tall}, {ui.room.x, 1}}, with(kBrass, .5f));
+  ui.text({cx, tall - 46}, "REPLAY", {30, kBone, kTitle, .22f, 1, 0});
+  ui.text({cx, tall - 18}, mode.replay, {18, kBrass, kNarrow, .06f, 1, 0});
+  hints(ui, {ui.room.x - 26, tall - 37}, {{"Space", "Skip"}});
 }
 
 void drawSoundOff(FrameScene& s, glm::vec2 screen) { Ui ui(s, screen, uiScale(screen)); ui.text({ui.room.x - 14, 38}, controllerPrompts() ? "Sound off" : "Sound off (M)", {15, kDim, kNarrow, .03f, 2}); }

@@ -212,6 +212,8 @@ int run(const Options& options) {
   if (options.map.empty() && begins) map = front.plan.map; else front.plan.map = map;
   content.enter(map);
   Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
+  Game again(content, roster, &sounds);      // plays the last seconds of a round once more
+  bool showing = false;
   Builds& builds = game.builds();
   if (!content.shop.items.empty() && !loadAdvice(assets + "/builds.json", content.shop, builds.advice, error)) logLine("no items are recommended for anybody: " + error);
   const std::string own = scripted ? "" : settingsFolder();      // as with the settings
@@ -394,6 +396,8 @@ int run(const Options& options) {
         case MenuAction::Settings: case MenuAction::None: break;
       }
       if (!menu.open()) toFight();
+    } else if (showing && (input.confirmed() || input.back() || input.keyPressed(GLFW_KEY_ESCAPE) || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) {
+      showing = false, input.releaseAll();
     } else if (game.shopping() && input.back() && game.shopBack()) {
       input.releaseAll();
     } else if (game.training() && game.shopping() && (input.back() || input.keyPressed(GLFW_KEY_B))) {
@@ -435,8 +439,13 @@ int run(const Options& options) {
     if (gone != away) { away = gone; setVolume(); }
 
     game.setAspect(screen.x / screen.y);
-    if (!paused) {
-      if (anyMenu || game.opening() || game.shopping()) game.idle();
+    if (!paused && !showing && (scripted ? options.replays : settings.replays) && game.rerun()) showing = again.replay(game);
+    if (showing && (staged || game.shopping() || !game.rerunning())) showing = false;      // online the match does not wait
+    game.quiet(showing);
+    again.setAspect(screen.x / screen.y), again.setTaste(float(settings.shake) / 100, settings.numbers, false);
+    if (showing && !paused) showing = again.playBack(frameTime);
+    if (!paused && !(showing && !game.online())) {
+      if (anyMenu || showing || game.opening() || game.shopping()) game.idle();
       else game.collectInput(input, ndc, dt);
       if (game.online()) {
         game.catchUp();
@@ -470,15 +479,15 @@ int run(const Options& options) {
       if (lobby.open()) lobby.draw(scene, screen); else front.draw(scene, screen);
     } else {
       game.point(anyMenu || input.padded() ? glm::vec2(-1) : pointer);
-      game.build(scene, screen, !paused);
+      (showing ? again : game).build(scene, screen, !paused);
       if (menu.open()) menu.draw(scene, screen, content, roster.of(game.character()), settings, game.world(), game.me());
     }
     lobby.drawNotice(scene, screen);
     drawNote(scene, screen, gamepads.notice());
     if (settings.muted) drawSoundOff(scene, screen);
     if (settings.frames) drawStats(scene, screen, speedWords(), now - copied < 2);
-    const bool inset = !staged && game.inset(second);
-    if (!renderer.draw(scene, error, inset ? &second : nullptr, staged ? nullptr : &game.views(scene, screen))) { showError(error); failed = true; break; }
+    const bool inset = !staged && !showing && game.inset(second);
+    if (!renderer.draw(scene, error, inset ? &second : nullptr, staged ? nullptr : &(showing ? again : game).views(scene, screen))) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
       if (c.kind == ScriptCommand::Shot && !renderer.screenshot(c.path)) { logLine("could not write the screenshot " + c.path); failed = true; }
   }

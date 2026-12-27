@@ -1,4 +1,5 @@
 #include "session.h"
+#include "tape.h"
 #include <algorithm>
 #include <cmath>
 #include <random>
@@ -8,7 +9,7 @@ constexpr int kProtocol = 28;                       // raise it when messages ch
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr double kSilenceOfMany = 5;               // in a match of three or more, who all have to wait for the one who is silent
 constexpr double kCount = 3, kPings = 1;           // seconds before a match once everybody is ready; between two reports of the pings
-constexpr float kResults = 5;                      // seconds the result stays on screen
+constexpr float kResults = 8.5f;                   // seconds the result stays on screen: the last blow is shown again before the winner is
 enum Say : uint8_t { Hello = 'H', No = 'N', LobbyIs = 'L', Wish = 'S', Go = 'G', Commands = 'C', Gone = 'X', Ask = 'A', WorldIs = 'W', End = 'E', Bye = 'B' };
 
 uint64_t hash(uint64_t h, const void* p, size_t n) { for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const uint8_t*>(p)[i]) * 1099511628211ull; return h; }
@@ -554,7 +555,7 @@ void Session::start(uint32_t seed, const std::vector<Entry>& list) {
     l->theirLead = 0, l->lead = 0;
   }
   w.seat();
-  w.playTo(rules_.rounds, w.arena().limit);
+  w.playTo(rules_.rounds, w.arena().limit), w.rest(Tape::kRest);
   w.opening(World::kOpening);
   match_ = std::make_unique<Rollback>(std::move(w), mine);
   entries_ = list;
