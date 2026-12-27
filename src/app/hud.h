@@ -28,6 +28,7 @@ struct HudMode {
   bool through = false;                                // the whole screen shows its picture
   bool vivid = false;                                  // its light is on
   bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
+  int songs = 0;                                       // the speed and the notes chosen for the next one, see Game::setSongs
   float under = 0;                                     // 0..1, how much of a fighter in view the abilities at the bottom would hide, see Hud::hides
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
 };
@@ -47,6 +48,7 @@ public:
   void fell(const std::string& by, glm::vec4 byColor, const std::string& who, glm::vec4 whoColor);      // a line at the side for a while; by: "" = nobody
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
+  void closes(int stage) { closes_ = 0, stage_ = stage; }      // the safe area begins to shrink
   void knell();                                        // the bell shows where everybody is, see ArenaDef::knell
   void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
   void update(float dt, const World&, int player);
@@ -66,6 +68,7 @@ private:
   void ammo(Ui&, const World&, const Fighter&, glm::vec2 corner, float wide) const;         // what is left in the weapon in hand and the most it holds; corner: the lower left one
   void guns(Ui&, const World&, const Fighter&, const CharacterLook&, glm::vec2 corner) const;      // corner: the lower right one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
+  void music(Ui&, Box, const World&, const Fighter&, const HudMode&) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
   void chart(Ui&, const Content&, const World&, const Fighter&) const;                       // the whole map in the lower left corner
@@ -97,7 +100,9 @@ private:
   float loaded_ = 0; bool wasLoading_ = false;         // flash: the weapon has just been loaded
   float purse_ = 0;                                    // since gold was earned, 1 -> 0
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
-  float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since it began; knell_: since the bell, and its strokes so far
+  float closes_ = 99; int stage_ = 0;                    // seconds since the safe area began to shrink, and for which time
+  void haven(Ui&, const World&, const Fighter&) const;   // which way it is, for whoever is outside or soon will be
+  float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since nothing is safe any more; knell_: since the bell, and its strokes so far
   struct Known { float health = 1, chip = 1, seen = 1;};      // health: when last seen; seen: how clearly it is in view
   std::vector<Known> known_;                           // by fighter
   struct Fallen { std::string by, who; glm::vec4 byColor, whoColor; float age = 0; };

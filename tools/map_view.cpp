@@ -2,6 +2,7 @@
 // Environment: QUALITY=low|medium|high; BENCH=n draws every picture n more times with the camera on the move, tells how long the parts took and
 // saves the last one as NAME_moved; ADAPTIVE lets the resolution fall meanwhile; VALIDATE checks the use of Vulkan.
 // The camera looks at X,Z as in the game; two fighters stand there. A name that starts with "free" shows no fighters and no fog of war.
+// SAFE=X,Z,RADIUS[,X,Z,RADIUS] shows the edge of the safe area there, and the one it closes to.
 // A name that starts with "eyes" looks out of the head of somebody who stands at X,Z: PITCH down and YAW in degrees, DISTANCE doesn't matter.
 #include <algorithm>
 #include <chrono>
@@ -13,6 +14,7 @@
 #include <vector>
 #include <glm/gtc/matrix_transform.hpp>
 #include "app/look.h"
+#include "app/maw_view.h"
 #include "render/renderer.h"
 #include "sim/sim.h"
 using namespace vor;
@@ -78,6 +80,11 @@ int main(int argc, char** argv) {
       f.transform = glm::rotate(glm::translate(glm::mat4(1), {x, 0, z}), 1.f, {0, 1, 0});
       s.instances.push_back(f);
       s.decals.push_back({DecalShape::Ring, {x, z}, 0, {.68f, .07f}, {.1f, .45f, .75f, .9f}, 1});
+    }
+    if (const char* safe = std::getenv("SAFE")) {
+      Maw& m = s.maw;
+      if (std::sscanf(safe, "%f,%f,%f,%f,%f,%f", &m.pos.x, &m.pos.y, &m.radius, &m.next.x, &m.next.y, &m.nextRadius) >= 3) m.amount = m.closing = 1;
+      maw::teeth(s, r.loadModel("models/menu/fang.glb", error), {s.camera.target.x, s.camera.target.z});
     }
     if (!r.draw(s, error) || !r.screenshot(out + "/" + name + ".png")) { std::printf("%s: %s\n", name, error.c_str()); return 1; }
     std::printf("%s.png (%.1f s)\n", name, since());

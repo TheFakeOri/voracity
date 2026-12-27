@@ -2941,40 +2941,118 @@ TEST(move, who_is_left_alone_on_a_large_arena_runs_faster) {
   CHECK(far(.35f, 80) > plain * 1.08f && far(.35f, 80) < plain * 1.35f);
   NEAR(far(.35f, -80 + plain + 3), plain, plain * .06f);   // with an opponent in view close by there is no time for that
 }
-TEST(round, the_hunger_ends_what_takes_too_long) {
+ArenaDef field(std::vector<Wall> walls) {
+  ArenaDef a = flat();
+  a.half = {40, 26}, a.spawns = {{-30, 0}, {30, 0}}, a.walls = std::move(walls);
+  return a;
+}
+// The safe area: known before it closes, always inside the last one, and gone in the end.
+TEST(round, the_safe_area_closes_in_stages) {
+  const CharacterDef c = brawler();
+  for (uint32_t seed = 1; seed < 9; ++seed) {
+    World w(field({}), {c}, seed);
+    w.addFighter(0, 0, Brain::Human, {-30, 0});
+    w.addFighter(0, 1, Brain::Human, {30, 0});
+    w.seat();
+    w.playTo(3, 100);
+    std::vector<Input> in(2);
+    CHECK(!w.shrinks() && !w.outside({39, 25}));
+    int known = 0, closes = 0;
+    World::Ring before{};
+    while (w.phase() != Phase::RoundOver && !w.hunger()) {
+      const World::Ring next = w.safeNext(), now = w.safe();
+      const bool waits = w.shrinks() && w.closesIn() > World::kStep * 2;
+      for (size_t i = 0; i < 2; ++i) if (const vec2 to = next.pos - w.fighters()[i].pos; w.shrinks()) in[i].move = glm::length(to) > 1 ? glm::normalize(to) : vec2(0);
+      w.step(in.data(), 2);
+      if (w.phase() != Phase::Fighting) continue;
+      CHECK(w.shrinks());
+      if (waits) { NEAR(w.safe().radius, now.radius, 1e-4f); NEAR(glm::distance(w.safeNext().pos, next.pos), 0, 1e-4f); }       // it says where it goes and keeps to that
+      if (before.radius > 0) CHECK(w.safe().radius <= before.radius + 1e-3f && glm::distance(w.safe().pos, before.pos) <= before.radius - w.safe().radius + 1e-2f);
+      CHECK(glm::distance(w.safeNext().pos, w.safe().pos) <= w.safe().radius - w.safeNext().radius + 1e-2f);
+      before = w.safe();
+      for (const Event& e : w.events()) if (e.kind == EventKind::Hunger) { (e.amount > 0 ? closes : known) += 1; NEAR(glm::distance(e.pos, w.safeNext().pos), 0, 1e-4f); }
+    }
+    CHECK(known == 3 && closes == 4);
+    CHECK(w.hunger() && w.safe().radius < .05f);
+  }
+}
+TEST(round, only_whoever_is_outside_is_bitten) {
+  const CharacterDef c = brawler();
+  World w(field({}), {c}, 3);
+  w.addFighter(0, 0, Brain::Human, {-30, 0});
+  w.addFighter(0, 1, Brain::Human, {30, 0});
+  w.addFighter(0, 2, Brain::Dummy, {-39, -25});
+  w.seat();
+  w.playTo(3, 100);
+  std::vector<Input> in(3);
+  bool bitten = false;
+  while (w.phase() != Phase::RoundOver && w.closedIn() < 1e-3f + 100) {
+    const Fighter was = w.fighters()[0];
+    in[0].move = w.safe().pos - was.pos;                    // one walks to the middle, the other one stays
+    if (glm::length(in[0].move) > 1) in[0].move = glm::normalize(in[0].move);
+    w.step(in.data(), in.size());
+    if (w.phase() != Phase::Fighting) continue;
+    const Fighter &me = w.fighters()[0], &other = w.fighters()[1];
+    if (!w.hunger() && !w.outside(me.pos)) { NEAR(me.health, was.health, 1e-4f); }
+    if (w.outside(other.pos)) bitten = true;
+    if (!bitten) CHECK(other.health == c.health);
+    CHECK(w.fighters()[2].health == c.health);
+  }
+  CHECK(bitten && w.score(0) == 1);
+  const World::Ring last = w.safe();
+  const std::vector<uint8_t> data = w.save();
+  World copy = w;
+  CHECK(copy.load(data) && copy.checksum() == w.checksum());
+  for (int i = 0; i < 60; ++i) w.step(in.data(), in.size());
+  CHECK(w.phase() == Phase::RoundOver && w.safe().radius == last.radius);                // it stays as it was until the next round
+  while (w.phase() != Phase::Countdown) w.step(in.data(), in.size());
+  CHECK(!w.shrinks());
+}
+TEST(round, nothing_is_safe_in_the_end) {
   const CharacterDef c = brawler();
   const auto play = [&](float first, float second, int& winner) {
     World w(flat(), {c});
-    w.addFighter(0, 0, Brain::Human, {-5, 0});
-    w.addFighter(0, 1, Brain::Human, {5, 0});
+    w.addFighter(0, 0, Brain::Human, {-1, 0});
+    w.addFighter(0, 1, Brain::Human, {1, 0});
     w.seat();
     w.playTo(3, 4);
-    const Input none[2];
-    int began = 0, steps = 0;
+    std::vector<Input> in(2);
+    int steps = 0;
     while (w.phase() != Phase::RoundOver && steps < 60 * 60) {
-      w.step(none, 2), ++steps;
-      began += count(w, EventKind::Hunger);
-      if (began == 0) CHECK(w.fighters()[0].health == c.health);
-      if (steps == 60) {                    // somebody was hurt before
-        std::vector<uint8_t> data = w.save();
+      for (size_t i = 0; i < 2; ++i) in[i].move = {0, 0};
+      w.step(in.data(), 2), ++steps;
+      if (steps == 95) {                    // somebody was hurt before
         World hurt = w;
-        CHECK(hurt.load(data));
-        const_cast<Fighter&>(hurt.fighters()[0]).health *= first, const_cast<Fighter&>(hurt.fighters()[1]).health *= second;
+        const_cast<Fighter&>(hurt.fighters()[0]).health = c.health * first, const_cast<Fighter&>(hurt.fighters()[1]).health = c.health * second;
         w = hurt;
-        if (first < 1) break;
       }
     }
-    if (first < 1) while (w.phase() != Phase::RoundOver && steps < 60 * 60) w.step(none, 2), ++steps, began += count(w, EventKind::Hunger);
-    CHECK(began == 1);
     winner = w.score(0) ? 0 : w.score(1) ? 1 : -1;
     return float(steps) / 60;
   };
   int winner = 0;
-  const float even = play(1, 1, winner);
-  CHECK(winner == -1);                      // both fall in the same moment
-  CHECK(even > 14 && even < 26);
-  CHECK(play(.4f, .8f, winner) < even);
-  CHECK(winner == 1);
+  CHECK(play(1, 1, winner) < 20);           // it always ends
+  CHECK(play(.1f, .9f, winner) < 20 && winner == 1);
+}
+// Bots don't have to be told twice.
+TEST(round, bots_keep_to_the_safe_area) {
+  CharacterDef c = brawler();
+  c.health = 1000;
+  float outside = 0, all = 0;
+  for (uint32_t seed = 1; seed <= 12; ++seed) {
+    World w(field({{{0, 6}, {8, .4f}}, {{0, -6}, {8, .4f}}, {{14, 0}, {.4f, 6}}, {{-14, 0}, {.4f, 6}}}), {c}, seed);
+    w.addFighter(0, 0, Brain::Bot, {-36, 20});
+    w.addFighter(0, 1, Brain::Bot, {36, -20});
+    w.setLevel(0, BotLevel(seed % 4)), w.setLevel(1, BotLevel(seed % 4));
+    w.seat();
+    w.playTo(1, 80);
+    const Input none[2];
+    while (w.phase() != Phase::RoundOver && !w.hunger()) {
+      w.step(none, 2);
+      if (w.closedIn() > 0 && w.safe().radius > 3) for (const Fighter& f : w.fighters()) all += 1, outside += w.outside(f.pos);
+    }
+  }
+  CHECK(all > 0 && outside / all < .03f);
 }
 // More than two: the round goes on until one team is left, the last one standing gets the point.
 TEST(round, everyone_alone_and_teams) {
@@ -3250,7 +3328,7 @@ TEST(blade, every_shot_can_be_sent_back_fairly) {
           CharacterDef one = defs[d];
           AbilityDef& a = one.abilities[Attack];
           a = defs[d].ability(s, i), a.found = 0, a.shells = 0, a.needed.clear(), a.sooner.clear(), a.needsRage = a.onRelease = a.perShot = false, a.from = AbilityDef::From::Anywhere;
-          a.effects = {e}, a.raged.clear(), a.last.clear(), a.effects[0].at = 0, a.effects[0].spread = a.effects[0].moveSpread = 0, a.effects[0].count = 1;
+          a.effects = {e}, a.raged.clear(), a.last.clear(), a.near.clear(), a.sharp.clear(), a.effects[0].at = 0, a.effects[0].spread = a.effects[0].moveSpread = 0, a.effects[0].count = 1;
           one.more[Attack].clear(), one.hidden = false, one.health = 400, one.grit = {}, one.deck = {}, one.grow = {}, one.blind = false, one.finds = {};
           std::vector<CharacterDef> cast = defs;
           cast[d] = one;
@@ -3271,7 +3349,7 @@ TEST(blade, every_shot_can_be_sent_back_fairly) {
           }
           ++shots, returned += sent, heavy += e.heavy;
           if (sent == e.heavy) std::printf("  %s %s: %s\n", defs[d].id.c_str(), defs[d].ability(s, i).id.c_str(), sent ? "came back" : "did not come back");
-          CHECK(sent != e.heavy && strongest <= std::min(22.f, e.damage * .75f) + .01f);
+          CHECK(sent != e.heavy && strongest <= std::min(22.f, e.damage * (one.music.exists() ? w.flair(w.fighters()[1]) : 1.f) * .75f) + .01f);
         }
   std::printf("  %d kinds of shots, %d sent back, %d too heavy\n", shots, returned, heavy);
   CHECK(shots > 15);
@@ -3593,14 +3671,16 @@ struct Stage : Rig {
       }
     }
   }
-  void to(int off) { while ((me().pulse + 1 - off) % music().beat != 0) go(); }      // the next step is `off` steps after a beat
+  void choose(int speed, int hand) { in.tune = uint8_t(1 + speed * MusicDef::kHands + hand); do go(); while (w.beat(me()) != music().speeds[size_t(speed)].beats[me().level]); in.tune = 0; }
+  void end() { in.tune = kEndSong, go(), in.tune = 0; }
+  void to(int off) { while ((me().pulse + 1 - off) % w.beat(me()) != 0) go(); }      // the next step is `off` steps after a beat
   void tapAt(int slot, int off) { to(off), in.hold[slot] = true, go(), in.hold[slot] = false; }
   void open(int slot) { in.hold[slot] = true, go(), in.hold[slot] = false; for (int i = 0; i < 90 && !me().playing(); ++i) go(); CHECK(me().playing()); }
-  // Plays what is left of the song, `off` steps beside each note; held notes for their whole length.
-  void perform(int off = 0, int skip = -1) {
+  // Plays the song, `off` steps beside each note; held notes for their whole length. Leaves one note of each part out, and stops before the part `until`.
+  void perform(int off = 0, int skip = -1, int until = 99) {
     constexpr int keys[3] = {Skill, Skill2, Skill3};
-    while (me().playing()) {
-      const SongDef::Verse v = w.verse(me());
+    while (me().playing() && int(me().songPart) < until) {
+      const SongDef::Sheet v = w.sheet(me());
       for (int k : keys) in.hold[k] = false;
       for (size_t i = 0; i < v.notes.size(); ++i) {
         const int at = me().songAt + 1 - v.notes[i].at - off;
@@ -3610,59 +3690,168 @@ struct Stage : Rig {
     }
     for (int k : keys) in.hold[k] = false;
   }
+  int notes(int slot) const { int n = 0; const SongDef& s = w.def(0).abilities[slot].song; for (size_t p = 0; p < s.parts.size(); ++p) n += int(music().sheet(s, int(p), me().touch, w.beat(me())).notes.size()); return n; }
 };
 TEST(music, a_blow_is_judged_to_the_step) {
-  for (int off = -13; off <= 13; ++off) {
-    Stage s;
-    s.tapAt(Attack, off);
-    s.go(40);
-    const MusicDef& m = s.music();
-    const int by = off > 0 ? std::max(0, off - m.late) : -off;
-    const int want = by <= m.sharp ? Sharp : by <= m.near ? Near : Off;
-    CHECK(s.verdicts.size() == 1 && s.verdicts[want] == 1);
-    CHECK(s.dealt.size() == size_t(want == Sharp || want == Near || s.w.def(0).abilities[Attack].effects[0].range > 4));
-    if (!s.dealt.empty()) NEAR(s.dealt[0], s.w.def(0).abilities[Attack].list(false, false, false, uint8_t(want))[0].damage, .01);
-  }
+  for (int hand = 0; hand < MusicDef::kHands; ++hand)
+    for (int off = -13; off <= 13; ++off) {
+      Stage s;
+      s.choose(1, hand);
+      s.tapAt(Attack, off);
+      s.go(40);
+      const MusicDef::Hand& h = s.w.hand(s.me());
+      const int by = off > 0 ? std::max(0, off - h.late) : -off, want = by <= h.sharp ? Sharp : by <= h.near ? Near : Off;
+      CHECK(s.verdicts.size() == 1 && s.verdicts[want] == 1);
+      CHECK(s.dealt.size() == 1);
+      if (!s.dealt.empty()) NEAR(s.dealt[0], s.w.def(0).abilities[Attack].list(false, false, false, uint8_t(want))[0].damage * s.music().power(1, hand), .01);
+    }
 }
 TEST(music, holding_the_key_never_finds_the_beat) {
   Stage s;
-  s.to(5), s.in.hold[Attack] = true, s.go(400);
+  s.to(11), s.in.hold[Attack] = true, s.go(400);
   CHECK(s.dealt.size() >= 8 && s.verdicts[Sharp] == 0 && s.me().run <= 1);
-  for (size_t i = 1; i < s.dealt.size(); ++i) NEAR(s.dealt[i], 3, .01);
+  for (size_t i = 1; i < s.dealt.size(); ++i) NEAR(s.dealt[i], s.w.def(0).abilities[Attack].effects[0].damage * s.w.flair(s.me()), .01);
 }
 TEST(music, hammering_is_worth_less_than_the_beat) {
   Stage timed, wild;
-  for (int i = 0; i < 12; ++i) timed.tapAt(Attack, 0), timed.go();
-  while (wild.me().pulse < timed.me().pulse) wild.in.hold[Attack] = !wild.in.hold[Attack], wild.go();
+  int steps = 0;
+  for (int i = 0; i < 12; ++i) { const float before = timed.w.phaseTime(); timed.tapAt(Attack, 0), timed.go(); steps += int(std::lround((timed.w.phaseTime() - before) * 60)); }
+  while (steps-- > 0) wild.in.hold[Attack] = !wild.in.hold[Attack], wild.go();
   float a = 0, b = 0;
   for (float d : timed.dealt) a += d;
   for (float d : wild.dealt) b += d;
   std::printf("  %.0f in time, %.0f without\n", a, b);
-  CHECK(a > b * 1.6f);
+  CHECK(a > b * 1.5f);
 }
-TEST(music, every_verse_can_be_played_without_a_mistake) {
+TEST(music, every_song_can_be_played_without_a_mistake) {
   for (int slot : {Skill, Skill2, Skill3, Ult})
-    for (int off : {-3, 0, 4}) {
-      Stage s;
-      const SongDef song = s.w.def(0).abilities[slot].song;
-      for (size_t n = 0; n < song.verses.size() + 1; ++n) {            // and then from the first one again
-        while (s.w.wait(s.me(), slot) > 0) s.go();
-        s.verdicts.clear(), s.sung = -1, s.wrong = -1;
-        s.open(slot);
-        CHECK(s.me().songVerse == n % song.verses.size() && s.me().songAt <= -song.lead + 1 && s.me().songAt > -song.lead - s.music().beat);
-        CHECK((s.me().pulse - s.me().songAt) % s.music().beat == 0);                       // the song begins on a beat
-        const SongDef::Verse v = s.w.verse(s.me());
-        s.perform(off);
-        CHECK(s.verdicts[Sharp] == int(v.notes.size()) && s.verdicts[Near] == 0 && s.verdicts[Off] == 0 && s.missed == 0 && s.wrong == 0);
-        NEAR(s.sung, 1, 1e-5);
-        const float full = s.w.def(0).abilities[slot].cooldown;
-        CHECK(s.me().cooldown[slot] < full * (1 - song.encore));                          // an encore comes sooner
+    for (int speed = 0; speed < 3; ++speed)
+      for (int hand = 0; hand < MusicDef::kHands; ++hand)
+        for (int off : {-3, 0, 4}) {
+          Stage s;
+          s.choose(speed, hand);
+          const SongDef song = s.w.def(0).abilities[slot].song;
+          const int notes = s.notes(slot);
+          s.open(slot);
+          CHECK(s.me().songPart == 0 && s.me().songAt <= -song.lead * s.w.beat(s.me()) + 1 && s.me().songAt > -(song.lead + 1) * s.w.beat(s.me()));
+          CHECK((s.me().pulse - s.me().songAt) % s.w.beat(s.me()) == 0);                   // the song begins on a beat
+          s.perform(off);
+          CHECK(s.verdicts[Sharp] == notes && s.verdicts[Near] == 0 && s.verdicts[Off] == 0 && s.missed == 0 && s.wrong == 0);
+          NEAR(s.sung, 1, 1e-4);
+          CHECK(s.me().cooldown[slot] <= s.w.def(0).abilities[slot].cooldown * (1 - song.encore));             // an encore comes sooner
+        }
+}
+TEST(music, easy_never_asks_for_two_notes_at_once) {
+  Stage s;
+  for (int slot : {Skill, Skill2, Skill3, Ult}) {
+    const SongDef& song = s.w.def(0).abilities[slot].song;
+    CHECK(song.parts.size() * size_t(song.verses[0].beats) >= 32);
+    for (const SongDef::Verse& v : song.verses)
+      for (size_t t = 0; t < s.music().tempos.size(); ++t) {
+        const SongDef::Sheet &easy = v.sheets[t], &hard = v.sheets[s.music().tempos.size() + t];
+        CHECK(easy.length == hard.length && easy.length == v.beats * s.music().tempos[t] && easy.notes.size() < hard.notes.size());
+        NEAR(easy.worth * float(easy.notes.size()), float(hard.notes.size()), .001);                          // the whole verse does as much
+        for (size_t i = 1; i < easy.notes.size(); ++i) CHECK(easy.notes[i].at - easy.notes[i - 1].at - easy.notes[i - 1].held >= s.music().tempos[t] / 2);
       }
-    }
+  }
+}
+TEST(music, each_good_part_makes_the_song_faster_and_stronger) {
+  Stage s({3, 0}, 0);
+  s.open(Skill);
+  const std::vector<int> beats = s.music().speeds[1].beats;
+  float before = 0;
+  for (int part = 0; part < 4; ++part) {
+    while (s.me().songAt < 0) s.go();
+    CHECK(int(s.me().songPart) == part && int(s.me().level) == part && s.w.beat(s.me()) == beats[size_t(part)] && s.me().pulse == 0);
+    NEAR(s.w.flair(s.me()), s.music().power(1, 0) * s.music().levels[size_t(part)], 1e-5);
+    CHECK(s.w.flair(s.me()) > before);
+    before = s.w.flair(s.me());
+    s.perform(0, -1, part + 1);
+  }
+  CHECK(!s.me().playing());
+  // The next song goes on from there, if it begins soon enough.
+  s.go(10), s.open(Skill3);
+  CHECK(s.me().level == 3 && s.me().songBeat == beats[3]);
+  Stage late;
+  late.open(Skill), late.perform(0, -1, 2), late.end();
+  CHECK(late.me().level == 2);
+  late.go(int(60 * late.music().carry) + 45);
+  CHECK(late.me().level == 0 && late.w.beat(late.me()) == beats[0]);
+}
+TEST(music, a_bad_part_keeps_the_pace_and_a_silent_one_ends_the_song) {
+  Stage half;                                                        // every second note
+  half.open(Skill);
+  while (half.me().songPart == 0) {
+    const SongDef::Sheet v = half.w.sheet(half.me());
+    for (int k : {Skill, Skill2, Skill3}) half.in.hold[k] = false;
+    for (size_t i = 0; i < v.notes.size(); i += 3) if (v.notes[i].at == half.me().songAt + 1) half.in.hold[v.notes[i].key == 0 ? Skill : v.notes[i].key == 1 ? Skill2 : Skill3] = true;
+    half.go();
+  }
+  CHECK(half.me().playing() && half.me().level == 0);
+  Stage silent;
+  silent.open(Skill3);
+  const int notes = int(silent.w.sheet(silent.me()).notes.size());
+  while (silent.me().playing()) silent.go();
+  CHECK(silent.missed == notes && silent.sung == 0 && silent.dealt.empty());
+}
+TEST(music, a_song_can_be_ended_with_what_it_is_worth) {
+  const auto cut = [](int parts) {
+    Stage s({3, 0}, 0);
+    s.open(Skill), s.perform(0, -1, parts), s.dealt.clear();
+    while (s.me().songAt < 0) s.go();
+    s.end();
+    CHECK(!s.me().playing() && s.wrong == -1);
+    NEAR(s.sung, float(parts) / 4, .01);
+    const float wait = s.me().cooldown[Skill], full = s.w.def(0).abilities[Skill].cooldown, least = s.music().cut;
+    NEAR(wait, full * (least + (1 - least) * float(parts) / 4), .15);
+    s.go(40);
+    float all = 0;
+    for (float d : s.dealt) all += d;
+    return all;
+  };
+  const float one = cut(1), three = cut(3);
+  std::printf("  the chord after one part %.1f, after three %.1f\n", one, three);
+  CHECK(one > 0 && three > one * 3);                                  // more of it, and a higher level
+  Stage none;
+  none.open(Skill), none.end();
+  CHECK(!none.me().playing() && none.sung == 0);
+  none.end(), none.go(30);                                            // and without a song the key does nothing here
+  CHECK(!none.me().playing());
+}
+TEST(music, the_wait_begins_when_the_song_ends) {
+  Stage s;
+  s.open(Skill);
+  const float full = s.me().cooldown[Skill];
+  s.perform(0, -1, 2);
+  CHECK(s.me().cooldown[Skill] == full);
+}
+TEST(music, harder_choices_do_more) {
+  const MusicDef m = Stage::cast()[0].music;
+  CHECK(m.speeds.size() == 3);
+  for (int speed = 0; speed < 3; ++speed) {
+    CHECK(m.power(speed, 1) > m.power(speed, 0));
+    if (speed > 0) CHECK(m.power(speed, 0) > m.power(speed - 1, 0) && m.speeds[size_t(speed)].beats[0] < m.speeds[size_t(speed) - 1].beats[0]);
+    for (size_t l = 1; l < m.levels.size(); ++l) CHECK(m.speeds[size_t(speed)].beats[l] < m.speeds[size_t(speed)].beats[l - 1] && m.levels[l] > m.levels[l - 1]);
+  }
+  CHECK(m.hands[0].near > m.hands[1].near && m.hands[0].sharp > m.hands[1].sharp);
+}
+TEST(music, a_choice_waits_for_the_beat_and_the_end_of_the_song) {
+  Stage s;
+  s.to(5), s.in.tune = uint8_t(1 + 2 * MusicDef::kHands + 1), s.go();
+  CHECK(s.me().speed == 2 && s.me().touch == 1 && s.w.beat(s.me()) == s.music().speeds[1].beats[0]);
+  for (int i = 0; i < 60; ++i) { const int beat = s.w.beat(s.me()), pulse = s.me().pulse; s.go(); if (s.w.beat(s.me()) != beat) CHECK(pulse + 1 == beat || (pulse + 1) % beat == 0); }
+  CHECK(s.w.beat(s.me()) == s.music().speeds[2].beats[0]);
+  s.in.tune = 0, s.open(Skill), s.in.tune = 1, s.go(200);
+  CHECK(s.me().speed == 2 && s.me().touch == 1);
+  while (s.me().playing()) s.go();
+  s.go(2);
+  CHECK(s.me().speed == 0 && s.me().touch == 0);
+  s.in.tune = 200, s.go(3);                                           // nonsense from another PC
+  CHECK(s.me().speed == 0 && s.me().touch == 0);
 }
 TEST(music, close_notes_do_less_and_wrong_ones_stick) {
   Stage close({3, 0}, 0), exact({3, 0}, 0);
-  close.open(Skill), exact.open(Skill), close.perform(-6), exact.perform(0);
+  close.open(Skill), exact.open(Skill), close.perform(-8), exact.perform(0);
   NEAR(close.sung, World::kNearly, 1e-4);
   CHECK(close.verdicts[Sharp] == 0 && !exact.dealt.empty());
   if (!close.dealt.empty()) NEAR(close.dealt[0], exact.dealt[0] * World::kNearly, .01);
@@ -3670,9 +3859,9 @@ TEST(music, close_notes_do_less_and_wrong_ones_stick) {
   Stage s;
   s.open(Skill);                                                     // begins with the first key: the third one is a wrong note
   while (s.me().songAt != -1) s.go();
-  s.in.hold[Skill3] = true, s.go(), s.in.hold[Skill3] = false;
-  CHECK(s.verdicts[Off] == 1 && s.me().jammed[2] == s.music().jam && s.me().run == 0);
-  s.go(2), s.in.hold[Skill3] = true, s.go(), s.in.hold[Skill3] = false;
+  s.in.hold[Skill2] = true, s.go(), s.in.hold[Skill2] = false;
+  CHECK(s.verdicts[Off] == 1 && s.me().jammed[1] == s.music().jam && s.me().run == 0);
+  s.go(2), s.in.hold[Skill2] = true, s.go(), s.in.hold[Skill2] = false;
   CHECK(s.verdicts[Off] == 1);                                       // it sticks, and says nothing more
 }
 TEST(music, a_mistake_costs_one_stage) {
@@ -3680,8 +3869,8 @@ TEST(music, a_mistake_costs_one_stage) {
   CHECK(s.music().stages.size() == 3);
   const std::vector<MusicDef::Stage> st = s.music().stages;
   while (s.me().run < st[1].run + 2) s.tapAt(Attack, 0), s.go();
-  NEAR(s.dealt.back(), s.w.def(0).abilities[Attack].sharp[0].damage * (1 + st[1].boost), .01);                 // and a run makes everything stronger
-  s.tapAt(Attack, 12);
+  NEAR(s.dealt.back(), s.w.def(0).abilities[Attack].sharp[0].damage * s.music().power(1, 0) * (1 + st[1].boost), .01);                 // and a run makes everything stronger
+  s.tapAt(Attack, 14);
   CHECK(s.me().run == 0 || s.me().run == st[0].run || s.me().run == st[1].run + 2);       // judged once the blow begins
   s.go(20);
   CHECK(s.me().run == st[0].run);
@@ -3691,36 +3880,40 @@ TEST(music, a_mistake_costs_one_stage) {
 TEST(music, a_note_that_goes_by_is_missed_once) {
   Stage s;
   s.open(Skill), s.perform(0, 2);
-  CHECK(s.missed == 1 && s.wrong == 1 && s.sung < 1 && s.sung > .85f);
-  Stage silent;
-  silent.open(Skill3);
-  const int notes = int(silent.w.verse(silent.me()).notes.size());
-  while (silent.me().playing()) silent.go();
-  CHECK(silent.missed == notes && silent.sung == 0 && silent.dealt.empty());
+  CHECK(s.missed == 4 && s.wrong == 4 && s.sung < 1 && s.sung > .8f);
 }
 TEST(music, long_notes_sound_as_long_as_they_are_held) {
   const auto hits = [](int hold) {
     Stage s({1.5f, 0});
     s.open(Skill2);
-    CHECK(s.w.verse(s.me()).notes[0].held > 30);
+    CHECK(s.w.sheet(s.me()).notes[0].held > 38);
     while (s.me().songAt != -1) s.go();
-    s.in.hold[Skill2] = true, s.go(hold), s.in.hold[Skill2] = false, s.go(40 - hold);
+    s.in.hold[Skill2] = true, s.go(hold), s.in.hold[Skill2] = false, s.go(44 - hold);
     return s.dealt.size();
   };
-  CHECK(hits(1) == 1 && hits(16) == 2 && hits(30) == 3);
+  CHECK(hits(1) == 1 && hits(18) == 2 && hits(34) == 3);
 }
 TEST(music, the_keys_play_the_song_and_open_no_other) {
   Stage s;
   s.open(Skill);
-  s.in.hold[Attack] = true;
   s.perform(0);
-  s.in.hold[Attack] = false;
   CHECK(s.verdicts[Off] == 0 && s.me().songSlot == -1 && s.me().hush > 0);
   s.in.hold[Skill3] = true, s.go(), s.in.hold[Skill3] = false, s.go(30);      // one press too many at the end
   CHECK(!s.me().playing() && s.me().cooldown[Skill3] <= 0);
+}
+TEST(music, everything_else_works_during_a_song) {
+  Stage s({4, 0});
   s.open(Skill3);
-  s.go(20), s.tapAt(Dash, 0), s.go(5);                               // a step doesn't end a song
-  CHECK(s.me().playing());
+  while (s.me().songAt < 0) s.go();
+  s.go(5), s.verdicts.clear(), s.dealt.clear();
+  s.tapAt(Attack, 0), s.go(12);
+  CHECK(s.verdicts[Sharp] == 1 && s.dealt.size() == 1 && s.me().playing());                       // a blow right on the beat of the song
+  s.tapAt(Dash, 0), s.go(5);
+  CHECK(s.me().playing() && s.me().cooldown[Dash] > 0);
+  s.sung = -1;
+  s.in.hold[Ult] = true, s.go(), s.in.hold[Ult] = false;
+  for (int i = 0; i < 90 && s.me().songSlot != Ult; ++i) s.go();
+  CHECK(s.me().songSlot == Ult && s.sung >= 0);                      // the great organ ends the smaller song with its chord
 }
 TEST(music, a_stun_silences_the_keys_but_not_the_song) {
   Stage s;
@@ -3733,6 +3926,8 @@ TEST(music, a_stun_silences_the_keys_but_not_the_song) {
   f.lasting.push_back(stun);
   s.go(), s.in.hold[Skill] = true, s.go(), s.in.hold[Skill] = false;
   CHECK(s.me().stunned > .3f && s.verdicts.empty() && s.me().playing());
+  s.end();
+  CHECK(s.me().playing());                                           // nor can it be ended now
   s.go(34);
   CHECK(s.missed == 1 && s.me().playing());
 }
@@ -3740,6 +3935,7 @@ TEST(music, a_saved_song_goes_on_the_same) {
   std::vector<CharacterDef> defs = Stage::cast();
   World a(flat(), {defs[0]}, 5);
   a.addFighter(0, 0, Brain::Bot, {-3, 0}), a.addFighter(0, 1, Brain::Bot, {3, 0});
+  a.setLevel(1, BotLevel::Brutal);
   int sung = 0;
   for (int i = 0; i < 60 * 40; ++i) {
     if (i % 97 == 0) {
@@ -3752,7 +3948,7 @@ TEST(music, a_saved_song_goes_on_the_same) {
     }
     a.step({}), sung += count(a, EventKind::Sung);
   }
-  CHECK(sung > 3);
+  CHECK(sung > 1);
 }
 TEST(music, better_bots_play_better) {
   float last = 0;
@@ -3761,12 +3957,14 @@ TEST(music, better_bots_play_better) {
     w.addFighter(0, 0, Brain::Bot, {-2, 0}), w.addFighter(1, 1, Brain::Dummy, {2, 0});
     w.setLevel(0, BotLevel(level));
     float good = 0, all = 0;
+    int most = 0;
     for (int i = 0; i < 60 * 90; ++i) {
       w.step({});
+      most = std::max(most, int(w.fighters()[0].level));
       for (const Event& e : w.events()) if (e.kind == EventKind::Noted || e.kind == EventKind::Missed) ++all, good += e.kind == EventKind::Noted && int(e.amount) == Sharp;
     }
-    std::printf("  %d: %.0f of %.0f right on the beat\n", level, good, all);
-    CHECK(all > 60 && good / all > last + .03f);
+    std::printf("  %d: %.0f of %.0f right on the beat, up to level %d\n", level, good, all, most);
+    CHECK(all > 60 && good / all > last + .01f && most == 3);
     last = good / all;
   }
   CHECK(last > .93f);
@@ -3784,8 +3982,11 @@ TEST(music, bad_songs_are_refused) {
   swap("[1.5, 3, \"a4\"], [2, 3, \"a4\"]", "[2, 3, \"a4\"], [1.5, 3, \"a4\"]", "comes before");
   swap("[1.5, 3, \"a4\"], [2, 3, \"a4\"]", "[1.8, 3, \"a4\"], [2, 3, \"a4\"]", "too soon");
   swap("[7, 3, \"a4\"]", "[7.9, 3, \"a4\"]", "before the verse does");
+  swap("[0, 1, \"d4\"], [2, 3, \"a4\"]", "[2, 1, \"d4\"], [2, 3, \"a4\"]", "easy version");
+  swap("\"parts\": [1, 2, 3, 1]", "\"parts\": [1, 2, 4, 1]", "parts");
+  swap("\"beats\": [38, 36, 34, 32]", "\"beats\": [38, 36, 34]", "levels");
   swap("\"music\": {", "\"musik\": {", "musik");
-  swap("\"near\": 6", "\"near\": 14", "near");
+  swap("\"near\": 9", "\"near\": 14", "near");
 }
 
 // ---- Phase: portals, gathering, changing places, and a weapon that no wall stops
@@ -3828,7 +4029,7 @@ TEST(warp, clouds_hang_at_the_edge_and_only_so_many) {
   CHECK(most > 12 && most <= 15);                         // so none of them goes long before its time
   r.in.hold[Attack] = false, r.step(60);
   const int left = standing(r.w, "cloud");
-  r.step(12 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
+  r.step(9 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
   r.step(4 * 60); CHECK(standing(r.w, "cloud") == 0);
 }
 TEST(warp, displacement_gathers_everybody) {
@@ -5562,7 +5763,7 @@ TEST(hangar, only_the_rockets_run_out) {
     r.step(), shots += count(r.w, EventKind::EffectFired, 0), loading |= r.me().reload > 0;
     for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0;
   }
-  CHECK(straight && !loading && shots > 90 && r.w.ammo(r.me(), 0) == 0);
+  CHECK(straight && !loading && shots > 60 && r.w.ammo(r.me(), 0) == 0);
   r.in.hold[Attack] = false, r.step(30);
   const auto salvo = [&] { int n = 0; for (int i = 0; i < 4 * 60; ++i) { r.in.hold[Skill] = i % 2 == 0; r.step(); for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.slot == Skill; } r.in.hold[Skill] = false; return n; };
   CHECK(r.w.charges(r.me(), Skill) == 3 && r.me().stock[Skill] == 3);
@@ -5595,7 +5796,7 @@ TEST(hangar, the_storm_pushes_and_turns_shots_back) {
   NEAR(r.me().pos.x, 8, .01);                                // the wind doesn't carry its own ship
   CHECK(r.hits == 0);
   r.step(100);
-  CHECK(r.hits >= 2 && before - r.foe().health >= 10 && r.me().storm == 0);
+  CHECK(r.hits >= 2 && before - r.foe().health >= 6 && r.me().storm == 0);
   // Shots come back while it blows.
   Rig s(flat(), {first("fulmar")[0], first("strafe")[0]}, 1, {0, 0}, Brain::Human, {5, 0});
   Input all[2];

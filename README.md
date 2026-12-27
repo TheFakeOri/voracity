@@ -17,7 +17,7 @@ Otherwise run `voracity.exe` in this folder. If you downloaded the project from 
 | 2 or E, 3 or F | Second and third skill, for fighters who have them |
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap. Vorago: hold to sprint |
-| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask) |
+| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask). Slower or faster songs (Ambrose Pell) |
 | T or press the wheel | Hask: a camera's picture on the whole screen, and back |
 | Z, X, C | Use the active items |
 | H | Show what the abilities do |
@@ -46,7 +46,7 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | A, or press the left stick | Dash or leap |
 | X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
 | D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask) |
-| B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back |
+| B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back. Ambrose Pell: easy or hard notes, or end a song |
 | View / Menu | What the abilities do / menu |
 | D-pad up, D-pad down, press the right stick | Use the active items |
 | Y in menus | Ready in the shop and in an online lobby, next and start fight when choosing fighters. R does the same on the keyboard |
@@ -70,7 +70,7 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. The arena does not stay whole: the hunger closes in from the edge in four stages, and only the circle in the middle is safe. Whoever stands outside loses health, more with every stage. The clock at the top counts down to the next change, the small map shows the circle and the next one, and a line under the clock says how far it is when you are outside the next one. The middle is somewhere else each round. After two and a half minutes nothing is safe any more, so a round always ends. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 ### Finding each other
 
@@ -336,7 +336,7 @@ With a controller: left stick to steer, RB for Windfall, LB for Undertow, LT for
 
 | Ability | What it does |
 |---|---|
-| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 15 seconds. Both do magical damage. Up to 15 clouds at a time, six canisters before a reload. |
+| Fallout (left click) | A canister that flies through walls, obstacles and people and hurts everybody in its way. At the end of its 9 metres it becomes a radiation cloud that stays for 12 seconds. Both do magical damage. Up to 15 clouds at a time, six canisters before a reload. |
 | Displacement (1) | A charge that goes off at the pointer, or against the first thing it hits. Everybody within 3.2 metres is moved to that spot at once and slowed for a moment. That includes friends, and Phase when close enough. |
 | Portal (2) | Puts up one end of a portal, then the other. Each shows what is on the other side. Anybody who touches one, from any side, comes out on the far side of the other with the same speed. Every shot goes through as well. They stay for 30 seconds, and a third one replaces the oldest. |
 | Switcharoo (3) | Draws a pistol with one shot. Phase and whoever it hits change places. Friends are not hurt by it. |
@@ -381,20 +381,31 @@ His bullets have no maximum range: they fly until something stops them and only 
 
 ### Ambrose Pell and his songs
 
-A beat runs through the whole round, about 129 to the minute. You hear it, and a ring closes on the circle around Pell with every one of them. Press the attack as the ring meets the circle. Right on the beat (within 50 thousandths of a second) it does three times as much as off the beat, close to it (100) twice as much. Holding the key or hammering on it never finds the beat.
+A beat runs through the whole round. You hear it, and a ring closes on the circle around Pell with every one of them. Press the attack as the ring meets the circle. Right on the beat it does three times as much as off the beat, close to it twice as much. Holding the key or hammering on it never finds the beat.
 
 | Ability | What it does |
 |---|---|
 | Downbeat (left click) | A blast from the pipes. Right on the beat it is large, fast and goes through everybody. |
 | March of the Drowned (1) | A song that attacks. The first key fires a lance, the second three shots, the third one that bursts. The last chord sends out a wall of sound. |
-| Low Water Lullaby (2) | A slow song. Every note heals him and hurts and slows whoever is close. Hold the long notes. The last one gives a shield and pushes everybody away. |
-| Loose Bones (3) | A quick song that makes him faster. Bones drop left of the pointer, on it and right of it. The last ones stun. |
+| Low Water Lullaby (2) | A gentle song. Every note heals him and hurts and slows whoever is close. Hold the long notes. The last chord gives a shield and pushes everybody away. |
+| Loose Bones (3) | A quick song that makes him faster. Bones drop left of the pointer, on it and right of it. The last chord stuns. |
 | Upbeat (Space) | A quick step, also in the middle of a song. On or close to the beat nothing can hit him on the way, and right on it the air bursts where he stood. |
-| The Unresolved (R) | The great organ rises around him for sixteen beats on all three keys, with a last chord that breaks over everybody nearby. |
+| The Unresolved (R) | The great organ rises around him for two halves of sixteen beats, with a last chord that breaks over everybody nearby. |
 
-A song begins on the next beat. Its notes come towards the circle from three sides: 1 from the left, 2 from below, 3 from the right (on a controller the keys of the same three skills). Press the key as the arc reaches the circle. A note with a tail has to be held. A wrong key jams for a moment, and a note that goes by is lost. The song goes on in any case, and the better it went, the stronger its last chord. Without any mistake its key is ready a third sooner. Each skill has three verses that come in turn.
+A song begins on the next beat. Its notes fall from top to bottom in three lanes, one for each skill key: 1, 2 and 3 (on a controller RB, LB and LT). Press the key as the note reaches the line. A note with a tail has to be held. A wrong key jams for a moment, and a note that goes by is lost. The attack, the step, items and the ultimate work during a song as well; the ultimate ends it with its chord.
 
-6, 14 and 26 notes or blows in a row make everything he does 6%, 12% and 20% stronger. A mistake costs one step of that, and so does silence.
+You choose how you play, above your health bar. The choice is kept for the next time, and counts from the next song on.
+
+| Choice | Key | What it changes |
+|---|---|---|
+| Slow, Medium or Fast | Mouse wheel or V (D-pad left and right) | A song starts with 95, 113 or 129 beats to the minute. Medium does 5% more than Slow, Fast 12% more, and faster songs also hit more often. |
+| Easy or Hard | G (B) | Easy never asks for two notes at once, keeps to whole beats and forgives more: right on time is within 80 thousandths of a second, close within 150. Its notes are fewer, and each one does more. Hard has all the notes, forgives 65 and 115, and does 10% more. |
+
+A song has four parts of eight beats, the ultimate two of sixteen. Each part that you play at least half of makes the next one faster and everything Pell does stronger, by 15%, 30% and 50%. A weaker part changes nothing, and a song of which hardly anything is played falls apart. For two and a half seconds after a song the pace lasts, so that the next one can go on from there.
+
+G (B) during a song ends it right away with its last chord. The chord is as strong as what you have played so far, and the wait for the key is shorter too: a third after a moment, all of it after the whole song. It only begins when the song is over. A whole song without any mistake shortens it by a third.
+
+6, 14 and 26 notes or blows in a row make everything he does 5%, 10% and 15% stronger. A mistake costs one step of that, and so does silence.
 
 If you always come a little late or early although you press with what you hear, move "Beat timing" in the settings. Wireless headphones need more of it.
 
@@ -674,7 +685,7 @@ Scripts make the whole map from nothing: textures, models, ground, sky and layou
 
 `assets/arena/knellwater.json` is what the game reads: walls, props, lights and the `look` (sun, sky, mist, water). A wall hides fighters when its `height` is 1.8 m or more. `core` is the share of the collision size that is that tall, because a pillar is thinner than its base. The older, smaller arena is `ruins.json`.
 
-Large arenas may also have `knell` (every so many seconds a bell shows everybody where the others are), `stride` (how much faster somebody runs who is alone, 0.35 = 35%), `limit` (seconds until the hunger comes) and `look.chart` (the picture for the map in the corner). A prop with `reach` is left out of the picture further than that many metres from the camera; small things on the ground have it. `ruins.json` has none of these. The game falls back to it if Knellwater is missing.
+Large arenas may also have `knell` (every so many seconds a bell shows everybody where the others are), `stride` (how much faster somebody runs who is alone, 0.35 = 35%), `limit` (seconds until the safe area has closed completely) and `look.chart` (the picture for the map in the corner). A prop with `reach` is left out of the picture further than that many metres from the camera; small things on the ground have it. `ruins.json` has none of these. The game falls back to it if Knellwater is missing.
 
 `camps` in the arena's file says where groups of creatures live: `{"at": [0, -8.9], "who": ["tollcrab", "great_tollcrab"]}`. Up to eight fit in a group, and a match has room for 64 fighters and creatures in all. For Knellwater the list is in `tools/knellwater/build.py`. A creature for a camp is a file in `assets/characters` like any other, with `"creature": {"life": 3600, "enter": 1.1, "kind": "wild", "gold": 50}`. `tools/make_tollcrabs.py` makes the models of the tollcrabs with Blender's Python module (`pip install bpy`).
 
@@ -694,11 +705,11 @@ Nobody has decided these yet. Each one is a guess.
 |---|---|
 | Online | Up to six in one match, everyone alone or in two teams, as the host likes. Bots take over for whoever leaves. |
 | Platform | Windows PC first, with mouse and keyboard or a controller. |
-| Match format | First to 3 rounds, a round ends when one side is left, no lanes or shrinking zone. Against the bot it is one against one. |
+| Match format | First to 3 rounds, a round ends when one side is left, no lanes. Against the bot it is one against one. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Builds | The recommended items, chosen after bot fights with every item, twelve places in a build, one build for each fighter, and sharing as a line of text. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
-| Round clock | After `limit` seconds (in the file of the arena, 120 for Knellwater, 90 if it says nothing) both fighters lose health until one falls. The numbers are in `Ops::hunger`. |
+| Safe area | It closes in four stages and is gone after `limit` seconds (in the file of the arena, 150 for Knellwater, 90 if it says nothing). Outside, a fighter loses 2, 4, 7 and 10% of full health per second, whatever shields it has. When each stage comes, how far it goes and what it costs are in `kStages` in `src/sim/maw.cpp`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
 | Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |

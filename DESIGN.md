@@ -213,15 +213,20 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
 - **A hangar** (`HangarDef`, `hangar.cpp`). The effect `refit` takes a fighter out of the world (`Fighter::bay`): `Choosing` one of `kOffered` cards, `Placing` the spot, `Arriving`. Meanwhile it is `aloft`, nobody sees it, and its player sees no opponents
   (`Game::docked`), so that choosing a place is no way to look at the map. `refits` in the character's file are `stats` for the fighter, a `gift` for one `slot`, more shots, or with `use` another choice for a key; those choices are written with
   `"from": "fitted"`. `charge` is the time a point of damage takes off the wait. `detonate` sets off the fighter's own shots with a `splash`, wherever they are.
-- **Music** (`song.cpp`, `MusicDef`, `SongDef`). A character with `music` has a beat of `beat` steps that runs through the round (`Fighter::pulse`). Time is counted in steps, never in seconds of sound, so a press is judged the same on
+- **Music** (`song.cpp`, `MusicDef`, `SongDef`). A character with `music` has a beat that runs through the round: every `World::beat` steps of `Fighter::pulse`. Time is counted in steps, never in seconds of sound, so a press is judged the same on
   every PC and in a rollback. `World::judged` turns steps beside the beat into a `Verdict`: `Sharp`, `Near` or `Off`. An ability with `near` and `sharp` does something else for each (`AbilityDef::list`). The verdict belongs to the press and not to the
   blow that follows; of several presses for one blow the worst counts, and a key that is only held counts as off.
-  A `song` opens on the next beat after its cast, at least `lead` beats later. `verses` take turns; a note is `[beat, key 1 to 3, tone]`, or with a fourth number for how many beats it is held. While `Fighter::playing()`, the three skill keys go to
-  `Ops::playKey` and the attack rests. `keys` are the effects for a note of each key, `sustain` those of every half beat it is held, `finale` those of the last note, times `World::melody` (0 to 1, how well it went). Notes don't hold the fighter up: they
-  go through `Ops::sing` and not through a cast. A stun silences the keys, but the song goes on. `stages` make a run of notes worth more.
-  The app gets `Noted`, `Missed` and `Sung` events. `SongView` draws the notes on the ground and their heads and keys on the display, `Sounds::music` keeps the loops `pulse.ID_N` and `song.ABILITY_N` at the place where the beat is (`Audio::follow`),
+  The player chooses one of `speeds` (steps for each beat, one number for each level) and of `hands` (easy or hard notes, and how far beside them a press may be). The choice travels as `Input::tune`, always the whole of it and until the rules agree, so a lost
+  or repeated command does no harm. It waits for the end of a song, and the pace only changes on a beat, when `pulse` begins again from 0: nothing brings a beat closer.
+  A `song` opens on the next beat after its cast, at least `lead` beats later. `parts` says which of its `verses` are played one after the other. A verse has `easy` and `hard` notes, `[beat, key 1 to 3, tone]`, or with a fourth number for how many beats it is held.
+  The loader refuses easy notes that sound together, and makes a `Sheet` in steps for each hand and pace; `Sheet::worth` lets few notes do as much as many. While `Fighter::playing()`, the three skill keys go to `Ops::playKey`, everything else works as always.
+  A part of which `good` was played raises `Fighter::level` (faster, and stronger by `levels`), one below `poor` ends the song. The next part begins a few steps before its first beat, with `songAt` below 0, as a key may be early.
+  `keys` are the effects for a note of each key, `sustain` those of every half beat it is held, `finale` those of the last chord, times `World::earned` (0 to 1: how much of the song was played, and how well). `kEndSong` sounds that chord at any time.
+  The wait stands still during a song and starts from `cut` of it for a song that ends at once. The level lasts `carry` seconds. Notes don't hold the fighter up: they go through `Ops::sing` and not through a cast. A stun silences the keys, but the song goes on.
+  `World::flair` is what choice, level and the run of notes (`stages`) do to all damage and healing.
+  The app gets `Noted`, `Missed` and `Sung` events. `SongView` draws the falling notes, `Hud::music` the choice and the parts, `Sounds::music` keeps the loops `pulse.ID_N_PACE` and `song.ABILITY_VERSE_PACE` at the place where the beat is (`Audio::follow`),
   and `note.ABILITY_TONE` is the note itself. The setting "Beat timing" moves only picture and music (`Game::ahead`), never the rules.
-  Bots play from the notes, a little beside them: `kLoose` and `kForgets` in `accompany` for each level. `DecalShape::Arc` is a piece of a ring that gets thinner towards its ends.
+  Bots play from the notes, a little beside them, and choose by their level: `kHabits` in `accompany`. `DecalShape::Arc` is a piece of a ring that gets thinner towards its ends.
 
 ## How moves follow each other
 
@@ -290,14 +295,25 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 - **Bots.** The grid for `A*` has 128 squares along the longer side at most. A bot that loses sight of its opponent searches around the place where it saw them last.
 - **Finding each other.** Players get no hint where opponents are: a rule of the game. `ArenaDef::knell` is off in Knellwater for that reason; where a file sets it, `Ops::knell` sets everybody's `Fighter::shown` and tells bots where their target is; the event `Knell` rings the bell. `ArenaDef::stride`: `Ops::strides` makes whoever is alone run faster, after 2.5 s without a blow and with no opponent in view within 15 m. `Hud::chart` shows teammates, never opponents.
 - **Chests.** `Ops::stock` keeps the usual number within reach of whoever looks for them, and adds some far off at the start of a round, more on a larger arena.
-- **Time.** `ArenaDef::limit` replaces the usual 90 s.
+- **Time.** `ArenaDef::limit` replaces the usual 90 s. The stages of the safe area are shares of it.
+
+## The safe area
+
+`src/sim/maw.cpp` closes the arena in while a round goes on. Code calls it the maw, players read "the hunger" and "safe area".
+
+- **Stages.** `kStages`: how long each waits, how long it closes, how much radius it leaves and what it bites. At the start of a stage the next circle is drawn and everybody can see it; it always lies inside the one before, and its middle can be walked to. The first one stays near the middle of the arena, or whoever starts on the right side would get it as a gift. At `roundLimit()` nothing is left and the bite grows every second, so a round always ends.
+- **The bite** is a share of full health and passes shields. Dummies and creatures are spared (camps outside just don't come back), and so is whoever is in Fulmar's hangar until the very end.
+- **Asking.** `World::safe`, `safeNext`, `closesIn`, `closedIn`, `outside(place)`, `bitten(fighter)`. Anything that sends somebody to a place should ask `outside` first.
+- **Bots.** `Ops::haven` tells them where to go. They leave in time for the way they have, look for nobody and nothing outside the next circle, and only fight on when the opponent is close.
+- **Events.** `EventKind::Hunger`: `pick` is the stage, `amount` 0 when the next circle is known and 1 when it begins to close, `pos` its middle.
+- **Looks.** `FrameScene::maw` goes to `composite.frag`, which draws the edge from the depth of the picture, so it lies on every ground and costs no geometry: `jaw` the burning line with its cracks and curtain, `eaten` what is outside. Fulmar's flat page gets a row of teeth, the Hush hears the line. `src/app/maw_view.cpp` adds the fangs that rise where the edge is near. All of it is the same at every quality level.
 
 ## Wild creatures
 
 `ArenaDef::camps` says where groups of creatures live that belong to nobody. `World::camps(true)`, before `seat()`, turns them on: `Ops::settleCamps` gives each one a seat for the whole match, behind those of the called creatures, and `wild.cpp` holds the rest.
 
 - **What they are.** A `Fighter` with `Brain::Creature`, the team `kWild`, a `camp` and **no owner**. `Fighter::wild()` asks for that; check it before using `owner`. They are nobody's, so they don't count for a round, fill no rage and don't show up in the results.
-- **Their day.** `lurk` lets them appear, first a moment into the round, then `kCampReturn` after the last of the group died, and never during the hunger. `prey` picks whom they fight: whoever hurt one of the group, or came within `kNear`; beyond `kLeash` from home they let go, walk back and recover (`graze`).
+- **Their day.** `lurk` lets them appear, first a moment into the round, then `kCampReturn` after the last of the group died, and never outside the safe area. `prey` picks whom they fight: whoever hurt one of the group, or came within `kNear`; beyond `kLeash` from home they let go, walk back and recover (`graze`).
 - **Gold.** `bounty` pays the `gold` of the character's file to whoever struck last through `Ops::earn`, or heals it by a tenth as much where there is no shop.
 - **Bots** go for them early in a round and only while no opponent is close and in sight (`worthwhile`), and keep their ultimate and items for people (`spare`).
 - **Online** the switch is `Session::Rules::camps`, sent with the other rules and again when a match begins.

@@ -2,7 +2,7 @@
 """Makes the songs and sounds of Ambrose Pell: python3 tools/make_pell_sounds.py assets/sounds [name ...]
 Organ pipes, bones, a drowned choir and drums. All of it is calculated, except his voice, which is made from one that is in assets/sounds already.
 The songs come from assets/characters/pell.json: every note there gets a sound of its own for each song it is in, and every verse music to play
-to, which is exactly as long as the verse, so that the game can start it at any point of the song. Needs numpy, scipy and ffmpeg.
+to for each pace, which is exactly as long as the verse, so that the game can start it at any point of the song. Needs numpy, scipy and ffmpeg.
 How loud each one is: assets/sounds/sounds.json. `--cues` prints the lines for it."""
 import json
 import os
@@ -15,13 +15,17 @@ from make_menu_sounds import RATE, n, db, low, high, noise, times, halls, drum, 
 
 rng = calc.rng
 pell = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../assets/characters/pell.json')))
-BEAT = pell['music']['beat'] / 60
+TEMPOS = sorted({b for s in pell['music']['speeds'] for b in s['beats']})     # steps for each beat, of which 60 are a second
+BEAT = 0.0                                 # seconds, see paced()
 TONES = {t: i for i, t in enumerate(('c', 'cs', 'd', 'ds', 'e', 'f', 'fs', 'g', 'gs', 'a', 'as', 'b'))}
 SONGS = {a['id']: a['song'] for a in pell['abilities'].values() if 'song' in a}
 recipes, LOOPS, WIDE = {}, set(), set()
 
 
 def recipe(f): recipes[f.__name__] = f; return f
+def paced(tempo, make, *how):
+    def go(): globals()['BEAT'] = tempo / 60; return make(*how)
+    return go
 def level(x, to=1.0): return x / (np.abs(x).max() + 1e-9) * to
 def hz(tone): return 440 * 2 ** ((TONES[tone[:-1]] + 12 * int(tone[-1]) - 57) / 12)
 
@@ -100,7 +104,7 @@ def great_note(tone):
 KEYS = {'drowned_march': ('march', march_note, 'reed', 'march_note'), 'low_water': ('water', water_note, 'flute', 'water_note'), 'loose_bones': ('bones', bones_note, 'flute', 'bones_note'), 'unresolved': ('great', great_note, 'great', 'great_note')}
 
 
-def tones(song, held=False): return sorted({q[2] for v in SONGS[song]['verses'] for q in v['notes'] if not held or len(q) > 3}, key=hz)
+def tones(song, held=False): return sorted({q[2] for v in SONGS[song]['verses'] for q in v['easy'] + v['hard'] if not held or len(q) > 3}, key=hz)
 
 
 for song, (short, make, stop, _) in KEYS.items():
@@ -113,7 +117,7 @@ for song, (short, make, stop, _) in KEYS.items():
 
 # ---- the music under the songs. Chords by the beat, one letter each.
 CHORDS = {'D': ('d2', 'd3', 'f3', 'a3'), 'A': ('a1', 'cs3', 'e3', 'a3'), 'G': ('g1', 'd3', 'g3', 'as3'), 'B': ('as1', 'd3', 'f3', 'as3'), 'C': ('c2', 'e3', 'g3', 'c4'), 'F': ('f1', 'c3', 'f3', 'a3')}
-HARMONY = {'drowned_march': ('DDDDGGAA', 'DDDDGGAD', 'DDBFGAAD'), 'low_water': ('DDBCBBFA', 'DDFFGGAD', 'DDCFFGAD'), 'loose_bones': ('DDDADBAD', 'DDCDDBAD', 'DDCAGCAD'), 'unresolved': ('DADDBBFCDCBBAAAD',), 'pulse': ('DDDDDDDD',)}
+HARMONY = {'drowned_march': ('DDDDGGAA', 'DDDDGGAD', 'DDBFGAAD'), 'low_water': ('DDBCBBFA', 'DDFFGGAD', 'DDCFFGAD'), 'loose_bones': ('DDDADBAD', 'DDCDDBAD', 'DDCAGCAD'), 'unresolved': ('DADDBBFCDCBBAAAD', 'DDCCBBAADDGGBAAD'), 'pulse': ('DDDDDDDD',)}
 
 
 class Tape:
@@ -185,7 +189,8 @@ def great(verse):
         if b % 8 == 0: T.lay(level(metal(73.4, 3.4, 1.1, .8)), -10, b)
     return [T.hall(2.6, .30, 3000).x]
 for short, make, song in (('march', march, 'drowned_march'), ('water', water, 'low_water'), ('bones', bones, 'loose_bones'), ('great', great, 'unresolved')):
-    for v in range(len(SONGS[song]['verses'])): LOOPS.add(f'pell_song_{short}_{v + 1}'); recipes[f'pell_song_{short}_{v + 1}'] = lambda make=make, v=v: make(v)
+    for v in range(len(SONGS[song]['verses'])): 
+        for tempo in TEMPOS: LOOPS.add(f'pell_song_{short}_{v + 1}_{tempo}'); recipes[f'pell_song_{short}_{v + 1}_{tempo}'] = paced(tempo, make, v)
 
 
 # ---- the beat between the songs. Each stage of a run of notes adds a layer.
@@ -197,7 +202,8 @@ def pulse(layer):
         if layer == 2: T.lay(tramp(), -4, b, .4 + .2 * (b % 2)); T.lay(snare(), -7 if b % 2 else -14, b, .6); T.lay(snare(.07, 70), -18, b + .5, .6); T.lay(drum(120, 50, 6, .4, .7), -2 if b % 4 == 0 else -40, b)
     if layer == 3: pad(T, 'DDDDBBAA', -6, 'choir', .5); [T.lay(shaped(pipe(hz(t) * 2, .2, 'reed'), .005, .05, .10), -20, b + e, .3 + .4 * (b % 2)) for b in range(8) for e, t in ((0, 'd3'), (.5, 'a3'))]
     return [T.hall(1.8, .20).x]
-for k in range(4): LOOPS.add(f'pell_pulse_{k}'); recipes[f'pell_pulse_{k}'] = lambda k=k: pulse(k)
+for k in range(4):
+    for tempo in TEMPOS: LOOPS.add(f'pell_pulse_{k}_{tempo}'); recipes[f'pell_pulse_{k}_{tempo}'] = paced(tempo, pulse, k)
 
 
 # ---- blows, mistakes and everything else
@@ -286,7 +292,7 @@ def save(path, name, x):
     if x.ndim > 1 and not (name in WIDE or 'song' in name or 'pulse' in name): x = x.mean(1)
     if name not in LOOPS: k = min(n(.03), len(x)); x[-k:] = (x[-k:].T * np.linspace(1, 0, k)).T
     m = x if x.ndim == 1 else x.mean(1); win = n(.1); loud = np.sqrt(np.convolve(m * m, np.ones(win) / win).max()); x = np.tanh(x * min(db(-13) / loud, 3 / np.abs(x).max()) * .9); x *= min(1, db(-1.5) / np.abs(x).max())
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '1' if x.ndim == 1 else '2', '-i', '-', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libvorbis', '-q:a', '4', path], input=(x * 32767).astype('<i2').tobytes(), check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '1' if x.ndim == 1 else '2', '-i', '-', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libvorbis', '-q:a', '3' if '_song_' in name or '_pulse_' in name else '4', path], input=(x * 32767).astype('<i2').tobytes(), check=True)
 
 
 def cues():
@@ -295,14 +301,15 @@ def cues():
     for song, (short, _, _, _) in KEYS.items():
         for t in tones(song): lines.append(f'    "pell_{short}_{t}": {{"files": ["pell_{short}_{t}.ogg"], "volume": {dict(march=-9, water=-7, bones=-6, great=-9)[short]}, "vary": 0, "voices": 3, "reach": 16}},')
         for t in tones(song, True): lines.append(f'    "pell_{short}_{t}_held": {{"files": ["pell_{short}_{t}_held.ogg"], "volume": -13, "vary": 0, "loop": true, "reach": 14}},')
-        for v in range(len(SONGS[song]['verses'])): lines.append(f'    "pell_song_{short}_{v + 1}": {{"files": ["pell_song_{short}_{v + 1}.ogg"], "volume": -12, "vary": 0, "loop": true, "reach": 13}},')
+        for v in range(len(SONGS[song]['verses'])):
+            for b in TEMPOS: lines.append(f'    "pell_song_{short}_{v + 1}_{b}": {{"files": ["pell_song_{short}_{v + 1}_{b}.ogg"], "volume": -12, "vary": 0, "loop": true, "reach": 13}},')
     lines.append('  "cues"')
     for song, (short, _, _, _) in KEYS.items():
         for t in tones(song):
             lines.append(f'    "note.{song}_{t}": ["pell_{short}_{t}"],')
             lines.append(f'    "sharp.{song}_{t}": ["pell_{short}_{t}", {{"play": "pell_{short}_{t}", "pitch": 2, "volume": -9}}],')
         for t in tones(song, True): lines.append(f'    "sustain.{song}_{t}": ["pell_{short}_{t}_held"],')
-        for v in range(len(SONGS[song]['verses'])): lines.append(f'    "song.{song}_{v + 1}": ["pell_song_{short}_{v + 1}"],')
+        for v in range(len(SONGS[song]['verses'])): lines += [f'    "song.{song}_{v + 1}_{b}": ["pell_song_{short}_{v + 1}_{b}"],' for b in TEMPOS]
     print('\n'.join(lines))
 
 

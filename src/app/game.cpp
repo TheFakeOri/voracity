@@ -9,6 +9,7 @@
 #include "input.h"
 #include "look.h"
 #include "mathx.h"
+#include "maw_view.h"
 #include "platform.h"
 #include "shop.h"
 #include "sounds.h"
@@ -324,6 +325,18 @@ void Game::padOrder(const InputLayer& in, float dt) {
   ordering_ = -1;
   if (t) grow_ = World::kStep, sent_ = true;
 }
+// The wheel makes the songs faster or slower. One key goes from the easy notes to the hard ones and back, and ends a song that is being played.
+void Game::chooseSongs(const InputLayer& in, int by) {
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  const int speeds = int(world_->def(me.def).music.speeds.size()), was = songs_ = std::min(songs_, world_->def(me.def).music.choices() - 1);
+  int speed = std::clamp(songs_ / MusicDef::kHands + by + int(in.padPressed(Pad::Right)) - int(in.padPressed(Pad::Left)), 0, speeds - 1), hand = songs_ % MusicDef::kHands;
+  if (in.keyPressed(GLFW_KEY_V)) speed = (speed + 1) % speeds;
+  if (in.keyPressed(GLFW_KEY_G) || in.padPressed(Pad::B)) {
+    if (me.playing()) end_ = World::kStep; else hand = 1 - hand;
+  }
+  songs_ = speed * MusicDef::kHands + hand;
+  if (songs_ != was && sounds_) sounds_->menu("move");
+}
 void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   glm::vec2 m(0);
   if (in.keyDown(GLFW_KEY_W) || in.keyDown(GLFW_KEY_UP)) m.y -= 1;
@@ -384,6 +397,7 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
     turns_ = std::clamp(turns_ + int(in.padPressed(Pad::X)) - 2 * int(in.padPressed(Pad::Right)) + 2 * int(in.padPressed(Pad::Left)), -4, 4);       // to the right is clockwise
     if (docked(me)) turns_ = 0;
   }
+  if (world_->def(me.def).music.exists()) chooseSongs(in, -steps), turns_ = 0;
   if (eyes) { lookAround(in, dt); return; }
   if (!cameras().empty()) {                      // the wheel goes through the cameras then
     if (const int by = turns_; by != 0) turnToCamera(by), turns_ = 0;
@@ -593,6 +607,8 @@ bool Game::step() {
   in.grow = in.grow || grow_ > 0, in.draft = in.draft || draft_ > 0;
   if (grow_ > 0 && sent_) in.aim = orderAt_;
   grow_ = std::max(0.f, grow_ - World::kStep), draft_ = std::max(0.f, draft_ - World::kStep);
+  if (const Fighter& f = me(); world_->def(f.def).music.exists()) in.tune = end_ > 0 ? kEndSong : songs_ != f.speed * MusicDef::kHands + f.touch ? uint8_t(songs_ + 1) : uint8_t(0);
+  end_ = std::max(0.f, end_ - World::kStep);
   in.turn = (turns_ > 0) - (turns_ < 0);
   turns_ -= in.turn;
   ++steps_;
@@ -675,7 +691,7 @@ void Game::handle(const Event& e) {
     return;
   }
   if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
-  if (e.kind == EventKind::Hunger) { camera_.shake(.5f); return; }
+  if (e.kind == EventKind::Hunger) { if (e.amount > 0) camera_.shake(.4f), hud_.closes(e.pick); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
   if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.reset(); idle(); return; }
   if (!valid(e.fighter)) return;
@@ -1264,7 +1280,8 @@ void Game::animateActor(size_t index, float dt) {
   cues_.clear();
   Actor::Drive drive{f.act == Act::Dead || (onPage() && world_->def(f.def).flat) ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0};
   if (world_->def(f.def).music.exists() && f.act != Act::Dead) {        // stands, nods and plays with the beat
-    drive.clock = std::max(0.f, (float(f.pulse) + ahead()) * World::kStep);
+    constexpr float kNods = 28 * World::kStep;                          // seconds from one beat to the next in his clips
+    drive.clock = std::max(0.f, (float(f.pulse) + ahead()) / float(world_->beat(f)) * kNods);
     if (f.playing() && f.stunned <= 0) drive.under = f.songSlot == Ult ? &k.grand : &k.play;
   }
   v.actor.update(drive, v.held, adt, cues_);
@@ -1325,6 +1342,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
   watch(dt);
+  bitten_ = approach(bitten_, fighters[size_t(eye_)].act != Act::Dead && world_->phase() == Phase::Fighting && world_->bitten(fighters[size_t(eye_)]) ? 1.f : 0.f, dt / .3f);
   sand_ = 0;
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
@@ -2189,7 +2207,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const auto close = [&](glm::vec3 body) { return !eyes && opening() && world_->def(me().def).eyes.exists() && glm::distance(scene.camera.eye, body) < .75f; };      // the camera is about to go in
   for (const Wall& w : content_.arena.walls) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
-  scene.env.hurt = posed ? 0.f : std::max(hurt_ * .3f, low);
+  scene.env.hurt = posed ? 0.f : std::max({hurt_ * .3f, low, bitten_ * (.19f + .06f * std::sin(time_ * 7))});
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
     if (absent(f)) continue;
@@ -2321,6 +2339,8 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (world_->def(me().def).eyes.exists() && out_ < .7f && !posed) emitEyes(scene);
   if (lens) for (Instance& i : scene.instances) i.seeThrough = false;
   if (page) flat::lay(scene);
+  if (!posed) scene.maw = maw::edge(*world_);
+  if (!posed && !page) maw::teeth(scene, content_.fang, glm::vec2(scene.camera.target.x, scene.camera.target.z));
   if (page && docked(fighters[size_t(me_)])) {      // from out there it shows only what always stands there
     scene.vision.strength = 0;
     if (fighters[size_t(me_)].bay == Bay::Placing) {
@@ -2380,7 +2400,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
     if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * saturate(views_[i].seen * 2 - 1));
   }
-  mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
+  mode.songs = songs_, mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack] || eyes) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
 }

@@ -72,7 +72,7 @@
     }
   },
   "things": {
-    "cloud": { "name": "Radiation cloud", "radius": 0.3, "arm": 0.15, "life": 15, "limit": 15, "area": 1.6, "damage": 7 },
+    "cloud": { "name": "Radiation cloud", "radius": 0.3, "arm": 0.15, "life": 12, "limit": 15, "area": 1.6, "damage": 7 },
     "portal": { "name": "Portal", "radius": 0.5, "arm": 0.35, "life": 30, "limit": 2, "half": [0.95, 1.32], "portal": true }
   }
 }

@@ -485,6 +485,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   if (!a.look.cover.empty() && !(c.covered = renderer.loadCover(a.look.cover, problem))) logLine("the ground stays bare: " + problem);
   if (!renderer.loadPage(flat::page(a), problem)) logLine("the flat world stays empty: " + problem);
   if (!a.look.chart.empty() && (c.chart = renderer.loadPicture(a.look.chart, problem, 4, 3)) < 0) logLine("there is no map in the corner: " + problem);
+  if ((c.fang = renderer.loadModel("models/menu/fang.glb", problem)) < 0) logLine("the edge of the safe area goes without its teeth: " + problem);
   if (!a.environment.empty() && !renderer.loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
   return true;
 }

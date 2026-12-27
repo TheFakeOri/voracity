@@ -70,6 +70,63 @@ vec3 underLamps(vec3 c, vec2 uv) {
   light = max(light, smoothstep(1.6, 6.0, luma(c)));
   return mix(c, mix(luma(c) * vec3(0.030, 0.038, 0.052), c, light), F.dark.x);
 }
+// The edge of the safe area, a jaw that closes. rgb: the light of the line on the ground and of the curtain over it; a: how far this place is eaten away.
+float embers(float along, float up, float t) { return valueNoise(vec3(along * 1.1, up * 0.9 - t * 1.1, t * 0.35)) * 0.62 + valueNoise(vec3(along * 3.1, up * 2.4 - t * 2.3, 5.0 + t * 0.6)) * 0.38; }
+vec4 jaw(vec2 uv, out vec3 p) {
+  vec3 eye = F.eyeTime.xyz;
+  float depth = textureLod(uDepth, uv, 0.0).r, t = F.eyeTime.w;
+  bool flat_ = F.page.x > 0.0;
+  p = worldFromDepth(uv, flat_ ? 1.0 : depth);
+  vec3 ray = p - eye;
+  if (flat_) p = eye + ray * (-eye.y / ray.y), ray = p - eye;
+  float far = length(ray), px = 2.0 * far / (abs(F.proj[1][1]) * F.window.y);        // metres in a pixel
+  vec2 from = p.xz - F.maw.xy;
+  float l = length(from), d = l - F.maw.z, around = atan(from.y, from.x) * F.maw.z, beat = 0.86 + 0.14 * sin(t * (F.mawNext.w > 0.5 ? 6.0 : 2.0));
+  float low_ = 1.0 - smoothstep(4.0, 11.0, p.y);                                      // the sky and high towers stay as they are, seen from inside
+  if (distance(eye.xz, F.maw.xy) > F.maw.z && !flat_) low_ = max(low_, 0.75);
+  else if (depth >= 1.0 && !flat_) low_ = 0.75 * exp(-max(ray.y / far, 0.0) * 9.0), p = eye + ray / far * 30.0;       // a red haze over the horizon
+  vec3 light = vec3(0);
+  if (d > -6.0 && d < 9.0) {
+    float n = valueNoise(vec3(p.xz * 1.7, t * 0.5)), line = max(0.055, px * 1.1);
+    float core = 1.0 - smoothstep(line * 0.5, line * 1.6, abs(d));
+    light += vec3(2.6, 0.62, 0.16) * core * beat * (0.7 + 0.6 * n);
+    light += vec3(0.95, 0.16, 0.045) * exp(-abs(d) * (d > 0.0 ? 1.5 : 3.2)) * (0.30 + 0.45 * n) * beat * low_;
+    if (d > 0.0 && p.y < 1.0) {                                                        // cracks that run together towards the edge
+      float web = 1.0 - abs(2.0 * valueNoise(vec3(p.xz * 0.85, 3.0)) - 1.0), fine = 1.0 - abs(2.0 * valueNoise(vec3(p.xz * 2.3, 8.0)) - 1.0);
+      light += vec3(1.5, 0.24, 0.06) * (pow(web, 26.0) + 0.5 * pow(fine, 30.0)) * exp(-d * 0.38) * (0.55 + 0.45 * sin(t * 1.7 - d * 1.4));
+    }
+  }
+  if (flat_) {                                                                         // on the page it bites with a row of teeth
+    float n = max(8.0, round(6.28318 * F.maw.z / 1.5)), at = abs(fract(atan(from.y, from.x) / 6.28318 * n) - 0.5) * 2.0, s = d / 1.7;
+    float tooth = s > 0.0 && s < 1.0 ? smoothstep(0.06, -0.06, at - (0.10 + 0.80 * pow(s, 0.75))) * (1.0 - smoothstep(0.75, 1.0, s)) : 0.0;
+    light += vec3(0.62, 0.52, 0.40) * tooth * (0.55 + 0.45 * at);
+  } else if (F.maw.z > 0.05) {                                                         // the curtain: where the ray goes through the upright cylinder over the line
+    vec2 o = eye.xz - F.maw.xy, w = ray.xz;
+    float a = dot(w, w), b = dot(o, w), c = dot(o, o) - F.maw.z * F.maw.z, q = b * b - a * c;
+    if (a > 1e-6 && q > 0.0) for (int i = 0; i < 2; ++i) {
+      float k = (-b + (i == 0 ? -sqrt(q) : sqrt(q))) / a;
+      if (k <= 0.0 || k >= 0.9995) continue;
+      vec3 h = eye + ray * k;
+      const float TALL = 3.4;
+      if (h.y < 0.0 || h.y > TALL) continue;
+      float up = h.y / TALL, along = atan(h.z - F.maw.y, h.x - F.maw.x) * F.maw.z, n = embers(along, h.y, t);
+      float body = smoothstep(0.25 + 0.55 * up, 0.75 + 0.35 * up, n) * (1.0 - up) * (1.0 - 0.72 * abs(ray.y) / far) * smoothstep(0.0, 2.5, k * far);
+      light += mix(vec3(0.55, 0.06, 0.02), vec3(1.7, 0.42, 0.10), n * (1.0 - up)) * body * 0.75 * beat;
+    }
+  }
+  light *= 1.0 - 0.4 * F.dark.x;                                                       // or it would outshine everything for somebody in the dark
+  if (F.mawNext.z > 0.0 && p.y < 0.6) {                                                // where it goes to
+    vec2 to = p.xz - F.mawNext.xy;
+    float dn = abs(length(to) - F.mawNext.z), line = max(0.045, px * 0.9), dash = step(0.38, fract(atan(to.y, to.x) * F.mawNext.z / 1.6));
+    light += vec3(0.80, 0.72, 0.55) * (1.0 - smoothstep(line * 0.5, line * 1.5, dn)) * dash * 0.55 * (1.0 - 0.7 * F.dark.x);
+  }
+  return vec4(light, smoothstep(0.0, 1.6, d + 0.5 * (valueNoise(vec3(p.xz * 1.3, t * 0.4)) - 0.5) - 0.1) * low_) * F.maw.w;
+}
+// What lies outside loses its colours to a dull red, but whoever stands there can still be made out.
+vec3 eaten(vec3 c, vec4 j, vec3 p) {
+  float rot = valueNoise(vec3(p.xz * 0.5, F.eyeTime.w * 0.12)) * 0.6 + valueNoise(vec3(p.xz * 1.6, 4.0 + F.eyeTime.w * 0.2)) * 0.4;
+  return mix(c, (c * 0.30 + luma(c) * vec3(0.52, 0.15, 0.10)) * (0.55 + 0.5 * rot) + vec3(0.018, 0.0025, 0.002) * rot, j.a) + j.rgb;
+}
 float grain(vec2 p, float t) { return hash31(vec3(p, t)); }
 // Seen through a trail camera: no colours, lines, noise and dark corners, and warm while its light is on.
 vec3 throughLens(vec3 c, vec2 uv) {
@@ -126,6 +183,9 @@ void main() {
   vec3 c = (LEVEL == 0u ? smoothed(uv) : F.window.x > F.screen.x ? enlarged(uv) : textureLod(uHdr, uv, 0.0).rgb) * F.params.y + textureLod(uBloom, uv, 0.0).rgb * 0.05;
   if (F.page.x > 0.0) c *= 1.0 - 0.80 * smoothstep(0.35, 1.3, bend(uv, max(1.0, F.screen.y / 900.0)));      // on the flat page everybody is drawn with an outline
   if (F.dark.x > 0.0 || F.dark.z > 0.0) c = underLamps(c, uv);
+  vec3 place = vec3(0);
+  vec4 maw = F.maw.w > 0.0 ? jaw(uv, place) : vec4(0);
+  if (F.maw.w > 0.0) c = eaten(c, maw, place);
   vec2 q = vUv * 2.0 - 1.0;
   float r2 = dot(q, q) * 0.5;
   c *= 1.0 - F.params.z * smoothstep(0.15, 1.0, r2) * 1.6 * (1.0 - 0.35 * F.params.z);
@@ -140,7 +200,7 @@ void main() {
     c = mix(c, vec3(0.34, 0.006, 0.005) + c * vec3(0.55, 0.06, 0.05), edge * hurt);
     c = mix(c, vec3(luma(c)) * vec3(1.15, 0.9, 0.9), 0.25 * hurt);
   }
-  if (F.hearing.x > 0.0) c = mix(c, saturate(heard(c)), F.hearing.x);
+  if (F.hearing.x > 0.0) c = mix(c, saturate(heard(c) * (1.0 - 0.6 * maw.a) + maw.rgb * 0.16), F.hearing.x);     // it can be heard gnawing
   if (F.lens.x > 0.0) c = mix(c, saturate(throughLens(c, vUv)), F.lens.x);
   c = toSrgb(c);
   // Triangular noise of one 8-bit step hides banding in dark gradients.

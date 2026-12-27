@@ -4,7 +4,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
@@ -13,6 +13,7 @@ void Sounds::newMatch(const World& w) {
   pain_.assign(w.fighters().size(), 0.f); audio_.reset();
   count_ = -1;
   stage_.assign(w.fighters().size(), 0);
+  level_.assign(w.fighters().size(), 0);
   opening_ = w.phase() == Phase::Countdown && w.phaseTime() < 0 && w.round() == 1;
   if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
 }
@@ -21,7 +22,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   const auto& fighters = w.fighters();
   auto known = [&](int id) { return id >= 0 && size_t(id) < fighters.size(); };
   Play flat; flat.placed = false;
-  if (e.kind == EventKind::Hunger) { audio_.cue("round", "hunger", flat); return; }
+  if (e.kind == EventKind::Hunger) { if (e.amount > 0) audio_.cue("round", e.pick < 3 ? "closes" : "hunger", flat); return; }
   if (e.kind == EventKind::Knell) { audio_.cue("round", "knell", flat); return; }
   if (e.kind == EventKind::RoundStart) { audio_.cue("round", "start", flat); return; }
   if (e.kind == EventKind::RoundWon) { audio_.cue(w.matchOver() ? "match" : "round", e.fighter < 0 ? "draw" : int(e.amount) == fighters[size_t(me)].team ? "won" : "lost", flat); return; }
@@ -185,27 +186,50 @@ void Sounds::fighter(const World& w, const Fighter& f) {
 // The beat goes on for as long as the round does, and a song plays over it. Both are heard where the picture shows them.
 void Sounds::music(const World& w, const Fighter& f) {
   const CharacterDef& d = w.def(f.def);
-  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0);
-  const int stage = d.music.stage(f.run), before = std::exchange(stage_[size_t(f.id)], stage);
+  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0), level_.resize(w.fighters().size(), 0);
+  const int stage = d.music.stage(f.run), before = std::exchange(stage_[size_t(f.id)], stage), was = std::exchange(level_[size_t(f.id)], int(f.level));
   if (w.phase() != Phase::Fighting) return;
   Play p; p.pos = f.pos; p.owner = f.id;
-  if (stage > before) audio_.cue("stage", d.id + "_" + std::to_string(stage), p);
+  if (const int up = std::max(stage > before ? stage : 0, f.level > was ? int(f.level) : 0); up > 0) audio_.cue("stage", d.id + "_" + std::to_string(std::min(up, 3)), p);
   if (f.id != me_) p.volume = f.playing() ? .6f : .35f;      // somebody else's beat is only a warning
   const uint32_t who = uint32_t(f.id) << 8;
   const float at = float(f.songAt) + ahead_;
+  const auto pulse = [&](int n) { audio_.follow(PulseKey | who | uint32_t(n) | uint32_t(w.beat(f)) << 20, "pulse", d.id + "_" + std::to_string(n) + "_" + std::to_string(w.beat(f)), p, double(float(f.pulse) + ahead_) * World::kStep); };
   if (f.playing()) {
-    const std::string& song = d.ability(f.songSlot, f.songPick).id;
-    for (uint32_t k = 0; k < 3; ++k) if (f.sustained[k] > 0) audio_.hold(NoteKey | who | k << 6 | f.sustained[k], "sustain", song + "_" + w.verse(f).notes[size_t(f.sustained[k] - 1)].tone, p);
-    if (at >= 0) { audio_.follow(SongKey | who | uint32_t(f.songSlot) << 4 | f.songVerse, "song", song + "_" + std::to_string(f.songVerse + 1), p, double(at) * World::kStep); return; }
+    const SongDef& song = w.song(f);
+    const std::string& name = d.ability(f.songSlot, f.songPick).id;
+    for (uint32_t k = 0; k < 3; ++k) if (f.sustained[k] > 0) audio_.hold(NoteKey | who | k << 6 | f.sustained[k], "sustain", name + "_" + w.sheet(f).notes[size_t(f.sustained[k] - 1)].tone, p);
+    // The part before goes on until the first beat of the new one.
+    const int part = at >= 0 ? f.songPart : f.songPart - 1, beat = at >= 0 ? f.songBeat : w.beat(f);
+    if (part >= 0) {
+      const int verse = song.parts[size_t(part)];
+      if (f.level >= 2) pulse(2);                            // the drums come in
+      audio_.follow(SongKey | who | uint32_t(f.songSlot) << 4 | uint32_t(part & 15) | uint32_t(beat) << 20, "song", name + "_" + std::to_string(verse + 1) + "_" + std::to_string(beat), p,
+                    double(at >= 0 ? at : at + float(song.verses[size_t(verse)].beats * beat)) * World::kStep);
+      return;
+    }
   }
-  for (int n = 0; n <= (f.playing() ? 0 : stage); ++n) audio_.follow(PulseKey | who | uint32_t(n), "pulse", d.id + "_" + std::to_string(n), p, double(float(f.pulse) + ahead_) * World::kStep);
+  for (int n = 0; n <= (f.playing() ? 0 : stage); ++n) pulse(n);
 }
 void Sounds::end(const World& w, float dt) {
   Play flat; flat.placed = false;
   audio_.hold(AirKey, "ambience", w.arena().name, flat);
   if (opening_ && w.phaseTime() >= 0) opening_ = false, audio_.hush(kStage, .5f);          // it may have been skipped
-  const float left = w.roundLimit() - w.phaseTime();
-  const bool counts = w.phase() == Phase::Countdown && w.phaseTime() >= 0, late = w.phase() == Phase::Fighting && w.roundLimit() > 0 && left > 0 && left <= 5;
+  const Fighter& own = w.fighters()[size_t(me_)];
+  if (w.phase() == Phase::Fighting && w.shrinks() && own.act != Act::Dead) {               // the edge can be heard gnawing, from where it is closest
+    const World::Ring& now = w.safe();
+    const glm::vec2 out = own.pos - now.pos;
+    const float far = glm::length(out);
+    if (w.bitten(own)) {
+      flat.volume = .8f, audio_.hold(MawKey, "hunger", "gnaws", flat), flat.volume = 1;
+      if ((gnawed_ -= dt) <= 0) gnawed_ = .9f, audio_.cue("hunger", "bites", flat);
+    } else if (gnawed_ = 0; w.closesIn() <= 0 || w.safe().radius < glm::length(w.arena().half) - .1f) {
+      Play p; p.pos = far > .01f ? now.pos + out / far * now.radius : own.pos + glm::vec2(now.radius, 0); p.volume = w.closesIn() <= 0 ? 1.f : .6f;
+      audio_.hold(MawKey, "hunger", "gnaws", p);
+    }
+  }
+  const float left = w.closesIn();
+  const bool counts = w.phase() == Phase::Countdown && w.phaseTime() >= 0, late = w.phase() == Phase::Fighting && w.shrinks() && left > 0 && left <= 5;
   const int now = counts ? int(w.phaseTime() / World::kCountdown * 3) : late ? 10 + int(left) : -1;
   if (now >= 0 && now != count_) audio_.cue("round", counts ? "count" : "clock", flat);
   count_ = now;
