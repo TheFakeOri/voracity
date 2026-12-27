@@ -177,7 +177,8 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   // take the place of the usual one when they can be done, and never wait.
   // Away: while the weapon is thrown, it is what the key does instead. That one does wait, and so does Sheathed, while the weapon is in its sheath.
   // Answer: no key does it, only a blow that was waited for (Effect::answer). Fitted: takes the place of the usual one for good, once it was built in, see HangarDef.
-  enum class From : uint8_t { Anywhere, ToCard, OffCard, Again, Away, Sheathed, Answer, Fitted } from = From::Anywhere;
+  // Between: of the attack. A new press does it while the blow itself is not ready again, see World::between(). Its `rest` also counts from the last blow.
+  enum class From : uint8_t { Anywhere, ToCard, OffCard, Again, Away, Sheathed, Answer, Fitted, Between } from = From::Anywhere;
   float again = 0;                              // for this long after it started, the same key does the choice that is `from` "again"
   std::vector<Effect> last{};                   // replaces `effects` for the last shell in the gun; empty = no difference
   bool free() const { return from != From::Anywhere && from != From::Away && from != From::Sheathed && from != From::Fitted; }
@@ -729,6 +730,7 @@ public:
   static constexpr float kPullOut = .35f;                // seconds until a weapon just turned to can fire
   static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kBetween = 1.4f, kDummyRespawn = 2.f;
   static constexpr float kBuffer = .25f, kPatience = .7f;   // seconds a press is remembered: while its ability cools down, and in all while another move or a stun is in the way
+  static constexpr float kSoon = .12f;                  // a press this close to the next blow waits for it instead of doing what is `from` "between"
   static constexpr float kAfterBreak = .35f;             // seconds until a cast that was broken off can be tried again
   static constexpr float kAgainAnew = 1.5f;              // and to press the second part of an ability anew, if that was broken off
   static constexpr float kOpening = 5.f;   // of a real match, see opening()
@@ -871,6 +873,7 @@ public:
   float missed(const Fighter& f, int slot, int pick) const { return slot == Attack && pick < kCarried && def(f.def).ability(slot, pick).missed > 0 ? f.rack[slot][pick] : 0.f; }   // the part of that which is left after a blow that met nothing
   int chosen(int def, int slot) const { int n = 0; for (int i = 0; i < this->def(def).choices(slot); ++i) n += this->def(def).ability(slot, i).chosen(); return n; }   // how many the player turns through
   bool away(const Fighter& f) const;                         // the weapon is thrown
+  int between(const Fighter& f) const;                       // the choice of the attack that a press does right now, before the next blow is ready; 0 = none
   float ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int team, int* struck = nullptr) const;   // how far a beam gets; struck: the opponent it stops at, or -1
   std::optional<Effect> beam(const Fighter& f) const;                // the one that is on right now, or null
   bool queued(const Fighter& f, int slot) const;             // it was pressed during something else and follows as soon as it can
