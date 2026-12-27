@@ -407,7 +407,7 @@ Crowd crowd(int people, int bots, bool teams, uint32_t seed, Net net, int length
     CHECK(tapes[size_t(p)].steps() == length);
     int step = 0;
     if (World again = start; tapes[size_t(p)].from(length, again, step)) {
-      CHECK(step <= length - 60 && step > length - 600);
+      CHECK(step < length && step > length - 600);                 // later than asked for if a round has only just begun
       while (tapes[size_t(p)].play(again, step)) {}
       CHECK(step == length && again.checksum() == side[0].world().checksum());
       ++o.again;
