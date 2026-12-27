@@ -1,0 +1,95 @@
+{
+  "id": "fulmar",
+  "name": "Fulmar",
+  "model": "models/fulmar/fulmar.glb",
+  "health": 104,
+  "speed": 5.5,
+  "radius": 0.45,
+  "color": [0.93, 0.47, 0.24],
+  "flat": true,
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "guns", "cast": "rocket", "dash": "burner", "storm": "roll", "boom": "boom", "ult": "fade", "hit": "hit", "death": "death",
+    "muzzle.forward": "0.8", "muzzle.height": "1.1"
+  },
+  "abilities": {
+    "attack": {
+      "id": "nose_guns", "name": "Nose Guns", "clip": "attack", "icon": "ui/fulmar/nose_guns.png",
+      "about": "Two guns in the nose. They only fire where it points, straight to the left or to the right, so get level with whoever you want to hit.",
+      "cooldown": 0.14, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "shells": 36, "reload": 1.2, "forward": true,
+      "effects": [{"kind": "projectile", "damage": 1.6, "speed": 27, "range": 11.5, "radius": 0.16, "count": 2, "apart": 0.46, "fx": "nose_round"}]
+    },
+    "skill": {
+      "id": "heavy_rocket", "name": "Heavy Rocket", "clip": "cast", "icon": "ui/fulmar/heavy_rocket.png",
+      "about": "A heavy rocket towards the pointer. It is slow, and it bursts at whatever it meets. While it flies you can set it off.",
+      "cooldown": 4.2, "castTime": 0.14, "recover": 0.08, "moveScale": 0.95,
+      "effects": [{"kind": "projectile", "at": 0.08, "damage": 15, "knockback": 5, "speed": 10, "range": 16, "radius": 0.28, "splash": 1.5, "fx": "heavy_rocket"}]
+    },
+    "skill2": {
+      "id": "air_storm", "name": "Air Storm", "clip": "storm", "icon": "ui/fulmar/air_storm.png",
+      "about": "Roll for two seconds. The wind of it pushes everybody around you the way the nose points, hurts those it presses against a wall, and sends shots back. The guns keep firing.",
+      "cooldown": 12, "castTime": 0.12, "recover": 0.04, "moveScale": 1, "forward": true,
+      "effects": [{"kind": "storm", "at": 0.04, "damage": 5, "speed": 6.5, "range": 5.2, "duration": 2, "guard": 2, "guardReach": 1.9, "guardAngle": 180, "fx": "air_storm"}]
+    },
+    "skill3": [
+      {
+        "id": "rocket_boom", "name": "Rocket Boom", "clip": "boom", "icon": "ui/fulmar/rocket_boom.png",
+        "about": "Sets off your rocket wherever it is, in a wide blast. Without a rocket in the air there is nothing to set off. A refit can put something else in its place.",
+        "cooldown": 5, "castTime": 0.06, "recover": 0.06, "moveScale": 1,
+        "effects": [{"kind": "detonate", "damage": 22, "knockback": 10, "radius": 3.1, "fx": "rocket_boom"}]
+      },
+      {
+        "id": "cluster_boom", "name": "Cluster Boom", "clip": "boom", "icon": "ui/fulmar/cluster_boom.png", "from": "fitted",
+        "about": "Sets off your rocket in a smaller blast that throws eight hot splinters to all sides.",
+        "cooldown": 5, "castTime": 0.06, "recover": 0.06, "moveScale": 1,
+        "effects": [
+          {"kind": "detonate", "damage": 17, "knockback": 7, "radius": 2.4, "fx": "cluster_boom"},
+          {"kind": "projectile", "there": true, "damage": 6, "speed": 15, "range": 5.5, "radius": 0.2, "count": 8, "fan": 315, "fx": "splinter"}
+        ]
+      },
+      {
+        "id": "swarm_rack", "name": "Swarm Rack", "clip": "cast", "icon": "ui/fulmar/swarm_rack.png", "from": "fitted",
+        "about": "Five small rockets that fan out and then turn towards whoever is ahead of them. They need no big one.",
+        "cooldown": 7, "castTime": 0.16, "recover": 0.08, "moveScale": 0.9,
+        "effects": [{"kind": "projectile", "at": 0.08, "damage": 5, "knockback": 1, "speed": 12, "range": 13, "radius": 0.17, "count": 5, "fan": 90, "seek": 210, "fx": "swarm_rocket"}]
+      },
+      {
+        "id": "sun_lance", "name": "Sun Lance", "clip": "boom", "icon": "ui/fulmar/sun_lance.png", "from": "fitted", "forward": true,
+        "about": "After a moment, a lance of light straight ahead, through everybody in its way.",
+        "cooldown": 7, "castTime": 0.5, "recover": 0.15, "moveScale": 0.55,
+        "effects": [{"kind": "projectile", "at": 0.44, "damage": 26, "knockback": 7, "speed": 46, "range": 17, "radius": 0.42, "pierce": true, "fx": "sun_lance"}]
+      }
+    ],
+    "dash": {
+      "id": "afterburner", "name": "Afterburner", "clip": "dash", "icon": "ui/fulmar/afterburner.png",
+      "about": "A short burst of speed in the direction you fly.",
+      "cooldown": 3.4, "castTime": 0.22, "recover": 0.05, "moveScale": 1,
+      "effects": [{"kind": "dash", "range": 4, "duration": 0.2, "radius": 0.45, "invulnerable": true, "fx": "afterburner"}]
+    },
+    "ult": {
+      "id": "hangar", "name": "Off the Page", "clip": "ult", "icon": "ui/fulmar/hangar.png",
+      "about": "Fade out of the world, where nothing reaches you. Take one of three refits within five seconds, then choose where on the map you come back. Refits last for the whole match. The damage you deal makes this ready sooner.",
+      "cooldown": 30, "warmup": 15, "castTime": 0.4, "recover": 0, "moveScale": 0.6,
+      "effects": [{"kind": "refit", "at": 0.36, "fx": "off_the_page"}]
+    }
+  },
+  "hangar": {
+    "choose": 5, "place": 4, "arrive": 0.8, "charge": 0.1, "keeps": true,
+    "refits": [
+      {"id": "third_barrel", "name": "Another Barrel", "icon": "ui/fulmar/third_barrel.png", "about": "The nose guns fire one more round at a time, and spread a little wider.", "most": 2, "for": "attack", "count": 1, "fan": 7},
+      {"id": "hot_barrels", "name": "Hot Barrels", "icon": "ui/fulmar/hot_barrels.png", "about": "The nose guns fire 15% faster.", "most": 3, "stats": {"rate": 0.15}},
+      {"id": "heavy_rounds", "name": "Heavy Rounds", "icon": "ui/fulmar/heavy_rounds.png", "about": "The nose guns hit 15% harder.", "most": 3, "stats": {"damage": {"physical": 0.15}}},
+      {"id": "long_belts", "name": "Long Belts", "icon": "ui/fulmar/long_belts.png", "about": "40% more rounds before a reload.", "most": 2, "weight": 0.7, "stats": {"ammo": 0.4}},
+      {"id": "plating", "name": "Plating", "icon": "ui/fulmar/plating.png", "about": "18 more health.", "most": 3, "stats": {"health": 18}},
+      {"id": "patch_crew", "name": "Patch Crew", "icon": "ui/fulmar/patch_crew.png", "about": "The hull closes by itself: 0.9 health per second.", "most": 2, "weight": 0.8, "stats": {"regen": 0.9}},
+      {"id": "big_engine", "name": "Bigger Engine", "icon": "ui/fulmar/big_engine.png", "about": "Flies 7% faster, and the afterburner is ready 15% sooner.", "most": 2, "stats": {"speed": 0.07, "dash": 0.15}},
+      {"id": "warhead", "name": "Warhead", "icon": "ui/fulmar/warhead.png", "about": "The heavy rocket does 20% more damage in a blast 20% wider.", "most": 2, "for": "skill", "gift": {"damage": {"magical": 0.2}, "size": 0.2}},
+      {"id": "twin_rack", "name": "Twin Rack", "icon": "ui/fulmar/twin_rack.png", "about": "Two heavy rockets at once. Setting them off sets off both.", "weight": 0.6, "for": "skill", "count": 1, "fan": 16},
+      {"id": "seeker_head", "name": "Seeker Head", "icon": "ui/fulmar/seeker_head.png", "about": "The heavy rocket turns towards an opponent ahead of it.", "for": "skill", "seek": 85},
+      {"id": "eye_of_the_storm", "name": "Eye of the Storm", "icon": "ui/fulmar/eye_of_the_storm.png", "about": "The air storm reaches 20% farther, hurts 25% more, and is ready 12% sooner.", "most": 2, "for": "skill2", "gift": {"range": 0.2, "damage": {"magical": 0.25}, "cooldown": 0.12}},
+      {"id": "cluster_boom", "name": "Cluster Boom", "icon": "ui/fulmar/cluster_boom.png", "about": "In the place of your third ability: the rocket goes off and throws eight hot splinters to all sides.", "weight": 0.9, "for": "skill3", "use": "cluster_boom"},
+      {"id": "swarm_rack", "name": "Swarm Rack", "icon": "ui/fulmar/swarm_rack.png", "about": "In the place of your third ability: five small rockets that find their own way.", "weight": 0.9, "for": "skill3", "use": "swarm_rack"},
+      {"id": "sun_lance", "name": "Sun Lance", "icon": "ui/fulmar/sun_lance.png", "about": "In the place of your third ability: a lance of light straight ahead, through everybody.", "weight": 0.9, "for": "skill3", "use": "sun_lance"},
+      {"id": "long_fuse", "name": "Overcharge", "icon": "ui/fulmar/long_fuse.png", "about": "Your third ability, whatever it is, does 20% more damage and is ready 15% sooner.", "most": 2, "weight": 0.8, "for": "skill3", "gift": {"damage": {"magical": 0.2}, "cooldown": 0.15}}
+    ]
+  }
+}

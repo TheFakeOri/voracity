@@ -171,7 +171,11 @@ void World::Ops::drag(Fighter& f) {
   }
 }
 
-float World::stormReach(const Fighter& f) const { return scaled(def(f.def).abilities[Slot::Ult].effects.front(), extent(f, Slot::Ult)).range; }
+const Effect* World::storm(const Fighter& f, int* slot) const {
+  for (int s = 0; s < kInputSlots; ++s) for (const Effect& e : def(f.def).ability(s, f.pick[s]).effects) if (e.kind == EffectKind::Storm) { if (slot) *slot = s; return &e; }
+  return nullptr;
+}
+float World::stormReach(const Fighter& f) const { int slot = 0; const Effect* e = storm(f, &slot); return e ? scaled(*e, extent(f, slot)).range : 0.f; }
 const Fighter* World::stormOver(const Fighter& f) const {
   for (const Fighter& o : fighters_) if (o.storm > 0 && o.team != f.team && glm::distance(o.pos, f.pos) < stormReach(o) + def(f.def).radius) return &o;
   return nullptr;
@@ -179,14 +183,17 @@ const Fighter* World::stormOver(const Fighter& f) const {
 // It blows one way, for its owner as well. Who can't give way any more is ground against whatever stands there.
 void World::Ops::blow(Fighter& f) {
   if (f.storm <= 0) return;
-  if (f.act == Act::Dead || w.phase_ != Phase::Fighting) return void(f.storm = 0);
+  int slot = Slot::Ult;
+  const Effect* blows = w.storm(f, &slot);
+  if (f.act == Act::Dead || w.phase_ != Phase::Fighting || !blows || f.bay != Bay::Out) return void(f.storm = 0);
   f.storm = std::max(0.f, f.storm - kStep);
   f.scoured.resize(w.fighters_.size(), 0.f);
-  const Effect& e = w.def(f.def).abilities[Slot::Ult].effects.front();
+  const Effect& e = *blows;
+  const bool carried = w.def(f.def).coil.exists();         // who has no such body flies against its own wind
   const float reach = w.stormReach(f);
   const glm::vec2 step = f.wind * (e.speed * kStep);
   for (Fighter& t : w.fighters_) {
-    if (t.id == f.id ? f.dashing || f.aloft() || f.rooted > 0 : !canHit(f.team, t) || t.up() || t.aloft() || t.dashing || t.entering > 0 || w.def(t.def).summon.boss) continue;
+    if (t.id == f.id ? !carried || f.dashing || f.aloft() || f.rooted > 0 : !canHit(f.team, t) || t.up() || t.aloft() || t.dashing || t.entering > 0 || w.def(t.def).summon.boss) continue;
     if (t.id != f.id && glm::distance(t.pos, f.pos) > reach + w.def(t.def).radius) continue;
     if (w.def(t.def).summon.flies) { t.pos += step; continue; }
     const glm::vec2 before = t.pos;
@@ -196,7 +203,7 @@ void World::Ops::blow(Fighter& f) {
     float& pressed = f.scoured[size_t(t.id)];
     if (glm::dot(t.pos - before, f.wind) > .35f * glm::length(step)) continue;
     pressed += kStep;
-    if (pressed >= kScour) pressed -= kScour, hits.push_back({f.id, t.id, Slot::Ult, f.wind, e, false, false, true});
+    if (pressed >= kScour) pressed -= kScour, hits.push_back({f.id, t.id, slot, f.wind, e, false, false, true});
   }
 }
 

@@ -127,7 +127,7 @@ TEST(load, shipped_characters_with_kits) {
   const bool linked = link(all, err);
   if (!linked) std::printf("  %s\n", err.c_str());
   CHECK(linked);
-  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
   all[0].abilities[Skill].effects.push_back({});
   all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
   CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
@@ -3977,7 +3977,7 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -4493,6 +4493,7 @@ TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "do
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace", "dry_river"}, .2); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
+TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "cluster_boom", "swarm_rack", "sun_lance", "afterburner", "hangar"}); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -5358,6 +5359,153 @@ TEST(camps, are_part_of_a_saved_world) {
   b.in = a.in;
   a.step(5), b.step(5);
   CHECK(a.w.checksum() == b.w.checksum());
+}
+// ---- a ship that sees the world flat, and its hangar
+Rig ship(vec2 me, Brain foe, vec2 at, ArenaDef a = flat()) {
+  Rig r(std::move(a), first("fulmar"), 1, me, foe, at);
+  return r;
+}
+void restless(Rig& r, float health = 1000) { const_cast<Fighter&>(r.foe()).health = health; }
+// Out of the world, as if the wait were over.
+void dock(Rig& r) {
+  const_cast<Fighter&>(r.me()).cooldown[Ult] = 0;
+  r.step(5), r.tap(Ult);
+  for (int i = 0; i < 60 && r.me().bay == Bay::Out; ++i) r.step();
+  CHECK(r.me().bay == Bay::Choosing);
+}
+int refit(const World& w, const char* id) { const auto& all = w.def(0).hangar.refits; for (size_t i = 0; i < all.size(); ++i) if (all[i].id == id) return int(i); return -1; }
+void install(Rig& r, const char* id) {
+  dock(r);
+  Fighter& f = const_cast<Fighter&>(r.me());
+  f.refits[1] = uint8_t(refit(r.w, id));
+  r.step(30), r.tap(Skill2);
+  CHECK(r.me().bay == Bay::Placing);
+  r.in.aim = r.me().pos;
+  r.step(30), r.tap(Attack), r.step(60);
+  CHECK(r.me().bay == Bay::Out && r.me().fitted[refit(r.w, id)] == 1);
+}
+TEST(hangar, the_nose_points_left_or_right) {
+  Rig r = ship({0, 0}, Brain::Dummy, {8, 0});
+  for (const vec2 aim : {vec2(.2f, 5), vec2(3, 9), vec2(1, -7), vec2(-2, 6), vec2(-6, 0), vec2(.1f, 0)}) {
+    r.in.aim = r.me().pos + aim;
+    const float before = r.me().facing;
+    r.step(20);
+    CHECK(std::abs(std::abs(r.me().facing) - kPi / 2) < 1e-3f);
+    CHECK(std::abs(aim.x) < .3f ? r.me().facing == before : (r.me().facing > 0) == (aim.x > 0));
+  }
+  r.in.aim = r.me().pos + vec2(2, 8), r.in.hold[Attack] = true;       // whatever is above or below isn't hit
+  bool straight = true;
+  for (int i = 0; i < 40; ++i) { r.step(); for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0; }
+  CHECK(straight && r.hits > 4);
+  r.in.hold[Attack] = false, r.step(60);
+  r.in.aim = r.me().pos + vec2(3, 6), r.tap(Skill), r.step(12);        // while the rocket goes where the pointer is
+  CHECK(r.w.projectiles().size() == 1);
+  if (!r.w.projectiles().empty()) NEAR(r.w.projectiles()[0].vel.x / r.w.projectiles()[0].vel.y, .5, .02);
+}
+TEST(hangar, a_rocket_is_set_off_in_the_air) {
+  Rig r = ship({-6, 0}, Brain::Dummy, {1, 2.6f});
+  r.in.aim = {6, 0};
+  r.tap(Skill3), r.step(5);
+  CHECK(r.casts == 0 && r.me().cooldown[Skill3] == 0);       // there is nothing to set off, and that costs nothing
+  r.step(60);
+  r.tap(Skill);
+  for (int i = 0; i < 200 && (r.w.projectiles().empty() || r.w.projectiles()[0].pos.x < .8f); ++i) r.step();
+  CHECK(r.hits == 0);
+  const float before = r.foe().health;
+  r.tap(Skill3), r.step(6);
+  CHECK(r.hits == 1 && r.w.projectiles().empty() && r.me().cooldown[Skill3] > 4);
+  NEAR(before - r.foe().health, 22, .1);
+}
+TEST(hangar, the_storm_pushes_and_turns_shots_back) {
+  Rig r = ship({8, 0}, Brain::Human, {10, 1});
+  r.in.aim = {13, 0};
+  const float before = r.foe().health;
+  r.step(5), r.tap(Skill2), r.step(30);
+  CHECK(r.me().storm > 1 && r.me().ward > 1 && r.foe().pos.x > 12 && std::abs(r.foe().pos.y - 1) < .01f);
+  NEAR(r.me().pos.x, 8, .01);                                // the wind doesn't carry its own ship
+  CHECK(r.hits == 0);
+  r.step(100);
+  CHECK(r.hits >= 2 && before - r.foe().health >= 10 && r.me().storm == 0);
+  // Shots come back while it blows.
+  Rig s(flat(), {first("fulmar")[0], first("strafe")[0]}, 1, {0, 0}, Brain::Human, {5, 0});
+  Input all[2];
+  all[0].aim = {6, 0}, all[1].aim = {-6, 0};
+  all[0].hold[Skill2] = true, s.w.step(all, 2), all[0].hold[Skill2] = false;
+  int back = 0;
+  float worst = s.me().health;
+  for (int i = 0; i < 100; ++i) { all[1].hold[Attack] = true; s.w.step(all, 2); back += count(s.w, EventKind::Reflected), worst = std::min(worst, s.me().health); }
+  CHECK(back > 3 && worst == s.me().health && worst == s.w.most(s.me()));
+}
+TEST(hangar, out_of_the_world_and_back) {
+  Rig r = ship({-6, 0}, Brain::Dummy, {4, 0});
+  dock(r);
+  CHECK(!r.w.canSee(r.foe(), r.me()) && !r.w.canSee(r.me(), r.foe()) && r.me().aloft());
+  for (int i = 0; i < kOffered; ++i) CHECK(r.me().refits[i] != kNoCard && r.me().refits[i] != r.me().refits[(i + 1) % kOffered]);
+  r.step(30), r.in.move = {1, 0}, r.step(10);
+  CHECK(r.me().refit == 1);                                  // held only counts once
+  r.in.move = {0, 0}, r.step(2), r.in.refit = 3, r.step(2);
+  CHECK(r.me().refit == 2);
+  const uint8_t which = r.me().refits[2];
+  r.tap(Attack);
+  CHECK(r.me().bay == Bay::Placing && r.me().fitted[which] == 1);
+  r.in.refit = 0, r.in.aim = {9, 5}, r.step(30), r.tap(Attack);
+  CHECK(r.me().bay == Bay::Arriving && glm::distance(r.me().pos, vec2(9, 5)) < .1f && count(r.w, EventKind::Inbound) == 1 && r.me().invulnerable > 0);
+  int took = 0;
+  for (; took < 200 && r.me().bay != Bay::Out; ++took) r.step();
+  NEAR(took / 60.f, .8, .05);
+  CHECK(!r.me().aloft() && !r.me().up() && r.me().cooldown[Ult] > 25 && r.w.canSee(r.foe(), r.me()));
+  // Whoever does nothing gets the marked one, and comes back where it was.
+  dock(r);
+  for (took = 0; took < 900 && r.me().bay != Bay::Out; ++took) r.step();
+  NEAR(took / 60.f, 5 + 4 + .8, .2);
+  int fitted = 0;
+  for (const uint8_t n : r.me().fitted) fitted += n;
+  CHECK(fitted == 2 && glm::distance(r.me().pos, vec2(9, 5)) < .2f);
+}
+TEST(hangar, refits_do_what_they_say) {
+  Rig r = ship({-6, 0}, Brain::Dummy, {4, 0});
+  const float health = r.w.most(r.me());
+  install(r, "plating");
+  NEAR(r.w.most(r.me()), health + 18, .01);
+  NEAR(r.me().health, health + 18, .01);
+  install(r, "third_barrel");
+  r.in.aim = {6, 0}, r.step(70), r.tap(Attack), r.step(2);
+  CHECK(r.w.projectiles().size() == 3);
+  install(r, "seeker_head");
+  r.step(60), r.in.aim = r.me().pos + vec2(6, 2.5f), r.tap(Skill), r.hits = 0, r.step(110);
+  CHECK(r.hits == 1);
+  install(r, "swarm_rack");
+  CHECK(r.w.ability(r.me(), Skill3).id == "swarm_rack" && r.w.ready(r.me(), Skill3));
+  install(r, "cluster_boom");
+  CHECK(r.w.ability(r.me(), Skill3).id == "cluster_boom" && r.me().fitted[refit(r.w, "swarm_rack")] == 0);
+  r.step(200), r.in.aim = r.me().pos + vec2(0, 6), r.tap(Skill), r.step(20), r.tap(Skill3), r.step(6);
+  CHECK(r.w.projectiles().size() == 8);
+  // They stay for the match, and the next round begins with them.
+  const_cast<Fighter&>(r.me()).health = 50;
+  r.w.restart(), r.step(5);
+  CHECK(r.me().fitted[refit(r.w, "plating")] == 1 && r.w.ability(r.me(), Skill3).id == "cluster_boom" && r.me().health == health + 18);
+}
+TEST(hangar, damage_makes_it_ready_sooner) {
+  Rig r = ship({0, 0}, Brain::Dummy, {4, 0});
+  r.step(60 * 16);
+  Fighter& me = const_cast<Fighter&>(r.me());
+  me.cooldown[Ult] = 20;
+  r.in.aim = {6, 0};
+  const float before = r.foe().health;
+  r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
+  const float dealt = before - r.foe().health;
+  CHECK(dealt > 8);
+  NEAR(me.cooldown[Ult], 19 - .1f * dealt, .1);
+}
+TEST(hangar, belongs_to_a_saved_world) {
+  Rig a = ship({-6, 0}, Brain::Dummy, {4, 0});
+  install(a, "twin_rack");
+  dock(a);
+  Rig b = ship({-6, 0}, Brain::Dummy, {4, 0});
+  CHECK(b.w.load(a.w.save()));
+  b.in = a.in;
+  a.step(700), b.step(700);
+  CHECK(a.w.checksum() == b.w.checksum() && a.me().bay == Bay::Out);
 }
 }  // namespace
 
