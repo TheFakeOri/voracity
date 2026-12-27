@@ -125,7 +125,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Ambrose Pell | Rhythm fighter with a church organ on his back. Everything he does is judged against a beat that never stops. His skills are songs whose notes you play on three keys, in time; each note you hit is an attack. |
 | Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge, Ambrose Pell and Vorago and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
@@ -315,14 +315,16 @@ Vorago always crawls on. It turns towards the pointer, or to where the move keys
 
 | Ability | What it does |
 |---|---|
-| The Long Body (passive) | Whoever touches the body gets hurt and thrown back, at most twice a second. Shots stop at it. Blows, shots and blasts only hurt when they reach the head. A full-grown body is 16 metres long and hurts 60% more. |
+| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which takes 20% more damage. A full-grown body is 16 metres long and hurts 60% more. |
 | Windfall (1) | A big orb appears right in front of the head, worth twelve small ones. |
 | Undertow (2) | The jaws open and everybody close by is dragged to the head, or against the body if that is in between. Reaches 5.5 metres, more than twice as far when full-grown. |
+| Carapace (3) | Plates snap shut around the head for 1.2 seconds. Nothing hurts it, shots stop at it, and touching it hurts like touching the body. Every 16 seconds. |
 | Glowrun (hold Space or left click) | Sprints at 1.6 times the speed. The body glows and shrinks for as long as it lasts, and half of what it loses stays behind as orbs. |
+| The Dry River (R) | A sandstorm blows towards the pointer for five seconds. It carries every enemy within 20 metres that way, and Vorago too. Whoever it presses against something is ground down until they get away. |
 
-Small orbs lie all over the arena and come back after a while. Only somebody who plays Vorago sees them. The yellow bar above the health shows the size. When a Vorago dies, its body turns into orbs, and every round starts small again. It has no ultimate.
+Small orbs lie all over the arena and come back after a while. Only somebody who plays Vorago sees them. The yellow bar above the health shows the size. When a Vorago dies, its body turns into orbs, and every round starts very small again.
 
-With a controller: left stick to steer, RB for Windfall, LB for Undertow, and hold A or RT to sprint.
+With a controller: left stick to steer, RB for Windfall, LB for Undertow, LT for Carapace, Y for the storm (the right stick says where it blows), and hold A or RT to sprint.
 
 ### Phase
 

@@ -316,7 +316,7 @@ void World::Ops::toHome(Fighter& f) {
   m = Memory{};
   m.level = level, m.order = order;
   if (f.brain == Brain::Creature) return;
-  f.bulk = w.def(f.def).coil.start;
+  f.bulk = w.def(f.def).coil.start, f.hood = f.storm = 0, f.scoured.clear();
   equip(f);
   for (int s = 0; s < SlotCount; ++s) f.cooldown[s] = w.def(f.def).abilities[s].warmup;
   m.think = random(.15f, .5f);  // nobody reacts to the gong instantly
@@ -502,7 +502,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
       m.spent[pressed] = pressed != Slot::Attack;
       Input to = in;
       if (a.onRelease) to.aim = m.wish[pressed];
-      if (d.coil.exists()) to.aim = f.pos + dirOf(f.facing) * 4.f;      // the pointer only steers
+      if (d.coil.exists() && s != Slot::Ult) to.aim = f.pos + dirOf(f.facing) * 4.f;      // the pointer only steers, and says where a storm goes
       startCast(f, s, to);
       break;
     }
@@ -745,6 +745,13 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     case EffectKind::Become: return become(f, e.index, e.lasts);
     case EffectKind::Squares: return squares(f.id, f.team, f.castSlot, f.pos, e);
     case EffectKind::Rays: case EffectKind::Touch: case EffectKind::Sprint: return;      // for things, and for a body that is always there
+    case EffectKind::Hood: case EffectKind::Storm: {
+      if (e.kind == EffectKind::Hood) f.hood = e.duration, f.invulnerable = std::max(f.invulnerable, f.hood + kStep);
+      else f.storm = e.duration, f.wind = f.castDir, f.scoured.clear();
+      Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
+      ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.kind == EffectKind::Storm ? w.stormReach(f) : e.duration;
+      return;
+    }
     case EffectKind::Feed: case EffectKind::Drag: {
       glm::vec2 at = f.pos;
       if (e.kind == EffectKind::Feed) at += dirOf(f.facing) * (e.range * sweepCircle(w.ground(), f.pos, f.pos + dirOf(f.facing) * e.range, radius, true).t), drop(at, float(e.amount));
@@ -1249,7 +1256,7 @@ void World::Ops::applyHits() {
     Fighter& gains = w.fighters_[size_t(by.owner >= 0 ? by.owner : by.id)];      // whoever carries the items
     const int with = by.owner >= 0 ? by.called : h.slot;                         // the ability it comes from
     const Stats gift = w.gift(gains, with);
-    const float damage = h.exact ? e.damage : e.damage * (1 + by.boost + by.power + t.frail + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type) + gift.damage[size_t(e.type)] + (t.monster() ? w.stats(gains).monsters : 0.f)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
+    const float damage = h.exact ? e.damage : e.damage * (1 + by.boost + by.power + t.frail + (h.bite ? 0.f : w.def(t.def).coil.soft) + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type) + gift.damage[size_t(e.type)] + (t.monster() ? w.stats(gains).monsters : 0.f)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
     if (t.shield > 0 && damage > 0) {
       t.shield = std::max(0.f, t.shield - damage);
       if (t.shield <= 0) t.shielded = 0, emit(EventKind::ShieldBroke, t, h.dir, h.slot);

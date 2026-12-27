@@ -63,7 +63,7 @@ bool grows(const CharacterDef& c, const Effect& e, bool size) {
     case EffectKind::AreaBurst: return size || aimed;
     case EffectKind::Dash: return size ? e.hitOnPass : aimed;
     case EffectKind::Squares: return size;
-    case EffectKind::Summon: case EffectKind::Drag: return !size && aimed;
+    case EffectKind::Summon: case EffectKind::Drag: case EffectKind::Storm: return !size && aimed;
     default: return false;
   }
 }

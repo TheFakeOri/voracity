@@ -2983,6 +2983,7 @@ TEST(round, ultimates_come_late) {
       for (int i = 0; i < 60 * 36 && first < 0; ++i) {
         Fighter& f = const_cast<Fighter&>(w.fighters()[0]);
         f.rage = 1, f.enraged = defs[d].rage.exists();
+        if (defs[d].coil.exists()) for (const Fighter& o : w.fighters()) const_cast<Fighter&>(o).health = w.most(o);       // they can't stand still and run into each other
         in.hold[Ult] = i % 2;
         if (defs[d].beam.charge > 0) {                      // charged by light: with as much of it as makes the usual speed
           const int lit = int((1 - defs[d].beam.idle) / defs[d].beam.charge);
@@ -5098,14 +5099,15 @@ TEST(coil, windfall_lies_ahead) {
 }
 TEST(coil, the_body_hurts_and_the_head_does_not) {
   Rig r(flat(), first("vorago"), 1, {-8, 0}, Brain::Dummy, {-2, .75f});
+  const_cast<Fighter&>(r.me()).bulk = 40;
   r.in.aim = {12, 0};
   int early = 0;
   while (r.me().pos.x < -1.6f) r.step(), early += r.hits;
   CHECK(early == 0);                                             // the head goes by
   r.step(50);
-  CHECK(r.hits >= 1);
-  NEAR(lost(r), r.hits * first(r, Attack).damage * r.w.touch(r.me()), first(r, Attack).damage * .2);
-  CHECK(r.foe().pos.y > .8f && r.me().health == r.w.most(r.me()));
+  CHECK(r.hits == 1);                                            // one that short is gone before it could happen again
+  NEAR(lost(r), first(r, Attack).damage * r.w.touch(r.me()), first(r, Attack).damage * .2);
+  CHECK(r.me().health == r.w.most(r.me()));
 }
 TEST(coil, shots_stop_at_the_body_and_hurt_the_head) {
   for (const bool head : {false, true}) {
@@ -5162,6 +5164,75 @@ TEST(coil, whoever_is_dragged_meets_the_body) {
   r.step(48);
   CHECK(r.hits > before);
 }
+TEST(coil, whoever_was_hurt_gets_across) {
+  World w(flat(), first("vorago"), 5);
+  w.addFighter(0, 0, Brain::Human, {-9, 0}), w.addFighter(1, 1, Brain::Human, {-2, 2});
+  const_cast<Fighter&>(w.fighters()[0]).bulk = w.def(0).coil.most;
+  Input in[2];
+  in[0].aim = {14, 0};
+  while (w.phase() == Phase::Countdown) w.step(in, 2);
+  int hits = 0;
+  for (int i = 0; i < 200 && w.fighters()[1].pos.y > -1.6f; ++i) {
+    if (w.fighters()[0].pos.x > 1) in[1].move = {0, -1};
+    w.step(in, 2), hits += count(w, EventKind::Hit, 0);
+  }
+  CHECK(w.fighters()[1].pos.y <= -1.6f && hits == 1);
+}
+TEST(coil, the_head_is_soft) {
+  for (const float soft : {0.f, .5f}) {
+    auto defs = first("vorago");
+    defs[0].coil.soft = soft;
+    World w(flat(), defs, 5);
+    w.addFighter(0, 0, Brain::Human, {-4, 0}), w.addFighter(1, 1, Brain::Human, {1, 0});
+    Input in[2];
+    in[0].aim = {12, 0};
+    for (int i = 0; i < 300 && w.fighters()[0].health == w.most(w.fighters()[0]); ++i) in[1].aim = w.fighters()[0].pos, in[1].hold[Attack] = i % 8 == 0, w.step(in, 2);
+    static float usual = 0;
+    const float lost = w.most(w.fighters()[0]) - w.fighters()[0].health;
+    CHECK(lost > 0);
+    if (soft > 0) NEAR(lost, usual * 1.5f, .02); else usual = lost;
+  }
+}
+TEST(coil, carapace_shuts_the_head) {
+  World w(flat(), first("vorago"), 5);
+  w.addFighter(0, 0, Brain::Human, {-8, -3}), w.addFighter(1, 1, Brain::Human, {-2, 1});
+  Input in[2];
+  in[0].aim = {12, -3};
+  while (w.phase() == Phase::Countdown) w.step(in, 2);
+  int turned = 0, hits = 0;
+  for (int i = 0; i < 70; ++i) {
+    const Fighter& f = w.fighters()[0];
+    in[0].hold[Skill3] = i < 3;
+    in[1].aim = f.pos + f.vel * .3f, in[1].hold[Skill] = i % 2;
+    w.step(in, 2), turned += count(w, EventKind::Turned), hits += count(w, EventKind::Hit, 1);
+  }
+  CHECK(turned > 0 && hits == 0 && w.fighters()[0].hood > 0);
+  for (int i = 0; i < 60; ++i) w.step(in, 2);
+  CHECK(w.fighters()[0].hood == 0 && w.fighters()[0].invulnerable <= 0);
+  Rig r(flat(), first("vorago"), 1, {-3, 0}, Brain::Dummy, {-.6f, 0});      // straight into somebody, head first
+  r.in.aim = {12, 0};
+  r.tap(Skill3);
+  r.step(30);
+  CHECK(r.hits >= 1);
+}
+TEST(coil, a_storm_carries_everybody_one_way) {
+  for (const float far : {15.f, 26.f}) {
+    Rig r(flat(), first("vorago"), 1, {-13, 0}, Brain::Human, {-13 + far, 0});
+    r.step(60 * 21);
+    const_cast<Fighter&>(r.me()).pos = {-13, 0}, const_cast<Fighter&>(r.me()).facing = 0;
+    const vec2 before = r.foe().pos;
+    r.in.aim = r.me().pos + vec2(0, 6);
+    r.tap(Ult);
+    r.step(75);
+    const vec2 went = r.foe().pos - before;
+    CHECK(far < 20 ? went.y > 2 && std::abs(went.x) < .5f : glm::length(went) < .5f);
+    CHECK(r.me().storm > 3);
+    if (far > 20) continue;
+    const int hits = r.hits;                                     // until it stands against the edge of the arena
+    r.step(60 * 4 + 30);
+    CHECK(r.hits - hits >= 2 && r.me().storm == 0);
+  }
+}
 TEST(coil, is_part_of_a_saved_world) {
   Rig r(flat(), first("vorago"), 1, {-8, 0}, Brain::Dummy, {2, 1});
   r.in.aim = {12, 0}, r.in.hold[Dash] = true;
@@ -5181,7 +5252,7 @@ TEST(coil, bad_coils) {
     CHECK(at != std::string::npos);
     return at == std::string::npos ? s : s.replace(at, a.size(), b);
   };
-  rejects(true, with("\"length\": [4, 16]", "\"length\": [4]"), "length");
+  rejects(true, with("\"length\": [2.4, 16]", "\"length\": [4]"), "length");
   rejects(true, with("\"kind\": \"sprint\"", "\"kind\": \"aid\""), "dash");
   rejects(true, with("\"coil\": {", "\"coli\": {"), "coli");
 }

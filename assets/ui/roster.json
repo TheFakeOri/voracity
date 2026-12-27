@@ -170,14 +170,16 @@
       "face": [0.12, 1.42, 2.2],
       "title": "The Long Hunger", "role": "Serpent",
       "about": "When the river took the abbey, something under it opened its mouth and swallowed the bells, the lamps and everybody who still sang. It has been hungry ever since. On quiet nights you can hear them ring inside it.",
-      "weight": 4, "reach": 4, "speed": 4, "trick": 4,
+      "weight": 2, "reach": 4, "speed": 4, "trick": 5,
       "moves": {
-        "long_body": "Always on the move. Whoever touches the body gets hurt, and shots stop at it. Only the head can be hurt.",
+        "long_body": "Always on the move. The body hurts whoever touches it and stops shots. Only the head can be hurt, and it is soft.",
         "windfall": "A huge orb appears in front of the head. Eat it and grow at once.",
         "undertow": "Drags everybody near to the head, or into the body. The bigger it is, the farther it reaches.",
+        "carapace": "Plates snap shut around the head for a moment. Nothing hurts it, but touching it hurts.",
+        "dry_river": "A sandstorm carries everybody one way, you too, and grinds enemies against whatever is there.",
         "glowrun": "Hold to sprint. The body glows, and shrinks for as long as it lasts."
       },
-      "note": "Eat the small lights on the ground to grow. Nobody else can see them."
+      "note": "Small and fragile at first. Eat the lights on the ground to grow; nobody else can see them."
     },
     "pell": {
       "face": [0.0, 1.79, 0.42],
