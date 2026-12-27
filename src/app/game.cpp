@@ -1971,7 +1971,7 @@ void Game::itemEvent(const Event& e, bool shown) {
     const FxStyle style = styleFor(p.strike.fx, EffectKind::AreaBurst, color);
     if (p.strike.radius > 0) effects_.burst(at, p.strike.radius, style);
     if (d.trick.kind == Trick::Mirror) effects_.dashStart(at, e.dir, style), effects_.dashStart(e.pos, -e.dir, style);
-    if (d.trick.kind == Trick::Double) effects_.aura(at, style.color), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Doubled");
+    if (d.trick.kind == Trick::Double) effects_.aura(at, style.color), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Worsened");
     if (d.trick.kind == Trick::Hex) effects_.aura(at, kHexed), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Hexed");
     if (d.trick.kind == Trick::Thread) effects_.aura(at, style.color), effects_.aura(e.pos, style.color);
   }
