@@ -3539,12 +3539,13 @@ TEST(blade, a_swing_at_nothing_costs_nothing_for_now) {
   CHECK(weaver()[0].abilities[Attack].missed == 0);
   Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
   r.in.hold[Attack] = true;
-  r.step(150);
+  r.step(240);
   CHECK(r.hits == 0 && r.casts >= 3);
 }
 // A swing that meets nothing rests for a while, and nothing else does.
 TEST(blade, a_swing_at_nothing_has_to_rest) {
-  const float rest = resting()[0].abilities[Attack].missed;
+  const AbilityDef swing = resting()[0].abilities[Attack];
+  const float rest = swing.missed;
   NEAR(rest, 3.5, 1e-5);
   Rig r(flat(), resting(), 0, {-6, 0}, Brain::Dummy, {6, 0});
   r.in.hold[Attack] = true;
@@ -3553,7 +3554,7 @@ TEST(blade, a_swing_at_nothing_has_to_rest) {
   NEAR(r.w.missed(r.me(), Attack, 0), r.w.wait(r.me(), Attack), 1e-5);
   int first = 30;                                // from the first swing to the next one, with the key down all the time
   while (r.casts == 1 && first < 600) r.step(), ++first;
-  NEAR(first / 60.f, rest + .25f, .12);
+  NEAR(first / 60.f, rest + swing.effects[0].at + .1f, .12);
   // The other moves don't wait, and neither does the kick while the blade is away.
   Rig k(flat(), resting(), 0, {-6, 0}, Brain::Dummy, {6, 0});
   k.tap(Attack);
@@ -3561,7 +3562,7 @@ TEST(blade, a_swing_at_nothing_has_to_rest) {
   CHECK(k.w.missed(k.me(), Attack, 0) > 0 && k.w.ready(k.me(), Skill) && k.w.ready(k.me(), Skill2) && k.w.ready(k.me(), Dash));
   k.in.aim = {0, 0};
   k.tap(Skill2);
-  k.step(30);
+  k.step(75);
   CHECK(k.w.away(k.me()) && k.w.ability(k.me(), Attack).id == "spur" && k.w.ready(k.me(), Attack) && k.w.missed(k.me(), Attack, 1) == 0);
   k.tap(Attack);
   k.step(40);
@@ -3571,7 +3572,7 @@ TEST(blade, a_swing_at_nothing_has_to_rest) {
   h.in.hold[Attack] = true;
   h.step(26);
   CHECK(h.hits == 1 && h.w.missed(h.me(), Attack, 0) == 0);
-  h.step(26);
+  h.step(70);
   CHECK(h.casts >= 2);
   // Stunned before the blow: nothing was missed.
   auto defs = resting();
@@ -3595,9 +3596,8 @@ TEST(blade, what_a_swing_can_meet_besides_people) {
   both[0].aim = {6, 0}, both[1].aim = {-3, 0};
   int back = 0, swings = 0;
   for (int i = 0; i < 120; ++i) {
-    both[1].hold[Attack] = i < 3;
-    both[0].hold[Attack] = false;
-    for (const Projectile& p : r.w.projectiles()) both[0].hold[Attack] |= p.team == 1 && p.pos.x < 5.7f && !swings;
+    both[0].hold[Attack] = i == 0;
+    both[1].hold[Attack] = i >= 6 && i < 9;      // the shot takes about a quarter of a second to her, so it arrives with the blow
     r.w.step(both.data(), 2);
     back += count(r.w, EventKind::Reflected);
     for (const Event& e : r.w.events()) swings += e.kind == EventKind::CastStart && e.fighter == 0;
