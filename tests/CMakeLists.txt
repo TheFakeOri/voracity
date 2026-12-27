@@ -46,3 +46,7 @@ target_compile_definitions(vor_builds_tests PRIVATE VOR_ASSETS="${CMAKE_CURRENT_
 foreach(group share file advice next)
   add_test(NAME builds_${group} COMMAND vor_builds_tests ${group})
 endforeach()
+add_executable(vor_launcher_tests launcher_tests.cpp ../src/launcher/files.cpp)
+target_include_directories(vor_launcher_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(vor_launcher_tests PRIVATE VOR_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}")
+add_test(NAME launcher_files COMMAND vor_launcher_tests)
