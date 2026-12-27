@@ -4024,12 +4024,26 @@ TEST(warp, clouds_hang_at_the_edge_and_only_so_many) {
   CHECK(standing(r.w, "cloud") == 1);
   for (const Thing& t : r.w.things()) CHECK(std::abs(t.pos.x) <= 14);
   r.in.hold[Attack] = true;
-  int most = 0;
-  for (int i = 0; i < 1500; ++i) { r.step(); most = std::max(most, standing(r.w, "cloud")); }
-  CHECK(most > 12 && most <= 15);                         // so none of them goes long before its time
+  int most = 0, replaced = 0;
+  std::vector<std::pair<uint32_t, float>> before;         // the clouds of the step before, and their age
+  for (int i = 0; i < 1500; ++i) {
+    r.step();
+    std::vector<std::pair<uint32_t, float>> now;
+    for (const Thing& t : r.w.things()) if (!t.gone) now.push_back({uint32_t(t.id), t.age});
+    most = std::max(most, int(now.size()));
+    const auto stands = [&](uint32_t id) { return std::any_of(now.begin(), now.end(), [&](const auto& c) { return c.first == id; }); };
+    for (const auto& [id, age] : before) {
+      if (stands(id) || age > 11.9f) continue;            // still there, or its time was up
+      ++replaced;
+      CHECK(before.size() == 10);                         // only the eleventh drives one away, and that is the oldest
+      for (const auto& c : before) CHECK(c.second <= age);
+    }
+    before = now;
+  }
+  CHECK(most == 10 && replaced > 5);
   r.in.hold[Attack] = false, r.step(60);
   const int left = standing(r.w, "cloud");
-  r.step(9 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
+  r.step(9 * 60); CHECK(left == 10 && standing(r.w, "cloud") > 0);
   r.step(4 * 60); CHECK(standing(r.w, "cloud") == 0);
 }
 TEST(warp, displacement_gathers_everybody) {
