@@ -438,8 +438,9 @@ struct ShopDef { int price[kTiers]{500, 1250, 2500, 4500};
 bool loadShop(const std::string& path, ShopDef&, std::string& error);
 bool link(ShopDef&, const std::vector<CharacterDef>&, std::string& error);
 std::vector<LastingDef> lastingOf(const std::vector<CharacterDef>&, const ShopDef&);   // those of the characters, then those of the items
+// In a fight Input::order may be kGoThere, to where the aim is, or kHelpMe, which only teammates notice.
 // Input::order: an item to buy, one to sell, or done with shopping. In a draft: the item to take, or done, which takes whatever suits the fighter, or not done, which takes nothing (only once all places are full). Counts when it changes, so it may be sent for several steps.
-constexpr uint8_t kImbue = 201, kSell = 240, kDone = 250, kNotDone = 251; constexpr int kMostItems = 200;
+constexpr uint8_t kImbue = 201, kSell = 240, kDone = 250, kNotDone = 251, kGoThere = 252, kHelpMe = 253; constexpr int kMostItems = 200;
 inline uint8_t buying(int item) { return uint8_t(item + 1); }
 inline uint8_t selling(int place) { return uint8_t(kSell + place); }
 inline uint8_t imbuing(int place, int slot) { return uint8_t(kImbue + place * (kInputSlots - 1) + slot - 1); }      // binds what is in this place to the ability of this slot, any but the attack
@@ -452,10 +453,12 @@ struct LookDef { glm::vec3 sunDir{.62f, -.80f, .30f}, sunColor{7.6f, 5.8f, 3.7f}
   std::string cover; glm::vec2 coverHalf{0}; std::string chart; };  // a picture of the whole ground: red moss, green water, blue mist, alpha open sky
 struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = false; };
 inline bool isFire(const LightDef& l) { return l.flicker && l.radius >= 6; }   // a brazier; smaller lights that flicker are candles
+// Something worth having in the open middle of an arena: when it comes for the first time in a round, and how often after that.
+struct PrizeDef { glm::vec2 pos{0}; float radius = 0, height = 1.2f, first = 25, every = 45; int gold = 400; bool exists() const { return radius > 0; } };   // height: of where it is seen, metres
 struct ArenaDef { std::string title;         // the name people read
   std::string name, environment; LookDef look; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
   // Where groups of creatures live that belong to nobody, see World::camps(). `who` are ids of characters, `index` their places once a world is made.
-  struct Camp { glm::vec2 pos{0}; std::vector<std::string> who; std::vector<int> index; }; std::vector<Camp> camps;
+  struct Camp { glm::vec2 pos{0}; std::vector<std::string> who; std::vector<int> index; }; std::vector<Camp> camps; PrizeDef prize;
   std::vector<LightDef> lights; std::vector<glm::vec2> spawns;           // where the two of a duel start, or two teams; see World::places() for more
   float knell = 0;                             // on a large arena: a bell shows everybody where the others are, every so many seconds of a round. 0 = never
   float limit = 90;                            // seconds of a round until the hunger begins
@@ -679,8 +682,11 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
-  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; };
+// What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
+struct Prize { enum Kind : uint8_t { None, Hoard, Shrine }; uint8_t kind = None; int8_t team = -1; float held = 0; static constexpr float kHold = 3; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
 struct Again { int owner = 0, item = 0; float left = 0; glm::vec2 pos{0}, aim{0}; Effect effect;    // an attack that will happen once more, from where it was made
@@ -716,6 +722,11 @@ public:
   // Groups of wild creatures in the camps of the arena. To be called before seat(). Whoever kills one gets its gold, or some health if there is no shop.
   void camps(bool on) { wild_ = on && !arena().camps.empty(); }
   bool camps() const { return wild_; }
+  void prizes(bool on) { prizes_ = on; }                  // something lies in the middle at times, see PrizeDef
+  bool prizes() const { return prizes_ && arena().prize.exists(); }
+  const Prize& prize() const { return prize_; }
+  bool prizeIn(float seconds) const;                     // one comes in the step that is so far away
+  static constexpr float kPrizeWarning = 8;              // seconds everybody knows about it before
   static constexpr float kCampReturn = 30;               // seconds from the death of the last one of a group until all of them are back
   static constexpr float kBalm = .1f;                    // health for every piece of gold that is of no use
   void restart();                                        // new round, keeps the score
@@ -881,6 +892,8 @@ private:
   void rebuild();
   Ground ground() const;
   std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0; uint32_t rng_ = 1;
+  int inPrize(const Fighter&) const;                     // stands where it can take the prize
+  bool prizes_ = false; Prize prize_;
   bool wild_ = false;                                    // see camps()
   Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one
   struct Ops; friend struct Ops;
@@ -904,6 +917,7 @@ private:
     int target = -1, dodged = 0; float think = 0, seenAge = 0, aimError = 0, lead = 1, strafe = 1, strafeTime = 0, pathTime = 0;
     float evade = 0, stuckTime = 0, want = 1; glm::vec2 seenPos{0}, seenVel{0}, evadeDir{0}, waypoint{0}, stuckPos{0}, heading{0};
     int task = -1, taskPick = 0, arm = 0; float taskTime = 0; glm::vec2 taskAim{0};   // a move that has to be chosen or placed first; the weapon it wants
+    float called = 0; glm::vec2 calledTo{0};              // seconds it still follows the call of a teammate, and where that was
     float perched = 0;                                    // seconds on the card so far
     bool visible = false; float lost = 0; int avoided = 0, pick = 0; bool attack = false, skill = false, hopping = false, dashIn = false, dashOut = false;
   };

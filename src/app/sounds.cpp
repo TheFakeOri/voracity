@@ -17,6 +17,7 @@ void Sounds::newMatch(const World& w) {
   if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
 }
 
+void Sounds::flat(const char* cue, const char* what) { Play p; p.placed = false; audio_.cue(cue, what, p); }
 void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   const auto& fighters = w.fighters();
   auto known = [&](int id) { return id >= 0 && size_t(id) < fighters.size(); };

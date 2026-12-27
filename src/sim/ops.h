@@ -202,6 +202,9 @@ struct World::Ops {
   void deaths();
   void hunger();                                    // once a round has taken too long
   void rounds();
+  void prize();                                     // see PrizeDef
+  bool prizeCalls(const Fighter& bot, glm::vec2& to) const;
+  void ping(Fighter&, bool help, glm::vec2 at);
   void knell();
   float strides(Fighter&);
   void animate(Fighter&, float dt);

@@ -431,8 +431,14 @@ Input World::Ops::think(const Fighter& self) {
   }
   const bool blind = self.blinded > .3f;
   if (blind) m.visible = false;
-  // Out of sight: go to where the opponent was last seen, then look around.
-  if (!m.visible) {
+  m.called = std::max(0.f, m.called - kDt);
+  // Out of sight: go to where a teammate or the prize calls, or to where the opponent was last seen, then look around.
+  const bool called = m.called > 0 && glm::distance(self.pos, m.calledTo) > 1;
+  if (called && glm::distance(self.pos, m.seenPos) > 9) m.visible = false;       // whoever is that far away can wait
+  if (glm::vec2 to; !m.visible && (called || prizeCalls(self, to))) {
+    m.seenPos = called ? m.calledTo : to;
+    m.seenVel = {0, 0}, m.lost = 0;
+  } else if (!m.visible) {
     m.lost += kDt;
     constexpr float kSearch = 24;                // not farther than this from the last idea
     if (glm::distance(self.pos, m.seenPos) < .9f || m.lost > 3.5f + std::max(0.f, w.arena().half.x - 20) * .12f) {

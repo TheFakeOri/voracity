@@ -54,7 +54,7 @@ std::string versionOf(const std::string& files, const ArenaDef& arena, const std
   for (size_t i = 0; i < play.size() && arena.spawns.size() > 1; ++i) {
     World w(arena, defs, uint32_t(i + 1), shop);
     w.market(i ? Market::Rounds : Market::Draft); // both go shopping first
-    w.camps(i % 2 == 0);
+    w.camps(i % 2 == 0), w.prizes(true);
     w.addFighter(play[i], 0, Brain::Bot, arena.spawns[0]);
     w.addFighter(play[(i + 1) % play.size()], 1, Brain::Bot, arena.spawns[1]);
     w.seat();
@@ -534,7 +534,7 @@ void Session::begin() {
 void Session::start(uint32_t seed, const std::vector<Entry>& list) {
   World w(arenas_[size_t(rules_.map)], defs_, seed, shop_);
   w.market(rules_.market);
-  w.camps(rules_.camps);
+  w.camps(rules_.camps), w.prizes(rules_.camps);
   std::vector<int> teams;
   for (const Entry& e : list) teams.push_back(e.team);
   const std::vector<glm::vec2> at = w.places(teams);

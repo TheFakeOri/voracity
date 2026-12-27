@@ -100,7 +100,7 @@ void Game::newMatch() {
     offline_->addFighter(all[i].first, all[i].second, i == 0 ? Brain::Human : versusBot_ ? Brain::Bot : Brain::Dummy, at[i]);
     if (i) offline_->setLevel(int(i), BotLevel(level_));
   }
-  offline_->camps(camps_ && rounds_ > 0);
+  offline_->camps(camps_ && rounds_ > 0), offline_->prizes(camps_ && rounds_ > 0);
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, offline_->arena().limit);
   if (!content_.shop.items.empty()) offline_->market(rounds_ == 0 ? Market::Open : draftMode_ ? Market::Draft : Market::Rounds);
@@ -193,6 +193,7 @@ void Game::begin() {
   hud_.reset();
   stats_.begin(*world_, me_, mode_.names, mode_.online);
   entered_ = ended_ = posed_ = false;
+  prize_ = 0, prizeSoon_ = prizeShown_ = prizeTaken_ = calling_ = 0, order_ = 0, pings_.clear();
   close_ = 0;
   camera_.setZoom(zoom_);
   if (sounds_) sounds_->newMatch(*world_);
@@ -348,6 +349,8 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   if (in.keyDown(GLFW_KEY_D) || in.keyDown(GLFW_KEY_RIGHT)) m.x += 1;
   input_.move = m == glm::vec2(0) ? m : glm::normalize(m);
   input_.sights = false, input_.rise = 0;
+  if (in.keyPressed(GLFW_KEY_B) || (in.padDown(Pad::View) && in.padPressed(Pad::A))) call(false);
+  if (in.keyPressed(GLFW_KEY_N) || (in.padDown(Pad::View) && in.padPressed(Pad::B))) call(true);
   if (eye_ != me_ && (in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) || in.padPressed(Pad::RT))) watchNext();
   padded_ = in.padded();
   if (padded_ && m == glm::vec2(0)) input_.move = in.leftStick();
@@ -604,6 +607,8 @@ bool Game::step() {
   if (browsing_ && training() && page_.idle()) return true;      // the fight waits, only what is bought or sold happens
   Input in = input_;
   in.order = page_.order();
+  if (order_ && !in.order) in.order = order_;
+  order_ = 0;
   for (int k = 0; k < kItemKeys; ++k) in.use[k] = in.use[k] || used_[k] > 0, used_[k] = std::max(0.f, used_[k] - World::kStep);
   for (int s = 0; s < SlotCount; ++s) { in.hold[s] = in.hold[s] || latched_[s] > 0; latched_[s] = std::max(0.f, latched_[s] - World::kStep); }
   in.grow = in.grow || grow_ > 0, in.draft = in.draft || draft_ > 0;
@@ -691,6 +696,7 @@ void Game::handle(const Event& e) {
     return;
   }
   if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
+  if (middle(e)) return;
   if (e.kind == EventKind::Hunger) { camera_.shake(.5f); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
   if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.reset(); idle(); return; }
@@ -1341,6 +1347,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
   watch(dt);
+  updateMiddle(dt);
   sand_ = 0;
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
@@ -2205,6 +2212,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const auto close = [&](glm::vec3 body) { return !eyes && opening() && world_->def(me().def).eyes.exists() && glm::distance(scene.camera.eye, body) < .75f; };      // the camera is about to go in
   for (const Wall& w : content_.arena.walls) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
+  if (!posed) middle(scene);
   scene.env.hurt = posed ? 0.f : std::max(hurt_ * .3f, low);
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
@@ -2396,6 +2404,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
     if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * saturate(views_[i].seen * 2 - 1));
   }
+  mode.marks = marks();
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack] || eyes) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);

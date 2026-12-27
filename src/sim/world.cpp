@@ -216,6 +216,7 @@ void World::step(const Input* byFighter, size_t count) {
   }
 
   ops.knell();
+  ops.prize();
   // Everyone decides on the same picture of the world, then everyone acts.
   std::vector<Input> inputs(fighters_.size());
   for (size_t i = 0; i < fighters_.size(); ++i) {
@@ -357,6 +358,7 @@ void World::Ops::resetRound(std::vector<Event>& out) {
   w.boards_.clear();
   w.orbs_.clear();
   w.late_.clear();
+  w.prize_ = {};
   w.rebuild();
   w.phase_ = Phase::Countdown;
   w.phaseTime_ = 0;
@@ -383,7 +385,7 @@ void World::Ops::resetRound(std::vector<Event>& out) {
 
 void World::Ops::control(Fighter& f, const Input& in) {
   Memory& m = w.memory_[size_t(f.id)];
-  if (in.order != m.order) m.order = in.order, trade(f, in.order);
+  if (in.order != m.order) if (m.order = in.order; in.order == kGoThere || in.order == kHelpMe) ping(f, in.order == kHelpMe, in.aim); else trade(f, in.order);
   const bool waiting = w.phase_ == Phase::Countdown || w.phase_ == Phase::Shop;
   if (f.act == Act::Dead) {
     if (f.wild()) return lurk(f);

@@ -69,6 +69,7 @@ public:
   bool step();                                                  // one fixed simulation step; false = somebody's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
   void setTaste(float shake, bool numbers, bool aimHelp) { camera_.setShake(shake); mode_.numbers = numbers; aimHelp_ = aimHelp; }
+  void call(bool help);                  // the team, to where the player points or to its fighter
   void toggleMoves() { moves_ = !moves_; }
   bool looking() const { return inEyes() && !shopping(); }      // the mouse turns the view: the pointer belongs to the game
   void setLook(float speed) { look_ = speed; }
@@ -192,6 +193,18 @@ private:
   void coil(size_t index, float dt);          // long bodies, in serpent.cpp: every frame
   void coil(FrameScene&, size_t index, const Instance& head) const;
   float sand_ = 0;                            // how much of a storm the player is in
+  bool teamed() const;                        // somebody fights on the player's side
+  bool prizeInView() const;
+  bool middle(const Event&);                  // the prize and the calls, in middle_view.cpp; true = it was one of those
+  void middle(FrameScene&) const;
+  void updateMiddle(float dt);
+  std::vector<HudMode::Mark> marks() const;
+  struct Ping { glm::vec2 pos; int by; bool help; float age; };
+  std::vector<Ping> pings_;
+  int prize_ = 0;                             // what the player believes to lie in the middle, a Prize::Kind
+  float prizeSoon_ = 0, prizeShown_ = 0, prizeTaken_ = 0, calling_ = 0;
+  glm::vec3 prizeColor_{1};
+  uint8_t order_ = 0;                         // a call that goes out with the next step
   void orbs(FrameScene&) const;               // for whoever eats them
   Instance fighterInstance(size_t index) const;
   const ClipSet& clipsOf(const Fighter&) const;

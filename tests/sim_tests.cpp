@@ -5492,6 +5492,89 @@ TEST(camps, are_part_of_a_saved_world) {
   a.step(5), b.step(5);
   CHECK(a.w.checksum() == b.w.checksum());
 }
+// ---- the prize in the middle, and calls between teammates
+struct Middle {
+  static ArenaDef field() { ArenaDef a = flat(); a.prize = {{0, 0}, 3, 1, 4, 20, 400}; return a; }
+  World w;
+  std::vector<Input> in;
+  int promised = 0, there = 0, claimed = -1, earned = 0, pinged = -1;
+  vec2 pingedAt{0};
+  Middle(std::vector<std::pair<vec2, int>> who, Market m = Market::Rounds, Brain others = Brain::Human) : w(field(), Wild::defs(), 3, shelf()) {
+    w.market(m), w.prizes(true), w.playTo(3, 300);
+    for (size_t i = 0; i < who.size(); ++i) w.addFighter(0, who[i].second, i ? others : Brain::Human, who[i].first);
+    w.seat();
+    in.resize(who.size());
+    for (int i = 0; i < 4000 && w.phase() != Phase::Fighting; ++i) {
+      for (size_t f = 0; f < in.size(); ++f) in[f].order = w.phase() == Phase::Shop && i % 2 && !w.fighters()[f].done ? kDone : uint8_t(0);
+      w.step(in.data(), in.size());
+    }
+    for (Input& i : in) i.order = 0;
+  }
+  void step(float seconds) {
+    for (int i = int(std::lround(seconds / World::kStep)); i-- > 0;) {
+      w.step(in.data(), in.size());
+      for (const Event& e : w.events()) {
+        promised += e.kind == EventKind::Promised, there += e.kind == EventKind::Prized;
+        if (e.kind == EventKind::Claimed) claimed = e.fighter;
+        if (e.kind == EventKind::Earned) earned += int(e.amount);
+        if (e.kind == EventKind::Pinged) pinged = e.fighter, pingedAt = e.pos;
+      }
+    }
+  }
+  const Fighter& at(int i) const { return w.fighters()[size_t(i)]; }
+};
+TEST(prize, comes_on_time_and_goes_to_whoever_stands_there) {
+  Middle r({{{1, 0}, 0}, {{8, 0}, 1}});
+  r.step(3.5f);
+  CHECK(r.there == 0 && r.w.prize().kind == Prize::None);
+  r.step(1);
+  CHECK(r.there == 1 && r.w.prize().kind == Prize::Hoard);
+  const int before = r.at(0).gold;
+  r.step(2);
+  CHECK(r.claimed < 0);
+  r.step(1);
+  CHECK(r.claimed == 0 && r.w.prize().kind == Prize::None && r.earned == 400);
+  NEAR(r.at(0).gold, before + 400, 0);
+  r.step(8);                                       // the first one came too early to be announced, the next one comes after 24
+  CHECK(r.promised == 0);
+  r.step(9);
+  CHECK(r.promised == 1 && r.there == 2);
+}
+TEST(prize, waits_while_two_fight_over_it) {
+  Middle r({{{1, 0}, 0}, {{-1, 0}, 1}});
+  r.step(12);
+  CHECK(r.there == 1 && r.claimed < 0);
+  r.in[1].move = {-1, 0};
+  r.step(5);
+  CHECK(r.claimed == 0);
+}
+TEST(prize, heals_where_gold_is_worth_nothing) {
+  Middle r({{{1, 0}, 0}, {{8, 0}, 1}}, Market::Draft);
+  const_cast<Fighter&>(r.at(0)).health = 30;
+  r.step(8);
+  CHECK(r.claimed == 0 && r.earned == 0 && r.at(0).health > 45);
+}
+TEST(prize, pays_the_whole_team) {
+  Middle r({{{1, 0}, 0}, {{8, 0}, 1}, {{-8, 0}, 0}});
+  r.step(8);
+  CHECK(r.claimed == 0 && r.earned == 600);
+}
+TEST(prize, belongs_to_a_saved_match) {
+  Middle a({{{1, 0}, 0}, {{8, 0}, 1}}), b({{{1, 0}, 0}, {{8, 0}, 1}});
+  a.step(5);
+  CHECK(b.w.load(a.w.save()));
+  a.step(6), b.step(6);
+  CHECK(a.w.checksum() == b.w.checksum() && b.claimed == 0);
+}
+TEST(prize, calls_reach_the_bots_of_the_team) {
+  Middle r({{{-9, -7}, 0}, {{9, 7}, 1}, {{-8, 6}, 0}, {{9, 5}, 1}}, Market::Draft, Brain::Bot);
+  for (int i : {1, 3}) const_cast<Fighter&>(r.at(i)).stunned = 100;
+  r.in[0].order = kHelpMe;
+  r.step(.1f);
+  CHECK(r.pinged == 0 && glm::distance(r.pingedAt, r.at(0).pos) < .5f);
+  r.step(2.4f);
+  CHECK(glm::distance(r.at(2).pos, r.at(0).pos) < 5);
+}
 // ---- a ship that sees the world flat, and its hangar
 Rig ship(vec2 me, Brain foe, vec2 at, ArenaDef a = flat()) {
   Rig r(std::move(a), first("fulmar"), 1, me, foe, at);
