@@ -351,6 +351,56 @@ void Content::begin(int character, bool first) {
   renderer->fetch(coming.files, first);
   coming_.insert(first ? coming_.begin() : coming_.end(), std::move(coming));
 }
+std::vector<std::string> Content::filesOf(const ArenaDef& a) const {
+  std::vector<std::string> files;
+  for (const PropDef& prop : a.props) if (const std::string f = pathOf(assetDir, prop.model); std::find(files.begin(), files.end(), f) == files.end()) files.push_back(f);
+  return files;
+}
+void Content::approach(int to) {
+  if (to < 0 || size_t(to) >= arenas.size() || near(to)) return;
+  if (std::any_of(coming_.begin(), coming_.end(), [&](const Coming& c) { return c.character == -1 - to; })) return;
+  Coming coming{-1 - to, filesOf(arenas[size_t(to)])};
+  renderer->fetch(coming.files, true);
+  coming_.insert(coming_.begin(), std::move(coming));
+}
+bool Content::near(int to) const { return to == place || read_.count(to); }
+int Content::placeOf(const ArenaDef& a) const {
+  for (size_t i = 0; i < arenas.size(); ++i) if (arenas[i].name == a.name) return int(i);
+  return 0;
+}
+void Content::enter(int to) {
+  to = std::clamp(to, 0, int(arenas.size()) - 1);
+  if (to == place) return;
+  place = to, arena = arenas[size_t(to)];
+  std::erase_if(coming_, [&](const Coming& c) { return c.character == -1 - to; });
+  scenery.clear(), scenery2d.clear();
+  covered = false, chart = -1;
+  const fs::path assets(assetDir);
+  const ArenaDef& a = arena;
+  std::string problem;
+  std::map<std::string, ModelId> loaded;
+  int placed = 0;
+  renderer->fetch(filesOf(a), true);    // several at a time
+  for (const PropDef& prop : a.props) {
+    auto [it, fresh] = loaded.try_emplace(prop.model, -1);
+    if (fresh) {
+      it->second = loadFrom(*renderer, assets, prop.model, problem);
+      if (it->second < 0) logLine("skipping arena model " + prop.model + ": " + problem);
+    }
+    if (it->second < 0) continue;
+    ++placed;
+    Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin; i.still = true; i.reach = prop.reach;
+    i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), prop.pos), prop.yaw, glm::vec3(0, 1, 0)), prop.scale);
+    scenery.push_back(i);
+  }
+  if (!placed) buildPlainScenery(*renderer, assetDir, *this);
+  renderer->setScenery(scenery);
+  if (!a.look.cover.empty() && !(covered = renderer->loadCover(a.look.cover, problem))) logLine("the ground stays bare: " + problem);
+  if (!renderer->loadPage(flat::page(a), problem)) logLine("the flat world stays empty: " + problem);
+  if (!a.look.chart.empty() && (chart = renderer->loadPicture(a.look.chart, problem, 4, 3)) < 0) logLine("there is no map in the corner: " + problem);
+  if (!a.environment.empty() && !renderer->loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
+  read_.insert(to);
+}
 bool Content::proceed(float seconds) {
   const auto start = std::chrono::steady_clock::now();
   // Whatever has been read goes to the graphics card, a little per frame. Whoever has everything can come on, whether or not those before have.
@@ -367,6 +417,7 @@ bool Content::proceed(float seconds) {
     if (!c.files.empty()) continue;
     const int character = c.character;
     coming_.erase(coming_.begin() + std::ptrdiff_t(i));
+    if (character < 0) { read_.insert(-1 - character); return coming_.empty(); }
     std::string problem;
     if (!prepare(character, problem)) logLine(problem);
     return coming_.empty();
@@ -451,41 +502,20 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     return id;
   };
   c.art = {picture("grudge/fx/smoke_puff.png", 2), picture("grudge/fx/bleed_splat.png", 2), picture("grudge/fx/crater_decal_rage.png", 4), picture("maud/fx/square_edge.png", 1), picture("maud/fx/square_carving.png", 1)};
-  // Arena
-  bool placeFound = false;
+  // Arenas
   for (const char* name : {"knellwater.json", "ruins.json"}) {
     const fs::path file = assets / "arena" / name;
-    placeFound = loadArena(narrow(file), c.arena, problem);
-    if (placeFound) { c.rules += rulesIn(file); break; }
-    logLine("going on without an arena: " + problem);
+    ArenaDef a;
+    if (!loadArena(narrow(file), a, problem)) { logLine("going on without an arena: " + problem); continue; }
+    c.rules += rulesIn(file), c.arenas.push_back(std::move(a));
   }
-  if (!placeFound) c.arena = fallbackArena();
-  ArenaDef& a = c.arena;
-  if (a.spawns.empty()) a.spawns.push_back({-a.half.x * .6f, 0});
-  if (a.spawns.size() < 2) a.spawns.push_back(-a.spawns[0]);
-  std::map<std::string, ModelId> loaded;
-  int placed = 0;
-  std::vector<std::string> files;
-  for (const PropDef& prop : a.props) if (const std::string f = pathOf(assets, prop.model); std::find(files.begin(), files.end(), f) == files.end()) files.push_back(f);
-  renderer.fetch(files, true);          // several at a time
-  for (const PropDef& prop : a.props) {
-    auto [it, fresh] = loaded.try_emplace(prop.model, -1);
-    if (fresh) {
-      it->second = loadFrom(renderer, assets, prop.model, problem);
-      if (it->second < 0) logLine("skipping arena model " + prop.model + ": " + problem);
-    }
-    if (it->second < 0) continue;
-    ++placed;
-    Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin; i.still = true; i.reach = prop.reach;
-    i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), prop.pos), prop.yaw, glm::vec3(0, 1, 0)), prop.scale);
-    c.scenery.push_back(i);
+  if (c.arenas.empty()) c.arenas.push_back(fallbackArena());
+  for (ArenaDef& a : c.arenas) {
+    if (a.spawns.empty()) a.spawns.push_back({-a.half.x * .6f, 0});
+    if (a.spawns.size() < 2) a.spawns.push_back(-a.spawns[0]);
   }
-  if (!placed) buildPlainScenery(renderer, assetDir, c);
-  renderer.setScenery(c.scenery);
-  if (!a.look.cover.empty() && !(c.covered = renderer.loadCover(a.look.cover, problem))) logLine("the ground stays bare: " + problem);
-  if (!renderer.loadPage(flat::page(a), problem)) logLine("the flat world stays empty: " + problem);
-  if (!a.look.chart.empty() && (c.chart = renderer.loadPicture(a.look.chart, problem, 4, 3)) < 0) logLine("there is no map in the corner: " + problem);
-  if (!a.environment.empty() && !renderer.loadEnvironment(a.environment, problem)) logLine("using the built-in sky: " + problem);
+  c.arena = c.arenas[0];                // a place to begin with; somebody still has to enter() one
+  c.place = -1;
   return true;
 }
 }

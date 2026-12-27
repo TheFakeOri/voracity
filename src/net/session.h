@@ -32,12 +32,15 @@ public:
     int rounds = 3, places = kPlaces;
     Market market = Market::Rounds;
     bool camps = true;                              // wild creatures live in the arena
+    int map = 0;                                    // which arena
     bool operator==(const Rules&) const = default;
   };
   struct Invitation { uint64_t lobby = 0; std::string from; double until = 0; };
 
   Session(ArenaDef, std::vector<CharacterDef>, std::string version, ShopDef = {});
   ~Session();
+  void alsoAt(ArenaDef a) { arenas_.push_back(std::move(a)); }              // one more arena to choose from, before the first lobby
+  int maps() const { return int(arenas_.size()); }
 
   void hostSteam(steam::Reach);
   void joinSteam(uint64_t lobby);
@@ -127,7 +130,7 @@ private:
   int smallerSide() const;
   bool everybodyReady() const;
 
-  ArenaDef arena_;
+  std::vector<ArenaDef> arenas_;
   std::vector<CharacterDef> defs_;
   ShopDef shop_;
   bool playable(int c) const { return c >= 0 && size_t(c) < defs_.size() && !defs_[size_t(c)].hidden; }

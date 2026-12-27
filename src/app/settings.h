@@ -22,6 +22,7 @@ struct Settings {
   int rounds = 3, level = 1;               // the last choice for a match against the bot
   bool draft = false;                      // and how one gets items in it
   bool camps = true;                       // and whether wild creatures are about
+  int mode = 0, map = 0;                   // who fights whom (kModes in front.h) and where
   std::string fighter, rival;              // ids of the last ones chosen
   bool changed = false;                    // since the last load or save
   static constexpr int kLimits[] = {0, 30, 60, 75, 90, 120, 144, 165, 240};

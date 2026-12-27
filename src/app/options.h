@@ -10,6 +10,8 @@ struct Options {
   int rounds = 0;           // rounds that win the match when starting straight in a fight; 0 = no end
   bool draft = false;       // with items to choose from instead of the shop
   bool camps = true;        // with wild creatures
+  int mode = 0;             // of kModes in front.h
+  std::string map;          // file name of an arena without its ending; empty = the large one
   bool direct = false;      // something was asked for that skips the title screen
   uint32_t seed = 1;
   std::string script;       // empty = live input

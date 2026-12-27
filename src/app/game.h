@@ -34,7 +34,8 @@ public:
   bool finished() const { return !match_ && world_->matchOver() && (ended_ || world_->phaseTime() > 5.4f); }    // offline: there is a winner, and everybody has seen it
   int victor() const;                    // the fighter who has won the match, once the camera shows it; or -1. The player rather than a teammate
   void skipEnding() { if (victor() >= 0) ended_ = true; }
-  float pace() const;                    // offline: the last blow of a match in slow motion
+  void hurry(bool on) { hurry_ = on && offline_ && !match_ && crowd() && eye_ != me_ && world_->phase() == Phase::Fighting; }       // while a key is held
+  float pace() const;                    // offline: the last blow of a match in slow motion, and faster while the player hurries
   const MatchReport& report() const { return stats_.report(); }
   void nextCharacter();
   void nextOpponent();                   // any character can face any other, itself included
@@ -252,6 +253,8 @@ private:
   bool versusBot_, log_, patient_ = true;
   HudMode mode_;
   int rounds_ = 0, level_ = 1;
+  std::vector<std::pair<int, int>> others_;  // in a larger offline match: character and team of everybody after the player
+  bool hurry_ = false;                       // the player has fallen and doesn't want to watch the rest
   bool draftMode_ = false, camps_ = true;    // see MatchPlan
   bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
   float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner

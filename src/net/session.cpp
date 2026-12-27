@@ -4,7 +4,7 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 27;                       // raise it when messages change, or rules that no fight between two bots shows
+constexpr int kProtocol = 28;                       // raise it when messages change, or rules that no fight between two bots shows
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr double kSilenceOfMany = 5;               // in a match of three or more, who all have to wait for the one who is silent
 constexpr double kCount = 3, kPings = 1;           // seconds before a match once everybody is ready; between two reports of the pings
@@ -67,7 +67,7 @@ std::string versionOf(const std::string& files, const ArenaDef& arena, const std
   return text;
 }
 
-Session::Session(ArenaDef arena, std::vector<CharacterDef> defs, std::string version, ShopDef shop) : arena_(std::move(arena)), defs_(std::move(defs)), shop_(std::move(shop)), version_(std::move(version)) {
+Session::Session(ArenaDef arena, std::vector<CharacterDef> defs, std::string version, ShopDef shop) : arenas_{std::move(arena)}, defs_(std::move(defs)), shop_(std::move(shop)), version_(std::move(version)) {
   if (shop_.items.empty()) rules_.market = Market::Closed;
 }
 Session::~Session() { leave(); }
@@ -216,8 +216,9 @@ void Session::setRules(Rules r) {
   if (!hosting_ || stage_ != Stage::Lobby) return;
   r.places = std::clamp(r.places, std::max(2, people()), kPlaces);
   if (shop_.items.empty()) r.market = Market::Closed;
+  r.map = std::clamp(r.map, 0, maps() - 1);
   if (r == rules_) return;
-  const bool sides = r.teams && !rules_.teams, agreeAgain = r.rounds != rules_.rounds || r.teams != rules_.teams || r.market != rules_.market || r.camps != rules_.camps;
+  const bool sides = r.teams && !rules_.teams, agreeAgain = r.rounds != rules_.rounds || r.teams != rules_.teams || r.market != rules_.market || r.camps != rules_.camps || r.map != rules_.map;
   if (sides) for (size_t i = 0; i < seats_.size(); ++i) seats_[i].side = int(i % 2);
   if (r.places != rules_.places && !local_) steam::setSeats(r.places);
   rules_ = r;
@@ -279,7 +280,7 @@ void Session::tellAll() {
   for (const auto& l : links_) if (Seat* s = seatOf(l->id)) s->ping = int(std::lround(l->channel.roundTrip() * 1000));
   for (const auto& l : links_) {
     Writer w;
-    w.u8(LobbyIs).u8(uint8_t(l->id)).u8(uint8_t(l->echo)).u8(edition_).u8(rules_.teams).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.places)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(running_);
+    w.u8(LobbyIs).u8(uint8_t(l->id)).u8(uint8_t(l->echo)).u8(edition_).u8(rules_.teams).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.places)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(uint8_t(rules_.map)).u8(running_);
     w.u8(startsAt_ < 0 ? uint8_t(255) : uint8_t(std::clamp(int(startsIn() * 10), 0, 250))).u8(uint8_t(seats_.size()));
     for (const Seat& s : seats_)
       w.u8(uint8_t(s.id)).u8(uint8_t(s.bot | s.ready << 1 | s.playing << 2)).u8(uint8_t(s.character)).u8(uint8_t(s.side)).u8(uint8_t(s.level)).u16(uint16_t(std::clamp(s.ping, 0, 9999))).u8(uint8_t(s.wins)).text(s.name);
@@ -292,11 +293,11 @@ void Session::readLobby(Reader& r) {
   Rules rules;
   rules.teams = r.u8() != 0, rules.rounds = r.u8(), rules.places = r.u8();
   const uint8_t market = r.u8();
-  rules.camps = r.u8() != 0;
+  rules.camps = r.u8() != 0, rules.map = r.u8();
   const bool running = r.u8() != 0;
   const int starts = r.u8();
   std::vector<Seat> seats(r.u8());
-  if (seats.size() > size_t(kPlaces) || rules.rounds < 1 || rules.places < 2 || rules.places > kPlaces || market > uint8_t(Market::Draft)) return;
+  if (seats.size() > size_t(kPlaces) || rules.rounds < 1 || rules.places < 2 || rules.places > kPlaces || market > uint8_t(Market::Draft) || rules.map >= maps()) return;
   rules.market = Market(market);
   bool there = false;
   for (Seat& s : seats) {
@@ -323,6 +324,7 @@ void Session::tellSteam() {
   steam::setLobbyData("rounds", std::to_string(rules_.rounds));
   steam::setLobbyData("mode", rules_.teams ? "teams" : "alone");
   steam::setLobbyData("items", rules_.market == Market::Draft ? "draft" : "shop");
+  steam::setLobbyData("map", std::to_string(rules_.map));
   steam::setLobbyData("camps", rules_.camps ? "on" : "off");
   steam::setLobbyData("players", std::to_string(people()));
   steam::setLobbyData("places", std::to_string(rules_.places));
@@ -466,9 +468,9 @@ void Session::read(Link& l, const Bytes& m) {
       Rules rules = rules_;
       rules.rounds = r.u8();
       const uint8_t market = r.u8();
-      rules.camps = r.u8() != 0;
+      rules.camps = r.u8() != 0, rules.map = r.u8();
       std::vector<Entry> list(r.u8());
-      bool fits = list.size() >= 2 && list.size() <= size_t(kPlaces) && rules.rounds > 0 && market <= uint8_t(Market::Draft);
+      bool fits = list.size() >= 2 && list.size() <= size_t(kPlaces) && rules.rounds > 0 && market <= uint8_t(Market::Draft) && rules.map < maps();
       bool there = false;
       for (Entry& e : list) {
         e.seat = r.u8(), e.bot = r.u8() != 0, e.character = r.u8(), e.team = r.u8(), e.level = std::min<int>(r.u8(), 3), e.name = cut(r.text());
@@ -523,14 +525,14 @@ void Session::begin() {
   for (const Seat& s : seats_) list.push_back({s.id, s.bot, s.character, rules_.teams ? s.side : int(list.size()), s.level, s.name});
   ++matchId_;
   Writer w;
-  w.u8(Go).u8(matchId_).u32(seed).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(uint8_t(list.size()));
+  w.u8(Go).u8(matchId_).u32(seed).u8(uint8_t(rules_.rounds)).u8(uint8_t(rules_.market)).u8(rules_.camps).u8(uint8_t(rules_.map)).u8(uint8_t(list.size()));
   for (const Entry& e : list) w.u8(uint8_t(e.seat)).u8(e.bot).u8(uint8_t(e.character)).u8(uint8_t(e.team)).u8(uint8_t(e.level)).text(e.name);
   for (auto& l : links_) l->channel.reliable(w.out);
   start(seed, list);
   changed(false);
 }
 void Session::start(uint32_t seed, const std::vector<Entry>& list) {
-  World w(arena_, defs_, seed, shop_);
+  World w(arenas_[size_t(rules_.map)], defs_, seed, shop_);
   w.market(rules_.market);
   w.camps(rules_.camps);
   std::vector<int> teams;

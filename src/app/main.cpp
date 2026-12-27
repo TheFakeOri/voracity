@@ -170,6 +170,12 @@ int run(const Options& options) {
     if (id->empty()) continue;
     if (*index = content.find(*id); !content.playable(*index)) { showError("There is no character called " + *id + "."); return 2; }
   }
+  int map = 0;
+  if (!options.map.empty()) {
+    const std::vector<std::string> names{"knellwater", "ruins"};
+    map = int(std::find(names.begin(), names.end(), options.map) - names.begin());
+    if (map >= int(content.arenas.size())) { showError("There is no arena called " + options.map + "."); return 2; }
+  }
   const bool begins = options.menu || !options.direct;      // with the title screen, else straight in a fight
   const Roster roster = loadRoster(content);
   Stage stage;
@@ -201,7 +207,10 @@ int run(const Options& options) {
   if (begins && options.character.empty()) chosen[0] = front.plan.me;
   if (begins && options.versus.empty()) chosen[1] = front.plan.rival;
   front.plan.me = chosen[0], front.plan.rival = chosen[1];
+  if (scripted) front.repeat(options.seed);
   for (int i : chosen) if (!content.prepare(i, error)) { showError(error); return 1; }
+  if (options.map.empty() && begins) map = front.plan.map; else front.plan.map = map;
+  content.enter(map);
   Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
   Builds& builds = game.builds();
   if (!content.shop.items.empty() && !loadAdvice(assets + "/builds.json", content.shop, builds.advice, error)) logLine("no items are recommended for anybody: " + error);
@@ -211,12 +220,14 @@ int run(const Options& options) {
   builds.paste = [&] { const char* text = glfwGetClipboardString(window.handle); return std::string(text ? text : ""); };
   if (options.rounds) front.plan.rounds = options.rounds;
   if (options.level >= 0) front.plan.level = options.level;
-  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft, options.camps}, game.start(front.plan, true);
+  if (options.mode) front.plan.kind = options.mode;
+  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft, options.camps, options.mode, map}, front.settle(), game.start(front.plan, true);
   else if (chosen[0] != game.character() || chosen[1] != game.opponent()) game.choose(chosen[0], chosen[1]);
   if (!scripted) game.loadInBackground();
   if (options.zoom != 1) game.setZoom(options.zoom);
   PauseMenu menu;
-  net::Session session(content.arena, content.defs, net::versionOf(content.rules, content.arena, content.defs, content.shop), content.shop);
+  net::Session session(content.arenas[0], content.defs, net::versionOf(content.rules, content.arenas[0], content.defs, content.shop), content.shop);
+  for (size_t i = 1; i < content.arenas.size(); ++i) session.alsoAt(content.arenas[i]);
   OnlineMenu lobby(session, content, roster, stage);
   session.update(glfwGetTime());
   session.choose(chosen[0]);
@@ -322,6 +333,7 @@ int run(const Options& options) {
     else if (invited && !session.invitation() && input.padPressed(Pad::Menu)) input.releaseAll();       // "Not now" doesn't open the menu as well
     const bool online = game.online();
     for (const net::Session::Seat& s : session.seats()) if (content.playable(s.character) && content.state(s.character) == Content::Ready::No) content.begin(s.character);     // the match should not have to wait for them
+    if (session.stage() == Stage::Lobby) content.approach(session.rules().map);
     if (!scripted) content.proceed(.006f);
     else if (front.open() || lobby.open()) while (!content.proceed(1)) std::this_thread::sleep_for(std::chrono::milliseconds(2));      // a script always sees the same
 
@@ -396,6 +408,7 @@ int run(const Options& options) {
       if (input.keyPressed(GLFW_KEY_H) || input.padPressed(Pad::View)) game.toggleMoves();
       if (!online && game.opening() && (input.confirmed() || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
       if (input.confirmed()) game.skipEnding();
+      game.hurry(input.keyDown(GLFW_KEY_SPACE) || input.padDown(Pad::A));
       if (game.training()) {
         if (input.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());
         if (input.keyPressed(GLFW_KEY_PAGE_UP)) game.nextCharacter();

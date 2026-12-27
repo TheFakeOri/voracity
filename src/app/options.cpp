@@ -9,6 +9,8 @@ const char* usage() {
          "  --rounds N             against the bot: whoever wins N rounds wins the match\n"
          "  --draft                with --rounds: choose one of four items before each round instead of buying them\n"
          "  --no-camps             without the wild creatures that carry gold\n"
+         "  --mode N               with --rounds, who fights whom: 0 a duel, 1 to 4 three to six on their own, 5 two teams of two, 6 of three\n"
+         "  --map NAME             where: knellwater or ruins\n"
          "  --level NAME           how well the bot plays: easy, normal, hard or brutal\n"
          "  --opponent dummy|bot   who to fight (default dummy)\n"
          "  --character ID         start as this character, for example tack\n"
@@ -46,7 +48,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--menu") { o.menu = true; continue; }
     if (a == "--mute") { o.mute = true; continue; }
     if (a == "--help" || a == "-h") { o.help = true; continue; }
-    if (a != "--script" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "--rounds" && a != "--level" && a != "--portraits" && a != "--speed-test" && a != "+connect_lobby") {
+    if (a != "--script" && a != "--mode" && a != "--map" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "--rounds" && a != "--level" && a != "--portraits" && a != "--speed-test" && a != "+connect_lobby") {
       error = "Unknown option " + a + ".\n\n" + usage();
       return false;
     }
@@ -61,6 +63,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     else if (a == "--join") o.join = v;
     else if (a == "--character") o.character = v;
     else if (a == "--versus") o.versus = v;
+    else if (a == "--map") o.map = v;
     else if (a == "--sound-out") o.soundOut = v;
     else if (a == "+connect_lobby") o.lobby = std::strtoull(v, nullptr, 10);
     else if (a == "--host") {
@@ -83,6 +86,9 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     } else if (a == "--rounds") {
       if (!toNumber(v, n) || n < 1 || n > 10) { error = "--rounds must be between 1 and 10."; return false; }
       o.rounds = int(n), o.versusBot = true;
+    } else if (a == "--mode") {
+      if (!toNumber(v, n) || n > 6) { error = "--mode must be between 0 and 6."; return false; }
+      o.mode = int(n);
     } else if (a == "--level") {
       constexpr const char* kNames[] = {"easy", "normal", "hard", "brutal"};
       for (int i = 0; i < 4; ++i) if (!std::strcmp(v, kNames[i])) o.level = i;

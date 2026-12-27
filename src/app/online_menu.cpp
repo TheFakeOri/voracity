@@ -12,6 +12,7 @@ namespace {
 constexpr size_t kGames = 9, kFriends = 8;    // rows that fit
 constexpr double kSearchAgain = 8, kInviteAgain = 10;
 constexpr float kEdge = 88, kWord = 5;        // kWord: seconds a line about somebody stays
+constexpr int kFirst = 5;                      // rules in the first row
 constexpr float kCardHigh = 158, kRuleWide = 186, kFighters = 620;     // kFighters: how wide the two rows of fighters are
 std::string places(int now, int of) { return std::to_string(now) + " of " + std::to_string(of); }
 }
@@ -58,8 +59,8 @@ void OnlineMenu::setStage(glm::vec2 screen) {
 // The player blue, a teammate green, everybody else red once there are teams.
 glm::vec4 OnlineMenu::toneOf(const Seat& s) const { return s.id == session_.me().id ? kOwn : !session_.rules().teams ? kBone : s.side == session_.me().side ? kMate : kFoe; }
 
-Box OnlineMenu::sheet(const Ui& ui) { return {{ui.room.x - kEdge - 380, 136}, {380, 560}}; }
-Box OnlineMenu::rule(const Ui& ui, int i) { return {{ui.room.x - kEdge - float(RuleCount - i) * (kRuleWide + 10) + 10, 48}, {kRuleWide, 66}}; }
+Box OnlineMenu::sheet(const Ui& ui) { return {{ui.room.x - kEdge - 380, 198}, {380, 546}}; }
+Box OnlineMenu::rule(const Ui& ui, int i) { return {{ui.room.x - kEdge - float((i < kFirst ? kFirst : int(RuleCount)) - i) * (kRuleWide + 10) + 10, i < kFirst ? 48.f : 122.f}, {kRuleWide, 66}}; }
 std::string OnlineMenu::ruleText(int i) const {
   const net::Session::Rules& r = session_.rules();
   switch (i) {
@@ -67,6 +68,7 @@ std::string OnlineMenu::ruleText(int i) const {
     case Mode: return r.teams ? "Two teams" : "Everyone alone";
     case Rounds: return std::to_string(r.rounds) + (r.rounds == 1 ? " round" : " rounds");
     case Camps: return r.camps ? "On" : "Off";
+    case Map: return content_.arenas[size_t(std::clamp(r.map, 0, int(content_.arenas.size()) - 1))].name;
     default: return r.market == Market::Draft ? "Draft" : r.market == Market::Closed ? "None" : "Shop";
   }
 }
@@ -209,6 +211,7 @@ void OnlineMenu::press(const Button& b) {
       if (b.who == Mode) r.teams = !r.teams;
       if (b.who == Items) r.market = r.market == Market::Draft ? Market::Rounds : Market::Draft;
       if (b.who == Camps) r.camps = !r.camps;
+      if (b.who == Map) r.map = (r.map + b.step + session_.maps()) % session_.maps();
       if (b.who == Rounds) {
         const int n = int(std::size(kChoices)), at = int(std::find(std::begin(kChoices), std::end(kChoices), r.rounds) - std::begin(kChoices));
         r.rounds = kChoices[std::clamp(at + b.step, 0, n - 1)];
@@ -312,12 +315,14 @@ void OnlineMenu::drawLobby(Ui& ui) const {
   const std::string reach = session_.local() ? (session_.hosting() ? "Local network, " + net::localAddress() : "Local network") : session_.hosting() ? (session_.reach() == steam::Reach::Friends ? "For friends" : "Open to everyone") : "Hosted by " + session_.seats().front().name;
   heading(ui, {kEdge, 92}, "LOBBY", Ui::fit(reach, 420, {17, kBrass, kNarrow, .30f}));
   ui.text({kEdge + 262, 98}, places(int(session_.seats().size()), rules.places), {20, kDim, kNarrow, .05f});
-  constexpr const char* kTitles[] = {"PLACES", "WHO FIGHTS WHOM", "FIRST TO", "ITEMS", "CREATURES"};
+  constexpr const char* kTitles[] = {"PLACES", "WHO FIGHTS WHOM", "FIRST TO", "ITEMS", "CREATURES", "MAP"};
   for (int i = 0; i < RuleCount; ++i) {
     const Box b = rule(ui, i);
     ui.rect({b.pos + glm::vec2(0, 26), {b.size.x, 40}}, with(kInk, .72f), 2), ui.frame({b.pos + glm::vec2(0, 26), {b.size.x, 40}}, with(kBone, .12f), 1, 2);
     ui.text({b.mid().x, b.pos.y + 10}, kTitles[i], {14, kBrass, kNarrow, .16f, 1});
-    ui.text({b.mid().x, b.pos.y + 46}, ruleText(i), {20, kBone, kNarrow, .03f, 1, 0});
+    Letters l{20, kBone, kNarrow, .03f, 1, 0};
+    l.size *= std::min(1.f, (b.size.x - 72) / Ui::width(ruleText(i), l));
+    ui.text({b.mid().x, b.pos.y + 46}, ruleText(i), l);
   }
   for (const Column& c : columns(ui)) drawColumn(ui, c);
   // One line about how things stand, or what has just happened.

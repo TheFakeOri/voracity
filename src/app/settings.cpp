@@ -19,7 +19,7 @@ void Settings::load() {
   const auto flag = [&](const char* key, bool& to) { if (const auto it = j.find(key); it != j.end() && it->is_boolean()) to = it->get<bool>(); };
   const auto number = [&](const char* key, int& to, int most, int step) { if (const auto it = j.find(key); it != j.end() && it->is_number()) to = int(std::clamp(it->get<double>(), 0., double(most)) / step + .5) * step; };
   const auto text = [&](const char* key, std::string& to) { if (const auto it = j.find(key); it != j.end() && it->is_string()) to = it->get<std::string>(); };
-  number("volume", volume, 100, 10), number("shake", shake, 100, 50), number("look", look, 300, 10), number("rounds", rounds, 10, 1), number("bot", level, 3, 1);
+  number("volume", volume, 100, 10), number("shake", shake, 100, 50), number("look", look, 300, 10), number("rounds", rounds, 10, 1), number("bot", level, 3, 1), number("mode", mode, 6, 1), number("map", map, 9, 1);
   if (const auto it = j.find("beat"); it != j.end() && it->is_number()) beat = int(std::lround(std::clamp(it->get<double>(), -100., 150.) / 10)) * 10;
   number("fight", fight, 100, 10), number("surroundings", around, 100, 10), number("menus", menus, 100, 10), number("scale", scale, 100, 10), number("limit", limit, 240, 1);
   if (scale > 0) scale = std::max(50, scale);
@@ -37,7 +37,7 @@ void Settings::save() {
   if (!changed) return;
   changed = false;
   std::ofstream(file()) << nlohmann::json{{"volume", volume}, {"muted", muted}, {"fight", fight}, {"surroundings", around}, {"menus", menus}, {"scale", scale}, {"vsync", vsync}, {"limit", limit}, {"fullscreen", fullscreen}, {"shake", shake}, {"look", look}, {"beat", beat}, {"quality", quality + 1}, {"suits", suits + 1}, {"card", card}, {"numbers", numbers}, {"frames", frames}, {"aim_help", aimHelp},
-                                        {"rounds", rounds}, {"bot", level}, {"draft", draft}, {"camps", camps}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
+                                        {"rounds", rounds}, {"bot", level}, {"mode", mode}, {"map", map}, {"draft", draft}, {"camps", camps}, {"fighter", fighter}, {"rival", rival}}.dump(2) << '\n';
 }
 void Settings::turn(int steps, bool wrap) {
   const int now = muted ? 0 : volume;

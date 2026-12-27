@@ -974,7 +974,8 @@ void Hud::watching(Ui& ui, const Content& content, const Roster& roster, const W
   drawPortrait(ui, content, roster.of(f.self), face);
   ui.text({face.right() + 14, b.pos.y + 22}, "WATCHING", {14, kDim, kNarrow, .18f, 0, 0});
   ui.text({face.right() + 14, b.pos.y + 48}, name, l);
-  hints(ui, {b.right() - 14, b.mid().y}, {{"LMB", "Next"}});
+  if (mode.online) hints(ui, {b.right() - 14, b.mid().y}, {{"LMB", "Next"}});
+  else hints(ui, {b.right() - 14, b.mid().y - 14}, {{"LMB", "Next"}}), hints(ui, {b.right() - 14, b.mid().y + 16}, {{"Space", "Faster"}});
 }
 
 // The camera shows both fighters before the first round, or the arena when there are more.

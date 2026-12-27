@@ -84,16 +84,22 @@ void Game::watchNext() {
 
 void Game::newMatch() {
   if (match_) return;
-  for (int i : {character_, opponent_}) if (std::string problem; !content_.prepare(i, problem)) logLine(problem);
+  std::vector<std::pair<int, int>> all{{character_, 0}};
+  if (others_.empty()) all.push_back({opponent_, 1}); else all.insert(all.end(), others_.begin(), others_.end());
+  for (const auto& [i, team] : all) if (std::string problem; !content_.prepare(i, problem)) logLine(problem);
   std::vector<std::pair<int, int>> kept;      // an item and the ability it is bound to: in training you keep your items when somebody else takes the field
   if (offline_ && training() && world_->market() == Market::Open) {
     const Fighter& f = world_->fighters()[size_t(me_)];
     for (int i = 0; i < kItems; ++i) if (f.items[i]) kept.push_back({f.items[i] - 1, f.self == character_ ? f.imbued[i] : 0});
   }
   offline_ = std::make_unique<World>(content_.arena, content_.defs, seed_ + uint32_t(matches_++), content_.shop);
-  offline_->addFighter(character_, 0, Brain::Human, content_.arena.spawns[0]);
-  offline_->addFighter(opponent_, 1, versusBot_ ? Brain::Bot : Brain::Dummy, content_.arena.spawns[1]);
-  offline_->setLevel(1, BotLevel(level_));
+  std::vector<int> teams;
+  for (const auto& [who, team] : all) teams.push_back(team);
+  const std::vector<glm::vec2> at = offline_->places(teams);
+  for (size_t i = 0; i < all.size(); ++i) {
+    offline_->addFighter(all[i].first, all[i].second, i == 0 ? Brain::Human : versusBot_ ? Brain::Bot : Brain::Dummy, at[i]);
+    if (i) offline_->setLevel(int(i), BotLevel(level_));
+  }
   offline_->camps(camps_ && rounds_ > 0);
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, offline_->arena().limit);
@@ -102,6 +108,11 @@ void Game::newMatch() {
   world_ = offline_.get();
   me_ = 0;
   mode_ = {versusBot_, false, {"You", versusBot_ ? std::string(kLevels[level_].name) + " bot" : "Dummy"}};
+  if (all.size() > 2) for (size_t i = 1; i < all.size(); ++i) {
+    const auto same = [&](size_t end) { return std::count_if(all.begin() + 1, all.begin() + std::ptrdiff_t(end), [&](const auto& o) { return o.first == all[i].first; }); };
+    mode_.names.resize(all.size());
+    mode_.names[i] = content_.defs[size_t(all[i].first)].name + (same(i) > 0 ? " " + std::to_string(same(i) + 1) : "");
+  }
   begin();
   if (rounds_ == 0) for (size_t i = 0; i < kept.size(); ++i) {
     page_.ask(buying(kept[i].first));
@@ -114,6 +125,9 @@ void Game::start(const MatchPlan& plan, bool opening) {
   if (match_) return;
   nextCharacter_ = nextOpponent_ = -1;
   character_ = plan.me, opponent_ = plan.rival;
+  others_.clear();
+  if (plan.crowd()) for (int i = 1; i < plan.mode().fighters(); ++i) others_.push_back({plan.seat(i), plan.team(i)});
+  content_.enter(plan.training ? 0 : plan.map);
   versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
   rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps;
   opens_ = opening && !plan.training;
@@ -128,12 +142,14 @@ int Game::victor() const {
   return best;
 }
 float Game::pace() const {
+  if (hurry_) return 4;
   if (match_ || !world_->matchOver()) return 1;
   return .24f + .76f * saturate((world_->phaseTime() - .28f) / .20f);
 }
 void Game::startOnline(net::Rollback& match, const std::vector<std::string>& names) {
   match_ = &match;
   world_ = &match.world();
+  content_.enter(content_.placeOf(world_->arena()));
   me_ = match.me();
   nextCharacter_ = nextOpponent_ = -1;
   for (const Fighter& f : world_->fighters()) if (std::string problem; !content_.prepare(f.def, problem)) logLine(problem);
@@ -150,7 +166,7 @@ void Game::startOnline(net::Rollback& match, const std::vector<std::string>& nam
 }
 void Game::endOnline() {
   match_ = nullptr;
-  rounds_ = 0;
+  rounds_ = 0, others_.clear();
   newMatch();
 }
 void Game::begin() {
