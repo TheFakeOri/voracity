@@ -69,6 +69,10 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"canister", "critical_mass", "cloud"})) { s.color = {.34f, 1.f, .07f}; s.lift = 1; s.weight = has({"critical_mass"}) ? 1.6f : .9f; }
   if (has({"displacer", "slipstep", "portal"})) { s.color = {.56f, .16f, 1.f}; s.lift = 1; }
   if (has({"switch"})) { s.color = {.12f, .72f, 1.f}; s.lift = 0; }
+  // Fulmar: hot metal and burning fuel, and one lance of light.
+  if (has({"heavy_rocket", "swarm_rocket"})) { s.color = {1.f, .44f, .12f}; s.weight = has({"heavy"}) ? 1.4f : .7f; s.burns = true; }
+  if (has({"splinter", "nose_round"})) { s.color = {1.f, .50f, .16f}; s.weight = .6f; }
+  if (has({"sun_lance"})) { s.color = {1.f, .58f, .14f}; s.core = {1.f, .90f, .62f}; s.weight = 2; }
   // Plain steel for the sword and the axe, earth and grit for everything that moves the ground.
   if (has({"rend", "draw_slash", "ripple", "famished", "last_", "hollow_burst", "heavy_cleave", "still"})) { s.stuff = FxStyle::Steel; s.color = {.60f, .63f, .66f}; s.lift = -12; s.weight = has({"draw_slash", "last_", "heavy"}) ? 1.5f : 1.15f; }
   if (has({"quake", "boulder", "pit_slam"})) { s.stuff = FxStyle::Rubble; s.glowing = false; s.color = {.62f, .54f, .44f}; s.weight = 1.4f; s.lift = -13; }
@@ -509,6 +513,18 @@ void Effects::addPoint(Ribbon& r, glm::vec3 p) {
 }
 void Effects::projectile(int id, glm::vec2 pos, glm::vec2 vel, float radius, float height, const FxStyle& s, float dt, bool model, float climb) {
   glm::vec3 p = ground(pos, kChest);
+  if (model && s.burns) {                      // fire at its tail, and a line of smoke that shows where it came from
+    const glm::vec3 way = ground(glm::normalize(vel + glm::vec2(0, 1e-5f))), tail = p - way * (.10f + radius * 1.35f);
+    const float big = std::min(1.f, radius / .28f), flicker = .8f + .2f * std::sin(time_ * 61 + float(id) * 1.7f);
+    if (Ribbon* r = ribbon(id * 8 + 1, s.color * .9f, .11f * big, .10f)) addPoint(*r, tail);
+    if (Ribbon* r = ribbon(id * 8 + 2, s.core * 1.2f, .05f * big, .05f)) addPoint(*r, tail);
+    if (fires_.size() < 40) fires_.push_back({tail, 1.6f + 1.8f * big, s.color * (5.f * big * flicker)});
+    for (float n = dt * (45.f + 45.f * big); n > 0; n -= 1) if (n >= 1 || rng_.unit() < n)
+      spark(tail + rng_.inSphere() * .05f, way * -rng_.range(1.f, 4.5f) + rng_.inSphere() * .7f, s.color * 2.8f, .05f * big + .015f, .01f, rng_.range(.10f, .28f), 0, 2, .03f);
+    for (float n = dt * (22.f + 26.f * big); n > 0; n -= 1) if (n >= 1 || rng_.unit() < n)
+      puff(tail - way * rng_.range(0.f, .3f), way * -rng_.range(.1f, .8f) + rng_.inSphere() * .22f, glm::vec3(.40f, .39f, .38f) * rng_.range(.7f, 1.15f), .34f, .08f + .06f * big, .22f + .30f * big, rng_.range(.45f, .95f));
+    return;
+  }
   if (model) {
     if (Ribbon* r = ribbon(id * 8 + 1, s.color * .18f, radius * .5f, .13f)) addPoint(*r, p);
     return;

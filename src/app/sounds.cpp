@@ -4,7 +4,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr float kCry = 14;                  // a fighter cries out after this much damage
@@ -124,6 +124,10 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       break;
     case EventKind::Missed: p.seconds = 0; audio_.cue("missed", def.id, p); break;
     case EventKind::Sung: p.seconds = 0; if (e.amount > 0 && e.note == 0) audio_.cue("flawless", def.id, p); break;
+    case EventKind::Refitting: if (e.fighter == me) audio_.cue("refitting", def.id, flat); break;       // nobody else is there
+    case EventKind::Fitted: if (e.fighter == me) audio_.cue("fitted", def.id, flat); break;
+    case EventKind::Inbound: p.owner = -1; p.seconds = 0; audio_.cue("inbound", def.id, p); break;
+    case EventKind::Arrived: p.seconds = 0; audio_.cue("arrived", def.id, p); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
     default: break;
   }
@@ -165,6 +169,10 @@ void Sounds::flying(int id, glm::vec2 pos, const std::string& fx) {
 void Sounds::fighter(const World& w, const Fighter& f) {
   if (f.act == Act::Dead) return;
   Play p; p.pos = f.pos;
+  if (w.def(f.def).flat && f.bay == Bay::Out) {
+    Play hum = p; hum.volume = .55f + .45f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed));
+    audio_.hold(EngineKey | uint32_t(f.id), "engine", w.def(f.def).id, hum);
+  }
   if (f.gliding()) audio_.hold(GlideKey | uint32_t(f.id), "gliding", w.def(f.def).id, p);
   if (f.storm > 0) audio_.hold(StormKey | uint32_t(f.id), "storming", w.def(f.def).id, p);
   if (f.sprinting) audio_.hold(SprintKey | uint32_t(f.id), "sprinting", w.def(f.def).id, p);

@@ -167,7 +167,8 @@ void Stage::update(const Content& c, float dt, glm::vec2 pointer) {
   const float inward = .62f;                     // the two of a pair look at each other and a little towards the camera
   const bool both = pair();
   pairShown_ = approach(pairShown_, both ? 1.f : 0.f, dt / .7f);
-  one.update(c, dt, both ? inward + .25f : (shot_ == Shot::Menu ? -.34f : shot_ == Shot::Results ? -.26f : shot_ == Shot::Portrait ? .30f : 0.f) + turn);
+  const bool wide = !both && shot_ != Shot::Portrait && one.wanted() >= 0 && c.defs[size_t(one.wanted())].flat;       // a plane from the front is all wings
+  one.update(c, dt, both ? inward + .25f : (shot_ == Shot::Menu ? -.34f : shot_ == Shot::Results ? -.26f : shot_ == Shot::Portrait ? .30f : 0.f) + (wide ? -.85f : 0.f) + turn);
   if (both || two.here()) two.update(c, dt, -inward - .25f);
   if (!both && pairShown_ <= 0) two.clear();
   const bool lobby = shot_ == Shot::Lobby;

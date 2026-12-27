@@ -263,7 +263,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     i.dissolve = std::max(over, k.fade && !v.thrown ? 1 - saturate(v.age / kAppear) : 0.f);
     i.flash = glm::vec3(1.f, .9f, .8f) * (v.flash * v.flash * .16f);
     if (d.health > 0) i.tint = glm::vec4(glm::vec3(.62f + .38f * saturate(v.thing.health / d.health * 1.25f)), 1);     // damage shows
-    i.hidden = k.hidden;
+    i.hidden = k.hidden, i.fromAbove = !d.walls.empty();
     if (k.storey > 0) {                          // one above the other; the newest has yet to unfold
       for (int l = 0; l < v.thing.level; ++l) {
         const bool newest = l + 1 == v.thing.level;

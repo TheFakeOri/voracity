@@ -2,6 +2,7 @@
 #include <glm/glm.hpp>
 #include "render/renderer.h"
 namespace vor {
+glm::mat4 viewOf(const Camera&, float aspect);                   // from the world to the picture
 // Fixed-angle camera looking down from +Z. Screen right is +X, screen up is -Z.
 class ViewCamera {
 public:
@@ -10,6 +11,8 @@ public:
   void setShake(float strength) { strength_ = strength; }        // 0..1, how much of the shaking gets through
   // What it follows is this far above the ground, so it moves up as well. wide: 0 stays close, 1 shows the whole arena.
   void climb(float height, float wide) { climb_ = height, open_ = wide; }
+  void flatten(bool on) { flat_ = on; }                          // from straight above, see flat_view.h
+  bool flat() const { return flat_; }
   void setZoom(float zoom) { distance_ = 19.5f / zoom; }         // above 1 looks closer; for inspecting characters
   void snap(glm::vec2 player);
   void carry(glm::vec2 by, glm::vec2 player);                    // it went through a doorway: the view goes along without a cut
@@ -24,8 +27,9 @@ private:
   float distance() const { return distance_ + 1.15f * high_; }
   float reach() const { return distance() / 19.5f; }               // 1 at the normal distance
   Camera steady() const;
+  Camera page() const;
   Camera eyes_;
-  bool used_ = false;
+  bool used_ = false, flat_ = false;
   Camera whole() const;                                          // everything between the borders, and what it follows
   glm::vec2 clamped(glm::vec2 focus) const;
   glm::vec2 keepInView(glm::vec2 focus, glm::vec2 player) const;

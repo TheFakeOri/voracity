@@ -21,7 +21,7 @@ Command pack(const Input& in) {
   c.aimX = fixed(in.aim.x), c.aimY = fixed(in.aim.y);
   for (int s = 0; s < kInputSlots; ++s) if (in.hold[s]) c.hold |= uint8_t(1 << s);
   if (in.turn) c.hold |= in.turn > 0 ? 0x40 : 0x80;            // the two bits that are left
-  c.more = uint8_t((in.grow ? 1 : 0) | (in.draft ? 2 : 0));
+  c.more = uint8_t((in.grow ? 1 : 0) | (in.draft ? 2 : 0) | (in.refit & 3) << 6);
   for (int k = 0; k < kItemKeys; ++k) if (in.use[k]) c.more |= uint8_t(4 << k);
   c.order = in.order;
   if (in.sights) c.more |= 0x20;
@@ -34,7 +34,7 @@ Input unpack(const Command& c) {
   in.aim = glm::vec2(c.aimX, c.aimY) / kAimScale;
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = c.hold >> s & 1;
   in.turn = (c.hold >> 6 & 1) - (c.hold >> 7 & 1);
-  in.grow = c.more & 1, in.draft = c.more & 2;
+  in.grow = c.more & 1, in.draft = c.more & 2, in.refit = uint8_t(c.more >> 6 & 3);
   for (int k = 0; k < kItemKeys; ++k) in.use[k] = c.more >> (k + 2) & 1;
   in.order = c.order;
   in.sights = c.more & 0x20;

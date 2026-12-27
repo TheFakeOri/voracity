@@ -33,6 +33,8 @@ EffectKind kindOf(const Node& n) {
   if (key == "sprint") return EffectKind::Sprint;
   if (key == "hood") return EffectKind::Hood;
   if (key == "storm") return EffectKind::Storm;
+  if (key == "detonate") return EffectKind::Detonate;
+  if (key == "refit") return EffectKind::Refit;
   n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap, rift, touch, feed, drag or sprint");
 }
 
@@ -65,7 +67,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
                     "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
                     "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "drop", "loads", "bore", "boreLeft",
-                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped"});
+                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped", "seek", "there"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
@@ -94,7 +96,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   if (n.has("shots")) e.shots = int(n.at("shots").number(0, 99));
   n.get("model", e.model);
   if (n.has("count")) e.count = int(n.at("count").number(1, 24));
-  n.get("fan", e.fan, 0, 180, kDeg);
+  n.get("fan", e.fan, 0, 360, kDeg);
   n.get("bleed", e.bleed, 0, 1000);
   n.get("bleedTime", e.bleedTime, 0, 30);
   if ((e.bleed > 0) != (e.bleedTime > 0)) n.at(e.bleed > 0 ? "bleed" : "bleedTime").fail("needs both bleed and bleedTime above zero");
@@ -185,7 +187,9 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.get("gather", e.gather, 0, 20);
   n.get("trade", e.trade);
   n.get("warped", e.warped, 0, 10);
-  for (const char* key : {"through", "gather", "trade", "warped"}) if (n.has(key) && e.kind != EffectKind::Projectile) n.at(key).fail("only works for a projectile");
+  n.get("seek", e.seek, 0, 1440, kDeg);
+  n.get("there", e.there);
+  for (const char* key : {"through", "gather", "trade", "warped", "seek", "there"}) if (n.has(key) && e.kind != EffectKind::Projectile) n.at(key).fail("only works for a projectile");
   if (e.wielded && (e.through || e.gather > 0 || e.trade)) n.at("wielded").fail("doesn't go with through, gather or trade");
   if (e.trade && (e.pierce || e.through || e.gather > 0)) n.at("trade").fail("needs a shot that ends at whatever it hits, so it doesn't go with pierce, through or gather");
   if (e.echo > 0 && !e.hitOnPass) n.at("echo").fail("needs hitOnPass");
@@ -206,7 +210,8 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Storm: need("range", e.range); need("speed", e.speed); need("duration", e.duration); need("damage", e.damage); break;
     case EffectKind::Recall: need("speed", e.speed); need("radius", e.radius); break;
     case EffectKind::Place: case EffectKind::Trigger: case EffectKind::Summon: case EffectKind::Become: case EffectKind::Reap: n.at("what").string(); break;
-    case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: break;
+    case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: case EffectKind::Refit: break;
+    case EffectKind::Detonate: need("radius", e.radius); break;
   }
   const bool lasts = e.kind == EffectKind::Hood || e.kind == EffectKind::Storm;       // whatever its fighter does next
   if (e.at + (lasts ? 0.f : e.duration) > castTime + 1e-4f)
@@ -256,7 +261,7 @@ void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type)
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -290,14 +295,17 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   }
   n.get("needsRage", a.needsRage);
   n.get("onRelease", a.onRelease);
+  n.get("forward", a.forward);
+  if (a.forward && !c.flat) n.at("forward").fail("needs a character that is \"flat\"");
   each(n, "needs", [&](const Node& one) { a.needs.push_back(one.string()); });
   each(n, "early", [&](const Node& one) { a.early.push_back(one.string()); });
   if (n.has("from")) {
     const std::string from = n.at("from").string();
-    if (from != "to_card" && from != "off_card" && from != "again" && from != "away" && from != "sheathed" && from != "answer") n.at("from").fail("must be \"to_card\", \"off_card\", \"again\", \"away\", \"sheathed\" or \"answer\"");
+    if (from != "to_card" && from != "off_card" && from != "again" && from != "away" && from != "sheathed" && from != "answer" && from != "fitted") n.at("from").fail("must be \"to_card\", \"off_card\", \"again\", \"away\", \"sheathed\", \"answer\" or \"fitted\"");
+    if (from == "fitted" && !c.hangar.exists()) n.at("from").fail("needs a character with \"hangar\"");
     if (from == "sheathed" && !c.sheath.exists()) n.at("from").fail("needs a character with \"sheath\"");
     if ((from == "to_card" || from == "off_card") && !c.grow.exists()) n.at("from").fail("needs a character with \"grow\"");
-    a.from = from == "to_card" ? AbilityDef::From::ToCard : from == "off_card" ? AbilityDef::From::OffCard : from == "away" ? AbilityDef::From::Away : from == "sheathed" ? AbilityDef::From::Sheathed : from == "answer" ? AbilityDef::From::Answer : AbilityDef::From::Again;
+    a.from = from == "to_card" ? AbilityDef::From::ToCard : from == "off_card" ? AbilityDef::From::OffCard : from == "away" ? AbilityDef::From::Away : from == "sheathed" ? AbilityDef::From::Sheathed : from == "answer" ? AbilityDef::From::Answer : from == "fitted" ? AbilityDef::From::Fitted : AbilityDef::From::Again;
   }
   if (n.has("found")) a.found = int(n.at("found").number(1, 99));
   if (n.has("charges")) a.charges = int(n.at("charges").number(1, 20));
@@ -495,8 +503,50 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   return k;
 }
 
+Stats readStats(const Node& n, bool gift = false) {
+  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "size", "range", "tough", "mend", "monsters"});
+  Stats s;
+  n.get("health", s.health, -1000, 1000), n.get("regen", s.regen, 0, 1000);
+  byType(n, "damage", s.damage, -.9f, 10), byType(n, "resist", s.resist, -1, .8f), byType(n, "leech", s.leech, 0, 1);
+  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"size", &s.size}, {"range", &s.range}, {"tough", &s.tough}, {"mend", &s.mend}, {"monsters", &s.monsters}})
+    n.get(key, *to, -.5f, 2);
+  return s;
+}
+
+void readHangar(const Node& n, HangarDef& g) {
+  n.object().known({"choose", "place", "arrive", "charge", "keeps", "refits"});
+  n.get("choose", g.choose, 1, 60), n.get("place", g.place, 1, 60), n.get("arrive", g.arrive, .1f, 5), n.get("charge", g.charge, 0, 10), n.get("keeps", g.keeps);
+  const char* slots[kInputSlots] = {"attack", "skill", "dash", "skill2", "skill3", "ult"};
+  each(n, "refits", [&](const Node& one) {
+    one.object().known({"id", "name", "about", "icon", "most", "weight", "stats", "for", "gift", "count", "fan", "seek", "use"});
+    RefitDef r;
+    r.id = one.at("id").string(), r.name = one.at("name").string(), r.about = one.at("about").string(), r.icon = one.at("icon").string();
+    if (one.has("most")) r.most = int(one.at("most").number(1, 9));
+    one.get("weight", r.weight, .01f, 100);
+    if (one.has("stats")) r.stats = readStats(one.at("stats"));
+    if (one.has("for")) {
+      const std::string key = one.at("for").string();
+      r.slot = -1;
+      for (int s = 0; s < kInputSlots; ++s) if (key == slots[s]) r.slot = s;
+      if (r.slot < 0) one.at("for").fail("must be attack, skill, dash, skill2, skill3 or ult");
+    }
+    if (one.has("gift")) {
+      one.at("gift").object().known({"damage", "leech", "cooldown", "effects", "abilities", "size", "range"});
+      if (r.slot <= Slot::Attack) one.at("gift").fail("needs \"for\" with something else than the attack; what makes the attack better goes into \"stats\"");
+      r.gift = readStats(one.at("gift"), true);
+    }
+    if (one.has("count")) r.count = int(one.at("count").number(0, 8));
+    one.get("fan", r.fan, 0, 180, kDeg), one.get("seek", r.seek, 0, 1440, kDeg), one.get("use", r.use);
+    if (!r.use.empty() && (r.most != 1 || r.slot <= Slot::Attack)) one.at("use").fail("needs \"for\" with something else than the attack, and can only be built in once");
+    if (std::any_of(g.refits.begin(), g.refits.end(), [&](const RefitDef& o) { return o.id == r.id; })) one.at("id").fail("is used twice");
+    if (g.refits.size() >= size_t(kRefits)) n.at("refits").fail("must not hold more than " + std::to_string(kRefits));
+    g.refits.push_back(std::move(r));
+  });
+  if (g.refits.size() < size_t(kOffered)) n.at("refits").fail("must hold at least " + std::to_string(kOffered));
+}
+
 void readCharacter(const Node& n, CharacterDef& c) {
-  n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
+  n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit", "flat", "hangar",
            "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased", "coil", "music"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
@@ -648,6 +698,8 @@ void readCharacter(const Node& n, CharacterDef& c) {
     g.get("stronger", c.grow.stronger, 0, 5);
     g.get("farther", c.grow.farther, 0, 10);
   }
+  n.get("flat", c.flat);
+  if (n.has("hangar")) readHangar(n.at("hangar"), c.hangar);
   if (n.has("pack")) c.pack = int(n.at("pack").number(1, 6));
   const Node abilities = n.at("abilities").object();
   const char* names[SlotCount] = {"attack", "skill", "dash", "skill2", "skill3", "ult", "alt_attack", "swap_back"};
@@ -682,12 +734,22 @@ void readCharacter(const Node& n, CharacterDef& c) {
       if (out) swaps = true, c.swap.slot = s;
     }
   }
+  for (size_t r = 0; r < c.hangar.refits.size(); ++r) {
+    RefitDef& each = c.hangar.refits[r];
+    const Node one = n.at("hangar").at("refits").at(r);
+    if (each.slot > 0 && !c.abilities[each.slot].exists()) one.at("for").fail("names an ability that this character doesn't have");
+    if (each.use.empty()) continue;
+    for (int i = 1; i < c.choices(each.slot); ++i) if (c.ability(each.slot, i).id == each.use && c.ability(each.slot, i).from == AbilityDef::From::Fitted) each.pick = i;
+    if (each.pick == 0) one.at("use").fail("names no choice of that ability that is `from` \"fitted\"");
+  }
+  for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)
+    if (e.kind == EffectKind::Refit && (s != Ult || !c.hangar.exists())) abilities.at(names[s]).fail("may only hold a refit if it is \"ult\" and the character has \"hangar\"");
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)
     if (e.kind == EffectKind::Rift && (s != Ult || !c.glide.exists())) abilities.at(names[s]).fail("may only hold a rift if it is \"ult\" and the character has \"glide\"");
   // The body is the weapon and the sprint is held, so both keys work without a cast. The rest of these effects need the body.
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects) {
     const bool touch = e.kind == EffectKind::Touch, sprint = e.kind == EffectKind::Sprint;
-    if (e.kind >= EffectKind::Touch && !c.coil.exists()) abilities.at(names[s]).fail("holds an effect that needs a character with \"coil\"");
+    if (e.kind >= EffectKind::Touch && e.kind <= EffectKind::Hood && !c.coil.exists()) abilities.at(names[s]).fail("holds an effect that needs a character with \"coil\"");
     if (c.coil.exists() && (touch != (s == Attack) || sprint != (s == Dash) || (e.kind == EffectKind::Storm && (s != Ult || &e != &c.ability(s, i).effects.front())))) abilities.at(names[s]).fail("is not what \"coil\" needs: \"attack\" is a touch, \"dash\" a sprint, a storm is the first effect of \"ult\", and no other ability is one of those");
   }
   if (n.has("deck")) {
@@ -793,15 +855,6 @@ void readArena(const Node& n, ArenaDef& a) {
     if (overlaps(a, p, .45f, true)) s.fail("lies inside a wall or outside the arena");
     a.spawns.push_back(p);
   });
-}
-Stats readStats(const Node& n, bool gift = false) {
-  if (!gift) n.object().known({"health", "vigor", "regen", "speed", "damage", "resist", "leech", "rate", "ammo", "cooldown", "dash", "items", "effects", "abilities", "size", "range", "tough", "mend", "monsters"});
-  Stats s;
-  n.get("health", s.health, -1000, 1000), n.get("regen", s.regen, 0, 1000);
-  byType(n, "damage", s.damage, -.9f, 10), byType(n, "resist", s.resist, -1, .8f), byType(n, "leech", s.leech, 0, 1);
-  for (const auto& [key, to] : {std::pair{"vigor", &s.vigor}, {"speed", &s.speed}, {"rate", &s.rate}, {"ammo", &s.ammo}, {"cooldown", &s.cooldown}, {"dash", &s.dash}, {"items", &s.items}, {"effects", &s.effects}, {"abilities", &s.abilities}, {"size", &s.size}, {"range", &s.range}, {"tough", &s.tough}, {"mend", &s.mend}, {"monsters", &s.monsters}})
-    n.get(key, *to, -.5f, 2);
-  return s;
 }
 
 TrickDef readTrick(const Node& n) {

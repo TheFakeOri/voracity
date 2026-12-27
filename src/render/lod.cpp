@@ -32,6 +32,26 @@ float straighten(const Vertex* v, size_t count, std::vector<uint32_t>& idx, std:
   for (size_t i = 0; i < idx.size(); ++i) { const float l = glm::length(faces[i / 3]); sum += l - std::min(l, glm::dot(faces[i / 3], facing(idx[i]))), area += l; }
   return area > 0 ? float(sum / area) : 0;
 }
+// Something made of pieces that each hang on one bone, such as a boulder that falls apart. Where two of them touch they must not grow together, or they
+// stay tied to each other by long skins once they fly off. Empty for everything else, or else every corner with the pieces moved far from each other.
+std::vector<glm::vec3> spread(const ModelData& m, const Primitive& p, size_t vertexCount) {
+  if (!p.skinned || m.skinVertices.size() < size_t(p.vertexOffset) + vertexCount) return {};
+  std::vector<glm::vec3> out(vertexCount);
+  Box box;
+  int first = -1, last = -1;
+  for (size_t i = 0; i < vertexCount; ++i) box.add(m.vertices[size_t(p.vertexOffset) + i].pos);
+  const float step = 2 * std::max({box.hi.x - box.lo.x, box.hi.y - box.lo.y, box.hi.z - box.lo.z});
+  for (size_t i = 0; i < vertexCount; ++i) {
+    const SkinVertex& s = m.skinVertices[size_t(p.vertexOffset) + i];
+    const auto most = std::max_element(s.weights, s.weights + 4);
+    if (*most < 65000) return {};
+    const int bone = s.joints[most - s.weights];
+    if (first < 0) first = bone;
+    if (bone != first) last = bone;
+    out[i] = m.vertices[size_t(p.vertexOffset) + i].pos + step * glm::vec3(bone % 4, bone / 4 % 4, bone / 16);
+  }
+  return last < 0 ? std::vector<glm::vec3>{} : out;
+}
 std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t vertexCount) {
   std::vector<Version> out;
   if (p.indexCount <= kFew || m.materials[size_t(p.material)].kind == 1) return out;      // water is flat and wide as it is
@@ -42,7 +62,10 @@ std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t ver
     for (int k = 0; k < 3; ++k) looks[i * 5 + size_t(k)] = float(v[i].normal[k]) / 32767.f;
     looks[i * 5 + 3] = v[i].uv0.x, looks[i * 5 + 4] = v[i].uv0.y;
   }
-  const float size = meshopt_simplifyScale(&v->pos.x, vertexCount, sizeof(Vertex)), metres = std::max(size * p.metresPerUnit, 1e-3f);
+  const std::vector<glm::vec3> apart = spread(m, p, vertexCount);
+  const float* corners = apart.empty() ? &v->pos.x : &apart[0].x;
+  const size_t stride = apart.empty() ? sizeof(Vertex) : sizeof(glm::vec3);
+  const float size = meshopt_simplifyScale(corners, vertexCount, stride), metres = std::max(size * p.metresPerUnit, 1e-3f);
   const float turn = (p.skinned ? .05f : .3f) / metres, slide = .25f / metres;      // flat stones must keep their flat tops: a side that faces another way counts as much as one that is far off its place
   const float weights[] = {turn, turn, turn, slide, slide};
   std::vector<uint32_t> room(p.indexCount), source(from, from + p.indexCount);      // each version is made from the one before
@@ -52,7 +75,7 @@ std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t ver
   for (const float share : {.5f, .22f, .09f, .035f}) {
     const size_t want = std::max<size_t>(size_t(float(p.indexCount) * share) / 3 * 3, kFew / 2);
     float error = 0;
-    size_t n = meshopt_simplifyWithAttributes(room.data(), source.data(), source.size(), &v->pos.x, vertexCount, sizeof(Vertex), looks.data(), 20, weights, 5, nullptr, want, .25f,
+    size_t n = meshopt_simplifyWithAttributes(room.data(), source.data(), source.size(), corners, vertexCount, stride, looks.data(), 20, weights, 5, nullptr, want, .25f * meshopt_simplifyScale(&v->pos.x, vertexCount, sizeof(Vertex)) / size,
       meshopt_SimplifyPermissive | meshopt_SimplifyPrune, &error);
     if (n > want * 2 && !p.skinned) {             // loose leaves and such: only the outline counts
       float rough = 0;

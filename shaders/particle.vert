@@ -28,7 +28,7 @@ void main() {
   }
   vec3 w = p.posSize.xyz + right * q.x * len + up * q.y * p.posSize.w;
   if (p.uv.z < 0.0) {                                      // a flame stands on its place and leans a little towards the eye
-    vec3 rise = normalize(vec3(0, 1, 0) + up * 0.75);
+    vec3 rise = F.page.x > 0.0 ? up : normalize(vec3(0, 1, 0) + up * 0.75);
     w = p.posSize.xyz + right * q.x * p.posSize.w + rise * (q.y * 0.5 + 0.44) * p.posSize.w * 2.7;
   }
   vQ = q;
