@@ -86,6 +86,16 @@ TEST(cues, every_character_is_covered) {
     CHECK(loadCharacter(file.path().string(), c, err));
     for (const char* kind : {c.flat ? "engine" : "step", "hurt", "death"}) need(kind, c.id);
     if (c.hangar.exists()) for (const char* kind : {"refitting", "fitted", "inbound", "arrived"}) need(kind, c.id);
+    for (size_t beat = 0; beat < c.music.tempos.size(); ++beat) {
+      const std::string pace = "_" + std::to_string(c.music.tempos[beat]);
+      for (size_t n = 0; n <= c.music.stages.size(); ++n) need("pulse", c.id + "_" + std::to_string(n) + pace);
+      for (const AbilityDef& ability : c.abilities)
+        for (size_t v = 0; v < ability.song.verses.size(); ++v) {
+          need("song", ability.id + "_" + std::to_string(v + 1) + pace);
+          for (const SongDef::Sheet& sheet : ability.song.verses[v].sheets)
+            if (beat == 0) for (const SongDef::Note& n : sheet.notes) { need("note", ability.id + "_" + n.tone), need("sharp", ability.id + "_" + n.tone); if (n.held > 0) need("sustain", ability.id + "_" + n.tone); }
+        }
+    }
     if (c.rage.full > 0) for (const char* kind : {"rage", "raging", "calm"}) need(kind, c.id);
     for (const AbilityDef& ability : c.abilities) {
       if (!ability.exists()) continue;
@@ -188,7 +198,7 @@ TEST(mix, music_stays_with_the_clock) {
     double now = from;
     for (int i = 0; i < 120; ++i) {
       if (i == jumpAt) now += jump;
-      a.follow(5, "song", "drowned_march_1", flat(), now), now += step;
+      a.follow(5, "song", "drowned_march_1_28", flat(), now), now += step;
       a.update(float(step)), a.render(out.data() + size_t(i) * kStep * 2, kStep);
     }
     return out;

@@ -59,6 +59,7 @@ Input wild(const World& w, int me, std::mt19937& rng) {
   for (int s = 0; s < kInputSlots; ++s) in.hold[s] = int(rng() % 100) < (s == Attack ? 70 : d < 6 ? 6 : 2);
   if (w.def(f.def).choices(Attack) > 1 || w.def(f.def).choices(Skill2) > 1) in.turn = rng() % 100 < 2 ? 1 : rng() % 100 < 2 ? -1 : 0;
   for (bool& key : in.use) key = rng() % 100 < 8;
+  if (w.def(f.def).music.exists()) in.tune = rng() % 60 == 0 ? uint8_t(1 + rng() % 6) : rng() % 240 == 0 ? kEndSong : uint8_t(0);
   if (w.def(f.def).eyes.exists()) in.rise = float(rng() % 100) / 250 - .2f, in.sights = rng() % 100 < 40, in.grow = in.grow || rng() % 200 == 0;
   int bound = -1;                                // an item that is for one ability
   for (int i = 0; i < kItems; ++i) if (f.imbued[i] && (bound < 0 || rng() % 2)) bound = i;

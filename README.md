@@ -17,7 +17,7 @@ Otherwise run `voracity.exe` in this folder. If you downloaded the project from 
 | 2 or E, 3 or F | Second and third skill, for fighters who have them |
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap. Vorago: hold to sprint |
-| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask) |
+| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask). Slower or faster songs (Ambrose Pell) |
 | T or press the wheel | Hask: a camera's picture on the whole screen, and back |
 | Z, X, C | Use the active items |
 | H | Show what the abilities do |
@@ -46,7 +46,7 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | A, or press the left stick | Dash or leap |
 | X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
 | D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask) |
-| B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back |
+| B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back. Ambrose Pell: easy or hard notes, or end a song |
 | View / Menu | What the abilities do / menu |
 | D-pad up, D-pad down, press the right stick | Use the active items |
 | Y in menus | Ready in the shop and in an online lobby, next and start fight when choosing fighters. R does the same on the keyboard |
@@ -381,20 +381,31 @@ His bullets have no maximum range: they fly until something stops them and only 
 
 ### Ambrose Pell and his songs
 
-A beat runs through the whole round, about 129 to the minute. You hear it, and a ring closes on the circle around Pell with every one of them. Press the attack as the ring meets the circle. Right on the beat (within 50 thousandths of a second) it does three times as much as off the beat, close to it (100) twice as much. Holding the key or hammering on it never finds the beat.
+A beat runs through the whole round. You hear it, and a ring closes on the circle around Pell with every one of them. Press the attack as the ring meets the circle. Right on the beat it does three times as much as off the beat, close to it twice as much. Holding the key or hammering on it never finds the beat.
 
 | Ability | What it does |
 |---|---|
 | Downbeat (left click) | A blast from the pipes. Right on the beat it is large, fast and goes through everybody. |
 | March of the Drowned (1) | A song that attacks. The first key fires a lance, the second three shots, the third one that bursts. The last chord sends out a wall of sound. |
-| Low Water Lullaby (2) | A slow song. Every note heals him and hurts and slows whoever is close. Hold the long notes. The last one gives a shield and pushes everybody away. |
-| Loose Bones (3) | A quick song that makes him faster. Bones drop left of the pointer, on it and right of it. The last ones stun. |
+| Low Water Lullaby (2) | A gentle song. Every note heals him and hurts and slows whoever is close. Hold the long notes. The last chord gives a shield and pushes everybody away. |
+| Loose Bones (3) | A quick song that makes him faster. Bones drop left of the pointer, on it and right of it. The last chord stuns. |
 | Upbeat (Space) | A quick step, also in the middle of a song. On or close to the beat nothing can hit him on the way, and right on it the air bursts where he stood. |
-| The Unresolved (R) | The great organ rises around him for sixteen beats on all three keys, with a last chord that breaks over everybody nearby. |
+| The Unresolved (R) | The great organ rises around him for two halves of sixteen beats, with a last chord that breaks over everybody nearby. |
 
-A song begins on the next beat. Its notes come towards the circle from three sides: 1 from the left, 2 from below, 3 from the right (on a controller the keys of the same three skills). Press the key as the arc reaches the circle. A note with a tail has to be held. A wrong key jams for a moment, and a note that goes by is lost. The song goes on in any case, and the better it went, the stronger its last chord. Without any mistake its key is ready a third sooner. Each skill has three verses that come in turn.
+A song begins on the next beat. Its notes fall from top to bottom in three lanes, one for each skill key: 1, 2 and 3 (on a controller RB, LB and LT). Press the key as the note reaches the line. A note with a tail has to be held. A wrong key jams for a moment, and a note that goes by is lost. The attack, the step, items and the ultimate work during a song as well; the ultimate ends it with its chord.
 
-6, 14 and 26 notes or blows in a row make everything he does 6%, 12% and 20% stronger. A mistake costs one step of that, and so does silence.
+You choose how you play, above your health bar. The choice is kept for the next time, and counts from the next song on.
+
+| Choice | Key | What it changes |
+|---|---|---|
+| Slow, Medium or Fast | Mouse wheel or V (D-pad left and right) | A song starts with 95, 113 or 129 beats to the minute. Medium does 5% more than Slow, Fast 12% more, and faster songs also hit more often. |
+| Easy or Hard | G (B) | Easy never asks for two notes at once, keeps to whole beats and forgives more: right on time is within 80 thousandths of a second, close within 150. Its notes are fewer, and each one does more. Hard has all the notes, forgives 65 and 115, and does 10% more. |
+
+A song has four parts of eight beats, the ultimate two of sixteen. Each part that you play at least half of makes the next one faster and everything Pell does stronger, by 15%, 30% and 50%. A weaker part changes nothing, and a song of which hardly anything is played falls apart. For two and a half seconds after a song the pace lasts, so that the next one can go on from there.
+
+G (B) during a song ends it right away with its last chord. The chord is as strong as what you have played so far, and the wait for the key is shorter too: a third after a moment, all of it after the whole song. It only begins when the song is over. A whole song without any mistake shortens it by a third.
+
+6, 14 and 26 notes or blows in a row make everything he does 5%, 10% and 15% stronger. A mistake costs one step of that, and so does silence.
 
 If you always come a little late or early although you press with what you hear, move "Beat timing" in the settings. Wireless headphones need more of it.
 

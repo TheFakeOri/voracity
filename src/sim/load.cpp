@@ -221,40 +221,54 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
 
 // Notes are written as [beat, key 1 to 3, tone] or [beat, key, tone, beats it is held].
 void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type) {
-  n.object().known({"lead", "verses", "keys", "sustain", "finale", "encore", "spread"});
-  const auto steps = [&](const Node& beats, float lo, float hi) { return int(std::lround(beats.number(lo, hi) * float(music.beat))); };
+  n.object().known({"lead", "verses", "parts", "keys", "sustain", "finale", "encore", "spread"});
   const auto read = [&](const Node& list, std::vector<Effect>& to) {
     for (size_t i = 0; i < list.array(); ++i) to.push_back(readEffect(list.at(i), 0, type));
   };
-  s.lead = steps(n.at("lead"), .5f, 16);
+  s.lead = int(n.at("lead").number(1, 16));
   n.get("encore", s.encore, 0, 1);
   n.get("spread", s.spread, 0, 10);
-  const Node keys = n.at("keys"), verses = n.at("verses");
+  const Node keys = n.at("keys"), verses = n.at("verses"), parts = n.at("parts");
   if (keys.array() != 3) keys.fail("must hold a list of effects for each of the three keys");
   for (size_t i = 0; i < 3; ++i) read(keys.at(i), s.keys[i]);
   if (n.has("sustain")) read(n.at("sustain"), s.sustain);
   if (n.has("finale")) read(n.at("finale"), s.finale);
   if (verses.array() == 0 || verses.array() > 32) verses.fail("must hold between one and 32 verses");
+  if (parts.array() == 0 || parts.array() > 32) parts.fail("must hold between one and 32 parts");
+  for (size_t i = 0; i < parts.array(); ++i) s.parts.push_back(uint8_t(int(parts.at(i).number(1, float(verses.array()))) - 1));
   for (size_t i = 0; i < verses.array(); ++i) {
     const Node one = verses.at(i).object();
-    one.known({"beats", "notes"});
+    one.known({"beats", "easy", "hard"});
     SongDef::Verse v;
-    v.length = steps(one.at("beats"), 1, 64);
-    const Node notes = one.at("notes");
-    if (notes.array() == 0 || notes.array() > 64) notes.fail("must hold between one and 64 notes");
-    int free[3] = {-1000, -1000, -1000};
-    for (size_t k = 0; k < notes.array(); ++k) {
-      const Node note = notes.at(k);
-      if (note.array() != 3 && note.array() != 4) note.fail("must be [beat, key, tone] or [beat, key, tone, beats held]");
-      SongDef::Note to;
-      to.at = steps(note.at(size_t(0)), 0, 64), to.key = uint8_t(int(note.at(1).number(1, 3)) - 1), to.tone = note.at(2).string();
-      if (note.array() == 4) to.held = steps(note.at(3), .25f, 16);
-      if (!v.notes.empty() && to.at < v.notes.back().at) note.fail("comes before the one it is listed after");
-      if (to.at < free[to.key]) note.fail("comes too soon after the last one on this key");
-      free[to.key] = to.at + std::max(to.held, 2 * (music.near + 1) - 1) + (to.held > 0 ? music.near + 1 : 0);
-      if (to.at + to.held + music.near + music.late >= v.length) note.fail("doesn't end before the verse does");
-      v.notes.push_back(std::move(to));
+    v.beats = int(one.at("beats").number(1, 64));
+    const Node hands[MusicDef::kHands] = {one.at("easy"), one.at("hard")};
+    for (int h = 0; h < MusicDef::kHands; ++h) {
+      const Node& notes = hands[h];
+      const MusicDef::Hand& hand = music.hands[h];
+      if (notes.array() == 0 || notes.array() > 64) notes.fail("must hold between one and 64 notes");
+      for (const int beat : music.tempos) {                // the same notes, at every pace
+        const auto steps = [&](const Node& beats, float lo, float hi) { return int(std::lround(beats.number(lo, hi) * float(beat))); };
+        SongDef::Sheet sheet;
+        sheet.length = v.beats * beat;
+        int free[3] = {-1000, -1000, -1000}, alone = -1000;
+        for (size_t k = 0; k < notes.array(); ++k) {
+          const Node note = notes.at(k);
+          if (note.array() != 3 && note.array() != 4) note.fail("must be [beat, key, tone] or [beat, key, tone, beats held]");
+          SongDef::Note to;
+          to.at = steps(note.at(size_t(0)), 0, 64), to.key = uint8_t(int(note.at(1).number(1, 3)) - 1), to.tone = note.at(2).string();
+          if (note.array() == 4) to.held = steps(note.at(3), .25f, 16);
+          if (!sheet.notes.empty() && to.at < sheet.notes.back().at) note.fail("comes before the one it is listed after");
+          if (to.at < free[to.key]) note.fail("comes too soon after the last one on this key");
+          if (h == 0 && to.at <= alone) note.fail("must not sound together with another one, as this is the easy version");
+          free[to.key] = to.at + to.held + hand.near + 2, alone = to.at + to.held;
+          if (to.at + std::max(to.held, hand.near + hand.late) >= sheet.length - hand.near - 1) note.fail("doesn't end before the verse does");
+          sheet.notes.push_back(std::move(to));
+        }
+        v.sheets.push_back(std::move(sheet));
+      }
     }
+    const size_t half = music.tempos.size();
+    for (size_t t = 0; t < half; ++t) v.sheets[t].worth = float(v.sheets[half + t].notes.size()) / float(v.sheets[t].notes.size());
     s.verses.push_back(std::move(v));
   }
 }
@@ -582,11 +596,34 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("music")) {
     const Node m = n.at("music").object();
-    m.known({"beat", "sharp", "near", "late", "jam", "calm", "stages"});
-    c.music.beat = int(m.at("beat").number(12, 120));
-    if (m.has("sharp")) c.music.sharp = int(m.at("sharp").number(1, 20));
-    if (m.has("near")) c.music.near = int(m.at("near").number(c.music.sharp, c.music.beat / 2 - 1));
-    if (m.has("late")) c.music.late = int(m.at("late").number(0, 6));
+    m.known({"speeds", "hands", "levels", "good", "poor", "carry", "cut", "jam", "calm", "stages"});
+    each(m, "levels", [&](const Node& one) { c.music.levels.push_back(one.number(.1f, 5)); });
+    if (c.music.levels.empty() || c.music.levels.size() > 16) m.at("levels").fail("must hold between one and 16 strengths");
+    each(m, "speeds", [&](const Node& one) {
+      one.object().known({"name", "power", "beats"});
+      MusicDef::Speed s{one.at("name").string(), one.at("power").number(.1f, 5), {}};
+      each(one, "beats", [&](const Node& beat) { s.beats.push_back(int(beat.number(12, 120))); });
+      if (s.beats.size() != c.music.levels.size()) one.at("beats").fail("must hold one for each of \"levels\"");
+      for (const int beat : s.beats) if (std::find(c.music.tempos.begin(), c.music.tempos.end(), beat) == c.music.tempos.end()) c.music.tempos.push_back(beat);
+      c.music.speeds.push_back(std::move(s));
+    });
+    if (c.music.speeds.size() < 2 || c.music.speeds.size() > 8) m.at("speeds").fail("must hold between two and eight");
+    const int quickest = *std::min_element(c.music.tempos.begin(), c.music.tempos.end());
+    const Node hands = m.at("hands");
+    if (hands.array() != size_t(MusicDef::kHands)) hands.fail("must hold an easy and a hard one");
+    for (size_t i = 0; i < size_t(MusicDef::kHands); ++i) {
+      const Node one = hands.at(i).object();
+      one.known({"name", "power", "sharp", "near", "late"});
+      MusicDef::Hand& h = c.music.hands[i];
+      h.name = one.at("name").string(), h.power = one.at("power").number(.1f, 5);
+      h.sharp = int(one.at("sharp").number(1, 20));
+      h.near = int(one.at("near").number(float(h.sharp), float(quickest / 2 - 1)));
+      h.late = int(one.at("late").number(0, 6));
+    }
+    m.get("good", c.music.good, 0, 1);
+    m.get("poor", c.music.poor, 0, c.music.good);
+    m.get("carry", c.music.carry, 0, 60);
+    m.get("cut", c.music.cut, 0, 1);
     if (m.has("jam")) c.music.jam = int(m.at("jam").number(0, 120));
     m.get("calm", c.music.calm, 1.5f, 60);
     each(m, "stages", [&](const Node& one) {
