@@ -103,6 +103,7 @@ public:
   // A ship, in wing.cpp. Those with `dt` are for every frame.
   void fold(glm::vec2 pos, glm::vec3 color, bool away);                                 // it folds up like paper and is gone, or unfolds
   void exhaust(int key, glm::vec3 at, glm::vec3 dir, float power, float dt);            // power 0 idles, 1 flies, above burns
+  void fumes(glm::vec3 at, glm::vec3 back, float strength, bool seized, float dt);
   void gale(int key, glm::vec2 pos, float reach, glm::vec2 wind, float age, float strength, float dt);
   // Music, in song_effects.cpp
   void blast(glm::vec3 at, glm::vec2 dir, const FxStyle&);                              // out of the pipes

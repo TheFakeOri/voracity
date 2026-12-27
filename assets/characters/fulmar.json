@@ -14,8 +14,8 @@
   "abilities": {
     "attack": {
       "id": "nose_guns", "name": "Nose Guns", "clip": "attack", "icon": "ui/fulmar/nose_guns.png",
-      "about": "Two guns in the nose. They only fire where it points, and only you turn it: up, left, down or right. Get in line with whoever you want to hit. They never run out of rounds.",
-      "cooldown": 0.2, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "forward": true,
+      "about": "Two guns in the nose. They only fire where it points, and only you turn it: up, left, down or right. Get in line with whoever you want to hit. They need no rounds, but they heat the engine: fire too long without a pause and they stop until it has cooled down.",
+      "cooldown": 0.2, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "forward": true, "heat": {"burst": 5, "rest": 0.4, "cool": 2, "seize": 3},
       "effects": [{"kind": "projectile", "damage": 1.6, "speed": 27, "range": 11.5, "radius": 0.16, "count": 2, "apart": 0.46, "fx": "nose_round"}]
     },
     "skill": {
@@ -67,16 +67,16 @@
     },
     "ult": {
       "id": "hangar", "name": "Off the Page", "clip": "ult", "icon": "ui/fulmar/hangar.png",
-      "about": "Fade out of the world, where nothing reaches you. Take one of three upgrades within five seconds, then choose where on the map you come back. Upgrades last for the whole match. The damage you deal makes this ready sooner.",
+      "about": "Fade out of the world, where nothing reaches you. Take one of three upgrades within seven seconds, then choose where to come back, inside a small circle around the place you left. Upgrades last for the whole match. The damage you deal makes this ready sooner.",
       "cooldown": 30, "warmup": 15, "castTime": 0.4, "recover": 0, "moveScale": 0.6,
       "effects": [{"kind": "refit", "at": 0.36, "fx": "off_the_page"}]
     }
   },
   "hangar": {
-    "choose": 5, "place": 4, "arrive": 0.8, "charge": 0.1, "keeps": true,
+    "choose": 7, "place": 3, "arrive": 0.8, "reach": 6, "charge": 0.1, "keeps": true,
     "refits": [
       {"id": "third_barrel", "name": "Another Barrel", "icon": "ui/fulmar/third_barrel.png", "about": "The nose guns fire one more round at a time, side by side.", "most": 2, "for": "attack", "count": 1},
-      {"id": "hot_barrels", "name": "Hot Barrels", "icon": "ui/fulmar/hot_barrels.png", "about": "The nose guns fire 15% faster.", "most": 3, "stats": {"rate": 0.15}},
+      {"id": "hot_barrels", "name": "Hot Barrels", "icon": "ui/fulmar/hot_barrels.png", "about": "The nose guns fire 15% faster, and get no hotter from it.", "most": 3, "stats": {"rate": 0.15}},
       {"id": "heavy_rounds", "name": "Heavy Rounds", "icon": "ui/fulmar/heavy_rounds.png", "about": "The nose guns hit 15% harder.", "most": 3, "stats": {"damage": {"physical": 0.15}}},
       {"id": "spare_rocket", "name": "Spare Rocket", "icon": "ui/fulmar/spare_rocket.png", "about": "Carry one more heavy rocket.", "most": 2, "weight": 0.8, "stats": {"ammo": 0.33}},
       {"id": "plating", "name": "Plating", "icon": "ui/fulmar/plating.png", "about": "18 more health.", "most": 3, "stats": {"health": 18}},

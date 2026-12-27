@@ -128,6 +128,7 @@ float World::wait(const Fighter& f, int slot, int pick) const {
   const AbilityDef& a = def(f.def).ability(slot, pick);
   if (a.free()) return 0;
   const float key = slot < kInputSlots && a.charges > 1 && f.stock[slot] >= 1 ? 0.f : f.cooldown[slot];
+  if (slot == Slot::Attack && f.seized) return std::max(key, f.heat * a.heat.seize);
   return slot < kInputSlots && pick < kCarried ? std::max(key, f.rack[slot][pick]) : key;
 }
 bool World::queued(const Fighter& f, int slot) const {

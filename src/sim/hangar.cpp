@@ -7,7 +7,7 @@ namespace vor {
 namespace {
 constexpr float kStep = World::kStep, kPi = 3.14159265f, kTwoPi = 6.2831853f;
 constexpr float kGlance = .35f;                // seconds of each choice in which a press doesn't count yet, so that one isn't taken for two
-constexpr float kCursor = 26;                  // metres per second that the move keys carry the chosen place
+constexpr float kCursor = 14;                  // metres per second that the move keys carry the chosen place
 constexpr float kSeekFar = 11, kSeekWide = 1.35f;     // a shot that seeks sees this far, and so far to either side
 int count(const Fighter& f) { return int(std::count_if(std::begin(f.refits), std::end(f.refits), [](uint8_t r) { return r != kNoCard; })); }
 }  // namespace
@@ -63,7 +63,12 @@ void World::Ops::fit(Fighter& f, int which) {
 
 void World::Ops::launch(Fighter& f) {
   const float width = w.def(f.def).width();
-  f.landing = freeSpot(w.ground(), glm::clamp(f.landing, -w.arena().half + width, w.arena().half - width), width);
+  const glm::vec2 way = glm::clamp(f.landing, -w.arena().half + width, w.arena().half - width) - f.pos;
+  const float reach = w.def(f.self).hangar.reach;
+  for (int k = 0; k <= 10; ++k) {                // the free ground next to it may lie outside the circle, then nearer and nearer to where it left
+    f.landing = freeSpot(w.ground(), f.pos + way * (1 - .1f * float(k)), width);
+    if (glm::distance(f.landing, f.pos) <= reach + .01f) break;
+  }
   f.pos = f.landing, f.bay = Bay::Arriving, f.bayTime = w.def(f.self).hangar.arrive;
   emit(EventKind::Inbound, f, dirOf(f.facing), Slot::Ult).amount = f.bayTime;
 }
@@ -75,6 +80,7 @@ void World::Ops::hangar(Fighter& f, const Input& in) {
   for (int s = 0; s < kInputSlots; ++s) pressed[s] = in.hold[s] && !m.held[s], m.held[s] = m.spent[s] = in.hold[s], m.buffer[s] = m.queue[s] = 0;
   items(f, in, false);
   if (w.ability(f, Slot::Attack).shells > 0) load(f);
+  if (w.ability(f, Slot::Attack).heat.exists()) cool(f);
   f.vel = f.knock = {0, 0}, f.perch = 0, f.air = kStep, f.lift = 1;
   f.invulnerable = std::max(f.invulnerable, 2 * kStep);
   f.bayTime = std::max(0.f, f.bayTime - kStep);
@@ -96,6 +102,7 @@ void World::Ops::hangar(Fighter& f, const Input& in) {
     if (glm::length(in.move) > .1f) f.landing += in.move * (kCursor * kStep);
     else if (glm::distance(in.aim, m.aimed) > .01f) f.landing = in.aim;
     m.aimed = in.aim;
+    if (const float far = glm::distance(f.landing, f.pos); far > g.reach) f.landing = f.pos + (f.landing - f.pos) * (g.reach / far);
     f.landing = glm::clamp(f.landing, -w.arena().half + d.width(), w.arena().half - d.width());
     if (f.bayTime <= 0 || (g.place - f.bayTime >= kGlance && (pressed[Slot::Attack] || pressed[Slot::Ult]))) launch(f);
     return;
@@ -161,13 +168,13 @@ void World::Ops::choose(const Fighter& self, Input& in) {
     return;
   }
   if (self.bay != Bay::Placing) return;
-  // Level with where the opponent was last seen, with a free line to it.
-  in.aim = m.seenPos + glm::vec2(self.pos.x < m.seenPos.x ? -7.f : 7.f, 0);
-  float best = -1;
-  for (const float x : {-9.f, -7.f, -5.5f, 5.5f, 7.f, 9.f}) {
-    const glm::vec2 at = m.seenPos + glm::vec2(x, 0);
-    if (std::abs(at.x) > w.arena().half.x - 1 || overlaps(w.ground(), at, w.def(self.def).width() + .1f, true)) continue;
-    const float worth = (w.clearSight(at, m.seenPos) ? 20.f : 0.f) + (w.outside(at) ? 0.f : 40.f) + std::abs(x);
+  // Level with where the opponent was last seen, with a free line to it, or as close to that as the circle lets it.
+  in.aim = self.pos;
+  float best = -1e9f;
+  for (int i = 0; i < 25; ++i) {                 // a ring of twelve, half as far out as well, and where it was
+    const glm::vec2 at = self.pos + dirOf(float(i) * kTwoPi / 12) * (i == 24 ? 0.f : i < 12 ? g.reach * .98f : g.reach * .5f), to = m.seenPos - at;
+    if (std::abs(at.x) > w.arena().half.x - 1 || std::abs(at.y) > w.arena().half.y - 1 || overlaps(w.ground(), at, w.def(self.def).width() + .1f, true)) continue;
+    const float worth = (w.clearSight(at, m.seenPos) ? 4.f : 0.f) + (w.outside(at) ? 0.f : 40.f) - std::abs(to.y) - .5f * std::abs(std::abs(to.x) - 7) - (glm::length(to) < 3.5f ? 5.f : 0.f);
     if (worth > best) best = worth, in.aim = at;
   }
   if (w.outside(in.aim) && !w.hunger()) in.aim = w.maw_.next.pos;
@@ -188,7 +195,7 @@ void World::Ops::pilot(const Fighter& self, const Fighter& foe, Input& in, bool 
     glm::vec2 goal = m.seenPos;
     if (m.visible) {
       float least = 1e9f;
-      const float want = std::clamp(shot.range * (self.reload > 0 ? .85f : .55f), 3.5f, 9.f), lead = m.seenPos.y + m.seenVel.y * (.3f * m.lead);
+      const float want = std::clamp(shot.range * (self.reload > 0 || self.seized ? .85f : .55f), 3.5f, 9.f), lead = m.seenPos.y + m.seenVel.y * (.3f * m.lead);
       for (const float x : {-1.f, 1.f}) for (const float share : {1.f, .72f, .5f}) {
         const glm::vec2 at{m.seenPos.x + x * want * share, lead};
         if (std::abs(at.x) > w.arena().half.x - .8f || overlaps(w.ground(), at, me.width(), true) || !w.clearSight(at, m.seenPos)) continue;

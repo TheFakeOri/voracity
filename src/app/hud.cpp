@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <utility>
 #include "content.h"
 #include "kit.h"
 #include "mathx.h"
@@ -11,6 +12,12 @@
 namespace vor {
 using namespace tone;
 namespace {
+// Cold steel, then orange, then red. It beats while the guns are silent.
+glm::vec4 heatColor(const Fighter& f, float time) {
+  const glm::vec3 cold(.62f, .66f, .70f), warm(.98f, .62f, .20f), red(.94f, .24f, .14f);
+  if (f.seized) return glm::vec4(red * (.80f + .20f * std::sin(time * 11)), 1);
+  return glm::vec4(f.heat < .6f ? glm::mix(cold, warm, f.heat / .6f) : glm::mix(warm, red, (f.heat - .6f) / .4f), 1);
+}
 constexpr float kNumberLife = .85f, kStartWord = .95f, kNoteLife = 2.6f, kNames = 5.5f, kChartWide = 246;     // kNames: metres from which the name of a weapon on the ground can be read
 constexpr float kCardTall = 737.f / 384.f, kPlayed = .3f;      // a card is this much taller than wide; seconds in which a played one goes
 constexpr size_t kMaxNumbers = 24, kMaxNotes = 4, kMaxFallen = 5;
@@ -135,6 +142,7 @@ void Hud::update(float dt, const World& world, int player) {
   if (missed > missed_ && missed > world.ability(f, Attack).missed - .3f && f.act != Act::Dead) refuse(Attack, "Missed");
   if (missed_ > 0 && missed_ < .3f && missed <= 0) ready_[Attack] = 1;      // not when the weapon was thrown meanwhile
   missed_ = missed;
+  if (std::exchange(seized_, f.seized) && !f.seized && f.act != Act::Dead) ready_[Attack] = 1;
   for (int i = 0; i < kItems; ++i) {
     itemReady_[i] = std::max(0.f, itemReady_[i] - dt * 3), itemSprung_[i] = std::max(0.f, itemSprung_[i] - dt * 1.8f);
     if (f.items[i] && itemWaited_[i] > 0 && f.itemWait[i] <= 0 && world.item(f, i)->power.cooldown > 1) itemReady_[i] = 1;
@@ -161,9 +169,11 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
   const bool creature = f.brain == Brain::Creature;
   const float w = creature && !def.summon.boss ? 78 : 112, h = creature ? 6 : 9;
   const glm::vec2 p = at / ui.k - glm::vec2(w / 2, h);
-  const float most = std::max(1.f, world.most(f)), ratio = saturate(f.health / most), lost = std::min(ratio, f.wound / most), strip = def.rage.exists() ? 3.f : 0.f;       // the rage meter in small
+  const bool heats = def.abilities[Attack].heat.exists();
+  const float most = std::max(1.f, world.most(f)), ratio = saturate(f.health / most), lost = std::min(ratio, f.wound / most), strip = def.rage.exists() || heats ? 3.f : 0.f;       // the rage meter in small, or how hot the guns are
   ui.rect(Box{p, {w, h + (strip > 0 ? strip + 2 : 0)}}.grown(2), with(kInk, .86f), 2);
   if (strip > 0 && f.rage > 0) ui.rect({p + glm::vec2(0, h + 2), {w * f.rage, strip}}, f.enraged ? glm::vec4(.95f, .46f, .20f, 1) : glm::vec4(.62f, .30f, .20f, 1));
+  if (heats && f.heat > 0) ui.rect({p + glm::vec2(0, h + 2), {w * f.heat, strip}}, heatColor(f, time_));
   if (view.chip > ratio) ui.rect({p + glm::vec2(w * ratio, 0), {w * (view.chip - ratio), h}}, {1.f, .9f, .72f, .95f});
   if (ratio > 0) {
     ui.shade({p, {w * ratio, h}}, glm::mix(color, kBone, .18f), color * glm::vec4(.78f, .78f, .78f, 1), {0, 1}, 1);
@@ -370,6 +380,21 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     over -= 10;
   }
   if (def.rage.exists()) rage(ui, {cx, over + 2}, f, look), over -= 72;
+  if (def.abilities[Attack].heat.exists()) {       // how hot the guns have made the engine, and how long it takes to cool once that was too much
+    const AbilityDef::Heat& heat = def.abilities[Attack].heat;
+    const Box strip{{hb.pos.x, over - 13}, {hb.size.x, 9}};
+    const glm::vec4 hot = heatColor(f, time_);
+    if (f.seized || f.heat > .75f) ui.soft(strip, with(hot, f.seized ? .50f : 2 * (f.heat - .75f)), 14, 3);
+    ui.rect(strip.grown(3), with(kInk, .86f), 3);
+    if (f.heat > 0) ui.shade({strip.pos, {strip.size.x * f.heat, strip.size.y}}, f.seized ? hot : glm::mix(hot, kInk, .35f), hot, {1, 0}, 1);
+    ui.rect({strip.pos + glm::vec2(strip.size.x * .8f, 0), {2, strip.size.y}}, with(kBad, .9f));
+    ui.text({strip.pos.x - 12, strip.mid().y}, "HEAT", {14, f.heat > .75f ? hot : kDim, kNarrow, .10f, 2});
+    if (f.seized) {
+      ui.text({cx, strip.mid().y}, "OVERHEATED", {17, kBone, kNarrow, .14f, 1, 2});
+      ui.text({strip.right() + 12, strip.mid().y}, amountText(std::max(.1f, f.heat * heat.seize)) + " s", {17, kBone, kNarrow, .02f});
+    }
+    over -= 24;
+  }
   if (def.coil.exists()) {                         // how large it has grown
     const Box strip{{hb.pos.x, over - 11}, {hb.size.x, 7}};
     const float grown = saturate(f.bulk / def.coil.most), burn = f.sprinting ? .5f + .5f * std::sin(time_ * 16) : 0.f;
@@ -463,9 +488,9 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const int icon = look.iconOf(i, pick);
     if (casting || special) ui.soft(b, with(kBrass, .35f), 12, 3);
     ui.rect(b.grown(2), with(kInk, .92f), 4);
-    const float tone = f.act == Act::Dead ? .30f : locked || empty || lacking || barred ? .32f : cooling && (slot != Attack || missed) ? .42f : 1.f;
+    const float tone = f.act == Act::Dead ? .30f : locked || empty || lacking || barred ? .32f : cooling && (slot != Attack || missed || f.seized) ? .42f : 1.f;
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
-    if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick), missed ? a.missed : 0.f}), 3);
+    if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick), missed ? a.missed : 0.f, i == Attack && f.seized ? a.heat.seize : 0.f}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
     if (f.def == f.self && f.owner < 0) {            // the items that are bound to it, small in the corner
       float at = b.right() - 13;
@@ -477,7 +502,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       if (!why_[i].empty()) ui.text({b.mid().x, b.pos.y - (named ? 29.f : 11.f)}, why_[i], {17, with(kBad, saturate(vain * 3)), kNarrow, .04f, 1});
     }
     if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
-    if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f || missed)) {
+    if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f || missed || (i == Attack && f.seized))) {
       char text[16];
       const float pace = i == Ult ? world.charging(f) : 1.f;
       if (i == Ult && def.beam.charge > 0) std::snprintf(text, sizeof text, "%d%%", int(100 * (1 - saturate(left / std::max(.01f, world.cooldown(f, i, pick))))));      // light charges it, so seconds would mean nothing
@@ -506,6 +531,10 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
         ui.rect({{b.pos.x + 5, my}, {inside - 2, 4}}, {.17f, .17f, .19f, .95f});
         ui.rect({{b.pos.x + 5, my}, {(inside - 2) * (f.reload > 0 ? loaded : float(f.shells) / float(shells)), 4}}, f.reload > 0 ? with(kBrass, .8f) : kGlow);
       } else marks(shells, [&](int m) { return m < f.shells; }, [&](int m) { return loaded * float(shells) - float(m); });
+    }
+    if (i == Attack && a.heat.exists()) {
+      ui.rect({{b.pos.x + 5, my}, {inside - 2, 4}}, {.17f, .17f, .19f, .95f});
+      if (f.heat > 0) ui.rect({{b.pos.x + 5, my}, {(inside - 2) * f.heat, 4}}, heatColor(f, time_));
     }
     if (a.charges > 1) {                             // how many are saved up, and how far the next one is
       const int there = int(f.stock[i] + .001f);

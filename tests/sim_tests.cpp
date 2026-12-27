@@ -5751,17 +5751,34 @@ TEST(hangar, a_button_turns_the_nose_by_a_quarter) {
   turn(-1), turn(-1);
   CHECK(r.me().nose == 2 && glm::distance(dirOf(r.me().facing), vec2(-1, 0)) < .01f);
 }
-TEST(hangar, only_the_rockets_run_out) {
+TEST(hangar, the_guns_get_hot_and_only_rockets_run_out) {
   Rig r = ship({0, 0}, Brain::Dummy, {0, 9});
   install(r, "third_barrel"), r.step(60);
   r.in.aim = r.me().pos + vec2(5, 3), r.in.hold[Attack] = true;      // the pointer has no say in where the guns shoot
   bool straight = true, loading = false;
-  int shots = 0;
+  int shots = 0, first = 0, seized = 0, silent = 0;
   for (int i = 0; i < 900; ++i) {
     r.step(), shots += count(r.w, EventKind::EffectFired, 0), loading |= r.me().reload > 0;
+    silent += r.me().seized && count(r.w, EventKind::CastStart) > 0, seized += count(r.w, EventKind::Seized);
+    if (seized == 0) ++first;
     for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0;
   }
-  CHECK(straight && !loading && shots > 60 && r.w.ammo(r.me(), 0) == 0);
+  CHECK(straight && !loading && shots > 45 && r.w.ammo(r.me(), 0) == 0);
+  NEAR(first / 60.f, 5, .5);                                 // too hot after five seconds, and silent for three
+  CHECK(seized == 2 && silent <= seized);
+  r.in.hold[Attack] = false, r.step(4 * 60);
+  CHECK(r.me().heat == 0 && !r.me().seized);
+  // Whoever lets go in time never gets there.
+  bool hot = false;
+  shots = 0;
+  for (int i = 0; i < 900; ++i) r.in.hold[Attack] = i % 300 < 180, r.step(), hot |= r.me().seized, shots += count(r.w, EventKind::EffectFired, 0);
+  CHECK(!hot && shots > 35);
+  // Faster guns get more shots out of the same time.
+  r.in.hold[Attack] = false, install(r, "hot_barrels"), r.step(4 * 60);
+  const auto burst = [&] { int n = 0; r.in.hold[Attack] = true; for (int i = 0; i < 600 && !r.me().seized; ++i) r.step(), n += count(r.w, EventKind::CastStart); r.in.hold[Attack] = false, r.step(4 * 60); return n; };
+  const int usual = burst();
+  const_cast<Fighter&>(r.me()).fitted[refit(r.w, "hot_barrels")] = 3;
+  CHECK(usual > 20 && burst() > usual + 3);
   r.in.hold[Attack] = false, r.step(30);
   const auto salvo = [&] { int n = 0; for (int i = 0; i < 4 * 60; ++i) { r.in.hold[Skill] = i % 2 == 0; r.step(); for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.slot == Skill; } r.in.hold[Skill] = false; return n; };
   CHECK(r.w.charges(r.me(), Skill) == 3 && r.me().stock[Skill] == 3);
@@ -5817,8 +5834,13 @@ TEST(hangar, out_of_the_world_and_back) {
   const uint8_t which = r.me().refits[2];
   r.tap(Attack);
   CHECK(r.me().bay == Bay::Placing && r.me().fitted[which] == 1);
-  r.in.refit = 0, r.in.aim = {9, 5}, r.step(30), r.tap(Attack);
-  CHECK(r.me().bay == Bay::Arriving && glm::distance(r.me().pos, vec2(9, 5)) < .1f && count(r.w, EventKind::Inbound) == 1 && r.me().invulnerable > 0);
+  const vec2 left = r.me().pos;
+  r.in.refit = 0, r.in.aim = {9, 5}, r.step(30);             // farther than it can come back
+  const float reach = r.w.def(0).hangar.reach;
+  NEAR(glm::distance(r.me().landing, left), reach, .01);
+  const vec2 there = left + glm::normalize(vec2(9, 5) - left) * reach;
+  r.tap(Attack);
+  CHECK(r.me().bay == Bay::Arriving && glm::distance(r.me().pos, there) < .1f && count(r.w, EventKind::Inbound) == 1 && r.me().invulnerable > 0);
   int took = 0;
   for (; took < 200 && r.me().bay != Bay::Out; ++took) r.step();
   NEAR(took / 60.f, .8, .05);
@@ -5826,10 +5848,10 @@ TEST(hangar, out_of_the_world_and_back) {
   // Whoever does nothing gets the marked one, and comes back where it was.
   dock(r);
   for (took = 0; took < 900 && r.me().bay != Bay::Out; ++took) r.step();
-  NEAR(took / 60.f, 5 + 4 + .8, .2);
+  NEAR(took / 60.f, 7 + 3 + .8, .2);
   int fitted = 0;
   for (const uint8_t n : r.me().fitted) fitted += n;
-  CHECK(fitted == 2 && glm::distance(r.me().pos, vec2(9, 5)) < .2f);
+  CHECK(fitted == 2 && glm::distance(r.me().pos, there) < .2f);
 }
 TEST(hangar, refits_do_what_they_say) {
   Rig r = ship({-6, 0}, Brain::Dummy, {4, 0});

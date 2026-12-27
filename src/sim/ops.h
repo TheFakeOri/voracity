@@ -38,6 +38,7 @@ struct World::Ops {
   void rage(Fighter&);                              // the meter over time
   void enrage(Fighter&, float damage);              // and with every hit dealt
   void load(Fighter&);                              // reloading
+  void cool(Fighter&);                              // guns that get hot
   void fill(Fighter&);                              // every gun, at once
   void move(Fighter&, const Input&, bool canAct);
   void equip(Fighter&);

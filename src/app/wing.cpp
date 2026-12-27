@@ -16,6 +16,7 @@ void Game::wing(size_t index, float dt) {
   const glm::vec3 nose = ground(dirOf(onPage() ? v.side : v.actor.ready() ? v.actor.facing() : v.facing) * std::cos(up), std::sin(up));
   const float speed = glm::length(f.vel) / std::max(.1f, world_->def(f.def).speed);
   effects_.exhaust(f.id, ground(v.pos, kHull + v.up) - nose * kTail, nose, f.dashing ? 2.4f : f.stunned > 0 ? 0.f : .35f + .65f * std::min(1.f, speed), dt);
+  if (f.heat > .55f || f.seized) effects_.fumes(ground(v.pos, kHull + v.up) - nose * .95f, -nose, f.seized ? 1.f : (f.heat - .55f) * .9f, f.seized, dt);
   if (f.storm <= 0) return;
   int slot = Skill2;
   const Effect* e = world_->storm(f, &slot);
@@ -56,6 +57,14 @@ void Effects::exhaust(int key, glm::vec3 at, glm::vec3 dir, float power, float d
   const auto each = [&](float rate, auto&& make) { for (float n = dt * rate; n > 0; n -= 1) if (n >= 1 || rng_.unit() < n) make(); };
   each(burns ? 90.f : 9.f * power, [&] { spark(at + rng_.inSphere() * .06f, back * rng_.range(2.f, burns ? 9.f : 4.f) + rng_.inSphere() * .8f, hot * 3.f, .035f, .008f, rng_.range(.14f, .34f), 0, 1.6f, .03f); });
   each(burns ? 34.f : 13.f * power, [&] { puff(at + back * .2f, back * rng_.range(.8f, burns ? 3.f : 1.6f) + rng_.inSphere() * .2f, glm::vec3(.42f, .42f, .43f) * rng_.range(.7f, 1.1f), burns ? .30f : .13f, .09f, burns ? .5f : .30f, rng_.range(.35f, .8f), .35f); });
+}
+
+// An engine that gets too hot: thin grey smoke at first, and thick with sparks in it once the guns have stopped.
+void Effects::fumes(glm::vec3 at, glm::vec3 back, float strength, bool seized, float dt) {
+  const auto each = [&](float rate, auto&& make) { for (float n = dt * rate * strength; n > 0; n -= 1) if (n >= 1 || rng_.unit() < n) make(); };
+  const glm::vec3 grey = seized ? glm::vec3(.34f, .32f, .31f) : glm::vec3(.46f, .45f, .44f);
+  each(46, [&] { puff(at + rng_.inSphere() * .10f, back * rng_.range(1.2f, 3.2f) + glm::vec3(0, rng_.range(.5f, 1.3f), 0) + rng_.inSphere() * .3f, grey * rng_.range(.8f, 1.2f), seized ? .62f : .36f, .14f, seized ? .8f : .5f, rng_.range(.5f, 1.1f), .1f, .6f); });
+  if (seized) each(16, [&] { spark(at + rng_.inSphere() * .25f, back * rng_.range(1.f, 4.f) + rng_.inSphere() * 2.f, glm::vec3(3.4f, 1.1f, .3f), .035f, .008f, rng_.range(.2f, .45f), -3, 1.6f, .04f); });
 }
 
 // The air itself: long streaks that run with the wind, and in front of them a wall of it that shoves everything along.

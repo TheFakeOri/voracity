@@ -49,11 +49,11 @@ void draw(Ui& over, const Content& content, const World& w, const Fighter& f, fl
     ui.origin = corner;
     const float in = ease((g.place - f.bayTime) / .3f);
     ui.alpha = in;
-    ui.shade({{400, 96}, {400, 118}}, with(kInk, 0), with(kInk, .82f), {1, 0}), ui.shade({{800, 96}, {400, 118}}, with(kInk, .82f), with(kInk, 0), {1, 0});
-    ui.text({800, 132}, "Where to come back", {34, kBone, kTitle, .06f, 1});
-    timer(ui, f.bayTime, g.place, {800, 164}, 300);
+    ui.shade({{400, 772}, {400, 118}}, with(kInk, 0), with(kInk, .82f), {1, 0}), ui.shade({{800, 772}, {400, 118}}, with(kInk, .82f), with(kInk, 0), {1, 0});
+    ui.text({800, 808}, "Where to come back", {34, kBone, kTitle, .06f, 1});
+    timer(ui, f.bayTime, g.place, {800, 840}, 300);
     const std::vector<std::pair<std::string, std::string>> keys = controllerPrompts() ? std::vector<std::pair<std::string, std::string>>{{"WASD", "Move the mark"}, {"LMB", "Arrive"}} : std::vector<std::pair<std::string, std::string>>{{"LMB", "Arrive there"}};
-    hints(ui, {800 + hintsWidth(keys) / 2, 192}, keys);
+    hints(ui, {800 + hintsWidth(keys) / 2, 868}, keys);
     return;
   }
   const int n = offered(f);
