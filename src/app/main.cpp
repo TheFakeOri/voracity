@@ -181,12 +181,18 @@ int run(const Options& options) {
       logLine(content.defs[size_t(r.def)].id + " is " + std::to_string(tall) + " m tall");
       stage.face = r.face.z > 0 ? r.face : glm::vec3(0, tall * .87f, tall * .40f);
       stage.shot(Stage::Shot::Portrait, true);
+      stage.turn = r.turn;
       stage.one.set(r.def);
       for (int i = 0; i < 90; ++i) stage.update(content, World::kStep, {0, 0});
-      FrameScene scene;
-      stage.build(scene, content, {config.width, config.height});
-      if (!renderer.draw(scene, error)) { showError(error); return 1; }
-      if (!renderer.screenshot(options.portraits + "/" + content.defs[size_t(r.def)].id + ".png")) { showError("The pictures could not be written to " + options.portraits + "."); return 1; }
+      // Four pictures: with and without the fighter, over dark and over light. tools/cut_portraits.py finds out from them what is fighter and what is not.
+      for (const auto& [name, there, back] : {std::tuple{"dark", true, 0.f}, std::tuple{"light", true, .20f}, std::tuple{"dark_empty", false, 0.f}, std::tuple{"light_empty", false, .20f}}) {
+        FrameScene scene;
+        stage.build(scene, content, {config.width, config.height});
+        scene.env.fogColor = glm::vec3(back);
+        if (!there) scene.instances.clear();
+        if (!renderer.draw(scene, error)) { showError(error); return 1; }
+        if (!renderer.screenshot(options.portraits + "/" + content.defs[size_t(r.def)].id + "." + name + ".png")) { showError("The pictures could not be written to " + options.portraits + "."); return 1; }
+      }
     }
     return 0;
   }

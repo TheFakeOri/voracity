@@ -68,7 +68,7 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn "Items: Shop" to "Items: Draft" where you choose the opponent (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. After two minutes the hunger comes: both lose health, faster and faster, until the round is decided. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 ### Finding each other
 
@@ -87,7 +87,7 @@ Small groups of weak creatures live in the arena: crabs that moved into broken c
 
 There are six groups of three or four, the same on both sides of the map. Whoever strikes the last blow gets the gold, also through a called creature, and can spend it in the next shop. A group comes back 30 seconds after its last one died. In a draft gold is worth nothing, so a kill gives back 5 or 11 health instead. Tollcrabs don't count for the round or for the damage in the results, and they fill no rage meter.
 
-"Creatures: On / Off" turns them off, where you choose the opponent or, for a lobby, among the host's rules. In training there are none.
+Creatures turns them on and off, where you choose the fighters or, for a lobby, among the host's rules. In training there are none.
 
 ## Ammo
 
@@ -616,7 +616,7 @@ A character with more than seven animations also gets a file in `assets/kits`, n
 
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell and Fulmar into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
 
-`assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
+`assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows, with a fourth number for how far the fighter turns if something hides their face. `voracity --portraits FOLDER` takes pictures of everybody, and `python tools/cut_portraits.py FOLDER assets/ui/portraits [ID]` makes portraits with nothing behind them out of these. The menu lays them over the fighter's `color`.
 
 Whoever points at an ability gets a sheet with its damage type, its damage at that moment, stuns, slows, cooldown and range. The game reads all of that from the effects, so there is nothing to write twice. Only the description is yours: `"about"` of the ability in the character's file, or else the line for it in `roster.json`.
 
