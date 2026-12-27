@@ -86,6 +86,7 @@ TEST(cues, every_character_is_covered) {
     CHECK(loadCharacter(file.path().string(), c, err));
     for (const char* kind : {c.flat ? "engine" : "step", "hurt", "death"}) need(kind, c.id);
     if (c.hangar.exists()) for (const char* kind : {"refitting", "fitted", "inbound", "arrived"}) need(kind, c.id);
+    if (c.abilities[Attack].heat.exists()) for (const char* kind : {"seized", "cooled"}) need(kind, c.id);
     for (size_t beat = 0; beat < c.music.tempos.size(); ++beat) {
       const std::string pace = "_" + std::to_string(c.music.tempos[beat]);
       for (size_t n = 0; n <= c.music.stages.size(); ++n) need("pulse", c.id + "_" + std::to_string(n) + pace);

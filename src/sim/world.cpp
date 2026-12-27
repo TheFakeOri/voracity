@@ -493,6 +493,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
   }
   if (f.aloft()) return;
   if (w.ability(f, Slot::Attack).shells > 0) load(f);
+  if (w.ability(f, Slot::Attack).heat.exists()) cool(f);
   charge(f, in, canAct);
   if (canAct && w.phase_ == Phase::Fighting) {
     if (f.swapped && f.shots <= 0 && f.castSlot < 0) {
@@ -603,6 +604,15 @@ void World::Ops::load(Fighter& f) {
   }
 }
 
+void World::Ops::cool(Fighter& f) {
+  const AbilityDef::Heat& h = w.ability(f, Slot::Attack).heat;
+  Memory& m = w.memory_[size_t(f.id)];
+  m.sinceShot += kStep;
+  if (f.heat <= 0 || (!f.seized && m.sinceShot <= h.rest)) return;
+  f.heat = std::max(0.f, f.heat - kStep / (f.seized ? h.seize : h.cool));
+  if (f.heat <= 0 && f.seized) f.seized = false, emit(EventKind::Cooled, f, dirOf(f.facing), Slot::Attack);
+}
+
 // A press close to the landing chains the next hop. One that comes too early spoils this landing, so mashing the key doesn't help.
 void World::Ops::hop(Fighter& f, const Input& in, bool pressed) {
   Memory& m = w.memory_[size_t(f.id)];
@@ -660,6 +670,10 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   f.hops = hops;
   if (slot == Slot::AltAttack) --f.shots;
   if (a.shells > 0) f.shells -= !a.perShot, f.reload = 0, m.sinceShot = 0;
+  if (a.heat.exists()) {                         // for as long as firing it takes, so that faster guns get more shots out of it
+    f.heat = std::min(1.f, f.heat + w.cooldown(f, slot, pick) / a.heat.burst), m.sinceShot = 0;
+    if (f.heat >= 1 - kEps) f.seized = true, emit(EventKind::Seized, f, f.castDir, slot).amount = a.heat.seize;
+  }
   f.castRaged = f.enraged;
   f.castBeat = Unheard;
   if (a.keepsTime() && slot < kInputSlots) {

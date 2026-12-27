@@ -111,7 +111,7 @@ Creatures turns them on and off, where you choose the fighters or, for a lobby, 
 
 ## Ammo
 
-Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo. Fulmar's guns never run out either; it is the rockets that are limited, and they come back one at a time.
+Everyone who attacks from afar has a limited number of shots. The counter to the right of the abilities (above the cards for Orsin) shows how many are left and the most the weapon holds. Reloading starts by itself when the weapon is empty, or when you haven't fired for 1.2 seconds. Orrek, Holgrun, the Hush and Tack's maul need no ammo. Fulmar's guns have no rounds to count, but they heat the engine: the bar above the health shows how much. After five seconds of firing without a pause it is too hot, and the guns are silent for three seconds. Whoever lets go in time has a cold engine again after about two. Fulmar's rockets are counted, and come back one at a time.
 
 | Weapon | Max ammo | Reload |
 |---|---|---|
@@ -147,9 +147,9 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Vorago | A huge serpent that never stops crawling. Whoever touches its body gets hurt, and only its head can be hurt. It grows by eating small lights that nobody else can see, and gives up its size to sprint. |
 | Ambrose Pell | Rhythm fighter with a church organ on his back. Everything he does is judged against a beat that never stops. His skills are songs whose notes you play on three keys, in time; each note you hit is an attack. |
 | Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
-| Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice. |
+| Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice close by. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 37 for Vorago, 15 for Grudge, Ambrose Pell and Fulmar and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
@@ -435,19 +435,19 @@ The plane moves in all directions, but its guns only fire where the nose points.
 
 | Ability | What it does |
 |---|---|
-| Nose Guns (left click) | Two rounds at a time, always straight ahead. They need no ammo and no reload. |
+| Nose Guns (left click) | Two rounds at a time, always straight ahead. No ammo and no reload, but they get hot: five seconds of firing without a pause, and they are silent for three. |
 | Heavy Rocket (1 or right click) | A slow, heavy rocket towards the pointer, whichever way the nose looks. It bursts at whatever it meets. The plane carries three; one comes back every 5 seconds. |
-| Air Storm (2) | The plane rolls for two seconds. The wind pushes everybody within 5 metres the way the nose points, hurts whoever it presses against something, and sends shots back. The guns keep firing. |
+| Air Storm (2) | The plane rolls for two seconds. The wind pushes everybody within 5 metres the way the nose points, hurts whoever it presses against something, and sends shots back. The guns keep firing. Ready again after 30 seconds. |
 | Rocket Boom (3) | Sets off the rocket wherever it is, in a wide blast. Without a rocket in the air it does nothing and costs nothing. Three upgrades put something else on this key. |
 | Afterburner (Space) | A short burst of speed. Nothing can hit it on the way. |
-| Off the Page (R) | It fades out of the world for up to five seconds, where nothing reaches it, and takes one of three upgrades. Then it chooses where on the map to come back; everybody sees a ring there shortly before. |
+| Off the Page (R) | It fades out of the world, where nothing reaches it, and has seven seconds to take one of three upgrades. Then it has three seconds to choose where to come back, no farther than 6 metres from where it left; everybody sees a ring there shortly before. |
 
-Off the Page is ready again after 30 seconds, and a second sooner for every 10 damage dealt. An upgrade can be taken early, which goes straight on to the map. If the time runs out, the marked one is taken. Upgrades last for the whole match:
+Off the Page is ready for the first time after 30 seconds of a round, and again after 60, and a second sooner for every 10 damage dealt. An upgrade can be taken early, which goes straight on to the choice of the place. If the time runs out, the marked one is taken. Upgrades last for the whole match:
 
 | Upgrade | What it does |
 |---|---|
 | Another Barrel | The nose guns fire one more round at a time, side by side. Up to 2 times. |
-| Hot Barrels | The nose guns fire 15% faster. Up to 3 times. |
+| Hot Barrels | The nose guns fire 15% faster, and get no hotter from it. Up to 3 times. |
 | Heavy Rounds | The nose guns hit 15% harder. Up to 3 times. |
 | Spare Rocket | Carry one more heavy rocket. Up to 2 times. |
 | Plating | 18 more health. Up to 3 times. |

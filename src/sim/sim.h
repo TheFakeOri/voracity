@@ -162,6 +162,9 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   std::vector<Effect> raged{};                  // replaces `effects` for casts that start at full rage; empty = no difference
   bool needsRage = false;                       // only works at full rage
   int shells = 0; float reload = 0;             // Attack: the max ammo, shots before a reload of that many seconds. 0 = needs none. Items add to it, see World::ammo
+  // Attack: firing heats it, and it cools once it has been left alone for `rest` seconds. burst: seconds of firing without a pause until it is too hot; cool: seconds from
+  // there back to cold; seize: the same once it was too hot, and until then it doesn't fire at all.
+  struct Heat { float burst = 0, rest = .5f, cool = 2, seize = 3; bool exists() const { return burst > 0; } } heat{};
   bool perShot = false;                         // each shot of a burst takes one of them, not the whole cast
   bool onRelease = false;                       // starts when the key is let go; until then the player sees where it will go and can choose
   int charges = 1;                              // can be saved up; the cooldown is what one of them takes to come back
@@ -371,6 +374,7 @@ struct RefitDef { std::string id, name, about, icon;
   int count = 0; float fan = 0, seek = 0;      // its shots: so many more at once, and spread that much wider; at least this Effect::seek
   std::string use; int pick = 0; };            // the choice of that key which it puts in the place of the one before, by its id. `most` has to be 1. 0 = none
 struct HangarDef { float choose = 5, place = 4, arrive = .8f;
+  float reach = 6;                             // metres from where it left to where it can come back at most
   float charge = 0;                            // seconds that a point of damage dealt takes off the wait for the next refit
   bool keeps = true;                           // what was built in stays for the match, not only for the round
   std::vector<RefitDef> refits;
@@ -546,6 +550,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   int hops = 0; float air = 0; bool hopMissed = false;    // chained hops so far, seconds until the feet touch the ground, pressed too early
   float rage = 0; bool enraged = false, castRaged = false; // rage 0..1; enraged from the moment it is full until it is empty; castRaged: the current cast started enraged
   int shells = 0; float reload = 0, reloadFor = 0;         // shots left in the gun; seconds until it is loaded again, 0 = not reloading, and how long that takes in all
+  float heat = 0; bool seized = false;                     // how hot its guns are, 0..1, and that they were too hot and have to cool down first, see AbilityDef::Heat
   float wound = 0;                                         // delayed damage still to come
   std::vector<Status> lasting;                             // the lasting effects on it, oldest first
   int owner = -1; float life = 0, entering = 0;            // creatures: whose they are, seconds left, seconds until they can act
@@ -706,7 +711,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
-  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; };
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.

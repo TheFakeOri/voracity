@@ -131,6 +131,8 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Sung: p.seconds = 0; if (e.amount > 0 && e.note == 0) audio_.cue("flawless", def.id, p); break;
     case EventKind::Refitting: if (e.fighter == me) audio_.cue("refitting", def.id, flat); break;       // nobody else is there
     case EventKind::Fitted: if (e.fighter == me) audio_.cue("fitted", def.id, flat); break;
+    case EventKind::Seized: audio_.cue("seized", def.id, p); break;
+    case EventKind::Cooled: p.seconds = 0; if (e.fighter == me) audio_.cue("cooled", def.id, p); break;
     case EventKind::Inbound: p.owner = -1; p.seconds = 0; audio_.cue("inbound", def.id, p); break;
     case EventKind::Arrived: p.seconds = 0; audio_.cue("arrived", def.id, p); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
