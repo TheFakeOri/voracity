@@ -6,6 +6,8 @@ namespace vor {
 namespace {
 constexpr float kStep = World::kStep, kEps = 1e-4f, kTwoPi = 6.2831853f, kLink = Fighter::kLink;
 constexpr float kNeck = .8f;          // the first metres behind the head neither hurt nor shield, so that the head can be hit from the side
+constexpr float kShut = .15f;         // the plates around the head when it is shut
+constexpr float kOver = .6f;          // seconds that anybody has at least to climb over the body once it has hurt them
 constexpr float kBreath = 1.5f;       // orbs it has to have to begin a sprint
 constexpr float kLeap = 1.6f;         // a head that is this far from its body was moved there by something
 constexpr float kOrbSpeed = 9, kGrind = .5f;
@@ -15,11 +17,12 @@ glm::vec2 closest(glm::vec2 a, glm::vec2 b, glm::vec2 p) {
   const float l = glm::dot(ab, ab);
   return l < 1e-8f ? a : a + ab * std::clamp(glm::dot(p - a, ab) / l, 0.f, 1.f);
 }
+glm::vec2 turned(glm::vec2 v, float a) { return {v.x * cosOf(a) - v.y * sinOf(a), v.y * cosOf(a) + v.x * sinOf(a)}; }
 // The place on the body, neck aside, that is closest to p. False if there is no body yet.
-bool nearestScale(const Fighter& f, glm::vec2 p, glm::vec2& at) {
+bool nearestScale(const Fighter& f, glm::vec2 p, glm::vec2& at, float neck = kNeck) {
   float best = 1e9f, far = glm::distance(f.pos, f.trail.front());
   for (size_t i = 0; i + 1 < f.trail.size(); ++i, far += kLink) {
-    if (far < kNeck) continue;
+    if (far < neck) continue;
     const glm::vec2 c = closest(f.trail[i], f.trail[i + 1], p);
     if (const float d = glm::dot(p - c, p - c); d < best) best = d, at = c;
   }
@@ -46,11 +49,15 @@ const Fighter* World::scales(int team, glm::vec2 from, glm::vec2 to, float radiu
   at = 1;
   for (const Fighter& f : fighters_) {
     if (f.trail.empty() || f.team == team || f.act == Act::Dead || f.aloft()) continue;
-    const float thick = thickness(f);
+    const float thick = thickness(f), neck = f.hood > 0 ? 0.f : kNeck;
     float far = glm::distance(f.pos, f.trail.front());
+    const auto meets = [&](glm::vec2 p, float wide) {
+      if (glm::dot(to - from, p - from) > 0)                       // what flies away from it is let go
+        if (float t = 0; sweepHits(from, to, radius, p, wide, t) && t < at) at = t, first = &f, normal = norm(from + (to - from) * t - p, norm(from - to, {0, 1}));
+    };
+    if (f.hood > 0) meets(f.pos, def(f.def).radius + kShut);
     for (const glm::vec2& p : f.trail) {
-      if (far >= kNeck && glm::dot(to - from, p - from) > 0)       // what flies away from it is let go
-        if (float t = 0; sweepHits(from, to, radius, p, thick, t) && t < at) at = t, first = &f, normal = norm(from + (to - from) * t - p, norm(from - to, {0, 1}));
+      if (far >= neck) meets(p, thick);
       far += kLink;
     }
   }
@@ -63,6 +70,7 @@ void World::Ops::crawl(Fighter& f, const Input& in, bool canAct) {
   const CoilDef& c = d.coil;
   const bool can = canAct && f.rooted <= 0, was = f.sprinting;
   const Effect& sprint = d.abilities[Slot::Dash].effects.front();
+  blow(f);
   f.sprinting = can && w.phase_ == Phase::Fighting && (in.hold[Slot::Dash] || in.hold[Slot::Attack]) && f.bulk > (was ? 0.f : kBreath);
   if (f.sprinting) {
     const float cost = std::min(f.bulk, float(sprint.amount) * kStep * (1 - std::clamp(w.stats(f).dash, 0.f, .6f)));
@@ -118,21 +126,22 @@ void World::Ops::coil(Fighter& f) {
   if (const size_t most = size_t(std::ceil(c.at(c.length, f.bulk) / kLink)) + 1; f.trail.size() > most) f.trail.resize(most);
   f.stung.resize(w.fighters_.size(), 0.f);
   for (float& t : f.stung) t = std::max(0.f, t - kStep);
-  f.grind = std::max(0.f, f.grind - kStep);
+  f.grind = std::max(0.f, f.grind - kStep), f.hood = std::max(0.f, f.hood - kStep);
   if (w.phase_ != Phase::Fighting || f.aloft()) return;
 
   Effect touch = w.def(f.def).abilities[Slot::Attack].effects.front();
   touch.damage *= w.touch(f);
-  const float thick = w.thickness(f), again = c.again / (1 + w.stats(f).rate);
+  const float thick = w.thickness(f), again = std::max(kOver, c.again / (1 + w.stats(f).rate));
   for (Fighter& t : w.fighters_) {
     if (t.team == f.team || t.act == Act::Dead || t.up() || t.aloft() || t.entering > 0 || w.def(t.def).summon.flies) continue;
-    const float wide = w.def(t.def).radius + thick;
-    glm::vec2 at{0};
-    if (!nearestScale(f, t.pos, at) || glm::distance(at, t.pos) >= wide) continue;
-    const glm::vec2 out = norm(t.pos - at, dirOf(f.facing));
-    if (float& wait = f.stung[size_t(t.id)]; wait <= 0 && canHit(f.team, t)) wait = again, hits.push_back({f.id, t.id, Slot::Attack, out, touch});
-    // Nobody can stand in it, but whoever is quick enough gets over it.
-    if (!t.dashing && !w.def(t.def).summon.boss) slide(w.ground(), t.pos, out * std::min(wide - glm::distance(at, t.pos), .12f), w.def(t.def).width());
+    // Whoever has paid for it may climb over: it holds nobody up, so that it can't lock anybody in.
+    float& wait = f.stung[size_t(t.id)];
+    if (wait > 0 || !canHit(f.team, t)) continue;
+    const float wide = w.def(t.def).radius;
+    glm::vec2 at = f.pos;
+    bool met = f.hood > 0 && glm::distance(f.pos, t.pos) < wide + w.def(f.def).radius + kShut;
+    if (!met) met = nearestScale(f, t.pos, at) && glm::distance(at, t.pos) < wide + thick;
+    if (met) wait = again, hits.push_back({f.id, t.id, Slot::Attack, norm(t.pos - at, dirOf(f.facing)), touch});
   }
   if (f.grind > 0) return;                       // what others have built gives way
   for (Thing& t : w.things_) {
@@ -159,6 +168,35 @@ void World::Ops::drag(Fighter& f) {
       if (w.def(t.def).summon.flies) t.pos += step; else slide(w.ground(), t.pos, step, w.def(t.def).width());
       w.memory_[size_t(t.id)].lastHitBy = f.id;
     }
+  }
+}
+
+float World::stormReach(const Fighter& f) const { return scaled(def(f.def).abilities[Slot::Ult].effects.front(), extent(f, Slot::Ult)).range; }
+const Fighter* World::stormOver(const Fighter& f) const {
+  for (const Fighter& o : fighters_) if (o.storm > 0 && o.team != f.team && glm::distance(o.pos, f.pos) < stormReach(o) + def(f.def).radius) return &o;
+  return nullptr;
+}
+// It blows one way, for its owner as well. Who can't give way any more is ground against whatever stands there.
+void World::Ops::blow(Fighter& f) {
+  if (f.storm <= 0) return;
+  if (f.act == Act::Dead || w.phase_ != Phase::Fighting) return void(f.storm = 0);
+  f.storm = std::max(0.f, f.storm - kStep);
+  f.scoured.resize(w.fighters_.size(), 0.f);
+  const Effect& e = w.def(f.def).abilities[Slot::Ult].effects.front();
+  const float reach = w.stormReach(f);
+  const glm::vec2 step = f.wind * (e.speed * kStep);
+  for (Fighter& t : w.fighters_) {
+    if (t.id == f.id ? f.dashing || f.aloft() || f.rooted > 0 : !canHit(f.team, t) || t.up() || t.aloft() || t.dashing || t.entering > 0 || w.def(t.def).summon.boss) continue;
+    if (t.id != f.id && glm::distance(t.pos, f.pos) > reach + w.def(t.def).radius) continue;
+    if (w.def(t.def).summon.flies) { t.pos += step; continue; }
+    const glm::vec2 before = t.pos;
+    slide(w.ground(), t.pos, step, w.def(t.def).width());
+    if (t.id == f.id) continue;
+    w.memory_[size_t(t.id)].lastHitBy = f.id;
+    float& pressed = f.scoured[size_t(t.id)];
+    if (glm::dot(t.pos - before, f.wind) > .35f * glm::length(step)) continue;
+    pressed += kStep;
+    if (pressed >= kScour) pressed -= kScour, hits.push_back({f.id, t.id, Slot::Ult, f.wind, e, false, false, true});
   }
 }
 
@@ -215,18 +253,23 @@ void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
   const float full = self.bulk / me.coil.most, body = me.width() - .03f, dist = glm::distance(m.seenPos, self.pos);
   const glm::vec2 ahead = dirOf(self.facing);
   glm::vec2 want = ahead;
-  const bool hunts = m.visible && dist < (full > .3f ? 14.f : 7.f);
+  const glm::vec2 apart = norm(self.pos - m.seenPos, ahead);
+  const bool shy = m.visible && full < .5f && dist < 10 && self.storm <= 0;       // too small to close around anybody: it eats with its back to them, as shots stop at the body
+  const bool hunts = m.visible && !shy && dist < 14;
   const auto clear = [&](glm::vec2 to) { return !sweepCircle(w.ground(), self.pos, to, body, true).hit; };
   if (hunts && clear(m.seenPos)) {
     m.pathTime = 0;
     float blade = 0;                             // the head stays out of its reach
     for (const Effect& e : w.ability(foe, Slot::Attack).effects) if (e.kind == EffectKind::MeleeCone) blade = std::max(blade, e.range);
     const glm::vec2 foePos = m.seenPos + m.seenVel * (.25f * m.lead), off = self.pos - foePos, out = norm(off, -ahead);
-    const float far = glm::length(off), ring = blade > 0 ? std::clamp(w.length(self) / 6.6f, blade + .5f, blade + 1.3f) : std::clamp(w.length(self) / 7.2f, 1.3f, 2.4f);
+    const float far = glm::length(off), ring = blade > 0 ? std::clamp(w.length(self) / 6.6f, blade + .9f, blade + 2.f) : std::clamp(w.length(self) / 7.2f, 1.f, 1.8f);
     glm::vec2 round{out.y, -out.x};
     if (const float turns = glm::dot(round, ahead); std::abs(turns) > .15f ? turns < 0 : m.strafe < 0) round = -round;
     want = round + out * std::clamp((ring - far) * .8f, -2.2f, 1.2f);
     in.hold[Slot::Dash] = m.attack && full > .2f && (self.sprinting || full > .35f) && far > ring + .4f && far < 9;
+  } else if (shy) {
+    want = apart + ahead * .4f;
+    in.hold[Slot::Dash] = dist < 4;
   } else if (m.visible || full > .42f) {         // big enough to go looking for somebody
     m.pathTime -= kStep;
     if (m.pathTime <= 0 || glm::distance(self.pos, m.waypoint) < .6f) m.pathTime = .25f, m.waypoint = waypoint(self.pos, m.seenPos, body);
@@ -238,6 +281,7 @@ void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
     for (const Orb& o : w.orbs_) {
       const glm::vec2 to = o.pos - self.pos;
       const float d = glm::length(to), cost = d * (1.6f - .6f * glm::dot(norm(to, ahead), ahead)) - o.worth * .5f;
+      if (shy && glm::dot(norm(to, ahead), apart) < (dist < 5 ? .5f : 0.f)) continue;
       if (cost < least && (d > 2.2f || glm::dot(to, ahead) > 0) && clear(o.pos)) best = &o, least = cost;
     }
     if (best) want = best->pos - self.pos;
@@ -251,9 +295,31 @@ void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
   }
   in.move = way, in.aim = self.pos + way * 4.f;
   if (self.castSlot >= 0 || !m.skill) return;
-  for (const int s : {int(Slot::Skill), int(Slot::Skill2), int(Slot::Skill3)}) {
+  // Shut in time: for a shot that is about to arrive, or a blow that has begun.
+  const auto threatened = [&] {
+    for (const Projectile& p : w.projectiles_) if (p.team != self.team && glm::length(p.vel) > 1 && p.travelled > glm::length(p.vel) * .18f) {
+      const glm::vec2 way = self.pos - p.pos, dir = norm(p.vel, ahead);
+      const float along = glm::dot(way, dir);
+      if (along > 0 && along < glm::length(p.vel) * .4f && std::abs(way.x * dir.y - way.y * dir.x) < me.radius + p.radius + .3f) return true;
+    }
+    if (!m.visible || foe.castSlot < 0 || foe.castTime < .1f || foe.castTime > w.casting(foe).castTime) return false;
+    for (const Effect& e : w.castEffects(foe)) if ((e.kind == EffectKind::MeleeCone && dist < e.range + me.radius + .5f) || (e.kind == EffectKind::Dash && e.hitOnPass && dist < e.range)) return true;
+    return false;
+  };
+  // Where a storm would press the opponent against something soonest.
+  const auto lee = [&](glm::vec2& best) {
+    float least = 7;
+    for (int i = 0; i < 12; ++i) {
+      const glm::vec2 d = turned(ahead, (float(i) - 5.5f) * kTwoPi / 12);
+      if (const float far = 7 * sweepCircle(w.ground(), m.seenPos, m.seenPos + d * 7.f, w.def(foe.def).width(), true).t; far < least - .01f) least = far, best = d;
+    }
+    return least < 5;
+  };
+  for (const int s : {int(Slot::Skill3), int(Slot::Ult), int(Slot::Skill), int(Slot::Skill2)}) {
     if (!me.abilities[s].exists() || !w.ready(self, s) || m.held[s]) continue;
     const Effect& e = me.abilities[s].effects.front();
+    if (e.kind == EffectKind::Hood && threatened()) return void(in.hold[s] = true);
+    if (glm::vec2 d = ahead; e.kind == EffectKind::Storm && m.visible && foe.height <= 0 && dist < 12 && lee(d)) { in.hold[s] = true, in.aim = self.pos + d * 4.f; return; }
     if (e.kind == EffectKind::Feed && full < .9f && clear(self.pos + ahead * e.range)) return void(in.hold[s] = true);
     if (e.kind == EffectKind::Drag && m.visible && foe.height <= 0 && dist > 1.8f && dist < e.range * w.extent(self, s).range * .92f && w.clearSight(self.pos, m.seenPos)) return void(in.hold[s] = true);
   }
