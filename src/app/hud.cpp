@@ -1009,8 +1009,8 @@ void Hud::watching(Ui& ui, const Content& content, const Roster& roster, const W
   drawPortrait(ui, content, roster.of(f.self), face);
   ui.text({face.right() + 14, b.pos.y + 22}, "WATCHING", {14, kDim, kNarrow, .18f, 0, 0});
   ui.text({face.right() + 14, b.pos.y + 48}, name, l);
-  if (mode.online) hints(ui, {b.right() - 14, b.mid().y}, {{"LMB", "Next"}});
-  else hints(ui, {b.right() - 14, b.mid().y - 14}, {{"LMB", "Next"}}), hints(ui, {b.right() - 14, b.mid().y + 16}, {{"Space", "Faster"}});
+  if (mode.online) hints(ui, {b.right() - 14, b.mid().y}, {{"=LMB", "Next"}});
+  else hints(ui, {b.right() - 14, b.mid().y - 14}, {{"=LMB", "Next"}}), hints(ui, {b.right() - 14, b.mid().y + 16}, {{"=Space", "Faster"}});
 }
 
 // The camera shows both fighters before the first round, or the arena when there are more.
@@ -1062,7 +1062,7 @@ void Hud::opening(Ui& ui, const Content& content, const Roster& roster, const Wo
     ui.text({x + slide, y + 72}, upper(r.title), {20, kDim, kNarrow, .22f, side ? 2 : 0});
   }
   ui.alpha = 1;
-  if (!mode.online && t > .06f && t < .85f) hints(ui, {ui.room.x - 40, ui.room.y - 40}, {{"Space", "Skip"}});
+  if (!mode.online && t > .06f && t < .85f) hints(ui, {ui.room.x - 40, ui.room.y - 40}, {{"=Space", "Skip"}});
   if (const float dark = 1 - smooth(t / .10f); dark > 0) ui.layer(), ui.rect({{0, 0}, ui.room}, {0, 0, 0, dark});
 }
 
@@ -1082,7 +1082,7 @@ void Hud::ending(Ui& ui, const Content& content, const Roster& roster, const Wor
   ui.text({cx, y + 98}, crowd ? own ? (f.id == player ? name : "YOUR TEAM TAKES THE MATCH") : upper(mode.name(f.id)) + (alone(world, f) ? "" : "'S TEAM") + " TAKES THE MATCH" : own ? name : name + " TAKES THE DUEL", {22, kBone, kNarrow, .24f, 1});
   standings(ui, {cx, ui.room.y - 46}, content, roster, world, player);
   if (mode.online) ui.text({ui.room.x - 40, ui.room.y - 46}, "Back to the lobby in a moment", {17, kDim, kNarrow, .05f, 2});
-  else hints(ui, {ui.room.x - 40, ui.room.y - 40}, {{"Space", "Continue"}});
+  else hints(ui, {ui.room.x - 40, ui.room.y - 40}, {{"=Space", "Continue"}});
   ui.alpha = 1;
   if (const float dark = 1 - smooth(t / .30f); dark > 0) ui.layer(), ui.rect({{0, 0}, ui.room}, {0, 0, 0, dark});
 }
@@ -1266,7 +1266,7 @@ void Hud::replay(Ui& ui, const HudMode& mode) const {
   ui.rect({{0, 0}, {ui.room.x, tall}}, with(kInk, .94f)), ui.rect({{0, tall}, {ui.room.x, 1}}, with(kBrass, .5f));
   ui.text({cx, tall - 46}, "REPLAY", {30, kBone, kTitle, .22f, 1, 0});
   ui.text({cx, tall - 18}, mode.replay, {18, kBrass, kNarrow, .06f, 1, 0});
-  hints(ui, {ui.room.x - 26, tall - 37}, {{"Space", "Skip"}});
+  hints(ui, {ui.room.x - 26, tall - 37}, {{"=Space", "Skip"}});
 }
 
 void drawSoundOff(FrameScene& s, glm::vec2 screen) { Ui ui(s, screen, uiScale(screen)); ui.text({ui.room.x - 14, 38}, controllerPrompts() ? "Sound off" : "Sound off (M)", {15, kDim, kNarrow, .03f, 2}); }

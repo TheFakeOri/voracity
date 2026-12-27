@@ -1,22 +1,32 @@
 #include "pages.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 #include <GLFW/glfw3.h>
 #include "mathx.h"
 namespace vor {
 using namespace tone;
 namespace {
-enum Row { RowShake, RowNumbers, RowReplay, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMenus, RowBeat, RowBack, RowTab };      // RowTab and up: the tabs
+enum Row { RowShake, RowNumbers, RowReplay, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMenus, RowBeat, RowBack, RowTab, RowKey = 100, RowKeysUsual = 200, RowKeysEyes, RowKeysReset };      // RowTab and up: the tabs
 const std::vector<Row>& rowsOf(int tab) {
-  static const std::vector<Row> kRows[] = {{RowShake, RowNumbers, RowReplay, RowHelp, RowLook}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowAround, RowMenus, RowBeat}};
+  static const std::vector<Row> kRows[] = {{RowShake, RowNumbers, RowReplay, RowHelp, RowLook}, {}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowAround, RowMenus, RowBeat}};
   return kRows[tab];
 }
-constexpr const char* kTabNames[] = {"Game", "Picture", "Sound"};
+constexpr const char* kTabNames[] = {"Game", "Keys", "Picture", "Sound"};
 constexpr float kRow = 49, kStart = 66;
-Box tabBox(glm::vec2 at, int tab) { return {at + glm::vec2(34 + 184 * float(tab), 0), {176, 42}}; }
+Box tabBox(glm::vec2 at, int tab) { return {at + glm::vec2(34 + 139 * float(tab), 0), {132, 42}}; }
 Box rowBox(glm::vec2 at, int place) { return {at + glm::vec2(0, kStart + kRow * float(place)), {SettingsPage::kSize.x, kRow - 7}}; }
 Box backBox(glm::vec2 at) { return {at + glm::vec2(0, SettingsPage::kSize.y - 48), {200, 48}}; }      // the same place on every page
+// The keys: two columns, and below them whose keys these are.
+Box keyBox(glm::vec2 at, int place) { constexpr int kHigh = 11; return {at + glm::vec2(float(place / kHigh) * 316, 56 + 31 * float(place % kHigh)), {304, 29}}; }
+Box wideBox(glm::vec2 at, int place) { return {at + glm::vec2(212 + 138 * float(place), SettingsPage::kSize.y - 48), {132, 48}}; }
+std::vector<int> keysOf(bool eyes) {
+  std::vector<int> out;
+  const auto& all = Bindings::actions();
+  for (int a = 0; a < int(all.size()); ++a) if (all[size_t(a)].who & (Bindings::Everybody | (eyes ? Bindings::Eyes : Bindings::Usual))) out.push_back(a);
+  return out;
+}
 Box control(const Box& row) { return {{row.right() - 270, row.pos.y}, {250, row.size.y}}; }
 int* levelOf(int row, Settings& set) { return row == RowFight ? &set.fight : row == RowAround ? &set.around : row == RowMenus ? &set.menus : nullptr; }
 int levelOf(int row, const Settings& set) { return row == RowVolume ? (set.muted ? 0 : set.volume) : *levelOf(row, const_cast<Settings&>(set)); }
@@ -25,6 +35,12 @@ bool slides(int row) { return row >= RowVolume && row <= RowMenus; }
 
 bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, glm::vec2 at, Settings& set, float dt) {
   sound_ = nullptr;
+  if (catching_ >= 0) {                        // the next key is the one
+    if (const int code = in.newest(); code == GLFW_KEY_ESCAPE || in.padded() || in.focusLost()) catching_ = -1, sound_ = "back";
+    else if (code >= 0 && !Bindings::allowed(code)) sound_ = "lock";
+    else if (code >= 0) set.keys.set(catching_, code), set.changed = true, catching_ = -1, sound_ = "press";
+    return true;
+  }
   if (in.back()) { sound_ = "back"; return false; }
   const float k = menuScale(screen);
   const glm::vec2 p = pointer / k;
@@ -34,11 +50,20 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
   const std::vector<Row>& rows = rowsOf(tab_);
   const auto add = [&](int id, const Box& b) { list.push_back({id, {b.pos * k, b.size * k}}); };
   for (size_t i = 0; i < rows.size(); ++i) add(rows[i], rowBox(at, int(i)));
+  const std::vector<int> actions = keysOf(eyes_);
+  if (tab_ == Keys) {
+    for (size_t i = 0; i < actions.size(); ++i) add(RowKey + actions[i], keyBox(at, int(i)));
+    for (const int id : {RowKeysUsual, RowKeysEyes, RowKeysReset}) add(id, wideBox(at, id - RowKeysUsual));
+  }
   add(RowBack, backBox(at));
   for (int t = 0; t < kTabs; ++t) if (tabBox(at, t).has(p) || focus_.on == RowTab + t) add(RowTab + t, tabBox(at, t));        // for the pointer; keys and controllers have Q and E
   const Focus::Did did = focus_.update(in, pointer, list);
   focus_.tick(dt);
   if (did.moved) sound_ = "move";
+  if (did.pressed == RowKeysUsual || did.pressed == RowKeysEyes) { eyes_ = did.pressed == RowKeysEyes, sound_ = "press"; return true; }
+  if (did.pressed == RowKeysReset) { set.keys.reset(), set.changed = true, sound_ = "press"; return true; }
+  if (did.pressed >= RowKey) { catching_ = did.pressed - RowKey, sound_ = "press"; return true; }
+  if (tab_ == Keys && did.pressed < RowTab) { if (did.pressed == RowBack) sound_ = "back"; return did.pressed != RowBack; }
   if (did.pressed >= RowTab) { open(did.pressed - RowTab); return true; }
   const auto place = std::find(rows.begin(), rows.end(), focus_.on);
   const Box c = control(rowBox(at, int(place - rows.begin())));
@@ -132,6 +157,26 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
   }
   const float middle = tabBox(at, 0).mid().y, end = tabBox(at, kTabs - 1).right() + 10;
   ui.key({at.x + 24 - Ui::keyWidth("Q", 24), middle}, "Q", 24), ui.key({end, middle}, "E", 24);
+  if (tab_ == Keys) {
+    const std::vector<int> actions = keysOf(eyes_);
+    for (size_t i = 0; i < actions.size(); ++i) {
+      const int a = actions[i], code = set.keys.of(a);
+      const Bindings::Action& it = Bindings::actions()[size_t(a)];
+      const Box b = keyBox(at, int(i));
+      const bool on = focus_.on == RowKey + a, waits = catching_ == a;
+      const float glow = on || waits ? ease(focus_.lit) : 0;
+      if (on || waits) ui.shade(b, with(kBrass, .22f * glow), with(kBrass, .03f), {1, 0}), ui.rect({b.pos, {2, b.size.y}}, with(kGlow, glow));
+      ui.rect({{b.pos.x, b.bottom() + 1}, {b.size.x, 1}}, with(kBone, .07f));
+      ui.text({b.pos.x + 14, b.mid().y}, it.name, {19, on ? kGlow : kBone, kNarrow, .03f, 0, 0});
+      if (waits) ui.text({b.right() - 10, b.mid().y}, "Press a key", {17, kGlow, kNarrow, .04f, 2, 0});
+      else if (code == Bindings::kNone) ui.text({b.right() - 10, b.mid().y}, "None", {17, kBad, kNarrow, .04f, 2, 0});
+      else if (const std::string name = "=" + Bindings::name(code); !controllerPrompts()) ui.key({b.right() - 10 - Ui::keyWidth(name, 23), b.mid().y}, name, 23, code == it.standard ? .75f : 1.f);
+      else ui.text({b.right() - 10, b.mid().y}, name.substr(1), {17, kDim, kNarrow, .04f, 2, 0});
+    }
+    button(ui, wideBox(at, 0), "Most", focus_.on == RowKeysUsual || !eyes_, true, focus_.on == RowKeysUsual ? focus_.lit : 1.f);
+    button(ui, wideBox(at, 1), "Halden", focus_.on == RowKeysEyes || eyes_, true, focus_.on == RowKeysEyes ? focus_.lit : 1.f);
+    button(ui, wideBox(at, 2), "Standard", focus_.on == RowKeysReset, !set.keys.standard(), focus_.lit);
+  }
   const std::vector<Row>& rows = rowsOf(tab_);
   for (size_t place = 0; place < rows.size(); ++place) {
     const Row i = rows[place];
@@ -170,6 +215,7 @@ std::vector<Box> MoveList::layout(const RosterEntry& r, glm::vec2 at, float widt
   return out;
 }
 void MoveList::draw(Ui& ui, const RosterEntry& r, const std::vector<Box>& boxes, int on, float lit, bool dark) {
+  const FightKeys keys(r.eyes);
   const float a = ui.alpha;
   for (size_t i = 0; i < r.moves.size() && i < boxes.size(); ++i) {
     const RosterMove& m = r.moves[i];
@@ -255,6 +301,7 @@ void drawAbility(Ui& ui, const AbilityInfo& info, const std::string& key, glm::v
 void drawMoveDetails(Ui& ui, const Content& content, const RosterEntry& r, const std::vector<Box>& rows, glm::vec2 pointer, const World* world, const Fighter* fighter, bool words) {
   for (size_t i = 0; i < rows.size() && i < r.moves.size(); ++i) {
     if (!pixels(ui, rows[i]).has(pointer)) continue;
+    const FightKeys keys(r.eyes);
     const RosterMove& m = r.moves[i];
     const CharacterDef& d = content.defs[size_t(r.def)];
     const std::vector<LastingDef> kinds = lastingOf(content.defs, content.shop);
@@ -334,6 +381,8 @@ void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
     row({Knob::View}, "Show the abilities during a fight"), row({Knob::Menu}, "Menu");
     return;
   }
+  std::optional<FightKeys> chosen(std::in_place, own && eyes);
+  const bool changed = FightKeys::changed();
   const auto row = [&](std::initializer_list<const char*> keys, const std::string& what) {
     float x = at.x;
     for (const char* k : keys) x += ui.key({x, at.y}, k, 28) + 5;
@@ -342,16 +391,21 @@ void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
   row({"W", "A", "S", "D"}, "Move"), row({"LMB"}, "Attack, towards the pointer");
   if (own && eyes) row({"RMB"}, "Look down the sights"), row({"1", "2", "3", "4"}, "Take one of the guns"), row({"R"}, "Reload"), row({"Q", "E", "F"}, "Skills"), row({"T"}, "Ultimate");
   else {
-    row({"1", "2", "3"}, deck || orders ? "Skills. Also Q, E and F" : "Skills. Also RMB, E and F"), row({"R"}, "Ultimate");
+    row({"1", "2", "3"}, changed ? "Skills" : deck || orders ? "Skills. Also Q, E and F" : "Skills. Also RMB, E and F"), row({"R"}, "Ultimate");
     if (own && (deck || orders)) row({"RMB"}, deck ? "Grow a card that flies" : "Order a piece");
   }
   row({"Space"}, "Dash or leap");
-  if (own && turns) row({"Wheel"}, "Turn the nose by a quarter. Also V");
+  if (own && turns) row({"Wheel"}, changed ? "Turn the nose by a quarter" : "Turn the nose by a quarter. Also V");
   else if (!own || changes()) row({"Wheel"}, eyes && own ? "Change weapon" : "Change weapon, or choose while a skill's key is held");
   row({"Z", "X", "C"}, "Use items");
   if (deck) row({"G"}, only("Orsin Vale", "hold to pick a new card"));
   if (night) row({"T"}, only("Hask", "a camera's picture on the whole screen"));
-  if (!own) row({"RMB", "R", "T"}, "Halden Roe only: sights, reload, ultimate. 1 to 4 are his guns");
+  if (!own) {
+    chosen.emplace(true);
+    row({"Sights", "R", "T"}, "Halden Roe only: sights, reload, ultimate. 1 to 4 are his guns");
+    chosen.emplace(false);
+  }
+  row({"B", "N"}, "In a team: go here, help");
   row({"H"}, "Show the abilities during a fight"), row({"Esc"}, "Menu");
 }
 

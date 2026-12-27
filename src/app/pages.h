@@ -9,15 +9,16 @@ namespace vor {
 class SettingsPage {
 public:
   static constexpr glm::vec2 kSize{620, 460};
-  enum Tab { Game, Picture, Sound, kTabs };
+  enum Tab { Game, Keys, Picture, Sound, kTabs };
   bool update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, glm::vec2 at, Settings&, float dt);        // false once the player wants back
   void draw(Ui&, glm::vec2 at, const Settings&) const;
-  void reset() { focus_ = {}, tab_ = Game; }
+  void reset() { focus_ = {}, tab_ = Game, catching_ = -1; }
   const char* sound() const { return sound_; }
 private:
   Focus focus_;
   const char* sound_ = nullptr;
-  int tab_ = Game;
+  int tab_ = Game, catching_ = -1;      // catching_: the action that waits for its new key
+  bool eyes_ = false;                   // shows the keys of fighters with eyes
   bool sliding_ = false;
 };
 

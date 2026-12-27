@@ -462,6 +462,7 @@ void Front::drawFighter(Ui& ui) const {
     ui.picture(m.icon, icon, m.icon >= 64 ? glm::vec4(1) : glm::vec4(m.color, 1), 3);
     ui.frame(icon, ult ? with(kBrass, .9f) : with(kBone, .22f), 1, 3);
     ui.text({icon.right() + 14, b.mid().y}, m.name, {21, on ? kGlow : ult ? kBrass : kBone, kNarrow, .03f, 0, .3f});
+    const FightKeys keys(r.eyes);
     ui.key({b.right() - 12 - Ui::keyWidth(m.key, 24), b.mid().y}, m.key, 24, .9f);
   }
   const Letters small{14.5f, kDim, kPlain};

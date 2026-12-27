@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include "bindings.h"
 namespace vor {
 // What the player has chosen on this computer. Kept in settings.json in the folder of platform.h's settingsFolder().
 struct Settings {
@@ -18,6 +19,7 @@ struct Settings {
   bool replays = true;                     // the last blow of a round is shown again
   bool frames = false;                     // shows how long a frame takes
   int look = 100;                          // percent: how fast the view of a fighter with eyes turns with the mouse or the stick, 20 to 300
+  Bindings keys;                           // what the player presses in a fight
   bool aimHelp = true;                     // a controller's aim bends towards an opponent close to it
   int beat = 0;                            // milliseconds that the picture and the music run ahead of the notes, for slow screens and speakers, -100 to 150
   int rounds = 3, level = 1;               // the last choice for a match against the bot

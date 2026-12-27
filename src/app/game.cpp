@@ -2187,6 +2187,7 @@ const std::vector<FrameScene>& Game::views(FrameScene& scene, glm::vec2 screen) 
 }
 void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const { compose(scene, screen, showHud, through_ && !opening() && victor() < 0 ? watched() : nullptr); }
 void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thing* lens, const Thing* door) const {
+  const FightKeys keys(world_->def(me().def).eyes.exists());
   scene.time = time_;
   const int winner = victor();
   const bool posed = winner >= 0 || opening(), page = onPage() && !lens && !door;

@@ -79,6 +79,7 @@ public:
   void setTaste(float shake, bool numbers, bool aimHelp) { camera_.setShake(shake); mode_.numbers = numbers; aimHelp_ = aimHelp; }
   void call(bool help);                  // the team, to where the player points or to its fighter
   void toggleMoves() { moves_ = !moves_; }
+  bool eyed() const { return world_->def(me().def).eyes.exists(); }      // which keys count, see Bindings
   bool looking() const { return inEyes() && !shopping(); }      // the mouse turns the view: the pointer belongs to the game
   void setLook(float speed) { look_ = speed; }
   void setAspect(float aspect) { camera_.setAspect(aspect_ = aspect); }

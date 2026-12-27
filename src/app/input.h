@@ -28,6 +28,12 @@ public:
   bool anyPressed() const;                             // any key, or any button of a controller
   bool buttonDown(int b) const { return b >= 0 && b < kButtons && buttonDown_[size_t(b)]; }
   bool buttonPressed(int b) const { return b >= 0 && b < kButtons && buttonPressed_[size_t(b)]; }
+  // Keys and buttons under one number, for keys that the player chooses: buttons begin at kMouse.
+  static constexpr int kMouse = 1000;
+  bool down(int code) const { return code >= kMouse ? buttonDown(code - kMouse) : keyDown(code); }
+  bool pressed(int code) const { return code >= kMouse ? buttonPressed(code - kMouse) : keyPressed(code); }
+  int newest() const;                                  // one that was pressed since the last endFrame, or -1
+  void put(int code, bool down, bool pressed);         // as if it were so
   glm::vec2 mousePos() const { return mouse_; }        // window coordinates
   bool mouseMoved() const { return mouseMoved_; }
   glm::vec2 travel() const { return travel_; }         // how far the mouse went since the last endFrame, also with a captured pointer
