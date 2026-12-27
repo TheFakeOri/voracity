@@ -197,7 +197,7 @@ Hask's abilities, and what they are while he is the Hush:
 |---|---|---|
 | Left click | Pistol | Claws |
 | 1 | A heavy claw | A long leap that crashes down |
-| 2 | Trail camera: up to three. You see the picture of one of them at the side of the screen | Listen: you hear everything everywhere for a few seconds, even somebody who stands still |
+| 2 | Trail camera: three to place one after another, and each comes back after 8 seconds. Up to three stand at once. You see the picture of one of them at the side of the screen | Listen: you hear everything everywhere for a few seconds, even somebody who stands still |
 | 3 | Vivid mode on or off: while it is on, all his cameras light up everything in front of them | Howl: slows opponents and makes him faster |
 | Space | Dodge | Slip away |
 | R | Hush form: turns into the wolf for 12 seconds | Turn back |
