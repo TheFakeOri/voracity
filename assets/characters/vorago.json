@@ -9,7 +9,7 @@
     "attack": {
       "id": "long_body", "name": "The Long Body", "clip": "attack", "fx": "scale_scrape", "cooldown": 0.5, "castTime": 0,
       "icon": "ui/vorago/long_body.png",
-      "effects": [ { "kind": "touch", "damage": 14, "knockback": 4, "fx": "scale_scrape" } ],
+      "effects": [ { "kind": "touch", "damage": 16, "knockback": 4, "fx": "scale_scrape" } ],
       "about": "Whoever touches the body behind the head gets hurt, and can climb over it for a moment afterwards. Shots stop at it. Only the head can be hurt, and it is soft. The body grows with every orb eaten."
     },
     "skill": {
