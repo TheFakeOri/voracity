@@ -23,7 +23,7 @@ Command pack(const Input& in) {
   if (in.turn) c.hold |= in.turn > 0 ? 0x40 : 0x80;            // the two bits that are left
   c.more = uint8_t((in.grow ? 1 : 0) | (in.draft ? 2 : 0) | (in.refit & 3) << 6);
   for (int k = 0; k < kItemKeys; ++k) if (in.use[k]) c.more |= uint8_t(4 << k);
-  c.order = in.order;
+  c.order = in.order, c.tune = in.tune;
   if (in.sights) c.more |= 0x20;
   c.rise = int16_t(std::lround(std::clamp(in.rise, -3.9f, 3.9f) * kRiseScale));
   return c;
@@ -36,7 +36,7 @@ Input unpack(const Command& c) {
   in.turn = (c.hold >> 6 & 1) - (c.hold >> 7 & 1);
   in.grow = c.more & 1, in.draft = c.more & 2, in.refit = uint8_t(c.more >> 6 & 3);
   for (int k = 0; k < kItemKeys; ++k) in.use[k] = c.more >> (k + 2) & 1;
-  in.order = c.order;
+  in.order = c.order, in.tune = c.tune;
   in.sights = c.more & 0x20;
   in.rise = float(c.rise) / kRiseScale;
   return in;

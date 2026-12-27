@@ -83,7 +83,8 @@ template <class A> void fields(A& a, Fighter& f) {
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through,
        f.bulk, f.trail, f.sprinting, f.spilt, f.grind, f.stung, f.hood, f.storm, f.wind, f.scoured,
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose);
-  each(a, f.pulse, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songVerse, f.songAt, f.songDone, f.songSharp, f.songNear, f.songWrong, f.sustained, f.jammed, f.hush, f.verses);
+  each(a, f.pulse, f.beat, f.speed, f.touch, f.level, f.carry, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songPart, f.songAt, f.songBeat, f.songDone, f.songSharp, f.songNear, f.songWrong,
+       f.songFaults, f.songGood, f.songChord, f.songs, f.sustained, f.jammed, f.hush);
 }
 template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore, p.through, p.last, p.warped); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent); }
@@ -165,14 +166,15 @@ bool World::sane() const {
       for (const uint8_t r : f.refits) if (r != kNoCard && size_t(r) >= g.refits.size()) return false;
       for (size_t r = 0; r < size_t(kRefits); ++r) if (f.fitted[r] && (r >= g.refits.size() || int(f.fitted[r]) > g.refits[r].most)) return false;
     }
-    if (f.pulse < 0 || f.run < 0 || f.castBeat > Sharp || f.songSlot < -1 || f.songSlot >= kInputSlots || f.songSharp < 0 || f.songNear < 0 || f.songWrong < 0) return false;
+    if (f.pulse < 0 || f.run < 0 || f.castBeat > Sharp || f.songSlot < -1 || f.songSlot >= kInputSlots || f.songSharp < 0 || f.songNear < 0 || f.songWrong < 0 || f.songFaults < 0 || !(f.songGood >= 0 && f.songGood <= 64) || !(f.carry >= 0 && f.carry <= 60)) return false;
+    const MusicDef& music = def(f.def).music;
+    const auto paces = [&](int beat) { return std::find(music.tempos.begin(), music.tempos.end(), beat) != music.tempos.end(); };
+    if (music.exists() && (size_t(f.speed) >= music.speeds.size() || int(f.touch) >= MusicDef::kHands || size_t(f.level) >= music.levels.size() || (f.beat != 0 && !paces(f.beat)))) return false;
     if (f.playing()) {
       if (int(f.songPick) >= def(f.def).choices(f.songSlot)) return false;
-      const SongDef& song = def(f.def).ability(f.songSlot, f.songPick).song;
-      if (size_t(f.songVerse) >= song.verses.size() || f.songAt < -100000 || f.songAt > 100000) return false;
-      for (const uint8_t n : f.sustained) if (size_t(n) > song.verses[f.songVerse].notes.size()) return false;
+      if (!music.exists() || size_t(f.songPart) >= song(f).parts.size() || !paces(f.songBeat) || f.songAt < -100000 || f.songAt > 100000) return false;
+      for (const uint8_t n : f.sustained) if (size_t(n) > sheet(f).notes.size()) return false;
     }
-    for (int s = 0; s < kInputSlots; ++s) if (f.verses[s] > 0 && int(f.verses[s]) >= 64) return false;
     if (!(f.height >= 0 && f.height <= 100) || !(f.rift >= 0 && f.rift <= 10)) return false;
     if (f.act > Act::Dead || !slot(f.castSlot) || (f.castSlot >= 0 && castEffects(f).empty()) || !effect(m.dash)) return false;
     for (const uint8_t i : f.items) if (size_t(i) > shop().items.size()) return false;
