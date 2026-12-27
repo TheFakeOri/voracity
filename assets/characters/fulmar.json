@@ -15,8 +15,8 @@
     "attack": {
       "id": "nose_guns", "name": "Nose Guns", "clip": "attack", "icon": "ui/fulmar/nose_guns.png",
       "about": "Two guns in the nose. They only fire where it points, and only you turn it: up, left, down or right. Get in line with whoever you want to hit. They need no rounds, but they heat the engine: fire too long without a pause and they stop until it has cooled down.",
-      "cooldown": 0.2, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "forward": true, "heat": {"burst": 5, "rest": 0.4, "cool": 2, "seize": 3},
-      "effects": [{"kind": "projectile", "damage": 1.6, "speed": 27, "range": 11.5, "radius": 0.16, "count": 2, "apart": 0.46, "fx": "nose_round"}]
+      "cooldown": 0.2, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "forward": true, "heat": {"burst": 3, "rest": 0.4, "cool": 2, "seize": 3},
+      "effects": [{"kind": "projectile", "damage": 1.6, "speed": 27, "range": 8, "radius": 0.16, "count": 2, "apart": 0.46, "fx": "nose_round"}]
     },
     "skill": {
       "id": "heavy_rocket", "name": "Heavy Rocket", "clip": "cast", "icon": "ui/fulmar/heavy_rocket.png",
@@ -84,7 +84,7 @@
       {"id": "big_engine", "name": "Bigger Engine", "icon": "ui/fulmar/big_engine.png", "about": "Flies 7% faster, and the afterburner is ready 15% sooner.", "most": 2, "stats": {"speed": 0.07, "dash": 0.15}},
       {"id": "warhead", "name": "Warhead", "icon": "ui/fulmar/warhead.png", "about": "The heavy rocket does 20% more damage in a blast 20% wider.", "most": 2, "for": "skill", "gift": {"damage": {"magical": 0.2}, "size": 0.2}},
       {"id": "twin_rack", "name": "Twin Rack", "icon": "ui/fulmar/twin_rack.png", "about": "Two heavy rockets at once. Setting them off sets off both.", "weight": 0.6, "for": "skill", "count": 1, "fan": 16},
-      {"id": "seeker_head", "name": "Seeker Head", "icon": "ui/fulmar/seeker_head.png", "about": "The heavy rocket turns towards an opponent ahead of it.", "for": "skill", "seek": 85},
+      {"id": "seeker_head", "name": "Seeker Head", "icon": "ui/fulmar/seeker_head.png", "about": "The heavy rocket bends a little towards an opponent ahead of it. A near miss may still hit.", "for": "skill", "seek": 15},
       {"id": "eye_of_the_storm", "name": "Eye of the Storm", "icon": "ui/fulmar/eye_of_the_storm.png", "about": "The air storm reaches 20% farther, hurts 25% more, and is ready 12% sooner.", "most": 2, "for": "skill2", "gift": {"range": 0.2, "damage": {"magical": 0.25}, "cooldown": 0.12}},
       {"id": "cluster_boom", "name": "Cluster Boom", "icon": "ui/fulmar/cluster_boom.png", "about": "In the place of your third ability: the rocket goes off and throws eight hot splinters to all sides.", "weight": 0.9, "for": "skill3", "use": "cluster_boom"},
       {"id": "swarm_rack", "name": "Swarm Rack", "icon": "ui/fulmar/swarm_rack.png", "about": "In the place of your third ability: five small rockets that find their own way.", "weight": 0.9, "for": "skill3", "use": "swarm_rack"},

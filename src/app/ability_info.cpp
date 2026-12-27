@@ -142,7 +142,7 @@ struct Teller {
         if (e.echo > 0) damage(e.type, e.damage, strength, "again from your shadow, which follows " + seconds(e.echo) + " later");
       }
       if (e.drop.exists()) note("Full damage up to " + metres(e.drop.from) + ", then less and less: " + percent(e.drop.least) + " from " + metres(e.drop.to) + " on");
-      if (e.seek > 0) note("Turns towards enemies ahead of it");
+      if (e.seek > 0) note(e.seek < .8f ? "Bends a little towards enemies ahead of it" : "Turns towards enemies ahead of it");
       if (e.burn > 0) damage(e.type, e.burnDamage, 1, "to every enemy in the fire, for " + seconds(e.burn * (weapon ? 1 : 1 + has.abilities)), true);
       rest(e, true);
       switch (e.kind) {
