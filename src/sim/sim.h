@@ -162,6 +162,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   bool perShot = false;                         // each shot of a burst takes one of them, not the whole cast
   bool onRelease = false;                       // starts when the key is let go; until then the player sees where it will go and can choose
   int charges = 1;                              // can be saved up; the cooldown is what one of them takes to come back
+  bool ammo = false;                            // they are the ammo of somebody whose attack needs none, such as rockets: whatever adds max ammo adds to them, see World::charges
   std::string about{};                          // a line or two for the player
   // What is given up for it: creatures of these characters or of this kind (SummonDef::kind), "any" creature, a "trap" (something lying there with this in its group) or a "card" from
   // the hand. The name of a thing asks for one of the caster's own close by. `needs` is always asked for, `early` only from somebody who doesn't wait for the cooldown. link() fills in the numbers.
@@ -366,7 +367,8 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   MusicDef music;
   int pack = 1;                                // this many creatures at once, not counting a boss
   std::vector<LastingDef> lasting;             // its own lasting effects
-  bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return false; }    // has a weapon that needs ammo
+  bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return rockets() >= 0; }    // has something that needs ammo
+  int rockets() const { for (int s = 0; s < kInputSlots; ++s) if (abilities[s].ammo) return s; return -1; }      // the Slot of AbilityDef::ammo, -1 = none
   bool blind = false;                          // sees no opponents and nothing of theirs, only the noise they make (see Noise)
   float bonus[kDamageTypes]{}, resist[kDamageTypes]{}, leech[kDamageTypes]{};   // by DamageType: a fraction more damage dealt, less taken, and how much of the damage dealt comes back as health
   // The weapon can be put away, and is at the start of a round. Abilities say when it goes in and comes out (Effect::blade).
@@ -778,6 +780,7 @@ public:
   float rest(const Fighter& f, int slot, int pick) const;    // the same for a choice with a clock of its own
   int ammo(const Fighter& f, int pick) const;                // the max ammo of one of its weapons, with its items. 0 = needs none
   float reloadTime(const Fighter& f, int pick) const;
+  int charges(const Fighter& f, int slot) const;             // how many of that ability can be saved up
   float pace(const Fighter& f, int slot) const { return slot == Attack || slot == AltAttack ? 1 + stats(f).rate : 1.f; }    // of the clock of a cast
   // A fraction more damage of this type dealt, and less taken: the character file, items and lasting effects.
   float bonus(const Fighter& f, DamageType type) const { return def(f.def).bonus[size_t(type)] + stats(f).damage[size_t(type)]; }

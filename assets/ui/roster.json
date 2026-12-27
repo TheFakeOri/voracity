@@ -218,7 +218,7 @@
       "about": "The mail plane went into the weather over Knellwater and came out on the wrong side of height. To the pilot the whole world is a drawing now, and there are still letters to deliver.",
       "weight": 2, "reach": 4, "speed": 5, "trick": 5,
       "moves": {
-        "nose_guns": "Rounds straight ahead, wherever the nose points: up, left, down or right.",
+        "nose_guns": "Rounds straight ahead, wherever the nose points. They never run out.",
         "turn": "A quarter turn: up, left, down, right. It never turns by itself.",
         "heavy_rocket": "A slow, heavy rocket towards the pointer. It bursts at whatever it meets.",
         "air_storm": "Two seconds of wind that throws everybody forward, into walls, and turns shots around.",
