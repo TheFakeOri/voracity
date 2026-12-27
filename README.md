@@ -47,6 +47,8 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back |
 | View / Menu | What the abilities do / menu |
 | D-pad up, D-pad down, press the right stick | Use the active items |
+| Y in menus | Ready in the shop and in an online lobby, next and start fight when choosing fighters. R does the same on the keyboard |
+| View / Menu on an invitation | Join / not now |
 
 In training, the menu has the shop, the opponent and the choice of fighters.
 

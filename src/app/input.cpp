@@ -92,6 +92,7 @@ bool InputLayer::anyPressed() const {
   return std::any_of(keyPressed_.begin(), keyPressed_.end(), yes) || std::any_of(padPressed_.begin(), padPressed_.end(), yes);
 }
 bool InputLayer::confirmed() const { return keyPressed(GLFW_KEY_ENTER) || keyPressed(GLFW_KEY_KP_ENTER) || keyPressed(GLFW_KEY_SPACE) || padPressed(Pad::A); }
+bool InputLayer::readied() const { return keyPressed(GLFW_KEY_R) || padPressed(Pad::Y); }
 bool InputLayer::back() const { return keyPressed(GLFW_KEY_ESCAPE) || padPressed(Pad::B); }
 glm::ivec2 InputLayer::way() const {
   const auto one = [&](int a, int b) { return int(keyPressed(a) || keyPressed(b)); };

@@ -45,9 +45,9 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 
 ## Keyboard, mouse and controller
 
-- **One place.** Everything arrives in `InputLayer`. Menus ask it for `confirmed()`, `back()` and `way()`, never for single keys, so they work with every device.
+- **One place.** Everything arrives in `InputLayer`. Menus ask it for `confirmed()`, `back()`, `readied()` (Y or R, for the one big button of a screen) and `way()`, never for single keys, so they work with every device.
 - **Prompts.** Always give `Ui::key` and `hints` the name of the key ("LMB", "1", "Wheel"). While a controller is in use they draw its button instead, see `knobOf` in `ui.cpp`.
-  In texts for the player leave out keys, "click" and "wheel". The signs are our own drawings; don't add the ones of a console maker.
+  In texts for the player leave out keys, "click" and "wheel". The signs are our own drawings in the game's colours; a PlayStation controller gets plain shapes, stick presses are filled and named (L3, LS), and Nintendo's buttons are shown by their place.
 - **Aim.** `PadAim` turns the right stick into the point on the ground that the mouse would give. The simulation doesn't know which device it comes from. The aim help only
   gets opponents the player can see. An ability with a place of its own starts at a sensible spot (`PadAim::start`), so that a tap is enough, and while its button is held the stick moves
   that spot. The same goes for orders (`Game::proposal`). Buttons under the right thumb hand the left stick over once they are held, see `kSteers`. The mouse has no part in any of this.

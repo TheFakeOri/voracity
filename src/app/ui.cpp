@@ -82,7 +82,7 @@ bool mouse(const std::string& name) { return name == "LMB" || name == "RMB" || n
 Letters capLetters(float h) { return {h * .56f, kBone, kNarrow, .04f, 1, 0}; }
 // Where a controller has what the keyboard has here. Esc is only ever shown in menus, and W always next to S.
 Knob knobOf(const std::string& key) {
-  static const std::pair<const char*, Knob> kSame[] = {{"LMB", Knob::RT}, {"RMB", Knob::X}, {"Sights", Knob::LT}, {"Q", Knob::RB}, {"E", Knob::LB}, {"F", Knob::X}, {"T", Knob::Y}, {"1", Knob::RB}, {"2", Knob::LB}, {"3", Knob::LT}, {"R", Knob::Y}, {"Space", Knob::A}, {"Wheel", Knob::Sideways}, {"G", Knob::B}, {"H", Knob::View},
+  static const std::pair<const char*, Knob> kSame[] = {{"LMB", Knob::RT}, {"RMB", Knob::X}, {"Sights", Knob::LT}, {"Q", Knob::RB}, {"E", Knob::LB}, {"F", Knob::X}, {"T", Knob::Y}, {"1", Knob::RB}, {"2", Knob::LB}, {"3", Knob::LT}, {"R", Knob::Y}, {"Space", Knob::A}, {"Wheel", Knob::Sideways}, {"G", Knob::B}, {"H", Knob::View}, {"N", Knob::Menu},
                                                        {"Esc", Knob::B}, {"Enter", Knob::A}, {"S", Knob::Upright}, {"Z", Knob::Up}, {"X", Knob::Down}, {"C", Knob::RightPress}, {"J", Knob::View}, {"WASD", Knob::LeftStick}};
   for (const auto& [name, knob] : kSame) if (key == name) return knob;
   return Knob::None;
@@ -121,17 +121,27 @@ float Ui::knob(glm::vec2 left, Knob k, float h, float strength) {
     const float r = h * .54f;
     disc(c, r, kCap), ring(c, r, with(kBone, .70f), 1.2f);
     if (!name.empty()) text(c, name, {h * .62f, kBone, kNarrow, 0, 1, 0});
-    else                                           // by its place among the four, which is the same whatever is printed on them
+    else if (printed == PadKind::Nintendo)         // by its place among the four, as these letters stand elsewhere there
       for (const auto& [which, way] : {std::pair{Knob::A, glm::vec2(0, 1)}, std::pair{Knob::B, glm::vec2(1, 0)}, std::pair{Knob::X, glm::vec2(-1, 0)}, std::pair{Knob::Y, glm::vec2(0, -1)}}) disc(c + way * (h * .27f), h * (which == k ? .145f : .075f), which == k ? kGlow : with(kBone, .42f));
+    else {                                         // a plain shape
+      const float half = h * .23f, thick = std::max(1.4f, h * .075f);
+      if (k == Knob::A) sign(Sign::Cross, c, h * .36f, kBone);
+      else if (k == Knob::B) ring(c, half * 1.12f, kBone, thick);
+      else if (k == Knob::X) frame({c - half, glm::vec2(2 * half)}, kBone, thick, 1);
+      else {
+        const float wide = half * 1.24f, top = c.y - half * 1.28f, foot = c.y + half * .84f, tall = foot - top, stroke = thick * std::sqrt(1 + wide * wide / (tall * tall));
+        leaning({{c.x - wide - stroke / 2 + wide / 2, top}, {stroke, tall}}, kBone, wide), leaning({{c.x - stroke / 2 + wide / 2, top}, {stroke, tall}}, kBone, -wide);
+        rect({{c.x - wide, foot - thick}, {2 * wide, thick}}, kBone);
+      }
+    }
   } else if (roundKnob(k)) {
     const bool press = k == Knob::LeftPress || k == Knob::RightPress;
     const float r = h * .54f;
-    ring(c, r, with(kBone, .45f), 1.2f);
-    disc(c, r * .70f, press ? kBone : kCap), ring(c, r * .70f, with(kBone, .75f), 1.2f);
-    text(c, name.substr(0, 1), {h * .46f, press ? kInk : kBone, kNarrow, 0, 1, 0});
+    if (press) disc(c, r, kBone), text(c, name, {h * .54f, kInk, kNarrow, 0, 1, 0});       // the name it has on the controller
+    else ring(c, r, with(kBone, .45f), 1.2f), disc(c, r * .70f, kCap), ring(c, r * .70f, with(kBone, .75f), 1.2f), text(c, name.substr(0, 1), {h * .46f, kBone, kNarrow, 0, 1, 0});
   } else if (crossKnob(k)) {
     const float arm = h * .34f, r = h * .54f;
-    rect({c - glm::vec2(r, arm / 2), {2 * r, arm}}, with(kBone, .30f), h * .08f), rect({c - glm::vec2(arm / 2, r), {arm, 2 * r}}, with(kBone, .30f), h * .08f);
+    for (const float edge : {1.2f, 0.f}) for (const glm::vec2 half : {glm::vec2(r, arm / 2), glm::vec2(arm / 2, r)}) rect({c - half - edge, 2.f * (half + edge)}, edge > 0 ? with(kBone, .55f) : glm::vec4(glm::vec3(kCap), 1), h * .08f);
     const auto lit = [&](glm::vec2 way) { const glm::vec2 at = c + way * ((r + arm / 2) / 2), half = glm::mix(glm::vec2(arm / 2), glm::vec2((r - arm / 2) / 2), glm::abs(way)); rect({at - half, 2.f * half}, kGlow, h * .08f); };
     if (k == Knob::Up || k == Knob::Cross || k == Knob::Upright) lit({0, -1});
     if (k == Knob::Down || k == Knob::Cross || k == Knob::Upright) lit({0, 1});

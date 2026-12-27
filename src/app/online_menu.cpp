@@ -257,6 +257,7 @@ OnlineMenu::Went OnlineMenu::update(const InputLayer& in, glm::vec2 pointer, glm
   const Focus::Did did = focus_.update(in, pointer, choices);
   focus_.tick(dt);
   if (did.moved) sound_ = "move";
+  if (in.readied() && inLobby() && !friendsOpen()) for (const Button& b : list) if (b.what == Do::Ready && b.enabled) { session_.ready(!session_.me().ready), sound_ = "lock"; return Went::Nowhere; }
   if (did.pressed < 0) return Went::Nowhere;
   sound_ = "press";
   for (const Button& b : list) {
@@ -404,6 +405,7 @@ void OnlineMenu::drawButton(Ui& ui, const Button& b) const {
         ui.text({b.box.mid().x + (b.enabled ? 14.f : 0.f), b.box.pos.y + 46}, upper(b.text), {38, b.enabled ? kBone : kFaint, kTitle, .06f, 1, 0, .2f});
         ui.text({b.box.mid().x, b.box.pos.y + 86}, !b.enabled ? "Nobody to fight yet" : people > 1 ? note : "Press again to wait", {17, b.enabled ? kDim : kFaint, kNarrow, .05f, 1, 0});
       } else primary(ui, b.box, b.text, note, on, focus_.lit, float(now_));
+      if (b.enabled) ui.key(b.box.pos + glm::vec2(14, 90), "R", 26);
       return;
     }
     case Do::Join: {
@@ -462,7 +464,7 @@ void OnlineMenu::draw(FrameScene& s, glm::vec2 screen) const {
 bool OnlineMenu::updateInvitation(const InputLayer& in) {
   const auto& i = session_.invitation();
   if (!i || session_.stage() == net::Session::Stage::Match) return false;
-  if (in.keyPressed(GLFW_KEY_N)) { session_.dismiss(); return false; }
+  if (in.keyPressed(GLFW_KEY_N) || in.padPressed(Pad::Menu)) { session_.dismiss(); return false; }
   if (!in.keyPressed(GLFW_KEY_J) && !in.padPressed(Pad::View)) return false;
   session_.joinSteam(i->lobby);
   focus_.on = idOf({{}, Do::Leave, "", ""});

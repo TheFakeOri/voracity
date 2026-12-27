@@ -46,6 +46,7 @@ public:
   // What the menus understand, from whichever device it comes.
   bool confirmed() const;                              // Enter, Space or A
   bool back() const;                                   // Esc or B
+  bool readied() const;                                // R or Y: goes on from anywhere on the screen, without a way to its big button
   glm::ivec2 way() const;                              // arrow keys, WASD, the D-pad and the left stick, which repeat while they are held
 
   void releaseAll();                                   // also forgets presses, so a menu click never becomes an attack. What is held counts again once it was let go
