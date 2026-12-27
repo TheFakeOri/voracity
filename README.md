@@ -4,7 +4,9 @@ A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable 
 
 ## Play
 
-Run `voracity.exe` in this folder. If you downloaded the project from GitHub there is no `voracity.exe` yet, so build it first (see below). It needs Windows 10 or 11 (64-bit) and a graphics driver with Vulkan 1.3. Nothing has to be installed.
+If you got the small zip, unpack it and start `Play Voracity.exe`. The first time it downloads the rest of the game, and it goes on where it stopped if you close it or lose the connection. After that it starts the game at once.
+
+Otherwise run `voracity.exe` in this folder. If you downloaded the project from GitHub there is no `voracity.exe` yet, so build it first (see below). It needs Windows 10 or 11 (64-bit) and a graphics driver with Vulkan 1.3. Nothing has to be installed.
 
 | Control | Action |
 |---|---|
@@ -595,6 +597,8 @@ You need CMake 3.21 or later and a C++20 compiler. The libraries are in `third_p
     cmake --build build --config Release
 
 With Visual Studio the game ends up in `build\src\app\Release`. Run the gameplay tests with `ctest --test-dir build -C Release`.
+
+To give the game to somebody, merge into `main` first, build that, and run `python tools/make_download.py build voracity.zip`. The zip is a few megabytes: Play Voracity fetches the assets from this repository, so it has to stay public. Whoever has an older version nearby on the PC only downloads what changed.
 
 ## Add a character
 

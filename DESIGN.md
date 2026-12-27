@@ -11,6 +11,7 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
   - `front` title, main menu, choosing fighters, versus, results. `online_menu` the lobby. `menu` the pause menu. `pages` what they share: settings, controls, lists of abilities.
   - `stage` the 3D scene behind the menus and the camera shots on it. `hud` everything over the fight. `match_stats` counts for the results. `pad_reader` reads the controllers, on Windows in a process of its own that must start before Steam; `gamepad` chooses among what both processes see.
   - `ui` draws and handles all of them: the palette (`tone`), `Ui` for shapes and text in units of its own, `Focus` for choosing with pointer or keys. Menus are laid out on 1600 x 900 and scaled.
+- `src/launcher` executable `Play Voracity`, Windows only and on its own: downloads the assets and starts the game. See "The download".
 - `assets/ui/roster.json` texts for the menus. `assets/characters/*.json` everything that makes a character: stats, model, clips, abilities.
 - `assets/kits/<character id>.json` how a character with a richer set of animations moves and what it shows. Optional.
 - `assets/arena/*.json` arena layout: walls, props, spawn points, lights.
@@ -310,3 +311,12 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 - **The second picture.** `Renderer::draw` takes an inset, a small scene of its own that the interface shows as `kInset`. It has no sun and no shadows, and is redrawn 16 times a second (`Game::inset`). `Game::compose` puts both pictures together, seen from above or through a camera (`Lens`).
 - **Measuring.** `Renderer::report()` has the time of every part of the picture. `BENCH=40 QUALITY=medium map_view assets out 960x540 name,0,6` prints it for a moving camera; `VALIDATE=1` checks the use of Vulkan. `voracity --speed-test speed.txt` plays a match between bots on each level and writes how fast it ran. F3 shows the same in plain words, and F4 copies it.
 Only the chosen characters, with their creatures and forms, are loaded (`Content::prepare`). Together they would not fit on many graphics cards.
+
+## The download
+
+`tools/make_download.py` packs `Play Voracity.exe` and a folder `game` with the program and `files.txt`: the address of one commit on raw.githubusercontent.com, and the git name (SHA-1), size and path of every asset.
+
+- `files.cpp` compares the folder with the list. A file with the right content is kept, one from an older copy nearby is copied, the rest is needed. It has no Windows in it and is tested by `launcher_files`.
+- `download.cpp` fetches with WinHTTP on six threads. A file grows as `.part`, goes on with a `Range` request, and gets its name only once its SHA-1 is right. A lost connection, or a server that asks for a break, is waited out for as long as it takes.
+- `installed.txt` is the list of the last finished download. If it matches `files.txt` and the sizes are right, the game starts without a window. It also tells which files an update has to remove, because the game reads whole folders.
+- `logo.ttf` is written by `tools/make_logo.py`.
