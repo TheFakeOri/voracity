@@ -79,6 +79,7 @@ bool Renderer::Impl::uploadTexture(const ImageData& s, Image& to) {
 // The part of an upload that any thread can do: makes the buffers and textures and fills the memory they will be copied from.
 bool Renderer::Impl::stageModel(GpuModel& g) {
   ModelData& m = g.data;
+  g.solids = solidsOf(m);
   const VkDeviceSize vb = m.vertices.size() * sizeof(Vertex), sb = m.skinVertices.size() * sizeof(SkinVertex), ib = m.indices.size() * 4;
   const VkDeviceSize align = std::max<VkDeviceSize>(gpu.props.limits.minUniformBufferOffsetAlignment, 16);
   g.materialStride = (sizeof(GpuMaterial) + align - 1) / align * align;

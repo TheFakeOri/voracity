@@ -145,6 +145,15 @@ void Hud::update(float dt, const World& world, int player) {
 void Hud::refuse(int slot, std::string why) { if (slot >= 0 && slot < SlotCount) refused_[slot] = 1, why_[slot] = std::move(why); }
 void Hud::broken(int slot) { refuse(slot, "Interrupted"); }
 
+float Hud::hides(glm::vec2 screen, glm::vec2 feet, glm::vec2 head) {
+  constexpr float kHigh = 172, kHalf = 236, kItemsWide = 190, kBody = 22, kSoft = 34;      // of the abilities with the health over them, and of the items to their left
+  const float k = uiScale(screen);
+  const glm::vec2 room = screen / k;
+  feet /= k, head /= k;
+  const float top = room.y - kHigh, down = std::min(std::max(feet.y, head.y), room.y) - top, x = (feet.x + head.x) / 2;
+  const float side = std::min(x + kBody - (room.x / 2 - kHalf - kItemsWide), room.x / 2 + kHalf - (x - kBody));
+  return std::min(head.y, feet.y) > room.y ? 0.f : smooth(down / kSoft) * smooth(side / kSoft);
+}
 glm::vec2 Hud::barRoom(glm::vec2 screen, const Fighter& f) { return glm::vec2(122, f.lasting.empty() ? 38 : 70) * uiScale(screen); }
 void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World& world, const Content& content, const Fighter& f, const HealthView& view, const std::string& name, bool alarm, float due) const {
   const CharacterDef& def = world.def(f.def);
@@ -499,7 +508,7 @@ void Hud::guns(Ui& ui, const World& world, const Fighter& f, const CharacterLook
     const bool on = i == now;
     const float out = on ? 16.f : 0.f, tone = f.act == Act::Dead ? .3f : on ? 1.f : .6f;
     const Box b{{corner.x - kWide - out, corner.y - kRow * float(n - i) + 4}, {kWide + out, kRow - 5}};
-    ui.shade(b, with(kInk, on ? .30f : .10f), with(kInk, on ? .88f : .66f), {1, 0}, 3);
+    ui.shade(b, with(kInk, on ? .80f : .62f), with(kInk, on ? .92f : .80f), {1, 0}, 3);           // walls and sky may be bright
     if (on) ui.rect({{b.right() - 2, b.pos.y}, {2, b.size.y}}, kGlow);
     const Box art{{b.right() - 48, b.pos.y + 2}, glm::vec2(b.size.y - 4)};
     ui.picture(look.iconOf(Attack, i), art, {tone, tone, tone, 1}, 3);
@@ -543,7 +552,9 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     std::string have = std::to_string(f.gold);
     if (have.size() > 3) have.insert(have.size() - 3, ",");
     const Letters l{24 + 5 * purse_, glm::mix(kBrass, kGlow, purse_), kNarrow, .02f, 2};
-    ui.text({corner.x, y}, "GOLD", {15, kDim, kNarrow, .12f, 2});
+    const float wide = 46 + Ui::width(have, l) + 20;
+    ui.rect({{corner.x - wide + 8, y - 16}, {wide, 32}}, with(kInk, .74f), 3);          // the ground may be bright
+    ui.text({corner.x, y}, "GOLD", {15, with(kBone, .82f), kNarrow, .12f, 2});
     ui.text({corner.x - 46, y}, have, l);
   }
   if (bare) return;
@@ -833,6 +844,7 @@ void Hud::numbers(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const HudM
 // The time, the round, and the hunger once it has begun.
 void Hud::clock(Ui& ui, const World& world) const {
   const float cx = ui.room.x / 2, limit = world.roundLimit(), left = world.phase() == Phase::Countdown || world.phase() == Phase::Shop ? limit : clock_;
+  ui.soft({{cx - 34, 16}, {68, 58}}, with(kInk, .72f), 12, 6);       // names and numbers of the fight may pass below
   if (limit > 0) {
     const bool close = left < 10.5f && world.phase() == Phase::Fighting;
     const float beat = close ? std::pow(1 - std::fmod(world.phaseTime(), 1.f), 3.f) : 0.f;
@@ -1112,7 +1124,6 @@ void Hud::monitor(Ui& ui, const HudMode& mode, float top) const {
     return;
   }
   const Box b{{ui.room.x - 26 - 384, top}, {384, 216}};
-  ui.layer();                                            // over the bars of whoever is up there
   const Box plate{b.pos - 5.f, {b.size.x + 10, b.size.y + 48}};
   ui.soft(plate, with(kInk, .8f), 14, 6);
   ui.rect(plate, with(kInk, .94f), 5);
@@ -1127,20 +1138,31 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   const Fighter& me = world.fighters()[size_t(player)];
   if (world.phase() == Phase::Countdown && world.phaseTime() < 0 && world.round() == 1) { opening(ui, content, roster, world, player, mode); return; }
   if (mode.victor >= 0) { ending(ui, content, roster, world, player, mode); return; }
-  if (!mode.through) numbers(ui, camera, screen, mode);
-  if (mode.cameras > 0) monitor(ui, mode, people(world).size() > 2 ? 122.f : 98.f);
   const CharacterDef& own = world.def(me.def);
   const RosterEntry& listed = roster.of(me.self);
-  const std::vector<Box> rows = mode.moves ? MoveList::layout(listed, {26, 118}, 390) : std::vector<Box>();
   const bool more = people(world).size() > 2;
+  // The list of abilities ends above the gold and the items, if need be in smaller letters.
+  constexpr float kListTop = 118, kHide = 42, kOverItems = 212;
+  std::vector<Box> rows = mode.moves ? MoveList::layout(listed, {0, 0}, 390) : std::vector<Box>();
+  const float shrunk = rows.empty() ? 1.f : std::clamp((ui.room.y - kOverItems - kListTop) / (rows.back().bottom() + kHide), .7f, 1.f);
+  Ui list(s, screen, ui.k * shrunk);
+  for (Box& b : rows) b.pos += glm::vec2(26, kListTop) / shrunk;
+  // What belongs to the world comes first and lies below everything that has its own place on the screen.
+  if (!mode.through) numbers(ui, camera, screen, mode);
+  if (me.bay != Bay::Choosing && me.bay != Bay::Placing && mode.watching < 0 && !world.matchOver())
+    finds(ui, camera, screen, world, me, content.kits[size_t(me.def)].get(), rows.empty() ? Box{} : Box{rows.front().pos * shrunk, glm::vec2(rows.front().size.x, rows.back().bottom() + kHide - rows.front().pos.y) * shrunk});
+  ui.layer();
+  const Fighter& other = world.fighters()[size_t(more ? player : 1 - player)];       // in a duel their items are up there
+  if (mode.cameras > 0) monitor(ui, mode, more ? 122.f : mode.versus && std::any_of(std::begin(other.items), std::end(other.items), [](uint8_t i) { return i > 0; }) ? 126.f : 98.f);
   std::vector<Spot> spots;
   if (Bay bay = me.bay; bay == Bay::Choosing || bay == Bay::Placing) { hangar_view::draw(ui, content, world, me, time_); if (mode.versus) clock(ui, world); return; }
   if (mode.watching >= 0 && !world.matchOver()) watching(ui, content, roster, world, player, mode);
   else if (!world.matchOver()) {
-    finds(ui, camera, screen, world, me, content.kits[size_t(me.def)].get(), rows.empty() ? Box{} : Box{rows.front().pos, {rows.front().size.x, rows.back().bottom() + 44 - rows.front().pos.y}});
+    ui.alpha = 1 - .66f * mode.under;                        // so that nobody can hide behind it
     abilities(ui, content, world, me, mode, spots);
+    ui.alpha = 1;
   }
-  if (!world.matchOver() && !mode.through) chart(ui, content, world, me);
+  if (!world.matchOver() && !mode.through && !mode.moves) chart(ui, content, world, me);       // the list of abilities needs its place
   const float cx = ui.room.x / 2;
   if (mode.versus && more) crowd(ui, content, roster, world, player, mode);
   else if (mode.versus) score(ui, content, roster, world, player, mode);
@@ -1152,7 +1174,10 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   if (mode.online) ui.text({ui.room.x - 14, 18}, std::to_string(mode.ping) + " ms", {16, mode.ping < 90 ? kDim : mode.ping < 170 ? kBrass : kBad, kNarrow, .03f, 2});
   const float charted = content.chart < 0 ? 0.f : kChartWide * content.arena.half.y / content.arena.half.x + 24;
   const auto below = [&](const std::vector<std::pair<std::string, std::string>>& list, float up = 0) {          // in the corner that no hand of cards needs
-    hints(ui, {world.def(me.def).deck.exists() ? 26 + hintsWidth(list) : ui.room.x - 26, ui.room.y - 28 - up - (world.def(me.def).deck.exists() ? charted : 0.f)}, list);
+    const float wide = hintsWidth(list);
+    const glm::vec2 right(own.deck.exists() ? 26 + wide : ui.room.x - 26, ui.room.y - 28 - up - (own.deck.exists() ? charted : 0.f));
+    ui.rect({{right.x - wide - 10, right.y - 17}, {wide + 20, 34}}, with(kInk, .66f), 3);
+    hints(ui, right, list);
   };
   const float aside = own.eyes.exists() ? 226.f : 0.f;         // its weapons are in that corner
   if (own.eyes.exists() && world.round() <= 1 && !mode.moves) below({{"Sights", "Sights"}, {controllerPrompts() ? "G" : "R", "Reload"}}, aside + (!mode.online && world.roundsToWin() == 0 ? 68.f : 34.f));
@@ -1166,8 +1191,11 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   }
   if (mode.moves) {
     ui.layer();
-    MoveList::draw(ui, listed, rows, -1, 0, true);
-    hints(ui, {126, rows.back().bottom() + 24}, {{"H", "Hide"}});
+    MoveList::draw(list, listed, rows, -1, 0, true);
+    const std::vector<std::pair<std::string, std::string>> hide{{"H", "Hide"}};
+    const float wide = hintsWidth(hide), y = rows.back().bottom() + 24;
+    list.rect({{rows.back().pos.x, y - 16}, {wide + 20, 32}}, {.022f, .023f, .029f, .66f}, 2);
+    hints(list, {rows.back().pos.x + 10 + wide, y}, hide);
   }
   for (size_t i = 0; i < fallen_.size(); ++i) {              // the newest at the bottom
     const Fallen& each = fallen_[i];
@@ -1187,7 +1215,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     ui.rule({cx, y - 21}, w * .8f, kBrass);
     ui.text({cx, y}, line, l);
   };
-  if (mode.moves) drawMoveDetails(ui, content, listed, rows, mode.pointer, &world, &me);
+  if (mode.moves) drawMoveDetails(list, content, listed, rows, mode.pointer, &world, &me);
   hovered(ui, content, roster, world, me, spots, mode.pointer);
   if (!mode.loading.empty()) note("Loading " + mode.loading, 122);
   if (mode.waiting > .4f) note("Waiting for " + mode.whom, ui.room.y * .5f - 110);

@@ -40,6 +40,7 @@ void Mixer::obey(const Order& o) {
       }
       break;
     case Order::Volume: volume_ = o.left; break;
+    case Order::Levels: level_ = {o.left, o.right, o.dull}; break;       // in the order of Bus
     case Order::Pause: paused_ = o.loop; break;
     case Order::Deafen: deaf_ = std::max(deaf_, o.fade); break;
   }
@@ -121,19 +122,22 @@ void Mixer::mix(float* out, int frames) {
     tail = (tail + 1) % kRing;
   }
   std::fill(out, out + frames * 2, 0.f);
-  float world[kChunk * 2];
+  float part[kBuses][kChunk * 2];
   for (int done = 0; done < frames; done += kChunk) {
     const int n = std::min(kChunk, frames - done);
-    std::fill(world, world + n * 2, 0.f);
+    for (auto& bus : part) std::fill(bus, bus + n * 2, 0.f);
     const bool still = paused_ && world_ <= 0;
     for (Voice& v : voices_) {
       if (!v.clip) continue;
-      if (v.bus != Bus::World) add(v, out + done * 2, n);
-      else if (!still) add(v, world, n);
+      if (v.bus != Bus::World || !still) add(v, part[size_t(v.bus)], n);
     }
     for (int i = 0; i < n; ++i) {
       world_ = std::clamp(world_ + (paused_ ? -1.f : 1.f) / (.05f * kSoundRate), 0.f, 1.f);
-      out[(done + i) * 2] += world[i * 2] * world_; out[(done + i) * 2 + 1] += world[i * 2 + 1] * world_;
+      for (int b = 0; b < kBuses; ++b) {
+        levelNow_[size_t(b)] += (level_[size_t(b)] - levelNow_[size_t(b)]) * kGlide;
+        const float gain = levelNow_[size_t(b)] * (b == int(Bus::World) ? world_ : 1.f);
+        out[(done + i) * 2] += part[b][i * 2] * gain; out[(done + i) * 2 + 1] += part[b][i * 2 + 1] * gain;
+      }
     }
     finish(out + done * 2, n);
   }

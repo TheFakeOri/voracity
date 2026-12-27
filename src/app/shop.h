@@ -67,6 +67,7 @@ private:
   void listChoices(std::vector<Choice>&, const Ui&, const World&, const Fighter&, const Builds&) const;
   void pressed(int id, const World&, const Fighter&, Builds&);
   void holds(const InputLayer&, const Ui&, const World&, const Fighter&, Builds&);
+  static bool affords(const World&, const Fighter&);                   // something that would do them good can still be bought
   void say(const std::string& what) { said_ = what, saidFor_ = 0; }
   void pasteBuild(const World&, const Fighter&, Builds&);
   void copyBuild(const World&, const Fighter&, const Builds&);
@@ -79,6 +80,7 @@ private:
   int held_ = -1, from_ = -1;                                          // the item under a button that is down, and its place in the build, -1 = from the shelf
   bool dragging_ = false;
   glm::vec2 pointer_{-1}, grabbed_{0};                                 // in units of the page
+  bool warned_ = false;                                                // that there is gold left; the next press counts
   std::string said_;                                                   // what happened to the build
   float saidFor_ = 100;
   std::deque<uint8_t> orders_;

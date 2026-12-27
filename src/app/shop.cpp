@@ -95,6 +95,10 @@ std::vector<ShopPage::Tile> ShopPage::groupTiles(const ShopDef& s, int group) {
   return all;
 }
 
+bool ShopPage::affords(const World& w, const Fighter& f) {
+  for (size_t i = 0; i < w.shop().items.size(); ++i) if (w.deal(f, int(i)) == Deal::Fine && w.suits(f, int(i))) return true;
+  return false;
+}
 void ShopPage::buy(const World& w, const Fighter& f, int item) {
   const Deal deal = w.deal(f, item);
   if (w.shop().items[size_t(item)].imbue && (deal == Deal::Fine || deal == Deal::Owned)) choose(w, f, item), sound_ = "press";
@@ -134,6 +138,7 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   if (did.moved) sound_ = "move";
   if (did.pressed == kReady || (in.readied() && time_ > kArrive)) {
     if (w.market() == Market::Open) left_ = true;
+    else if (!f.done && !warned_ && affords(w, f)) { warned_ = true, sound_ = "back"; return; }      // once, so that nobody goes without items by mistake
     else orders_.push_back(f.done ? kNotDone : kDone);
     sound_ = "lock";
     return;
@@ -353,7 +358,10 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   details(ui, content, w, f, builds, looked, place, plans);
   if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press B", on == kReady, focus_.lit, time_);
   else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
-  else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
+  else if (warned_ && affords(w, f)) {
+    ui.text({done().mid().x, 719}, "You can still buy something", {17, kGlow, kNarrow, .04f, 1, 0});
+    primary(ui, done(), "Start anyway", promptName("R") + " again to start", on == kReady, focus_.lit, time_);
+  } else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
   std::vector<std::pair<std::string, std::string>> ways{{controllerPrompts() ? "Enter" : "LMB", plans ? builds.placeIn(w.def(f.self).id, looked) >= 0 ? "Take out" : "Add" : looked >= 0 ? "Buy or sell" : "Choose"}, {"Esc", free ? "Close" : "Menu"}};
   if (!free) ways.insert(ways.begin(), {"R", f.done ? "Not ready" : "Ready"});
   if (looked >= 0 && !plans) ways.insert(ways.begin(), {"RMB", builds.placeIn(w.def(f.self).id, looked) >= 0 ? "Take out of my build" : "Add to my build"});

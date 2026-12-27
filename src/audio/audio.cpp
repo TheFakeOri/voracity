@@ -281,6 +281,11 @@ void Audio::update(float dt) {
   }
 }
 void Audio::volume(float v) { Order o; o.kind = Order::Volume; o.left = std::clamp(v, 0.f, 1.f); if (!impl_->silent) impl_->mixer.send(o); }
+void Audio::levels(float world, float air, float menu) {
+  Order o;
+  o.kind = Order::Levels, o.left = std::clamp(world, 0.f, 1.f), o.right = std::clamp(air, 0.f, 1.f), o.dull = std::clamp(menu, 0.f, 1.f);
+  if (!impl_->silent) impl_->mixer.send(o);
+}
 void Audio::pause(bool on) { Order o; o.kind = Order::Pause; o.loop = on; if (!impl_->silent) impl_->mixer.send(o); }
 void Audio::deafen(float seconds) { Order o; o.kind = Order::Deafen; o.fade = seconds; if (!impl_->silent) impl_->mixer.send(o); }
 void Audio::render(float* stereo, int frames) { if (!impl_->open) impl_->mixer.mix(stereo, frames); }

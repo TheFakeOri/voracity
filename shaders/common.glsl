@@ -184,15 +184,24 @@ float hiddenFromPlayer(vec3 p, float own, uvec2 near, out float edge) {
   edge = 0.0;
   if (F.vision.z <= 0.0) return 0.0;
   if (near == uvec2(0)) return 0.0;
+  // Nobody can walk outside the arena, so there is nothing to hide there.
+  float inside = F.stage.x > 0.0 ? 1.0 - smoothstep(0.2, p.y > 0.08 ? 0.6 : 1.6, length(max(abs(p.xz) - F.stage.xy, vec2(0)))) : 1.0;
+  if (inside <= 0.0) return 0.0;
+  bool sure = inside >= 1.0 && F.dark.z < 0.5;      // then one wall that hides it all is enough
+  vec2 d = p.xz - F.vision.xy;
+  float len = max(length(d), 1e-3);
+  vec2 u = d / len;
   for (int word = 0; word < 2; ++word) for (uint mask = near[word]; mask != 0u; mask &= mask - 1u) {
     Occluder o = F.occluders[word * 32 + findLSB(mask)];
     float reach = max(o.shape.z, o.shape.w), away = distance(p.xz, o.shape.xy);
+    clear *= smoothstep(reach * 1.5, reach * 1.5 + 0.8, away);
+    vec2 rel = o.shape.xy - F.vision.xy;
+    float t = dot(rel, u);
+    if (t <= 0.0 || t > len + 0.25 || abs(rel.x * u.y - rel.y * u.x) > (o.shape.w < 0.0 ? reach : length(o.shape.zw)) + 0.051 + 0.035 * len) continue;   // most are nowhere near the line: cutBy would say 0
     float apart = p.y > 0.08 ? smoothstep(reach * own * 0.85, reach * own * 1.15, away) : 1.0;   // a pillar's own stone, plinth included, stays clear
     if (apart > 0.0) seen *= 1.0 - apart * cutBy(o, F.vision.xy, p.xz, 0.05, 0.035, at);
-    clear *= smoothstep(reach * 1.5, reach * 1.5 + 0.8, away);
+    if (sure && seen <= 0.0) return F.vision.z;
   }
-  // Nobody can walk outside the arena, so there is nothing to hide there.
-  float inside = F.stage.x > 0.0 ? 1.0 - smoothstep(0.2, p.y > 0.08 ? 0.6 : 1.6, length(max(abs(p.xz) - F.stage.xy, vec2(0)))) : 1.0;
   float hidden = (1.0 - seen) * inside;
   if (hidden > 0.0) for (int i = 0; i < int(F.dark.z); ++i) if (F.lamps[i].reach.w > 0.5) hidden *= 1.0 - lampLight(i, p.xz);
   edge = hidden * (1.0 - hidden) * 4.0 * clear * inside * F.vision.z;
