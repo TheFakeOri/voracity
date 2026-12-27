@@ -3,7 +3,7 @@
   "name": "Fulmar",
   "model": "models/fulmar/fulmar.glb",
   "health": 104,
-  "speed": 5.5,
+  "speed": 5.1,
   "radius": 0.45,
   "color": [0.93, 0.47, 0.24],
   "flat": true,
@@ -15,7 +15,7 @@
     "attack": {
       "id": "nose_guns", "name": "Nose Guns", "clip": "attack", "icon": "ui/fulmar/nose_guns.png",
       "about": "Two guns in the nose. They only fire where it points, and only you turn it: up, left, down or right. Get in line with whoever you want to hit. They never run out of rounds.",
-      "cooldown": 0.14, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "forward": true,
+      "cooldown": 0.2, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "forward": true,
       "effects": [{"kind": "projectile", "damage": 1.6, "speed": 27, "range": 11.5, "radius": 0.16, "count": 2, "apart": 0.46, "fx": "nose_round"}]
     },
     "skill": {
@@ -28,7 +28,7 @@
       "id": "air_storm", "name": "Air Storm", "clip": "storm", "icon": "ui/fulmar/air_storm.png",
       "about": "Roll for two seconds. The wind of it pushes everybody around you the way the nose points, hurts those it presses against a wall, and sends shots back. The guns keep firing.",
       "cooldown": 12, "castTime": 0.12, "recover": 0.04, "moveScale": 1, "forward": true,
-      "effects": [{"kind": "storm", "at": 0.04, "damage": 5, "speed": 6.5, "range": 5.2, "duration": 2, "guard": 2, "guardReach": 1.9, "guardAngle": 180, "fx": "air_storm"}]
+      "effects": [{"kind": "storm", "at": 0.04, "damage": 3, "speed": 6.5, "range": 5.2, "duration": 2, "guard": 2, "guardReach": 1.9, "guardAngle": 180, "fx": "air_storm"}]
     },
     "skill3": [
       {

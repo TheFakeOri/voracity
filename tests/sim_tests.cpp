@@ -3828,7 +3828,7 @@ TEST(warp, clouds_hang_at_the_edge_and_only_so_many) {
   CHECK(most > 12 && most <= 15);                         // so none of them goes long before its time
   r.in.hold[Attack] = false, r.step(60);
   const int left = standing(r.w, "cloud");
-  r.step(12 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
+  r.step(9 * 60); CHECK(left > 12 && standing(r.w, "cloud") > 0);
   r.step(4 * 60); CHECK(standing(r.w, "cloud") == 0);
 }
 TEST(warp, displacement_gathers_everybody) {
@@ -5560,7 +5560,7 @@ TEST(hangar, only_the_rockets_run_out) {
     r.step(), shots += count(r.w, EventKind::EffectFired, 0), loading |= r.me().reload > 0;
     for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0;
   }
-  CHECK(straight && !loading && shots > 90 && r.w.ammo(r.me(), 0) == 0);
+  CHECK(straight && !loading && shots > 60 && r.w.ammo(r.me(), 0) == 0);
   r.in.hold[Attack] = false, r.step(30);
   const auto salvo = [&] { int n = 0; for (int i = 0; i < 4 * 60; ++i) { r.in.hold[Skill] = i % 2 == 0; r.step(); for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.slot == Skill; } r.in.hold[Skill] = false; return n; };
   CHECK(r.w.charges(r.me(), Skill) == 3 && r.me().stock[Skill] == 3);
@@ -5593,7 +5593,7 @@ TEST(hangar, the_storm_pushes_and_turns_shots_back) {
   NEAR(r.me().pos.x, 8, .01);                                // the wind doesn't carry its own ship
   CHECK(r.hits == 0);
   r.step(100);
-  CHECK(r.hits >= 2 && before - r.foe().health >= 10 && r.me().storm == 0);
+  CHECK(r.hits >= 2 && before - r.foe().health >= 6 && r.me().storm == 0);
   // Shots come back while it blows.
   Rig s(flat(), {first("fulmar")[0], first("strafe")[0]}, 1, {0, 0}, Brain::Human, {5, 0});
   Input all[2];
