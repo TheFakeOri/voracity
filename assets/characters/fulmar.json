@@ -14,7 +14,7 @@
   "abilities": {
     "attack": {
       "id": "nose_guns", "name": "Nose Guns", "clip": "attack", "icon": "ui/fulmar/nose_guns.png",
-      "about": "Two guns in the nose. They only fire where it points: to the side your pointer is on, or up and down once you have turned it. Get in line with whoever you want to hit.",
+      "about": "Two guns in the nose. They only fire where it points, and only you turn it: up, left, down or right. Get in line with whoever you want to hit.",
       "cooldown": 0.14, "castTime": 0.04, "recover": 0.06, "moveScale": 1, "shells": 36, "reload": 1.2, "forward": true,
       "effects": [{"kind": "projectile", "damage": 1.6, "speed": 27, "range": 11.5, "radius": 0.16, "count": 2, "apart": 0.46, "fx": "nose_round"}]
     },

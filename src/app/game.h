@@ -60,6 +60,8 @@ public:
   const World& world() const { return *world_; }
   const Fighter& me() const { return world_->fighters()[size_t(me_)]; }
   bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
+  Builds& builds() { return builds_; }
+  void letGo() { page_.letGo(); }
   bool shopBack() { return page_.back(); }                                 // closes only what lies over the shop
   void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
@@ -94,7 +96,7 @@ private:
     float answer = 0;                         // how long it still answered a blow when last looked at
     float pelted = 0;                         // damage of the last moment by pellets, which only stagger together
     glm::vec2 lean{0}, jolt{0}, dashDir{0, 1};
-    float side = kPi / 2, climb = 0;              // of somebody flat, on the page: which way it looks (as `facing`, to the left or to the right), and how far the nose is up, radians
+    float side = kPi / 2, climb = 0;              // of somebody flat, on the page: which way it looks (as `facing`, to the left or to the right), and pi / 2 with the nose up, -pi / 2 with it down
     glm::vec2 tilt{0}, sway{0};               // a blow, a shot or its own swing tips the body over (radians), and a spring rights it again
     FxStyle dashStyle;
     HealthView health;
@@ -225,6 +227,7 @@ private:
   SongView song_;
   int beat_ = 0;
   ShopPage page_;
+  Builds builds_;
   bool browsing_ = false;
   Sounds* sounds_ = nullptr;
   Input input_;

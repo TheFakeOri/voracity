@@ -82,7 +82,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons,
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through,
        f.bulk, f.trail, f.sprinting, f.spilt, f.grind, f.stung, f.hood, f.storm, f.wind, f.scoured,
-       f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose, f.aside);
+       f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose);
   each(a, f.pulse, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songVerse, f.songAt, f.songDone, f.songSharp, f.songNear, f.songWrong, f.sustained, f.jammed, f.hush, f.verses);
 }
 template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore, p.through, p.last, p.warped); }
@@ -159,7 +159,7 @@ bool World::sane() const {
     if (f.castSlot >= 0 && f.castSlot < kInputSlots && int(f.castPick) >= def(f.def).choices(f.castSlot)) return false;
     for (const uint8_t r : f.bag[Slot::Attack]) if (r > kRarities) return false;
     if (!(f.bulk >= 0 && f.bulk <= 10000) || f.trail.size() > 512 || f.stung.size() > 64 || f.scoured.size() > 64 || !(f.hood >= 0 && f.hood <= 60) || !(f.storm >= 0 && f.storm <= 60) || !(glm::length(f.wind) < 2) || (!def(f.def).coil.exists() && (!f.trail.empty() || f.sprinting || f.hood > 0 || (f.storm > 0 && !storm(f))))) return false;
-    if (f.nose > 3 || (f.aside != 1 && f.aside != -1)) return false;
+    if (f.nose > 3) return false;
     if (const HangarDef& g = def(f.self).hangar; f.bay > Bay::Arriving || (f.bay != Bay::Out && !g.exists()) || !(f.bayTime >= 0 && f.bayTime <= 100) || f.refit >= kOffered) return false;
     else {
       for (const uint8_t r : f.refits) if (r != kNoCard && size_t(r) >= g.refits.size()) return false;

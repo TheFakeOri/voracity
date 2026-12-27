@@ -71,7 +71,7 @@ void World::Ops::crawl(Fighter& f, const Input& in, bool canAct) {
   const bool can = canAct && f.rooted <= 0, was = f.sprinting;
   const Effect& sprint = d.abilities[Slot::Dash].effects.front();
   blow(f);
-  f.sprinting = can && w.phase_ == Phase::Fighting && (in.hold[Slot::Dash] || in.hold[Slot::Attack]) && f.bulk > (was ? 0.f : kBreath);
+  f.sprinting = can && w.anchored(f) <= 0 && w.phase_ == Phase::Fighting && (in.hold[Slot::Dash] || in.hold[Slot::Attack]) && f.bulk > (was ? 0.f : kBreath);
   if (f.sprinting) {
     const float cost = std::min(f.bulk, float(sprint.amount) * kStep * (1 - std::clamp(w.stats(f).dash, 0.f, .6f)));
     f.bulk -= cost, f.spilt += cost * c.left;

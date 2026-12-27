@@ -163,7 +163,7 @@ Grudge's abilities:
 | Ability | What it does | At full rage |
 |---|---|---|
 | Sawed-off (left click) | A fan of six pellets. Two shells, then he reloads by himself. | Eight pellets, faster reload |
-| Barbed Knife (1) | A thrown knife that leaves a wound that bleeds for 8 seconds. Every knife that hits adds a stack, up to six, and starts the 8 seconds again. | Three knives in a fan, a stack for each |
+| Barbed Knife (1) | A thrown knife that leaves a wound that bleeds for 8 seconds. Every knife that hits adds a stack, without a limit, and starts the 8 seconds again. | Three knives in a fan, a stack for each |
 | Grit (2) | A third of the damage he takes arrives late, shown dark on his health bar. Grit wipes most of it away and shoves enemies back. | Wipes all of it away |
 | Carve (Space) | A dash that cuts whoever he passes. | A shadow repeats the cut |
 | Settle the Score (R) | Only at full rage: leaps to the pointer and slams down. Anyone left with a fifth of their health or less dies. | |
@@ -400,7 +400,7 @@ If you always come a little late or early although you press with what you hear,
 
 Whoever plays Fulmar sees the arena cut open, like a page: north is up, tall walls are stone, and whatever only stops feet, such as a low wall or the water, is an iron grating that shots go through. It is the same arena and the same fight, only drawn differently, and only for that player. The fog of war is the same too.
 
-The plane moves in all directions, but its guns only fire where the nose points. The nose looks to the left or to the right, to the side the pointer is on. The mouse wheel or V turns it by a quarter: up, left, down, right (on a controller X, or left and right on the D-pad). Pointing up or down it stays that way until it is turned on.
+The plane moves in all directions, but its guns only fire where the nose points. The mouse wheel or V turns it by a quarter: up, left, down, right (on a controller X, or left and right on the D-pad; the wheel and the D-pad go both ways). It never turns by itself or stops in between. A round starts with the nose towards the opponent's side.
 
 | Ability | What it does |
 |---|---|
@@ -441,6 +441,16 @@ Before each round the shop opens. Both players get gold and spend it: 1,000 befo
 - Click your own items to sell them: for the full price while the shop you bought them in is open, later for 60% of it.
 - Against the bot the shop stays open until you press Ready. Online it closes after 40 seconds (60 before the first round), or as soon as everybody is ready. You see what the others buy.
 - In training everything is free. B opens the shop at any time, and the fight waits.
+
+The shop has five pages, and Q and E go through them:
+
+- **Recommended** has items that suit your fighter: what to buy first, then, and at the end, and some for certain opponents. "Use as my build" makes your own build out of them.
+- **My build** is a list of up to twelve items in the order you want to buy them. Every fighter has one of its own, and the game keeps them. The next item is marked, and a click buys it. Click an item below to add it, drag to change the order, and right-click to take one out. On the other pages a right click adds an item or takes it out, and the number on an item is its place in your build.
+- **Weapon**, **Body** and **Abilities** show the items of one group.
+
+To share a build, choose "Copy to share" (or press Ctrl+C) and send the line of text to a friend. "Paste a build" (Ctrl+V) finds it in whatever text was copied, also when it was made for another fighter. "Undo" brings back what you had before. The builds are in `builds.json` in the folder of the settings, `%APPDATA%\voracity`.
+
+With a controller, LB and RB change the page, X adds an item or takes it out, and LT and RT move the chosen item of the build forwards or back. On the keyboard these are F, Z and X.
 
 In a draft nobody has gold. Before each round you get four items to choose one from, by a click or with the keys 1 to 4: one for the weapon, one for the body, one for the abilities and one of any kind.
 
@@ -494,7 +504,7 @@ Forty regular items:
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
 | IV | Abilities | Boundless Eye (from Drowned Compass) | Passive | +30% magical damage, -10% ability cooldowns, +50% ability size, +50% ability range. |
 
-Nineteen items with a rule of their own, marked with a small golden claw in the shop:
+Twenty items with a rule of their own, marked with a small golden claw in the shop:
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
@@ -507,6 +517,7 @@ Nineteen items with a rule of their own, marked with a small golden claw in the 
 | II | Body | Bitter Kettle | Active, 8 s | +20 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3.5 metres. |
 | II | Abilities | Moth Jar | Passive | Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds. |
 | II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Doubles the stacks of every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
+| II | Abilities | Slowing Hex | Active, 70 s | +8% magical damage. Hexes the opponent closest to your aim, up to 10 metres away, for 7 seconds: they are 20% slower and can't dash, leap or use anything else that moves them. |
 | III | Weapon | Late Shadow | Passive | +5% physical damage. A shadow repeats every attack 0.7 seconds later, from where you stood, with 35% of its damage. |
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
 | III | Weapon | Giant Killer | Passive | +10% physical damage. Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most. |
@@ -597,7 +608,7 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
 
     "lasting": { "rot": { "name": "Rot", "icon": "ui/lasting/rot.png", "stacks": 4, "time": 5, "wear": "one_by_one", "damage": 1, "slow": 0.05, "frail": 0.05 } }
 
-`stacks` is how many fit on one fighter; with 1, a new one only renews the old, and with `"any"` there is no limit. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `"weak": { "magical": 0.005 }` is like `frail`, but for only one type of damage. `stun` and `blind` are `true` or `false`, and `good` marks what helps. `"full": { "what": "stun", "time": 3.5 }` sets off another effect when all stacks are there; when that is over, the stacks are gone. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
+`stacks` is how many fit on one fighter; with 1, a new one only renews the old, and with `"any"` there is no limit. `wear` says whether the stacks end `together` (each new one starts the time again) or `one_by_one`. `damage` (per second), `slow`, `haste`, `boost` (more damage dealt) and `frail` (more damage taken) count for each stack, times the `power` in `apply`. `"weak": { "magical": 0.005 }` is like `frail`, but for only one type of damage. `stun`, `blind`, `root` (can neither walk nor dash) and `anchor` (can walk, but use nothing that moves whoever uses it) are `true` or `false`, and `good` marks what helps. `"full": { "what": "stun", "time": 3.5 }` sets off another effect when all stacks are there; when that is over, the stacks are gone. `chance` in `apply`, from 0 to 1, makes it happen only now and then. The game shows all of them with their icons and stacks by itself. `tools/make_lasting_icons.py` draws the common icons.
 
 Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that, also for what a shot leaves behind. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less.
 
@@ -626,6 +637,16 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
 - `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects`, `abilities`, `size` and `range` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
 - `trick` picks one of the twenty rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
 - The picture is `assets/ui/items/ID.png`, an ink drawing that `python tools/item_icons/make.py ID` makes from a 3D model: add a function below `@item("ID")` to `weapon.py`, `body.py` or `abilities.py` there. It needs `pip install bpy==5.3.1 scipy scikit-image shapely Pillow opencv-python-headless` (with the Python version bpy asks for) and, once, `python tools/item_icons/models.py`, which downloads the models that some pictures start from. `--size 360 --samples 10 --out FOLDER` gives a quick look. Any square picture will do instead, and without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
+
+## Recommend items for a fighter
+
+`assets/builds.json` holds what the shop recommends, by the id of the fighter. It is only advice, so two players may have different files.
+
+- `tip` is one line above the items.
+- `start`, `core` and `late` are the three rows, by the ids of the items. In this order they should fit into six places without selling anything, with three active ones at most, and `start` should cost no more than the gold of the first round.
+- `other` are items for certain opponents or plans, each with a few words about `when`.
+
+A fighter without an entry gets plain items that suit everybody. `ctest -R builds` checks the file.
 
 ## Change the arena
 
@@ -667,6 +688,7 @@ Nobody has decided these yet. Each one is a guess.
 | Platform | Windows PC first, with mouse and keyboard or a controller. |
 | Match format | First to 3 rounds, a round ends when one side is left, no lanes or shrinking zone. Against the bot it is one against one. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
+| Builds | The recommended items, chosen after bot fights with every item, twelve places in a build, one build for each fighter, and sharing as a line of text. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
 | Round clock | After `limit` seconds (in the file of the arena, 120 for Knellwater, 90 if it says nothing) both fighters lose health until one falls. The numbers are in `Ops::hunger`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |

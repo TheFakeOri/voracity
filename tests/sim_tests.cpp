@@ -1888,17 +1888,17 @@ TEST(lasting, stacks_add_up_and_end_together) {
       ++told;
       CHECK(e.fx == "bleed" && e.other == 1 && e.fighter == 0 && e.amount == float(n));
     }
-    CHECK(r.w.stacks(r.foe(), Bleed) == std::min(n, 6));
+    CHECK(r.w.stacks(r.foe(), Bleed) == n);                                      // there is no limit
     CHECK(r.foe().lasting.size() == 1);
     if (!r.foe().lasting.empty()) NEAR(r.foe().lasting[0].left, 4, .02);         // renewed by every blow
   }
-  CHECK(told == 6);
+  CHECK(told == 8);
   const float before = r.foe().health;
   r.step(60 * 4 - 2);
-  CHECK(r.w.stacks(r.foe(), Bleed) == 6);
+  CHECK(r.w.stacks(r.foe(), Bleed) == 8);
   r.step(4);
   CHECK(r.foe().lasting.empty());
-  NEAR(before - r.foe().health, 6 * 2 * 4, 6.1);                                 // six stacks of two a second for four seconds, give or take one bite
+  NEAR(before - r.foe().health, 8 * 2 * 4, 8.1);                                 // eight stacks of two a second for four seconds, give or take one bite
 }
 TEST(lasting, others_only_get_renewed_or_wear_off_one_by_one) {
   Curse r({{"slow", -1, 1, 1.5f, .3f}, {"lit", -1, 3}});
@@ -2127,9 +2127,9 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 68 && tricks == 20 && kinds.size() == 20);
-  CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 28);
-  CHECK(tiers[0] == 18 && tiers[1] == 20 && tiers[2] == 18 && tiers[3] == 12);
+  CHECK(s.items.size() == 69 && tricks == 21 && kinds.size() == 21);
+  CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 29);
+  CHECK(tiers[0] == 18 && tiers[1] == 21 && tiers[2] == 18 && tiers[3] == 12);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 9);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
@@ -2166,6 +2166,8 @@ TEST(items, bad_files_are_refused) {
   reads(R"("trick":{"kind":"egg","start":0.5,"amount":4,"time":2,"most":0})", "most");
   reads(R"("trick":{"kind":"scars","most":1})", "most");
   reads(R"("trick":{"kind":"mark"})", "apply");
+  reads(R"("trick":{"kind":"hex","range":9,"apply":[{"what":"stun","time":2}]})", "power");
+  reads(R"("trick":{"kind":"hex","apply":[{"what":"stun","time":2}]},"power":{"when":"key","cooldown":3,"bot":{"when":"near"},"effects":[{"kind":"aid"}]})", "range");
   const auto lasting = [&](const char* one, const char* mention) {
     std::ofstream(path) << R"({"lasting":{"rot":{"weak":{"magical":0.01},)" << one << R"(}},"items":[{"id":"a","name":"A","tier":1,"group":"body","stats":{"health":5}}]})";
     ShopDef s;
@@ -2176,6 +2178,7 @@ TEST(items, bad_files_are_refused) {
   };
   lasting(R"("stacks":"any")", nullptr);
   lasting(R"("stacks":"many")", "stacks");
+  lasting(R"("anchor":3)", "anchor");
   lasting(R"("stacks":100)", "stacks");
   lasting(R"("stacks":"any","full":{"what":"stun","time":1})", "full");
   reads(R"("imbue":{"damage":{"magical":0.2}})", nullptr);
@@ -2711,6 +2714,20 @@ TEST(items, more_against_monsters) {
   NEAR(hurt(false, true), 10, .01); NEAR(hurt(true, true), 14.5f, .01); NEAR(hurt(true, false), 10, .01);
   Bench b;
   CHECK(!b.w.prey(b.at(0)) && !b.w.suits(b.at(0), b.w.shop().find("monster_rounds")));
+}
+TEST(items, a_hex_that_holds_them) {
+  CharacterDef c = brawler();
+  c.speed = 5;
+  const auto anchored = [](const Bench& b) { return b.w.anchored(b.at(1)); };
+  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "slowing_hex"); b.use(0); NEAR(anchored(b), 7, .05); NEAR(b.at(0).itemWait[i], 70, .1); CHECK(b.w.anchored(b.at(0)) == 0 && b.count(EventKind::ItemUsed) == 1);
+    b.in[1].move = {1, 0}; b.step(30); vec2 from = b.at(1).pos; b.step(60); NEAR(glm::distance(b.at(1).pos, from), c.speed * .8f, .1);       // 20% slower, but walking
+    b.in[1].move = {}; b.step(30); from = b.at(1).pos; b.tap(1, Dash, 40); CHECK(!b.w.ready(b.at(1), Dash) && glm::distance(b.at(1).pos, from) < .1f && b.at(1).cooldown[Dash] <= 0);
+    const float before = b.at(0).health; b.in[1].aim = b.at(0).pos; b.tap(1, Skill, 90); CHECK(b.at(0).health <= before && b.w.wait(b.at(1), Skill) > 0);      // everything else works
+    World copy(b.w); CHECK(copy.load(b.w.save()) && copy.checksum() == b.w.checksum() && copy.anchored(copy.fighters()[1]) > 0);
+    b.step(5 * 60); CHECK(anchored(b) == 0 && b.w.ready(b.at(1), Dash)); from = b.at(1).pos; b.tap(1, Dash, 40); CHECK(glm::distance(b.at(1).pos, from) > 1); }
+  { Bench b({6, 0}); const int i = b.give(0, "slowing_hex"); b.use(0); CHECK(b.count(EventKind::ItemUsed) == 0 && b.at(0).itemWait[i] == 0 && anchored(b) == 0); }       // nobody within 10 metres
+  // Neither can items move them, and trying costs nothing.
+  for (const char* id : {"rift_stone", "trading_mirror"}) { Bench b({-2, 0}); b.give(0, "slowing_hex"); const int i = b.give(1, id); b.use(0); const vec2 from = b.at(1).pos; b.use(1); b.step(30); CHECK(b.w.stuck(b.at(1), i) && b.at(1).itemWait[i] == 0 && glm::distance(b.at(1).pos, from) < .1f); b.step(7 * 60); b.use(1); b.step(30); CHECK(b.at(1).itemWait[i] > 0 && glm::distance(b.at(1).pos, from) > 1); }
 }
 TEST(items, twelve_rules_of_their_own) {
   { CharacterDef c = brawler(); c.health = 1000; Bench b({-3.5f, 0}, c); b.give(0, "seventh_toll"); for (int i = 1; i <= 14; ++i) { const float d = b.blow(0, Attack); NEAR(d, i % 7 ? 10 : 20, .01); } }
@@ -4026,7 +4043,7 @@ TEST(determinism, same_seed_same_fight) {
   CHECK(digest(3, 6000) == digest(3, 6000));
   CHECK(digest(3, 6000) != digest(4, 6000));
 }
-struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0, dazzled = 0; double bright = 0; std::set<std::string> used; };
+struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0, dazzled = 0, wounds = 0; double bright = 0; std::set<std::string> used; };
 Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel levelA = BotLevel::Normal, BotLevel levelB = BotLevel::Normal) {
   Tally t;
   const auto defs = shipped();
@@ -4044,6 +4061,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
       for (const Event& e : w.events()) {
         if (e.kind == EventKind::Summoned) ++t.called;
         if (e.kind == EventKind::Became) ++t.changed;
+        if (e.kind == EventKind::Afflicted && e.fx == "bleed") t.wounds = std::max(t.wounds, int(e.amount));
         if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += e.amount >= 60, brightest = std::max(brightest, int(e.amount));
         if (e.kind == EventKind::Struck) ++t.struck;
         if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot], t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
@@ -4470,7 +4488,7 @@ TEST(bots, grudge_against_everyone) {
   for (int foe : {0, 1, 2, 3}) {
     const Tally t = tournament(ruins, 3, foe, seedCount);
     report(foe == 0 ? "grudge, orrek" : foe == 1 ? "grudge, holgrun" : foe == 2 ? "grudge, strafe" : "grudge, grudge", t, seedCount);
-    std::printf("      enraged %.2f times and %.2f executions per fight\n", double(t.rages) / seedCount, double(t.executions) / seedCount);
+    std::printf("      enraged %.2f times and %.2f executions per fight, %d stacks of bleeding at most\n", double(t.rages) / seedCount, double(t.executions) / seedCount, t.wounds);
     CHECK(t.unfinished == 0 && t.stuck == 0);
     CHECK(t.wins[0] > seedCount * .25 && t.wins[0] < seedCount * .85);
     CHECK(t.rages > 0 && t.executions > 0);
@@ -5403,16 +5421,16 @@ void install(Rig& r, const char* id) {
   r.step(30), r.tap(Attack), r.step(60);
   CHECK(r.me().bay == Bay::Out && r.me().fitted[refit(r.w, id)] == 1);
 }
-TEST(hangar, the_nose_points_left_or_right) {
+TEST(hangar, the_nose_never_turns_by_itself) {
   Rig r = ship({0, 0}, Brain::Dummy, {8, 0});
-  for (const vec2 aim : {vec2(.2f, 5), vec2(3, 9), vec2(1, -7), vec2(-2, 6), vec2(-6, 0), vec2(.1f, 0)}) {
-    r.in.aim = r.me().pos + aim;
-    const float before = r.me().facing;
+  r.step(20);
+  for (const vec2 aim : {vec2(.2f, 5), vec2(3, 9), vec2(1, -7), vec2(-2, 6), vec2(-6, 0), vec2(.1f, 0)}) {      // the pointer has no say in it, and neither has the way it flies
+    r.in.aim = r.me().pos + aim, r.in.move = {aim.x > 0 ? .3f : -.3f, aim.y > 0 ? 1.f : -1.f};
     r.step(20);
-    CHECK(std::abs(std::abs(r.me().facing) - kPi / 2) < 1e-3f);
-    CHECK(std::abs(aim.x) < .3f ? r.me().facing == before : (r.me().facing > 0) == (aim.x > 0));
+    CHECK(r.me().nose == 0 && std::abs(r.me().facing - kPi / 2) < 1e-3f);
   }
-  r.in.aim = r.me().pos + vec2(2, 8), r.in.hold[Attack] = true;       // whatever is above or below isn't hit
+  r.in.move = {0, 0}, r.step(20), const_cast<Fighter&>(r.me()).pos = {0, 0};
+  r.in.aim = vec2(2, 8), r.in.hold[Attack] = true;       // whatever is above or below isn't hit
   bool straight = true;
   for (int i = 0; i < 40; ++i) { r.step(); for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0; }
   CHECK(straight && r.hits > 4);
@@ -5421,7 +5439,7 @@ TEST(hangar, the_nose_points_left_or_right) {
   CHECK(r.w.projectiles().size() == 1);
   if (!r.w.projectiles().empty()) NEAR(r.w.projectiles()[0].vel.x / r.w.projectiles()[0].vel.y, .5, .02);
 }
-TEST(hangar, a_button_turns_the_nose_up_and_down) {
+TEST(hangar, a_button_turns_the_nose_by_a_quarter) {
   Rig r = ship({0, 0}, Brain::Dummy, {0, -6});
   const auto turn = [&](int by) { r.in.turn = by, r.step(), r.in.turn = 0, r.step(15); };
   r.in.aim = {5, 1}, r.step(10);
@@ -5434,8 +5452,8 @@ TEST(hangar, a_button_turns_the_nose_up_and_down) {
   CHECK(r.hits > 4);
   turn(-1);                                                   // the other way round
   CHECK(glm::distance(dirOf(r.me().facing), vec2(1, 0)) < .01f);
-  r.in.aim = {5, 1}, r.step(10), r.in.aim = {-5, 1}, r.step(15);
-  CHECK(glm::distance(dirOf(r.me().facing), vec2(-1, 0)) < .01f);
+  turn(-1), turn(-1);
+  CHECK(r.me().nose == 2 && glm::distance(dirOf(r.me().facing), vec2(-1, 0)) < .01f);
 }
 TEST(hangar, a_rocket_is_set_off_in_the_air) {
   Rig r = ship({-6, 0}, Brain::Dummy, {1, 2.6f});

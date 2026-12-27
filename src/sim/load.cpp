@@ -467,7 +467,7 @@ void byType(const Node& n, const char* key, float (&to)[kDamageTypes], float lo,
 }
 
 LastingDef readLasting(const Node& n, const std::string& id) {
-  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "weak", "stun", "blind", "root", "full"});
+  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "weak", "stun", "blind", "root", "anchor", "full"});
   LastingDef k;
   k.id = k.name = id;
   n.get("name", k.name);
@@ -493,6 +493,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   n.get("stun", k.stun);
   n.get("blind", k.blind);
   n.get("root", k.root);
+  n.get("anchor", k.anchor);
   if (n.has("full")) {
     if (!k.limited()) n.at("full").fail("needs a number of \"stacks\"");
     const Node f = n.at("full").object();
@@ -858,7 +859,7 @@ void readArena(const Node& n, ArenaDef& a) {
 
 TrickDef readTrick(const Node& n) {
   n.object().known({"kind", "amount", "time", "most", "range", "start", "stats", "other", "apply"});
-  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "expose", "giant", "egg"};
+  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "expose", "giant", "egg", "hex"};
   TrickDef t;
   const std::string kind = n.at("kind").string();
   for (size_t i = 1; i < std::size(names); ++i) if (kind == names[i]) t.kind = Trick(i);
@@ -889,6 +890,7 @@ TrickDef readTrick(const Node& n) {
     case Trick::Expose: need({"apply"}); break;
     case Trick::Giant: need({"amount", "most"}); if (t.amount > 1) n.at("amount").fail("must not be more than 1"); break;
     case Trick::Egg: need({"start", "amount", "time", "most"}); if (t.most < 1) n.at("most").fail("must be at least 1"); break;
+    case Trick::Hex: need({"apply", "range"}); break;
     case Trick::None: break;
   }
   return t;
@@ -978,7 +980,7 @@ void readShop(const Node& n, ShopDef& s) {
     if (one.has("trick")) d.trick = readTrick(one.at("trick"));
     if (one.has("power")) d.power = readPower(one.at("power"), d.trick.kind);
     const Trick t = d.trick.kind;
-    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
+    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg || t == Trick::Hex) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
     if ((t == Trick::Moths || t == Trick::Expose) && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
     if (t == Trick::Arsenal) one.at("power");         // something has to set it off
     if (one.has("imbue")) {

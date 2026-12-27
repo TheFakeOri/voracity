@@ -108,14 +108,9 @@ void World::Ops::hangar(Fighter& f, const Input& in) {
 }
 
 // ---- shots
-// Somebody flat turns around when the aim changes sides, and by a quarter whenever its player says so. Pointing up or down it stays that way until then.
+// Somebody flat turns by a quarter when its player says so, and never otherwise.
 void World::Ops::heading(Fighter& f, const Input& in) {
-  constexpr float kPast = .3f;                   // how far to the other side the aim has to be
   if (f.act == Act::Dead || f.stunned > 0 || f.entering > 0) return;
-  if (const float off = in.aim.x - f.pos.x; off * float(f.aside) < -kPast) {
-    f.aside = int8_t(-f.aside);
-    if (!(f.nose & 1)) f.nose = f.aside > 0 ? 0 : 2;
-  }
   if (in.turn != 0 && !in.draft) f.nose = uint8_t((f.nose + (in.turn > 0 ? 1 : 3)) & 3);
 }
 

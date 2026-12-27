@@ -19,6 +19,7 @@ constexpr float kDissolve = 0.65f, kAppear = 0.4f, kGhostLife = 0.26f;
 constexpr size_t kMaxGhosts = 8;
 constexpr float kSteers = .25f, kOrders = 14;         // with a controller: seconds a button is held until the stick moves its goal, and how far away an opponent may be for a piece to be sent there
 constexpr float kSprung = 1.5f;           // metres up in the middle of a jump from a spring pad
+const glm::vec3 kHexed(.34f, .16f, .72f);         // whoever can't use what moves them
 constexpr float kRoarSkip = .25f, kEchoWait = .22f;   // the roar starts a little into its clip; how long before it runs a shadow can be seen
 bool projected(const Camera& c, glm::vec3 world, glm::vec2 screen, glm::vec2& out) {        // pixels, top-left origin
   const glm::vec4 p = viewOf(c, screen.x / screen.y) * glm::vec4(world, 1);
@@ -510,7 +511,7 @@ void Game::refuse(int slot) {
   const float left = world_->wait(f, slot);
   const std::string near = !a.needed.empty() && a.needed.front() <= OfThing ? "No " + world_->def(f.def).things[size_t(OfThing - a.needed.front())].name + " near" : "";
   const char* why = !world_->owns(f, slot) ? (world_->def(f.def).deck.exists() ? "No card" : "None left") : a.needsRage && !f.enraged ? "Needs rage"
-      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) ? "No rocket in the air" : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
+      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) ? "No rocket in the air" : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : world_->barred(f, slot, world_->choice(f, slot)) ? "Hexed" : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
   if (!why) return;
   hud_.refuse(slot, why);
   if (sounds_) sounds_->refused();
@@ -527,7 +528,7 @@ void Game::idle() {
 }
 
 void Game::shop(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, float dt) {
-  page_.update(in, pointer, screen, *world_, me_, dt);
+  page_.update(in, pointer, screen, *world_, me_, builds_, dt);
   if (sounds_) sounds_->menu(page_.sound());
   if (page_.left()) browsing_ = false, page_.reset();
 }
@@ -1241,7 +1242,7 @@ void Game::animateActor(size_t index, float dt) {
     }
   }
   cues_.clear();
-  Actor::Drive drive{f.act == Act::Dead ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0};
+  Actor::Drive drive{f.act == Act::Dead || (onPage() && world_->def(f.def).flat) ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0};
   if (world_->def(f.def).music.exists() && f.act != Act::Dead) {        // stands, nods and plays with the beat
     drive.clock = std::max(0.f, (float(f.pulse) + ahead()) * World::kStep);
     if (f.playing() && f.stunned <= 0) drive.under = f.songSlot == Ult ? &k.grand : &k.play;
@@ -1330,10 +1331,9 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const float speed = glm::length(f.vel);
     const glm::vec2 lean = f.act == Act::Dead ? glm::vec2(0) : f.vel / std::max(speed, 1.f) * (f.dashing ? .3f : std::min(speed, 6.f) * .016f);
     v.lean += (lean - v.lean) * damp(14, dt);
-    if (const CharacterDef& d = world_->def(f.def); d.flat) {
-      if (!(f.nose & 1)) v.side += ((f.nose ? -kPi : kPi) / 2 - v.side) * damp(24, dt);
-      const float up = f.nose & 1 ? (f.nose == 1 ? 1.f : -1.f) : 0.f, lean = .42f / std::max(1.f, d.speed);       // it leans into the way it flies
-      v.climb += (up * kPi / 2 - lean * (up != 0 ? up * f.vel.x * (v.side > 0 ? 1.f : -1.f) : f.vel.y) - v.climb) * damp(up != 0 || std::abs(v.climb) > .5f ? 20.f : 9.f, dt);
+    if (world_->def(f.def).flat) {               // level or upright and nothing in between, so nothing turns it slowly
+      if (!(f.nose & 1)) v.side = (f.nose ? -kPi : kPi) / 2;
+      v.climb = f.nose == 1 ? kPi / 2 : f.nose == 3 ? -kPi / 2 : 0.f;
     }
     v.jolt *= std::exp(-16.f * dt);
     for (int k = 0; k < 4; ++k) {
@@ -1570,6 +1570,11 @@ void Game::threads(size_t index, float dt) {
   if (v.seen > .5f && f.act != Act::Dead && f.rooted > 0)
     for (const Status& s : f.lasting) if (world_->lasting(s.kind).id == "snagged")
       effects_.bound(v.pos, styleFor("", EffectKind::MeleeCone, world_->def(world_->fighters()[size_t(std::max(0, int(s.by)))].def).color), saturate(f.rooted / .2f));
+  if (const float held = world_->anchored(f); held > 0 && v.seen > .5f && f.act != Act::Dead) {
+    FxStyle hexed;
+    hexed.color = kHexed;
+    effects_.bound(v.pos, hexed, .8f * saturate(held / .3f));
+  }
   if (!k || v.seen <= .5f || f.act == Act::Dead) return;
   const FxStyle style = styleFor("", EffectKind::MeleeCone, world_->def(f.def).color);
   const bool blade = k->edged >= 0 && size_t(v.held) < k->weapons.size() && k->weapons[size_t(v.held)].model == k->edged && !v.actor.bare();
@@ -1631,10 +1636,10 @@ Instance Game::fighterInstance(size_t index) const {
   const float large = v.coils.exists() ? v.coils.head : 1;
   if (v.coils.exists()) up += v.coils.rise;
   glm::mat4 m = glm::translate(glm::mat4(1), ground(v.pos + v.jolt, up));
-  const glm::vec2 over = v.lean + v.tilt;
+  const bool page = world_->def(f.def).flat && onPage();
+  const glm::vec2 over = page ? glm::vec2(0) : v.lean + v.tilt;
   if (float l = glm::length(over); l > 1e-3f) m = glm::rotate(m, l, glm::vec3(over.y / l, 0, -over.x / l));
   if (v.actor.ready()) {
-    const bool page = world_->def(f.def).flat && onPage();
     i.transform = glm::scale(glm::rotate(m, (page ? v.side : v.actor.facing()) + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale * large));
     if (page)                                  // where there is no height, up the page is up
       i.transform = glm::translate(glm::rotate(glm::translate(i.transform, glm::vec3(0, 1.05f, 0)), -v.climb, glm::vec3(1, 0, 0)), glm::vec3(0, -1.05f, 0));
@@ -1940,12 +1945,13 @@ void Game::itemEvent(const Event& e, bool shown) {
   }
   if (d.trick.kind == Trick::Moths) return;                       // they are seen anyway
   const glm::vec3 color = world_->def(f.def).color;
-  if ((p.strikes || d.trick.kind == Trick::Double) && e.other >= 0) {
+  if ((p.strikes || d.trick.kind == Trick::Double || d.trick.kind == Trick::Hex) && e.other >= 0) {
     const glm::vec2 at = world_->fighters()[size_t(e.other)].pos;
     const FxStyle style = styleFor(p.strike.fx, EffectKind::AreaBurst, color);
     if (p.strike.radius > 0) effects_.burst(at, p.strike.radius, style);
     if (d.trick.kind == Trick::Mirror) effects_.dashStart(at, e.dir, style), effects_.dashStart(e.pos, -e.dir, style);
     if (d.trick.kind == Trick::Double) effects_.aura(at, style.color), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Doubled");
+    if (d.trick.kind == Trick::Hex) effects_.aura(at, kHexed), hud_.word(ground(at, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.1f), "Hexed");
     if (d.trick.kind == Trick::Thread) effects_.aura(at, style.color), effects_.aura(e.pos, style.color);
   }
   for (const Effect& x : p.effects) if (x.kind == EffectKind::Aid) {
@@ -2310,7 +2316,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     scene.rects.push_back(glare);
   }
   if (!showHud) return;
-  if (shopping()) { page_.draw(scene, screen, content_, roster_, *world_, me_, mode_.names); return; }
+  if (shopping()) { page_.draw(scene, screen, content_, roster_, *world_, me_, builds_, mode_.names); return; }
   if (eyes) {
     std::vector<glm::vec2> behind;
     for (size_t i = 0; i < fighters.size(); ++i)

@@ -196,6 +196,12 @@ int run(const Options& options) {
   front.plan.me = chosen[0], front.plan.rival = chosen[1];
   for (int i : chosen) if (!content.prepare(i, error)) { showError(error); return 1; }
   Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
+  Builds& builds = game.builds();
+  if (!content.shop.items.empty() && !loadAdvice(assets + "/builds.json", content.shop, builds.advice, error)) logLine("no items are recommended for anybody: " + error);
+  const std::string own = scripted ? "" : settingsFolder();      // as with the settings
+  builds.open(own.empty() ? "" : own + "/builds.json", content.shop);
+  builds.copy = [&](const std::string& text) { glfwSetClipboardString(window.handle, text.c_str()); };
+  builds.paste = [&] { const char* text = glfwGetClipboardString(window.handle); return std::string(text ? text : ""); };
   if (options.rounds) front.plan.rounds = options.rounds;
   if (options.level >= 0) front.plan.level = options.level;
   if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft, options.camps}, game.start(front.plan, true);
@@ -363,7 +369,7 @@ int run(const Options& options) {
     } else if (game.training() && game.shopping() && (input.back() || input.keyPressed(GLFW_KEY_B))) {
       game.toggleShop(), sounds.menu("back"), input.releaseAll();
     } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (game.shopping() && input.back()) || (!online && (input.focusLost() || input.padLost() || minimised))) {
-      menu.show();
+      menu.show(), game.letGo();
       input.releaseAll();
     } else if (game.shopping()) {
       game.shop(input, pointer, screen, dt);
