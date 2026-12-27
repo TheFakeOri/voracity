@@ -416,6 +416,11 @@ struct Teller {
     if (reach >= kEndless) out.facts.push_back("No maximum range"); else if (reach > 0) out.facts.push_back("Range " + metres(reach));
     if (a.ammo) out.facts.push_back("Max ammo " + std::to_string(here ? w->charges(*f, slot) : a.charges));
     else if (a.charges > 1) out.facts.push_back(std::to_string(a.charges) + " charges");
+    if (a.heat.exists()) {
+      out.facts.push_back("Too hot after " + seconds(a.heat.burst));
+      out.facts.push_back("Then silent for " + seconds(a.heat.seize));
+      note("Cools down within " + seconds(a.heat.cool) + " when it isn't fired");
+    }
     if (a.shells > 0) {
       out.facts.push_back("Max ammo " + std::to_string(here ? w->ammo(*f, pick) : a.shells));
       out.facts.push_back("Reload " + seconds(here ? w->reloadTime(*f, pick) : a.reload));

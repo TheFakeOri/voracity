@@ -274,7 +274,7 @@ void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type)
 }
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
-  n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "perShot",
+  n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "heat", "perShot",
                     "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap", "ammo"});
   AbilityDef a;
   a.id = n.at("id").string();
@@ -307,6 +307,13 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
     a.shells = int(n.at("shells").number(1, 99));
     a.reload = n.at("reload").number(.1f, 10);
     n.get("perShot", a.perShot);
+  }
+  if (n.has("heat")) {
+    const Node h = n.at("heat");
+    h.object().known({"burst", "rest", "cool", "seize"});
+    a.heat.burst = h.at("burst").number(.5f, 60);
+    h.get("rest", a.heat.rest, 0, 10), h.get("cool", a.heat.cool, .1f, 60), h.get("seize", a.heat.seize, .1f, 60);
+    if (a.shells > 0) n.at("heat").fail("doesn't go with \"shells\"");
   }
   n.get("needsRage", a.needsRage);
   n.get("onRelease", a.onRelease);
@@ -531,8 +538,8 @@ Stats readStats(const Node& n, bool gift = false) {
 }
 
 void readHangar(const Node& n, HangarDef& g) {
-  n.object().known({"choose", "place", "arrive", "charge", "keeps", "refits"});
-  n.get("choose", g.choose, 1, 60), n.get("place", g.place, 1, 60), n.get("arrive", g.arrive, .1f, 5), n.get("charge", g.charge, 0, 10), n.get("keeps", g.keeps);
+  n.object().known({"choose", "place", "arrive", "reach", "charge", "keeps", "refits"});
+  n.get("choose", g.choose, 1, 60), n.get("place", g.place, 1, 60), n.get("arrive", g.arrive, .1f, 5), n.get("reach", g.reach, 1, 100), n.get("charge", g.charge, 0, 10), n.get("keeps", g.keeps);
   const char* slots[kInputSlots] = {"attack", "skill", "dash", "skill2", "skill3", "ult"};
   each(n, "refits", [&](const Node& one) {
     one.object().known({"id", "name", "about", "icon", "most", "weight", "stats", "for", "gift", "count", "fan", "seek", "use"});
@@ -767,6 +774,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     c.abilities[s] = readAbility(one, c, type);
     if (s != Attack && c.abilities[s].missed > 0) abilities.at(names[s]).at("missed").fail("only works for \"attack\"");
     if (c.abilities[s].ammo && (s == Attack || c.rockets() != s || c.abilities[Attack].shells > 0)) abilities.at(names[s]).at("ammo").fail("only works for a single ability, of a character whose \"attack\" needs no ammo");
+    if (s != Attack && c.abilities[s].heat.exists()) abilities.at(names[s]).at("heat").fail("only works for \"attack\"");
     if (s != Attack && c.abilities[s].shells > 0) abilities.at(names[s]).at("shells").fail("only works for \"attack\"");
     if (c.abilities[s].inLeap && (s != AltAttack || c.abilities[Dash].hop.window <= 0)) abilities.at(names[s]).at("inLeap").fail("only works for \"alt_attack\" of a character whose \"dash\" has \"hop\"");
     for (const Effect& e : c.abilities[s].effects) {

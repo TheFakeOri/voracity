@@ -3129,7 +3129,7 @@ TEST(round, ultimates_come_late) {
         w.step(in);
         for (const Event& e : w.events()) if (e.kind == EventKind::CastStart && e.fighter == 0 && e.slot == Ult) first = i;
       }
-      CHECK(first >= 60 * (defs[d].id == "strafe" ? 10 : defs[d].id == "hask" ? 32 : defs[d].id == "orsin" ? 25 : 15) - 2 && first < 60 * (defs[d].id == "hask" ? 34 : 26));
+      CHECK(first >= 60 * (defs[d].id == "strafe" ? 10 : defs[d].id == "hask" ? 32 : defs[d].id == "orsin" ? 25 : defs[d].id == "fulmar" ? 30 : 15) - 2 && first < 60 * (defs[d].id == "hask" || defs[d].id == "fulmar" ? 34 : 26));
       const_cast<Fighter&>(w.fighters()[1]).health = 0;
       while (w.phase() == Phase::Fighting) w.step({});
     }
@@ -4807,7 +4807,7 @@ TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "do
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace", "dry_river"}, .2); }
 TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_march", "low_water", "loose_bones", "upbeat", "unresolved"}); }
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
-TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "swarm_rack", "sun_lance", "afterburner", "hangar"}); }      // cluster_boom has a test of its own: bots build it in and set it off in hardly one fight of 500
+TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -5853,17 +5853,34 @@ TEST(hangar, a_button_turns_the_nose_by_a_quarter) {
   turn(-1), turn(-1);
   CHECK(r.me().nose == 2 && glm::distance(dirOf(r.me().facing), vec2(-1, 0)) < .01f);
 }
-TEST(hangar, only_the_rockets_run_out) {
+TEST(hangar, the_guns_get_hot_and_only_rockets_run_out) {
   Rig r = ship({0, 0}, Brain::Dummy, {0, 9});
   install(r, "third_barrel"), r.step(60);
   r.in.aim = r.me().pos + vec2(5, 3), r.in.hold[Attack] = true;      // the pointer has no say in where the guns shoot
   bool straight = true, loading = false;
-  int shots = 0;
+  int shots = 0, first = 0, seized = 0, silent = 0;
   for (int i = 0; i < 900; ++i) {
     r.step(), shots += count(r.w, EventKind::EffectFired, 0), loading |= r.me().reload > 0;
+    silent += r.me().seized && count(r.w, EventKind::CastStart) > 0, seized += count(r.w, EventKind::Seized);
+    if (seized == 0) ++first;
     for (const Projectile& p : r.w.projectiles()) straight &= std::abs(p.vel.y) < 1e-3f && p.vel.x > 0;
   }
-  CHECK(straight && !loading && shots > 60 && r.w.ammo(r.me(), 0) == 0);
+  CHECK(straight && !loading && shots > 45 && r.w.ammo(r.me(), 0) == 0);
+  NEAR(first / 60.f, 5, .5);                                 // too hot after five seconds, and silent for three
+  CHECK(seized == 2 && silent <= seized);
+  r.in.hold[Attack] = false, r.step(4 * 60);
+  CHECK(r.me().heat == 0 && !r.me().seized);
+  // Whoever lets go in time never gets there.
+  bool hot = false;
+  shots = 0;
+  for (int i = 0; i < 900; ++i) r.in.hold[Attack] = i % 300 < 180, r.step(), hot |= r.me().seized, shots += count(r.w, EventKind::EffectFired, 0);
+  CHECK(!hot && shots > 35);
+  // Faster guns get more shots out of the same time.
+  r.in.hold[Attack] = false, install(r, "hot_barrels"), r.step(4 * 60);
+  const auto burst = [&] { int n = 0; r.in.hold[Attack] = true; for (int i = 0; i < 600 && !r.me().seized; ++i) r.step(), n += count(r.w, EventKind::CastStart); r.in.hold[Attack] = false, r.step(4 * 60); return n; };
+  const int usual = burst();
+  const_cast<Fighter&>(r.me()).fitted[refit(r.w, "hot_barrels")] = 3;
+  CHECK(usual > 20 && burst() > usual + 3);
   r.in.hold[Attack] = false, r.step(30);
   const auto salvo = [&] { int n = 0; for (int i = 0; i < 4 * 60; ++i) { r.in.hold[Skill] = i % 2 == 0; r.step(); for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.slot == Skill; } r.in.hold[Skill] = false; return n; };
   CHECK(r.w.charges(r.me(), Skill) == 3 && r.me().stock[Skill] == 3);
@@ -5919,8 +5936,13 @@ TEST(hangar, out_of_the_world_and_back) {
   const uint8_t which = r.me().refits[2];
   r.tap(Attack);
   CHECK(r.me().bay == Bay::Placing && r.me().fitted[which] == 1);
-  r.in.refit = 0, r.in.aim = {9, 5}, r.step(30), r.tap(Attack);
-  CHECK(r.me().bay == Bay::Arriving && glm::distance(r.me().pos, vec2(9, 5)) < .1f && count(r.w, EventKind::Inbound) == 1 && r.me().invulnerable > 0);
+  const vec2 left = r.me().pos;
+  r.in.refit = 0, r.in.aim = {9, 5}, r.step(30);             // farther than it can come back
+  const float reach = r.w.def(0).hangar.reach;
+  NEAR(glm::distance(r.me().landing, left), reach, .01);
+  const vec2 there = left + glm::normalize(vec2(9, 5) - left) * reach;
+  r.tap(Attack);
+  CHECK(r.me().bay == Bay::Arriving && glm::distance(r.me().pos, there) < .1f && count(r.w, EventKind::Inbound) == 1 && r.me().invulnerable > 0);
   int took = 0;
   for (; took < 200 && r.me().bay != Bay::Out; ++took) r.step();
   NEAR(took / 60.f, .8, .05);
@@ -5928,10 +5950,10 @@ TEST(hangar, out_of_the_world_and_back) {
   // Whoever does nothing gets the marked one, and comes back where it was.
   dock(r);
   for (took = 0; took < 900 && r.me().bay != Bay::Out; ++took) r.step();
-  NEAR(took / 60.f, 5 + 4 + .8, .2);
+  NEAR(took / 60.f, 7 + 3 + .8, .2);
   int fitted = 0;
   for (const uint8_t n : r.me().fitted) fitted += n;
-  CHECK(fitted == 2 && glm::distance(r.me().pos, vec2(9, 5)) < .2f);
+  CHECK(fitted == 2 && glm::distance(r.me().pos, there) < .2f);
 }
 TEST(hangar, refits_do_what_they_say) {
   Rig r = ship({-6, 0}, Brain::Dummy, {4, 0});
@@ -5955,6 +5977,28 @@ TEST(hangar, refits_do_what_they_say) {
   const_cast<Fighter&>(r.me()).health = 50;
   r.w.restart(), r.step(5);
   CHECK(r.me().fitted[refit(r.w, "plating")] == 1 && r.w.ability(r.me(), Skill3).id == "cluster_boom" && r.me().health == health + 18);
+}
+TEST(hangar, bots_use_what_is_built_in) {
+  ArenaDef ruins;
+  std::string err;
+  if (!loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err)) return;
+  const auto defs = shipped();
+  for (const char* id : {"swarm_rack", "sun_lance", "cluster_boom"}) {
+    int used = 0, struck = 0;
+    for (uint32_t seed = 1; seed <= 12; ++seed) {
+      World w(ruins, defs, seed);
+      w.addFighter(26, 0, Brain::Bot, ruins.spawns[0]), w.addFighter(0, 1, Brain::Bot, ruins.spawns[1]);
+      const auto& all = defs[26].hangar.refits;
+      Fighter& f = const_cast<Fighter&>(w.fighters()[0]);
+      for (size_t i = 0; i < all.size(); ++i) if (all[i].id == id) f.fitted[i] = 1, f.pick[Skill3] = uint8_t(all[i].pick);
+      for (int i = 0; i < 60 * 60 && w.phase() != Phase::RoundOver; ++i) {
+        w.step({});
+        for (const Event& e : w.events()) if (e.fighter == 0 && e.slot == Skill3) used += e.kind == EventKind::CastStart, struck += e.kind == EventKind::Hit;
+      }
+    }
+    std::printf("  %s: used %d times, struck %d\n", id, used, struck);
+    CHECK(used > 0 && struck > 0);
+  }
 }
 TEST(hangar, damage_makes_it_ready_sooner) {
   Rig r = ship({0, 0}, Brain::Dummy, {4, 0});

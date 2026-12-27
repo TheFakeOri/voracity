@@ -5,7 +5,7 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 31;                       // raise it when messages change, or rules that no fight between two bots shows
+constexpr int kProtocol = 32;                       // raise it when messages change, or rules that no fight between two bots shows
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr double kSilenceOfMany = 5;               // in a match of three or more, who all have to wait for the one who is silent
 constexpr double kCount = 3, kPings = 1;           // seconds before a match once everybody is ready; between two reports of the pings

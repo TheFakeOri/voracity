@@ -127,7 +127,7 @@
   ],
   "fulmar": [
     {"walk": 10, "say": "Fly with {move}. To the pilot the world is a flat page."},
-    {"hit": "attack", "count": 6, "say": "Point the nose at the dummy and fire: {attack}.", "why": "{wheel} turns the nose by a quarter."},
+    {"hit": "attack", "count": 6, "say": "Point the nose at the dummy and fire: {attack}.", "why": "{wheel} turns the nose by a quarter. Guns that never pause overheat."},
     {"cast": "skill", "say": "Launch the heavy rocket with {skill}."},
     {"cast": "skill3", "say": "Launch another one, and set it off with {skill3}.", "why": "Right next to the dummy it hurts the most."},
     {"cast": "skill2", "say": "Throw everybody forward with {skill2}."},

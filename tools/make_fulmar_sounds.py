@@ -111,6 +111,12 @@ def hangar_opens(): return [halls(put([(metal(147, 1.4, 3.4, .5), -5, 0), (wood(
 @recipe
 def part_fitted(): return [halls(put([(ratchet(9, .045, 1500), -4, 0), (metal(520, .5, 9, .9), -4, .42), (wood(170, .18, 34, 1.8), 0, .42), (metal(784, 1.2, 4, .4), -13, .46), (metal(1175, 1.2, 4, .4), -15, .54)]), 1.1, .16)]
 @recipe
+def guns_seize():                           # a clank, the engine chokes, and steam gets out for as long as it takes
+    d = 2.6; t = times(d) / d
+    return [put([(metal(196, .5, 9, .9), -3, 0), (wood(120, .2, 30, 1.6), -2, 0), (engine(.8, (44, 14), .9, .35) * np.linspace(1, .3, n(.8)), -4, .05), (swell(moving(noise(d), (2600, 1500), (9500, 5200)), .05, .8) * (1 - t) ** .7, -8, .06), (metal(330, .3, 14, .7), -12, .9), (metal(294, .3, 14, .7), -14, 1.5), (metal(262, .3, 14, .7), -16, 2.2)])]
+@recipe
+def guns_cooled(): return [put([(ratchet(3, .06, 1300), -4, 0), (metal(620, .5, 9, .8), -6, .17), (wood(210, .14, 36, 1.6), -2, .17)])]
+@recipe
 def coming_in():                            # from far above, straight down
     d = .95; t = times(d) / d; return [put([(engine(d, (48, 78), .9) * t ** 1.8, 0, 0), (moving(noise(d), (200, 420), (700, 4200)) * t ** 2, -4, 0), (level(np.sin(2 * np.pi * np.cumsum(620 - 230 * t) / RATE)) * t ** 2 * (1 - t) ** .3, -15, 0)])]
 @recipe

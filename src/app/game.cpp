@@ -546,13 +546,13 @@ void Game::refuse(int slot) {
   if (f.act == Act::Dead || world_->phase() != Phase::Fighting) return;
   const AbilityDef& a = world_->ability(f, slot);
   if (slot != Dash && (f.playing() || (f.hush > 0 && slot != Ult))) return;      // the keys belong to the song
-  if (slot == Attack && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
+  if (slot == Attack && !f.seized && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
   if (!a.exists() || (f.again[slot] > 0) || (slot == world_->def(f.def).swap.slot && f.swapped)) return;
   if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing
   const float left = world_->wait(f, slot);
   const std::string near = !a.needed.empty() && a.needed.front() <= OfThing ? "No " + world_->def(f.def).things[size_t(OfThing - a.needed.front())].name + " near" : "";
   const char* why = !world_->owns(f, slot) ? (world_->def(f.def).deck.exists() ? "No card" : "None left") : a.needsRage && !f.enraged ? "Needs rage"
-      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) ? "No rocket in the air" : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : world_->barred(f, slot, world_->choice(f, slot)) ? "Hexed" : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
+      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) ? "No rocket in the air" : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : world_->barred(f, slot, world_->choice(f, slot)) ? "Hexed" : slot == Attack && f.seized ? "Overheated" : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
   if (!why) return;
   hud_.refuse(slot, why);
   if (sounds_) sounds_->refused();
@@ -1540,7 +1540,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   const Fighter& followed = fighters[size_t(eye_)];
   const float top = world_->def(followed.def).glide.height, high = followed.rift > 0 ? top : followed.gliding() ? views_[size_t(eye_)].up : 0.f;
   camera_.flatten(onPage());
-  if (camera_.flat()) camera_.climb(0, me().bay == Bay::Placing ? 1.f : 0.f);
+  if (camera_.flat()) camera_.climb(0, 0);
   else camera_.climb(high, top > 0 ? smooth((high / top - .1f) / .6f) : 0.f);        // all of the arena from up there, and closer and closer on the way down
   camera_.update(dt, eye, lean, (padded_ ? padLook() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   see(dt);
@@ -2387,10 +2387,15 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
       const glm::vec2 to = fighters[size_t(me_)].landing;
       const float beat = std::fmod(time_ * 1.4f, 1.f);
       const glm::vec3 c = colorOf(fighters[size_t(me_)]) * 1.6f;
-      scene.decals.push_back({DecalShape::Disc, to, 0, {2.f, 0}, glm::vec4(c, .55f), 1});
-      scene.decals.push_back({DecalShape::Ring, to, 0, {2.f, .34f}, glm::vec4(c, 1), 1});
-      scene.decals.push_back({DecalShape::Ring, to, 0, {2.f + 4.f * beat, .26f}, glm::vec4(c, 1 - beat), 1});
-      for (int k = 0; k < 4; ++k) { const float a = float(k) * kPi / 2; scene.decals.push_back({DecalShape::Line, to + dirOf(a) * 2.9f, a, {2.2f, .26f}, glm::vec4(c, .95f), 1}); }
+      const glm::vec2 from = fighters[size_t(me_)].pos;
+      const float reach = world_->def(fighters[size_t(me_)].self).hangar.reach;        // no farther than this from where it left
+      scene.decals.push_back({DecalShape::Disc, from, 0, {reach, 0}, glm::vec4(c, .16f), 1});
+      scene.decals.push_back({DecalShape::Ring, from, 0, {reach, .10f}, glm::vec4(c, 1), 1});
+      scene.decals.push_back({DecalShape::Ring, from, 0, {.30f, .06f}, glm::vec4(c, .6f), 1});
+      scene.decals.push_back({DecalShape::Disc, to, 0, {.8f, 0}, glm::vec4(c, .55f), 1});
+      scene.decals.push_back({DecalShape::Ring, to, 0, {.8f, .12f}, glm::vec4(c, 1), 1});
+      scene.decals.push_back({DecalShape::Ring, to, 0, {.8f + 1.4f * beat, .09f}, glm::vec4(c, 1 - beat), 1});
+      for (int k = 0; k < 4; ++k) { const float a = float(k) * kPi / 2; scene.decals.push_back({DecalShape::Line, to + dirOf(a) * 1.15f, a, {.8f, .10f}, glm::vec4(c, .95f), 1}); }
     }
   }
   const auto onScreen = [&](glm::vec3 at, glm::vec2& out) { return projected(scene.camera, page ? flat::laid(at) : at, screen, out); };
@@ -2464,6 +2469,8 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Passed: std::printf("%.2f %s of %s went through a portal\n", t, e.fx.c_str(), name(e.fighter)); break;
     case EventKind::Refitting: std::printf("%.2f %s is off the page\n", t, name(e.fighter)); break;
     case EventKind::Fitted: std::printf("%.2f %s built in %s x%.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
+    case EventKind::Seized: std::printf("%.2f %s overheated\n", t, name(e.fighter)); break;
+    case EventKind::Cooled: std::printf("%.2f %s has cooled down\n", t, name(e.fighter)); break;
     case EventKind::Inbound: std::printf("%.2f %s comes back at %.1f %.1f in %.1f s\n", t, name(e.fighter), double(e.pos.x), double(e.pos.y), double(e.amount)); break;
     case EventKind::Arrived: std::printf("%.2f %s is back\n", t, name(e.fighter)); break;
     case EventKind::Gathered: std::printf("%.2f gathered by %s at %.1f %.1f\n", t, name(e.fighter), double(e.pos.x), double(e.pos.y)); break;
