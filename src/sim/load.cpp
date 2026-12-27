@@ -676,7 +676,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("coil")) {
     const Node g = n.at("coil").object();
-    g.known({"most", "start", "length", "thick", "ahead", "behind", "turn", "stronger", "again", "farther", "reach", "apart", "left", "soft"});
+    g.known({"most", "start", "length", "thick", "ahead", "behind", "head", "turn", "stronger", "again", "farther", "reach", "apart", "left", "soft"});
     CoilDef& k = c.coil;
     const auto pair = [&](const char* key, float (&to)[2], float lo, float hi, float scale = 1) {
       if (!g.has(key)) return;
@@ -685,7 +685,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     };
     k.most = g.at("most").number(1, 1000);
     g.get("start", k.start, 0, k.most);
-    pair("length", k.length, 1, 40), pair("thick", k.thick, .1f, 1.5f), pair("ahead", k.ahead, 0, 4), pair("behind", k.behind, 0, 4), pair("turn", k.turn, 30, 1440, kDeg);
+    pair("length", k.length, 1, 40), pair("thick", k.thick, .1f, 1.5f), pair("ahead", k.ahead, 0, 4), pair("behind", k.behind, 0, 4), pair("head", k.head, 0, 2), pair("turn", k.turn, 30, 1440, kDeg);
     g.get("stronger", k.stronger, 0, 10), g.get("again", k.again, .1f, 10), g.get("farther", k.farther, 0, 2);
     g.get("reach", k.reach, .3f, 10), g.get("apart", k.apart, 1.5f, 50), g.get("left", k.left, 0, 1), g.get("soft", k.soft, 0, 3);
     if (c.eyes.exists()) n.at("coil").fail("doesn't go with \"eyes\"");

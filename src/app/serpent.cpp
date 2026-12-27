@@ -175,7 +175,7 @@ void Game::coil(FrameScene& scene, size_t index, const Instance& head) const {
   Lie lie;
   lie.line = [&](float at) { return ground(World::along(f, at + late) + off * std::exp(-at * 1.5f), 0); };
   lie.length = c.length, lie.thick = c.thick, lie.head = c.head, lie.gulps = c.gulps;
-  lie.neck = 1.5f * c.head;
+  lie.neck = 2.6f * c.head;
   lie.seen = [&](float at) { const float x = std::clamp(at, 0.f, float(c.seen.size() - 1)); const size_t i = std::min(size_t(x), c.seen.size() - 1); return glm::mix(c.seen[i], c.seen[std::min(i + 1, c.seen.size() - 1)], x - float(i)); };
   const float fall = std::clamp(k->death.length, .6f, 1.6f);
   if (f.act == Act::Dead) lie.gone = [&, fall](float at) { return saturate((v.dead - fall * (.95f - .75f * at / std::max(1.f, c.length))) / kDissolve); };      // from the tail to the head
