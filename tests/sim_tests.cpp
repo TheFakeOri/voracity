@@ -1888,17 +1888,17 @@ TEST(lasting, stacks_add_up_and_end_together) {
       ++told;
       CHECK(e.fx == "bleed" && e.other == 1 && e.fighter == 0 && e.amount == float(n));
     }
-    CHECK(r.w.stacks(r.foe(), Bleed) == std::min(n, 6));
+    CHECK(r.w.stacks(r.foe(), Bleed) == n);                                      // there is no limit
     CHECK(r.foe().lasting.size() == 1);
     if (!r.foe().lasting.empty()) NEAR(r.foe().lasting[0].left, 4, .02);         // renewed by every blow
   }
-  CHECK(told == 6);
+  CHECK(told == 8);
   const float before = r.foe().health;
   r.step(60 * 4 - 2);
-  CHECK(r.w.stacks(r.foe(), Bleed) == 6);
+  CHECK(r.w.stacks(r.foe(), Bleed) == 8);
   r.step(4);
   CHECK(r.foe().lasting.empty());
-  NEAR(before - r.foe().health, 6 * 2 * 4, 6.1);                                 // six stacks of two a second for four seconds, give or take one bite
+  NEAR(before - r.foe().health, 8 * 2 * 4, 8.1);                                 // eight stacks of two a second for four seconds, give or take one bite
 }
 TEST(lasting, others_only_get_renewed_or_wear_off_one_by_one) {
   Curse r({{"slow", -1, 1, 1.5f, .3f}, {"lit", -1, 3}});
@@ -4026,7 +4026,7 @@ TEST(determinism, same_seed_same_fight) {
   CHECK(digest(3, 6000) == digest(3, 6000));
   CHECK(digest(3, 6000) != digest(4, 6000));
 }
-struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0, dazzled = 0; double bright = 0; std::set<std::string> used; };
+struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0, dazzled = 0, wounds = 0; double bright = 0; std::set<std::string> used; };
 Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel levelA = BotLevel::Normal, BotLevel levelB = BotLevel::Normal) {
   Tally t;
   const auto defs = shipped();
@@ -4044,6 +4044,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
       for (const Event& e : w.events()) {
         if (e.kind == EventKind::Summoned) ++t.called;
         if (e.kind == EventKind::Became) ++t.changed;
+        if (e.kind == EventKind::Afflicted && e.fx == "bleed") t.wounds = std::max(t.wounds, int(e.amount));
         if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += e.amount >= 60, brightest = std::max(brightest, int(e.amount));
         if (e.kind == EventKind::Struck) ++t.struck;
         if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot], t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
@@ -4470,7 +4471,7 @@ TEST(bots, grudge_against_everyone) {
   for (int foe : {0, 1, 2, 3}) {
     const Tally t = tournament(ruins, 3, foe, seedCount);
     report(foe == 0 ? "grudge, orrek" : foe == 1 ? "grudge, holgrun" : foe == 2 ? "grudge, strafe" : "grudge, grudge", t, seedCount);
-    std::printf("      enraged %.2f times and %.2f executions per fight\n", double(t.rages) / seedCount, double(t.executions) / seedCount);
+    std::printf("      enraged %.2f times and %.2f executions per fight, %d stacks of bleeding at most\n", double(t.rages) / seedCount, double(t.executions) / seedCount, t.wounds);
     CHECK(t.unfinished == 0 && t.stuck == 0);
     CHECK(t.wins[0] > seedCount * .25 && t.wins[0] < seedCount * .85);
     CHECK(t.rages > 0 && t.executions > 0);

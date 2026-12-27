@@ -161,7 +161,7 @@ Grudge's abilities:
 | Ability | What it does | At full rage |
 |---|---|---|
 | Sawed-off (left click) | A fan of six pellets. Two shells, then he reloads by himself. | Eight pellets, faster reload |
-| Barbed Knife (1) | A thrown knife that leaves a wound that bleeds for 8 seconds. Every knife that hits adds a stack, up to six, and starts the 8 seconds again. | Three knives in a fan, a stack for each |
+| Barbed Knife (1) | A thrown knife that leaves a wound that bleeds for 8 seconds. Every knife that hits adds a stack, without a limit, and starts the 8 seconds again. | Three knives in a fan, a stack for each |
 | Grit (2) | A third of the damage he takes arrives late, shown dark on his health bar. Grit wipes most of it away and shoves enemies back. | Wipes all of it away |
 | Carve (Space) | A dash that cuts whoever he passes. | A shadow repeats the cut |
 | Settle the Score (R) | Only at full rage: leaps to the pointer and slams down. Anyone left with a fifth of their health or less dies. | |
