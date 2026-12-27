@@ -31,6 +31,13 @@ vec4 bays(vec2 q, float metresPerPixel, float seed) {
   vec4 c = textureLod(uBays, uv, lod);
   return vec4(c.rgb, stands * smoothstep(0.10, 0.90, c.a));            // compressing leaves a trace of it in the openings
 }
+// What stops a body but no shot is ironwork: a frame, and bars crossing in it. x how much of it is iron, y how much light it catches.
+vec2 lattice(vec2 p, float in_, float aa) {
+  vec2 r = vec2(p.x + p.y, p.x - p.y) * 0.7071 / 0.62, cell = abs(fract(r) - 0.5) * 0.62, knot = (fract(r + 0.5) - 0.5) * 0.62;
+  float bars = 0.31 - max(cell.x, cell.y), from = length(knot), ring = abs(from - 0.135) - 0.022;
+  float far = min(min(bars - 0.032, ring), min(from - 0.062, abs(in_ - 0.075) - 0.075));
+  return vec2(smoothstep(aa, -aa, far), saturate(-far / 0.022));
+}
 void main() {
   vec3 far_ = worldFromDepth(vUv, 1.0), ray = far_ - F.eyeTime.xyz;
   vec2 p = F.eyeTime.xz + ray.xz * (-F.eyeTime.y / ray.y), eye = F.eyeTime.xz;
@@ -64,10 +71,17 @@ void main() {
   const float e = 0.09;
   for (int k = 0; k < 2; ++k) {                               // low ones first: a tall one stands before them
     float w = k == 0 ? d.y : d.x;
-    c *= 1.0 - (k == 0 ? 0.28 : 0.50) * (1.0 - smoothstep(0.0, k == 0 ? 0.6 : 1.1, w));          // they shade what is behind them
+    c *= 1.0 - (k == 0 ? 0.34 : 0.50) * (1.0 - smoothstep(0.0, k == 0 ? 0.6 : 1.1, w));          // they shade what is behind them
     if (w > 0.45) continue;
-    vec2 n = vec2(k == 0 ? walls(p + vec2(e, 0)).y - walls(p - vec2(e, 0)).y : walls(p + vec2(e, 0)).x - walls(p - vec2(e, 0)).x,
-                  k == 0 ? walls(p + vec2(0, e)).y - walls(p - vec2(0, e)).y : walls(p + vec2(0, e)).x - walls(p - vec2(0, e)).x);
+    vec2 n = vec2(walls(p + vec2(e, 0)).x - walls(p - vec2(e, 0)).x, walls(p + vec2(0, e)).x - walls(p - vec2(0, e)).x);
+    if (k == 0) {
+      vec2 iron = lattice(up, -w, max(px * 0.8, 0.004));
+      if (w > 0.0) continue;
+      float rust = fbm(vec3(p * 3.7, 11.0));
+      vec3 m = mix(vec3(0.036, 0.040, 0.044), vec3(0.062, 0.034, 0.020), smoothstep(0.45, 0.70, rust)) * (0.35 + 1.9 * iron.y);
+      c = mix(c * 0.84, m, iron.x * (1.0 - 0.55 * wide));
+      continue;
+    }
     float len = length(n); n = len > 1e-4 ? n / len : vec2(0, -1);
     float top = smoothstep(0.45, 0.85, -n.y);                                                     // the side that faces up
     float grass = top * (1.0 - wide);
@@ -75,19 +89,19 @@ void main() {
     float s = w + crumble * (1.0 - wide), aa = max(px * 0.8, 1e-4);
     float leaf = smoothstep(aa, -aa, w - blade) * grass, body = smoothstep(aa, -aa, s);
     vec3 green = pow(textureLod(uMoss, p * 0.6, 1.0).rgb, vec3(1.0)) * vec3(0.52, 0.60, 0.40);
-    if (leaf > 0.0 && k == 1) c = mix(c, green * (0.35 + 1.5 * saturate(w * 5.0 + 0.15)), leaf);
+    if (leaf > 0.0) c = mix(c, green * (0.35 + 1.5 * saturate(w * 5.0 + 0.15)), leaf);
     if (body > 0.0) {
       float in_ = max(-s, 0.0);
       vec3 stone = textureLod(uRubble, p / 6.0, clamp(log2(px * 1024.0 / 6.0), 0.0, 8.0)).rgb;
       float round_ = 1.0 - smoothstep(0.0, 0.30, in_);                                            // the edge is worn round and catches the light
       float light = mix(0.42, 0.42 + 0.85 * saturate(dot(n, normalize(vec2(-0.35, -1.0)))) - 0.26 * saturate(n.y), round_);
-      light *= mix(1.0, k == 0 ? 0.62 : 0.17, smoothstep(0.25, k == 0 ? 1.1 : 1.7, in_));         // and the inside is dark
-      vec3 m = stone * light * (k == 0 ? vec3(0.62, 0.60, 0.58) : vec3(0.92, 0.95, 1.0));
-      float mossy = grass * smoothstep(0.34, 0.0, in_ - 0.22 * fbm(vec3(p * 3.1, 2.0))) * (k == 0 ? 0.45 : 1.0);
+      light *= mix(1.0, 0.17, smoothstep(0.25, 1.7, in_));         // and the inside is dark
+      vec3 m = stone * light * vec3(0.92, 0.95, 1.0);
+      float mossy = grass * smoothstep(0.34, 0.0, in_ - 0.22 * fbm(vec3(p * 3.1, 2.0)));
       m = mix(m, green * (0.55 + 0.8 * round_), mossy);
       m *= 0.25 + 0.75 * smoothstep(0.0, 0.055, in_);                                             // drawn with a dark line
-      m = mix(m, vec3(k == 0 ? 0.050 : 0.018, k == 0 ? 0.056 : 0.024, k == 0 ? 0.060 : 0.029), wide * 0.75);
-      c = mix(c, m, body * (k == 0 ? 0.86 : 1.0));
+      m = mix(m, vec3(0.018, 0.024, 0.029), wide * 0.75);
+      c = mix(c, m, body);
     }
   }
   // Fires and spells light the stone around them.

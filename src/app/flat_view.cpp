@@ -31,7 +31,7 @@ void lay(FrameScene& s) {
   Environment& e = s.env;
   e.sunDir = glm::normalize(glm::vec3(.35f, -.60f, .72f));                   // from the top of the picture, a little towards the page
   const float bright = std::max({e.sunColor.r, e.sunColor.g, e.sunColor.b, 1e-3f});
-  e.sunColor *= std::max(1.f, 2.4f / bright);
+  e.sunColor *= 1.2f / bright, e.iblIntensity *= .6f;
   e.fogDensity = e.mist = e.shafts = e.canopy = 0, e.cover = false, e.stage = {0, 0}, e.lake = -1e3f;
 }
 

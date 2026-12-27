@@ -706,7 +706,7 @@ void Game::handle(const Event& e) {
         const float at = a.effects.empty() ? 0 : a.effects[std::min(size_t(m->lands), a.effects.size() - 1)].at / quick;
         const float pace = m->fit ? m->length / std::max(.05f, v.castFor) : m->strike <= 0 ? quick : at < .02f ? 0.f : m->strike / at;
         const float late = f.castSlot == e.slot && f.castTime > 2.5f * World::kStep ? f.castTime : 0.f;           // online it may have begun a while ago
-        v.actor.begin(*m, angleOf(e.dir), pace, weapon ? weapon->ownFire : ClipRef{}, true, late);
+        v.actor.begin(*m, def.flat ? v.facing : angleOf(e.dir), pace, weapon ? weapon->ownFire : ClipRef{}, true, late);
       }
       if (const Content::Hands* own = e.fighter == me_ ? content_.hands[size_t(f.def)].get() : nullptr) {       // the same for the hands the player sees
         const bool gun = e.slot == Attack && size_t(e.pick) < own->kit.weapons.size();
@@ -1227,7 +1227,7 @@ void Game::animateActor(size_t index, float dt) {
     if (const Weapon& w = k.weapons[size_t(v.held)]; !w.reload.clips.empty())
       v.actor.begin(w.reload, v.actor.facing(), w.reload.length / std::max(.1f, f.reloadFor), w.ownReload, false, f.reloadFor - f.reload);
   const float speed = glm::length(f.vel), stride = k.stances.front().stride[0];
-  if (speed > .4f && f.act != Act::Dead && !f.dashing && !f.aloft()) {
+  if (speed > .4f && f.act != Act::Dead && !f.dashing && !f.aloft() && !world_->def(f.def).flat) {
     v.step += speed * dt;
     if (v.step > stride * .5f) {
       v.step = 0;
@@ -1325,6 +1325,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const float speed = glm::length(f.vel);
     const glm::vec2 lean = f.act == Act::Dead ? glm::vec2(0) : f.vel / std::max(speed, 1.f) * (f.dashing ? .3f : std::min(speed, 6.f) * .016f);
     v.lean += (lean - v.lean) * damp(14, dt);
+    if (const CharacterDef& d = world_->def(f.def); d.flat) v.climb += (-.42f * f.vel.y / std::max(1.f, d.speed) - v.climb) * damp(9, dt);
     v.jolt *= std::exp(-16.f * dt);
     for (int k = 0; k < 4; ++k) {
       const float step = std::min(dt, .1f) / 4;
@@ -1625,6 +1626,8 @@ Instance Game::fighterInstance(size_t index) const {
   if (float l = glm::length(over); l > 1e-3f) m = glm::rotate(m, l, glm::vec3(over.y / l, 0, -over.x / l));
   if (v.actor.ready()) {
     i.transform = glm::scale(glm::rotate(m, v.actor.facing() + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale * large));
+    if (v.climb != 0 && onPage())              // where there is no height, up the page is up
+      i.transform = glm::translate(glm::rotate(glm::translate(i.transform, glm::vec3(0, 1.05f, 0)), -v.climb, glm::vec3(1, 0, 0)), glm::vec3(0, -1.05f, 0));
     if (v.coils.exists()) i.glow = v.coils.glow;
     v.actor.pose(i);
     return i;

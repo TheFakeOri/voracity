@@ -12,9 +12,10 @@ void Game::wing(size_t index, float dt) {
   const FighterView& v = views_[index];
   if (f.act == Act::Dead || docked(f) || v.seen < .5f) return;
   if (f.bay == Bay::Arriving) return;
-  const glm::vec2 nose = dirOf(v.facing);
+  const float up = onPage() ? v.climb : 0.f;
+  const glm::vec3 nose = ground(dirOf(v.actor.ready() ? v.actor.facing() : v.facing) * std::cos(up), std::sin(up));
   const float speed = glm::length(f.vel) / std::max(.1f, world_->def(f.def).speed);
-  effects_.exhaust(f.id, ground(v.pos - nose * kTail, kHull + v.up), nose, f.dashing ? 2.4f : f.stunned > 0 ? 0.f : .35f + .65f * std::min(1.f, speed), dt);
+  effects_.exhaust(f.id, ground(v.pos, kHull + v.up) - nose * kTail, nose, f.dashing ? 2.4f : f.stunned > 0 ? 0.f : .35f + .65f * std::min(1.f, speed), dt);
   if (f.storm <= 0) return;
   int slot = Skill2;
   const Effect* e = world_->storm(f, &slot);
@@ -38,11 +39,11 @@ void Game::wing(FrameScene& scene, size_t index) const {
   }
 }
 
-void Effects::exhaust(int key, glm::vec3 at, glm::vec2 dir, float power, float dt) {
+void Effects::exhaust(int key, glm::vec3 at, glm::vec3 dir, float power, float dt) {
   if (power <= 0) return;
   const bool burns = power > 1.2f;
   const glm::vec3 hot = burns ? glm::vec3(1.f, .56f, .20f) : glm::vec3(1.f, .46f, .15f);
-  const glm::vec3 back = ground(-dir, 0);
+  const glm::vec3 back = -dir;
   const float flicker = .85f + .15f * std::sin(time_ * 47 + float(key) * 2.1f);
   Trail t; t.color = glm::vec4(hot * (burns ? 2.2f : .8f) * flicker, 1);
   const float length = (burns ? 1.5f : .16f + .34f * power) * flicker;
