@@ -3129,7 +3129,7 @@ TEST(round, ultimates_come_late) {
         w.step(in);
         for (const Event& e : w.events()) if (e.kind == EventKind::CastStart && e.fighter == 0 && e.slot == Ult) first = i;
       }
-      CHECK(first >= 60 * (defs[d].id == "strafe" ? 10 : defs[d].id == "hask" ? 32 : defs[d].id == "orsin" ? 25 : 15) - 2 && first < 60 * (defs[d].id == "hask" ? 34 : 26));
+      CHECK(first >= 60 * (defs[d].id == "strafe" ? 10 : defs[d].id == "hask" ? 32 : defs[d].id == "orsin" ? 25 : defs[d].id == "fulmar" ? 30 : 15) - 2 && first < 60 * (defs[d].id == "hask" || defs[d].id == "fulmar" ? 34 : 26));
       const_cast<Fighter&>(w.fighters()[1]).health = 0;
       while (w.phase() == Phase::Fighting) w.step({});
     }
