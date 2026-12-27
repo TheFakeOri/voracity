@@ -15,7 +15,7 @@ Run `voracity.exe` in this folder. If you downloaded the project from GitHub the
 | 2 or E, 3 or F | Second and third skill, for fighters who have them |
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap. Vorago: hold to sprint |
-| Mouse wheel or V | Next weapon (Tack). While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask) |
+| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask) |
 | T or press the wheel | Hask: a camera's picture on the whole screen, and back |
 | Z, X, C | Use the active items |
 | H | Show what the abilities do |
@@ -42,8 +42,8 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | RB, LB, LT | First, second and third skill |
 | Y | Ultimate. If it is put down somewhere, such as Maud's queen, a tap puts it at the opponent; hold Y and use the left stick to choose the spot |
 | A, or press the left stick | Dash or leap |
-| X | Grow a card (Orsin), order a piece (Maud), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
-| D-pad left and right | Next weapon (Tack). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask) |
+| X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
+| D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask) |
 | B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back |
 | View / Menu | What the abilities do / menu |
 | D-pad up, D-pad down, press the right stick | Use the active items |
@@ -106,6 +106,7 @@ Everyone who attacks from afar has a limited number of shots. The counter to the
 | Hask, Pistol | 8 | 1.5 s |
 | Orsin, Card throw | 10 | 1.4 s |
 | Maud, Pawns | 8 | 1.8 s |
+| Fulmar, Nose Guns | 36 | 1.2 s |
 
 Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless Belt (120%). The most is then shown in green.
 
@@ -126,8 +127,9 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Vorago | A huge serpent that never stops crawling. Whoever touches its body gets hurt, and only its head can be hurt. It grows by eating small lights that nobody else can see, and gives up its size to sprint. |
 | Ambrose Pell | Rhythm fighter with a church organ on his back. Everything he does is judged against a beat that never stops. His skills are songs whose notes you play on three keys, in time; each note you hit is an attack. |
 | Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
+| Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge, Ambrose Pell and Vorago and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 15 for Grudge, Ambrose Pell, Vorago and Fulmar and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
@@ -394,6 +396,41 @@ A song begins on the next beat. Its notes come towards the circle from three sid
 
 If you always come a little late or early although you press with what you hear, move "Beat timing" in the settings. Wireless headphones need more of it.
 
+### Fulmar and its flat world
+
+Whoever plays Fulmar sees the arena cut open, like a page: north is up, tall walls are stone, and whatever only stops feet, such as a low wall or the water, is an iron grating that shots go through. It is the same arena and the same fight, only drawn differently, and only for that player. The fog of war is the same too.
+
+The plane moves in all directions, but its guns only fire where the nose points. The nose looks to the left or to the right, to the side the pointer is on. The mouse wheel or V turns it by a quarter: up, left, down, right (on a controller X, or left and right on the D-pad). Pointing up or down it stays that way until it is turned on.
+
+| Ability | What it does |
+|---|---|
+| Nose Guns (left click) | Two rounds at a time, straight ahead. |
+| Heavy Rocket (1 or right click) | A slow, heavy rocket towards the pointer, whichever way the nose looks. It bursts at whatever it meets. |
+| Air Storm (2) | The plane rolls for two seconds. The wind pushes everybody within 5 metres the way the nose points, hurts whoever it presses against something, and sends shots back. The guns keep firing. |
+| Rocket Boom (3) | Sets off the rocket wherever it is, in a wide blast. Without a rocket in the air it does nothing and costs nothing. Three upgrades put something else on this key. |
+| Afterburner (Space) | A short burst of speed. Nothing can hit it on the way. |
+| Off the Page (R) | It fades out of the world for up to five seconds, where nothing reaches it, and takes one of three upgrades. Then it chooses where on the map to come back; everybody sees a ring there shortly before. |
+
+Off the Page is ready again after 30 seconds, and a second sooner for every 10 damage dealt. An upgrade can be taken early, which goes straight on to the map. If the time runs out, the marked one is taken. Upgrades last for the whole match:
+
+| Upgrade | What it does |
+|---|---|
+| Another Barrel | The nose guns fire one more round at a time, and spread a little wider. Up to 2 times. |
+| Hot Barrels | The nose guns fire 15% faster. Up to 3 times. |
+| Heavy Rounds | The nose guns hit 15% harder. Up to 3 times. |
+| Long Belts | 40% more rounds before a reload. Up to 2 times. |
+| Plating | 18 more health. Up to 3 times. |
+| Patch Crew | The hull closes by itself: 0.9 health per second. Up to 2 times. |
+| Bigger Engine | Flies 7% faster, and the afterburner is ready 15% sooner. Up to 2 times. |
+| Warhead | The heavy rocket does 20% more damage in a blast 20% wider. Up to 2 times. |
+| Twin Rack | Two heavy rockets at once. Setting them off sets off both. |
+| Seeker Head | The heavy rocket turns towards an opponent ahead of it. |
+| Eye of the Storm | The air storm reaches 20% farther, hurts 25% more, and is ready 12% sooner. Up to 2 times. |
+| Cluster Boom | In the place of your third ability: the rocket goes off and throws eight hot splinters to all sides. |
+| Swarm Rack | In the place of your third ability: five small rockets that find their own way. |
+| Sun Lance | In the place of your third ability: a lance of light straight ahead, through everybody. |
+| Overcharge | Your third ability, whatever it is, does 20% more damage and is ready 15% sooner. Up to 2 times. |
+
 ## Items
 
 Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
@@ -566,7 +603,7 @@ Damage has a type. The effects of `attack` and `alt_attack` are `physical`, ever
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `phase.json` shows portals, a weapon that leaves clouds and a pistol that is only drawn for one shot. `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago and Pell into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell and Fulmar into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities. `face` says what the portrait shows; `voracity --portraits assets/ui/portraits` takes all of them again.
 
@@ -618,7 +655,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene and Vorago by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py` and `tools/make_vorago_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the songs of Ambrose Pell from the notes in `assets/characters/pell.json`: run it again after changing one of them. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene, Vorago and Fulmar by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py`, `tools/make_vorago_sounds.py` and `tools/make_fulmar_sounds.py`. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the songs of Ambrose Pell from the notes in `assets/characters/pell.json`: run it again after changing one of them. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
 
 ## Guesses to confirm
 
@@ -640,8 +677,9 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. No music in the fight, except what Ambrose Pell plays. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell and Phase were made for this game. Pell's songs are new too. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase and Fulmar were made for this game. Pell's songs are new too. |
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
+| Fulmar | The numbers, the dash, the name, look and story, the upgrades and that they stay for the whole match. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits
