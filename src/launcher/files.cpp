@@ -73,14 +73,15 @@ bool readList(const fs::path& file, List& out, std::string& error) {
   std::ifstream in(file, std::ios::binary);
   if (!in) { error = "The list of files is missing."; return false; }
   out = {};
-  std::string word;
-  if (!(in >> word >> out.source) || word != "source") { error = "The list of files is damaged."; return false; }
-  File f;
-  while (in >> f.sha >> f.size && in.get() == ' ' && std::getline(in, f.path)) {
-    if (f.sha.size() != 40 || !safe(f.path)) { error = "The list of files is damaged."; return false; }
-    out.files.push_back(f);
+  std::string line, word;
+  bool good = std::getline(in, line) && std::istringstream(line) >> word >> out.source && word == "source";
+  while (good && std::getline(in, line)) {
+    std::istringstream parts(line);
+    File f;
+    good = parts >> f.sha >> f.size && parts.get() == ' ' && std::getline(parts, f.path) && f.sha.size() == 40 && safe(f.path);
+    out.files.push_back(std::move(f));
   }
-  if (!in.eof() || out.files.empty()) { error = "The list of files is damaged."; return false; }
+  if (!good || out.files.empty()) { error = "The list of files is damaged."; return false; }
   return true;
 }
 
