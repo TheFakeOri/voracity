@@ -31,7 +31,7 @@
       "about": "Plates of scale snap shut around the head for a moment. Nothing hurts it, shots stop at it, and whoever touches it gets hurt like by the body."
     },
     "ult": {
-      "id": "dry_river", "name": "The Dry River", "clip": "cast", "fx": "dry_river", "cooldown": 45, "warmup": 15, "castTime": 0.45, "recover": 0.15,
+      "id": "dry_river", "name": "The Dry River", "clip": "cast", "fx": "dry_river", "cooldown": 112.5, "warmup": 37.5, "castTime": 0.45, "recover": 0.15,
       "icon": "ui/vorago/dry_river.png",
       "effects": [ { "kind": "storm", "at": 0.4, "duration": 5, "range": 20, "speed": 4.2, "damage": 4, "fx": "dry_river" } ],
       "about": "A sandstorm breaks loose and carries everybody around towards the pointer, Vorago too. Enemies it presses against something are ground down."
