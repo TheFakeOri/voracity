@@ -51,6 +51,7 @@ private:
   struct Tile { int item; Box box; std::string note; };
   static constexpr int kPlaces = 1000, kReady = 2000, kTab = 3000, kShelf = 3100, kButton = 3200, kPlanned = 3300;       // ids of choices, besides the items: what one owns, the big button, the tabs, the groups of the shelf, the buttons of a page and the items in the build
   static bool related(const ShopDef&, int item, int looked);           // one is a part of the other
+  static int widest(const ShopDef&, int group);                        // how many items the fullest tier of the group has
   static std::vector<Tile> groupTiles(const ShopDef&, int group);
   void buy(const World&, const Fighter&, int item);
   void details(Ui&, const Content&, const World&, const Fighter&, const Builds&, int item, int place, bool plans) const;       // plans: a click would put it into the build

@@ -79,11 +79,15 @@ Box ShopPage::tabBox(int tab) {
   constexpr float kWide = 200, kGap = 8, kApart = 28;      // the groups stand a little apart from the pages about builds
   return {{76 + float(tab) * (kWide + kGap) + (tab >= Groups ? kApart : 0), 146}, {kWide, 46}};
 }
-// One row for each tier.
-std::vector<ShopPage::Tile> ShopPage::groupTiles(const ShopDef& s, int group) {
+int ShopPage::widest(const ShopDef& s, int group) {
   int count[kTiers]{}, most = 1;
   for (const ItemDef& d : s.items) if (d.group == group) most = std::max(most, ++count[d.tier - 1]);
-  const float pitch = std::min(135.f, (kRight - kLeft) / float(most)), size = std::min(kIcon, pitch - 8);
+  return most;
+}
+static float groupPitch(int most) { return std::min(135.f, (kRight - kLeft) / float(most)); }
+// One row for each tier.
+std::vector<ShopPage::Tile> ShopPage::groupTiles(const ShopDef& s, int group) {
+  const float pitch = groupPitch(widest(s, group)), size = std::min(kIcon, pitch - 8);
   std::vector<Tile> all;
   int at[kTiers]{};
   for (size_t i = 0; i < s.items.size(); ++i)
@@ -294,6 +298,7 @@ void ShopPage::drawGroup(Ui& ui, const Content& content, const World& w, const F
     ui.text({76, y + 26}, tierName(t + 1), {32, glm::vec4(rarityColor(t + 1), 1), kTitle, .04f, 1});
     if (w.market() != Market::Open) ui.text({76, y + 58}, goldText(s.price[t]), {18, s.price[t] <= f.gold ? kGlow : kDim, kNarrow, .02f, 1});
   }
+  const float room = groupPitch(widest(s, tab_ - Groups)) - 7;
   for (const Tile& tile : groupTiles(s, tab_ - Groups)) {
     const Deal deal = w.deal(f, tile.item);
     const bool bright = deal == Deal::Fine || deal == Deal::Owned;
@@ -301,7 +306,7 @@ void ShopPage::drawGroup(Ui& ui, const Content& content, const World& w, const F
     drawMarks(ui, w, f, builds, tile.item, tile.box, related(s, tile.item, looked));
     Letters l{17, bright ? kBone : kFaint, kNarrow, .0f, 1};
     const std::string& name = s.items[size_t(tile.item)].name;
-    l.size *= std::min(1.f, 128 / Ui::width(name, l));
+    l.size *= std::min(1.f, room / Ui::width(name, l));
     ui.text({tile.box.mid().x, tile.box.bottom() + 18}, name, l);
   }
 }

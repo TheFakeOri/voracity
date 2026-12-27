@@ -20,6 +20,7 @@ Box useBox() { return {{980, 210}, {220, 46}}; }
 // My build
 constexpr float kPlanTop = 238, kPlanIcon = 72, kPlanPitch = (kRight - kLeft) / float(kMostPlanned), kShelfTop = 424, kShelfRow = 70, kShelfLeft = 252, kShelfIcon = 48;
 Box buttonBox(int i) { return {{kLeft + float(i) * 158, 356}, {150, 40}}; }
+float shelfPitch(int most) { return std::min(150.f, (kRight - kShelfLeft) / float(most)); }
 Box groupBox(int g) { return {{kLeft, kShelfTop + 28 + float(g) * 50}, {138, 44}}; }
 void nameBelow(Ui& ui, Box b, const std::string& name, float room, glm::vec4 color, float size = 15) {
   Letters l{size, color, kNarrow, 0, 1};
@@ -40,9 +41,7 @@ std::vector<ShopPage::Tile> ShopPage::adviceTiles(const Advice& a) {
   return all;
 }
 std::vector<ShopPage::Tile> ShopPage::shelfTiles(const ShopDef& s, int group) {
-  int count[kTiers]{}, most = 1;
-  for (const ItemDef& d : s.items) if (d.group == group) most = std::max(most, ++count[d.tier - 1]);
-  const float pitch = std::min(150.f, (kRight - kShelfLeft) / float(most));
+  const float pitch = shelfPitch(widest(s, group));
   std::vector<Tile> all;
   int at[kTiers]{};
   for (size_t i = 0; i < s.items.size(); ++i)
@@ -225,13 +224,17 @@ void ShopPage::drawMine(Ui& ui, const Content& content, const World& w, const Fi
   }
   for (int t = 0; t < kTiers; ++t) ui.text({kShelfLeft - 34, kShelfTop + kShelfRow * float(t) + kShelfIcon / 2}, tierName(t + 1), {22, glm::vec4(rarityColor(t + 1), 1), kTitle, .04f, 1});
   const std::vector<Tile> shelf = shelfTiles(s, shelf_);
+  const float room = std::min(64.f, shelfPitch(widest(s, shelf_)) - kShelfIcon - 12);
   for (const Tile& t : shelf) {
     const bool in = builds.placeIn(who, t.item) >= 0, fits = w.suits(f, t.item);
     drawItem(ui, content, t.item, t.box, !fits ? .30f : in ? .5f : .95f, focus_.on == t.item);
     drawMarks(ui, w, f, builds, t.item, t.box, related(s, t.item, looked));
-    const Letters l{15, !fits ? kFaint : in ? kDim : kBone, kNarrow, 0};
-    const std::vector<std::string> lines = Ui::wrap(s.items[size_t(t.item)].name, 60, l);
-    for (size_t i = 0; i < lines.size(); ++i) ui.text({t.box.right() + 10, t.box.mid().y + 17 * (float(i) - float(lines.size() - 1) / 2)}, lines[i], l);
+    Letters l{15, !fits ? kFaint : in ? kDim : kBone, kNarrow, 0};
+    const std::vector<std::string> lines = Ui::wrap(s.items[size_t(t.item)].name, room, l);
+    float most = room;
+    for (const std::string& line : lines) most = std::max(most, Ui::width(line, l));
+    l.size *= room / most;
+    for (size_t i = 0; i < lines.size(); ++i) ui.text({t.box.right() + 8, t.box.mid().y + 17 * (float(i) - float(lines.size() - 1) / 2)}, lines[i], l);
   }
   if (dragging_) ui.layer(), drawItem(ui, content, held_, {pointer_ - 30.f, glm::vec2(60)}, 1, true);
 }
