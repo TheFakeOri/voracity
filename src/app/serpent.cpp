@@ -68,7 +68,7 @@ void emitBody(const Renderer& renderer, const CoilLook& look, const Instance& he
     const float hold = 1 - smooth(at / lie.neck);
     p += off * hold;
     p.y = glm::mix(p.y + radius(at, all) * .90f, from.y, hold);
-    if (const float straight = 1 - smooth(at / (lie.head * .5f)); straight > 0) p = glm::mix(p, from + back * at, straight);      // it leaves the head the way that points
+    if (const float straight = 1 - smooth(at / (lie.head * .9f)); straight > 0) p = glm::mix(p, from + back * at, straight);      // it leaves the head the way that points
     far.push_back(line.empty() ? 0.f : far.back() + glm::distance(line.back(), p));
     line.push_back(p);
     if (at >= all) break;
@@ -78,7 +78,7 @@ void emitBody(const Renderer& renderer, const CoilLook& look, const Instance& he
     const glm::vec3 p = mixed(line, far, at);
     const glm::vec3 way = mixed(line, far, at - reach) - mixed(line, far, at + reach);
     glm::vec3 z = glm::length(way) > 1e-4f ? glm::normalize(way) : -back;
-    const float held = 1 - smooth(at / (lie.head * .45f));
+    const float held = 1 - smooth(at / (lie.head * .8f));
     z = glm::normalize(glm::mix(z, -back, held));
     glm::vec3 y = glm::mix(glm::vec3(0, 1, 0), top, 1 - smooth(at / lie.head));
     y -= z * glm::dot(y, z);
