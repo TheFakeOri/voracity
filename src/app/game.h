@@ -8,6 +8,8 @@
 #include "effects.h"
 #include "eyes.h"
 #include "hud.h"
+#include "lesson.h"
+#include "progress.h"
 #include "match_stats.h"
 #include "net/tape.h"
 #include "pad_aim.h"
@@ -27,6 +29,15 @@ public:
   Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds = nullptr);
   Game(Content& content, const Roster& roster, Sounds* sounds);        // only for replay()
   // The last seconds of a round once more, out of the tape of another game and from the side of whoever struck the last blow. In replay.cpp.
+  // What the fighters wear, by fighter; black and "" = nothing of it. Forgotten with the next match.
+  struct Worn { glm::vec3 dye{0}; std::string title; };
+  void wear(std::vector<Worn> w) { worn_ = std::move(w); }
+  void keep(Progress* p) { progress_ = p; }      // counts the challenges of the player
+  // A practice with the player's fighter, step by step, in training. In lesson_view.cpp.
+  void practise(const Lessons&);
+  bool practising() const { return lesson_.on(); }
+  bool practised() const { return lesson_.done(); }
+  void skipStep() { lesson_.skip(); }
   bool rerun();                          // now would be the time for it; true only once for each round
   bool rerunning() const { return world_->phase() == Phase::RoundOver; }      // it may go on
   bool replay(const Game& of);           // false = there is nothing to be seen
@@ -230,6 +241,11 @@ private:
   glm::vec3 teamColor(int team) const;        // your own team is always the blue one
   glm::vec3 colorOf(const Fighter&) const;    // as above, but teammates differ a little from the player
 
+  void lesson(FrameScene&, glm::vec2 screen) const;
+  std::vector<Worn> worn_;
+  Progress* progress_ = nullptr;
+  const Lessons* lessons_ = nullptr;
+  Lesson lesson_;
   int striker() const;                        // who struck the last blow, if it should be shown again, or -1
   void follow();
   float slowed() const;

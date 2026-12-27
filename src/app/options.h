@@ -20,6 +20,7 @@ struct Options {
   std::string portraits;    // instead of playing, write a picture of every fighter into this folder
   std::string speedTest;    // measure how fast the game runs at every quality, write it to this file and stop
   std::string assets;       // empty = search next to the executable, then the source tree
+  std::string progress;     // script mode: the file of levels and challenges; without it there are none
   bool replays = false;     // script mode: the last blow of a round is shown again, as it is for a player
   bool realTime = false;    // script mode only: keep to the clock, as two games that play each other have to
   std::string soundOut;     // script mode only: the sound of the game goes to this .wav file

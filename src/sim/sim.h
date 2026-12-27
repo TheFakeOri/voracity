@@ -715,6 +715,7 @@ public:
   void step(const Input* byFighter, size_t count);       // the same with an input for each fighter; only Brain::Human ones are used
   // Whoever wins this many rounds wins the match, 0 = it never ends. After `limit` seconds of a round the hunger wears everybody down
   // until one of them falls, 0 = it never comes.
+  void hasten(int fighter) { for (int s = 0; s < SlotCount; ++s) if (s != Attack && s != AltAttack) fighters_[size_t(fighter)].cooldown[s] = std::min(fighters_[size_t(fighter)].cooldown[s], 1.f); }      // for practice: nobody waits long for anything
   void rest(float seconds) { rest_ = seconds; }          // between a round and the next one
   void playTo(int rounds, float limit = 0) { toWin_ = rounds, limit_ = limit; }
   void opening(float seconds) { phaseTime_ = -seconds; } // before the first countdown everybody stands still for that long

@@ -2,6 +2,7 @@
 #include <array>
 #include "match_stats.h"
 #include "pages.h"
+#include "progress.h"
 #include "stage.h"
 namespace vor {
 // How well the bot plays, in the order of BotLevel.
@@ -15,6 +16,9 @@ inline constexpr Mode kModes[] = {{"Duel", 1, 2}, {"Free for all, 3", 1, 3}, {"F
 struct MatchPlan { int me = 0, rival = 1, rounds = 3, level = 1; bool training = false, draft = false, camps = true;
   int kind = 0, map = 0;                        // kind: of kModes; map: of Content::arenas
   std::array<int, 4> more{-1, -1, -1, -1};      // who else comes, after the rival. In teams first the opponents, then the player's own
+  bool practice = false;                        // training with somebody who says what to do
+  int yard = 0;                                 // the map for that: a small one, where the dummy stands close by
+  int place() const { return practice ? yard : training ? 0 : map; }
   const Mode& mode() const { return kModes[training ? 0 : kind]; }
   bool crowd() const { return mode().fighters() > 2; }
   int seat(int i) const { return i == 0 ? me : i == 1 ? rival : more[size_t(i - 2)]; }
@@ -26,13 +30,14 @@ class Front {
 public:
   enum class Ask { None, Fight, Online, Lobby, Quit };        // Fight: with plan()
   static constexpr int kRounds[] = {1, 2, 3, 5, 7};
-  Front(Content&, const Roster&, Settings&, Stage&);
+  Front(Content&, const Roster&, Settings&, Stage&, Progress&);
   bool open() const { return screen_ != Screen::Closed; }
   void title();
   void menu();
   void choose();                                // fighters again, for the same kind of match
   void rematch();
-  void results(const MatchReport&);
+  void against();                               // on to the choice of an opponent, after a practice
+  void results(const MatchReport&, Progress::Gain);
   void settle();                                // finds somebody for every place in a larger match that was left to chance
   void repeat(uint32_t seed) { random_ = Random(seed); }        // the same ones every time
   void close() { screen_ = Screen::Closed; }
@@ -43,6 +48,7 @@ public:
 private:
   enum class Screen { Closed, Title, Main, Fighter, Rival, Versus, Results, Settings };
   struct Button { int id; Box box; std::string text, note; bool enabled = true; };
+  glm::vec3 mine(int def) const { return progress_.mastery.color(progress_.look(def).dye); }      // the colour the player has chosen for somebody
   void go(Screen);
   void look(int index);                         // at a fighter of the roster, or the die behind the last one
   void next();
@@ -69,6 +75,10 @@ private:
   void drawChoice(Ui&) const;
   void drawCard(Ui&, int index, Box) const;
   void drawFighter(Ui&) const;                  // the column about the one that is shown
+  void drawMastery(Ui&) const;                  // instead of the words and abilities: levels, colours, titles and challenges
+  void drawOffer(Ui&) const;                    // the question whether to practise first
+  void drawGain(Ui&) const;
+  void drawTop(Ui&, const std::string& name, const std::string& title) const;
   void drawPlaces(Ui&) const;
   void drawVersus(Ui&) const;
   void drawRow(Ui&) const;
@@ -80,6 +90,9 @@ private:
   const Roster& roster_;
   Settings& settings_;
   Stage& stage_;
+  Progress& progress_;
+  Progress::Gain gain_;
+  bool mastery_ = false, offer_ = false;
   Random random_;
   Screen screen_ = Screen::Closed;
   Focus focus_;

@@ -33,7 +33,7 @@ bool Game::replay(const Game& of) {
   if (by < 0 || !of.tape_.from(decided_, *start, step)) return false;
   offline_ = std::move(start), world_ = offline_.get(), shown_ = &of.tape_, played_ = step;
   me_ = by, rounds_ = world_->roundsToWin();
-  mode_ = of.mode_;
+  mode_ = of.mode_, worn_ = of.worn_;
   mode_.names.resize(std::max(mode_.names.size(), size_t(of.fighting_)));
   if (!of.mode_.online && !mode_.names.empty()) mode_.names[0] = content_.defs[size_t(world_->fighters()[0].self)].name;
   mode_.replay = by == of.me_ ? "Your last blow" : "Seen by " + content_.defs[size_t(world_->fighters()[size_t(by)].self)].name + (of.mode_.online && size_t(by) < of.mode_.names.size() ? ", " + of.mode_.names[size_t(by)] : "");

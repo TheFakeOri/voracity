@@ -23,6 +23,7 @@ const char* usage() {
          "  --assets DIR           use this assets folder\n"
          "  --script FILE          play back timed input with fixed time steps\n"
          "  --replays              with --script, show the last blow of a round again\n"
+         "  --progress FILE        with --script, read and keep levels and challenges here\n"
          "  --real-time            with --script, keep to the clock and use Steam\n"
          "  --draw-every N         with --script, draw only every Nth step\n"
          "  --sound-out FILE       with --script, write the sound to this .wav file\n"
@@ -50,7 +51,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     if (a == "--menu") { o.menu = true; continue; }
     if (a == "--mute") { o.mute = true; continue; }
     if (a == "--help" || a == "-h") { o.help = true; continue; }
-    if (a != "--script" && a != "--mode" && a != "--map" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "--rounds" && a != "--level" && a != "--portraits" && a != "--speed-test" && a != "+connect_lobby") {
+    if (a != "--script" && a != "--progress" && a != "--mode" && a != "--map" && a != "--opponent" && a != "--size" && a != "--seed" && a != "--assets" && a != "--draw-every" && a != "--sound-out" && a != "--host" && a != "--join" && a != "--character" && a != "--versus" && a != "--zoom" && a != "--rounds" && a != "--level" && a != "--portraits" && a != "--speed-test" && a != "+connect_lobby") {
       error = "Unknown option " + a + ".\n\n" + usage();
       return false;
     }
@@ -59,6 +60,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
     unsigned long n = 0;
     o.direct |= a == "--script" || a == "--character" || a == "--versus" || a == "--opponent" || a == "--zoom" || a == "--rounds" || a == "--level";
     if (a == "--script") o.script = v;
+    else if (a == "--progress") o.progress = v;
     else if (a == "--assets") o.assets = v;
     else if (a == "--portraits") o.portraits = v, o.width = o.height = 1024;
     else if (a == "--speed-test") o.speedTest = v, o.direct = o.versusBot = o.mute = true;

@@ -5,7 +5,7 @@
 namespace vor {
 using namespace tone;
 namespace {
-enum Id { IdFight = 1000, IdOnline, IdTraining, IdSettings, IdQuit, IdRounds, IdForward, IdBot, IdRematch, IdChange, IdMenu, IdLobby, IdItems, IdCamps, IdMode, IdMap, IdLevel = 1100, IdSeat = 1200, IdMove = 2000 };
+enum Id { IdFight = 1000, IdOnline, IdTraining, IdSettings, IdQuit, IdRounds, IdForward, IdBot, IdRematch, IdChange, IdMenu, IdLobby, IdItems, IdCamps, IdMode, IdMap, IdPractice, IdMastery, IdStraight, IdLevel = 1100, IdSeat = 1200, IdDye = 1300, IdTitle = 1320, IdMove = 2000 };
 constexpr float kEdge = 88;                      // from the sides of the screen
 constexpr float kSide = 456, kColumn = 418;     // how wide the cards and the words about a fighter are
 const Letters kWords{16.5f, with(kBone, .86f), kPlain};
@@ -22,9 +22,10 @@ void drawWordmark(Ui& ui, glm::vec2 c, float size, float in) {
   ui.alpha = a;
 }
 
-Front::Front(Content& c, const Roster& r, Settings& s, Stage& stage) : content_(c), roster_(r), settings_(s), stage_(stage),
+Front::Front(Content& c, const Roster& r, Settings& s, Stage& stage, Progress& progress) : content_(c), roster_(r), settings_(s), stage_(stage), progress_(progress),
   random_(uint32_t(std::chrono::steady_clock::now().time_since_epoch().count())) {
   plan.rounds = settings_.rounds, plan.level = settings_.level, plan.draft = settings_.draft, plan.camps = settings_.camps;
+  plan.yard = int(c.arenas.size()) - 1;
   plan.map = std::clamp(settings_.map, 0, int(c.arenas.size()) - 1), plan.kind = settings_.mode;
   if (const int i = c.find(settings_.fighter); c.playable(i)) plan.me = i;
   if (const int i = c.find(settings_.rival); c.playable(i)) plan.rival = i;
@@ -37,6 +38,7 @@ void Front::go(Screen s) {
   age_ = 0, leaving_ = -1;
   focus_ = {};
   dragging_ = false;
+  mastery_ = offer_ = false;
 }
 void Front::title() {
   go(Screen::Title);
@@ -52,11 +54,19 @@ void Front::menu() {
   look(roster_.at(plan.me));
 }
 void Front::choose() {
+  plan.practice = false;
   const bool fresh = screen_ == Screen::Closed;
   go(Screen::Fighter);
   if (fresh) veil_ = 1;
   stage_.shot(Stage::Shot::Pick, fresh);
   look(focus_.on = roster_.at(plan.me));
+}
+void Front::against() {
+  plan.training = plan.practice = false;
+  choose();
+  go(Screen::Rival);
+  fill(1);
+  focus_.on = IdForward;
 }
 void Front::rematch() {
   if (screen_ == Screen::Closed) veil_ = 1;
@@ -64,7 +74,7 @@ void Front::rematch() {
   stage_.shot(plan.crowd() ? Stage::Shot::Lobby : Stage::Shot::Versus, veil_ > .5f);
   if (!plan.crowd()) stage_.one.set(plan.me), stage_.two.set(plan.rival);
   for (int i = plan.mode().fighters(); i-- > 0;) content_.begin(plan.seat(i), true);
-  content_.approach(plan.training ? 0 : plan.map);
+  content_.approach(plan.place());
 }
 void Front::settle() {
   if (!plan.crowd()) return;
@@ -97,8 +107,8 @@ std::string Front::whose(int seat) const {
   if (!m.teams()) return "Opponent " + std::to_string(seat);
   return seat <= m.each ? "Opponent " + std::to_string(seat) : m.each == 2 ? "Teammate" : "Teammate " + std::to_string(seat - m.each);
 }
-void Front::results(const MatchReport& r) {
-  report_ = r;
+void Front::results(const MatchReport& r, Progress::Gain gain) {
+  report_ = r, gain_ = std::move(gain);
   go(Screen::Results);
   veil_ = 1;
   const RosterEntry& winner = roster_.of(r.best().def);
@@ -161,6 +171,10 @@ std::vector<Box> Front::moves(const Ui& ui) const {
 
 std::vector<Front::Button> Front::buttons(const Ui& ui) const {
   std::vector<Button> out;
+  if (offer_) {
+    const glm::vec2 c = ui.room / 2.f;
+    return {{IdPractice, {{c.x - 300, c.y + 50}, {290, 58}}, "Practise first", {}}, {IdStraight, {{c.x + 10, c.y + 50}, {290, 58}}, "Straight to the match", {}}};
+  }
   if (screen_ == Screen::Main) {
     const std::tuple<int, const char*, std::string> kItems[] = {{IdOnline, "Online", lobbyWaits_ ? "Your lobby is still open" : "Up to six players, everyone alone or in teams, through Steam"},
                                                                 {IdTraining, "Training", "A dummy that doesn't hit back, and no clock"}, {IdSettings, "Settings", "Sound, picture and controls"}, {IdQuit, "Quit", "Leave the arena"}};
@@ -168,7 +182,18 @@ std::vector<Front::Button> Front::buttons(const Ui& ui) const {
     float y = 420;
     for (const auto& [id, text, note] : kItems) out.push_back({id, {{kEdge, y}, {430, 58}}, text, note}), y += 66;
   }
-  if (screen_ == Screen::Fighter) out.push_back({IdForward, forward(ui), "Next", "Choose your opponent"});
+  if (screen_ == Screen::Fighter) {
+    out.push_back({IdForward, forward(ui), "Next", "Choose your opponent"});
+    if (const Box b = forward(ui); !die_) {
+      out.push_back({IdPractice, {{b.pos.x, b.pos.y - 54}, {161, 44}}, "Practice", {}});
+      out.push_back({IdMastery, {{b.pos.x + 169, b.pos.y - 54}, {161, 44}}, mastery_ ? "Abilities" : "Mastery", mastery_ ? "" : std::to_string(progress_.level(shown().def))});
+    }
+    if (mastery_ && !die_) {
+      const float x = ui.room.x - kEdge - kColumn, wide = (kColumn - 5 * 8) / 6, half = (kColumn - 8) / 2;
+      for (int i = 0; i <= int(progress_.mastery.dyes.size()) && i < 6; ++i) out.push_back({IdDye + i, {{x + (wide + 8) * float(i), 258}, {wide, 46}}, "", {}});
+      for (int i = 0; i <= progress_.mastery.titles(shown().def); ++i) out.push_back({IdTitle + i, {{x + (half + 8) * float(i % 2), 350 + 40 * float(i / 2)}, {half, 34}}, i ? progress_.mastery.title(shown().def, i) : "None", {}});
+    }
+  }
   if (screen_ == Screen::Rival) out.push_back({IdForward, forward(ui), plan.training ? "Start" : "Start fight", plan.training ? "Training" : std::string(kLevels[plan.level].name) + (plan.crowd() ? " bots" : " bot") + ", first to " + std::to_string(plan.rounds)});
   if ((screen_ == Screen::Fighter || screen_ == Screen::Rival) && !plan.training) {        // on both, so that nothing moves between them
     constexpr float kGap = 8;
@@ -219,13 +244,34 @@ Front::Ask Front::press(int id) {
     case IdRematch: rematch(); sound_ = "lock"; break;
     case IdChange: choose(); break;
     case IdMenu: menu(); break;
-    default: if (id > IdSeat && id < IdMove) fill(id - IdSeat); break;
+    case IdMastery: mastery_ = !mastery_; break;
+    case IdPractice:
+      plan.me = shown().def, settings_.fighter = content_.defs[size_t(plan.me)].id, settings_.changed = true;
+      progress_.met(plan.me);
+      plan.training = plan.practice = true;
+      rematch(), sound_ = "lock";
+      break;
+    case IdStraight: progress_.met(shown().def), offer_ = false; return confirm();
+    default:
+      if (id > IdSeat && id < IdDye) fill(id - IdSeat);
+      else if (id >= IdDye && id < IdMove) {
+        const int def = shown().def;
+        Look l = progress_.look(def);
+        if (id < IdTitle ? !progress_.dyed(def, id - IdDye) : !progress_.owns(def, id - IdTitle)) { sound_ = "back"; break; }
+        (id < IdTitle ? l.dye : l.title) = uint8_t(id - (id < IdTitle ? IdDye : IdTitle));
+        progress_.wear(def, l);
+      }
+      break;
   }
   return Ask::None;
 }
 
 Front::Ask Front::confirm() {
   if (die_ && !several()) random();
+  if (screen_ == Screen::Fighter && !plan.training && progress_.kept() && !progress_.of(shown().def).met && progress_.of(shown().def).matches == 0) {
+    offer_ = true, focus_ = {}, focus_.on = IdPractice, sound_ = "press";       // only the first time with somebody
+    return Ask::None;
+  }
   sound_ = "lock";
   if (screen_ == Screen::Fighter) {
     plan.me = shown().def;
@@ -260,12 +306,13 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     return Ask::None;
   }
   if (screen_ == Screen::Versus) {
-    const bool ready = late() < 0 && content_.near(plan.training ? 0 : plan.map);
+    stage_.one.dye(mine(plan.me)), stage_.two.dye(glm::vec3(0));
+    const bool ready = late() < 0 && content_.near(plan.place());
     if (plan.crowd()) for (const auto& [seat, x] : row(ui)) {
       Stage::Place& p = stage_.crew[size_t(seat)];
       const glm::vec4 color = seat == 0 ? kOwn : !plan.mode().teams() ? kBone : plan.team(seat) == 0 ? kMate : kFoe;
       p.seat = seat + 1, p.aim = x / Stage::kPerMetre, p.rim = glm::vec3(color * color) * .9f;
-      p.who.set(plan.seat(seat));
+      p.who.set(plan.seat(seat)), p.who.dye(seat ? glm::vec3(0) : mine(plan.me));
     }
     if (failed() >= 0) {                         // say so instead of waiting for ever
       if (enter || in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT)) content_.begin(failed(), true), sound_ = "press";
@@ -277,9 +324,10 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     if (leaving_ >= 0 && (leaving_ += dt / .45f) >= 1) { close(); return Ask::Fight; }
     return Ask::None;
   }
-  const bool choosing = screen_ == Screen::Fighter || screen_ == Screen::Rival;
+  const bool choosing = (screen_ == Screen::Fighter || screen_ == Screen::Rival) && !offer_;
+  stage_.one.dye(mine(stage_.one.def()));
   std::vector<Choice> list;
-  const std::vector<Box> tiles = choosing ? cards(ui) : std::vector<Box>(), rows = choosing && !die_ ? moves(ui) : std::vector<Box>();
+  const std::vector<Box> tiles = choosing ? cards(ui) : std::vector<Box>(), rows = choosing && !die_ && !mastery_ ? moves(ui) : std::vector<Box>();
   for (size_t i = 0; i < tiles.size(); ++i) list.push_back({int(i), pixels(ui, tiles[i])});
   for (const Button& b : buttons(ui)) list.push_back({b.id, pixels(ui, b.box), b.enabled});
   for (size_t i = 0; i < rows.size(); ++i) list.push_back({IdMove + int(i), pixels(ui, rows[i])});
@@ -291,7 +339,8 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
   else if (focus_.on != before) keyed_ = true;
   if (did.moved) sound_ = "move";
   if (escape) {
-    if (screen_ == Screen::Rival) { sound_ = "back"; choose(); }
+    if (offer_) sound_ = "back", offer_ = false, focus_.on = IdForward;
+    else if (screen_ == Screen::Rival) { sound_ = "back"; choose(); }
     else if (screen_ == Screen::Fighter) { sound_ = "back"; menu(); }
     else if (screen_ == Screen::Results) { sound_ = "back"; if (report_.online) return Ask::Lobby; menu(); }
     return Ask::None;
@@ -418,23 +467,119 @@ void Front::drawCard(Ui& ui, int i, Box b) const {
   ui.alpha = 1;
 }
 
+void Front::drawTop(Ui& ui, const std::string& name, const std::string& title) const {
+  const float x = ui.room.x - kEdge - kColumn;
+  Letters big{74, kBone, kTitle, .03f, 0, .8f, .28f};
+  big.size *= std::min(1.f, kColumn / std::max(1.f, Ui::width(name, big)));
+  ui.text({x - 2, 82}, name, big);
+  ui.line({x, 126}, kColumn, kBrass, 1.5f);
+  ui.text({x, 148}, upper(title), {20, kBrass, kNarrow, .17f});
+}
+namespace {
+void meter(Ui& ui, Box b, float share, glm::vec4 color) { ui.rect(b, with(kBone, .12f), b.size.y / 2); if (share > 0) ui.rect({b.pos, {std::max(b.size.y, b.size.x * std::min(1.f, share)), b.size.y}}, color, b.size.y / 2); }
+}
+void Front::drawMastery(Ui& ui) const {
+  const float x = ui.room.x - kEdge - kColumn, right = ui.room.x - kEdge;
+  const int def = shown().def;
+  const Progress::One& own = progress_.of(def);
+  const Mastery& m = progress_.mastery;
+  float part;
+  const int level = Mastery::levelOf(own.points, &part);
+  ui.text({x, 184}, "LEVEL " + std::to_string(level), {26, kBone, kNarrow, .06f});
+  int from = own.points;
+  for (int l = 1; l < level; ++l) from -= Mastery::cost(l);
+  ui.text({right, 184}, level >= Mastery::kLevels ? std::to_string(own.matches) + " matches, " + std::to_string(own.wins) + " won" : std::to_string(from) + " / " + std::to_string(Mastery::cost(level)), {17, kDim, kNarrow, .05f, 2});
+  meter(ui, {{x, 204}, {kColumn, 6}}, part, kBrass);
+  const auto over = [&](float y, const char* what) { ui.text({x, y}, what, {16, kBrass, kNarrow, .26f}); };
+  over(240, "COLOURS"), over(332, "TITLES");
+  const Look worn = progress_.look(def);
+  float end = 0;
+  for (const Button& b : buttons(ui)) {
+    if (b.id < IdDye || b.id >= IdMove) continue;
+    const bool title = b.id >= IdTitle, on = focus_.on == b.id;
+    const int i = b.id - (title ? IdTitle : IdDye);
+    const bool owned = title ? progress_.owns(def, i) : progress_.dyed(def, i), chosen = i == (title ? worn.title : worn.dye);
+    if (title) {
+      end = b.box.bottom();
+      ui.rect(b.box, chosen ? with(kBrass, .22f) : glm::vec4(.030f, .031f, .038f, .74f), 3);
+      Letters l{18, chosen ? kGlow : owned ? kBone : with(kDim, .55f), kNarrow, .03f, 1, 0};
+      l.size *= std::min(1.f, (b.box.size.x - 14) / Ui::width(b.text, l));
+      ui.text(b.box.mid(), b.text, l);
+    } else {
+      ui.rect(b.box, {.030f, .031f, .038f, .9f}, 3);
+      if (i == 0) ui.text(b.box.mid(), "Own", {17, owned ? kBone : kDim, kNarrow, .03f, 1, 0});
+      else {
+        const glm::vec3 c = glm::pow(m.color(i), glm::vec3(1 / 2.2f)) * (owned ? 1.f : .32f);
+        ui.shade(b.box.grown(-5), glm::vec4(glm::min(c * 1.15f, glm::vec3(1)), 1), glm::vec4(c * .7f, 1), {0, 1}, 2);
+        if (!owned) ui.text(b.box.mid(), std::to_string(m.dyes[size_t(i) - 1].level), {18, kBone, kNarrow, .03f, 1, .8f});
+      }
+    }
+    ui.frame(b.box, chosen ? kGlow : on ? kBrass : with(kBone, .14f), chosen ? 2.f : 1.f, 3);
+  }
+  float y = end + 34;
+  over(y, "CHALLENGES");
+  y += 30;
+  for (const Challenge& c : m.challenges(def)) {
+    const float got = progress_.got(def, c);
+    const bool done = got >= c.count;
+    const Letters l{16.5f, done ? kGlow : kBone, kNarrow, .02f};
+    const std::string count = std::to_string(int(got)) + " / " + std::to_string(int(c.count));
+    ui.text({x, y}, Ui::fit(c.text, kColumn - 90, l), l);
+    if (done) ui.sign(Sign::Check, {right - 9, y}, 9, kGlow); else ui.text({right, y}, count, {16, kDim, kNarrow, .03f, 2});
+    meter(ui, {{x, y + 14}, {kColumn, 4}}, got / std::max(1.f, c.count), done ? kGlow : kBrass);
+    y += 44;
+  }
+}
+void Front::drawOffer(Ui& ui) const {
+  ui.layer();
+  ui.rect({{0, 0}, ui.room}, {0, 0, 0, .62f});
+  const glm::vec2 c = ui.room / 2.f;
+  const Box b{{c.x - 340, c.y - 130}, {680, 270}};
+  ui.soft(b, {0, 0, 0, .6f}, 24, 4);
+  ui.rect(b, with(kInk, .97f), 4), ui.frame(b, with(kBrass, .5f), 1, 4);
+  Letters l{40, kBone, kTitle, .03f, 1, 0, .2f};
+  const std::string name = "NEW TO " + upper(content_.defs[size_t(shown().def)].name) + "?";
+  l.size *= std::min(1.f, 600 / Ui::width(name, l));
+  ui.text({c.x, c.y - 78}, name, l);
+  ui.text({c.x, c.y - 26}, "A few short steps against a dummy show what each ability is for.", {19, kBone, kPlain, 0, 1, 0});
+  ui.text({c.x, c.y + 4}, "You can do that later too, with the button Practice.", {17, kDim, kPlain, 0, 1, 0});
+  for (const Button& x : buttons(ui)) button(ui, x.box, x.text, focus_.on == x.id, true, focus_.lit);
+}
+// What the match has brought, in the upper right corner of the results.
+void Front::drawGain(Ui& ui) const {
+  if (gain_.def < 0) return;
+  const float right = ui.room.x - kEdge, wide = 330, x = right - wide;
+  ui.alpha = in(.8f);
+  const float grown = in(1.1f, 1.2f);
+  const int now = gain_.before + int(float(gain_.points) * grown);
+  float part;
+  const int level = Mastery::levelOf(now, &part);
+  const std::string name = upper(content_.defs[size_t(gain_.def)].name);
+  Letters l{20, kBone, kNarrow, .10f, 0};
+  l.size *= std::min(1.f, (wide - 110) / Ui::width(name, l));
+  ui.text({x, 84}, name, l);
+  ui.text({right, 84}, "LEVEL " + std::to_string(level), {20, kBrass, kNarrow, .10f, 2});
+  meter(ui, {{x, 104}, {wide, 7}}, part, kBrass);
+  ui.text({right, 130}, "+" + std::to_string(gain_.points), {18, kGlow, kNarrow, .06f, 2});
+  float y = 160;
+  for (size_t i = 0; i < gain_.news.size() && i < 6; ++i, y += 26) {
+    ui.alpha = in(1.9f + .2f * float(i));
+    const Letters t{17.5f, kGlow, kNarrow, .03f, 2, .8f};
+    ui.text({right, y}, Ui::fit(gain_.news[i], 460, t), t);
+  }
+  ui.alpha = 1;
+}
 void Front::drawFighter(Ui& ui) const {
   const float x = ui.room.x - kEdge - kColumn, right = ui.room.x - kEdge;
-  const auto top = [&](const std::string& name, const std::string& title) {
-    Letters big{74, kBone, kTitle, .03f, 0, .8f, .28f};
-    big.size *= std::min(1.f, kColumn / std::max(1.f, Ui::width(name, big)));
-    ui.text({x - 2, 82}, name, big);
-    ui.line({x, 126}, kColumn, kBrass, 1.5f);
-    ui.text({x, 148}, upper(title), {20, kBrass, kNarrow, .17f});
-  };
   if (die_) {
-    top("ANYONE", "Left to chance");
+    drawTop(ui, "ANYONE", "Left to chance");
     ui.paragraph({x, 208}, kColumn, "Somebody hungry will turn up. Somebody always does.", kWords);
     return;
   }
   const RosterEntry& r = shown();
   const CharacterDef& d = content_.defs[size_t(r.def)];
-  top(upper(d.name), r.title);
+  drawTop(ui, upper(d.name), r.title);
+  if (mastery_ && screen_ == Screen::Fighter) { drawMastery(ui); return; }
   ui.text({x, 176}, r.role, {18, kDim, kNarrow, .05f});
   ui.text({right, 176}, std::to_string(int(d.health + .5f)) + " health", {18, kDim, kNarrow, .05f, 2});
   ui.paragraph({x, 208}, kColumn, r.about, kWords);
@@ -493,7 +638,7 @@ void Front::drawChoice(Ui& ui) const {
   drawFighter(ui);
   if (!die_ && (stage_.one.wanted() != stage_.one.def() || !stage_.one.here())) {
     const CharacterDef& d = content_.defs[size_t(shown().def)];
-    const float beat = std::fmod(time_ * 1.4f, 3.f), x = ui.room.x / 2, y = ui.room.y - 192;
+    const float beat = std::fmod(time_ * 1.4f, 3.f), x = ui.room.x / 2, y = ui.room.y - (rival ? 192.f : 250.f);
     for (int i = 0; i < 3; ++i) ui.sign(Sign::Fang, {x + 22 * float(i - 1), y + 26}, 8, with(kBrass, .25f + .75f * std::max(0.f, 1 - std::abs(beat - float(i) - .5f))));
     const bool lost = content_.state(shown().def) == Content::Ready::Failed;
     ui.text({x, y}, lost ? content_.problem(shown().def) + " Choose the card again to retry." : "Loading " + d.name, {19, lost ? kBad : kBone, kNarrow, .06f, 1, .8f});
@@ -501,7 +646,8 @@ void Front::drawChoice(Ui& ui) const {
   if (several()) drawPlaces(ui);
   for (const Button& b : buttons(ui)) {
     const bool on = focus_.on == b.id;
-    if (b.id > IdSeat && b.id < IdMove) continue;
+    if (offer_ || (b.id > IdSeat && b.id < IdMove)) continue;
+    if (b.id == IdPractice || b.id == IdMastery) { button(ui, b.box, b.text, on, b.enabled, focus_.lit, b.note); continue; }
     if (b.id == IdForward) { primary(ui, b.box, b.text, b.note, on, focus_.lit, time_); continue; }
     if (b.id >= IdLevel && b.id < IdLevel + 4) {
       if (b.id == IdLevel) ui.text({kEdge, b.box.pos.y - 14}, "BOT LEVEL", {15, kBrass, kNarrow, .20f});
@@ -526,9 +672,17 @@ void Front::drawChoice(Ui& ui) const {
   else if (focus_.on == IdMap) line = plan.map == 0 ? "Knellwater: a drowned abbey and all that lies around it" : "The Ruined Courtyard: small, so that you meet at once. For quick matches";
   else if (several() && focus_.on > IdSeat && focus_.on < IdMove) line = "Whoever you leave to chance is drawn when the fight starts";
   else if (level) line = std::string(kLevels[focus_.on - IdLevel].name) + " bot: " + kLevels[focus_.on - IdLevel].note;
-  const Letters l{16, level || (focus_.on >= IdItems && focus_.on <= IdMap) ? kDim : kFaint, kNarrow, .03f};
+  else if (focus_.on == IdPractice) line = "A few short steps against a dummy: what each ability does and when it is worth using";
+  else if (focus_.on == IdMastery) line = "Matches with a fighter bring levels, and with them colours and titles. None of it makes anybody stronger";
+  else if (focus_.on >= IdTitle && focus_.on < IdMove) {
+    const int i = focus_.on - IdTitle, common = int(progress_.mastery.common().size());
+    const auto& own = progress_.mastery.challenges(shown().def);
+    line = i == 0 ? "No title" : i <= common ? "Comes with level " + std::to_string(progress_.mastery.common()[size_t(i) - 1].first) : i - common <= int(own.size()) ? "For a challenge: " + own[size_t(i - common) - 1].text : "";
+  } else if (focus_.on >= IdDye && focus_.on < IdTitle) line = focus_.on == IdDye ? "As they came" : progress_.mastery.dyes[size_t(focus_.on - IdDye) - 1].name + ", comes with level " + std::to_string(progress_.mastery.dyes[size_t(focus_.on - IdDye) - 1].level);
+  const Letters l{16, level || (focus_.on >= IdDye && focus_.on < IdMove) || (focus_.on >= IdItems && focus_.on <= IdMastery) ? kDim : kFaint, kNarrow, .03f};
   ui.text({kEdge, ui.room.y - 30}, Ui::fit(line, ui.room.x - 2 * kEdge - 340, l), l);
-  if (die_) return;
+  if (offer_) { drawOffer(ui); return; }
+  if (die_ || (mastery_ && !rival)) return;
   const std::vector<Box> rows = moves(ui);
   const size_t marked = size_t(focus_.on - IdMove);
   drawMoveDetails(ui, content_, shown(), rows, !keyed_ && !controllerPrompts() ? pointer_ : focus_.on >= IdMove && marked < rows.size() ? pixels(ui, rows[marked]).mid() : glm::vec2(-1), nullptr, nullptr, true);
@@ -604,19 +758,20 @@ void Front::drawVersus(Ui& ui) const {
     l.size *= std::min(1.f, (cx - kEdge - 110) / Ui::width(name, l));
     ui.text({x, y}, name, l);
     ui.line({x, y + 54}, (side ? -1.f : 1.f) * (cx - kEdge - 80), color, 2);
-    ui.text({x, y + 80}, upper(r.title), {21, color, kNarrow, .20f, side ? 2 : 0});
-    ui.text({x, 62}, side ? (plan.training ? "TRAINING DUMMY" : upper(std::string(kLevels[plan.level].name) + " bot")) : "YOU", {21, color, kNarrow, .30f, side ? 2 : 0});
+    const std::string worn = side ? "" : progress_.mastery.title(plan.me, progress_.look(plan.me).title);
+    ui.text({x, y + 80}, upper(worn.empty() ? r.title : worn), {21, color, kNarrow, .20f, side ? 2 : 0});
+    ui.text({x, 62}, side ? (plan.training ? "PRACTICE DUMMY" : upper(std::string(kLevels[plan.level].name) + " bot")) : "YOU", {21, color, kNarrow, .30f, side ? 2 : 0});
   }
   ui.alpha = in(.6f, .5f);
   if (!plan.crowd()) ui.sign(Sign::Fang, {cx, y - 4}, 34, kBrass), ui.sign(Sign::Fang, {cx, y - 14}, 20, {.05f, .045f, .04f, 1});
   if (!plan.training && !plan.crowd()) ui.text({cx, y + 80}, "First to " + std::to_string(plan.rounds) + (plan.draft ? ", draft" : ""), {21, kBone, kNarrow, .10f, 1});
-  ui.text({cx, 62}, upper(content_.arenas[size_t(plan.training ? 0 : plan.map)].title), {21, kDim, kNarrow, .30f, 1});
+  ui.text({cx, 62}, upper(content_.arenas[size_t(plan.place())].title), {21, kDim, kNarrow, .30f, 1});
   ui.alpha = 1;
   if (const int lost = failed(); lost >= 0) {
     ui.text({cx, ui.room.y - 62}, content_.problem(lost), {20, kBad, kNarrow, .04f, 1});
     const std::vector<std::pair<std::string, std::string>> ways{{"Enter", "Try again"}, {"Esc", "Choose somebody else"}};
     hints(ui, {cx + hintsWidth(ways) / 2, ui.room.y - 34}, ways);
-  } else if (const int who = late(); (who >= 0 || !content_.near(plan.training ? 0 : plan.map)) && age_ > 1) {
+  } else if (const int who = late(); (who >= 0 || !content_.near(plan.place())) && age_ > 1) {
     ui.text({cx, ui.room.y - 60}, "Loading " + (who >= 0 ? content_.defs[size_t(who)].name : content_.arenas[size_t(plan.map)].title), {18, kDim, kNarrow, .08f, 1});
     const float at = std::fmod(time_ * .55f, 1.4f) - .2f, w = 260;
     ui.rect({{cx - w / 2, ui.room.y - 40}, {w, 2}}, with(kBone, .12f));
@@ -635,6 +790,8 @@ void Front::drawResults(Ui& ui) const {
   ui.text({kEdge - 6 - 30 * (1 - t), 168}, won ? "VICTORY" : "DEVOURED", {124, won ? kGlow : glm::vec4(.90f, .52f, .44f, 1), kTitle, .03f, 0, .8f, .38f});
   ui.line({kEdge, 238}, 620 * in(.3f, .8f), color, 2);
   if (report_.crowd()) drawTable(ui); else drawDuel(ui);
+  drawGain(ui);
+  ui.alpha = 1;
   for (const Button& x : buttons(ui)) button(ui, x.box, x.text, focus_.on == x.id, x.enabled, focus_.lit);
   const MatchReport::Side& best = report_.best();
   const RosterEntry& w = roster_.of(best.def);

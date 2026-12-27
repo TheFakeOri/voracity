@@ -1204,7 +1204,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   const float cx = ui.room.x / 2;
   if (mode.versus && more) crowd(ui, content, roster, world, player, mode);
   else if (mode.versus) score(ui, content, roster, world, player, mode);
-  else {
+  else if (!mode.practice) {
     ui.shade({{0, 0}, {ui.room.x, 110}}, {0, 0, 0, .5f}, {0, 0, 0, 0}, {0, 1});
     ui.text({cx, 32}, "TRAINING", {27, kBone, kTitle, .16f, 1});
     ui.rule({cx, 52}, 300, kBrass);

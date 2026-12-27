@@ -24,6 +24,7 @@ struct Instance {
   float twist = 0;                             // radians the upper body turns against the legs
   float blink = 0;                             // 0 eyes open .. 1 shut, for models that have eyelids
   glm::vec4 tint{1};                           // multiplies base colour
+  uint32_t dye = 0;                            // another colour for clothes and metal, of characters only, from dyeOf(); 0 = as they are
   glm::vec3 flash{0};                          // added emissive (hit flash)
   glm::vec3 rim{0};                            // team-colour rim light, 0 = none
   float dissolve = 0;                          // 0 solid .. 1 gone, noisy glowing edge
@@ -42,6 +43,7 @@ struct Instance {
   std::vector<glm::mat4> bones;                // where the joints of its skin are, in their order and relative to `transform`, instead of any clip
   int parent = -1, parentNode = -1;            // rides on this node of an earlier instance in the scene; `transform` is then relative to the node
 };
+uint32_t dyeOf(glm::vec3 color);               // linear, 0..1; black is no dye
 struct PointLight { glm::vec3 pos{0}; float radius = 5; glm::vec3 color{1}; };  // HDR colour
 // An additive HDR soft billboard. With a picture it covers what is behind it instead, turned by `angle`.
 struct Particle { glm::vec3 pos{0}; float size = .1f; glm::vec4 color{1}; float stretch = 0; glm::vec3 vel{0}; int picture = -1; float angle = 0; };   // picture: from loadPicture, or kFlame

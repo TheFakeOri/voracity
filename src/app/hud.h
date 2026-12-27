@@ -33,6 +33,7 @@ struct HudMode {
   std::string replay{};                                // whose side the last seconds are seen from once more
   float under = 0;                                     // 0..1, how much of a fighter in view the abilities at the bottom would hide, see Hud::hides
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
+  bool practice = false;                               // a panel of its own is where the title would be
 };
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
 

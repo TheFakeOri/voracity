@@ -1,0 +1,137 @@
+{
+  // A short practice for each fighter, see src/app/lesson.h. "say" is the task, with keys in braces: {move} {attack} {skill} {skill2} {skill3} {ult} {dash} {second} {card} {camera} {wheel}.
+  // One of: "walk": metres; "cast": slot; "hit": slot; "event": what has to happen (the names are in lesson.cpp). "pick": which choice of that key, "other" = any but the first.
+  "orrek": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"hit": "attack", "count": 4, "say": "Hold {attack} to cut the dummy four times.", "why": "Every cut leaves a Hollow Cut on it. They do nothing yet."},
+    {"hit": "skill", "say": "Throw Marrow Lance through it with {skill}.", "why": "It slows, and leaves two more cuts."},
+    {"event": "reaped", "say": "Put the sword away with {skill3}.", "why": "Every Hollow Cut opens at once, wherever they are."},
+    {"cast": "attack", "pick": 1, "say": "Strike again with {attack}.", "why": "The first blow out of the sheath is long, wide and his best."},
+    {"cast": "dash", "say": "Rush through the dummy with {dash}.", "why": "It cuts whoever you pass, and nothing can hit you on the way."},
+    {"cast": "skill2", "say": "Wait with a hand on the hilt: {skill2}.", "why": "In a fight the first blow that comes does nothing, and he strikes back at once."},
+    {"cast": "ult", "say": "End it with {ult}, once it carries cuts.", "why": "One step through everybody. Every cut opens deeper."}
+  ],
+  "holgrun": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"hit": "attack", "count": 2, "say": "Chop the dummy twice with {attack}."},
+    {"cast": "skill2", "say": "Rip a boulder out of the ground with {skill2}.", "why": "It blocks the way and shots."},
+    {"event": "rolled", "say": "Hit the boulder with {attack}.", "why": "It rolls to where you point. Point at the dummy."},
+    {"hit": "skill", "say": "Split the ground towards the dummy with {skill}.", "why": "It stuns, and another boulder rises where it ends."},
+    {"cast": "skill3", "say": "Stand next to a boulder and eat it with {skill3}.", "why": "It heals him and turns his skin to stone for a while."},
+    {"hit": "dash", "say": "Charge into the dummy with {dash}.", "why": "Against a wall or a boulder it hurts twice."},
+    {"cast": "ult", "say": "Bring down the ground with {ult}.", "why": "Nobody leaves the ring, and every stone in it can be knocked inwards."}
+  ],
+  "strafe": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"hit": "attack", "count": 6, "say": "Hit the dummy with bursts: {attack}.", "why": "Standing still keeps the bullets together."},
+    {"hit": "skill", "say": "Throw a grenade at it with {skill}.", "why": "It bounces, then goes off."},
+    {"cast": "skill2", "say": "Throw a flash with {skill2}, and look away.", "why": "It blinds everybody who looks at it, you too."},
+    {"cast": "skill3", "say": "Set the ground on fire with {skill3}."},
+    {"event": "dashed", "slot": "dash", "least": 1, "count": 2, "say": "Leap with {dash}, and press again just as he lands.", "why": "Every clean hop is faster than the last, up to six."},
+    {"hit": "alt_attack", "say": "Take the AWP with {ult}, then hit with {attack}.", "why": "Five shots. Each one is worth waiting for."}
+  ],
+  "grudge": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"hit": "attack", "count": 6, "say": "Get close and fire: {attack}.", "why": "Six pellets in a fan. Two shells, then he reloads."},
+    {"hit": "skill", "count": 2, "say": "Throw the Barbed Knife twice: {skill}.", "why": "The wounds bleed, and up to six add up."},
+    {"hit": "dash", "say": "Cut through the dummy with {dash}."},
+    {"cast": "skill2", "say": "Shake it off with {skill2}.", "why": "A third of the damage he takes arrives late. Grit wipes most of it away."},
+    {"event": "rage", "say": "Keep hurting it until his rage is full.", "why": "The meter over his abilities. At full rage every one of them is stronger."},
+    {"cast": "ult", "say": "Settle the score: {ult}.", "why": "Only at full rage. It finishes anyone left with a fifth of their health."}
+  ],
+  "tack": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"hit": "attack", "count": 2, "say": "Hit the dummy with the maul: {attack}."},
+    {"hit": "attack", "pick": "other", "count": 2, "say": "Walk into a chest, then hit with the gun from it: {attack}.", "why": "Marks at the edge of the screen show the way to the nearest ones. {wheel} changes the weapon."},
+    {"cast": "skill2", "say": "Put up a wall with {skill2}.", "why": "It stops people and shots until somebody breaks it."},
+    {"cast": "skill2", "pick": "other", "say": "Hold {skill2} and turn {wheel} for another piece, then let go.", "why": "Window, doorway, floor, ramp or roof."},
+    {"cast": "dash", "say": "Roll out of trouble with {dash}."}
+  ],
+  "hask": [
+    {"walk": 8, "say": "Walk with {move}.", "why": "It is dark. Only what stands in his searchlight can be seen."},
+    {"hit": "attack", "count": 4, "say": "Keep the light on the dummy and shoot: {attack}.", "why": "The longer somebody stands in the light, the more magic damage gets in."},
+    {"event": "placed", "slot": "skill2", "say": "Set up a camera with {skill2}.", "why": "Its picture is at the side of the screen. {camera} fills the screen with it."},
+    {"cast": "skill3", "say": "Turn on the cameras' light with {skill3}.", "why": "They light up everything in front of them, wherever he is."},
+    {"hit": "skill", "say": "Claw the dummy with {skill}."},
+    {"cast": "dash", "say": "Step aside with {dash}."},
+    {"event": "became", "say": "Become the Hush with {ult}.", "why": "A blind wolf that hunts by ear. It sees the light of every sound."}
+  ],
+  "orsin": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"hit": "attack", "count": 4, "say": "Throw cards at the dummy: {attack}."},
+    {"event": "drew", "say": "Wait for a card. He draws one every few seconds.", "why": "Each kind has its own key: creatures, traps and spells."},
+    {"cast": "skill", "say": "Call a creature with {skill}, once you hold one.", "why": "Hold the key and turn {wheel} to choose among several."},
+    {"cast": "skill2", "say": "Set a trap with {skill2}, once you hold one."},
+    {"cast": "skill3", "say": "Cast a spell with {skill3}, once you hold one."},
+    {"event": "grown", "say": "Throw a card and grow it with {second} while it flies.", "why": "It floats there for a while. A leap near it takes him onto it."},
+    {"cast": "dash", "say": "Leap with {dash}."}
+  ],
+  "maud": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"hit": "attack", "count": 3, "say": "Throw pawns at the dummy: {attack}."},
+    {"event": "placed", "slot": "skill", "say": "Set down the Confessor next to it with {skill}.", "why": "The squares around it hurt whoever steps on them."},
+    {"cast": "skill2", "say": "Set down the Marshal with {skill2}."},
+    {"event": "ordered", "say": "Point to where a piece should go and press {second}.", "why": "Only squares it can reach. Drive them across the board you have set."},
+    {"cast": "skill3", "say": "Raise the Ramparts with {skill3}."},
+    {"cast": "dash", "say": "Step twice with {dash}.", "why": "Each step readies the pieces a second sooner."},
+    {"cast": "ult", "say": "Drop the queen: {ult}.", "why": "She breaks the ground in eight directions. Order her on twice more."}
+  ],
+  "ismene": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"hit": "attack", "count": 2, "say": "Strike the dummy with the blade: {attack}.", "why": "A shot that is met with the blow flies back."},
+    {"hit": "skill", "say": "Hold {skill} to charge, let go to lunge at it.", "why": "A full charge cuts wider and slows."},
+    {"cast": "skill2", "pick": 0, "say": "Throw the blade past the dummy with {skill2}."},
+    {"event": "returned", "say": "Call it back with {skill2}, so that it comes through the dummy."},
+    {"cast": "skill3", "say": "Use what the loom offers: {skill3}.", "why": "After each use another tool takes its place."},
+    {"cast": "dash", "say": "Pull yourself away on a line: {dash}.", "why": "Over water and low walls. Twice."},
+    {"cast": "ult", "say": "Let go of the loose ends: {ult}."}
+  ],
+  "halden": [
+    {"walk": 8, "say": "Walk with {move}. The mouse turns your view."},
+    {"hit": "attack", "count": 8, "say": "Hit the dummy: {attack}. {second} looks down the sights.", "why": "Hits on the head hurt more."},
+    {"hit": "attack", "pick": "other", "count": 3, "say": "Take another gun with {guns} and hit with it."},
+    {"cast": "skill", "say": "Drive the stake into the ground near a wall: {skill}.", "why": "You see everybody near it, straight through the stone."},
+    {"cast": "skill3", "say": "Load Core Rounds with {skill3}.", "why": "For a few seconds your bullets go through walls."},
+    {"cast": "skill2", "say": "Use what you carry for close fights: {skill2}."},
+    {"cast": "dash", "say": "Slide with {dash}.", "why": "The gun in your hands is loaded when you get up."},
+    {"cast": "ult", "say": "Mark your way out with {ult}, then run to it.", "why": "Reach it in time: healed, shielded, every gun full."}
+  ],
+  "vorago": [
+    {"walk": 10, "say": "It never stops. Steer with the pointer or {move}."},
+    {"event": "ate", "count": 6, "say": "Eat six of the lights on the ground.", "why": "Only you can see them. Every one makes you longer."},
+    {"cast": "skill", "say": "Call a huge orb with {skill}, and eat it."},
+    {"event": "sprinted", "least": 1, "say": "Hold {dash} to sprint.", "why": "It shrinks for as long as that lasts."},
+    {"hit": "attack", "count": 2, "say": "Lay your body around the dummy, so that it touches it.", "why": "The body hurts and stops shots. Only the head can be hurt."},
+    {"cast": "skill2", "say": "Drag it towards you with {skill2}."},
+    {"cast": "skill3", "say": "Shut the plates around the head: {skill3}."},
+    {"cast": "ult", "say": "Call the storm with {ult}.", "why": "It carries everybody one way, and grinds enemies against whatever is there."}
+  ],
+  "pell": [
+    {"walk": 8, "say": "Walk with {move}, and listen to the beat."},
+    {"event": "noted", "slot": "attack", "least": 2, "count": 4, "say": "Press {attack} with the beat, four times.", "why": "The rings close around him on every beat. Press, never hold."},
+    {"cast": "skill", "say": "Begin a song with {skill}."},
+    {"event": "noted", "least": 2, "count": 6, "say": "Hit six notes of a song as they reach the circle: {skill} {skill2} {skill3}.", "why": "Notes in a row make everything hit harder."},
+    {"event": "sung", "say": "Play a song to its end."},
+    {"cast": "dash", "say": "Step aside with {dash}.", "why": "It works in the middle of a song. On the beat nothing can hit you."},
+    {"cast": "ult", "say": "Raise the great organ: {ult}."}
+  ],
+  "phase": [
+    {"walk": 8, "say": "Walk with {move}."},
+    {"cast": "attack", "count": 3, "say": "Lob canisters behind the dummy: {attack}.", "why": "They fly through walls, and the cloud at the end is what hurts."},
+    {"cast": "skill2", "count": 2, "say": "Open both ends of a portal: {skill2}, twice."},
+    {"event": "passed", "say": "Send a canister through it.", "why": "See, walk and shoot through it. So can everybody else."},
+    {"cast": "skill", "say": "Point behind the dummy and use {skill}.", "why": "Everybody around that spot is suddenly right there."},
+    {"cast": "alt_attack", "say": "Draw the pistol with {skill3} and shoot the dummy: {attack}.", "why": "You change places."},
+    {"cast": "dash", "say": "Slip out of the world with {dash}."},
+    {"cast": "ult", "say": "Let the slow ball go: {ult}.", "why": "Through a portal it does twice the damage."}
+  ],
+  "fulmar": [
+    {"walk": 10, "say": "Fly with {move}. To the pilot the world is a flat page."},
+    {"hit": "attack", "count": 6, "say": "Point the nose at the dummy and fire: {attack}.", "why": "{wheel} turns the nose by a quarter."},
+    {"cast": "skill", "say": "Launch the heavy rocket with {skill}."},
+    {"cast": "skill3", "say": "Launch another one, and set it off with {skill3}.", "why": "Right next to the dummy it hurts the most."},
+    {"cast": "skill2", "say": "Throw everybody forward with {skill2}."},
+    {"cast": "dash", "say": "Burst ahead with {dash}."},
+    {"event": "arrived", "say": "Leave the page with {ult}, take an upgrade and choose where to land.", "why": "Damage brings the next one sooner, and upgrades last for the whole match."}
+  ]
+}

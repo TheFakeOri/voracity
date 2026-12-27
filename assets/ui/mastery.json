@@ -1,0 +1,85 @@
+{
+  // What a player can earn with each fighter, see src/app/progress.h. Colours and titles only show; nothing here makes anybody stronger.
+  // colors: a dye for clothes and metal, from a level on. titles: the same for everybody, from a level on. challenges: counted over all real matches, with the words of assets/ui/lessons.json;
+  // "sum" adds up the amounts of the events, "win" counts matches won, against bots of at least "level" (0 easy to 3) or against people, "head": only hits on the head.
+  "colors": [
+    {"level": 2, "name": "Moss", "color": [0.20, 0.42, 0.17]},
+    {"level": 4, "name": "Tide", "color": [0.08, 0.29, 0.52]},
+    {"level": 6, "name": "Ember", "color": [0.66, 0.13, 0.05]},
+    {"level": 8, "name": "Bone", "color": [0.80, 0.74, 0.62]},
+    {"level": 10, "name": "Gilt", "color": [0.86, 0.55, 0.10]}
+  ],
+  "titles": [{"level": 3, "title": "Known"}, {"level": 5, "title": "Feared"}, {"level": 9, "title": "Legend"}],
+  "challenges": {
+    "orrek": [
+      {"id": "cuts", "event": "reaped", "sum": true, "count": 100, "text": "Open 100 Hollow Cuts", "title": "Cut Short"},
+      {"id": "stroke", "hit": "ult", "count": 10, "text": "Hit 10 times with The Last Stroke", "title": "One Breath"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Still Hungry"}
+    ],
+    "holgrun": [
+      {"id": "rolled", "event": "rolled", "count": 40, "text": "Knock away 40 boulders", "title": "Quarryman"},
+      {"id": "charge", "hit": "dash", "count": 40, "text": "Charge into opponents 40 times", "title": "Immovable"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "The Foreman"}
+    ],
+    "strafe": [
+      {"id": "leaps", "event": "dashed", "slot": "dash", "least": 2, "count": 30, "text": "Leap on 30 times after two clean hops", "title": "Light Feet"},
+      {"id": "awp", "hit": "alt_attack", "count": 25, "text": "Hit 25 times with the AWP", "title": "One Each"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Paid in Full"}
+    ],
+    "grudge": [
+      {"id": "rage", "event": "rage", "count": 25, "text": "Fill his rage 25 times", "title": "Boiling Over"},
+      {"id": "score", "hit": "ult", "count": 15, "text": "Hit 15 times with Settle the Score", "title": "All Square"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Every Word of It"}
+    ],
+    "tack": [
+      {"id": "guns", "hit": "attack", "pick": "other", "count": 300, "text": "Hit 300 times with guns from chests", "title": "Finders Keepers"},
+      {"id": "walls", "cast": "skill2", "count": 100, "text": "Put up 100 pieces", "title": "Master Builder"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Last One Standing"}
+    ],
+    "hask": [
+      {"id": "cameras", "event": "placed", "slot": "skill2", "count": 40, "text": "Set up 40 trail cameras", "title": "Gatekeeper"},
+      {"id": "hush", "event": "became", "count": 15, "text": "Become the Hush 15 times", "title": "The Other One"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Thirty Winters"}
+    ],
+    "orsin": [
+      {"id": "called", "cast": "skill", "count": 40, "text": "Call 40 creatures", "title": "Stacked Deck"},
+      {"id": "grown", "event": "grown", "count": 25, "text": "Grow 25 cards in flight", "title": "Paper Giant"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "The House"}
+    ],
+    "maud": [
+      {"id": "orders", "event": "ordered", "count": 60, "text": "Order a piece 60 times", "title": "Two Moves Ahead"},
+      {"id": "confessor", "hit": "skill", "count": 60, "text": "Hit 60 times with the Confessor", "title": "Confessed"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Checkmate"}
+    ],
+    "ismene": [
+      {"id": "back", "event": "returned", "count": 60, "text": "Call the blade back 60 times", "title": "The Weaver"},
+      {"id": "taut", "hit": "skill", "count": 40, "text": "Hit 40 times with Draw Taut", "title": "Drawn Taut"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "The Last Row"}
+    ],
+    "halden": [
+      {"id": "heads", "hit": "attack", "head": true, "count": 80, "text": "Hit 80 heads", "title": "Forty-One"},
+      {"id": "stakes", "cast": "skill", "count": 40, "text": "Plant 40 Sounding Stakes", "title": "Through the Stone"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Last One Out"}
+    ],
+    "vorago": [
+      {"id": "ate", "event": "ate", "count": 600, "text": "Eat 600 lights", "title": "Never Full"},
+      {"id": "body", "hit": "attack", "count": 120, "text": "Hurt opponents 120 times with the body", "title": "The Wall That Moves"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "The River's Mouth"}
+    ],
+    "pell": [
+      {"id": "beat", "event": "noted", "least": 3, "count": 300, "text": "Press 300 times right on the beat", "title": "Metronome"},
+      {"id": "songs", "event": "sung", "least": 0.9, "count": 10, "text": "Finish 10 songs almost without a mistake", "title": "Perfect Pitch"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "The Last Chord"}
+    ],
+    "phase": [
+      {"id": "doors", "event": "passed", "count": 60, "text": "Send 60 shots through a portal", "title": "Both Doors"},
+      {"id": "mass", "hit": "ult", "count": 15, "text": "Hit 15 times with Critical mass", "title": "Critical"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Out of Phase"}
+    ],
+    "fulmar": [
+      {"id": "rocket", "hit": "skill", "count": 40, "text": "Hit 40 times with the Heavy Rocket", "title": "Registered Mail"},
+      {"id": "arrived", "event": "arrived", "count": 25, "text": "Come back to the page 25 times", "title": "Second Draft"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Delivered"}
+    ]
+  }
+}

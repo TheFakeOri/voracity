@@ -114,6 +114,7 @@ void Game::newMatch() {
     mode_.names[i] = content_.defs[size_t(all[i].first)].name + (same(i) > 0 ? " " + std::to_string(same(i) + 1) : "");
   }
   begin();
+  lesson_.begin(lessons_ ? lessons_->of(character_) : nullptr);
   if (rounds_ == 0) for (size_t i = 0; i < kept.size(); ++i) {
     page_.ask(buying(kept[i].first));
     if (kept[i].second > 0) page_.ask(imbuing(int(i), kept[i].second));
@@ -127,7 +128,8 @@ void Game::start(const MatchPlan& plan, bool opening) {
   character_ = plan.me, opponent_ = plan.rival;
   others_.clear();
   if (plan.crowd()) for (int i = 1; i < plan.mode().fighters(); ++i) others_.push_back({plan.seat(i), plan.team(i)});
-  content_.enter(plan.training ? 0 : plan.map);
+  content_.enter(plan.place());
+  lessons_ = nullptr, worn_.clear();
   versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
   rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps;
   opens_ = opening && !plan.training;
@@ -150,6 +152,7 @@ float Game::pace() const {
 }
 void Game::startOnline(net::Rollback& match, const std::vector<std::string>& names) {
   match_ = &match;
+  lessons_ = nullptr, lesson_.begin(nullptr);
   world_ = &match.world();
   content_.enter(content_.placeOf(world_->arena()));
   me_ = match.me();
@@ -167,6 +170,7 @@ void Game::startOnline(net::Rollback& match, const std::vector<std::string>& nam
   }
 }
 void Game::endOnline() {
+  lessons_ = nullptr;
   match_ = nullptr;
   rounds_ = 0, others_.clear();
   newMatch();
@@ -565,7 +569,7 @@ void Game::remember() {
   shotsBefore_.clear();
   for (const Projectile& p : world_->projectiles()) shotsBefore_.push_back({p.id, p.pos});
 }
-void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); handle(e); } told(); }
+void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); lesson_.event(*world_, e, me_); if (progress_ && rounds_ > 0) progress_->event(*world_, e, me_); handle(e); } told(); }
 
 // What came out of an egg, all of it at once.
 void Game::told() {
@@ -627,10 +631,13 @@ bool Game::step() {
     show(fresh);
   } else {
     if (rounds_ > 0) tape_.add(*offline_, {std::vector<Input>{in}, {}});
+    if (lesson_.on()) offline_->hasten(me_);
     offline_->step(in);
     show(offline_->events());
   }
   if (match_) tape_.follow(*match_);
+  lesson_.step(*world_, me_);
+  if (lesson_.advanced() && sounds_) sounds_->menu(lesson_.done() ? "victory" : "lock");
   stats_.step(*world_);
   return true;
 }
@@ -1557,7 +1564,7 @@ void Game::emitEyes(FrameScene& scene) const {
     views_[i].actor.holding(scene.instances, int(at), f.hand);
     for (size_t n = at + 1; n < scene.instances.size(); ++n) scene.instances[n].castShadow = false, scene.instances[n].throughWalls = true, scene.instances[n].rim = body.rim;
   }
-  eyes_.emit(scene);
+  eyes_.emit(scene, size_t(me_) < worn_.size() ? dyeOf(worn_[size_t(me_)].dye) : 0);
 }
 
 int Game::weaponIn(const Fighter& f) const {
@@ -1681,6 +1688,7 @@ Instance Game::fighterInstance(size_t index) const {
   const CharacterLook& look = content_.looks[size_t(f.def)];
   Instance i;
   i.model = look.model;
+  if (index < worn_.size()) i.dye = dyeOf(worn_[index].dye);
   i.blink = v.dead >= 0 ? saturate(v.dead / .35f) : blinking(time_, uint32_t(f.id));      // whoever falls shuts their eyes
   float up = risen(index);
   if (v.actor.ready()) up += v.actor.height();
@@ -2415,7 +2423,9 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   mode.marks = marks();
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack] || eyes) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read
+  mode.practice = lesson_.on();
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
+  lesson(scene, screen);
 }
 
 void Game::logEvent(const Event& e) const {
