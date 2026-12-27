@@ -52,6 +52,22 @@ std::vector<glm::vec3> spread(const ModelData& m, const Primitive& p, size_t ver
   }
   return last < 0 ? std::vector<glm::vec3>{} : out;
 }
+// The corners that move when the eyes blink, which every version keeps: a lid that is only a few large sides would hang in front of the eye
+// like a curtain from the brow and throw a shadow on it. Empty without any.
+std::vector<unsigned char> eyelids(const ModelData& m, const Primitive& p, size_t vertexCount) {
+  const auto use = std::find_if(m.meshNodes.begin(), m.meshNodes.end(), [&](const MeshNode& n) { return n.skin >= 0 && &m.prims[size_t(n.prim)] == &p; });
+  if (m.blink.channels.empty() || use == m.meshNodes.end() || m.skinVertices.size() < size_t(p.vertexOffset) + vertexCount) return {};
+  const std::vector<int>& joints = m.skins[size_t(use->skin)].joints;
+  std::vector<bool> lid(joints.size());
+  for (const Channel& c : m.blink.channels) for (size_t j = 0; j < joints.size(); ++j) if (joints[j] == c.node) lid[j] = true;
+  std::vector<unsigned char> out(vertexCount);
+  bool any = false;
+  for (size_t i = 0; i < vertexCount; ++i) {
+    const SkinVertex& s = m.skinVertices[size_t(p.vertexOffset) + i];
+    for (int k = 0; k < 4; ++k) if (s.weights[k] > 650 && lid[s.joints[k]]) out[i] = 1, any = true;
+  }
+  return any ? out : std::vector<unsigned char>{};
+}
 std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t vertexCount) {
   std::vector<Version> out;
   if (p.indexCount <= kFew || m.materials[size_t(p.material)].kind == 1) return out;      // water is flat and wide as it is
@@ -68,6 +84,7 @@ std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t ver
   const float size = meshopt_simplifyScale(corners, vertexCount, stride), metres = std::max(size * p.metresPerUnit, 1e-3f);
   const float turn = (p.skinned ? .05f : .3f) / metres, slide = .25f / metres;      // flat stones must keep their flat tops: a side that faces another way counts as much as one that is far off its place
   const float weights[] = {turn, turn, turn, slide, slide};
+  const std::vector<unsigned char> kept = eyelids(m, p, vertexCount);
   std::vector<uint32_t> room(p.indexCount), source(from, from + p.indexCount);      // each version is made from the one before
   size_t last = p.indexCount;
   float strayed = 0;
@@ -75,7 +92,7 @@ std::vector<Version> versions(const ModelData& m, const Primitive& p, size_t ver
   for (const float share : {.5f, .22f, .09f, .035f}) {
     const size_t want = std::max<size_t>(size_t(float(p.indexCount) * share) / 3 * 3, kFew / 2);
     float error = 0;
-    size_t n = meshopt_simplifyWithAttributes(room.data(), source.data(), source.size(), corners, vertexCount, stride, looks.data(), 20, weights, 5, nullptr, want, .25f * meshopt_simplifyScale(&v->pos.x, vertexCount, sizeof(Vertex)) / size,
+    size_t n = meshopt_simplifyWithAttributes(room.data(), source.data(), source.size(), corners, vertexCount, stride, looks.data(), 20, weights, 5, kept.empty() ? nullptr : kept.data(), want, .25f * meshopt_simplifyScale(&v->pos.x, vertexCount, sizeof(Vertex)) / size,
       meshopt_SimplifyPermissive | meshopt_SimplifyPrune, &error);
     if (n > want * 2 && !p.skinned) {             // loose leaves and such: only the outline counts
       float rough = 0;

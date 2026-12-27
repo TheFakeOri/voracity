@@ -48,6 +48,7 @@ struct ModelData {
   std::vector<ImageData> images; std::vector<MaterialData> materials; std::vector<Primitive> prims;
   std::vector<Node> nodes; std::vector<Skin> skins; std::vector<MeshNode> meshNodes; std::vector<Clip> clips;  // parents come before children
   std::vector<glm::mat4> restGlobals; ModelInfo info;
+  Clip blink;                   // how the eyelids shut. It is called "Blink" in the file and is not among the clips; see Instance::blink
   std::vector<int> spine;       // joints from the waist to the chest that turn the upper body against the legs; may be empty
   std::vector<bool> upper;      // nodes that hang off the spine
 };

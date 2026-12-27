@@ -31,7 +31,8 @@ private:
   Actor actor_;
   Animator anim_;
   float facing_ = 0, shown_ = 0, idle_ = 0, left_ = 0, glow_ = 0;
-  bool stay_ = false;
+  bool stay_ = false, fell_ = false;
+  uint32_t eyes_ = 0;                            // for blinking(): another one every time somebody comes in
 };
 
 // The place behind the menus: a round slab in a ring of stone teeth, lit by a few fires that nobody sees.

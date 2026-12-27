@@ -22,6 +22,7 @@ struct Instance {
   int clipOld = -1; float timeOld = 0, old = 0;      // a clip that A has not quite replaced yet, for a move cut off by the next one: its share of the pose below B
   int clipLegs = -1; float timeLegs = 0, legs = 0;   // a clip for the legs alone, mixed in by `legs`
   float twist = 0;                             // radians the upper body turns against the legs
+  float blink = 0;                             // 0 eyes open .. 1 shut, for models that have eyelids
   glm::vec4 tint{1};                           // multiplies base colour
   glm::vec3 flash{0};                          // added emissive (hit flash)
   glm::vec3 rim{0};                            // team-colour rim light, 0 = none

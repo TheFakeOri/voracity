@@ -31,4 +31,16 @@ public:
 private:
   uint32_t s_;
 };
+// How far somebody's eyes are shut, 0..1: one blink every few seconds, now and then two in a row. who: tells people apart, so that they don't all blink at once.
+inline float blinking(float time, uint32_t who) {
+  constexpr float kEvery = 3.6f, kShuts = .06f, kStays = .04f, kOpens = .11f, kAgain = .27f;
+  const float n = std::floor(time / kEvery);
+  Random r(who * 0x9e3779b1u ^ uint32_t(int32_t(n)) * 0x85ebca6bu ^ 0x5bd1e995u);
+  r.unit(), r.unit();
+  float t = time - n * kEvery - r.range(.1f, kEvery - .6f);
+  if (r.unit() < .18f && t > kAgain) t -= kAgain;
+  if (t <= 0 || t >= kShuts + kStays + kOpens) return 0;
+  const float k = std::clamp(t < kShuts ? t / kShuts : (kShuts + kStays + kOpens - t) / kOpens, 0.f, 1.f);
+  return k * k * (3 - 2 * k);
+}
 }

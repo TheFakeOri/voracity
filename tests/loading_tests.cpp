@@ -54,6 +54,23 @@ int main() {
     std::string ignored;
     check(model >= 0 && model != r.loadModel("models/placeholder_fighter.glb", ignored), content.defs[size_t(f)].id + " has no model of its own");
   }
+  // Whoever has eyes can shut them, and the clip for that is no move.
+  for (int i : all) {
+    const std::string& id = content.defs[size_t(i)].id;
+    const ModelId model = content.looks[size_t(i)].model;
+    const bool blind = id == "strafe" || id == "phase" || id == "fulmar";
+    for (const char* name : {"lid.L", "lid.R"}) {
+      const int lid = r.node(model, name);
+      check((lid < 0) == blind, id + (blind ? " has eyelids now, so this test is out of date" : " has no " + std::string(name) + ", see tools/make_lids.py"));
+      Instance in;
+      in.model = model;
+      glm::mat4 open, shut;
+      if (lid < 0 || !r.nodeTransform(in, lid, open)) continue;
+      in.blink = 1;
+      check(r.nodeTransform(in, lid, shut) && open != shut, id + " can't move " + name);
+    }
+    for (const ClipInfo& c : r.info(model).clips) check(c.name != "Blink", id + " has blinking among its moves");
+  }
   // Something without any model is told, not waited for forever.
   check(content.state(-1) == Content::Ready::Failed && !content.problem(-1).empty(), "nobody is not a failure");
   FrameScene s;

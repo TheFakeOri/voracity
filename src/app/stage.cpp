@@ -24,6 +24,7 @@ void Performer::perform(const Content& c) {
   const Kit* kit = c.kits[size_t(def_)].get();
   const Cue cue = cue_;
   cue_ = Cue::None;
+  fell_ = cue == Cue::Fall;
   const auto named = [&](const std::string& name) { for (size_t i = 0; i < look.info.size(); ++i) if (look.info[i].name == name) return int(i); return -1; };
   const auto clip = [&](int i, bool stay = false) {
     if (i < 0) return;
@@ -64,6 +65,8 @@ void Performer::update(const Content& c, float dt, float facing) {
       *this = {};
       def_ = def, cue_ = cue, clip_ = clip, slot_ = slot, pick_ = pick, facing_ = facing;
       actor_.reset(c.kits[size_t(def)].get(), facing);
+      static uint32_t came = 0;
+      eyes_ = ++came;
     }
   } else if (def_ >= 0) shown_ = std::min(1.f, shown_ + dt / .45f);
   if (def_ < 0) return;
@@ -83,6 +86,7 @@ void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at,
   const CharacterLook& look = c.looks[size_t(def_)];
   Instance i;
   i.model = look.model, i.rim = rim, i.dissolve = 1 - shown_;
+  i.blink = fell_ ? 1.f : blinking(idle_, eyes_);
   const float up = actor_.ready() ? std::min(.8f, actor_.height()) : 0.f, facing = actor_.ready() ? actor_.facing() : facing_;
   i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), at + glm::vec3(0, up, 0)), facing + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
   if (actor_.ready()) actor_.pose(i);
@@ -237,7 +241,10 @@ void Stage::build(FrameScene& s, const Content& c, glm::vec2 screen) const {
   } else {
     one.emit(c, s.instances, {-apart, kSlab, 0}, plain);
   }
-  if (portrait) return;
+  if (portrait) {                                // nobody has their picture taken with their eyes shut
+    for (Instance& i : s.instances) i.blink = 0;
+    return;
+  }
   for (const Ember& b : embers_) {
     const float a = smooth(b.age / 1.2f) * smooth((b.life - b.age) / 1.6f) * (.6f + .4f * wobble(time_ * 6, b.life * 40));
     s.particles.push_back({b.pos, b.size, glm::vec4(3.4f, 1.15f, .30f, std::max(0.f, a)), 0, b.vel});

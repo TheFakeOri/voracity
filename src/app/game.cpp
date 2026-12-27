@@ -1651,6 +1651,7 @@ Instance Game::fighterInstance(size_t index) const {
   const CharacterLook& look = content_.looks[size_t(f.def)];
   Instance i;
   i.model = look.model;
+  i.blink = v.dead >= 0 ? saturate(v.dead / .35f) : blinking(time_, uint32_t(f.id));      // whoever falls shuts their eyes
   float up = risen(index);
   if (v.actor.ready()) up += v.actor.height();
   const float large = v.coils.exists() ? v.coils.head : 1;

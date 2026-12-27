@@ -511,6 +511,7 @@ bool loadGltf(const fs::path& path, const TextureRules& rules, const Each& each,
     }
     c.start = lo < 1e29f ? lo : 0;
     c.duration = std::max(0.f, hi - c.start);
+    if (c.name == "Blink") { m.blink = std::move(c); continue; }
     m.info.clips.push_back({c.name, c.duration});
     m.clips.push_back(std::move(c));
   }
@@ -568,12 +569,7 @@ glm::vec4 sample(const Channel& c, float t) {
   const float u2 = u * u, u3 = u2 * u;
   return p0 * (2 * u3 - 3 * u2 + 1) + m0 * (u3 - 2 * u2 + u) + p1 * (3 * u2 - 2 * u3) + m1 * (u3 - u2);
 }
-void samplePose(const ModelData& m, int clip, float time, std::vector<Trs>& out) {
-  out.resize(m.nodes.size());
-  for (size_t i = 0; i < out.size(); ++i) out[i] = m.nodes[i].rest;
-  if (clip < 0 || size_t(clip) >= m.clips.size()) return;
-  const Clip& c = m.clips[size_t(clip)];
-  const float t = c.start + glm::clamp(std::isfinite(time) ? time : 0.f, 0.f, c.duration);
+void play(const Clip& c, float t, std::vector<Trs>& out) {
   for (const auto& ch : c.channels) {
     const glm::vec4 v = sample(ch, t);
     Trs& o = out[size_t(ch.node)];
@@ -581,6 +577,13 @@ void samplePose(const ModelData& m, int clip, float time, std::vector<Trs>& out)
     else if (ch.path == 2) o.s = glm::vec3(v);
     else { const float l = glm::length(v); if (l > 1e-6f) o.r = glm::quat(v.w / l, v.x / l, v.y / l, v.z / l); }
   }
+}
+void samplePose(const ModelData& m, int clip, float time, std::vector<Trs>& out) {
+  out.resize(m.nodes.size());
+  for (size_t i = 0; i < out.size(); ++i) out[i] = m.nodes[i].rest;
+  if (clip < 0 || size_t(clip) >= m.clips.size()) return;
+  const Clip& c = m.clips[size_t(clip)];
+  play(c, c.start + glm::clamp(std::isfinite(time) ? time : 0.f, 0.f, c.duration), out);
 }
 void toGlobals(const ModelData& m, bool posed, PoseScratch& s, const std::vector<NodeTurn>* turns = nullptr) {  // from the local pose in s.a
   s.globals.resize(m.nodes.size());
@@ -668,7 +671,8 @@ void evaluateLayers(const ModelData& m, const std::vector<ClipLayer>& layers, co
   toGlobals(m, true, s, &turns);
 }
 
-bool poseInstance(const ModelData& m, const Instance& in, PoseScratch& s) {
+namespace {
+bool poseBody(const ModelData& m, const Instance& in, PoseScratch& s) {
   if (!in.bones.empty() && !m.skins.empty()) {
     s.globals = m.restGlobals;
     const std::vector<int>& joints = m.skins.front().joints;
@@ -679,6 +683,22 @@ bool poseInstance(const ModelData& m, const Instance& in, PoseScratch& s) {
   if (!in.layers.empty()) { evaluateLayers(m, in.layers, in.turns, s); return true; }
   if (in.clipA < 0 && in.clipB < 0) return false;
   evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, s, {in.clipLegs, in.timeLegs, in.legs, in.twist}, {in.clipOld, in.timeOld, in.old});
+  return true;
+}
+}  // namespace
+
+bool poseInstance(const ModelData& m, const Instance& in, PoseScratch& s) {
+  const bool posed = poseBody(m, in, s);
+  if (m.blink.channels.empty() || !(in.blink > 0)) return posed;
+  if (!posed) s.globals = m.restGlobals;
+  s.a.resize(m.nodes.size());
+  for (const Channel& ch : m.blink.channels) s.a[size_t(ch.node)] = m.nodes[size_t(ch.node)].rest;
+  play(m.blink, m.blink.start + m.blink.duration * std::min(in.blink, 1.f), s.a);
+  for (const Channel& ch : m.blink.channels) {      // nothing hangs on the eyelids, and no other clip moves them
+    const size_t i = size_t(ch.node);
+    const int p = m.nodes[i].parent;
+    s.globals[i] = p >= 0 ? s.globals[size_t(p)] * toMatrix(s.a[i]) : toMatrix(s.a[i]);
+  }
   return true;
 }
 }  // namespace vor

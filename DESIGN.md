@@ -28,6 +28,7 @@ back, so name them `waist`, `spine` or `chest` (any prefix or number), the head 
 For a character with `rage`, the emissive map is what glows with it: the game multiplies it by the meter, so paint it at full strength.
 Pictures for icons, the rage meter and effects share one image in the renderer (`loadPicture`), in cells of 128 pixels.
 Every third-party model is listed in `assets/CREDITS.md` with title, author, source URL and licence.
+Eyelids are joints below the head that the clip `Blink` moves from open to shut. The loader keeps that clip apart from the others (`ModelData::blink`), and `Instance::blink` says how much of it shows. When somebody blinks is only a picture: `blinking()` in `mathx.h` works it out from the time and who it is, and whoever falls shuts their eyes. `tools/make_lids.py` makes the lids.
 
 ## Sound
 
