@@ -1,42 +1,77 @@
 #include "pages.h"
 #include <algorithm>
+#include <cmath>
+#include <utility>
 #include <GLFW/glfw3.h>
 #include "mathx.h"
 namespace vor {
 using namespace tone;
 namespace {
-enum Row { RowVolume, RowQuality, RowShake, RowNumbers, RowFullscreen, RowFrames, RowHelp, RowLook, RowBeat, RowBack };
-constexpr float kRow = 49, kStart = 0;
-Box rowBox(glm::vec2 at, int i) { return i == RowBack ? Box{at + glm::vec2(0, kStart + kRow * float(RowBack) + 34), {200, 48}} : Box{at + glm::vec2(0, kStart + kRow * float(i)), {SettingsPage::kSize.x, kRow - 7}}; }
+enum Row { RowShake, RowNumbers, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMenus, RowBeat, RowBack, RowTab };      // RowTab and up: the tabs
+const std::vector<Row>& rowsOf(int tab) {
+  static const std::vector<Row> kRows[] = {{RowShake, RowNumbers, RowHelp, RowLook}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowAround, RowMenus, RowBeat}};
+  return kRows[tab];
+}
+constexpr const char* kTabNames[] = {"Game", "Picture", "Sound"};
+constexpr float kRow = 49, kStart = 66;
+Box tabBox(glm::vec2 at, int tab) { return {at + glm::vec2(34 + 184 * float(tab), 0), {176, 42}}; }
+Box rowBox(glm::vec2 at, int place) { return {at + glm::vec2(0, kStart + kRow * float(place)), {SettingsPage::kSize.x, kRow - 7}}; }
+Box backBox(glm::vec2 at) { return {at + glm::vec2(0, SettingsPage::kSize.y - 48), {200, 48}}; }      // the same place on every page
 Box control(const Box& row) { return {{row.right() - 270, row.pos.y}, {250, row.size.y}}; }
+int* levelOf(int row, Settings& set) { return row == RowFight ? &set.fight : row == RowAround ? &set.around : row == RowMenus ? &set.menus : nullptr; }
+int levelOf(int row, const Settings& set) { return row == RowVolume ? (set.muted ? 0 : set.volume) : *levelOf(row, const_cast<Settings&>(set)); }
+bool slides(int row) { return row >= RowVolume && row <= RowMenus; }
 }
 
 bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, glm::vec2 at, Settings& set, float dt) {
   sound_ = nullptr;
   if (in.back()) { sound_ = "back"; return false; }
   const float k = menuScale(screen);
+  const glm::vec2 p = pointer / k;
+  const auto open = [&](int tab) { tab_ = tab, focus_ = {}, sliding_ = false, sound_ = "move"; };
+  if (const int turn = int(in.keyPressed(GLFW_KEY_E) || in.padPressed(Pad::RB)) - int(in.keyPressed(GLFW_KEY_Q) || in.padPressed(Pad::LB))) { open((tab_ + turn + kTabs) % kTabs); return true; }
   std::vector<Choice> list;
-  for (int i = 0; i <= RowBack; ++i) { const Box b = rowBox(at, i); list.push_back({i, {b.pos * k, b.size * k}}); }
+  const std::vector<Row>& rows = rowsOf(tab_);
+  const auto add = [&](int id, const Box& b) { list.push_back({id, {b.pos * k, b.size * k}}); };
+  for (size_t i = 0; i < rows.size(); ++i) add(rows[i], rowBox(at, int(i)));
+  add(RowBack, backBox(at));
+  for (int t = 0; t < kTabs; ++t) if (tabBox(at, t).has(p) || focus_.on == RowTab + t) add(RowTab + t, tabBox(at, t));        // for the pointer; keys and controllers have Q and E
   const Focus::Did did = focus_.update(in, pointer, list);
   focus_.tick(dt);
   if (did.moved) sound_ = "move";
-  const Box c = control(rowBox(at, focus_.on));
-  const glm::vec2 p = pointer / k;
+  if (did.pressed >= RowTab) { open(did.pressed - RowTab); return true; }
+  const auto place = std::find(rows.begin(), rows.end(), focus_.on);
+  const Box c = control(rowBox(at, int(place - rows.begin())));
   const bool clicked = in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT);
   if (!in.buttonDown(GLFW_MOUSE_BUTTON_LEFT)) sliding_ = false;
   int turn = did.turned;
-  if (focus_.on == RowVolume && ((clicked && c.has(p)) || sliding_)) {          // straight to where the pointer is
+  if (slides(focus_.on) && ((clicked && c.has(p)) || sliding_)) {          // straight to where the pointer is
     sliding_ = true;
     const int want = int(std::lround(saturate((p.x - c.pos.x) / (c.size.x - 62)) * 10)) * 10;
-    if (want != (set.muted ? 0 : set.volume)) set.volume = want, set.muted = false, set.changed = true, sound_ = "move";
+    if (want == levelOf(focus_.on, std::as_const(set))) return true;
+    if (int* level = levelOf(focus_.on, set)) *level = want; else set.volume = want, set.muted = false;
+    set.changed = true, sound_ = "move";
     return true;
   }
   if (did.pressed == RowBack) { sound_ = "back"; return false; }
   const bool pressed = did.pressed >= 0;
   if (!pressed && !turn) return true;
+  if (slides(focus_.on) && !turn && clicked) return true;                  // beside the slider
   switch (focus_.on) {
-    case RowVolume: if (turn || !clicked) set.turn(turn ? turn : 1, !turn); break;
+    case RowVolume: set.turn(turn ? turn : 1, !turn); break;
+    case RowFight: case RowAround: case RowMenus: { int& level = *levelOf(focus_.on, set); level = turn ? std::clamp(level + 10 * turn, 0, 100) : level >= 100 ? 0 : level + 10; break; }
     case RowQuality: set.quality = turn ? std::clamp(set.quality + turn, -1, 2) : (set.quality + 2) % 4 - 1; break;
+    case RowScale: {                               // Auto, then 50 to 100
+      const int now = set.scale ? set.scale / 10 - 4 : 0, next = turn ? std::clamp(now + turn, 0, 6) : (now + 1) % 7;
+      set.scale = next ? (next + 4) * 10 : 0;
+      break;
+    }
+    case RowSync: set.vsync = !set.vsync; break;
+    case RowLimit: {
+      const int n = int(std::size(Settings::kLimits)), now = int(std::find(std::begin(Settings::kLimits), std::end(Settings::kLimits), set.limit) - std::begin(Settings::kLimits)) % n;
+      set.limit = Settings::kLimits[turn ? std::clamp(now + turn, 0, n - 1) : (now + 1) % n];
+      break;
+    }
     case RowShake: set.shake = turn ? std::clamp(set.shake + 50 * turn, 0, 100) : (set.shake + 50) % 150; break;
     case RowNumbers: set.numbers = !set.numbers; break;
     case RowFullscreen: set.fullscreen = !set.fullscreen; break;
@@ -52,34 +87,74 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
 }
 
 void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
-  constexpr std::pair<const char*, const char*> kRows[] = {{"Volume", "M turns the sound off and on"}, {"Picture quality", "Lower is faster. Auto follows your PC"}, {"Camera shake", "How hard blows rattle the view"}, {"Damage numbers", "Over whoever is hit"},
-                                                           {"Fullscreen", "F11 does the same"}, {"Show speed", "F3 does the same, F4 copies it"}, {"Aim help", "Controller only: bends your aim to an opponent close to its line"}, {"Look speed", "Halden Roe only: how fast his view turns"}, {"Beat timing", "Ambrose Pell: raise it if you press late"}};
-  const int volume = set.muted ? 0 : set.volume;
-  for (int i = 0; i < RowBack; ++i) {
-    const Box b = rowBox(at, i), c = control(b);
+  struct Words { const char *name, *note; };
+  const auto words = [&](Row r) -> Words {
+    switch (r) {
+      case RowShake: return {"Camera shake", "How hard blows rattle the view"};
+      case RowNumbers: return {"Damage numbers", "Over whoever is hit"};
+      case RowHelp: return {"Aim help", controllerName().empty() ? "Bends a controller's aim. None is connected" : "Bends the controller's aim to an opponent"};
+      case RowLook: return {"Look speed", "Halden Roe only: how fast his view turns"};
+      case RowQuality: return {"Picture quality", "Lower is faster. Auto follows your PC"};
+      case RowScale: return {"Picture scale", "Lower is faster. Auto drops only if it must"};
+      case RowSync: return {"Vertical sync", "Off reacts sooner, but the picture may tear"};
+      case RowLimit: return {"Frame limit", "Keeps the PC cooler and quieter"};
+      case RowFullscreen: return {"Fullscreen", "F11 does the same"};
+      case RowFrames: return {"Show speed", "F3 does the same, F4 copies it"};
+      case RowVolume: return {"Volume", "Of everything. M turns it off and on"};
+      case RowFight: return {"Fight", "Blows, abilities, steps, songs"};
+      case RowAround: return {"Surroundings", "Wind, water and the place itself"};
+      case RowMenus: return {"Menus", "Buttons and the end of a match"};
+      case RowBeat: return {"Beat timing", "Ambrose Pell: raise it if you press late"};
+      default: return {"", ""};
+    }
+  };
+  const auto word = [&](Row r) -> std::string {
+    constexpr const char* kQuality[] = {"Auto", "Low", "Medium", "High"};
+    switch (r) {
+      case RowShake: return set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full";
+      case RowLook: return std::to_string(set.look) + "%";
+      case RowQuality: return kQuality[set.quality + 1];
+      case RowScale: return set.scale ? std::to_string(set.scale) + "%" : "Auto";
+      case RowLimit: return set.limit ? std::to_string(set.limit) + " fps" : "None";
+      case RowBeat: return (set.beat > 0 ? "+" : "") + std::to_string(set.beat) + " ms";
+      default: return (r == RowNumbers ? set.numbers : r == RowFullscreen ? set.fullscreen : r == RowFrames ? set.frames : r == RowSync ? set.vsync : set.aimHelp) ? "On" : "Off";
+    }
+  };
+  for (int t = 0; t < kTabs; ++t) {
+    const Box b = tabBox(at, t);
+    const bool open = tab_ == t, on = focus_.on == RowTab + t;
+    if (open) ui.shade(b, with(kBrass, .30f), with(kBrass, .06f), {0, 1}, 3), ui.rect({{b.pos.x, b.bottom() - 3}, {b.size.x, 3}}, kBrass);
+    else ui.rect(b, {.055f, .057f, .068f, on ? .95f : .70f}, 3);
+    ui.frame(b, open ? with(kBrass, .9f) : with(kBone, on ? .45f : .14f), 1, 3);
+    ui.text(b.mid(), kTabNames[t], {21, open || on ? kBone : kDim, kNarrow, .06f, 1, 0});
+  }
+  const float middle = tabBox(at, 0).mid().y, end = tabBox(at, kTabs - 1).right() + 10;
+  ui.key({at.x + 24 - Ui::keyWidth("Q", 24), middle}, "Q", 24), ui.key({end, middle}, "E", 24);
+  const std::vector<Row>& rows = rowsOf(tab_);
+  for (size_t place = 0; place < rows.size(); ++place) {
+    const Row i = rows[place];
+    const Box b = rowBox(at, int(place)), c = control(b);
     const bool on = focus_.on == i;
     const float glow = on ? ease(focus_.lit) : 0, y = b.mid().y;
     if (on) ui.shade(b, with(kBrass, .20f * glow), with(kBrass, .02f), {1, 0});
     if (on) ui.rect({b.pos, {2, b.size.y}}, with(kGlow, glow));
     ui.rect({{b.pos.x, b.bottom() + 3}, {b.size.x, 1}}, with(kBone, .08f));
-    ui.text({b.pos.x + 18, y - 9}, kRows[i].first, {23, on ? kGlow : kBone, kNarrow, .04f, 0, 0});
-    const std::string more = i != RowHelp ? kRows[i].second : controllerName().empty() ? "Bends a controller's aim to an opponent. No controller found" : "Bends the aim to an opponent. Connected: " + controllerName();
-    ui.text({b.pos.x + 18, y + 13}, Ui::fit(more, c.pos.x - b.pos.x - 30, {13, kFaint, kPlain}), {13, kFaint, kPlain, 0, 0, 0});
-    if (i == RowVolume) {
-      const float w = c.size.x - 62;
+    ui.text({b.pos.x + 18, y - 9}, words(i).name, {23, on ? kGlow : kBone, kNarrow, .04f, 0, 0});
+    ui.text({b.pos.x + 18, y + 13}, Ui::fit(words(i).note, c.pos.x - b.pos.x - 30, {13, kFaint, kPlain}), {13, kDim, kPlain, 0, 0, 0});
+    if (slides(i)) {
+      const float w = c.size.x - 62, level = float(levelOf(i, set)) / 100;
       ui.rect({{c.pos.x, y - 2}, {w, 4}}, with(kBone, .14f), 2);
-      ui.shade({{c.pos.x, y - 2}, {w * float(volume) / 100, 4}}, kBrass, kGlow, {1, 0}, 2);
-      ui.sign(Sign::Fang, {c.pos.x + w * float(volume) / 100, y - 5}, 9, on ? kGlow : kBone);
-      ui.text({c.right(), y}, volume ? std::to_string(volume) : "Off", {22, kBone, kNarrow, .02f, 2, 0});
+      ui.shade({{c.pos.x, y - 2}, {w * level, 4}}, kBrass, kGlow, {1, 0}, 2);
+      ui.sign(Sign::Fang, {c.pos.x + w * level, y - 5}, 9, on ? kGlow : kBone);
+      ui.text({c.right(), y}, level > 0 ? std::to_string(int(std::lround(level * 100))) : "Off", {22, kBone, kNarrow, .02f, 2, 0});
       continue;
     }
-    constexpr const char* kQuality[] = {"Auto", "Low", "Medium", "High"};
-    const std::string word = i == RowLook ? std::to_string(set.look) + "%" : i == RowBeat ? (set.beat > 0 ? "+" : "") + std::to_string(set.beat) + " ms" : i == RowQuality ? kQuality[set.quality + 1] : i == RowShake ? (set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full") : (i == RowNumbers ? set.numbers : i == RowFullscreen ? set.fullscreen : i == RowFrames ? set.frames : set.aimHelp) ? "On" : "Off";
+    const std::string value = word(i);
     ui.sign(Sign::Left, {c.right() - 116, y}, 7, on ? kGlow : kFaint);
     ui.sign(Sign::Right, {c.right() - 4, y}, 7, on ? kGlow : kFaint);
-    ui.text({c.right() - 60, y}, word, {22, word == "Off" ? kDim : kBone, kNarrow, .04f, 1, 0});
+    ui.text({c.right() - 60, y}, value, {22, value == "Off" || value == "None" ? kDim : kBone, kNarrow, .04f, 1, 0});
   }
-  button(ui, rowBox(at, RowBack), "Back", focus_.on == RowBack, true, focus_.lit);
+  button(ui, backBox(at), "Back", focus_.on == RowBack, true, focus_.lit);
 }
 
 std::vector<Box> MoveList::layout(const RosterEntry& r, glm::vec2 at, float width) {
@@ -219,29 +294,63 @@ void drawMoveDetails(Ui& ui, const Content& content, const RosterEntry& r, const
   }
 }
 
-void drawControls(Ui& ui, glm::vec2 at, float width) {
+void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
+  const auto has = [&](bool there) { return !own || there; };
+  const auto changes = [&] { for (int s = 0; s < kInputSlots; ++s) if (own->choices(s) > 1) return true; return false; };
+  const bool night = has(own && std::any_of(own->things.begin(), own->things.end(), [](const ThingDef& t) { return t.glare.exists(); })), deck = has(own && own->deck.exists()), eyes = has(own && own->eyes.exists()),
+             turns = has(own && own->flat), orders = has(own && std::any_of(own->things.begin(), own->things.end(), [](const ThingDef& t) { return t.orders.exists(); }));
+  const auto only = [&](const char* name, const char* what) { return own ? std::string(1, char(std::toupper(static_cast<unsigned char>(what[0])))) + (what + 1) : std::string(name) + " only: " + what; };
+  const float pitch = 45;
+  const auto line = [&](float used, const std::string& what) {      // two lines rather than one that leaves the screen
+    const float from = std::max(150.f, used + 12);
+    const Letters large{19, kDim, kNarrow, .03f, 0, .5f}, small{17, kDim, kNarrow, .03f, 0, .5f};
+    if (Ui::width(what, large) <= width - from) ui.text({at.x + from, at.y}, what, large);
+    else {
+      const std::vector<std::string> lines = Ui::wrap(what, width - from, small);
+      for (size_t i = 0; i < lines.size(); ++i) ui.text({at.x + from, at.y + (float(i) - float(lines.size() - 1) / 2) * 19}, lines[i], small);
+    }
+    ui.rect({{at.x, at.y + 22}, {width, 1}}, with(kBone, .06f));
+    at.y += pitch;
+  };
   if (controllerPrompts()) {
-    const std::pair<std::vector<Knob>, const char*> kRows[] = {{{Knob::LeftStick}, "Move"}, {{Knob::RightStick}, "Aim. Tilt it less to aim closer"}, {{Knob::RT}, "Attack"}, {{Knob::RB, Knob::LB, Knob::LT}, "Skills"}, {{Knob::Y}, "Ultimate. In menus: ready, next, start"},
-                                                               {{Knob::A, Knob::LeftPress}, "Dash or leap"}, {{Knob::X}, "Grow a card, order a piece, turn the plane, or skill 1"}, {{Knob::Sideways}, "Change weapon, or choose for a held skill"}, {{Knob::Up, Knob::Down, Knob::RightPress}, "Use items"},
-                                                               {{Knob::B}, "Orsin Vale: pick a new card. Hask: camera view"}, {{Knob::LT, Knob::B}, "Halden Roe only: look down the sights, reload"}, {{Knob::View}, "Show the abilities during a fight"}, {{Knob::Menu}, "Menu"}};
-    for (const auto& [knobs, what] : kRows) {
+    const auto row = [&](std::initializer_list<Knob> knobs, const std::string& what) {
       float x = at.x;
       for (const Knob k : knobs) x += ui.knob({x, at.y}, k, 28) + 6;
-      ui.text({at.x + 150, at.y}, what, {19, kDim, kNarrow, .03f, 0, .5f});
-      ui.rect({{at.x, at.y + 22}, {width, 1}}, with(kBone, .06f));
-      at.y += 45;
-    }
+      line(x - at.x - 6, what);
+    };
+    row({Knob::LeftStick}, "Move"), row({Knob::RightStick}, "Aim. Tilt it less to aim closer"), row({Knob::RT}, "Attack");
+    if (!own || !eyes) row({Knob::RB, Knob::LB, Knob::LT}, "Skills");
+    else row({Knob::RB, Knob::LB, Knob::X}, "Skills");
+    row({Knob::Y}, "Ultimate. In menus: ready, next, start"), row({Knob::A, Knob::LeftPress}, "Dash or leap");
+    if (!own) row({Knob::X}, "Grow a card, order a piece, turn the plane, or skill 1");
+    else if (deck || orders || turns) row({Knob::X}, deck ? "Grow a card" : orders ? "Order a piece" : "Turn the plane");
+    if (!own || changes()) row({Knob::Sideways}, "Change weapon, or choose for a held skill");
+    row({Knob::Up, Knob::Down, Knob::RightPress}, "Use items");
+    if (!own) row({Knob::B}, "Orsin Vale: pick a new card. Hask: camera view");
+    else if (deck || night) row({Knob::B}, deck ? "Hold to pick a new card" : "A camera's picture on the whole screen");
+    if (eyes) row({Knob::LT, Knob::B}, only("Halden Roe", "look down the sights, reload"));
+    row({Knob::View}, "Show the abilities during a fight"), row({Knob::Menu}, "Menu");
     return;
   }
-  constexpr const char* kKeys[][5] = {{"W", "A", "S", "D", "Move"}, {"LMB", nullptr, nullptr, nullptr, "Attack, towards the pointer"}, {"1", "2", "3", nullptr, "Skills. Also RMB, E and F"}, {"R", nullptr, nullptr, nullptr, "Ultimate"},
-                                      {"Space", nullptr, nullptr, nullptr, "Dash or leap"}, {"Wheel", nullptr, nullptr, nullptr, "Change weapon, or choose while a skill's key is held"}, {"Z", "X", "C", nullptr, "Use items"}, {"G", nullptr, nullptr, nullptr, "Orsin Vale only: hold to pick a new card"}, {"T", nullptr, nullptr, nullptr, "Hask only: a camera's picture on the whole screen"}, {"RMB", "R", "T", nullptr, "Halden Roe only: sights, reload, ultimate. 1 to 4 are his guns"}, {"H", nullptr, nullptr, nullptr, "Show the abilities during a fight"}, {"Esc", nullptr, nullptr, nullptr, "Menu"}};
-  for (const auto& row : kKeys) {
+  const auto row = [&](std::initializer_list<const char*> keys, const std::string& what) {
     float x = at.x;
-    for (int i = 0; i < 4 && row[i]; ++i) x += ui.key({x, at.y}, row[i], 28) + 5;
-    ui.text({at.x + 150, at.y}, row[4], {19, kDim, kNarrow, .03f, 0, .5f});
-    ui.rect({{at.x, at.y + 22}, {width, 1}}, with(kBone, .06f));
-    at.y += 45;
+    for (const char* k : keys) x += ui.key({x, at.y}, k, 28) + 5;
+    line(x - at.x - 5, what);
+  };
+  row({"W", "A", "S", "D"}, "Move"), row({"LMB"}, "Attack, towards the pointer");
+  if (own && eyes) row({"RMB"}, "Look down the sights"), row({"1", "2", "3", "4"}, "Take one of the guns"), row({"R"}, "Reload"), row({"Q", "E", "F"}, "Skills"), row({"T"}, "Ultimate");
+  else {
+    row({"1", "2", "3"}, deck || orders ? "Skills. Also Q, E and F" : "Skills. Also RMB, E and F"), row({"R"}, "Ultimate");
+    if (own && (deck || orders)) row({"RMB"}, deck ? "Grow a card that flies" : "Order a piece");
   }
+  row({"Space"}, "Dash or leap");
+  if (own && turns) row({"Wheel"}, "Turn the nose by a quarter. Also V");
+  else if (!own || changes()) row({"Wheel"}, eyes && own ? "Change weapon" : "Change weapon, or choose while a skill's key is held");
+  row({"Z", "X", "C"}, "Use items");
+  if (deck) row({"G"}, only("Orsin Vale", "hold to pick a new card"));
+  if (night) row({"T"}, only("Hask", "a camera's picture on the whole screen"));
+  if (!own) row({"RMB", "R", "T"}, "Halden Roe only: sights, reload, ultimate. 1 to 4 are his guns");
+  row({"H"}, "Show the abilities during a fight"), row({"Esc"}, "Menu");
 }
 
 void drawPortrait(Ui& ui, const Content& c, const RosterEntry& r, Box b, float bright, float radius) {

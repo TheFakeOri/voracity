@@ -28,6 +28,7 @@ struct HudMode {
   bool through = false;                                // the whole screen shows its picture
   bool vivid = false;                                  // its light is on
   bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
+  float under = 0;                                     // 0..1, how much of a fighter in view the abilities at the bottom would hide, see Hud::hides
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
 };
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
@@ -51,6 +52,7 @@ public:
   void update(float dt, const World&, int player);
 
   static glm::vec2 barRoom(glm::vec2 screen, const Fighter&);    // pixels a bar needs
+  static float hides(glm::vec2 screen, glm::vec2 feet, glm::vec2 head);       // 0..1, how much of a body between these two pixels stands behind the abilities
   void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World&, const Content&, const Fighter&, const HealthView&, const std::string& name, bool alarm, float due = 0) const;   // over a head; alarm: the name is something that has happened to them; due: the damage that the player could call in from them
   void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, int player, const HudMode&) const;
 private:

@@ -140,7 +140,7 @@ int run(const Options& options) {
   config.window = window.handle;
   glfwGetFramebufferSize(window.handle, &config.width, &config.height);
   config.shadowSize = 4096;
-  config.vsync = config.adaptive = !scripted && !measured;
+  config.adaptive = !scripted && !measured, config.vsync = config.adaptive && settings.vsync;
   config.validation = options.validation;
   config.assetDir = assets;
   if (!renderer.init(config, error)) { showError(error); return 1; }
@@ -152,6 +152,7 @@ int run(const Options& options) {
     renderer.setQuality(Quality(quality < 0 ? settings.suits : quality));
   };
   if (options.portraits.empty()) setQuality();   // before the textures, which follow it
+  const auto setPicture = [&] { if (!scripted && !measured && options.portraits.empty()) renderer.setScale(float(settings.scale) / 100), renderer.setVsync(settings.vsync); };
   Content content;
   if (!loadContent(renderer, assets, content, error)) { showError(error); return 1; }
 
@@ -162,7 +163,7 @@ int run(const Options& options) {
   if (!options.mute && (!scripted || recorded)) audio.init(assets, !scripted, options.log);
   if (recorded) audio.finishLoading();
   bool away = false;                      // the player has gone to another window, so the game is quiet
-  const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()); };
+  const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()), audio.levels(Settings::loudness(settings.fight), Settings::loudness(settings.around), Settings::loudness(settings.menus)); };
   setVolume();
   int chosen[] = {0, content.playable(1) ? 1 : 0};
   for (const auto& [id, index] : {std::pair{&options.character, &chosen[0]}, std::pair{&options.versus, &chosen[1]}}) {
@@ -237,9 +238,19 @@ int run(const Options& options) {
   Speed speed;
   SpeedTest speedTest;
   double copied = -10;
-  const auto speedWords = [&] { return speed.words(renderer, quality < 0) + "\n" + gamepads.report(); };
+  const auto speedWords = [&] { return speed.words(renderer, quality < 0, settings.limit) + "\n" + gamepads.report(); };
+
+  double due = 0;                         // when the next picture may begin, with a limit
 
   for (bool running = true; running && !glfwWindowShouldClose(window.handle); ++frame) {
+    float rested = 0;
+    if (!scripted && !measured && settings.limit > 0) {      // before the keys are looked at, so that what is drawn is as fresh as can be
+      const double begun = glfwGetTime(), each = 1. / settings.limit;
+      rest(std::min(due - begun, each));
+      const double woken = glfwGetTime();
+      due = std::max(due + each, woken + each * .5);         // a late picture is not made up for
+      rested = float(woken - begun) * 1000;
+    }
     glfwPollEvents();
     InputLayer& input = window.input;
     std::vector<ScriptCommand> commands;
@@ -259,7 +270,7 @@ int run(const Options& options) {
     const double now = glfwGetTime();
     const float elapsed = float(now - last);
     last = now;
-    speed.frame(elapsed * 1000, renderer.waited());
+    speed.frame(elapsed * 1000, renderer.waited() + rested);
     if (measured && frame > 0 && !speedTest.update(renderer, elapsed * 1000, renderer.waited())) {
       logLine(speedTest.report());
       std::ofstream(std::filesystem::path(std::u8string(options.speedTest.begin(), options.speedTest.end()))) << speedTest.report();
@@ -280,6 +291,7 @@ int run(const Options& options) {
     if (input.keyPressed(GLFW_KEY_F11)) settings.fullscreen = !settings.fullscreen, settings.changed = true;
     if (window.live && settings.fullscreen != window.fullscreen) { window.toggleFullscreen(); settings.fullscreen = window.fullscreen; }
     if (quality != settings.quality) setQuality(), speed.clear();
+    setPicture();
     // Automatic quality goes down for good when even its lowest resolution is too slow. That stops the picture for a moment, so not in the middle of a fight.
     if (quality < 0 && settings.suits > 0 && renderer.struggling() && (front.open() || lobby.open() || menu.open() || game.shopping() || game.opening())) --settings.suits, settings.changed = true, setQuality(), speed.clear();
     if (settings.frames && input.keyPressed(GLFW_KEY_F4)) glfwSetClipboardString(window.handle, speedWords().c_str()), copied = now;

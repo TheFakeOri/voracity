@@ -4,6 +4,8 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <chrono>
+#include <thread>
 #include <vector>
 #ifdef _WIN32
 #include <windows.h>
@@ -54,6 +56,26 @@ static fs::path executablePath() {
 #endif
 }
 #endif
+// The system may wake us late, so the last bit is waited out awake.
+void rest(double seconds) {
+  using Clock = std::chrono::steady_clock;
+  if (!(seconds > 0)) return;
+  const auto until = Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(seconds));
+#ifdef _WIN32
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+  static const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);      // ordinary waiting takes up to 16 ms
+  constexpr double kAwake = .0008;
+  LARGE_INTEGER soon;
+  soon.QuadPart = -LONGLONG((seconds - kAwake) * 1e7);      // negative: from now on, in steps of 100 ns
+  if (timer && seconds > kAwake && SetWaitableTimer(timer, &soon, 0, nullptr, nullptr, FALSE)) WaitForSingleObject(timer, 1000);
+#else
+  constexpr double kAwake = .0003;
+  if (seconds > kAwake) std::this_thread::sleep_for(std::chrono::duration<double>(seconds - kAwake));
+#endif
+  while (Clock::now() < until) std::this_thread::yield();
+}
 static std::ofstream logFile;
 void logLine(const std::string& message) {
   static std::mutex one;

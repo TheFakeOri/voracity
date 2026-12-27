@@ -5,6 +5,7 @@
 #include <mutex>
 #include <unordered_map>
 #include "gpu.h"
+#include "hide.h"
 #include "renderer.h"
 #include "workers.h"
 namespace vor {
@@ -40,6 +41,7 @@ struct GpuModel {
   Buffer vertices, skin, indices, materials;
   std::vector<Image> images; std::vector<VkDescriptorSet> sets;   // an image that other models use too is empty here
   Buffer staging; std::vector<VkDeviceSize> imageAt; VkDeviceSize materialStride = 0;   // between stageModel and finishModel
+  std::vector<Solid> solids;          // what of it can hide other things, see Blinds
   bool dynamic = false;               // has a skin: treated as a character that stands on top of decals
 };
 struct DrawItem {
@@ -50,7 +52,7 @@ struct DrawItem {
 struct Batch { const GpuModel* model; uint32_t prim, indices, from, first, count; bool skinned, masked, core, twoSided, flipped, dynamic; };
 
 // One part of the scenery, ready to be drawn, and the squares it is sorted into.
-struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; };   // cutOut: masked even where nothing thins out
+struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; glm::mat4 world{1}; };   // cutOut: masked even where nothing thins out
 struct Square { Box box; uint32_t first = 0, count = 0; };
 enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BWalls, BBays, BRubble, BCount };
 
@@ -74,6 +76,7 @@ struct Renderer::Impl {
   Quality quality = Quality::High; const Level& level() const; void setQuality(Quality); bool createShadowMaps(); void applyLevel();
   // Lowers the resolution of the scene when the graphics card needs too long for a frame.
   static constexpr float kShares[] = {1.f, .85f, .72f, .6f, .5f};
+  float fixedShare = 0;                         // see Renderer::setScale
   VkFormat sceneFormat() const; float probe(); float strength = -1, waited = 0;      // strength: see probe, -1 = not measured yet; waited: see Renderer::waited
   int share = 0, slow = 0, quick = 0, late = 0, patience = 240; float marks[MCount]{}, gpuMs = 0, buildMs = 0; void readClock(Frame&); void adapt(float ms);
   uint32_t drawn_ = 0, triangles = 0;                                       // of the last frame
@@ -125,6 +128,7 @@ struct Renderer::Impl {
   void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform);
   std::vector<Prop> props; std::vector<Square> squares; uint32_t sceneryNumber = 0; void setScenery(const std::vector<Instance>&); void addScenery(const FrameScene&);
   struct Views { glm::vec4 camera[6], sun[4]; glm::vec3 eye; float perPixel = 0; } views;     // perPixel: metres a pixel covers at a distance of one
+  Blinds blinds; std::vector<Blinds::Piece> pieces; std::vector<uint32_t> hiding; void drawBlinds(const FrameScene&); bool inTheWay(const Box&) const;      // hiding: the props that can hide others
   void put(DrawItem&, const Box&, float scale, bool inView, bool inSun, bool still);
   static bool describe(const GpuModel&, ModelId, const MeshNode&, const Instance&, const glm::mat4& world, DrawItem&);
   void nearOccluders(const Box&, glm::vec2 origin, bool small, uint32_t lights, glm::uvec4& out) const;

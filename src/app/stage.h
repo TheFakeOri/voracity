@@ -40,7 +40,7 @@ class Stage {
 public:
   enum class Shot { Title, Menu, Pick, Versus, Results, Lobby, Portrait };
   void load(Content&);
-  void shot(Shot, bool cut = false);
+  void shot(Shot, bool cut = false, bool roomy = false);      // roomy: from farther away, for somebody who loops
   Shot shot() const { return shot_; }
   void own(bool mine) { mine_ = mine; }          // results: whether the one in front is the player
   void update(const Content&, float dt, glm::vec2 pointerNdc);
@@ -57,6 +57,7 @@ private:
   bool pair() const { return shot_ == Shot::Versus; }
   struct Ember { glm::vec3 pos, vel; float age, life, size; };
   Shot shot_ = Shot::Title;
+  bool roomy_ = false;
   View from_{}, now_{};
   float moved_ = 1, time_ = 0, pairShown_ = 0, crewShown_ = 0;
   glm::vec2 sway_{0};

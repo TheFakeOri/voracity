@@ -5,10 +5,14 @@ namespace vor {
 struct Settings {
   int volume = 80;                         // percent, in steps of ten
   bool muted = false;
+  int fight = 100, around = 100, menus = 100;      // percent of the volume, in steps of ten: what happens in the fight, the surroundings, the menus
   bool fullscreen = false;
   int quality = -1;                        // of the picture: 0 low, 1 medium, 2 high, -1 whatever suits the graphics card
   int suits = -1;                          // what turned out to suit this graphics card, for -1 above; -1 = not known yet
   std::string card;                        // its name: another card is measured again
+  int scale = 0;                           // percent of the window's width and height that the fight is drawn in, 50 to 100 in steps of ten; 0 = less only while the card can't keep up
+  bool vsync = true;                       // pictures wait for the screen
+  int limit = 0;                           // most pictures a second, one of kLimits; 0 = as many as there are
   int shake = 100;                         // percent of the camera's shaking: 0, 50 or 100
   bool numbers = true;                     // damage as numbers
   bool frames = false;                     // shows how long a frame takes
@@ -20,9 +24,11 @@ struct Settings {
   bool camps = true;                       // and whether wild creatures are about
   std::string fighter, rival;              // ids of the last ones chosen
   bool changed = false;                    // since the last load or save
+  static constexpr int kLimits[] = {0, 30, 60, 75, 90, 120, 144, 165, 240};
   void load();                             // keeps the defaults for whatever is missing or damaged
   void save();                             // only if something changed
   void turn(int steps, bool wrap);         // the volume. Also ends muted. wrap: from 100 on to 0
   float loudness() const;                  // 0..1 for the mixer; halfway sounds half as loud
+  static float loudness(int percent) { return float(percent) * float(percent) / 1e4f; }
 };
 }

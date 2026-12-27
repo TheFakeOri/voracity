@@ -145,6 +145,8 @@ public:
   static glm::vec2 textSize(const std::string&, float size, int face = 0, float tracking = 0);
   void setQuality(Quality);                               // between frames; textures loaded from then on follow it, those that are there stay
   Quality quality() const;
+  void setVsync(bool);                                    // between frames
+  void setScale(float share);                             // of the window's width and height the scene is drawn in, whatever the quality; 0 = as the quality says, and less while the card can't keep up
   Quality suggested();                                    // what this graphics card should start with; measures it the first time, which takes a tenth of a second
   bool struggling() const;                                // for seconds now it has been too slow even at the lowest resolution of this quality
   float cardTime() const, waited() const;                 // milliseconds: what the graphics card needs for a picture, 0 = unknown, and how much of the last draw() was only waiting for it or for the screen

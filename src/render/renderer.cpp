@@ -203,6 +203,7 @@ void Renderer::Impl::readClock(Frame& f) {
 void Renderer::Impl::adapt(float ms) {
   constexpr float kLate = 15.5f, kEasy = 9.5f;
   constexpr int kLast = int(std::size(kShares)) - 1;
+  if (fixedShare > 0) { slow = quick = 0, late = ms > kLate ? late + 1 : std::max(0, late - 2); return; }      // only a lower quality could help
   slow = std::max(0, slow + (ms > kLate ? 1 : -2));
   quick = ms < kEasy ? quick + 1 : 0;
   const int before = share;
@@ -670,7 +671,7 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error, const FrameSc
   const VkExtent2D want = gpu.surface ? gpu.swapExtent : VkExtent2D{width, height};
   // The scene may be smaller than the window; the interface never is.
   const auto fit = [&](float millions) { return std::min(1.f, std::sqrt(millions * 1e6f / (float(want.width) * float(want.height)))); };
-  const float most = std::max(fit(level().pixels) * kShares[share], fit(level().least));      // below that it only gets ugly
+  const float most = fixedShare > 0 ? std::min(fixedShare, 1.f) : std::max(fit(level().pixels) * kShares[share], fit(level().least));      // below that it only gets ugly
   const auto part = [&](uint32_t n) { return most > .97f ? n : std::max(16u, uint32_t(float(n) * most / 2 + .5f) * 2); };
   const VkExtent2D scene{std::min(part(want.width), want.width), std::min(part(want.height), want.height)};
   if ((want.width != rt.window.width || want.height != rt.window.height || scene.width != rt.size.width || scene.height != rt.size.height) && !createTargets(want, scene)) { error = kMemory; return false; }
@@ -886,6 +887,16 @@ bool Renderer::screenshot(const std::string& path) {
 glm::vec2 Renderer::textSize(const std::string& s, float size, int face, float tracking) { return Impl::measure(s, size, face, tracking); }
 void Renderer::setQuality(Quality q) { if (p->ready) p->setQuality(q); }
 Quality Renderer::quality() const { return p->quality; }
+void Renderer::setVsync(bool on) {
+  if (!p->ready || p->gpu.vsync == on) return;
+  p->cfg.vsync = p->gpu.vsync = on;
+  if (p->gpu.surface) p->needSwapchain = true;
+}
+void Renderer::setScale(float share) {
+  share = share > 0 ? glm::clamp(share, .25f, 1.f) : 0.f;
+  if (p->fixedShare == share) return;
+  p->fixedShare = share, p->share = p->slow = p->quick = p->late = 0;
+}
 Quality Renderer::suggested() {
   const auto& g = p->gpu;
   const bool own = g.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;

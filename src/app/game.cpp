@@ -2075,10 +2075,11 @@ Camera Game::closeUp(const FighterView& v, float side, float along) const {
     if (clear > room + .3f) room = clear, best = a;
   }
   const float turn = v.facing + (best - .16f * along * (best < 0 ? -1.f : 1.f)) * side, far = std::max(1.9f, std::min(room, 4.0f)) - .35f * along;
-  const glm::vec3 body = ground(v.pos, 1.18f), eye = body + glm::vec3(std::sin(turn) * far, .12f + .10f * along, std::cos(turn) * far);
+  const bool flat = v.def >= 0 && content_.defs[size_t(v.def)].flat;             // wings, and a loop at the end
+  const glm::vec3 body = ground(v.pos, flat ? 1.5f : 1.18f), eye = body + glm::vec3(std::sin(turn) * far, .12f + .10f * along, std::cos(turn) * far);
   const glm::vec3 look = glm::normalize(body - eye), right = glm::normalize(glm::cross(look, glm::vec3(0, 1, 0)));
   Camera c;
-  c.fovY = std::min(1.05f, 2 * std::atan(1.28f / far)), c.nearZ = .15f, c.farZ = 120;      // as much of a fighter in a corner as anywhere else
+  c.fovY = std::min(1.05f, 2 * std::atan((flat ? 1.75f : 1.28f) / far)), c.nearZ = .15f, c.farZ = 120;      // as much of a fighter in a corner as anywhere else
   c.eye = eye + right * (.52f * side), c.target = body + right * (.52f * side);
   return c;
 }
@@ -2160,7 +2161,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const int winner = victor();
   const bool posed = winner >= 0 || opening(), page = onPage() && !lens && !door;
   if (!door) scene.camera = opening() ? openingCamera() : winner >= 0 ? closeUp(views_[size_t(winner)], winner == me_ ? -1.f : 1.f, saturate((world_->phaseTime() - Hud::kEnding) / 4)) : camera_.camera();
-  scene.scenery = true, scene.sceneryThins = !lens;
+  scene.scenery = true, scene.sceneryThins = !lens && (door || posed || out_ > 0);       // nothing stands between somebody's eyes and that somebody
   if (!page) scene.decals = content_.scenery2d;
   const auto& fighters = world_->fighters();
   const float playerHealth = fighters[me_].health / std::max(1.f, world_->most(fighters[me_]));
@@ -2373,6 +2374,11 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     const Thing* t = watched();
     mode.cameras = int(all.size()), mode.camera = 1 + int(std::find(all.begin(), all.end(), t) - all.begin()), mode.through = lens != nullptr;
     mode.vivid = world_->vivid(*t);
+  }
+  for (size_t i = 0; i < fighters.size() && !eyes && !lens && !posed; ++i) {      // only those who can be seen, or the bar would tell where the others are
+    glm::vec2 feet, head;
+    if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
+    if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * saturate(views_[i].seen * 2 - 1));
   }
   mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack] || eyes) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read

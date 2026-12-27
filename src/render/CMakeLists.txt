@@ -1,5 +1,5 @@
 find_package(Threads REQUIRED)
-add_library(vor_render STATIC renderer.cpp gpu.cpp pipelines.cpp models.cpp scene.cpp gltf.cpp lod.cpp texture.cpp environment.cpp text.cpp vendor.cpp renderer.h
+add_library(vor_render STATIC renderer.cpp gpu.cpp pipelines.cpp models.cpp scene.cpp hide.cpp gltf.cpp lod.cpp texture.cpp environment.cpp text.cpp vendor.cpp renderer.h
   ${CMAKE_SOURCE_DIR}/third_party/meshoptimizer/allocator.cpp ${CMAKE_SOURCE_DIR}/third_party/meshoptimizer/simplifier.cpp ${CMAKE_SOURCE_DIR}/third_party/meshoptimizer/vcacheoptimizer.cpp)
 target_include_directories(vor_render SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/meshoptimizer)
 target_include_directories(vor_render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

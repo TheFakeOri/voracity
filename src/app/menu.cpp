@@ -45,7 +45,7 @@ void PauseMenu::draw(FrameScene& s, glm::vec2 screen, const Content& content, co
   ui.shade({{at.x - 220, 0}, {ui.room.x - at.x + 220, ui.room.y}}, {.006f, .007f, .010f, 0}, {.006f, .007f, .010f, .80f}, {1, 0});
   if (settings_) {
     ui.text({at.x, 118}, "CONTROLS", {17, kBrass, kNarrow, .28f});
-    drawControls(ui, at + glm::vec2(0, 16), kWidth);
+    drawControls(ui, at + glm::vec2(0, 16), kWidth, &content.defs[size_t(me.def)]);
   } else {
     ui.text({at.x, 118}, upper(content.defs[size_t(me.def)].name), {30, kBone, kTitle, .06f});
     const std::vector<Box> rows = MoveList::layout(me, at, kWidth);

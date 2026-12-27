@@ -34,6 +34,7 @@ public:
   void ear(glm::vec2 pos, glm::vec2 right = {1, 0});           // where the listener stands, and which way its right ear points
   void update(float dt);                                       // once per frame, after the calls above
   void volume(float);                                          // 0..1
+  void levels(float world, float air, float menu);              // 0..1 each, on top of the volume: the fight, the ambience, the menus
   void pause(bool);                                            // stops the fight; ambience and menu go on
   void deafen(float seconds);                                  // everything dull and far away for a while
   void reset();                                                // ends every sound of the fight

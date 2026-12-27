@@ -25,11 +25,11 @@ void Speed::frame(float ms, float waited) {
   processor_ += (busy - processor_) * (processor_ > 0 ? .05f : 1.f);
 }
 void Speed::clear() { last_.clear(), at_ = 0, processor_ = 0; }
-std::string Speed::words(const Renderer& r, bool automatic) const {
+std::string Speed::words(const Renderer& r, bool automatic, int limit) const {
   const float ms = mean(last_), card = r.cardTime();
   std::string s = printed("%.0f fps (%.1f ms), slowest 1%%: %.0f fps\n", double(rate(ms)), double(ms), double(rate(slowest(last_))));
-  const char* limit = ms < 17.5f ? "Fast enough" : card > processor_ ? "Held up by: graphics card" : "Held up by: processor";
-  s += card > 0 ? printed("%s. Graphics card %.1f ms, processor %.1f ms\n", limit, double(card), double(processor_)) : printed("Processor %.1f ms\n", double(processor_));
+  const char* by = limit > 0 && ms < 1100.f / float(limit) ? "At your frame limit" : ms < 17.5f ? "Fast enough" : card > processor_ ? "Held up by: graphics card" : "Held up by: processor";
+  s += card > 0 ? printed("%s. Graphics card %.1f ms, processor %.1f ms\n", by, double(card), double(processor_)) : printed("Processor %.1f ms\n", double(processor_));
   return s + hardware(r) + "\n" + (automatic ? "Quality is automatic. " : "") + r.report();
 }
 
