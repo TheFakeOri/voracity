@@ -151,7 +151,19 @@ struct Teller {
         case EffectKind::Lob: if (!e.what.empty()) thing(e.index, false); break;
         case EffectKind::Trigger: thing(e.index, true); break;
         case EffectKind::Summon: summoned(e.index, e.count); break;
-        case EffectKind::Become: if (e.lasts > 0) note("Lasts " + seconds(e.lasts * (1 + has.abilities))); break;
+        case EffectKind::Become:
+          if (e.lasts > 0) note("Lasts " + seconds(e.lasts * (1 + has.abilities)));
+          if (e.index >= 0) {
+            const CharacterDef& next = defs[size_t(e.index)];
+            const auto tell = [&](const float (&v)[kDamageTypes], const std::string& front, const std::string& back) {
+              if (v[0] == v[1]) { if (v[0] > 0) note(front + percent(v[0]) + back + "damage"); return; }
+              if (v[0] > 0) note(front + percent(v[0]) + back + "physical damage");
+              if (v[1] > 0) note(front + percent(v[1]) + back + "magical damage");
+            };
+            tell(next.resist, "In that form you take ", " less ");
+            tell(next.leech, "In that form you heal by ", " of your ");
+          }
+          break;
         case EffectKind::SwapWeapon: if (e.shots > 0) other(e.shots); break;
         case EffectKind::Touch: note(percent(defs[size_t(def)].coil.stronger) + " more damage when you are full-grown");
           if (defs[size_t(def)].coil.soft > 0) note("Your head takes " + percent(defs[size_t(def)].coil.soft) + " more damage");

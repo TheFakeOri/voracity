@@ -1686,6 +1686,26 @@ TEST(things, forms_wear_off) {
   r.tap(Ult); r.step(60);
   CHECK(r.me().def == 1 && r.me().castSlot == Attack);
 }
+TEST(things, the_hush_is_tough_and_feeds) {
+  const auto defs = shipped();
+  const auto who = [&](const char* id) { for (size_t i = 0; i < defs.size(); ++i) if (defs[i].id == id) return i; return size_t(0); };
+  for (const int type : {0, 1}) {
+    NEAR(defs[who("hush")].resist[type], .4, 1e-4);
+    NEAR(defs[who("hush")].leech[type], .3, 1e-4);
+    CHECK(defs[who("hask")].resist[type] == 0 && defs[who("hask")].leech[type] == 0);     // only while he is the wolf
+    CharacterDef wolf = brawler(), foe = brawler();
+    for (CharacterDef* c : {&wolf, &foe}) c->health = 200, c->abilities[Attack].effects[0].damage = 50, c->abilities[Attack].effects[0].type = DamageType(type);
+    wolf.resist[type] = .4f, wolf.leech[type] = .3f;
+    Rig r(flat(), {wolf, foe}, 1, {0, 0}, Brain::Dummy, {1.8f, 0});
+    const_cast<Fighter&>(r.me()).health = 100;
+    r.tap(Attack), r.step(30);
+    NEAR(r.foe().health, 150, 1e-3);
+    NEAR(r.me().health, 115, 1e-3);
+    const_cast<Fighter&>(r.me()).health = 190;
+    r.step(60), r.tap(Attack), r.step(30);
+    NEAR(r.me().health, 200, 1e-3);                     // never more than all of it
+  }
+}
 TEST(things, light_marks_and_shields_hold) {
   CharacterDef c = brawler(), prey = brawler();
   c.beam = {6, .3f, .1f};
@@ -1971,9 +1991,9 @@ TEST(lasting, sixty_in_the_light_are_a_stun) {
   CHECK(r.foe().lit == 42 && r.foe().stunned == 0);
   r.blow();
   CHECK(r.foe().lit == 60 && r.foe().lasting.size() == 2);
-  NEAR(r.foe().stunned, 3.5, .02);
+  NEAR(r.foe().stunned, 2, .02);
   r.blow();                                                                      // nothing is added or renewed meanwhile
-  CHECK(r.foe().lit == 60 && r.foe().stunned < 3.5f - .4f);
+  CHECK(r.foe().lit == 60 && r.foe().stunned < 2 - .4f);
   const float left = r.foe().stunned;
   r.step(int(left * 60) - 2);
   CHECK(r.foe().lit == 60 && r.foe().stunned > 0);
@@ -2480,7 +2500,7 @@ TEST(items, stacks_scars_and_streaks) {
     b.use(0); CHECK(b.at(0).itemWait[i] == 0);                                  // nothing to double, so it stays ready
     const auto quick = [&] { b.tap(0, Attack, 35); };
     quick(), quick(); CHECK(stacks(b, 1, "bleed") == 2); const float left = b.at(1).lasting[0].left; b.use(0); CHECK(stacks(b, 1, "bleed") == 4 && b.at(1).lasting[0].left < left); NEAR(b.at(0).itemWait[i], 120, .1); }
-  { CharacterDef a = c; Effect lamp = effect(EffectKind::Projectile); lamp.light = 35; a.abilities[Skill].effects = {lamp}; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); b.tap(0, Skill, 20); CHECK(b.at(1).lit == 35); b.use(0); CHECK(b.at(1).lit == 60 && b.at(1).stunned > 3); }
+  { CharacterDef a = c; Effect lamp = effect(EffectKind::Projectile); lamp.light = 35; a.abilities[Skill].effects = {lamp}; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); b.tap(0, Skill, 20); CHECK(b.at(1).lit == 35); b.use(0); CHECK(b.at(1).lit == 60 && b.at(1).stunned > 1.8f); }
   CharacterDef gun = c;
   gun.abilities[Attack] = once("gun", effect(EffectKind::Projectile), .2f);
   gun.abilities[Attack].shells = 100, gun.abilities[Attack].reload = 1;

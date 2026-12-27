@@ -1293,7 +1293,7 @@ void World::Ops::applyHits() {
       end.fighter = h.attacker, end.other = h.victim;
     }
     if (!t.wild()) enrage(w.fighters_[size_t(h.attacker)], damage);      // no ultimate from those who can hardly defend themselves
-    if (const float back = damage * (w.stats(gains).leech[size_t(e.type)] + gift.leech[size_t(e.type)]); back > 0 && gains.act != Act::Dead && gains.health > 0) gains.health = std::min(w.most(gains), gains.health + std::min(back, before));
+    if (const float back = damage * (w.def(gains.def).leech[size_t(e.type)] + w.stats(gains).leech[size_t(e.type)] + gift.leech[size_t(e.type)]); back > 0 && gains.act != Act::Dead && gains.health > 0) gains.health = std::min(w.most(gains), gains.health + std::min(back, before));
     if (const int i = damage > 0 && e.type == DamageType::Magical ? trick(gains, Trick::Expose) : -1; i >= 0) {      // burning, items and creatures count as well
       const auto did = [&](int whom) { return std::any_of(exposed.begin(), exposed.end(), [&](const std::pair<int, int>& x) { return x.first == gains.id && (whom < 0 || x.second == whom); }); };
       if ((gains.itemWait[i] <= 0 || did(-1)) && !did(t.id)) {

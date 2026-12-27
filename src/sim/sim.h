@@ -328,7 +328,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
   std::vector<LastingDef> lasting;             // its own lasting effects
   bool loads() const { for (int i = 0; i < choices(0); ++i) if (ability(0, i).shells > 0) return true; return false; }    // has a weapon that needs ammo
   bool blind = false;                          // sees no opponents and nothing of theirs, only the noise they make (see Noise)
-  float bonus[kDamageTypes]{}, resist[kDamageTypes]{};   // by DamageType: a fraction more damage dealt, and less taken
+  float bonus[kDamageTypes]{}, resist[kDamageTypes]{}, leech[kDamageTypes]{};   // by DamageType: a fraction more damage dealt, less taken, and how much of the damage dealt comes back as health
   // The weapon can be put away, and is at the start of a round. Abilities say when it goes in and comes out (Effect::blade).
   struct Sheath { bool there = false; float speed = 0; bool exists() const { return there; } } sheath;   // speed: a fraction faster while it is in there
   bool hidden = false;                         // can't be chosen: a creature, or another form of somebody

@@ -497,7 +497,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "eyes", "tall", "sheath", "glide", "chased", "coil", "music"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "leech", "eyes", "tall", "sheath", "glide", "chased", "coil", "music"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -556,6 +556,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   n.get("tall", c.tall, .2f, 20);
   byType(n, "bonus", c.bonus, -.9f, 10);
   byType(n, "resist", c.resist, -10, .9f);
+  byType(n, "leech", c.leech, 0, 10);
   if (n.has("lasting")) for (const auto& item : n.at("lasting").object().j->items()) c.lasting.push_back(readLasting(n.at("lasting").at(item.key()), item.key()));
   n.get("girth", c.girth, 0, 3);
   if (n.has("beam")) {
