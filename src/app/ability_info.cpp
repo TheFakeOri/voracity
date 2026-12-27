@@ -296,7 +296,14 @@ struct Teller {
       } else if (!d->twice) note(d->name + (d->gift.size > 0 && d->gift.damage[0] <= 0 && d->gift.damage[1] <= 0 ? " makes it larger" : " makes it stronger"));
     }
   }
-  float inARow() const { return f && f->def == def ? 1 + defs[size_t(def)].music.boost(f->run) : 1.f; }
+  // How much the choice of speed and notes makes of everything, and with it the level of the songs and the run of notes.
+  float choice() const {
+    const Fighter usual;
+    const Fighter& who = f && f->def == def ? *f : usual;
+    const MusicDef& m = defs[size_t(def)].music;
+    return m.exists() ? m.power(who.speed, who.touch) : 1.f;
+  }
+  float flair() const { return f && f->def == def && defs[size_t(def)].music.exists() ? w->flair(*f) : choice(); }
   void stages(const MusicDef& music) {
     std::string row;
     for (const MusicDef::Stage& each : music.stages) row += (row.empty() ? "" : ", ") + std::to_string(each.run) + ": +" + percent(each.boost);
@@ -311,9 +318,12 @@ struct Teller {
     for (const Effect& e : a.near) if (e.kind == EffectKind::Dash && e.invulnerable) note("Close to the beat is enough for nothing to hit you on the way");
   }
   // One part of a song in one line: what it does to them, and what it gives.
-  void part(const std::vector<Effect>& list) {
+  void part(const std::vector<Effect>& list, float worth = 1) {
     const size_t from = out.lines.size();
-    effects(list, inARow(), false);
+    effects(list, flair() * worth, false);
+    for (size_t i = from; i < out.lines.size(); ++i) {
+      if (AbilityInfo::Line& l = out.lines[i]; l.usual *= choice() * worth, l.gives != AbilityInfo::Gives::Damage) l.amount *= flair() * worth;
+    }
     const auto gift = [](const AbilityInfo::Line& l) { return l.gives != AbilityInfo::Gives::Damage; };
     if (from >= out.lines.size() || gift(out.lines[from])) return;
     for (size_t i = from + 1; i < out.lines.size(); ++i)
@@ -321,23 +331,28 @@ struct Teller {
     out.lines.erase(std::remove_if(out.lines.begin() + std::ptrdiff_t(from), out.lines.end(), gift), out.lines.end());
   }
   void song(const SongDef& s, const MusicDef& music) {
+    const float worth = s.verses.front().sheets[size_t(f && f->def == def ? f->touch : 0) * music.tempos.size()].worth;      // few notes do more each
     constexpr const char* kKey[] = {"First key: ", "Second key: ", "Third key: "};
     const auto same = [&](int a, int b) { return std::equal(s.keys[a].begin(), s.keys[a].end(), s.keys[b].begin(), s.keys[b].end(), [](const Effect& x, const Effect& y) { return alike(x, y) && x.fx == y.fx; }); };
     for (int k = 0; k < 3; ++k) {
       if (k > 0 && same(k, k - 1)) continue;
       const bool all = k == 0 && same(0, 1) && same(1, 2);
       before = all ? "Each note: " : k < 2 && same(k, k + 1) ? k == 0 ? "First and second key: " : "Second and third key: " : kKey[k];
-      part(s.keys[k]);
+      part(s.keys[k], worth);
       if (all) break;
     }
-    if (!s.sustain.empty()) before = "While you hold a long note, every half beat: ", part(s.sustain);
-    if (!s.finale.empty()) before = "The last note, after a perfect song: ", part(s.finale);
+    const size_t told = out.notes.size();                    // that a long note slows as well is no news
+    if (!s.sustain.empty()) before = "While you hold a long note, every half beat: ", part(s.sustain), out.notes.resize(told);
+    if (!s.finale.empty()) before = "The last chord, after a perfect song: ", part(s.finale);
     before.clear();
-    note("A note that is only close to the beat does " + percent(World::kNearly) + " as much. A wrong one jams its key for a moment");
-    if (s.encore > 0) note("Without a mistake the wait gets " + percent(s.encore) + " shorter");
+    note("A note close to the beat does " + percent(World::kNearly) + " as much, a wrong one jams its key");
+    std::string row;
+    for (const float level : music.levels) if (level > music.levels.front()) row += (row.empty() ? "" : ", ") + std::string("+") + percent(level / music.levels.front() - 1);
+    note("Each part played well makes the rest faster, and stronger: " + row);
+    note("End it early, and the chord is worth what you played and the wait is shorter" + (s.encore > 0 ? ". Without a mistake: " + percent(s.encore) + " shorter" : std::string()));
     int notes = 0;
-    for (const SongDef::Verse& v : s.verses) notes = std::max(notes, int(v.notes.size()));
-    out.facts.push_back(std::to_string(s.verses.front().length / std::max(1, music.beat)) + " beats, up to " + std::to_string(notes) + " notes");
+    for (const SongDef::Verse& v : s.verses) notes = std::max(notes, int(v.sheets.back().notes.size()));
+    out.facts.push_back(std::to_string(s.parts.size()) + " parts of " + std::to_string(s.verses.front().beats) + " beats, up to " + std::to_string(notes) + " notes each");
   }
   AbilityInfo done() {
     for (AbilityInfo::Line& l : out.lines) if (!l.how.empty()) l.how[0] = char(std::toupper(static_cast<unsigned char>(l.how[0])));
@@ -357,9 +372,10 @@ struct Teller {
     for (const int n : a.needed) if (n <= OfThing) note("Uses up a " + d.things[size_t(OfThing - n)].name + " within " + metres(kAtHand) + " of you");
     const std::vector<Effect>& list = a.list(raging, false, a.charge.exists(), a.keepsTime() ? Sharp : Unheard);
     if (a.keepsTime()) before = "Right on the beat: ";
-    effects(list, strength * inARow(), weapon);
+    effects(list, strength * flair(), weapon);
+    for (AbilityInfo::Line& l : out.lines) if (l.gives == AbilityInfo::Gives::Damage) l.usual *= choice();
     before.clear();
-    if (a.keepsTime()) beside(a, strength * inARow(), weapon);
+    if (a.keepsTime()) beside(a, strength * flair(), weapon);
     if (a.keepsTime() && weapon) stages(d.music);
     if (a.song.exists()) song(a.song, d.music);
     if (a.charge.exists()) {

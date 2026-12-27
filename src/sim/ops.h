@@ -93,14 +93,16 @@ struct World::Ops {
   void press(const Fighter&, Input&);               // the keys of a bot
   void level(const Fighter&, Input&);               // a bot with eyes: how steeply it aims, and whether down the sights
   // Music (song.cpp)
-  void keepTime(Fighter&);                          // the clock, notes that go by, and a run that fades
+  void keepTime(Fighter&, const Input&);            // the clock, notes that go by, and a run that fades
   void openSong(Fighter&, int slot, int pick);
   void playKey(Fighter&, int key, bool pressed, const Input&);   // one of the three while a song is on
   void sing(Fighter&, const std::vector<Effect>&, float strength, glm::vec2 aim);
-  void closeSong(Fighter&, bool ended);
+  void chord(Fighter&, glm::vec2 aim);              // the last one
+  void closeSong(Fighter&, bool ended);             // and not cut short
   void falter(Fighter&);                            // a mistake
   void inTime(Fighter&, uint8_t verdict, int slot);
   void accompany(const Fighter&, Input&);           // a bot's part in that
+  bool idles(const Fighter&) const;
   // Things
   void place(Fighter&, const Effect&);
   Thing* put(const Fighter& owner, int kind, glm::vec2 pos, float angle, int slot, int from = -1, int def = -1);   // def: whose kind of thing it is, if it isn't the owner's
