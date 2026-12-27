@@ -163,15 +163,22 @@ int run(const Options& options) {
   if (!options.mute && (!scripted || recorded)) audio.init(assets, !scripted, options.log);
   if (recorded) audio.finishLoading();
   bool away = false;                      // the player has gone to another window, so the game is quiet
-  const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()), audio.levels(Settings::loudness(settings.fight), Settings::loudness(settings.around), Settings::loudness(settings.menus)); };
+  const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()), audio.levels(Settings::loudness(settings.fight), Settings::loudness(settings.around), Settings::loudness(settings.menus), Settings::loudness(settings.music)); };
   setVolume();
   int chosen[] = {0, content.playable(1) ? 1 : 0};
   for (const auto& [id, index] : {std::pair{&options.character, &chosen[0]}, std::pair{&options.versus, &chosen[1]}}) {
     if (id->empty()) continue;
     if (*index = content.find(*id); !content.playable(*index)) { showError("There is no character called " + *id + "."); return 2; }
   }
+  int map = 0;
+  if (!options.map.empty()) {
+    const std::vector<std::string> names{"knellwater", "ruins"};
+    map = int(std::find(names.begin(), names.end(), options.map) - names.begin());
+    if (map >= int(content.arenas.size())) { showError("There is no arena called " + options.map + "."); return 2; }
+  }
   const bool begins = options.menu || !options.direct;      // with the title screen, else straight in a fight
   const Roster roster = loadRoster(content);
+  FightKeys::use(&settings.keys);
   Stage stage;
   stage.load(content);
   if (!options.portraits.empty()) {
@@ -197,12 +204,25 @@ int run(const Options& options) {
     }
     return 0;
   }
-  Front front(content, roster, settings, stage);
+  Lessons lessons;
+  if (!lessons.load(assets + "/ui/lessons.json", content.defs, error)) logLine("there is no practice: " + error);
+  Mastery mastery;
+  if (!mastery.load(assets + "/ui/mastery.json", content.defs, error)) logLine("there is nothing to earn: " + error);
+  Progress progress(mastery);
+  if (!scripted && !measured) progress.open(settingsFolder().empty() ? "" : settingsFolder() + "/progress.json", content.defs);
+  else if (!options.progress.empty()) progress.open(options.progress, content.defs);
+  Front front(content, roster, settings, stage, progress);
   if (begins && options.character.empty()) chosen[0] = front.plan.me;
   if (begins && options.versus.empty()) chosen[1] = front.plan.rival;
   front.plan.me = chosen[0], front.plan.rival = chosen[1];
+  if (scripted) front.repeat(options.seed);
   for (int i : chosen) if (!content.prepare(i, error)) { showError(error); return 1; }
+  if (options.map.empty() && begins) map = front.plan.map; else front.plan.map = map;
+  content.enter(map);
   Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
+  game.keep(&progress);
+  Game again(content, roster, &sounds);      // plays the last seconds of a round once more
+  bool showing = false;
   game.setSongs(settings.songs);
   Builds& builds = game.builds();
   if (!content.shop.items.empty() && !loadAdvice(assets + "/builds.json", content.shop, builds.advice, error)) logLine("no items are recommended for anybody: " + error);
@@ -212,13 +232,15 @@ int run(const Options& options) {
   builds.paste = [&] { const char* text = glfwGetClipboardString(window.handle); return std::string(text ? text : ""); };
   if (options.rounds) front.plan.rounds = options.rounds;
   if (options.level >= 0) front.plan.level = options.level;
-  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft, options.camps}, game.start(front.plan, true);
+  if (options.mode) front.plan.kind = options.mode;
+  if (!begins && options.rounds) front.plan = {chosen[0], chosen[1], options.rounds, front.plan.level, false, options.draft, options.camps, options.mode, map}, front.settle(), game.start(front.plan, true);
   else if (chosen[0] != game.character() || chosen[1] != game.opponent()) game.choose(chosen[0], chosen[1]);
   if (!scripted) game.loadInBackground();
   if (options.zoom != 1) game.setZoom(options.zoom);
   PauseMenu menu;
-  net::Session session(content.arena, content.defs, net::versionOf(content.rules, content.arena, content.defs, content.shop), content.shop);
-  OnlineMenu lobby(session, content, roster, stage);
+  net::Session session(content.arenas[0], content.defs, net::versionOf(content.rules, content.arenas[0], content.defs, content.shop), content.shop);
+  for (size_t i = 1; i < content.arenas.size(); ++i) session.alsoAt(content.arenas[i]);
+  OnlineMenu lobby(session, content, roster, stage, mastery);
   session.update(glfwGetTime());
   session.choose(chosen[0]);
   if (options.host) session.hostLocal(options.host);
@@ -302,17 +324,21 @@ int run(const Options& options) {
     // What the other players and Steam have to say. A match opens and closes by itself.
     using Stage = net::Session::Stage;
     session.update(now);
+    { const Look look = progress.look(session.me().character); session.wear(look.dye, look.title); }
     const auto openLobby = [&] { menu.hide(); front.close(); lobby.show(game.online() ? game.character() : front.plan.me); input.releaseAll(); };
     if (net::Rollback* match = session.match(); match && session.number() != matchNumber) {
       matchNumber = session.number();
       game.startOnline(*match, session.names());
+      std::vector<Game::Worn> worn;
+      for (const net::Session::Shown& s : session.shown()) worn.push_back({mastery.color(s.dye), mastery.title(s.character, s.title)});
+      game.wear(std::move(worn));
       menu.hide(); lobby.hide(); front.close();
       input.releaseAll();
       accumulator = waiting = 0;
     } else if (!match && game.online()) {
       const MatchReport report = game.report();
       game.endOnline();
-      if (session.stage() == Stage::Lobby && session.result().there) menu.hide(), front.results(report), sounds.menu(report.won() ? "victory" : "defeat");
+      if (session.stage() == Stage::Lobby && session.result().there) menu.hide(), front.results(report, progress.finish(report, 0)), sounds.menu(report.won() ? "victory" : "defeat");
       else openLobby();
     }
     const bool company = session.company(), waitedFor = session.stage() == Stage::Lobby && session.matchIsOn();
@@ -323,6 +349,7 @@ int run(const Options& options) {
     else if (invited && !session.invitation() && input.padPressed(Pad::Menu)) input.releaseAll();       // "Not now" doesn't open the menu as well
     const bool online = game.online();
     for (const net::Session::Seat& s : session.seats()) if (content.playable(s.character) && content.state(s.character) == Content::Ready::No) content.begin(s.character);     // the match should not have to wait for them
+    if (session.stage() == Stage::Lobby) content.approach(session.rules().map);
     if (!scripted) content.proceed(.006f);
     else if (front.open() || lobby.open()) while (!content.proceed(1)) std::this_thread::sleep_for(std::chrono::milliseconds(2));      // a script always sees the same
 
@@ -344,7 +371,12 @@ int run(const Options& options) {
       const Front::Ask ask = front.update(input, pointer, screen, dt, session.stage() != Stage::Off);
       sounds.menu(front.sound());
       switch (ask) {
-        case Front::Ask::Fight: game.start(front.plan, true); toFight(); break;
+        case Front::Ask::Fight:
+          game.start(front.plan, true);
+          game.wear({{mastery.color(progress.look(front.plan.me).dye), mastery.title(front.plan.me, progress.look(front.plan.me).title)}});
+          if (front.plan.practice) game.practise(lessons);
+          toFight();
+          break;
         case Front::Ask::Online: case Front::Ask::Lobby: openLobby(); break;
         case Front::Ask::Quit: running = false; break;
         case Front::Ask::None: break;
@@ -361,6 +393,7 @@ int run(const Options& options) {
         if (session.stage() != Stage::Off) items.push_back({MenuAction::Online, "Back to the lobby"});
         if (game.training()) items.push_back({MenuAction::ToggleOpponent, game.versusBot() ? "Opponent: bot" : "Opponent: dummy"});
         if (game.training()) items.push_back({MenuAction::Items, "Items"});
+        if (game.practising() && !game.practised()) items.push_back({MenuAction::Skip, "Skip this step"});
         if (game.training()) items.push_back({MenuAction::Match, "Start a real match"});
         items.insert(items.end(), {Item{MenuAction::Restart, "Start over"}, Item{MenuAction::Change, "Change fighters"}, Item{MenuAction::Settings, "Settings"}, Item{MenuAction::MainMenu, "Main menu"}});
       }
@@ -372,20 +405,24 @@ int run(const Options& options) {
         case MenuAction::Restart: menu.hide(); game.newMatch(); break;
         case MenuAction::Online: openLobby(); break;
         case MenuAction::ToggleOpponent: game.setVersusBot(!game.versusBot()); break;
+        case MenuAction::Skip: menu.hide(), game.skipStep(); break;
         case MenuAction::Items: menu.hide(), game.toggleShop(); break;
         case MenuAction::EndMatch: session.endMatch(); game.endOnline(); openLobby(); break;
         case MenuAction::LeaveMatch: session.leave(); game.endOnline(); openLobby(); break;
         case MenuAction::Change: case MenuAction::Match: case MenuAction::MainMenu:
           menu.hide();
           front.plan.me = game.character(), front.plan.rival = game.opponent(), front.plan.training = game.training() && action != MenuAction::Match;
-          if (action != MenuAction::MainMenu) front.choose(); else front.menu();
+          if (action == MenuAction::Match && game.practising()) front.against();
+          else if (action != MenuAction::MainMenu) front.choose(); else front.menu();
           break;
         case MenuAction::Settings: case MenuAction::None: break;
       }
       if (!menu.open()) toFight();
+    } else if (showing && (input.confirmed() || input.back() || input.keyPressed(GLFW_KEY_ESCAPE) || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) {
+      showing = false, input.releaseAll();
     } else if (game.shopping() && input.back() && game.shopBack()) {
       input.releaseAll();
-    } else if (game.training() && game.shopping() && (input.back() || input.keyPressed(GLFW_KEY_B))) {
+    } else if (game.training() && game.shopping() && (input.back() || settings.keys.translate(input, game.eyed()).keyPressed(GLFW_KEY_B))) {
       game.toggleShop(), sounds.menu("back"), input.releaseAll();
     } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (game.shopping() && input.back()) || (!online && (input.focusLost() || input.padLost() || minimised))) {
       menu.show(), game.letGo();
@@ -394,17 +431,24 @@ int run(const Options& options) {
       game.shop(input, pointer, screen, dt);
       if (!game.shopping()) toFight();
     } else {
-      if (input.keyPressed(GLFW_KEY_H) || input.padPressed(Pad::View)) game.toggleMoves();
+      const InputLayer keys = settings.keys.translate(input, game.eyed());
+      if (keys.keyPressed(GLFW_KEY_H) || input.padPressed(Pad::View)) game.toggleMoves();
       if (!online && game.opening() && (input.confirmed() || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
       if (input.confirmed()) game.skipEnding();
-      if (game.training()) {
-        if (input.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());
-        if (input.keyPressed(GLFW_KEY_PAGE_UP)) game.nextCharacter();
-        if (input.keyPressed(GLFW_KEY_PAGE_DOWN)) game.nextOpponent();
-        if (input.keyPressed(GLFW_KEY_BACKSPACE)) game.newMatch();
-        if (input.keyPressed(GLFW_KEY_B)) game.toggleShop(), sounds.menu("press"), input.releaseAll();
+      game.hurry(input.keyDown(GLFW_KEY_SPACE) || input.padDown(Pad::A));
+      if (game.practised() && !progress.of(game.character()).practised) progress.practised(game.character());
+      if (game.practising() && input.keyPressed(GLFW_KEY_ENTER)) {
+        if (game.practised()) front.plan.me = game.character(), front.against(), sounds.menu("press"), input.releaseAll();
+        else game.skipStep();
       }
-      if (game.finished()) front.results(game.report()), sounds.menu(game.report().won() ? "victory" : "defeat"), input.releaseAll();
+      if (game.training()) {
+        if (keys.keyPressed(GLFW_KEY_TAB)) game.setVersusBot(!game.versusBot());
+        if (keys.keyPressed(GLFW_KEY_PAGE_UP)) game.nextCharacter();
+        if (keys.keyPressed(GLFW_KEY_PAGE_DOWN)) game.nextOpponent();
+        if (keys.keyPressed(GLFW_KEY_BACKSPACE)) game.newMatch();
+        if (keys.keyPressed(GLFW_KEY_B)) game.toggleShop(), sounds.menu("press"), input.releaseAll();
+      }
+      if (game.finished()) front.results(game.report(), progress.finish(game.report(), front.plan.level)), sounds.menu(game.report().won() ? "victory" : "defeat"), input.releaseAll();
     }
     // Either a fight is on the screen, or the stage behind the menus.
     const bool staged = front.open() || lobby.open(), anyMenu = menu.open() || staged, paused = anyMenu && !game.online();      // an online match goes on behind the menu
@@ -424,9 +468,14 @@ int run(const Options& options) {
     if (gone != away) { away = gone; setVolume(); }
 
     game.setAspect(screen.x / screen.y);
-    if (!paused) {
-      if (anyMenu || game.opening() || game.shopping()) game.idle();
-      else game.collectInput(input, ndc, dt);
+    if (!paused && !showing && (scripted ? options.replays : settings.replays) && game.rerun()) showing = again.replay(game);
+    if (showing && (staged || game.shopping() || !game.rerunning())) showing = false;      // online the match does not wait
+    game.quiet(showing);
+    again.setAspect(screen.x / screen.y), again.setTaste(float(settings.shake) / 100, settings.numbers, false);
+    if (showing && !paused) showing = again.playBack(frameTime);
+    if (!paused && !(showing && !game.online())) {
+      if (anyMenu || showing || game.opening() || game.shopping()) game.idle();
+      else game.collectInput(settings.keys.translate(input, game.eyed()), ndc, dt);
       if (game.online()) {
         game.catchUp();
         bool stuck = false;
@@ -459,19 +508,20 @@ int run(const Options& options) {
       if (lobby.open()) lobby.draw(scene, screen); else front.draw(scene, screen);
     } else {
       game.point(anyMenu || input.padded() ? glm::vec2(-1) : pointer);
-      game.build(scene, screen, !paused);
+      (showing ? again : game).build(scene, screen, !paused);
       if (menu.open()) menu.draw(scene, screen, content, roster.of(game.character()), settings, game.world(), game.me());
     }
     lobby.drawNotice(scene, screen);
     drawNote(scene, screen, gamepads.notice());
     if (settings.muted) drawSoundOff(scene, screen);
     if (settings.frames) drawStats(scene, screen, speedWords(), now - copied < 2);
-    const bool inset = !staged && game.inset(second);
-    if (!renderer.draw(scene, error, inset ? &second : nullptr, staged ? nullptr : &game.views(scene, screen))) { showError(error); failed = true; break; }
+    const bool inset = !staged && !showing && game.inset(second);
+    if (!renderer.draw(scene, error, inset ? &second : nullptr, staged ? nullptr : &(showing ? again : game).views(scene, screen))) { showError(error); failed = true; break; }
     for (const ScriptCommand& c : commands)
       if (c.kind == ScriptCommand::Shot && !renderer.screenshot(c.path)) { logLine("could not write the screenshot " + c.path); failed = true; }
   }
   if (!scripted && !measured) settings.save();
+  progress.save();
   if (recorded) {
     if (!recording.save(options.soundOut)) { logLine("could not write the sound " + options.soundOut); failed = true; }
     logLine("sound: lowest gain of the limiter " + std::to_string(audio.squeezed()));

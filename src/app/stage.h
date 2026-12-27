@@ -11,6 +11,7 @@ class Performer {
 public:
   void set(int def) { if (def != def_) wanted_ = def; }       // comes in once its models are there
   void clear() { *this = {}; }
+  void dye(glm::vec3 color) { dye_ = color; }                 // for clothes and metal; black = as they are
   int def() const { return def_; }
   int wanted() const { return wanted_ >= 0 ? wanted_ : def_; }
   bool here() const { return def_ >= 0; }
@@ -28,6 +29,7 @@ private:
   int def_ = -1, wanted_ = -1, slot_ = 0, pick_ = 0, key_ = 1, clipNow_ = -1;
   Cue cue_ = Cue::None;
   std::string clip_;
+  glm::vec3 dye_{0};
   Actor actor_;
   Animator anim_;
   float facing_ = 0, shown_ = 0, idle_ = 0, left_ = 0, glow_ = 0;

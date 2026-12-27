@@ -8,8 +8,10 @@
 #include "effects.h"
 #include "eyes.h"
 #include "hud.h"
+#include "lesson.h"
+#include "progress.h"
 #include "match_stats.h"
-#include "net/rollback.h"
+#include "net/tape.h"
 #include "pad_aim.h"
 #include "props.h"
 #include "rift.h"
@@ -25,6 +27,23 @@ class Sounds;
 class Game {
 public:
   Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds = nullptr);
+  Game(Content& content, const Roster& roster, Sounds* sounds);        // only for replay()
+  // The last seconds of a round once more, out of the tape of another game and from the side of whoever struck the last blow. In replay.cpp.
+  // What the fighters wear, by fighter; black and "" = nothing of it. Forgotten with the next match.
+  struct Worn { glm::vec3 dye{0}; std::string title; };
+  void wear(std::vector<Worn> w) { worn_ = std::move(w); }
+  void keep(Progress* p) { progress_ = p; }      // counts the challenges of the player
+  // A practice with the player's fighter, step by step, in training. In lesson_view.cpp.
+  void practise(const Lessons&);
+  bool practising() const { return lesson_.on(); }
+  bool practised() const { return lesson_.done(); }
+  void skipStep() { lesson_.skip(); }
+  bool rerun();                          // now would be the time for it; true only once for each round
+  bool rerunning() const { return world_->phase() == Phase::RoundOver; }      // it may go on
+  bool replay(const Game& of);           // false = there is nothing to be seen
+  bool replaying() const { return shown_ != nullptr; }
+  bool playBack(float dt);               // instead of step() and update(). False once it is over
+  void quiet(bool on) { sounds_ = on ? nullptr : heard_; }      // while a replay is on the screen this match goes on without a sound
   void newMatch();                       // the same again
   void start(const MatchPlan&, bool opening);           // opening: the camera shows both fighters first
   void setRounds(int rounds) { rounds_ = rounds; newMatch(); }  // 0 = play on for as long as you like
@@ -34,7 +53,8 @@ public:
   bool finished() const { return !match_ && world_->matchOver() && (ended_ || world_->phaseTime() > 5.4f); }    // offline: there is a winner, and everybody has seen it
   int victor() const;                    // the fighter who has won the match, once the camera shows it; or -1. The player rather than a teammate
   void skipEnding() { if (victor() >= 0) ended_ = true; }
-  float pace() const;                    // offline: the last blow of a match in slow motion
+  void hurry(bool on) { hurry_ = on && offline_ && !match_ && crowd() && eye_ != me_ && world_->phase() == Phase::Fighting; }       // while a key is held
+  float pace() const;                    // offline: the last blow of a match in slow motion, and faster while the player hurries
   const MatchReport& report() const { return stats_.report(); }
   void nextCharacter();
   void nextOpponent();                   // any character can face any other, itself included
@@ -68,7 +88,9 @@ public:
   bool step();                                                  // one fixed simulation step; false = somebody's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
   void setTaste(float shake, bool numbers, bool aimHelp) { camera_.setShake(shake); mode_.numbers = numbers; aimHelp_ = aimHelp; }
+  void call(bool help);                  // the team, to where the player points or to its fighter
   void toggleMoves() { moves_ = !moves_; }
+  bool eyed() const { return world_->def(me().def).eyes.exists(); }      // which keys count, see Bindings
   bool looking() const { return inEyes() && !shopping(); }      // the mouse turns the view: the pointer belongs to the game
   void setLook(float speed) { look_ = speed; }
   void setAspect(float aspect) { camera_.setAspect(aspect_ = aspect); }
@@ -194,6 +216,18 @@ private:
   void coil(FrameScene&, size_t index, const Instance& head) const;
   float bitten_ = 0;                          // 0..1, whoever the camera follows is outside the safe area
   float sand_ = 0;                            // how much of a storm the player is in
+  bool teamed() const;                        // somebody fights on the player's side
+  bool prizeInView() const;
+  bool middle(const Event&);                  // the prize and the calls, in middle_view.cpp; true = it was one of those
+  void middle(FrameScene&) const;
+  void updateMiddle(float dt);
+  std::vector<HudMode::Mark> marks() const;
+  struct Ping { glm::vec2 pos; int by; bool help; float age; };
+  std::vector<Ping> pings_;
+  int prize_ = 0;                             // what the player believes to lie in the middle, a Prize::Kind
+  float prizeSoon_ = 0, prizeShown_ = 0, prizeTaken_ = 0, calling_ = 0;
+  glm::vec3 prizeColor_{1};
+  uint8_t order_ = 0;                         // a call that goes out with the next step
   void orbs(FrameScene&) const;               // for whoever eats them
   Instance fighterInstance(size_t index) const;
   const ClipSet& clipsOf(const Fighter&) const;
@@ -210,6 +244,19 @@ private:
   glm::vec3 teamColor(int team) const;        // your own team is always the blue one
   glm::vec3 colorOf(const Fighter&) const;    // as above, but teammates differ a little from the player
 
+  void lesson(FrameScene&, glm::vec2 screen) const;
+  std::vector<Worn> worn_;
+  Progress* progress_ = nullptr;
+  const Lessons* lessons_ = nullptr;
+  Lesson lesson_;
+  int striker() const;                        // who struck the last blow, if it should be shown again, or -1
+  void follow();
+  float slowed() const;
+  net::Tape tape_;
+  const net::Tape* shown_ = nullptr;               // a replay of this one
+  int again_ = 0;                             // the last round that was
+  int blow_ = -1, played_ = 0, decided_ = 0;  // blow_: who has killed last; played_: the next step of the tape; decided_: the one with the last blow
+  float owed_ = 0; bool over_ = false;
   Content& content_;
   const Roster& roster_;
   MatchStats stats_;
@@ -237,7 +284,7 @@ private:
   ShopPage page_;
   Builds builds_;
   bool browsing_ = false;
-  Sounds* sounds_ = nullptr;
+  Sounds *sounds_ = nullptr, *heard_ = nullptr;
   Input input_;
   PadAim padAim_;
   glm::vec2 orderAt_{0};                       // where an order given with a controller goes
@@ -258,6 +305,8 @@ private:
   bool versusBot_, log_, patient_ = true;
   HudMode mode_;
   int rounds_ = 0, level_ = 1;
+  std::vector<std::pair<int, int>> others_;  // in a larger offline match: character and team of everybody after the player
+  bool hurry_ = false;                       // the player has fallen and doesn't want to watch the rest
   bool draftMode_ = false, camps_ = true;    // see MatchPlan
   bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
   float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner

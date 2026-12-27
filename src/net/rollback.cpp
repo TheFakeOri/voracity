@@ -9,7 +9,6 @@ constexpr float kAimScale = 512, kRiseScale = 8192;
 constexpr int kSnapshots = Rollback::kAhead + 4;
 constexpr int kSameEvent = 20;                    // steps an event may move in time and still be the one that was shown
 constexpr int kForget = 90;
-constexpr BotLevel kStandIn = BotLevel::Normal;   // plays for whoever has left
 int16_t fixed(float metres) { return int16_t(std::lround(std::clamp(metres, -63.f, 63.f) * kAimScale)); }
 bool same(const Event& a, const Event& b) { return a.kind == b.kind && a.fighter == b.fighter && a.other == b.other && a.slot == b.slot && a.item == b.item && a.fx == b.fx; }
 }
@@ -106,6 +105,20 @@ void Rollback::step(const Command& mine, std::vector<Event>& fresh) {
   certain(fresh);
 }
 
+Rollback::Taken Rollback::taken(int step) const {
+  Taken t;
+  t.in.resize(players_.size());
+  for (size_t p = 0; p < players_.size(); ++p) {
+    if (!players_[p].there) continue;
+    if (step == players_[p].end) t.gone.push_back(int(p));
+    if (step < players_[p].end) t.in[p] = unpack(known(int(p), step));
+  }
+  return t;
+}
+const World* Rollback::before(int step) const {
+  return step == steps_ ? &now_ : step < 0 || step > steps_ || step <= steps_ - kSnapshots ? nullptr : &before_[size_t(step % kSnapshots)];
+}
+
 bool Rollback::receive(int player, int first, const std::vector<Command>& list) {
   if (!plays(player) || player == me_) return false;
   Player& p = players_[size_t(player)];
@@ -178,7 +191,7 @@ bool Rollback::load(int step, const std::vector<uint8_t>& data) {
   if (step < 0 || step > heard() || step > steps_ || step < steps_ - kKeep / 2) return false;
   World world = now_;
   if (!world.load(data)) return false;
-  now_ = std::move(world);
+  now_ = std::move(world), ++loads_;
   for (Check& c : checks_) if (c.step >= step) c = {};
   for (int s = step; s < steps_; ++s) play(s);
   wrong_ = -1;

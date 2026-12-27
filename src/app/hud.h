@@ -28,9 +28,13 @@ struct HudMode {
   bool through = false;                                // the whole screen shows its picture
   bool vivid = false;                                  // its light is on
   bool queued[kInputSlots]{};                          // pressed already, and follows after the move that is going on
+  struct Mark { glm::vec2 pos; glm::vec4 color; std::string name; float seconds; };   // a place that the player knows about, and until something happens there
+  std::vector<Mark> marks{};
+  std::string replay{};                                // whose side the last seconds are seen from once more
   int songs = 0;                                       // the speed and the notes chosen for the next one, see Game::setSongs
   float under = 0;                                     // 0..1, how much of a fighter in view the abilities at the bottom would hide, see Hud::hides
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
+  bool practice = false;                               // a panel of its own is where the title would be
 };
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
 
@@ -48,6 +52,7 @@ public:
   void fell(const std::string& by, glm::vec4 byColor, const std::string& who, glm::vec4 whoColor);      // a line at the side for a while; by: "" = nobody
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
+  void herald(const std::string& what, const std::string& line, glm::vec4 color) { herald_ = {what, line, color, 0}; }      // news for everybody, across the top
   void closes(int stage) { closes_ = 0, stage_ = stage; }      // the safe area begins to shrink
   void knell();                                        // the bell shows where everybody is, see ArenaDef::knell
   void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
@@ -71,7 +76,7 @@ private:
   void music(Ui&, Box, const World&, const Fighter&, const HudMode&) const;
   void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
-  void chart(Ui&, const Content&, const World&, const Fighter&) const;                       // the whole map in the lower left corner
+  void chart(Ui&, const Content&, const World&, const Fighter&, const HudMode&) const;                       // the whole map in the lower left corner
   bool aside(const Ui&, const ViewCamera&, glm::vec2 screen, glm::vec2 pos, glm::vec2 from, glm::vec2& at) const;     // whether that place is off the screen. at: where it is on it, or where a mark for it goes at the edge
   void cards(Ui&, const World&, const Fighter&, const CharacterLook&, const HudMode&, std::vector<Spot>&) const;
   void card(Ui&, glm::vec2 pos, float width, int picture, float tone, glm::vec4 edge, float border) const;
@@ -84,11 +89,14 @@ private:
   void watching(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void opening(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void ending(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
+  void replay(Ui&, const HudMode&) const;
   void banners(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void monitor(Ui&, const HudMode&, float top) const;       // the picture of a camera; top: where the side of the screen is free
   std::vector<Number> numbers_;
   struct Note { std::string text; glm::vec3 color; float age = 0; };
   std::vector<Note> notes_;
+  struct Herald { std::string what, line; glm::vec4 color{1}; float age = 100; } herald_;
+  void marks(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const HudMode&) const;
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it
   float ready_[SlotCount]{}, wasCooling_[SlotCount]{}, refused_[SlotCount]{}, missed_ = 0;      // missed_: what is left of the wait after a blow that met nothing; refused_: 1 when the key was pressed in vain, then falls

@@ -13,6 +13,7 @@ struct RosterEntry {
   float turn = 0;                               // for the portrait: how far the fighter turns for it
   int portrait = -1;                            // for UiRect::icon
   glm::vec3 close{.5f, .42f, .62f};             // where the face is in it, and how much around it a small portrait shows; parts of its size
+  bool eyes = false;                            // has the keys of those with eyes, see Bindings
   std::vector<RosterMove> moves;
   std::string special;                          // what the right button does, for those who grow cards or give orders
 };

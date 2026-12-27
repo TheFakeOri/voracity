@@ -10,6 +10,8 @@ struct Options {
   int rounds = 0;           // rounds that win the match when starting straight in a fight; 0 = no end
   bool draft = false;       // with items to choose from instead of the shop
   bool camps = true;        // with wild creatures
+  int mode = 0;             // of kModes in front.h
+  std::string map;          // file name of an arena without its ending; empty = the large one
   bool direct = false;      // something was asked for that skips the title screen
   uint32_t seed = 1;
   std::string script;       // empty = live input
@@ -18,6 +20,8 @@ struct Options {
   std::string portraits;    // instead of playing, write a picture of every fighter into this folder
   std::string speedTest;    // measure how fast the game runs at every quality, write it to this file and stop
   std::string assets;       // empty = search next to the executable, then the source tree
+  std::string progress;     // script mode: the file of levels and challenges; without it there are none
+  bool replays = false;     // script mode: the last blow of a round is shown again, as it is for a player
   bool realTime = false;    // script mode only: keep to the clock, as two games that play each other have to
   std::string soundOut;     // script mode only: the sound of the game goes to this .wav file
   int drawEvery = 1;        // script mode only: draw every Nth step (screenshots always draw)

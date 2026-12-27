@@ -86,6 +86,7 @@ void Hud::update(float dt, const World& world, int player) {
   hunger_ = !world.hunger() ? -1 : hunger_ < 0 ? 0 : hunger_ + dt;
   for (Number& n : numbers_) n.age += dt;
   std::erase_if(numbers_, [](const Number& n) { return n.age >= kNumberLife; });
+  if (closes_ >= 4) herald_.age += dt;
   for (Note& n : notes_) n.age += dt;
   std::erase_if(notes_, [](const Note& n) { return n.age >= kNoteLife; });
   const Fighter& f = world.fighters()[size_t(player)];
@@ -791,7 +792,7 @@ bool Hud::aside(const Ui& ui, const ViewCamera& camera, glm::vec2 screen, glm::v
 }
 
 // North is up, as on the screen. Nothing on it tells where opponents are.
-void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighter& me) const {
+void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighter& me, const HudMode& mode) const {
   if (content.chart < 0) return;
   const glm::vec2 half = content.arena.half;
   const Box b{{22, ui.room.y - 22 - kChartWide * half.y / half.x}, {kChartWide, kChartWide * half.y / half.x}};
@@ -833,10 +834,38 @@ void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighte
     if (f->act == Act::Dead || f->id == me.id || f->team != me.team) continue;
     dot(place(f->pos), 4, kMate);
   }
+  for (const HudMode::Mark& m : mode.marks) {
+    const glm::vec2 at = place(m.pos);
+    const float beat = .5f + .5f * std::sin(time_ * 5);
+    ui.frame({at - 7.f - 2 * beat, glm::vec2(14 + 4 * beat)}, with(m.color, .8f * m.color.a), 1.5f, 9);
+    dot(at, 3.2f, m.color);
+  }
   if (me.act == Act::Dead) return;
   const glm::vec2 at = place(me.pos), way = dirOf(me.facing);
   for (int i = 3; i > 0; --i) ui.rect({at + way * (4.f + 2.2f * float(i)) - (3.2f - .7f * float(i)), glm::vec2(2 * (3.2f - .7f * float(i)))}, kBone, 3);
   dot(at, 4.5f, glm::mix(kOwn, kBone, .35f));
+}
+
+// Places the player knows about, out of view: a mark at the edge of the screen, with the name of whoever calls or the seconds until something happens.
+void Hud::marks(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const World& world, const Fighter& me, const HudMode& mode) const {
+  for (const HudMode::Mark& m : mode.marks) {
+    glm::vec2 at;
+    const bool out = aside(ui, camera, screen, m.pos, me.pos, at);
+    const std::string text = m.seconds > 0 ? whole(std::ceil(m.seconds)) : out ? m.name.empty() ? whole(glm::distance(m.pos, me.pos)) + " m" : m.name : m.name;
+    if (!out && !camera.project(ground(m.pos, .1f), screen, at)) continue;
+    if (!out) at /= ui.k, at.y += 34;
+    if (out) {
+      const float beat = m.name.empty() && m.seconds <= 0 ? 0.f : .5f + .5f * std::sin(time_ * 6);
+      const Box b{at - 15.f, glm::vec2(30)};
+      ui.soft(b, with(m.color, .35f * beat * m.color.a), 12, 15);
+      ui.rect(b, with(kInk, .88f * m.color.a), 15), ui.frame(b, m.color, 2, 15);
+      ui.sign(Sign::Disc, b.mid(), 6 + 2 * beat, m.color);
+      at.y += 28;
+    }
+    const Letters l{17, m.color, kNarrow, .04f, 1, 1};
+    if (!text.empty()) ui.text(at, text, l);
+  }
+  (void)world;
 }
 
 // A chest out of view gets a mark at the edge of the screen. The nearest few are enough, but the way to the one that was called is always shown.
@@ -928,6 +957,12 @@ void Hud::clock(Ui& ui, const World& world) const {
     ui.rule({cx, y - 24}, 380 * in, with(kBrass, .9f * out)), ui.rule({cx, y + 40}, 380 * in, with(kBrass, .9f * out));
     ui.text({cx, y}, "THE BELL TOLLS", {32, with(kGlow, in * out), kTitle, .10f, 1, 1, .2f});
     ui.text({cx, y + 26}, "For a moment everybody sees where the others are.", {17, with(kBone, in * out), kNarrow, .05f, 1});
+  }
+  if (herald_.age < 4 && hunger_ < 0 && closes_ >= 4 && !herald_.what.empty()) {
+    const float in = ease(herald_.age / .4f), out = 1 - smooth((herald_.age - 3.2f) / .8f), y = 156;
+    ui.rule({cx, y - 24}, 420 * in, with(herald_.color, .9f * out)), ui.rule({cx, y + 40}, 420 * in, with(herald_.color, .9f * out));
+    ui.text({cx, y}, herald_.what, {30, with(herald_.color, in * out), kTitle, .08f, 1, 1, .2f});
+    ui.text({cx, y + 26}, herald_.line, {17, with(kBone, in * out), kNarrow, .05f, 1});
   }
   if (world.roundsToWin() > 0) ui.text({cx, 71}, "ROUND " + std::to_string(world.round()), {16, glm::mix(kDim, kBone, .5f), kNarrow, .16f, 1});
   if (hunger_ >= 0) {
@@ -1067,7 +1102,8 @@ void Hud::watching(Ui& ui, const Content& content, const Roster& roster, const W
   drawPortrait(ui, content, roster.of(f.self), face);
   ui.text({face.right() + 14, b.pos.y + 22}, "WATCHING", {14, kDim, kNarrow, .18f, 0, 0});
   ui.text({face.right() + 14, b.pos.y + 48}, name, l);
-  hints(ui, {b.right() - 14, b.mid().y}, {{"LMB", "Next"}});
+  if (mode.online) hints(ui, {b.right() - 14, b.mid().y}, {{"=LMB", "Next"}});
+  else hints(ui, {b.right() - 14, b.mid().y - 14}, {{"=LMB", "Next"}}), hints(ui, {b.right() - 14, b.mid().y + 16}, {{"=Space", "Faster"}});
 }
 
 // The camera shows both fighters before the first round, or the arena when there are more.
@@ -1119,7 +1155,7 @@ void Hud::opening(Ui& ui, const Content& content, const Roster& roster, const Wo
     ui.text({x + slide, y + 72}, upper(r.title), {20, kDim, kNarrow, .22f, side ? 2 : 0});
   }
   ui.alpha = 1;
-  if (!mode.online && t > .06f && t < .85f) hints(ui, {ui.room.x - 40, ui.room.y - 40}, {{"Space", "Skip"}});
+  if (!mode.online && t > .06f && t < .85f) hints(ui, {ui.room.x - 40, ui.room.y - 40}, {{"=Space", "Skip"}});
   if (const float dark = 1 - smooth(t / .10f); dark > 0) ui.layer(), ui.rect({{0, 0}, ui.room}, {0, 0, 0, dark});
 }
 
@@ -1139,7 +1175,7 @@ void Hud::ending(Ui& ui, const Content& content, const Roster& roster, const Wor
   ui.text({cx, y + 98}, crowd ? own ? (f.id == player ? name : "YOUR TEAM TAKES THE MATCH") : upper(mode.name(f.id)) + (alone(world, f) ? "" : "'S TEAM") + " TAKES THE MATCH" : own ? name : name + " TAKES THE DUEL", {22, kBone, kNarrow, .24f, 1});
   standings(ui, {cx, ui.room.y - 46}, content, roster, world, player);
   if (mode.online) ui.text({ui.room.x - 40, ui.room.y - 46}, "Back to the lobby in a moment", {17, kDim, kNarrow, .05f, 2});
-  else hints(ui, {ui.room.x - 40, ui.room.y - 40}, {{"Space", "Continue"}});
+  else hints(ui, {ui.room.x - 40, ui.room.y - 40}, {{"=Space", "Continue"}});
   ui.alpha = 1;
   if (const float dark = 1 - smooth(t / .30f); dark > 0) ui.layer(), ui.rect({{0, 0}, ui.room}, {0, 0, 0, dark});
 }
@@ -1244,6 +1280,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   if (!mode.through) numbers(ui, camera, screen, mode);
   if (me.bay != Bay::Choosing && me.bay != Bay::Placing && mode.watching < 0 && !world.matchOver())
     finds(ui, camera, screen, world, me, content.kits[size_t(me.def)].get(), rows.empty() ? Box{} : Box{rows.front().pos * shrunk, glm::vec2(rows.front().size.x, rows.back().bottom() + kHide - rows.front().pos.y) * shrunk});
+  if (!mode.through && mode.watching < 0 && !world.matchOver() && me.act != Act::Dead) marks(ui, camera, screen, world, me, mode);
   ui.layer();
   const Fighter& other = world.fighters()[size_t(more ? player : 1 - player)];       // in a duel their items are up there
   if (mode.cameras > 0) monitor(ui, mode, more ? 122.f : mode.versus && std::any_of(std::begin(other.items), std::end(other.items), [](uint8_t i) { return i > 0; }) ? 126.f : 98.f);
@@ -1255,12 +1292,13 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     abilities(ui, content, world, me, mode, spots);
     ui.alpha = 1;
   }
+  if (!mode.replay.empty()) { replay(ui, mode); return; }
   if (!world.matchOver() && !mode.through && mode.versus) haven(ui, world, me);
-  if (!world.matchOver() && !mode.through && !mode.moves) chart(ui, content, world, me);       // the list of abilities needs its place
+  if (!world.matchOver() && !mode.through && !mode.moves) chart(ui, content, world, me, mode);       // the list of abilities needs its place
   const float cx = ui.room.x / 2;
   if (mode.versus && more) crowd(ui, content, roster, world, player, mode);
   else if (mode.versus) score(ui, content, roster, world, player, mode);
-  else {
+  else if (!mode.practice) {
     ui.shade({{0, 0}, {ui.room.x, 110}}, {0, 0, 0, .5f}, {0, 0, 0, 0}, {0, 1});
     ui.text({cx, 32}, "TRAINING", {27, kBone, kTitle, .16f, 1});
     ui.rule({cx, 52}, 300, kBrass);
@@ -1313,6 +1351,16 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   hovered(ui, content, roster, world, me, spots, mode.pointer);
   if (!mode.loading.empty()) note("Loading " + mode.loading, 122);
   if (mode.waiting > .4f) note("Waiting for " + mode.whom, ui.room.y * .5f - 110);
+}
+
+// The last seconds once more, under a dark edge like that of a film, so that nobody takes it for the fight itself.
+void Hud::replay(Ui& ui, const HudMode& mode) const {
+  const float cx = ui.room.x / 2, tall = 74 * ease(time_ / .25f);
+  ui.layer();
+  ui.rect({{0, 0}, {ui.room.x, tall}}, with(kInk, .94f)), ui.rect({{0, tall}, {ui.room.x, 1}}, with(kBrass, .5f));
+  ui.text({cx, tall - 46}, "REPLAY", {30, kBone, kTitle, .22f, 1, 0});
+  ui.text({cx, tall - 18}, mode.replay, {18, kBrass, kNarrow, .06f, 1, 0});
+  hints(ui, {ui.room.x - 26, tall - 37}, {{"=Space", "Skip"}});
 }
 
 void drawSoundOff(FrameScene& s, glm::vec2 screen) { Ui ui(s, screen, uiScale(screen)); ui.text({ui.room.x - 14, 38}, controllerPrompts() ? "Sound off" : "Sound off (M)", {15, kDim, kNarrow, .03f, 2}); }

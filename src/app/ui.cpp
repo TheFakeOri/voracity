@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "bindings.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -104,7 +105,10 @@ static std::string connected;
 void prompts(bool controller, PadKind kind, const std::string& name) { inHand = controller, printed = kind; if (connected != name) connected = name; }
 const std::string& controllerName() { return connected; }
 bool controllerPrompts() { return inHand; }
-std::string promptName(const std::string& key) { return inHand ? nameOf(knobOf(key)) : key; }
+namespace {
+std::string plain(const std::string& key) { return key.size() > 1 && key[0] == '=' ? key.substr(1) : key; }
+}
+std::string promptName(const std::string& key) { return inHand ? nameOf(knobOf(plain(key))) : FightKeys::shown(key); }
 float Ui::knobWidth(Knob k, float h) {
   if (k == Knob::None) return 0;
   return roundKnob(k) || crossKnob(k) ? h * 1.08f : std::max(h * 1.25f, width(upper(nameOf(k)), capLetters(h)) + h * .60f);
@@ -157,10 +161,11 @@ float Ui::knob(glm::vec2 left, Knob k, float h, float strength) {
   alpha = before;
   return w;
 }
-float Ui::keyWidth(const std::string& name, float h) { if (inHand) return knobWidth(knobOf(name), h); return mouse(name) ? h * .86f : std::max(h, width(upper(name), capLetters(h)) + h * .56f); }
-float Ui::key(glm::vec2 left, const std::string& name, float h, float strength) {
-  if (inHand) return knob(left, knobOf(name), h, strength);
-  const float w = keyWidth(name, h), a = alpha;
+float Ui::keyWidth(const std::string& key, float h) { if (inHand) return knobWidth(knobOf(plain(key)), h); const std::string name = FightKeys::shown(key); return mouse(name) ? h * .86f : std::max(h, width(upper(name), capLetters(h)) + h * .56f); }
+float Ui::key(glm::vec2 left, const std::string& key, float h, float strength) {
+  if (inHand) return knob(left, knobOf(plain(key)), h, strength);
+  const std::string name = FightKeys::shown(key);
+  const float w = keyWidth(key, h), a = alpha;
   alpha *= strength;
   if (mouse(name)) sign(name == "LMB" ? Sign::MouseLeft : name == "RMB" || name == "Sights" ? Sign::MouseRight : Sign::MouseWheel, left + glm::vec2(w / 2, 0), h * .5f, kBone);
   else {
@@ -256,7 +261,7 @@ void heading(Ui& ui, glm::vec2 pos, const std::string& what, const std::string& 
 void hints(Ui& ui, glm::vec2 right, const std::vector<std::pair<std::string, std::string>>& list) {
   const Letters small{17, kDim, kNarrow, .05f};
   for (size_t i = list.size(); i-- > 0;) {
-    if (inHand && knobOf(list[i].first) == Knob::None) continue;
+    if (inHand && knobOf(plain(list[i].first)) == Knob::None) continue;
     right.x -= Ui::width(list[i].second, small);
     ui.text(right, list[i].second, small);
     right.x -= (list[i].second.empty() ? -20 : 9) + Ui::keyWidth(list[i].first, 25);
@@ -266,7 +271,7 @@ void hints(Ui& ui, glm::vec2 right, const std::vector<std::pair<std::string, std
 }
 float hintsWidth(const std::vector<std::pair<std::string, std::string>>& list) {
   float w = -26;
-  for (const auto& [key, what] : list) if (!inHand || knobOf(key) != Knob::None) w += Ui::width(what, {17, kDim, kNarrow, .05f}) + (what.empty() ? -20 : 9) + Ui::keyWidth(key, 25) + 26;
+  for (const auto& [key, what] : list) if (!inHand || knobOf(plain(key)) != Knob::None) w += Ui::width(what, {17, kDim, kNarrow, .05f}) + (what.empty() ? -20 : 9) + Ui::keyWidth(key, 25) + 26;
   return std::max(0.f, w);
 }
 }

@@ -32,7 +32,7 @@ constexpr int kEchoKey = 1000, kThingKey = 900;          // slashes of shadows a
 enum Pose { PoseIdle = 1, PoseRun, PoseDead, PoseLand, PoseReload, PoseRoar, PoseEnter, PoseShot, PoseHit = 1000, PoseCast = 100000 };
 }
 
-Game::Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds) : content_(content), roster_(roster), sounds_(sounds), versusBot_(versusBot), log_(log), level_(level), seed_(seed) {
+Game::Game(Content& content, const Roster& roster, bool versusBot, int level, uint32_t seed, bool log, Sounds* sounds) : content_(content), roster_(roster), sounds_(sounds), heard_(sounds), versusBot_(versusBot), log_(log), level_(level), seed_(seed) {
   opponent_ = content.playable(1) ? 1 : 0;
   newMatch();
 }
@@ -85,17 +85,23 @@ void Game::watchNext() {
 
 void Game::newMatch() {
   if (match_) return;
-  for (int i : {character_, opponent_}) if (std::string problem; !content_.prepare(i, problem)) logLine(problem);
+  std::vector<std::pair<int, int>> all{{character_, 0}};
+  if (others_.empty()) all.push_back({opponent_, 1}); else all.insert(all.end(), others_.begin(), others_.end());
+  for (const auto& [i, team] : all) if (std::string problem; !content_.prepare(i, problem)) logLine(problem);
   std::vector<std::pair<int, int>> kept;      // an item and the ability it is bound to: in training you keep your items when somebody else takes the field
   if (offline_ && training() && world_->market() == Market::Open) {
     const Fighter& f = world_->fighters()[size_t(me_)];
     for (int i = 0; i < kItems; ++i) if (f.items[i]) kept.push_back({f.items[i] - 1, f.self == character_ ? f.imbued[i] : 0});
   }
   offline_ = std::make_unique<World>(content_.arena, content_.defs, seed_ + uint32_t(matches_++), content_.shop);
-  offline_->addFighter(character_, 0, Brain::Human, content_.arena.spawns[0]);
-  offline_->addFighter(opponent_, 1, versusBot_ ? Brain::Bot : Brain::Dummy, content_.arena.spawns[1]);
-  offline_->setLevel(1, BotLevel(level_));
-  offline_->camps(camps_ && rounds_ > 0);
+  std::vector<int> teams;
+  for (const auto& [who, team] : all) teams.push_back(team);
+  const std::vector<glm::vec2> at = offline_->places(teams);
+  for (size_t i = 0; i < all.size(); ++i) {
+    offline_->addFighter(all[i].first, all[i].second, i == 0 ? Brain::Human : versusBot_ ? Brain::Bot : Brain::Dummy, at[i]);
+    if (i) offline_->setLevel(int(i), BotLevel(level_));
+  }
+  offline_->camps(camps_ && rounds_ > 0), offline_->prizes(camps_ && rounds_ > 0);
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, offline_->arena().limit);
   if (!content_.shop.items.empty()) offline_->market(rounds_ == 0 ? Market::Open : draftMode_ ? Market::Draft : Market::Rounds);
@@ -103,7 +109,13 @@ void Game::newMatch() {
   world_ = offline_.get();
   me_ = 0;
   mode_ = {versusBot_, false, {"You", versusBot_ ? std::string(kLevels[level_].name) + " bot" : "Dummy"}};
+  if (all.size() > 2) for (size_t i = 1; i < all.size(); ++i) {
+    const auto same = [&](size_t end) { return std::count_if(all.begin() + 1, all.begin() + std::ptrdiff_t(end), [&](const auto& o) { return o.first == all[i].first; }); };
+    mode_.names.resize(all.size());
+    mode_.names[i] = content_.defs[size_t(all[i].first)].name + (same(i) > 0 ? " " + std::to_string(same(i) + 1) : "");
+  }
   begin();
+  lesson_.begin(lessons_ ? lessons_->of(character_) : nullptr);
   if (rounds_ == 0) for (size_t i = 0; i < kept.size(); ++i) {
     page_.ask(buying(kept[i].first));
     if (kept[i].second > 0) page_.ask(imbuing(int(i), kept[i].second));
@@ -115,6 +127,10 @@ void Game::start(const MatchPlan& plan, bool opening) {
   if (match_) return;
   nextCharacter_ = nextOpponent_ = -1;
   character_ = plan.me, opponent_ = plan.rival;
+  others_.clear();
+  if (plan.crowd()) for (int i = 1; i < plan.mode().fighters(); ++i) others_.push_back({plan.seat(i), plan.team(i)});
+  content_.enter(plan.place());
+  lessons_ = nullptr, worn_.clear();
   versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
   rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps;
   opens_ = opening && !plan.training;
@@ -122,6 +138,7 @@ void Game::start(const MatchPlan& plan, bool opening) {
   opens_ = false;
 }
 int Game::victor() const {
+  if (replaying()) return -1;
   if (!world_->matchOver() || world_->phaseTime() < Hud::kEnding) return -1;
   int best = -1;
   for (const Fighter& f : world_->fighters())
@@ -129,12 +146,16 @@ int Game::victor() const {
   return best;
 }
 float Game::pace() const {
+  if (replaying()) return slowed();
+  if (hurry_) return 4;
   if (match_ || !world_->matchOver()) return 1;
   return .24f + .76f * saturate((world_->phaseTime() - .28f) / .20f);
 }
 void Game::startOnline(net::Rollback& match, const std::vector<std::string>& names) {
   match_ = &match;
+  lessons_ = nullptr, lesson_.begin(nullptr);
   world_ = &match.world();
+  content_.enter(content_.placeOf(world_->arena()));
   me_ = match.me();
   nextCharacter_ = nextOpponent_ = -1;
   for (const Fighter& f : world_->fighters()) if (std::string problem; !content_.prepare(f.def, problem)) logLine(problem);
@@ -150,8 +171,9 @@ void Game::startOnline(net::Rollback& match, const std::vector<std::string>& nam
   }
 }
 void Game::endOnline() {
+  lessons_ = nullptr;
   match_ = nullptr;
-  rounds_ = 0;
+  rounds_ = 0, others_.clear();
   newMatch();
 }
 void Game::begin() {
@@ -178,9 +200,12 @@ void Game::begin() {
   hud_.reset();
   stats_.begin(*world_, me_, mode_.names, mode_.online);
   entered_ = ended_ = posed_ = false;
+  prize_ = 0, prizeSoon_ = prizeShown_ = prizeTaken_ = calling_ = 0, order_ = 0, pings_.clear();
   close_ = 0;
   camera_.setZoom(zoom_);
-  if (sounds_) sounds_->newMatch(*world_);
+  if (sounds_ && !replaying()) sounds_->newMatch(*world_);
+  if (!replaying()) tape_.clear();
+  blow_ = -1, again_ = 0;
   hurt_ = 0;
   for (float& l : latched_) l = 0;
   for (float& u : used_) u = 0;
@@ -331,7 +356,7 @@ void Game::chooseSongs(const InputLayer& in, int by) {
   const int speeds = int(world_->def(me.def).music.speeds.size()), was = songs_ = std::min(songs_, world_->def(me.def).music.choices() - 1);
   int speed = std::clamp(songs_ / MusicDef::kHands + by + int(in.padPressed(Pad::Right)) - int(in.padPressed(Pad::Left)), 0, speeds - 1), hand = songs_ % MusicDef::kHands;
   if (in.keyPressed(GLFW_KEY_V)) speed = (speed + 1) % speeds;
-  if (in.keyPressed(GLFW_KEY_G) || in.padPressed(Pad::B)) {
+  if (in.keyPressed(GLFW_KEY_G) || (in.padPressed(Pad::B) && !in.padDown(Pad::View))) {
     if (me.playing()) end_ = World::kStep; else hand = 1 - hand;
   }
   songs_ = speed * MusicDef::kHands + hand;
@@ -345,6 +370,8 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   if (in.keyDown(GLFW_KEY_D) || in.keyDown(GLFW_KEY_RIGHT)) m.x += 1;
   input_.move = m == glm::vec2(0) ? m : glm::normalize(m);
   input_.sights = false, input_.rise = 0;
+  if (in.keyPressed(GLFW_KEY_B) || (in.padDown(Pad::View) && in.padPressed(Pad::A))) call(false);
+  if (in.keyPressed(GLFW_KEY_N) || (in.padDown(Pad::View) && in.padPressed(Pad::B))) call(true);
   if (eye_ != me_ && (in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) || in.padPressed(Pad::RT))) watchNext();
   padded_ = in.padded();
   if (padded_ && m == glm::vec2(0)) input_.move = in.leftStick();
@@ -556,7 +583,7 @@ void Game::remember() {
   shotsBefore_.clear();
   for (const Projectile& p : world_->projectiles()) shotsBefore_.push_back({p.id, p.pos});
 }
-void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); handle(e); } told(); }
+void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); lesson_.event(*world_, e, me_); if (progress_ && rounds_ > 0) progress_->event(*world_, e, me_); handle(e); } told(); }
 
 // What came out of an egg, all of it at once.
 void Game::told() {
@@ -602,6 +629,8 @@ bool Game::step() {
   if (browsing_ && training() && page_.idle()) return true;      // the fight waits, only what is bought or sold happens
   Input in = input_;
   in.order = page_.order();
+  if (order_ && !in.order) in.order = order_;
+  order_ = 0;
   for (int k = 0; k < kItemKeys; ++k) in.use[k] = in.use[k] || used_[k] > 0, used_[k] = std::max(0.f, used_[k] - World::kStep);
   for (int s = 0; s < SlotCount; ++s) { in.hold[s] = in.hold[s] || latched_[s] > 0; latched_[s] = std::max(0.f, latched_[s] - World::kStep); }
   in.grow = in.grow || grow_ > 0, in.draft = in.draft || draft_ > 0;
@@ -617,9 +646,14 @@ bool Game::step() {
     match_->step(net::pack(in), fresh);
     show(fresh);
   } else {
+    if (rounds_ > 0) tape_.add(*offline_, {std::vector<Input>{in}, {}});
+    if (lesson_.on()) offline_->hasten(me_);
     offline_->step(in);
     show(offline_->events());
   }
+  if (match_) tape_.follow(*match_);
+  lesson_.step(*world_, me_);
+  if (lesson_.advanced() && sounds_) sounds_->menu(lesson_.done() ? "victory" : "lock");
   stats_.step(*world_);
   return true;
 }
@@ -682,15 +716,16 @@ void Game::handle(const Event& e) {
     t.hitAnim = .28f; ++t.hitKey;
     if (const Kit* k = kit(size_t(id)); k && !t.actor.busy()) t.actor.begin(k->hit, t.actor.facing());
   };
-  if (sounds_) sounds_->event(*world_, e, me_, e.fighter == me_ || e.other == me_ || audible(e.pos));   // what the fog hides is not heard either
+  if (sounds_ && !(replaying() && e.kind == EventKind::RoundWon)) sounds_->event(*world_, e, me_, e.fighter == me_ || e.other == me_ || audible(e.pos));   // what the fog hides is not heard either
   if (e.fighter == me_) song_.event(*world_, e);
   if (e.kind == EventKind::RoundWon) {
-    hud_.roundWon(int(e.amount), fighters[me_].team, e.fighter);
+    if (!replaying()) hud_.roundWon(int(e.amount), fighters[me_].team, e.fighter);
     for (size_t i = 0; i < fighters.size(); ++i)
       if (const Kit* k = kit(i); k && fighters[i].act != Act::Dead && fighters[i].team == int(e.amount)) views_[i].actor.begin(k->win, views_[i].actor.facing());
     return;
   }
   if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
+  if (middle(e)) return;
   if (e.kind == EventKind::Hunger) { if (e.amount > 0) camera_.shake(.4f), hud_.closes(e.pick); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
   if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.reset(); idle(); return; }
@@ -1101,6 +1136,7 @@ void Game::handle(const Event& e) {
       camera_.shake(.6f * nearness(e.pos));
       v.stop = std::max(v.stop, .11f);                 // the last blow is held a little longer than any other
       if (valid(e.other) && e.other != e.fighter) views_[size_t(e.other)].stop = std::max(views_[size_t(e.other)].stop, .09f);
+      blow_ = valid(e.other) && e.other != e.fighter ? e.other : -1;
       if (int by = e.other; crowd()) {
         if (valid(by) && fighters[size_t(by)].brain == Brain::Creature) by = fighters[size_t(by)].owner;
         if (!valid(by) || by == e.fighter) by = -1;
@@ -1342,6 +1378,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
   watch(dt);
+  updateMiddle(dt);
   bitten_ = approach(bitten_, fighters[size_t(eye_)].act != Act::Dead && world_->phase() == Phase::Fighting && world_->bitten(fighters[size_t(eye_)]) ? 1.f : 0.f, dt / .3f);
   sand_ = 0;
   for (size_t i = 0; i < fighters.size(); ++i) {
@@ -1485,7 +1522,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   // The view follows the player and the pointer only. Opponents never pull at it, or it would move by itself whenever one comes near.
   glm::vec2 lean(0);
   const glm::vec2 eye = views_[size_t(eye_)].pos;
-  if (world_->matchOver()) {                  // the camera goes to whoever is left
+  if (world_->matchOver() && !replaying()) {  // the camera goes to whoever is left
     int last = -1;
     for (const Fighter& f : fighters) if (f.brain != Brain::Creature && f.act != Act::Dead && (last < 0 || f.id == me_)) last = f.id;
     if (last >= 0) lean = views_[size_t(last)].pos - eye;
@@ -1545,7 +1582,7 @@ void Game::emitEyes(FrameScene& scene) const {
     views_[i].actor.holding(scene.instances, int(at), f.hand);
     for (size_t n = at + 1; n < scene.instances.size(); ++n) scene.instances[n].castShadow = false, scene.instances[n].throughWalls = true, scene.instances[n].rim = body.rim;
   }
-  eyes_.emit(scene);
+  eyes_.emit(scene, size_t(me_) < worn_.size() ? dyeOf(worn_[size_t(me_)].dye) : 0);
 }
 
 int Game::weaponIn(const Fighter& f) const {
@@ -1669,6 +1706,7 @@ Instance Game::fighterInstance(size_t index) const {
   const CharacterLook& look = content_.looks[size_t(f.def)];
   Instance i;
   i.model = look.model;
+  if (index < worn_.size()) i.dye = dyeOf(worn_[index].dye);
   i.blink = v.dead >= 0 ? saturate(v.dead / .35f) : blinking(time_, uint32_t(f.id));      // whoever falls shuts their eyes
   float up = risen(index);
   if (v.actor.ready()) up += v.actor.height();
@@ -2175,6 +2213,7 @@ const std::vector<FrameScene>& Game::views(FrameScene& scene, glm::vec2 screen) 
 }
 void Game::build(FrameScene& scene, glm::vec2 screen, bool showHud) const { compose(scene, screen, showHud, through_ && !opening() && victor() < 0 ? watched() : nullptr); }
 void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thing* lens, const Thing* door) const {
+  const FightKeys keys(world_->def(me().def).eyes.exists());
   scene.time = time_;
   const int winner = victor();
   const bool posed = winner >= 0 || opening(), page = onPage() && !lens && !door;
@@ -2207,6 +2246,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const auto close = [&](glm::vec3 body) { return !eyes && opening() && world_->def(me().def).eyes.exists() && glm::distance(scene.camera.eye, body) < .75f; };      // the camera is about to go in
   for (const Wall& w : content_.arena.walls) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
+  if (!posed) middle(scene);
   scene.env.hurt = posed ? 0.f : std::max({hurt_ * .3f, low, bitten_ * (.19f + .06f * std::sin(time_ * 7))});
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
@@ -2400,9 +2440,12 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
     if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * saturate(views_[i].seen * 2 - 1));
   }
+  mode.marks = marks();
   mode.songs = songs_, mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack] || eyes) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read
+  mode.practice = lesson_.on();
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
+  lesson(scene, screen);
 }
 
 void Game::logEvent(const Event& e) const {

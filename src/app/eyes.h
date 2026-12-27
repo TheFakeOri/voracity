@@ -11,6 +11,7 @@ class Eyes {
 public:
   void reset(const Content::Hands*, float yaw);
   void turn(glm::vec2 pixels, float speed);                    // the mouse; speed: 1 = normal
+  void face(float yaw, float rise) { yaw_ = yaw - kick_.y, pitch_ = std::atan(rise) - kick_.x; }       // looks where somebody else has looked
   void stick(glm::vec2 tilt, float speed, float dt);           // the right stick
   float yaw() const { return yaw_ + kick_.y; }
   glm::vec2 forward() const { return dirOf(yaw()); }
@@ -26,7 +27,7 @@ public:
   void update(const World&, const Fighter&, glm::vec2 pos, float up, float dt);
   const Camera& camera() const { return camera_; }
   bool muzzle(const Renderer&, glm::vec3& out) const;          // where the end of the barrel is; false while there is no weapon to be seen
-  void emit(FrameScene&) const;                                // the hands and what they hold
+  void emit(FrameScene&, uint32_t dye) const;                  // the hands and what they hold; dye: of the sleeves, see Instance
   void draw(FrameScene&, glm::vec2 screen, const World&, const Fighter&, const std::vector<glm::vec2>& behind) const;      // under the rest of the display. behind: opponents in sight, but not in the picture
 private:
   static constexpr float kSteepest = 1.30f, kEyeLevel = 1.62f;       // kEyeLevel: of the camera the hands are modelled around

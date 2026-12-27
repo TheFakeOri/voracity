@@ -91,6 +91,15 @@ bool InputLayer::anyPressed() const {
   const auto yes = [](bool p) { return p; };
   return std::any_of(keyPressed_.begin(), keyPressed_.end(), yes) || std::any_of(padPressed_.begin(), padPressed_.end(), yes);
 }
+int InputLayer::newest() const {
+  for (int k = 0; k < kKeys; ++k) if (keyPressed_[size_t(k)]) return k;
+  for (int b = 0; b < kButtons; ++b) if (buttonPressed_[size_t(b)]) return kMouse + b;
+  return -1;
+}
+void InputLayer::put(int code, bool down, bool pressed) {
+  if (code >= kMouse && code < kMouse + kButtons) buttonDown_[size_t(code - kMouse)] = down, buttonPressed_[size_t(code - kMouse)] = pressed;
+  else if (valid(code)) keyDown_[size_t(code)] = down, keyPressed_[size_t(code)] = pressed;
+}
 bool InputLayer::confirmed() const { return keyPressed(GLFW_KEY_ENTER) || keyPressed(GLFW_KEY_KP_ENTER) || keyPressed(GLFW_KEY_SPACE) || padPressed(Pad::A); }
 bool InputLayer::readied() const { return keyPressed(GLFW_KEY_R) || padPressed(Pad::Y); }
 bool InputLayer::back() const { return keyPressed(GLFW_KEY_ESCAPE) || padPressed(Pad::B); }

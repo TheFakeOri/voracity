@@ -1,6 +1,7 @@
 #pragma once
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include "kit.h"
@@ -41,7 +42,9 @@ struct Content {
   std::vector<int> items;               // pictures, parallel to shop.items
   int moth = -1;
   int listening = -1;                   // icon of Fighter::hearing
-  ArenaDef arena;
+  std::vector<ArenaDef> arenas;         // where one can fight, the largest first
+  int place = 0;                        // the one that stands
+  ArenaDef arena;                       // which is this
   ModelId fang = -1;                    // a tooth of the edge of the safe area
   int chart = -1;                       // picture of the whole arena for the corner of the screen, -1 = none
   std::string rules;                    // the text of all files that decide how a fight goes, to compare with another player's
@@ -63,10 +66,17 @@ struct Content {
   void begin(int character, bool first = false);
   bool proceed(float seconds);
   bool idle() const { return coming_.empty(); }
+  // The same for a place: approach() reads what stands there in the background, and enter() sets it up, for which it waits for whatever is missing.
+  void approach(int place);
+  bool near(int place) const;                   // enter() won't take long
+  void enter(int place);
+  int placeOf(const ArenaDef&) const;           // 0 if it is none of them
 private:
   bool prepareOne(int index, std::string& error);
-  struct Coming { int character; std::vector<std::string> files; };
+  struct Coming { int character; std::vector<std::string> files; };      // below 0: the place -1 - character
+  std::vector<std::string> filesOf(const ArenaDef&) const;
   std::vector<Coming> coming_;                  // asked for, but not prepared yet
+  std::set<int> read_;                          // places whose files have been read
   std::map<int, std::string> failed_;           // characters without any model, and why
 };
 // False only when the game cannot run at all; everything else falls back and is logged.
