@@ -95,14 +95,14 @@ void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at,
   if (c.defs[size_t(def_)].rage.exists()) i.glow = .25f;
   if (const Kit* kit = c.kits[size_t(def_)].get(); kit && !kit->coil.pieces.empty()) {      // reared up over its own coils
     const CoilLook& look = kit->coil;
-    constexpr float kTall = .86f, kInner = .56f, kPitch = .098f;
-    i.transform = glm::scale(glm::translate(glm::mat4(1), glm::vec3(std::sin(facing), 0, std::cos(facing)) * -.10f + glm::vec3(0, kTall, 0)) * i.transform, glm::vec3(1));
+    constexpr float kTall = 1.08f, kHead = .68f, kInner = .56f, kPitch = .098f;
+    i.transform = glm::scale(glm::translate(glm::mat4(1), glm::vec3(std::sin(facing), 0, std::cos(facing)) * -.50f + glm::vec3(0, kTall, 0)) * i.transform, glm::vec3(kHead));
     i.glow = .5f;
     Lie lie;
-    lie.length = 8.4f, lie.thick = .28f, lie.head = 1.f, lie.neck = 2.3f;
+    lie.length = 8.4f, lie.thick = .28f, lie.head = kHead, lie.neck = 2.3f;
     lie.line = [&](float s) {                    // straight back from the head, then round and round outwards
-      const float a = std::max(0.f, s - .85f), wound = (std::sqrt(kInner * kInner + 2 * kPitch * a) - kInner) / kPitch, r = kInner + kPitch * wound, far = std::min(1.f, a / 1.2f);
-      const glm::vec2 round = dirOf(facing + kPi + wound) * r, back = dirOf(facing) * (-.10f - s);
+      const float a = std::max(0.f, s - .45f), wound = (std::sqrt(kInner * kInner + 2 * kPitch * a) - kInner) / kPitch, r = kInner + kPitch * wound, far = std::min(1.f, a / 1.2f);
+      const glm::vec2 round = dirOf(facing + kPi + wound) * r, back = dirOf(facing) * (-.50f - s);
       return at + ground(glm::mix(back, round, smooth(far)), 0);
     };
     lie.gone = [&](float) { return 1 - shown_; };
