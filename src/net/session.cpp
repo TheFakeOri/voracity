@@ -90,6 +90,7 @@ void Session::reset(Stage stage, bool hosting, bool local) {
   self_.name = steam::running() ? steam::myName() : hosting ? "Host" : "Guest";
   self_.ready = false;
   if (!hosting) return;
+  rules_.picks = picksFirst_;                      // not what somebody else had in the lobby before
   Seat mine;
   mine.id = myId_ = 1, nextId_ = 2;
   mine.name = self_.name, mine.character = self_.character;
