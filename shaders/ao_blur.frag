@@ -20,14 +20,13 @@ void main() {
   for (int y = -2; y <= 2; ++y)
     for (int x = -2; x <= 2; ++x) {
       ivec2 q = clamp(b + ivec2(x, y), ivec2(0), size - 1);
-      vec2 quv = (vec2(q) * 2.0 + 1.5) * F.screen.zw;   // the full-res pixel this sample was computed at
       vec2 off = vec2(x, y) - f;
       // Weights slide with the pixel so that exactly four texels fit in each direction.
       vec2 wt = clamp(2.5 - abs(off + 0.0), 0.0, 1.0);
-      float zq = viewDepth(textureLod(uDepth, quv, 0.0).r);
+      vec2 there = texelFetch(uIn, q, 0).rg;   // creases, and how far away the pixel they were computed at is
       float expect = z + (gx * off.x + gy * off.y) * 2.0;
-      float w = wt.x * wt.y * exp2(-abs(zq - expect) * 14.0) + 1e-5;
-      sum += texelFetch(uIn, q, 0).r * w;
+      float w = wt.x * wt.y * exp2(-abs(there.g - expect) * 14.0) + 1e-5;
+      sum += there.r * w;
       wsum += w;
     }
   oAo = vec4(sum / wsum);

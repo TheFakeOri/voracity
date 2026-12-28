@@ -138,19 +138,19 @@ void Renderer::Impl::destroy() {
 
 const Level& Renderer::Impl::level() const {
   static constexpr Level levels[] = {
-    {"low", 1, 1536, 1.0f, .3f, 0, 0, 0, 0, 512, 512, 2.2f, 3, .7f},
-    {"medium", 2, 3072, 2.1f, .5f, 1, 9, 2, 4, 1024, 1024, 1.3f, 1.5f, .3f},
-    {"high", 4, 4096, 3.7f, .6f, 2, 14, 3, 5, 2048, 2048, .8f, 1, 0}};
+    {"low", 1, 1536, 1.0f, .3f, 0, 0, 0, 0, 512, 512, 2.2f, 3, .7f, 0},
+    {"medium", 2, 3072, 2.1f, .5f, 1, 9, 2, 4, 1024, 1024, 1.3f, 1.5f, .3f, 10},
+    {"high", 4, 4096, 3.7f, .6f, 2, 14, 3, 5, 2048, 2048, .8f, 1, 0, 18}};
   return levels[std::clamp(int(quality), 0, 2)];
 }
 // Half the memory traffic, which is what graphics without memory of their own run out of first. High keeps the finer steps.
-VkFormat Renderer::Impl::sceneFormat() const {
-  if (quality == Quality::High) return kHdr;
-  constexpr VkFormat kSmall = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
+VkFormat Renderer::Impl::sceneFormat() const { return quality == Quality::High ? kHdr : glowFormat(); }
+// The glow around lights is a blur, in which nobody sees fine steps, so it is small on every level.
+VkFormat Renderer::Impl::glowFormat() const {
   VkFormatProperties fp;
-  vkGetPhysicalDeviceFormatProperties(gpu.physical, kSmall, &fp);
+  vkGetPhysicalDeviceFormatProperties(gpu.physical, kGlow, &fp);
   constexpr VkFormatFeatureFlags kNeed = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-  return (fp.optimalTilingFeatures & kNeed) == kNeed ? kSmall : kHdr;
+  return (fp.optimalTilingFeatures & kNeed) == kNeed ? kGlow : kHdr;
 }
 // What the level means on this card. The caller sees to pipelines, shadow maps and targets.
 void Renderer::Impl::applyLevel() {
@@ -274,13 +274,13 @@ bool Renderer::Impl::createTargets(VkExtent2D window, VkExtent2D scene) {
   constexpr auto one = VK_SAMPLE_COUNT_1_BIT;
   const uint32_t hw = std::max(1u, (w + 1) / 2), hh = std::max(1u, (h + 1) / 2);
   bool ok = gpu.createImage({sceneFormat(), w, h, 1, 1, one, color}, rt.hdr) && gpu.createImage({kDepth, w, h, 1, 1, one, depth}, rt.depth)
-    && gpu.createImage({kHdr, hw, hh, 1, 1, one, color}, rt.air) && gpu.createImage({kAo, hw, hh, 1, 1, one, color}, rt.aoRaw) && gpu.createImage({kAo, w, h, 1, 1, one, color}, rt.ao)
+    && gpu.createImage({kHdr, hw, hh, 1, 1, one, color}, rt.air) && gpu.createImage({kAoFar, hw, hh, 1, 1, one, color}, rt.aoRaw) && gpu.createImage({kAo, w, h, 1, 1, one, color}, rt.ao)
     && gpu.createImage({kLdr, window.width, window.height, 1, 1, one, color | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}, rt.ldr);
   if (samples != one) ok = ok && gpu.createImage({sceneFormat(), w, h, 1, 1, samples, color}, rt.ms) && gpu.createImage({kDepth, w, h, 1, 1, samples, depth}, rt.depthMs);
   uint32_t bw = hw, bh = hh;
   for (uint32_t i = 0; i < kBloomLevels && ok; ++i) {
     rt.bloom.emplace_back();
-    ok = gpu.createImage({sceneFormat(), bw, bh, 1, 1, one, color}, rt.bloom.back());
+    ok = gpu.createImage({glowFormat(), bw, bh, 1, 1, one, color}, rt.bloom.back());
     if (bw < 4 || bh < 4) break;
     bw = std::max(1u, bw / 2); bh = std::max(1u, bh / 2);
   }
@@ -295,7 +295,7 @@ bool Renderer::Impl::createTargets(VkExtent2D window, VkExtent2D scene) {
   };
   if (samples != one) { set(rt.resolveSet, {{rt.ms.view, nearest}}); set(rt.depthSet, {{rt.depthMs.view, nearest}}, kDepthReadLayout); }
   set(rt.aoSet, {{rt.aoRaw.view, nearest}});
-  set(rt.airSet, {{rt.air.view, nearest}});
+  set(rt.airSet, {{rt.air.view, nearest}, {rt.aoRaw.view, nearest}});
   if (ok) set(rt.compositeSet, {{rt.hdr.view, linearClamp}, {rt.bloom[0].view, linearClamp}});
   set(rt.presentSet, {{rt.ldr.view, linearClamp}});
   rt.downSets.resize(rt.bloom.size());
@@ -361,6 +361,7 @@ void Renderer::Impl::writeFrameSet(Frame& f) {
   img(BWalls, linearClamp, walls.view ? walls.view : white.view, kReadLayout);
   img(BBays, linearClamp, bays.view ? bays.view : white.view, kReadLayout);
   img(BRubble, wrap, rubble.view ? rubble.view : white.view, kReadLayout);
+  img(BLast, linearClamp, fd.mirror.x > 0 ? rt.hdr.view : white.view, kReadLayout);
   vkUpdateDescriptorSets(gpu.device, BCount, w, 0, nullptr);
 }
 
@@ -374,16 +375,17 @@ void Renderer::Impl::drawMeshes(VkCommandBuffer cmd, const std::vector<Batch>& b
   for (const Batch& b : batches) {
     if (only >= 0 && int(b.dynamic) != only) continue;
     if (blended && pass == 1 && !b.core) continue;
-    const auto& set = pass == 3 ? pipes.glass : pass == 0 ? (b.masked ? pipes.shadowMasked : pipes.shadow) : pass == 1 ? (b.masked ? pipes.depthMasked : pipes.depth) : blended ? pipes.blend : b.masked ? pipes.equal : pipes.solid;
+    const auto& set = pass == 3 ? pipes.glass : pass == 0 ? (b.masked ? pipes.shadowMasked : pipes.shadow) : pass == 1 ? (b.masked ? pipes.depthMasked : pipes.depth)
+      : blended ? pipes.blend : b.dynamic ? (b.masked ? pipes.figureEqual : pipes.figure) : b.masked ? pipes.equal : b.plain ? pipes.solid : pipes.blend;
     const VkPipeline pipe = set[b.skinned];
     if (pipe != boundPipe) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, boundPipe = pipe);
     if (int(b.twoSided) != cull) { cull = b.twoSided; vkCmdSetCullMode(cmd, cull ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT); }
     if (int(b.flipped) != front) { front = b.flipped; vkCmdSetFrontFace(cmd, front ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE); }
     if (b.model != boundModel) {
       boundModel = b.model;
-      const VkBuffer vb[2] = {b.model->vertices.buffer, b.model->skin.buffer};
-      const VkDeviceSize zero[2] = {0, 0};
-      vkCmdBindVertexBuffers(cmd, 0, vb[1] ? 2 : 1, vb, zero);
+      const VkBuffer vb[3] = {b.model->vertices.buffer, b.model->vertices.buffer, b.model->skin.buffer};
+      const VkDeviceSize from[3] = {0, b.model->looksAt, 0};
+      vkCmdBindVertexBuffers(cmd, 0, vb[2] ? 3 : 2, vb, from);
       vkCmdBindIndexBuffer(cmd, b.model->indices.buffer, 0, VK_INDEX_TYPE_UINT32);
     }
     const Primitive& p = b.model->data.prims[b.prim];
@@ -727,6 +729,7 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error, const FrameSc
   vkResetFences(gpu.device, 1, &f.done);
   if (vkQueueSubmit2(gpu.queue, 1, &si, f.done) != VK_SUCCESS) { error = kLost; ready = false; return false; }
   frameIndex = (frameIndex + 1) % kFrames;
+  rt.lastVp = fd.vp[0], rt.last = true;
   drawn = true;
   if (gpu.surface) {
     VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};

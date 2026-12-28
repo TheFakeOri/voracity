@@ -36,27 +36,32 @@ namespace {
 struct Code { const uint32_t* words = nullptr; size_t bytes = 0; };
 template <size_t N> Code code(const uint32_t (&w)[N]) { return {w, N * 4}; }
 enum class Blend { Off, Premultiplied, Add };
+enum class Part : uint32_t { Any, Arena, Figures, Cut };      // what a version of forward.frag has to be able to draw; the less, the quicker it runs
 struct Desc {
   Code vs, fs; VkPipelineLayout layout{}; VkFormat color = VK_FORMAT_UNDEFINED; bool depth = false, depthWrite = false; VkCompareOp compare = VK_COMPARE_OP_LESS_OR_EQUAL;
-  VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; int32_t specSamples = 1; uint32_t level = 2; Blend blend = Blend::Off; int mesh = 0;  // 1 static, 2 skinned
+  VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT; int32_t specSamples = 1; uint32_t level = 2; Part part = Part::Any; Blend blend = Blend::Off; int mesh = 0;  // 1 static, 2 skinned
   bool strip = false, bias = false, clamp = false;
 };
 VkPipeline build(Gpu& gpu, const Desc& d) {
   VkShaderModule vs = gpu.module(d.vs.words, d.vs.bytes), fs = d.fs.words ? gpu.module(d.fs.words, d.fs.bytes) : VK_NULL_HANDLE;
-  const uint32_t constants[] = {uint32_t(d.specSamples), d.level};
-  const VkSpecializationMapEntry entries[] = {{0, 0, 4}, {1, 4, 4}};
-  const VkSpecializationInfo spec{2, entries, 8, constants};
+  const uint32_t constants[] = {uint32_t(d.specSamples), d.level, uint32_t(d.part)};
+  const VkSpecializationMapEntry entries[] = {{0, 0, 4}, {1, 4, 4}, {2, 8, 4}};
+  const VkSpecializationInfo spec{3, entries, 12, constants};
   VkPipelineShaderStageCreateInfo stages[2]{};
   stages[0].sType = stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
   stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT; stages[0].module = vs; stages[0].pName = "main";
   stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT; stages[1].module = fs; stages[1].pName = "main"; stages[1].pSpecializationInfo = &spec;
-  const VkVertexInputBindingDescription binds[] = {{0, sizeof(Vertex), VK_VERTEX_INPUT_RATE_VERTEX}, {1, sizeof(SkinVertex), VK_VERTEX_INPUT_RATE_VERTEX}};
+  const VkVertexInputBindingDescription binds[] = {{0, uint32_t(kPlace), VK_VERTEX_INPUT_RATE_VERTEX}, {1, uint32_t(kLooks), VK_VERTEX_INPUT_RATE_VERTEX}, {2, sizeof(SkinVertex), VK_VERTEX_INPUT_RATE_VERTEX}};
+  constexpr auto looks = [](size_t at) { return uint32_t(at - kPlace); };
   const VkVertexInputAttributeDescription attrs[] = {
-    {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex, pos)}, {1, 0, VK_FORMAT_R16G16B16A16_SNORM, offsetof(Vertex, normal)}, {2, 0, VK_FORMAT_R16G16B16A16_SNORM, offsetof(Vertex, tangent)},
-    {3, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Vertex, uv0)}, {4, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(Vertex, color)},
-    {5, 1, VK_FORMAT_R16G16B16A16_UINT, offsetof(SkinVertex, joints)}, {6, 1, VK_FORMAT_R16G16B16A16_UNORM, offsetof(SkinVertex, weights)}};
+    {0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0}, {1, 1, VK_FORMAT_R16G16B16A16_SNORM, looks(offsetof(Vertex, normal))}, {2, 1, VK_FORMAT_R16G16B16A16_SNORM, looks(offsetof(Vertex, tangent))},
+    {3, 1, VK_FORMAT_R32G32B32A32_SFLOAT, looks(offsetof(Vertex, uv0))}, {4, 1, VK_FORMAT_R8G8B8A8_UNORM, looks(offsetof(Vertex, color))},
+    {5, 2, VK_FORMAT_R16G16B16A16_UINT, offsetof(SkinVertex, joints)}, {6, 2, VK_FORMAT_R16G16B16A16_UNORM, offsetof(SkinVertex, weights)}};
   VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-  if (d.mesh) { vi.vertexBindingDescriptionCount = uint32_t(d.mesh); vi.pVertexBindingDescriptions = binds; vi.vertexAttributeDescriptionCount = d.mesh == 2 ? 7 : 5; vi.pVertexAttributeDescriptions = attrs; }
+  if (d.mesh) {
+    vi.pVertexBindingDescriptions = binds; vi.vertexBindingDescriptionCount = uint32_t(d.mesh) + 1;
+    vi.pVertexAttributeDescriptions = attrs; vi.vertexAttributeDescriptionCount = d.mesh == 2 ? 7 : 5;
+  }
   VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
   ia.topology = d.strip ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
   VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
@@ -103,7 +108,7 @@ bool Renderer::Impl::createLayouts() {
     return vkCreateDescriptorSetLayout(gpu.device, &ci, nullptr, &out) == VK_SUCCESS;
   };
   constexpr auto U = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, S = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, T = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T, T, S, T, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
+  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T, T, S, T, T, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
   const VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
   const auto pipeLayout = [&](VkDescriptorSetLayout second, VkPipelineLayout& out) {
     const VkDescriptorSetLayout sets[] = {frameLayout, second};
@@ -130,21 +135,23 @@ bool Renderer::Impl::createPipelines() {
     d.fs = code(spv_depth_frag);
     make(pipes.depthMasked[s], d);
     d.fs = code(spv_forward_frag); d.color = sceneFormat(); d.depthWrite = false;
-    make(pipes.solid[s], d);
+    d.part = Part::Arena; make(pipes.solid[s], d);
+    d.part = Part::Figures; make(pipes.figure[s], d);
     d.compare = VK_COMPARE_OP_EQUAL;
-    make(pipes.equal[s], d);
-    d.compare = VK_COMPARE_OP_LESS_OR_EQUAL; d.blend = Blend::Premultiplied;
+    make(pipes.figureEqual[s], d);
+    d.part = Part::Cut; make(pipes.equal[s], d);
+    d.part = Part::Any; d.compare = VK_COMPARE_OP_LESS_OR_EQUAL; d.blend = Blend::Premultiplied;
     make(pipes.blend[s], d);
   }
   Desc full;
   full.vs = code(spv_fullscreen_vert); full.layout = postLayout;
   const auto post = [&](VkPipeline& out, Code fs, VkFormat format, Blend blend = Blend::Off) { Desc d = full; d.fs = fs; d.color = format; d.blend = blend; d.level = uint32_t(quality); make(out, d); };
-  post(pipes.ao, code(spv_ao_frag), kAo);
+  post(pipes.ao, code(spv_ao_frag), kAoFar);
   post(pipes.aoBlur, code(spv_ao_blur_frag), kAo);
   post(pipes.air, code(spv_air_frag), kHdr);
   post(pipes.airBlend, code(spv_air_blend_frag), sceneFormat(), Blend::Premultiplied);
-  post(pipes.bloomDown, code(spv_bloom_down_frag), sceneFormat());
-  post(pipes.bloomUp, code(spv_bloom_up_frag), sceneFormat(), Blend::Add);
+  post(pipes.bloomDown, code(spv_bloom_down_frag), glowFormat());
+  post(pipes.bloomUp, code(spv_bloom_up_frag), glowFormat(), Blend::Add);
   post(pipes.composite, code(spv_composite_frag), kLdr);
   post(pipes.probe, code(spv_probe_frag), kLdr);
   post(pipes.prefilter, code(spv_ibl_prefilter_frag), kHdr);
@@ -171,7 +178,7 @@ bool Renderer::Impl::createPresentPipeline() {  // depends on the window's forma
 }
 
 void Renderer::Impl::destroyPipelinesOnly() {
-  for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.blend, pipes.glass}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
+  for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.figure, pipes.figureEqual, pipes.blend, pipes.glass}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
   for (VkPipeline p : {pipes.sky, pipes.page, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.energy, pipes.ui, pipes.prefilter, pipes.probe, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
   pipes = {};
 }

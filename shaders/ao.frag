@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
 // Ground-truth style horizon AO at half resolution. Noise repeats every 4x4 pixels and the blur removes it.
+// g: how far away this spot is, so that whoever brings this or the air to full resolution finds both in one place.
 layout(location = 0) out vec4 oAo;
 const float RADIUS = 0.75;
 vec3 viewPos(vec2 uv) {
@@ -15,7 +16,8 @@ void main() {
   vec2 uv = (floor(gl_FragCoord.xy) * 2.0 + 1.0) * px;
   uv = (floor(uv * F.screen.xy) + 0.5) * px;
   float d0 = textureLod(uDepth, uv, 0.0).r;
-  if (d0 >= 1.0) { oAo = vec4(1); return; }
+  float away = viewDepth(d0);
+  if (d0 >= 1.0) { oAo = vec4(1, away, 0, 0); return; }
   vec3 P = viewPos(uv);
   vec3 ex = closest(viewPos(uv + vec2(px.x, 0)) - P, P - viewPos(uv - vec2(px.x, 0)));
   vec3 ey = closest(viewPos(uv + vec2(0, px.y)) - P, P - viewPos(uv - vec2(0, px.y)));
@@ -24,7 +26,7 @@ void main() {
   if (dot(N, V) < 0.0) N = -N;
   P += N * (0.004 * length(P) * 0.1);
   float pixels = RADIUS * abs(F.proj[1][1]) * 0.5 * F.screen.y / -P.z;
-  if (pixels < 2.0) { oAo = vec4(1); return; }
+  if (pixels < 2.0) { oAo = vec4(1, away, 0, 0); return; }
   pixels = min(pixels, 0.2 * F.screen.y);
   ivec2 ip = ivec2(gl_FragCoord.xy) & 3;
   float noiseA = float(((ip.x + ip.y) & 3) * 4 + (ip.x & 3)) / 16.0;
@@ -60,5 +62,5 @@ void main() {
     vis += pl * 0.25 * ((-cos(2.0 * h0 - gamma) + cg + 2.0 * h0 * sg) + (-cos(2.0 * h1 - gamma) + cg + 2.0 * h1 * sg));
   }
   vis = saturate(vis / float(SLICES));
-  oAo = vec4(pow(vis, 1.35));
+  oAo = vec4(pow(vis, 1.35), away, 0, 0);
 }

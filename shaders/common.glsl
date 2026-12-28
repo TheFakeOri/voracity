@@ -48,6 +48,8 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 lens;           // the picture of a camera: x how much of its look, y its light is on, z disturbance, w unused
   vec4 page;           // x 1 = the world is a flat page, see page.frag; yz world -> uWalls, w metres its distances reach
   vec4 maw;            // the safe area: xy middle, z radius; w how much of its edge is there
+  mat4 lastVp;         // the camera of the picture in uLast
+  vec4 mirror;         // x how many looks a reflection may take, 0 = there is no last picture to find it in; yzw unused
 } F;
 
 struct InstanceRec {

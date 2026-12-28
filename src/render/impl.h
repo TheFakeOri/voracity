@@ -10,7 +10,7 @@
 #include "workers.h"
 namespace vor {
 constexpr uint32_t kMaxLights = 32, kMaxOccluders = 64, kMaxSounds = 24, kMaxLamps = 8, kBloomLevels = 6;
-constexpr VkFormat kHdr = VK_FORMAT_R16G16B16A16_SFLOAT, kLdr = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT, kAo = VK_FORMAT_R8_UNORM;
+constexpr VkFormat kHdr = VK_FORMAT_R16G16B16A16_SFLOAT, kLdr = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT, kAo = VK_FORMAT_R8_UNORM, kAoFar = VK_FORMAT_R32G32_SFLOAT, kGlow = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
 
 // These mirror shaders/common.glsl and the storage blocks in the effect shaders.
 struct GpuLight { glm::vec4 posRadius, color; };
@@ -25,6 +25,7 @@ struct FrameData {
   glm::vec4 cover, air, window; glm::uvec4 sight; glm::vec4 detail;
   struct { glm::vec4 at, reach; glm::uvec4 walls; } lamps[kMaxLamps];
   glm::vec4 dark, lens, page, maw;
+  glm::mat4 lastVp; glm::vec4 mirror;
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
@@ -38,7 +39,7 @@ static_assert(sizeof(InstanceRec) == 128 && sizeof(Push) == 48 && sizeof(GpuDeca
 
 struct GpuModel {
   ModelData data;                     // vertices, indices and pixels are dropped after the upload
-  Buffer vertices, skin, indices, materials;
+  Buffer vertices, skin, indices, materials; VkDeviceSize looksAt = 0;       // vertices: see kPlace; looksAt: where the rest begins
   std::vector<Image> images; std::vector<VkDescriptorSet> sets;   // an image that other models use too is empty here
   Buffer staging; std::vector<VkDeviceSize> imageAt; VkDeviceSize materialStride = 0;   // between stageModel and finishModel
   std::vector<Solid> solids;          // what of it can hide other things, see Blinds
@@ -46,15 +47,15 @@ struct GpuModel {
 };
 struct DrawItem {
   uint64_t key = 0; float distance = 0; const GpuModel* model = nullptr; uint32_t prim = 0; uint32_t indices = 0, from = 0;     // indices: how many, from the one at `from`; both follow from the version that is drawn
-  bool skinned = false, masked = false, blend = false, core = false, twoSided = false, flipped = false, dynamic = false, exact = false;     // exact: never a simpler version
+  bool skinned = false, masked = false, blend = false, core = false, twoSided = false, flipped = false, dynamic = false, exact = false, plain = false;     // exact: never a simpler version; plain: nothing that Part::Arena leaves out
   InstanceRec rec;
 };
-struct Batch { const GpuModel* model; uint32_t prim, indices, from, first, count; bool skinned, masked, core, twoSided, flipped, dynamic; };
+struct Batch { const GpuModel* model; uint32_t prim, indices, from, first, count; bool skinned, masked, core, twoSided, flipped, dynamic, plain; };
 
 // One part of the scenery, ready to be drawn, and the squares it is sorted into.
 struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; uint32_t which = 0; glm::mat4 world{1}; };   // cutOut: masked even where nothing thins out; which: the place in the list it came with
 struct Square { Box box; uint32_t first = 0, count = 0; };
-enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BWalls, BBays, BRubble, BCount };
+enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BWalls, BBays, BRubble, BLast, BCount };
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
@@ -62,11 +63,12 @@ struct Frame {
   VkDescriptorSet set = VK_NULL_HANDLE; Buffer uniform, instances, joints, particles, decals, trails, ui, energies;
 };
 struct Targets {
+  glm::mat4 lastVp{1}; bool last = false;      // hdr holds the scene as it was lit for the last picture, seen through lastVp
   VkExtent2D size{}, window{}; Image ms, depthMs, hdr, depth, aoRaw, ao, air, ldr; std::vector<Image> bloom;
   VkDescriptorSet resolveSet{}, depthSet{}, aoSet{}, airSet{}, compositeSet{}, presentSet{}; std::vector<VkDescriptorSet> downSets, upSets;
 };
 // What a quality level is made of.
-struct Level { const char* name; int msaa; uint32_t shadowSize; float pixels, least; float shadowEffort, airSteps, aoDirections, aoSteps; int figures, things; float stray, speck, noShade; };   // pixels: at most this many millions in the scene, and at least `least` however slow it gets. No steps through the air or no directions: without mist or creases. stray: pixels a simpler shape may be off; speck: smaller than this many pixels isn't drawn; noShade: things smaller than this many metres cast no shadow
+struct Level { const char* name; int msaa; uint32_t shadowSize; float pixels, least; float shadowEffort, airSteps, aoDirections, aoSteps; int figures, things; float stray, speck, noShade; int looks; };   // pixels: at most this many millions in the scene, and at least `least` however slow it gets. No steps through the air or no directions: without mist or creases. stray: pixels a simpler shape may be off; speck: smaller than this many pixels isn't drawn; noShade: things smaller than this many metres cast no shadow; looks: along the way of a reflection, 0 = only the sky is reflected
 enum Mark : uint32_t { MBegin, MShadow, MDepth, MOcclusion, MAir, MScene, MEffects, MBloom, MEnd, MCount };
 struct Environment3d { Image cube; glm::vec4 sh[9]{}; };
 
@@ -77,7 +79,7 @@ struct Renderer::Impl {
   // Lowers the resolution of the scene when the graphics card needs too long for a frame.
   static constexpr float kShares[] = {1.f, .85f, .72f, .6f, .5f};
   float fixedShare = 0;                         // see Renderer::setScale
-  VkFormat sceneFormat() const; float probe(); float strength = -1, waited = 0;      // strength: see probe, -1 = not measured yet; waited: see Renderer::waited
+  VkFormat sceneFormat() const; VkFormat glowFormat() const; float probe(); float strength = -1, waited = 0;      // strength: see probe, -1 = not measured yet; waited: see Renderer::waited
   int share = 0, slow = 0, quick = 0, late = 0, patience = 240; float marks[MCount]{}, gpuMs = 0, buildMs = 0; void readClock(Frame&); void adapt(float ms);
   uint32_t drawn_ = 0, triangles = 0;                                       // of the last frame
   // The shadows of what never moves are kept, and only redrawn when the light's view moves on.
@@ -87,7 +89,7 @@ struct Renderer::Impl {
   VkDescriptorSetLayout frameLayout{}, materialLayout{}, postSetLayout{}; VkPipelineLayout meshLayout{}, postLayout{};
   struct Pipes {
     // [skinned]
-    VkPipeline shadow[2]{}, shadowMasked[2]{}, depth[2]{}, depthMasked[2]{}, solid[2]{}, equal[2]{}, blend[2]{}, glass[2]{};
+    VkPipeline shadow[2]{}, shadowMasked[2]{}, depth[2]{}, depthMasked[2]{}, solid[2]{}, equal[2]{}, figure[2]{}, figureEqual[2]{}, blend[2]{}, glass[2]{};      // solid and equal are for the arena; blend can draw anything
     VkPipeline sky{}, page{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, energy{}, ui{}, prefilter{}, probe{}, brdf{};
   } pipes;
   VkFormat presentFormat = VK_FORMAT_UNDEFINED;

@@ -89,7 +89,12 @@ bool Renderer::Impl::stageModel(GpuModel& g) {
   for (size_t i = 0; i < m.images.size(); ++i) if (m.images[i].shared.empty()) { if (m.images[i].bytes.empty()) return false; g.imageAt[i] = total; total += stepped(m.images[i].bytes.size()); }
   if (!gpu.createBuffer(total, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, g.staging)) return false;
   auto* at = static_cast<unsigned char*>(g.staging.mapped);
-  std::memcpy(at, m.vertices.data(), vb); at += stepped(vb);
+  g.looksAt = m.vertices.size() * kPlace;
+  for (size_t i = 0; i < m.vertices.size(); ++i) {
+    std::memcpy(at + i * kPlace, &m.vertices[i].pos, kPlace);
+    std::memcpy(at + g.looksAt + i * kLooks, m.vertices[i].normal, kLooks);
+  }
+  at += stepped(vb);
   if (sb) std::memcpy(at, m.skinVertices.data(), sb);
   at += stepped(sb);
   std::memcpy(at, m.indices.data(), ib); at += stepped(ib);

@@ -17,6 +17,7 @@ bool readFile(const std::filesystem::path&, std::vector<unsigned char>& out);
 
 struct Vertex { glm::vec3 pos; int16_t normal[4]; int16_t tangent[4]; glm::vec2 uv0, uv1; uint8_t color[4]; };
 static_assert(sizeof(Vertex) == 48);
+constexpr size_t kPlace = sizeof(glm::vec3), kLooks = sizeof(Vertex) - kPlace;   // on the graphics card all places come first and the rest after them, because depth and shadows only need the places
 struct SkinVertex { uint16_t joints[4]; uint16_t weights[4]; };
 struct Box { glm::vec3 lo{1e30f}, hi{-1e30f}; void add(glm::vec3 p) { lo = glm::min(lo, p); hi = glm::max(hi, p); }
   void add(const Box& b) { lo = glm::min(lo, b.lo); hi = glm::max(hi, b.hi); } bool valid() const { return lo.x <= hi.x; } };

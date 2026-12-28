@@ -84,13 +84,14 @@ bool Renderer::Impl::describe(const GpuModel& g, ModelId id, const MeshNode& mn,
   it.blend = mat.alpha == AlphaMode::Blend || ghost;
   it.core = mat.alpha == AlphaMode::Blend && !ghost;   // its solid texels still go to the depth pass
   it.masked = mat.alpha == AlphaMode::Mask || in.dissolve > 0 || in.seeThrough || it.core;
+  it.plain = !it.dynamic && !in.inHand && mat.kind != 1;
   const glm::mat4 t = glm::transpose(world);
   for (int i = 0; i < 3; ++i) it.rec.rows[i] = t[i];
   it.rec.tint = in.tint;
   it.rec.flashDissolve = glm::vec4(in.flash, in.dissolve > 0 ? std::min(in.dissolve, 1.f) : in.seeThrough ? -1.f : 0.f);
   it.rec.rimScale = glm::vec4(in.rim, p.metresPerUnit);
   it.rec.misc = {0, 0, (it.dynamic ? 1u : mat.alpha == AlphaMode::Mask ? 2u : 0u) | (in.inHand ? 8u : 0u) | (in.throughWalls ? 16u : 0u) | (in.dye & 0xFFFFu) << 8, glm::floatBitsToUint(std::max(in.glow, 0.f))};
-  it.key = uint64_t(it.twoSided) << 60 | (uint64_t(id) & 0xFFF) << 40 | (uint64_t(p.material) & 0xFFF) << 28 | (uint64_t(mn.prim) & 0x1FFFFFF) << 3;
+  it.key = uint64_t(it.twoSided) << 60 | uint64_t(it.plain) << 58 | (uint64_t(id) & 0xFFF) << 40 | (uint64_t(p.material) & 0xFFF) << 28 | (uint64_t(mn.prim) & 0x1FFFFFF) << 3;
   return mat.alpha == AlphaMode::Mask || it.core;
 }
 
@@ -352,7 +353,7 @@ void Renderer::Impl::makeBatches(std::vector<DrawItem>& items, bool byKey, std::
   for (uint32_t i : order) {
     const DrawItem& it = items[i];
     if (last && last->key == it.key) ++out.back().count;
-    else out.push_back({it.model, it.prim, it.indices, it.from, uint32_t(recs.size()), 1, it.skinned, it.masked, it.core, it.twoSided, it.flipped, it.dynamic});
+    else out.push_back({it.model, it.prim, it.indices, it.from, uint32_t(recs.size()), 1, it.skinned, it.masked, it.core, it.twoSided, it.flipped, it.dynamic, it.plain});
     recs.push_back(it.rec);
     last = &it;
   }
@@ -466,6 +467,9 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   fd.window = {float(rt.window.width), float(rt.window.height), 1 / float(rt.window.width), 1 / float(rt.window.height)};
   const Level& effort = level();
   fd.detail = {effort.shadowEffort, effort.airSteps, effort.aoDirections, effort.aoSteps};
+  // With one sample a pixel the scene is lit right into the picture that would have to be read.
+  fd.mirror = {rt.last && samples != VK_SAMPLE_COUNT_1_BIT ? float(effort.looks) : 0.f, 0, 0, 0};
+  fd.lastVp = rt.lastVp;
   buildShadow(s);
   // Has anything about the shadows of still things changed since they were drawn?
   uint64_t key = fd.sunColor.w > 0 ? 1469598103934665603ull : 1;
