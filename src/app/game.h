@@ -243,6 +243,7 @@ private:
   void follow(Shades&, std::optional<World> now);
   void pose(Shades&, float dt);
   template <class Do> void among(Shades&, Do&&);
+  glm::vec2 middleOf(const Fighter&) const;    // of its bubble
   void glimpse();                             // every step: what all of these show
   void clockwork(const Event&, bool shown);
   void clockwork(float dt);                   // every frame

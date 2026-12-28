@@ -141,8 +141,11 @@ void Game::glimpse() {
     if (tomorrow_.size() >= at) tomorrow_.erase(tomorrow_.begin() + long(at) - 1, tomorrow_.end());
     tomorrow_.push_back(t);
     follow(lent_, {});
-  } else if (!tomorrow_.empty()) follow(lent_, tomorrow_[std::min(tomorrow_.size() - 1, me.recall < 0 ? size_t(0) : size_t(me.recall + kLead))]);
+  } else if (!tomorrow_.empty()) follow(lent_, tomorrow_[std::min(tomorrow_.size() - 1, me.recall < 0 ? size_t(0) : size_t(me.recall + std::max(0, kLead - int(me.poise / World::kStep))))]);
 }
+
+// It is where its owner is drawn, or it would lag behind.
+glm::vec2 Game::middleOf(const Fighter& f) const { return f.still > 0 && f.bay == Bay::Out && f.act != Act::Dead ? views_[size_t(f.id)].pos : f.stillAt; }
 
 // ---- what has happened
 void Game::clockwork(const Event& e, bool shown) {
@@ -255,8 +258,8 @@ void Game::clockwork(float dt) {
     if (size_t(f.id) >= std::size(bubbled_)) break;
     float& wide = bubbled_[f.id];
     const bool on = f.still > 0 && f.act != Act::Dead;
-    wide = on ? wide + (f.stillWide - wide) * damp(16, dt) : std::max(0.f, wide - dt * 14);
-    if (on && inView(f.stillAt)) effects_.hanging(f.stillAt, wide, kPale, dt);
+    wide = on ? wide + (f.stillWide - wide) * damp(16, dt) : std::max(0.f, wide - dt * 9);
+    if (on && inView(middleOf(f))) effects_.hanging(middleOf(f), wide, kPale, dt);
     if (f.id == me_ && f.planning > 0) effects_.hanging(views_[size_t(f.id)].pos, .8f, kGold, dt);
   }
 }
@@ -340,15 +343,16 @@ void Game::clockwork(FrameScene& scene) const {
   }
   for (const Fighter& f : fighters) {
     const FighterView& v = views_[size_t(f.id)];
-    if (size_t(f.id) < std::size(bubbled_) && bubbled_[f.id] > .05f && (f.id == me_ || inView(f.stillAt) || inView(f.stillAt + safeDir(this->me().pos - f.stillAt, {0, 1}) * bubbled_[f.id]))) {
+    const glm::vec2 heart = middleOf(f);
+    if (size_t(f.id) < std::size(bubbled_) && bubbled_[f.id] > .05f && (f.id == me_ || inView(heart) || inView(heart + safeDir(this->me().pos - heart, {0, 1}) * bubbled_[f.id]))) {
       const float r = bubbled_[f.id];
       Energy e;
-      e.kind = Energy::Dome, e.pos = ground(f.stillAt), e.half = {r, std::min(3.f, r * .72f)}, e.amount = 1, e.seed = float(f.id) + 2.f;
+      e.kind = Energy::Dome, e.pos = ground(heart), e.half = {r, std::min(3.f, r * .72f)}, e.amount = 1, e.seed = float(f.id) + 2.f;
       e.special = saturate(f.still / 5.f), e.color = glm::vec4(glm::vec3(.38f, .56f, .95f), 1), e.core = glm::vec3(.86f, .92f, 1.f);
       scene.energies.push_back(e);
-      scene.decals.push_back({DecalShape::Disc, f.stillAt, 0, {r, 0}, glm::vec4(.30f, .40f, .60f, .20f), 1});
-      scene.decals.push_back({DecalShape::Ring, f.stillAt, 0, {r, .07f}, glm::vec4(kPale * .9f, .9f), saturate(f.still / 5.f)});
-      if (f.id == me_ && f.stillWide < w.def(f.self).clock.widest) scene.decals.push_back({DecalShape::Ring, f.stillAt, 0, {w.def(f.self).clock.widest, .03f}, glm::vec4(kPale * .7f, .28f), 1});
+      scene.decals.push_back({DecalShape::Disc, heart, 0, {r, 0}, glm::vec4(.30f, .40f, .60f, .20f), 1});
+      scene.decals.push_back({DecalShape::Ring, heart, 0, {r, .07f}, glm::vec4(kPale * .9f, .9f), saturate(f.still / 5.f)});
+      if (f.id == me_ && f.stillWide < w.def(f.self).clock.widest) scene.decals.push_back({DecalShape::Ring, heart, 0, {w.def(f.self).clock.widest, .03f}, glm::vec4(kPale * .7f, .28f), 1});
     }
     // Somebody who isn't here now will be here again.
     if (f.bay == Bay::Later && (f.id == me_ || inView(f.pos))) {
@@ -457,7 +461,7 @@ void Game::clockwork(FrameScene& scene) const {
     if (me.recall >= 0) {
       const glm::vec2 due = me.track[size_t(std::min(me.recall, size - 1))].pos;
       const bool well = glm::distance(me.pos, due) <= c.leash;
-      scene.decals.push_back({DecalShape::Ring, due, 0, {c.leash, .05f}, glm::vec4(well ? kIvory : kWrong, well ? .7f : 1.f), 1});
+      scene.decals.push_back({DecalShape::Ring, due, 0, {c.leash, me.poise > 0 ? .09f : .05f}, glm::vec4(me.poise > 0 ? kGold : well ? kIvory : kWrong, well ? .7f : 1.f), me.poise > 0 ? 1 - saturate(me.poise / c.wait) : 1});
       scene.decals.push_back({DecalShape::Disc, due, 0, {.16f, 0}, glm::vec4(well ? kIvory : kWrong, .9f), 1});
     }
     if (lent_.on())
@@ -489,6 +493,7 @@ void Hud::time(Ui& ui, const World& w, const Fighter& f) const {
     line = v.inside ? (alarm > 0 ? "It closes, and you are taken back" : "White outlines are the present. Go back whenever you like") : "Go through it, or shoot through it";
   } else if (f.loan > 0 && !f.planned) what = "From tomorrow", line = "Watch where it goes and when it shoots. You will have to do the same", left = f.loan / 4;
   else if (f.debt > 0 && f.recall < 0 && f.loan <= 0) what = "Pay it back", line = "Go to the window it came from", left = f.debt / std::max(.1f, c.due), alarm = f.debt < 2 ? 1.f : 0.f;
+  else if (f.recall >= 0 && f.poise > 0) what = "Get ready", line = "Stay here, it moves in a moment. Follow the line and shoot at the arrows", left = 1 - f.poise / std::max(.1f, c.wait);
   else if (f.recall >= 0) {
     const int size = std::max(1, int(f.track.size()));
     what = "Do it again", line = "Follow the outline and shoot where it shoots", left = 1 - float(f.recall) / float(size);
@@ -575,12 +580,11 @@ void Effects::stops(glm::vec2 pos, float radius, glm::vec3 color) {
   mark(DecalShape::Ring, pos, 0, {.3f, .22f}, {radius, .05f}, glm::vec4(color * 1.5f, 1), .28f);
   glow(ground(pos, 1.2f), color * 12.f, radius * 2.4f, .35f);
 }
+// No burst: it only thins out, and what hung in it falls.
 void Effects::stirs(glm::vec2 pos, float radius, glm::vec3 color) {
-  for (int i = 0; i < int(28 * radius); ++i) {
+  for (int i = 0; i < int(12 * radius); ++i) {
     const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
-    spark(ground(pos + d * radius * std::sqrt(rng_.unit()), rng_.range(.1f, 1.8f)), ground(d * rng_.range(.5f, 3.5f), rng_.range(-1.f, 1.f)), color * rng_.range(.8f, 2.f), .045f, .01f, rng_.range(.2f, .5f), -5, 1.4f, .04f);
+    spark(ground(pos + d * radius * std::sqrt(rng_.unit()), rng_.range(.1f, 1.6f)), ground(d * rng_.range(0, .3f), rng_.range(-.4f, .1f)), color * rng_.range(.5f, 1.2f), .035f, .01f, rng_.range(.3f, .7f), -2, 1.4f, .04f);
   }
-  mark(DecalShape::Ring, pos, 0, {radius, .06f}, {radius + 1.2f, .01f}, glm::vec4(color * 1.3f, .9f), .3f);
-  glow(ground(pos, 1.f), color * 7.f, radius * 2, .25f);
 }
 }
