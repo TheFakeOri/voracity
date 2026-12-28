@@ -230,7 +230,7 @@ private:
     std::vector<FighterView> views;
     std::vector<std::vector<Instance>> bodies;   // by fighter, with what they hold; empty = nobody is there
     bool on() const { return world && bodies.size() == world->fighters().size(); }
-  } other_, soon_, lent_;                     // on the other side of the window; a moment from now; what the self from the future did, for as long as it has to be repeated
+  } other_, lent_;                     // on the other side of the window; what the self from the future did, for as long as it has to be repeated
   std::optional<World> past_;
   std::vector<World> tomorrow_;               // the steps while that self was here
   struct Gate { glm::vec2 pos; float angle, life, age = 0; };      // a small window that somebody comes out of or leaves through

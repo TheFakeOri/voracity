@@ -465,7 +465,6 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
       if (s < kInputSlots) for (const AbilityDef& a : def.more[s]) look.choices[s].push_back(iconOf(a, s));
     }
     if (def.swarm.exists()) look.change = renderer.loadPicture("ui/" + def.id + "/switch.png", problem);
-    if (def.clock.exists()) look.change = renderer.loadPicture("ui/" + def.id + "/premonition.png", problem);
     for (const RefitDef& r : def.hangar.refits) {
       look.refits.push_back(r.icon.empty() ? -1 : renderer.loadPicture(r.icon, problem));
       if (look.refits.back() < 0) look.refits.back() = 1, logLine("the upgrade " + r.id + " goes without its picture: " + problem);

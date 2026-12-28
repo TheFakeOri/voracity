@@ -51,7 +51,7 @@
     ],
     "skill3": {
       "id": "stopped_minute", "name": "Stopped Minute", "clip": "still", "icon": "ui/paradox/stopped.png",
-      "about": "Time stops in a bubble around you for five seconds, wherever you go. Enemies and shots hang in it, and nothing can hurt them there. Hold the key and it grows, and whatever it reaches stops as well. What it leaves behind goes on. Your own shots lose half their force in it.",
+      "about": "Time stops in a bubble around you for five seconds, wherever you go. Shots hang in it, and enemies move at half their speed. Hold the key and it grows. What it leaves behind goes on. Your own shots lose half their force in it.",
       "cooldown": 22, "castTime": 0.45, "recover": 0.1, "moveScale": 0.6,
       "effects": [{"kind": "still", "at": 0.42, "radius": 2.2, "duration": 5, "fx": "paradox_still"}]
     },

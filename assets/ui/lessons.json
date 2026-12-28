@@ -151,9 +151,8 @@
     {"event": "chosen", "say": "Split in two with {skill}, shoot, and press it again next to the one you want to be.", "why": "What the other one suffered never happened. What it hit stays hit."},
     {"event": "enacted", "say": "Press {skill2} and plan three seconds: walk, shoot, dash.", "why": "Then a second you does exactly that, while you are free to do something else."},
     {"event": "repaid", "say": "Turn {wheel} for Loan from Tomorrow and press {skill2}. Then go back to its window and do what it did.", "why": "You are shown each step a moment ahead. What you get wrong costs health."},
-    {"cast": "skill3", "say": "Go close to the dummy, stop a minute around you with {skill3}, and keep the key down.", "why": "The bubble goes where you go, and widens as long as you hold the key. Everybody in it but you stands still."},
+    {"cast": "skill3", "say": "Go close to the dummy, stop a minute around you with {skill3}, and keep the key down.", "why": "The bubble goes where you go, and widens as long as you hold the key. Shots stop in it, and enemies move at half their speed."},
     {"cast": "dash", "say": "Skip a step with {dash}."},
-    {"event": "foresaw", "say": "Switch Premonition on or off with {camera}.", "why": "The outlines show where everybody will be in a moment."},
     {"cast": "ult", "say": "Open a window into the past with {ult}, and walk through it.", "why": "For five seconds you are where the arena was five seconds ago. Everything since then is played again with what you changed."}
   ]
 }

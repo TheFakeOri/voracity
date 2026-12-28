@@ -138,7 +138,7 @@ void World::Ops::beams() {
   for (Fighter& f : w.fighters_) f.turned = std::min(100.f, f.turned + kStep);
   if (w.phase_ != Phase::Fighting) return;
   for (Fighter& o : w.fighters_) {
-    if (o.act == Act::Dead || o.rift > 0 || w.halted(o) || o.height > Fighter::kHigh) continue;       // no light reaches that high
+    if (o.act == Act::Dead || o.rift > 0 || o.height > Fighter::kHigh) continue;       // no light reaches that high
     const float radius = w.def(o.def).radius;
     float hands = 0, eyes = 0;
     int by = -1;

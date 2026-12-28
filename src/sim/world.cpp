@@ -266,7 +266,7 @@ void World::play(const Input* byFighter, size_t count) {
   ops.separate();
   ops.portals();
   for (Fighter& f : fighters_) if (f.still > 0 && f.bay == Bay::Out) f.stillAt = f.pos;      // the bubble stays around whoever made it
-  for (Fighter& f : fighters_) if (halted(f)) continue; else if (def(f.def).coil.exists()) ops.coil(f); else ops.blow(f);
+  for (Fighter& f : fighters_) if (def(f.def).coil.exists()) ops.coil(f); else ops.blow(f);
   ops.orbs();
   ops.beams();
   size_t kept = 0;
@@ -291,7 +291,7 @@ void World::play(const Input* byFighter, size_t count) {
   ops.hunger();
   ops.deaths();
   ops.rounds();
-  for (Fighter& f : fighters_) if (!halted(f)) ops.animate(f, kStep);
+  for (Fighter& f : fighters_) ops.animate(f, kStep);
   ops.listen();
 }
 
@@ -309,7 +309,7 @@ Event& World::Ops::emit(EventKind kind, const Fighter& f, glm::vec2 dir, int slo
 }
 
 bool World::Ops::canHit(int team, const Fighter& t) const {
-  return w.phase_ == Phase::Fighting && t.team != team && t.act != Act::Dead && t.health > 0 && t.invulnerable <= 0 && !w.halted(t);
+  return w.phase_ == Phase::Fighting && t.team != team && t.act != Act::Dead && t.health > 0 && t.invulnerable <= 0;
 }
 
 void World::Ops::face(Fighter& f, glm::vec2 dir, float rate) {
@@ -336,7 +336,7 @@ void World::Ops::toHome(Fighter& f) {
   if (f.brain == Brain::Creature) fresh.act = Act::Dead, fresh.actTime = 1000;
   if (f.wild()) fresh.respawn = .8f + .15f * float(f.id % 7);      // one after the other, once the fight is on
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth), std::copy(std::begin(f.imbued), std::end(f.imbued), fresh.imbued);
-  fresh.gold = f.gold, fresh.vivid = f.vivid, fresh.foresight = f.foresight;
+  fresh.gold = f.gold, fresh.vivid = f.vivid;
   fresh.speed = f.speed, fresh.touch = f.touch, fresh.songs = f.songs;
   std::copy(std::begin(f.boons), std::end(f.boons), fresh.boons);
   const HangarDef& hangar = w.def(f.self).hangar;
@@ -437,11 +437,6 @@ void World::Ops::control(Fighter& f, const Input& given) {
   }
   if (f.bay == Bay::Then) return;                // it is there, and not here
   if (f.bay == Bay::Later) return later(f, in);
-  if (w.halted(f)) {                             // the keys count again as soon as time goes on
-    for (int s = 0; s < kInputSlots; ++s) m.held[s] = in.hold[s];
-    f.vel = {0, 0};
-    return;
-  }
   if (w.def(f.self).clock.exists() && !f.twin && w.phase_ == Phase::Fighting) {
     clockwork(f, given);
     if (f.act == Act::Dead || (f.bay != Bay::Out && f.bay != Bay::Planning)) return;
@@ -1266,7 +1261,7 @@ bool World::Ops::retrace(Echo& x) {
 // The delayed part of earlier blows.
 void World::Ops::bleed(Fighter& f) {
   Memory& m = w.memory_[size_t(f.id)];
-  if (f.act == Act::Dead || w.phase_ != Phase::Fighting || f.bay == Bay::Then || f.bay == Bay::Later || w.halted(f)) return;
+  if (f.act == Act::Dead || w.phase_ != Phase::Fighting || f.bay == Bay::Then || f.bay == Bay::Later) return;
   if (f.wound <= 0) return;
   const float now = std::min(f.wound, m.woundRate * kStep);
   f.wound = f.wound - now < kEps ? 0 : f.wound - now;
@@ -1308,6 +1303,7 @@ float World::Ops::gait(Fighter& f) {
   float speed = d.speed * (1 - std::max(f.slowAmount, f.mud)) * (f.swapped ? d.swap.speed : 1.f) * (f.enraged ? d.rage.speed : 1.f) * (1 + std::max(f.haste, f.ground) + w.stats(f).speed + (f.sheathed ? d.sheath.speed : 0.f)) * (1 + strides(f));
   if (f.castSlot >= 0 && f.castTime < w.casting(f).castTime - kEps) speed *= w.casting(f).moveScale;
   if (f.sights > 0) speed *= 1 - (1 - w.ability(f, Slot::Attack).sights.move) * f.sights;
+  speed *= w.drag(f);
   if (f.slip > 0) speed *= d.swarm.quick;
   if (f.charging > 0 && f.chargeSlot >= 0) speed *= w.ability(f, f.chargeSlot).charge.move;
   return speed;
@@ -1373,7 +1369,7 @@ void World::Ops::separate() {
   for (size_t i = 0; i < w.fighters_.size(); ++i)
     for (size_t j = i + 1; j < w.fighters_.size(); ++j) {
       Fighter &a = w.fighters_[i], &b = w.fighters_[j];
-      if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing || a.up() || b.up() || a.bay == Bay::Then || b.bay == Bay::Then || a.bay == Bay::Later || b.bay == Bay::Later || a.bay == Bay::Planning || b.bay == Bay::Planning || w.halted(a) || w.halted(b)) continue;
+      if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing || a.up() || b.up() || a.bay == Bay::Then || b.bay == Bay::Then || a.bay == Bay::Later || b.bay == Bay::Later || a.bay == Bay::Planning || b.bay == Bay::Planning) continue;
       if (a.twin == 1 ? a.owner == b.id : b.twin == 1 && b.owner == a.id) continue;      // nobody is in their own way
       const CharacterDef &da = w.def(a.def), &db = w.def(b.def);
       if (da.wings || db.wings) {                // nor does a swarm push anybody around or hold them up

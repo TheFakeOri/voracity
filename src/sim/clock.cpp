@@ -131,21 +131,13 @@ bool World::halted(glm::vec2 p) const {
   if (phase_ != Phase::Fighting) return false;
   return std::any_of(fighters_.begin(), fighters_.end(), [&](const Fighter& f) { return f.still > 0 && f.act != Act::Dead && glm::distance(p, f.stillAt) < f.stillWide; });
 }
-bool World::halted(const Fighter& f) const {
-  if (phase_ != Phase::Fighting || f.act == Act::Dead || f.bay == Bay::Then || f.bay == Bay::Later || f.bay == Bay::Planning) return false;
+float World::drag(const Fighter& f) const {
+  if (phase_ != Phase::Fighting || f.bay == Bay::Then || f.bay == Bay::Later || f.bay == Bay::Planning) return 1;
   const int whose = f.twin ? f.owner : f.id;
-  return std::any_of(fighters_.begin(), fighters_.end(), [&](const Fighter& o) { return o.still > 0 && o.act != Act::Dead && o.id != whose && !(f.twin == 2 && o.self == f.self && o.team == f.team) && glm::distance(f.pos, o.stillAt) < o.stillWide; });
-}
-World World::ahead(float seconds) const {
-  World w = std::move(*bare());
-  w.course_ = Course::Then;
-  Moment same = said_;
-  same.before = same.after = 0;
-  for (Input& in : same.in) in.turn = 0, in.order = 0;
-  w.script_ = &same;
-  for (int n = int(std::lround(seconds / kStep)); n > 0 && phase_ == Phase::Fighting; --n) w.play(nullptr, 0);
-  w.script_ = nullptr;
-  return w;
+  float left = 1;
+  for (const Fighter& o : fighters_)
+    if (o.still > 0 && o.act != Act::Dead && o.id != whose && !(f.twin == 2 && o.self == f.self && o.team == f.team) && glm::distance(f.pos, o.stillAt) < o.stillWide) left = std::min(left, def(o.self).clock.drag);
+  return left;
 }
 // For the eyes only. Whatever belongs to one of the two seats belongs to the other one then.
 World World::thenFor(int fighter) const {
@@ -415,11 +407,6 @@ void World::Ops::clockwork(Fighter& f, const Input& in) {
   Memory& m = w.memory_[size_t(f.id)];
   const bool chooses = in.hold[Slot::Skill] && !m.chose;
   m.chose = in.hold[Slot::Skill];
-  if (in.grow && !m.grew) {
-    f.foresight = !f.foresight;
-    emit(EventKind::Foresaw, f, dirOf(f.facing)).pick = f.foresight;
-  }
-  m.grew = in.grow;
   if (f.still > 0) {
     count(f.still);
     if (in.hold[Slot::Skill3]) f.stillWide = std::max(f.stillWide, std::min(c.widest, f.stillWide + c.grows * kStep));

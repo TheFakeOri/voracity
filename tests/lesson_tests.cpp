@@ -64,19 +64,6 @@ void possible(const std::vector<CharacterDef>& defs, const Lessons& lessons, con
       for (Lesson& l : each) { for (const Event& e : w.events()) l.event(w, e, 0); l.step(w, 0), left += !l.done(); }
     }
   }
-  if (left && defs[d].clock.exists()) {            // and nobody but people looks ahead for a moment
-    World w(arena, defs, 1, shop);
-    w.addFighter(int(d), 0, Brain::Human, arena.spawns[0]), w.addFighter(other, 1, Brain::Bot, arena.spawns[1]);
-    w.setLevel(1, BotLevel::Easy);
-    w.seat();
-    for (int t = 0; t < 60 * 5; ++t, needed += World::kStep) {
-      Input in;
-      in.grow = w.phase() == Phase::Fighting && t % 30 < 4;
-      w.step(in);
-      left = 0;
-      for (Lesson& l : each) { for (const Event& e : w.events()) l.event(w, e, 0); l.step(w, 0), left += !l.done(); }
-    }
-  }
   std::printf("  %-8s %d steps, all of them done after %.0f s\n", defs[d].id.c_str(), int(steps.size()), double(needed));
   for (size_t i = 0; i < steps.size(); ++i) if (!each[i].done()) ++failures, std::printf("  nobody has managed: %s\n", steps[i].say.c_str());
 }

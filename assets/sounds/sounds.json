@@ -634,7 +634,6 @@
     "past_shuts": {"files": ["past_shuts.ogg"], "volume": -4, "vary": 0, "reach": 18, "voices": 2},
     "threshold": {"files": ["threshold.ogg"], "volume": -5, "vary": 0.02, "reach": 14, "voices": 2},
     "told_again": {"files": ["told_again.ogg"], "volume": -1, "vary": 0, "voices": 1},
-    "foresight": {"files": ["foresight.ogg"], "volume": -15, "vary": 0, "voices": 1},
     "paradox_hurt": {"files": ["paradox_hurt_1.ogg", "paradox_hurt_2.ogg", "paradox_hurt_3.ogg", "paradox_hurt_4.ogg"], "volume": -6, "vary": 0.03, "voices": 1, "gap": 0.25},
     "paradox_death": {"files": ["paradox_death.ogg"], "volume": -3, "vary": 0, "voices": 1, "reach": 18}
   },
@@ -1685,7 +1684,6 @@
     "shut.paradox": ["past_shuts"],
     "crossed.paradox": ["threshold"],
     "rewritten.paradox": ["told_again"],
-    "foresaw.paradox": ["foresight"],
     "step.paradox": [{"play": "step_orsin", "pitch": 1.03}],
     "hurt.paradox": ["paradox_hurt"],
     "death.paradox": ["paradox_death", {"play": "body_fall", "at": 1.3}],
