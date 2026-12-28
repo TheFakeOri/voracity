@@ -255,7 +255,7 @@
       "face": [0.0, 1.72, 0.46], "close": [0.5, 0.45, 0.5],
       "title": "The Borrowed Hour", "role": "Time traveller",
       "about": "He kept the clock of Knellwater. The night the water came he held its hands back, to give everybody one more hour, and the hour tore. Half of him walked through it in a minute, the other half waited forty years on the far side. He wears what is left of the dial, and he still owes that hour to somebody.",
-      "weight": 2, "reach": 4, "speed": 4, "trick": 5,
+      "weight": 2, "reach": 3, "speed": 2, "trick": 5,
       "moves": {
         "borrowed_seconds": "Every bullet leaves a second on whoever it hits, and he gets faster for each. Twelve of them throw that enemy two seconds ahead.",
         "crossroads": "Two of him, one the mirror image of the other, for three seconds. Then choose which one was real.",
