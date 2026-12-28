@@ -318,8 +318,8 @@ void World::Ops::lead(const Fighter& self, const Fighter& foe, Input& in, bool s
   in.aim = m.seenPos;
   if (m.evade <= 0 || self.slip > 0) {
     glm::vec2 goal = m.seenPos + m.seenVel * (.3f * m.lead);
-    if (m.visible && !keen) {                    // around the opponent, out of the reach of most blades, and in for a sting now and then
-      const float ring = bodies > 1 && m.attack && m.strafeTime < .3f ? .9f : 6.5f;
+    if (m.visible && !keen) {                    // around the opponent, out of the reach of most blades, unless there are flies to spare: a sting is always ready, the blast is not
+      const float ring = bodies > 1 && m.strafeTime < 1.2f ? .9f : 6.5f;
       goal = m.seenPos + dirOf(angleOf(-dir) + m.strafe * .7f) * ring;
     }
     if (sweepCircle(w.ground(), self.pos, goal, width, false).hit) {
@@ -335,7 +335,7 @@ void World::Ops::lead(const Fighter& self, const Fighter& foe, Input& in, bool s
   if (can(Slot::Skill2) && (m.skill || bodies == 1)) return void(in.hold[Slot::Skill2] = true);
   if (can(Slot::Skill3) && self.frenzy <= 0 && std::any_of(w.fighters_.begin(), w.fighters_.end(), [&](const Fighter& o) { return o.fly && o.owner == self.id && o.act != Act::Dead && !o.along && glm::distance(o.post, self.pos) > kAstray; })) return void(in.hold[Slot::Skill3] = true);
   if (!m.visible) return;
-  if (can(Slot::Ult) && m.skill && bodies >= 3 && dist < 9) return void(in.hold[Slot::Ult] = true);
+  if (can(Slot::Ult) && m.skill && bodies >= 2 && dist < 11) return void(in.hold[Slot::Ult] = true);
   if (can(Slot::Skill) && keen && sight && dist < reach * .5f + wide && (m.attack || ends)) return void(in.hold[Slot::Skill] = true);
   if (can(Slot::Dash) && m.skill && (keen ? dist > 3.f && dist < 7.5f : dist < 2.6f && foe.castSlot >= 0) && random() < .15f) return void(in.hold[Slot::Dash] = true);
   if (const Fighter* other = bodies > 1 && !(m.keys & kChangeKey) && self.cooldown[Slot::Skill] < 1 ? w.nextBody(self, m.seenPos) : nullptr; other && glm::distance(other->pos, m.seenPos) + 2 < dist && random() < .06f) in.grow = true;
