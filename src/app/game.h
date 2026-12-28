@@ -128,6 +128,7 @@ private:
     glm::vec2 tilt{0}, sway{0};               // a blow, a shot or its own swing tips the body over (radians), and a spring rights it again
     FxStyle dashStyle;
     HealthView health;
+    float dread = 0, gaze = 0;                // eyes of a swarm that are open around somebody, and how wide a surprise has torn them open
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
     Actor actor;                              // in charge of the body when the character has a kit
     int def = -1, held = 0;                   // the character and the weapon that are shown
@@ -216,6 +217,7 @@ private:
   void swarm(const Event&, const FxStyle&, bool shown);
   void swarm(size_t index, float dt);         // every frame
   void swarm(FrameScene&, size_t index) const;
+  void dread(FrameScene&, size_t index, float r) const;
   void posts(FrameScene&) const;              // where the flies of the player are sent
   void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
   int nextFly_ = -1;                          // the body the player's swarm would change to now
@@ -251,7 +253,7 @@ private:
   void begin(size_t index, int slot, int pick, float angle);  // the body starts on the move of an ability
   // A ship on the way to its hangar, circling while its player chooses, and on the way back. Only a picture: the rules know no place for it.
   struct Soar { glm::vec2 pos{0}, way{0, 1}; float height = 0, pitch = 0, bank = 0, there = 1; };     // there: how solid it is
-  static bool soars(const Fighter& f) { return f.bay != Bay::Out && f.bay != Bay::Gone && f.act != Act::Dead; }
+  static bool soars(const Fighter& f) { return (docked(f) || f.bay == Bay::Arriving) && f.act != Act::Dead; }
   Soar soar(size_t index) const;
   Instance soaring(size_t index) const;
   bool onPage() const { return world_->def(me().def).flat && eye_ == me_ && !opening() && victor() < 0; }              // sees the world flat, see flat_view.h

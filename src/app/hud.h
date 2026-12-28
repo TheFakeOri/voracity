@@ -53,7 +53,7 @@ public:
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
   void herald(const std::string& what, const std::string& line, glm::vec4 color) { herald_ = {what, line, color, 0}; }      // news for everybody, across the top
-  void closes() { closes_ = 0; }      // the safe area begins to shrink
+  void closes() { if (!closing_) closes_ = 0; closing_ = true; }      // the safe area begins to shrink. Once a round is enough, even if somebody goes back to before it did
   void knell();                                        // the bell shows where everybody is, see ArenaDef::knell
   void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
   void update(float dt, const World&, int player);
@@ -110,6 +110,7 @@ private:
   float loaded_ = 0; bool wasLoading_ = false;         // flash: the weapon has just been loaded
   float purse_ = 0;                                    // since gold was earned, 1 -> 0
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
+  bool closing_ = false;
   float closes_ = 99;                                    // seconds since the safe area began to shrink
   void haven(Ui&, const World&, const Fighter&) const;   // which way it is, for whoever is outside or soon will be
   float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since nothing is safe any more; knell_: since the bell, and its strokes so far

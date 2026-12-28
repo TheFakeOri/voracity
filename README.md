@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: two arenas, fifteen fighters, a training dummy, a bot, and online matches for up to six through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: two arenas, sixteen fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -17,8 +17,9 @@ Otherwise run `voracity.exe` in this folder. If you downloaded the project from 
 | 2 or E, 3 or F | Second and third skill, for fighters who have them |
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap. Vorago: hold to sprint |
-| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask). Slower or faster songs (Ambrose Pell). Next fly (Vesna Cull) |
+| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask). Slower or faster songs (Ambrose Pell). Next fly (Vesna Cull). Changes between the two second selves (Paradox) |
 | T or press the wheel | Hask: a camera's picture on the whole screen, and back |
+| T | Paradox: Premonition on or off |
 | Z, X, C | Use the active items |
 | H | Show what the abilities do |
 | Point at an ability | Its damage type, how much damage it does right now, and what it does. Works on the abilities at the bottom of the screen, on Orsin's cards, in the list under H, in the menu and where you choose your fighter |
@@ -48,8 +49,8 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | Y | Ultimate. If it is put down somewhere, such as Maud's queen, a tap puts it at the opponent; hold Y and use the left stick to choose the spot |
 | A, or press the left stick | Dash or leap |
 | X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), change to another fly (Vesna Cull), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
-| D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask). Next or previous fly (Vesna Cull) |
-| B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back. Ambrose Pell: easy or hard notes, or end a song |
+| D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask). Next or previous fly (Vesna Cull). Changes between the two second selves (Paradox) |
+| B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back. Ambrose Pell: easy or hard notes, or end a song. Paradox: Premonition on or off |
 | View / Menu | What the abilities do / menu |
 | D-pad up, D-pad down, press the right stick | Use the active items |
 | Y in menus | Ready in the shop and in an online lobby, next and start fight when choosing fighters. R does the same on the keyboard |
@@ -166,8 +167,9 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
 | Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice close by. |
 | Vesna Cull | A swarm of up to five carrion flies, of which you fly one and change to another at any time. Each fly can be hit and has a health of its own. She stings a little, and does her real harm by letting a fly burst among her enemies. For one second the world runs five times slower for her, and nobody else can tell where she is. |
+| Paradox | A keeper of clocks who plays with time. His bullets take seconds from his enemies and make him faster, and whoever has lost twelve is thrown two seconds ahead. He splits in two and chooses which one was real, borrows himself from tomorrow, stops time in a bubble, and opens a window into the fight as it was five seconds ago: what he changes there changes the present. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin and Vesna Cull, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, Vesna Cull and Paradox, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
@@ -486,6 +488,13 @@ A round starts with three flies, and there can be up to five. You fly one of the
 
 Each fly has a health of its own, about a quarter of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
 
+**Dread.** Red eyes open around an enemy whom the flies frighten, up to ten of them, and each one makes everything the flies do to that enemy 5% stronger. The number also stands above their health bar. There are two ways to open them:
+
+- **A surprise.** A sting adds two and a burst four, and they count for that very blow. It is a surprise if the enemy has had this fly in view for less than a second (it came around a wall, out of the grey cloud, or has only just hatched), or if you changed to it less than a second ago. The same enemy can be surprised every 1.5 seconds.
+- **A swarm.** While two or more flies are within 3.5 metres and in the enemy's view, an eye opens every now and then: one in 2.5 seconds with two flies, one in about 0.6 seconds with five.
+
+When the swarm is gone they close again, one every 1.6 seconds.
+
 | Ability | What it does |
 |---|---|
 | Coffin Nail (left click) | A quick sting for a little damage. |
@@ -495,6 +504,23 @@ Each fly has a health of its own, about a quarter of Vesna's. Whatever hurts a f
 | A Place for Each (3) | Shows the whole map. Each click sends one fly to its place, the one you fly comes last, and right click ends it early. Pressed once more, it calls all of them back. |
 | Between Two Ticks (Space) | For one second you see the world five times slower, and fly at your normal speed. The next fifth of a second it runs five times faster, and then you are level with everybody else. You can only move meanwhile, and this fly can't be hurt. Enemies see a glowing grey cloud, as wide as you can have come, and your real place after 1.2 seconds. |
 | The Hundred Eyes (R) | For six seconds every fly hunts the enemies near it, stings them, and bursts when it is badly hurt, when that finishes somebody off, or when the hunt is nearly over. All flies take half the damage. |
+
+### Paradox and his time
+
+**Seconds.** Every bullet leaves a second on whoever it hits, shown as a dial around the feet and a number above the health bar. For each second that all your enemies carry together you shoot, dash and recover 3% faster, and your ultimate comes sooner, up to 36%. The strip above your health shows how much that is just now. They run out quickly, one after the other. Whoever carries twelve is thrown two seconds into the future: gone until then, back at the same place as if nothing had been, and without any seconds.
+
+**The window.** What makes the ultimate work is that the game really keeps the last five seconds: how everything was, and every key that everybody has pressed since. The window shows the fight as it was, and for the five seconds that it stays, that fight goes on behind it as white outlines. Walk or shoot through, and you are really in it. When you have changed something there, all the presses since then are played once more in that changed past, and what comes of it takes the place of the present: health, places, cooldowns, picked up items, and who has fallen. Yours is the only story that isn't told again while you are inside. The replay never opens a window, and there are never two at once. What you do in the past does 70% of the usual damage.
+
+| Ability | What it does |
+|---|---|
+| Borrowed Seconds (left click) | A quick pistol. Each hit leaves a second. |
+| Crossroads (1) | For three seconds there are two of you, one the mirror image of the other. Both walk and shoot, for 60% of the damage each, and can do nothing else. Press again, or wait, and the one closer to the pointer is real. What the other one suffered never happened, what it hit stays hit. If one of them falls, the other is the real one. |
+| Loan from Tomorrow (2) | Your self from tomorrow steps out of a window, fights beside you for four seconds the way a Normal bot does, and leaves through another. Then you have six seconds to go back to the first window. There you repeat what it did: white outlines show you where to be and when to shoot, a moment ahead. Each half second that you get wrong costs 4.5% of your health, at most 30% in all, and never the last of it. Not going at all costs those 30% as well. If your other self falls, you owe nothing. |
+| Dress Rehearsal (2, after the wheel or V) | You are out of the world for three seconds and show what you are going to do. Then you are back where you began, and a second self does exactly that, with 80% of your damage, while you play on beside it. |
+| Stopped Minute (3) | Time stops in a bubble for five seconds. Enemies and shots hang in it, and nothing can hurt them. Only you walk through. While you hold the key it grows, from 2.2 up to 5 metres, and stops whatever it reaches. Your own shots that were stopped in it have half their force left. |
+| Skipped Beat (Space) | A short dash. Nothing can hit you in it. |
+| Premonition (T) | On or off at any time. Pale outlines show where everybody will be about 0.15 seconds from now, if they go on like this. |
+| Five Seconds Ago (R) | Opens the window. |
 
 ## Items
 
@@ -685,7 +711,7 @@ What an effect can break on the map follows from its kind: swings and dashes cut
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `phase.json` shows portals, a weapon that leaves clouds and a pistol that is only drawn for one shot. `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell, Fulmar and Vesna into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Run `python tools/make_lids.py` afterwards (it needs numpy), or the new models can't blink; a new fighter with eyes gets an entry in `EYES` there. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell, Fulmar, Vesna and Paradox into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Run `python tools/make_lids.py` afterwards (it needs numpy), or the new models can't blink; a new fighter with eyes gets an entry in `EYES` there. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities.
 
@@ -780,10 +806,11 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. The music in the fight is calculated by `tools/make_fight_music.py`. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase, Fulmar and Vesna Cull were made for this game. Pell's songs are new too. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase, Fulmar, Vesna Cull and Paradox were made for this game. Pell's songs are new too. |
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
 | Fulmar | The numbers, the dash, the name, look and story, the upgrades and that they stay for the whole match. |
-| Vesna Cull | The numbers, the name, look and story, that a burst costs no health, and that one blow on several flies counts once. |
+| Vesna Cull | The numbers, the name, look and story, that a burst costs no health, that one blow on several flies counts once, and all about Dread but that it grows with surprises and with many flies close by. |
+| Paradox | The numbers, the look and the story, that nothing but walking and shooting works while he is two, that the debt is paid in the present with the other world laid over it, that nobody but him walks through his bubble, and that he does less damage in the past. Of the two second selves probably only one will stay. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

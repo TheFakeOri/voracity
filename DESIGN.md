@@ -229,6 +229,8 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   so everything that works on a fighter works on whichever body is flown. `World::swarms` is true for the owner. The number of bodies is not a rule anywhere but in `most`. A body that is hit passes the loss on to its owner, never more than it had left, and one blow is counted
   once. `spends` in an effect uses up the body that does it. Without any body the owner is nowhere (`Bay::Gone`), which every question about its place has to leave out, like a fighter in its hangar.
   While `Fighter::posting` runs, each click gives the next body its `post`, at the pointer (`World::toPost` says whose turn it is). `World::nextBody` is the one a right click takes: the closest to the nearest opponent. The next one never hatches outside the safe area unless nothing is safe any more, and bodies that nobody flies lose only their own health out there.
+  *Dread* (`SwarmDef::dread`, `World::startles`) is an ordinary lasting effect, so items that remove or stretch those work on it. `Ops::dread` keeps how long everybody has had each body in view (`Fighter::noticed`) and lets the
+  stacks grow while several bodies are close. Only what the victim can see counts there, or the number would tell where hidden bodies are. `Ops::startle` adds the stacks of a surprise just before the blow lands. `Game::dread` draws an eye (`DecalShape::Eye`) for each stack.
 - **A slow second** (`slip`, `World::slipTime`, `Game::take`, `behind` and `lag` in `swarm_view.cpp`). The rules always run at one speed, or players would drift apart. Only the picture of the one who slips is slowed: for `slow` seconds it shows the world `slows` times slower, from the steps it has kept,
   and then the same factor faster until it has caught up, after `slow * (1 + 1 / slows)`. Its own body is always drawn where it is now. That is why it can only move and can't be hurt meanwhile: whatever it sees is already up to 0.8 seconds old. Opponents don't get its place at all,
   only a cloud with the radius it can have flown since.
@@ -246,6 +248,17 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   The app gets `Noted`, `Missed` and `Sung` events. `SongView` draws the falling notes, `Hud::music` the choice and the parts, `Sounds::music` keeps the loops `pulse.ID_N_PACE` and `song.ABILITY_VERSE_PACE` at the place where the beat is (`Audio::follow`),
   and `note.ABILITY_TONE` is the note itself. The setting "Beat timing" moves only picture and music (`Game::ahead`), never the rules.
   Bots play from the notes, a little beside them, and choose by their level: `kHabits` in `accompany`. `DecalShape::Arc` is a piece of a ring that gets thinner towards its ends.
+- **A clock** (`ClockDef`, `clock.cpp`, `clock_view.cpp`). All of it rests on what online play needs anyway: the same presses in the same world always lead to the same end. While somebody with a clock is in the fight, the world keeps its last seconds
+  as a few copies of itself and every press since (`Chapter`, `Moment`), and `World::recall` makes any step of them again. A copy of a world shares the arena and the character files, so it costs microseconds.
+  - *The window.* `then_` is the world as it was, and runs on beside the present from the presses that are known. Whoever goes through is taken out of here (`Bay::Then`) and is a real fighter there. As soon as something has gone in, another copy (`again_`) plays
+    everything since the window opened once more, `kCatchUp` steps for each step of the present, takes what went through from `passages_`, and when it has caught up `retell` puts it in the place of the present. Presses never change, only what they lead to, so there is
+    nothing that could contradict itself: whoever was inside is the one thing the replay doesn't touch, and a replay never opens a window. `World::Course` says which of these a world is.
+  - *Two selves* (`Fighter::twin`). A second body has a seat of its own from the start of the match, so numbers of fighters never change. Its presses are its owner's, mirrored (Crossroads), a bot's (Loan from Tomorrow) or the ones that were shown (Dress Rehearsal).
+    `Fighter::track` keeps what it did, step by step. Repeating it is judged against that every half second. Nothing is played again for these three, and the one that isn't real is simply taken away.
+  - *A bubble* (`World::halted`). What is in it isn't stepped at all: neither its clocks nor its shots go on. Only its owner and the owner's selves are left out of that.
+  - *Thrown ahead* (`LastingDef::skip`, `Bay::Later`). Any lasting effect can do this with all its stacks. Nothing about that fighter goes on until then.
+  - *Outlines.* The picture of another world is a `Shades`: bodies posed by that world and drawn as pale edges. The window, Premonition (`World::ahead`, a copy played a few steps on) and the track to repeat all use it.
+  Going back in time makes events happen again. `Event::then` marks those of the past, and `Game` and the sounds leave out what the player has seen already. Online, a changed present is one more thing that every PC arrives at by itself; nothing is sent for it.
 
 ## How moves follow each other
 

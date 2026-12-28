@@ -82,6 +82,20 @@ def all_awake():                            # a hundred eyes: every wing at once
     d = 1.5; t = times(d) / d; many = sum(wings(d, slide(d, 95 * k, 300 * k, .7), .5, .10) for k in (1, 1.09, 1.22, 1.37, 1.52))
     return [halls(put([(level(many) * np.minimum(1, t / .35) * (1 - t) ** .5, -1, 0), (metal(131, 2.4, 1.7, .5), -7, .22), (metal(196.5, 2.0, 2.2, .4), -13, .22), (drum(70, 27, 4, .3, .9), -3, .22), (chitin(18, .9), -13, .1), (level(np.sin(2 * np.pi * np.cumsum(slide(d, 900, 240)) / RATE) * (1 + np.sin(2 * np.pi * 31 * times(d)))) * (1 - t) ** 2 * np.minimum(1, t / .1), -17, .1)]), 2.0, .24)]
 @recipe
+def eye_opens(): return [put([(wet(.10, 3, 700, 2400), -4, 0), (wood(520 + 60 * i, .05, 85, 1.7), -9, .01), (level(np.sin(2 * np.pi * np.cumsum(slide(.16, 300, 420)) / RATE)) * np.exp(-times(.16) * 26), -11, .01)]) for i in range(4)]
+@recipe
+def never_saw_it():                         # breath is drawn in, a bow is torn over the strings, and wings are suddenly there
+    out = []
+    for i in range(3):
+        d = .42; t = times(d) / d; gasp = moving(noise(.16), (500, 1500), (1800, 6500)) * np.linspace(0, 1, n(.16)) ** 1.6
+        bow = sum(level(np.tanh(2.2 * np.sin(2 * np.pi * np.cumsum(slide(d, f * 1.03, f)) / RATE + 5 * low(noise(d), 60)[:n(d)]))) for f in (622 + 20 * i, 659 + 20 * i, 932 + 20 * i))
+        out.append(halls(put([(gasp, -7, 0), (level(low(bow, 5200)) * np.minimum(1, t / .015) * (1 - t) ** 1.8, -5, .10), (wings(.32, slide(.32, 470, 210), .5, .10) * np.exp(-times(.32) * 7), -5, .10), (drum(110, 44, 9, .4, .3), -3, .10)]), 1.0, .16))
+    return out
+@recipe
+def all_look_at_you():                      # every eye is open: two beats of a heart, and what whispers over it
+    d = 1.3; t = times(d) / d; hiss = sum(moving(noise(d), (f, f * .8), (f * 1.3, f * 1.05)) for f in (900, 2100, 3600)); many = sum(wings(d, slide(d, 120 * k, 175 * k), .5, .10) for k in (1, 1.06, 1.19, 1.31))
+    return [halls(put([(drum(74, 30, 7, .5, .12), 0, 0), (drum(66, 27, 6, .5, .10), -2, .27), (swell(level(hiss), .25, .7), -12, .05), (level(many) * np.minimum(1, t / .3) * (1 - t), -9, 0), (metal(98, 1.8, 2.4, .5), -15, .02)]), 1.6, .20)]
+@recipe
 def fly_hurt(): return [put([(wings(.24, slide(.24, 300 + 25 * i, 150), .4, .14) * np.exp(-times(.24) * 9), -2, 0), (wood(380 + 30 * i, .05, 85, 1.7), -4, 0), (chitin(3, .08), -9, 0)]) for i in range(4)]
 @recipe
 def fly_falls():                            # it can't hold itself up any more, falls on its back and turns on the floor

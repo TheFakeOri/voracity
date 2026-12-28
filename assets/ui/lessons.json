@@ -142,6 +142,7 @@
     {"cast": "skill2", "say": "Hatch one more with {skill2}.", "why": "Up to five. If the last one dies, the next hatches by itself."},
     {"event": "posted", "count": 2, "say": "Open the map with {skill3} and give each fly its place with {attack}.", "why": "They wait there, watch for you, and you can switch into them. {skill3} again calls them back."},
     {"cast": "dash", "say": "Slow the world down with {dash}, and fly somewhere else.", "why": "Enemies only see a grey cloud until it is over."},
+    {"event": "startled", "say": "Take the dummy by surprise: switch to a fly next to it with {second} and strike within a second.", "why": "A fly that was out of sight until just now surprises, too. Every red eye around an enemy makes your flies hurt them 5% more."},
     {"cast": "ult", "say": "Send all of them hunting with {ult}.", "why": "They sting and burst by themselves, and take half the damage."}
   ],
   "paradox": [

@@ -112,7 +112,7 @@ void Hud::fell(const std::string& by, glm::vec4 byColor, const std::string& who,
   fallen_.push_back({by, who, byColor, whoColor});
 }
 void Hud::roundWon(int winner, int player, int fighter) { bannerKind_ = winner < 0 ? 3 : winner == player ? 1 : 2; bannerFor_ = fighter; banner_ = 0; }
-void Hud::roundStarted() { fight_ = kStartWord, knell_ = closes_ = 99; }
+void Hud::roundStarted() { fight_ = kStartWord, knell_ = closes_ = 99, closing_ = false; }
 void Hud::knell() { knell_ = 0, ++knells_; }
 void Hud::update(float dt, const World& world, int player) {
   time_ += dt;

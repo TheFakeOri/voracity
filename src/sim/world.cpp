@@ -261,6 +261,7 @@ void World::play(const Input* byFighter, size_t count) {
   }
   agreed();
   for (size_t i = 0; i < fighters_.size(); ++i) if (swarms(fighters_[i])) ops.swarm(fighters_[i], inputs[i]);
+  ops.dread();
   for (size_t i = 0; i < fighters_.size(); ++i) ops.control(fighters_[i], inputs[i]);
   ops.separate();
   ops.portals();
@@ -1434,7 +1435,10 @@ void World::Ops::applyHits() {
     const int with = by.owner >= 0 && !by.twin ? by.called : h.slot;                         // the ability it comes from
     const Stats gift = w.gift(gains, with);
     const float self = !by.twin ? 1.f : by.twin == 2 ? w.def(by.self).clock.then : w.fighters_[size_t(by.owner)].loan <= 0 ? w.def(by.self).clock.doubled : w.fighters_[size_t(by.owner)].planned ? w.def(by.self).clock.rehearsed : w.def(by.self).clock.share;      // in the past, or from the future
-    const float damage = h.exact ? e.damage : e.damage * self * (1 + by.boost + by.power + t.frail + (h.bite ? 0.f : w.def(t.def).coil.soft) + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type) + gift.damage[size_t(e.type)] + (t.monster() ? w.stats(gains).monsters : 0.f)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
+    const SwarmDef& swarm = w.def(gains.self).swarm;
+    const bool dreads = swarm.dreadIndex >= 0 && h.slot >= 0 && !h.bite && !h.exact;
+    if (dreads) startle(t, by, gains, e, with, h.dir);
+    const float damage = h.exact ? e.damage : e.damage * self * (1 + by.boost + by.power + t.frail + (h.bite ? 0.f : w.def(t.def).coil.soft) + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type) + (dreads ? swarm.worse * float(w.stacks(t, swarm.dreadIndex)) : 0.f) + gift.damage[size_t(e.type)] + (t.monster() ? w.stats(gains).monsters : 0.f)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
     if (t.shield > 0 && damage > 0) {
       t.shield = std::max(0.f, t.shield - damage);
       if (t.shield <= 0) t.shielded = 0, emit(EventKind::ShieldBroke, t, h.dir, h.slot);

@@ -496,7 +496,8 @@ void Hud::time(Ui& ui, const World& w, const Fighter& f) const {
     if (alarm > 0) line = "You are off the track";
   }
   if (what.empty()) return;
-  const glm::vec2 at(ui.room.x / 2, ui.room.y * .155f);
+  const bool news = hunger_ < 0 && (closes_ < 4 || (knells_ > 0 && knells_ <= 2 && knell_ < World::kKnell) || (herald_.age < 4 && !herald_.what.empty()));      // these stand in the same place
+  const glm::vec2 at(ui.room.x / 2, news ? 246.f : ui.room.y * .155f);
   const float beat = .5f + .5f * std::sin(time_ * 14);
   ui.shade({{at.x - 330, at.y - 30}, {330, 96}}, with(kInk, 0), with(kInk, .78f), {1, 0}), ui.shade({{at.x, at.y - 30}, {330, 96}}, with(kInk, .78f), with(kInk, 0), {1, 0});
   ui.text(at, what, {30, kBone, kTitle, .05f, 1});

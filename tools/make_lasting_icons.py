@@ -68,7 +68,12 @@ def cold_neck(p):                  # eyes in the dark behind, and away from them
     for x, k in ((38, 1), (90, -1)): p.poly([(x - 22, 30 - 7 * k), (x + 22, 30 + 7 * k), (x + 10 * k, 46), (x - 12 * k, 42)])
     chevron(p, 47, 86, 14, 13, 22); chevron(p, 79, 86, 14, 13, 22)
 
-ICONS = {cold_neck: (226, 190, 124), leadlegs: (170, 132, 118), wired: (232, 190, 92), deadhand: (134, 160, 210), hollow_cut: (214, 178, 150), snagged: (190, 142, 226), paper_cut: (214, 96, 78), widows_mark: (186, 160, 204), bleed: (198, 74, 66), slow: (122, 160, 190), haste: (140, 184, 122), stun: (222, 190, 112), lit: (232, 184, 98), blind: (196, 196, 190), boost: (214, 142, 92), listen: (150, 178, 190)}
+def dread(p):                      # an eye that is wide open, with others around it
+    up = [(10 + 108 * i / 40, 66 - 44 * math.sin(math.pi * i / 40) ** .8) for i in range(41)]
+    p.poly(up + [(x, 132 - y) for x, y in reversed(up)]); p.disc(64, 66, 27, True); p.disc(64, 66, 20); p.poly([(64, 48), (70, 66), (64, 84), (58, 66)], True)
+    for x, y in ((28, 24), (100, 24), (28, 108), (100, 108)): p.poly([(x - 14, y), (x, y - 7), (x + 14, y), (x, y + 7)])
+
+ICONS = {dread: (224, 72, 52), cold_neck: (226, 190, 124), leadlegs: (170, 132, 118), wired: (232, 190, 92), deadhand: (134, 160, 210), hollow_cut: (214, 178, 150), snagged: (190, 142, 226), paper_cut: (214, 96, 78), widows_mark: (186, 160, 204), bleed: (198, 74, 66), slow: (122, 160, 190), haste: (140, 184, 122), stun: (222, 190, 112), lit: (232, 184, 98), blind: (196, 196, 190), boost: (214, 142, 92), listen: (150, 178, 190)}
 
 def make(draw, color):
     pen = Pen(); draw(pen)

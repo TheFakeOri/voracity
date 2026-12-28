@@ -185,6 +185,8 @@ struct World::Ops {
   void fly(Fighter&, Fighter& to, bool dead);       // changes places
   void fallen(Fighter&);                            // the body it flew is dead
   void slip(Fighter&);
+  void dread();                                     // who has seen which body, and how the swarm around somebody wears them down
+  void startle(Fighter& victim, const Fighter& body, const Fighter& owner, const Effect&, int slot, glm::vec2 dir);
   Input attend(const Fighter& self, const Fighter& owner);           // what a body does that nobody flies
   void lead(const Fighter& self, const Fighter& foe, Input&, bool sight);     // a bot
   // Time (clock.cpp)

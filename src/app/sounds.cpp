@@ -147,6 +147,16 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Emerged: p.owner = -1; p.seconds = 0; audio_.cue("emerged", w.def(f.self).id, p); break;
     case EventKind::Slipped: audio_.cue(e.fighter == me ? "slipped" : "clouded", def.id, p); break;
     case EventKind::SlipOver: p.seconds = 0; audio_.cue("slipover", def.id, p); break;
+    case EventKind::Startled:                             // only the two of them know
+      if (e.other != me && e.fighter != me) break;
+      p.owner = -1, p.seconds = 0, audio_.cue("startled", def.id, p);
+      break;
+    case EventKind::Afflicted:                            // each eye that opens is a little higher than the last
+      if (!known(e.other) || (e.other != me && e.fighter != me) || def.swarm.dreadIndex < 0 || w.lasting(def.swarm.dreadIndex).id != e.fx) break;
+      p.owner = -1, p.seconds = 0, p.pos = fighters[size_t(e.other)].pos;
+      if (int(e.amount) >= w.lasting(def.swarm.dreadIndex).most) { audio_.cue("dreaded", def.id, p); break; }
+      p.pitch = .84f + .045f * e.amount, audio_.cue("dread", def.id, p);
+      break;
     case EventKind::Posted: if (e.fighter == me) flat.pitch = 1 + .06f * float(e.pick), audio_.cue("posted", def.id, flat); break;
     case EventKind::Recalled: if (e.fighter == me) audio_.cue("recalled", def.id, flat); break;
     // Time. Whoever is thrown ahead can be anybody, the rest is what somebody with a clock does.
