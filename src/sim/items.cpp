@@ -134,6 +134,7 @@ Stats World::stats(const Fighter& f) const {
   std::copy(std::begin(all.bound), std::end(all.bound), passed.bound);
   std::copy(std::begin(all.damage), std::end(all.damage), passed.damage), std::copy(std::begin(all.resist), std::end(all.resist), passed.resist);
   passed.effects = all.effects;
+  if (f.fly) passed.speed = all.speed;
   return passed;
 }
 float World::cooldown(const Fighter& f, int slot, int pick) const {
@@ -161,7 +162,7 @@ bool World::moves(int def, int slot, int pick) const {
   const std::vector<Effect>& other = d.abilities[Slot::AltAttack].effects;
   const bool trades = std::any_of(other.begin(), other.end(), [](const Effect& e) { return e.trade; });
   for (const std::vector<Effect>* list : {&a.effects, &a.raged, &a.last, &a.charge.peak, &a.near, &a.sharp})
-    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Refit || e.kind == EffectKind::Sprint || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
+    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Refit || e.kind == EffectKind::Slip || e.kind == EffectKind::Sprint || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
   return false;
 }
 bool World::stuck(const Fighter& f, int place) const {

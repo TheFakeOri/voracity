@@ -69,6 +69,10 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
     };
     const auto ability = [&](AbilityDef& a) { AbilityDef::lists(a, effects), prices(a.needs, a.needed), prices(a.early, a.sooner); };
     for (AbilityDef& a : c.abilities) ability(a);
+    if (c.swarm.exists()) {
+      c.swarm.index = character(c.swarm.fly);
+      if (c.swarm.index < 0 || defs[size_t(c.swarm.index)].summon.life <= 0 || !defs[size_t(c.swarm.index)].abilities[Slot::Skill].exists()) miss(c.swarm.fly, "creature with a skill");
+    }
     effects(c.summon.falls);
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) ability(a);
     for (int i = 0; i < c.choices(Slot::Attack); ++i)
@@ -170,6 +174,21 @@ void World::seat() {
     return -1;
   };
   const size_t before = fighters_.size();
+  for (size_t i = 0; i < before; ++i) {          // the bodies of a swarm that its player doesn't fly
+    if (!swarms(fighters_[i]) || fighters_[i].brain == Brain::Creature) continue;
+    const SwarmDef& s = def(fighters_[i].self).swarm;
+    int there = int(std::count_if(fighters_.begin(), fighters_.end(), [&](const Fighter& f) { return f.fly && f.owner == fighters_[i].id; }));
+    const bool fresh = there == 0;
+    for (; there < s.most - 1 && fighters_.size() < 64; ++there) {
+      Fighter f;
+      f.id = int(fighters_.size()), f.def = f.self = s.index, f.team = fighters_[i].team, f.brain = Brain::Creature, f.owner = fighters_[i].id, f.home = fighters_[i].home, f.fly = true;
+      fighters_.push_back(f);
+      memory_.emplace_back();
+      made_.push_back(0);
+      Ops{*this}.toHome(fighters_.back());
+    }
+    if (fresh) Ops{*this}.muster(fighters_[i]);
+  }
   for (size_t i = 0; i < before; ++i)
     for (const bool boss : {false, true}) {
       if (fighters_[i].brain == Brain::Creature) continue;
@@ -624,8 +643,8 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
     float closest = k.trigger * t.extent.size;
     if (k.trigger > 0)
       for (const Fighter& f : w.fighters_) {
-        if (f.act == Act::Dead || f.entering > 0 || f.aloft() || (!k.anyone && (f.team == t.team) != k.own) || (k.pickup && !useful(t, f)) || (!k.loot.empty() && !w.opens(f, t))) continue;
-        if (f.team == t.team && f.brain == Brain::Creature) continue;
+        if (f.act == Act::Dead || f.entering > 0 || f.aloft() || f.slip > 0 || (!k.anyone && (f.team == t.team) != k.own) || (k.pickup && !useful(t, f)) || (!k.loot.empty() && !w.opens(f, t))) continue;
+        if (f.team == t.team && f.brain == Brain::Creature && !f.fly) continue;
         if (f.team != t.team && (f.invulnerable > 0 || f.air > 0)) continue;             // rolled or jumped over
         if (const float d = glm::distance(f.pos, t.pos) - w.def(f.def).radius * .5f; d < closest && w.clearSight(t.pos, f.pos)) by = f.id, closest = d;
       }
@@ -689,7 +708,7 @@ void World::Ops::things() {
   w.rebuild();
   if (solid)                                     // nobody is left standing inside a wall that was finished just now
     for (Fighter& f : w.fighters_)
-      if (const float width = w.def(f.def).width(); f.act != Act::Dead && !w.def(f.def).summon.flies && overlaps(w.ground(), f.pos, width - .02f, true)) f.pos = freeSpot(w.ground(), f.pos, width);
+      if (const float width = w.def(f.def).width(); f.act != Act::Dead && !w.def(f.def).summon.flies && !w.def(f.def).wings && overlaps(w.ground(), f.pos, width - .02f, true)) f.pos = freeSpot(w.ground(), f.pos, width);
 }
 
 // The walls that stand now. A function of the things alone, so it needn't be saved.

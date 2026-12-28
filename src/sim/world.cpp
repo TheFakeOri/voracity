@@ -153,7 +153,7 @@ bool World::reaches(const Fighter& from, const Fighter& to) const {
   return clearSight(from.pos, to.pos) || clearSight(from.pos, to.pos + side) || clearSight(from.pos, to.pos - side);
 }
 bool World::canSee(const Fighter& viewer, const Fighter& target) const {
-  if (viewer.bay != Bay::Out || target.bay != Bay::Out) return false;
+  if (viewer.bay != Bay::Out || target.bay != Bay::Out || (target.slip > 0 && target.team != viewer.team)) return false;
   if (def(viewer.def).blind) return false;              // knows the others by their noise, see hears()
   if (target.shown > 0) return true;
   if (viewer.blinded > kBlindSight) return false;       // shapes come back shortly before the last glare is gone
@@ -161,6 +161,7 @@ bool World::canSee(const Fighter& viewer, const Fighter& target) const {
   if (const BeamDef& b = def(viewer.def).beam; b.dark && glm::distance(viewer.pos, target.pos) > b.near + def(target.def).radius && !inBeam(viewer, target.pos, def(target.def).radius)) return false;
   if (target.height > Fighter::kHigh) return true;
   if (target.cover && target.castSlot < 0 && glm::distance(viewer.pos, target.pos) > kUnderRoof) return false;
+  if (swarms(viewer) && swarmSees(viewer, target.pos, def(target.def).radius)) return true;
   for (const Thing& t : things_)                        // smoke hides whatever is more than a step behind its edge, from both sides
     if (const ThingDef& k = kind(t); k.smoke > 0 && t.age >= k.arm) {
       const float wide = k.smoke * t.extent.size;
@@ -233,6 +234,7 @@ void World::step(const Input* byFighter, size_t count) {
     if (!finite(inputs[i].move)) inputs[i].move = {0, 0};
     if (!finite(inputs[i].aim)) inputs[i].aim = f.pos + dirOf(f.facing);
   }
+  for (size_t i = 0; i < fighters_.size(); ++i) if (swarms(fighters_[i])) ops.swarm(fighters_[i], inputs[i]);
   for (size_t i = 0; i < fighters_.size(); ++i) ops.control(fighters_[i], inputs[i]);
   ops.separate();
   ops.portals();
@@ -298,7 +300,7 @@ void World::Ops::faceEnemy(Fighter& f) {
 
 void World::Ops::toHome(Fighter& f) {
   Fighter fresh;
-  fresh.id = f.id, fresh.def = fresh.self = f.self, fresh.team = f.team, fresh.brain = f.brain, fresh.home = f.home, fresh.owner = f.owner, fresh.camp = f.camp;
+  fresh.id = f.id, fresh.def = fresh.self = f.self, fresh.team = f.team, fresh.brain = f.brain, fresh.home = f.home, fresh.owner = f.owner, fresh.camp = f.camp, fresh.fly = f.fly;
   fresh.pos = fresh.castPoint = f.home;
   fresh.facing = f.facing, fresh.castDir = dirOf(f.facing);
   fresh.sheathed = w.def(f.self).sheath.exists();
@@ -311,7 +313,7 @@ void World::Ops::toHome(Fighter& f) {
   const HangarDef& hangar = w.def(f.self).hangar;
   if (hangar.keeps) std::copy(std::begin(f.fitted), std::end(f.fitted), fresh.fitted);
   for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) fresh.itemTally[i] = d->trick.kind == Trick::Ledger || d->trick.kind == Trick::Egg ? f.itemTally[i] : d->trick.kind == Trick::Moths ? d->trick.most : 0.f;
-  if (f.brain != Brain::Creature) fresh.health = w.most(fresh);
+  if (f.brain != Brain::Creature) fresh.health = w.most(fresh), fresh.body = w.swarms(fresh) ? w.bodyOf(fresh) : 0.f;
   if (f.def == f.self) std::copy(std::begin(f.pick), std::end(f.pick), fresh.pick);   // the player's choices outlast the round
   if (!hangar.keeps) for (const RefitDef& r : hangar.refits) if (r.pick > 0) fresh.pick[r.slot] = 0;
   fresh.library = std::move(f.library);                                               // and so does the deck
@@ -377,7 +379,7 @@ void World::Ops::resetRound(std::vector<Event>& out) {
   for (Fighter& f : w.fighters_) toHome(f);
   for (Fighter& f : w.fighters_) {
     if (f.brain == Brain::Creature) continue;
-    faceEnemy(f);
+    faceEnemy(f), muster(f);
     Event e;
     e.kind = EventKind::Respawn, e.fighter = f.id, e.pos = f.pos, e.dir = dirOf(f.facing);
     out.push_back(e);
@@ -396,14 +398,14 @@ void World::Ops::control(Fighter& f, const Input& in) {
     if (f.brain != Brain::Dummy || w.phase_ != Phase::Fighting) return;
     countDown(f.respawn);
     if (f.respawn > 0) return;
-    toHome(f);
+    toHome(f), muster(f);
     emit(EventKind::Respawn, f, dirOf(f.facing));
     return;
   }
   if (f.brain == Brain::Creature) {
     countDown(f.entering);
     if (f.wild()) graze(f);
-    else if (w.phase_ == Phase::Fighting) f.life -= kStep;
+    else if (w.phase_ == Phase::Fighting && !f.fly) f.life -= kStep;
     if (!f.wild() && (f.life <= 0 || w.fighters_[size_t(f.owner)].act == Act::Dead)) return dismiss(f);
   }
   const CharacterDef& d = w.def(f.def);
@@ -431,6 +433,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
   wear(f);
   if (f.form > 0) f.form = std::max(kFormOver, f.form - (w.phase_ == Phase::Fighting ? kStep : 0.f));
   rage(f);
+  if (f.bay == Bay::Gone) return unhatched(f, in);
   if (f.bay != Bay::Out) return hangar(f, in);
   if (f.aloft()) return glide(f, in);
   if (d.flat) heading(f, in);
@@ -449,7 +452,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
 
   // A press is remembered for a moment, and for as long as it is held. Only the attack repeats while held.
   // One that comes during another move or a stun waits for the end of it, so that nothing the player asked for gets lost.
-  const bool hindered = f.castSlot >= 0 || f.stunned > 0;
+  const bool hindered = f.castSlot >= 0 || f.stunned > 0 || f.slip > 0;
   const bool leapPressed = in.hold[Slot::Dash] && !m.held[Slot::Dash];
   for (int s = 0; s < kInputSlots; ++s) {
     if (!in.hold[s]) m.spent[s] = false;
@@ -480,7 +483,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
     m.held[s] = in.hold[s];
   }
 
-  const bool canAct = f.stunned <= 0 && f.entering <= 0 && !waiting;
+  const bool canMove = f.stunned <= 0 && f.entering <= 0 && !waiting, canAct = canMove && f.slip <= 0;
   items(f, in, canAct);
   if (f.castSlot >= 0) {
     const AbilityDef& a = w.casting(f);
@@ -534,7 +537,7 @@ void World::Ops::control(Fighter& f, const Input& in) {
     }
   }
   if (d.coil.exists() && !f.dashing) crawl(f, in, canAct);
-  else move(f, in, canAct);
+  else move(f, in, canMove);
 }
 
 // The part of a move after its blow only holds up the same move and further attacks: any ability flows out of it, and an attack flows
@@ -835,6 +838,18 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       return;
     case EffectKind::Detonate: return detonate(f, e);
     case EffectKind::Refit: return dock(f);
+    case EffectKind::Slip: return slip(f);
+    case EffectKind::Hatch: case EffectKind::Post: case EffectKind::Frenzy: {
+      Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
+      ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.duration;
+      if (e.kind == EffectKind::Hatch) hatch(f, f.pos - f.castDir * (radius * 2), kHatching);
+      else if (e.kind == EffectKind::Frenzy) f.frenzy = e.duration;
+      else {
+        f.posting = e.duration, f.told = f.kept = false;
+        for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id) o.told = false;
+      }
+      return;
+    }
     case EffectKind::Recall: case EffectKind::Beam: {
       Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
       ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.range;
@@ -913,6 +928,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       if (!canHit(f.team, t) || t.up() || glm::distance(w.flesh(t, c), c) > e.radius + w.def(t.def).radius) continue;
       if (buried || sees(c, t.pos)) hits.push_back({f.id, t.id, f.castSlot, norm(t.pos - c, f.castDir), e});
     }
+    if (e.spends) f.spent = true;
   } else if (e.kind == EffectKind::Lob) {
     glm::vec2 to = f.castPoint - f.castDir * std::max(0.f, m.castReach - e.range);
     to = glm::clamp(to, -w.arena().half + kLobRadius, w.arena().half - kLobRadius);
@@ -1226,6 +1242,7 @@ float World::Ops::gait(Fighter& f) {
   float speed = d.speed * (1 - std::max(f.slowAmount, f.mud)) * (f.swapped ? d.swap.speed : 1.f) * (f.enraged ? d.rage.speed : 1.f) * (1 + std::max(f.haste, f.ground) + w.stats(f).speed + (f.sheathed ? d.sheath.speed : 0.f)) * (1 + strides(f));
   if (f.castSlot >= 0 && f.castTime < w.casting(f).castTime - kEps) speed *= w.casting(f).moveScale;
   if (f.sights > 0) speed *= 1 - (1 - w.ability(f, Slot::Attack).sights.move) * f.sights;
+  if (f.slip > 0) speed *= d.swarm.quick;
   if (f.charging > 0 && f.chargeSlot >= 0) speed *= w.ability(f, f.chargeSlot).charge.move;
   return speed;
 }
@@ -1269,7 +1286,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     const bool braking = glm::dot(goal, goal) < glm::dot(f.vel, f.vel);
     f.vel = approach(f.vel, goal, d.speed * (braking ? 14.f : 11.f) * kStep);
     if (d.summon.flies) f.pos = glm::clamp(f.pos + (f.vel + f.knock) * kStep, -w.arena().half + radius, w.arena().half - radius);
-    else slide(w.ground(), f.pos, (f.vel + f.knock) * kStep, d.width(), &f.vel, &f.knock);
+    else slide(w.ground(), f.pos, (f.vel + f.knock) * kStep, d.width(), &f.vel, &f.knock, !d.wings);
   }
   f.knock *= kKnockKeep;
   if (glm::length(f.knock) < .05f) f.knock = {0, 0};
@@ -1291,6 +1308,13 @@ void World::Ops::separate() {
       Fighter &a = w.fighters_[i], &b = w.fighters_[j];
       if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing || a.up() || b.up()) continue;
       const CharacterDef &da = w.def(a.def), &db = w.def(b.def);
+      if (da.wings || db.wings) {                // nor does a swarm push anybody around or hold them up
+        const float close = da.radius + db.radius - glm::distance(a.pos, b.pos);
+        if (!da.wings || !db.wings || close <= 0 || a.slip > 0 || b.slip > 0 || a.bay != Bay::Out || b.bay != Bay::Out) continue;
+        const glm::vec2 aside = norm(b.pos - a.pos, dirOf(float(i + 3 * j))) * std::min(close * .3f, .06f);
+        slide(w.ground(), a.pos, -aside, da.width(), nullptr, nullptr, false), slide(w.ground(), b.pos, aside, db.width(), nullptr, nullptr, false);
+        continue;
+      }
       if (da.summon.flies || db.summon.flies) {  // in the air only a swarm keeps apart, and no wall is in its way
         if (da.summon.hover <= 0 || db.summon.hover <= 0) continue;
         const float close = da.radius + db.radius - glm::distance(a.pos, b.pos);
@@ -1346,11 +1370,18 @@ void World::Ops::applyHits() {
       shared.push_back({t.id, t.itemMate[i] - 1, -1, -h.dir, std::move(pain), false, true});
     }
     if (later > 0) t.wound += later, m.woundRate = t.wound / grit.time;
-    t.health = std::max(0.f, t.health - (taken - later));
+    float lost = taken - later;
+    if (w.swarms(t)) lost = std::min(lost, t.body), t.body -= lost;      // what is more than this body had left does nothing
+    t.health = std::max(0.f, t.health - lost);
     float ends = e.execute;
     if (e.mate > 0) for (const Status& s : t.lasting) if (w.lasting(s.kind).frail > 0) ends += e.mate * float(s.stacks);
     const bool finished = ends > 0 && t.health > 0 && t.health <= ends * w.most(t) && saved(t) < 0;
     if (finished) t.health = 0;
+    if (t.fly) {
+      Fighter& all = w.fighters_[size_t(t.owner)];
+      all.health = std::max(0.f, all.health - (before - t.health));
+      w.memory_[size_t(all.id)].lastHitBy = h.attacker, w.memory_[size_t(all.id)].peace = 0;
+    }
     t.knock += h.dir * (e.knockback * (w.def(t.def).summon.boss ? .25f : 1.f));
     if (const float k = glm::length(t.knock); k > kMaxKnock) t.knock *= kMaxKnock / k;
     if (e.slowTime > 0 && e.slow > 0) inflict(t, Slow, 1, e.slowTime, e.slow, h.attacker, h.slot);
@@ -1398,7 +1429,7 @@ void World::Ops::applyHits() {
       shared.push_back({by.id, t.id, -1, h.dir, std::move(more)});
     }
     told.push_back({gains.id, weapon ? When::Blow : When::Spell, t.id, with}), told.push_back({gains.id, When::Hit, t.id, with});
-    if (t.owner < 0) told.push_back({t.id, When::Hurt, by.id, -1});
+    if (t.owner < 0 || t.fly) told.push_back({t.fly ? t.owner : t.id, When::Hurt, by.id, -1});
   }
   hits.clear();
   hits.swap(shared);
@@ -1409,6 +1440,8 @@ void World::Ops::applyHits() {
 
 void World::Ops::deaths() {
   for (Fighter& f : w.fighters_) {
+    if (f.act != Act::Dead && f.health > 0 && f.bay != Bay::Gone && w.swarms(f) && (f.body <= 0 || f.spent)) { fallen(f); continue; }
+    if (f.fly && f.spent && f.act != Act::Dead) { f.spent = false, dismiss(f); continue; }
     if (f.act == Act::Dead || f.health > 0) continue;
     if (const int by = saved(f); by >= 0) { f.health = std::max(1.f, w.item(f, by)->power.share * w.most(f)); f.wound = 0; release(f, by, f.pos + dirOf(f.facing), -1); continue; }
     endDash(f);
@@ -1424,6 +1457,7 @@ void World::Ops::deaths() {
     f.perch = f.foothold = 0, f.lift = 0;
     f.height = f.rift = 0;
     f.bay = Bay::Out, f.bayTime = 0;
+    f.slip = f.posting = f.frenzy = 0, f.kept = f.spent = false;
     std::fill(std::begin(f.again), std::end(f.again), 0.f);
     f.respawn = f.brain == Brain::Dummy ? kDummyRespawn : 0;
     emit(EventKind::Death, f, dirOf(f.facing)).other = w.memory_[size_t(f.id)].lastHitBy;

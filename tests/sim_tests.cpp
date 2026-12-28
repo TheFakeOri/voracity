@@ -4296,7 +4296,7 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar", "vesna", "vesna_fly"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -4347,7 +4347,8 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         if (e.kind == EventKind::Afflicted && e.fx == "bleed") t.wounds = std::max(t.wounds, int(e.amount));
         if (e.kind == EventKind::Afflicted && e.fx == "lit") t.dazzled += int(e.amount) >= w.lasting(Lit).most, brightest = std::max(brightest, int(e.amount));
         if (e.kind == EventKind::Struck) ++t.struck;
-        if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot], t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
+        if (e.kind == EventKind::CastStart) t.used.insert(w.def(e.def).ability(e.slot, e.pick).id);
+        if (e.kind == EventKind::CastStart && e.fighter < 2) ++t.casts[e.fighter][e.slot];
         if (e.kind == EventKind::Hit && e.fighter < 2 && e.slot >= 0) ++t.hits[e.fighter][e.slot];
         if (e.kind == EventKind::RageFull) t.rages += e.fighter == 0;
         if (e.kind == EventKind::Executed) t.executions += e.fighter == 0;
@@ -4359,7 +4360,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         const float r = (d.width()) - .01f;
         const bool stands = f.act != Act::Dead && !d.summon.flies && !f.up();
         const bool sane = std::isfinite(f.pos.x + f.pos.y + f.vel.x + f.vel.y + f.facing + f.health + f.knock.x + f.knock.y);
-        const bool pulled = f.dashing && f.castSlot == Dash && w.casting(f).effects.front().web;     // over low walls, never through a tall one
+        const bool pulled = d.wings || (f.dashing && f.castSlot == Dash && w.casting(f).effects.front().web);     // over low walls, never through a tall one
         if (!sane || (stands && overlaps(arena, f.pos, r, !pulled))) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
         if (stands && !pulled && overlaps(ground, f.pos, r * .5f, true)) ++t.squeezed;
         if (f.id > 1) continue;
@@ -4869,6 +4870,7 @@ TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_marc
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
 // Weak on purpose as well: short guns that soon get hot.
 TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}, .15); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
+TEST(newcomers, vesna_against_everyone) { newcomer(27, {"vesna_sting", "vesna_burst", "vesna_slip", "vesna_hatch", "vesna_fly_sting", "vesna_fly_burst"}); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -6088,6 +6090,158 @@ TEST(hangar, belongs_to_a_saved_world) {
   CHECK(a.w.checksum() == b.w.checksum() && a.me().bay == Bay::Out);
 }
 }  // namespace
+
+// ---- a swarm
+struct Swarm : Rig {
+  static std::vector<CharacterDef> who() {
+    std::vector<CharacterDef> c(3);
+    std::string err;
+    CHECK(loadCharacter(VOR_ASSETS "/characters/vesna.json", c[0], err));
+    c[1] = brawler(), c[1].health = 1000;
+    CHECK(loadCharacter(VOR_ASSETS "/characters/vesna_fly.json", c[2], err));
+    CHECK(link(c, err));
+    if (!err.empty()) std::printf("  %s\n", err.c_str());
+    for (AbilityDef& a : c[0].abilities) a.warmup = 0;
+    return c;
+  }
+  std::vector<Event> seen;
+  explicit Swarm(vec2 foe = {6, 0}, Brain brain = Brain::Dummy, ArenaDef a = flat()) : Rig(std::move(a), who(), 1, {0, 0}, brain, foe) {}
+  void step(int n = 1) { while (n-- > 0) Rig::step(), seen.insert(seen.end(), w.events().begin(), w.events().end()); }
+  void tap(int slot) { in.hold[slot] = true; step(); in.hold[slot] = false; step(); }
+  void change() { in.grow = true; step(); in.grow = false; step(); }
+  int told(EventKind k) const { return int(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.kind == k; })); }
+  Fighter& fly(int n) { for (const Fighter& f : w.fighters()) if (f.fly && n-- == 0) return const_cast<Fighter&>(f); return const_cast<Fighter&>(w.fighters()[0]); }
+  Fighter& own() { return const_cast<Fighter&>(me()); }
+  void keep(int n, vec2 at) { fly(n).pos = fly(n).post = at, fly(n).kept = true; }
+};
+TEST(swarm, starts_with_three_and_hatches_up_to_five) {
+  Swarm r;
+  CHECK(r.w.bodies(r.me()) == 3 && r.w.fighters().size() == 6);
+  NEAR(r.me().body, r.w.bodyOf(r.me()), 1e-3);
+  for (int n = 4; n <= 5; ++n) { r.own().cooldown[Skill2] = 0; r.tap(Skill2), r.step(40); CHECK(r.w.bodies(r.me()) == n); }
+  r.own().cooldown[Skill2] = 0;
+  CHECK(!r.w.ready(r.me(), Skill2));
+  r.tap(Skill2), r.step(40);
+  CHECK(r.w.bodies(r.me()) == 5);
+  for (int i = 0; i < 4; ++i) CHECK(glm::distance(r.fly(i).pos, r.me().pos) < 3);      // they stay close
+}
+TEST(swarm, what_hurts_one_hurts_all_but_no_more_than_it_had) {
+  Swarm r({1.6f, 0}, Brain::Dummy);
+  const float full = r.me().health, one = r.w.bodyOf(r.me());
+  r.fly(0).health = 10;
+  r.keep(0, {1.6f, 1.0f}), r.keep(1, {-8, 0}), r.own().pos = {-8, 3};
+  std::vector<Input> in(r.w.fighters().size());
+  const_cast<Fighter&>(r.foe()).brain = Brain::Human;
+  in[0] = r.in, in[1].aim = {1.6f, 1.0f}, in[1].hold[Attack] = true;
+  for (int i = 0; i < 240 && r.fly(0).act != Act::Dead; ++i) r.w.step(in.data(), in.size());
+  CHECK(r.fly(0).act == Act::Dead && r.w.bodies(r.me()) == 2);
+  NEAR(r.me().health, full - 10, .01);                   // the blow was harder than what the fly had left
+  CHECK(r.fly(1).health == one && r.me().body == one);
+}
+TEST(swarm, a_blast_costs_the_fly_and_nothing_else) {
+  Swarm r({1.5f, 0});
+  const float full = r.me().health;
+  r.keep(0, {0, 5}), r.keep(1, {5, 5});
+  r.tap(Skill), r.step(20);
+  CHECK(r.hits == 0 && r.w.bodies(r.me()) == 3);         // there is time to get away
+  r.step(12);
+  CHECK(r.hits == 1 && lost(r) == 26);
+  CHECK(r.w.bodies(r.me()) == 2 && r.me().health == full && r.me().act != Act::Dead);
+  CHECK(r.told(EventKind::Flown) == 1 && r.told(EventKind::Death) == 0);
+  CHECK(glm::distance(r.me().pos, vec2(0, 5)) < .5f);    // now the one that is closer to the opponent
+}
+TEST(swarm, changes_to_the_fly_close_to_the_closest_opponent) {
+  Swarm r({6, 0});
+  r.keep(0, {-6, 0}), r.keep(1, {4.5f, 1});
+  r.step(2), r.change();
+  CHECK(glm::distance(r.me().pos, vec2(4.5f, 1)) < .3f);
+  CHECK(r.w.bodies(r.me()) == 3);
+  r.change();                                            // again at once: not back to where it came from
+  CHECK(glm::distance(r.me().pos, vec2(-6, 0)) < .3f);
+  r.step(120), r.change();
+  CHECK(glm::distance(r.me().pos, vec2(4.5f, 1)) < .6f);
+  // Nobody in view: the one next to the pointer. The choice gives nothing away.
+  ArenaDef wide = flat();
+  wide.half = {60, 60}, wide.walls.push_back({{25, 0}, {.5f, 50}});
+  Swarm h({40, 0}, Brain::Dummy, wide);
+  h.keep(0, {-15, 0}), h.keep(1, {12, 0});
+  h.step(2), h.in.aim = {-14, 1}, h.change();
+  CHECK(glm::distance(h.me().pos, vec2(-15, 0)) < .3f);
+  h.in.turn = 1, h.step(), h.in.turn = 0, h.step();      // and one after the other with the wheel
+  CHECK(h.told(EventKind::Flown) == 2);
+}
+TEST(swarm, everybody_gets_a_place) {
+  Swarm r({9, 9});
+  r.tap(Skill3), r.step(8);
+  CHECK(r.me().posting > 0);
+  const vec2 at[] = {{-7, 0}, {0, 7}, {3, -6}};
+  for (const vec2 p : at) r.in.aim = p, r.step(5), r.tap(Attack);
+  CHECK(r.me().posting <= 0 && r.told(EventKind::Posted) == 3 && r.casts == 1);        // the clicks don't sting
+  r.step(200);
+  CHECK(glm::distance(r.fly(0).pos, at[0]) < .4f && glm::distance(r.fly(1).pos, at[1]) < .4f && glm::distance(r.me().pos, at[2]) < .5f);
+  r.tap(Skill3), r.step(8), r.tap(Skill3), r.step(200);  // twice: everybody back
+  CHECK(r.told(EventKind::Recalled) == 1 && r.me().posting <= 0);
+  CHECK(glm::distance(r.fly(0).pos, r.me().pos) < 2.6f && glm::distance(r.fly(1).pos, r.me().pos) < 2.6f);
+}
+TEST(swarm, slips_out_of_sight_and_out_of_reach) {
+  Swarm r({6, 0});
+  CHECK(r.w.canSee(r.foe(), r.me()));
+  r.in.move = {0, 1};
+  r.tap(Dash);
+  CHECK(r.me().slip > 0 && !r.w.canSee(r.foe(), r.me()) && r.w.canSee(r.me(), r.foe()));
+  NEAR(r.me().slipFor, 1.2, 1e-4);
+  int steps = 2;
+  float farthest = 0;
+  while (r.me().slip > 0 && steps < 200) { r.in.hold[Attack] = true, r.step(), ++steps; if (r.me().slip > 0) { CHECK(r.me().castSlot < 0 && r.me().invulnerable > 0); farthest = std::max(farthest, glm::distance(r.me().pos, r.me().slipFrom) - r.w.slipReach(r.me())); } }
+  CHECK(steps >= 71 && steps <= 74 && farthest <= 0);    // never outside the cloud
+  CHECK(r.told(EventKind::SlipOver) == 1 && r.me().pos.y > 5 && r.w.canSee(r.foe(), r.me()));
+  CHECK(glm::distance(r.fly(0).pos, vec2(0, 0)) < 3);    // the others don't show the way
+}
+TEST(swarm, comes_back_without_a_single_fly) {
+  Swarm r({9, 0});
+  for (int i = 0; i < 3; ++i) r.own().cooldown[Skill] = 0, r.tap(Skill), r.step(32), std::printf("  %d %d %d\n", r.w.bodies(r.me()), r.casts, int(r.me().bay));
+  CHECK(r.w.bodies(r.me()) == 0 && r.me().bay == Bay::Gone && r.me().act != Act::Dead && r.told(EventKind::Fallen) == 1);
+  CHECK(r.w.phase() == Phase::Fighting && !r.w.canSee(r.foe(), r.me()));
+  r.in.aim = {-30, 0};
+  int steps = 0;
+  while (r.me().bay == Bay::Gone && steps < 900) r.step(), ++steps;
+  CHECK(steps < 420 && r.w.bodies(r.me()) == 1 && r.told(EventKind::Emerged) == 1);
+  CHECK(r.me().health == r.w.most(r.me()) && r.me().pos.x < -5);
+  // The first one it had left was ready at once.
+  r.own().cooldown[Skill2] = 0, r.step(40), r.tap(Skill2), r.step(40);
+  CHECK(r.w.bodies(r.me()) == 2);
+}
+TEST(swarm, all_of_them_hunt_during_the_ultimate) {
+  Swarm r({7, 0});
+  CHECK(r.w.resist(r.me(), DamageType::Physical) == 0);
+  r.in.move = {-1, 0};
+  r.tap(Ult), r.step(25);
+  NEAR(r.w.resist(r.me(), DamageType::Physical), .5, 1e-5);
+  NEAR(r.w.resist(r.fly(0), DamageType::Magical), .5, 1e-5);
+  r.step(390);
+  CHECK(r.hits >= 4 && lost(r) > 30);
+  CHECK(r.w.bodies(r.me()) == 1);                        // both have burst
+  NEAR(r.w.resist(r.me(), DamageType::Physical), 0, 1e-5);
+}
+TEST(swarm, dies_with_all_its_flies_and_starts_the_next_round_whole) {
+  Swarm r({9, 0});
+  r.w.playTo(3);
+  r.own().health = 0, r.step(3);
+  CHECK(r.me().act == Act::Dead && r.w.bodies(r.me()) == 0);
+  r.step(300);
+  CHECK(r.w.round() == 2 && r.w.bodies(r.me()) == 3 && r.me().body == r.w.bodyOf(r.me()));
+}
+TEST(swarm, a_saved_world_goes_on_alike) {
+  Swarm r({5, 0}, Brain::Bot);
+  const_cast<Fighter&>(r.me()).brain = Brain::Bot;
+  for (int i = 0; i < 20; ++i) {
+    r.step(45);
+    World copy = r.w;
+    CHECK(copy.load(r.w.save()) && copy.checksum() == r.w.checksum());
+    for (int k = 0; k < 30; ++k) copy.step(r.in), r.step();
+    CHECK(copy.checksum() == r.w.checksum());
+  }
+}
 
 int main(int argc, char** argv) {
   int ran = 0;

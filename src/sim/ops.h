@@ -164,6 +164,18 @@ struct World::Ops {
   void seek(Projectile&);
   void choose(const Fighter&, Input&);              // a bot in the hangar
   void pilot(const Fighter& self, const Fighter& foe, Input&, bool sight);     // and a bot that only shoots to the left and to the right
+  // A swarm (swarm.cpp)
+  void muster(Fighter&);                            // the bodies it starts with
+  void swarm(Fighter&, Input&);                     // its own keys, before control()
+  void unhatched(Fighter&, const Input&);           // takes the place of control() while it has no body
+  static constexpr float kHatching = .5f;           // seconds until a new body can do anything, or be hurt
+  bool hatch(Fighter&, glm::vec2 at, float enter);
+  void emerge(Fighter&);
+  void fly(Fighter&, Fighter& to, bool dead);       // changes places
+  void fallen(Fighter&);                            // the body it flew is dead
+  void slip(Fighter&);
+  Input attend(const Fighter& self, const Fighter& owner);           // what a body does that nobody flies
+  void lead(const Fighter& self, const Fighter& foe, Input&, bool sight);     // a bot
   // Portals and the like (warp.cpp)
   void bring(Fighter&, glm::vec2 to, int by, int slot, const std::string& fx, bool on);   // on: it goes on with what it was doing
   void portals();

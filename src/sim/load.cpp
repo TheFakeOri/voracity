@@ -35,6 +35,10 @@ EffectKind kindOf(const Node& n) {
   if (key == "storm") return EffectKind::Storm;
   if (key == "detonate") return EffectKind::Detonate;
   if (key == "refit") return EffectKind::Refit;
+  if (key == "slip") return EffectKind::Slip;
+  if (key == "hatch") return EffectKind::Hatch;
+  if (key == "post") return EffectKind::Post;
+  if (key == "frenzy") return EffectKind::Frenzy;
   n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap, rift, touch, feed, drag or sprint");
 }
 
@@ -67,7 +71,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
                     "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
                     "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "drop", "loads", "bore", "boreLeft",
-                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped", "seek", "there"});
+                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped", "seek", "there", "spends"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
@@ -82,7 +86,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.get("radius", e.radius, 0, 50);
   n.get("halfAngle", e.halfAngle, 0, 180, kDeg);
   n.get("speed", e.speed, 0, 200);
-  n.get("duration", e.duration, 0, 5);
+  n.get("duration", e.duration, 0, 20);
   n.get("pierce", e.pierce);
   n.get("invulnerable", e.invulnerable);
   n.get("hitOnPass", e.hitOnPass);
@@ -189,6 +193,8 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.get("warped", e.warped, 0, 10);
   n.get("seek", e.seek, 0, 1440, kDeg);
   n.get("there", e.there);
+  n.get("spends", e.spends);
+  if (e.spends && e.kind != EffectKind::AreaBurst) n.at("spends").fail("only works for an area_burst");
   for (const char* key : {"through", "gather", "trade", "warped", "seek", "there"}) if (n.has(key) && e.kind != EffectKind::Projectile) n.at(key).fail("only works for a projectile");
   if (e.wielded && (e.through || e.gather > 0 || e.trade)) n.at("wielded").fail("doesn't go with through, gather or trade");
   if (e.trade && (e.pierce || e.through || e.gather > 0)) n.at("trade").fail("needs a shot that ends at whatever it hits, so it doesn't go with pierce, through or gather");
@@ -210,10 +216,11 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Storm: need("range", e.range); need("speed", e.speed); need("duration", e.duration); need("damage", e.damage); break;
     case EffectKind::Recall: need("speed", e.speed); need("radius", e.radius); break;
     case EffectKind::Place: case EffectKind::Trigger: case EffectKind::Summon: case EffectKind::Become: case EffectKind::Reap: n.at("what").string(); break;
-    case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: case EffectKind::Refit: break;
+    case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: case EffectKind::Refit: case EffectKind::Slip: case EffectKind::Hatch: break;
+    case EffectKind::Post: case EffectKind::Frenzy: need("duration", e.duration); break;
     case EffectKind::Detonate: need("radius", e.radius); break;
   }
-  const bool lasts = e.kind == EffectKind::Hood || e.kind == EffectKind::Storm;       // whatever its fighter does next
+  const bool lasts = e.kind == EffectKind::Hood || e.kind == EffectKind::Storm || e.kind == EffectKind::Post || e.kind == EffectKind::Frenzy;       // whatever its fighter does next
   if (e.at + (lasts ? 0.f : e.duration) > castTime + 1e-4f)
     n.fail("ends after the castTime of its ability (" + Node::text(castTime) + " s); effects must fit inside it");
   return e;
@@ -571,7 +578,7 @@ void readHangar(const Node& n, HangarDef& g) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit", "flat", "hangar",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "leech", "eyes", "tall", "sheath", "glide", "chased", "coil", "music"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "leech", "eyes", "tall", "sheath", "glide", "chased", "coil", "music", "swarm", "wings"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -748,6 +755,17 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   n.get("flat", c.flat);
   if (n.has("hangar")) readHangar(n.at("hangar"), c.hangar);
+  n.get("wings", c.wings);
+  if (n.has("swarm")) {
+    const Node g = n.at("swarm").object();
+    g.known({"fly", "most", "start", "body", "hard", "sight", "hunts", "reach", "follow", "slows", "slow", "quick"});
+    SwarmDef& s = c.swarm;
+    s.fly = g.at("fly").string();
+    if (g.has("most")) s.most = int(g.at("most").number(1, 8));
+    if (g.has("start")) s.start = int(g.at("start").number(1, float(s.most)));
+    g.get("body", s.body, .05f, 1), g.get("hard", s.hard, 0, .9f), g.get("sight", s.sight, 0, 40), g.get("hunts", s.hunts, 1, 100), g.get("reach", s.reach, 1, 40), g.get("follow", s.follow, .5f, 8);
+    g.get("slows", s.slows, 1.5f, 20), g.get("slow", s.slow, .2f, 4), g.get("quick", s.quick, .5f, 3);
+  }
   if (n.has("pack")) c.pack = int(n.at("pack").number(1, 6));
   const Node abilities = n.at("abilities").object();
   const char* names[SlotCount] = {"attack", "skill", "dash", "skill2", "skill3", "ult", "alt_attack", "swap_back"};
@@ -796,6 +814,11 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)
     if (e.kind == EffectKind::Refit && (s != Ult || !c.hangar.exists())) abilities.at(names[s]).fail("may only hold a refit if it is \"ult\" and the character has \"hangar\"");
+  for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects) {
+    const int only = e.kind == EffectKind::Slip ? int(Dash) : e.kind == EffectKind::Hatch ? int(Skill2) : e.kind == EffectKind::Post ? int(Skill3) : e.kind == EffectKind::Frenzy ? int(Ult) : s;
+    if (only != s || (only != Attack && e.kind >= EffectKind::Slip && !c.swarm.exists())) abilities.at(names[s]).fail("holds an effect for a character with \"swarm\": a slip is its \"dash\", hatch its \"skill2\", post its \"skill3\", and frenzy its \"ult\"");
+    if (e.spends && !c.swarm.exists() && c.summon.life <= 0) abilities.at(names[s]).fail("may only have \"spends\" for one body of a swarm");
+  }
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)
     if (e.kind == EffectKind::Rift && (s != Ult || !c.glide.exists())) abilities.at(names[s]).fail("may only hold a rift if it is \"ult\" and the character has \"glide\"");
   // The body is the weapon and the sprint is held, so both keys work without a cast. The rest of these effects need the body.
