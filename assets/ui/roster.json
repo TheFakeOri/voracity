@@ -243,9 +243,9 @@
       "moves": {
         "vesna_sting": "A quick stab with the nail she was buried with. Little damage, always ready. By surprise: two Dread.",
         "vesna_burst": "This fly swells and bursts. Heavy damage close by. You go on in the next one. By surprise: four Dread.",
-        "vesna_slip": "The world runs five times slower for a second, and you can only fly. Enemies see a grey cloud and not where you are in it.",
+        "vesna_slip": "The world runs five times slower for half a second, and you can only fly. Enemies see a grey cloud and not where you are in it.",
         "vesna_hatch": "One more fly, up to five. If the last one dies, the next hatches by itself once this is ready.",
-        "vesna_post": "See the whole map and give each fly its place with {attack}. Again: all of them come back.",
+        "vesna_post": "Send the other flies to the pointer, one with each {attack}. Pressed again: all the rest come to where you are and stay there.",
         "vesna_frenzy": "Every fly hunts, stings and bursts by itself, and takes half the damage.",
         "grow": "Into the fly next to the closest enemy."
       },

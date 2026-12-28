@@ -166,7 +166,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Ambrose Pell | Rhythm fighter with a church organ on his back. Everything he does is judged against a beat that never stops. His skills are songs whose notes you play on three keys, in time; each note you hit is an attack. |
 | Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
 | Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice close by. |
-| Vesna Cull | A swarm of up to five carrion flies, of which you fly one and change to another at any time. Each fly can be hit and has a health of its own. She stings a little, and does her real harm by letting a fly burst among her enemies. For one second the world runs five times slower for her, and nobody else can tell where she is. |
+| Vesna Cull | A swarm of up to five carrion flies, of which you fly one and change to another at any time. Each fly can be hit and has a health of its own. She stings a little, and does her real harm by letting a fly burst among her enemies. For half a second the world runs five times slower for her, and nobody else can tell where she is. |
 | Paradox | A keeper of clocks who plays with time. His bullets take seconds from his enemies and make him faster, and whoever has lost twelve is thrown two seconds ahead. He splits in two and chooses which one was real, borrows himself from tomorrow, stops time in a bubble, and opens a window into the fight as it was five seconds ago: what he changes there changes the present. |
 
 Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, Vesna Cull and Paradox, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
@@ -484,9 +484,9 @@ Off the Page is ready for the first time after 30 seconds of a round, and again 
 
 ### Vesna Cull and her flies
 
-A round starts with three flies, and there can be up to five. You fly one of them. The others follow it, or wait where you put them and let you see what is around them. They only fight by themselves during the ultimate. The row of cells above the health bar shows every fly and how much is left of it.
+A round starts with three flies, and there can be up to five. You fly one of them. Those really close to it come along (within 1.4 metres, and until they are 4 metres behind). All others stay where they are and let you see what is around them. A fly you have sent somewhere stays there too, until you have been away from it and come back. They only fight by themselves during the ultimate. The row of cells above the health bar shows every fly and how much is left of it.
 
-Each fly has a health of its own, about a quarter of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
+Each fly has a health of its own, about an eighth of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
 
 **Dread.** Red eyes open around an enemy whom the flies frighten, up to ten of them, and each one makes everything the flies do to that enemy 5% stronger. The number also stands above their health bar. There are two ways to open them:
 
@@ -499,10 +499,10 @@ When the swarm is gone they close again, one every 1.6 seconds.
 |---|---|
 | Coffin Nail (left click) | A quick sting for a little damage. |
 | Switch (right click, wheel or V) | Right click changes to the fly closest to the nearest opponent; a mark on the ground shows which one that is. Pressed again right away it goes to the next closest. The wheel and V go through all of them in turn. |
-| Last Rites (1) | The fly swells for half a second and bursts, with heavy damage to everybody within 2.5 metres. The fly is gone and you go on in the next one. It costs no health. |
+| Last Rites (1) | The fly swells for half a second and bursts, with heavy damage to everybody within 2.5 metres. The fly is gone and you go on in the next one. It costs no health. Ready again after 5 seconds, whichever fly you are in. |
 | One More (2) | One more fly hatches. Ready every 4.5 seconds. |
-| A Place for Each (3) | Shows the whole map. Each click sends one fly to its place, the one you fly comes last, and right click ends it early. Pressed once more, it calls all of them back. |
-| Between Two Ticks (Space) | For one second you see the world five times slower, and fly at your normal speed. The next fifth of a second it runs five times faster, and then you are level with everybody else. You can only move meanwhile, and this fly can't be hurt. Enemies see a glowing grey cloud, as wide as you can have come, and your real place after 1.2 seconds. |
+| A Place for Each (3) | Each click sends one of the other flies to the pointer, while you go on flying. Pressed once more, it puts all that have no new place yet where you are now, so pressing it twice brings all of them there. Right click ends it early. |
+| Between Two Ticks (Space) | For half a second you see the world five times slower, and fly at your normal speed. The next tenth of a second it runs five times faster, and then you are level with everybody else. You can only move meanwhile, and this fly can't be hurt. Enemies see a glowing grey cloud, as wide as you can have come, and your real place after 0.6 seconds. |
 | The Hundred Eyes (R) | For six seconds every fly hunts the enemies near it, stings them, and bursts when it is badly hurt, when that finishes somebody off, or when the hunt is nearly over. All flies take half the damage. |
 
 ### Paradox and his time

@@ -561,7 +561,7 @@ void Game::refuse(int slot) {
   const float left = world_->wait(f, slot);
   const std::string near = !a.needed.empty() && a.needed.front() <= OfThing ? "No " + world_->def(f.def).things[size_t(OfThing - a.needed.front())].name + " near" : "";
   const char* why = !world_->owns(f, slot) ? (world_->def(f.def).deck.exists() ? "No card" : "None left") : a.needsRage && !f.enraged ? "Needs rage"
-      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) ? "No rocket in the air" : world_->swarms(f) && slot == Skill2 ? "Enough of them" : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : world_->barred(f, slot, world_->choice(f, slot)) ? "Hexed" : slot == Attack && f.seized ? "Overheated" : !world_->timely(f, slot, world_->choice(f, slot)) ? (slot == Ult && !world_->other(f) && f.debt <= 0 && world_->untold(f) > 0 ? "The past is too short" : "Not at this time") : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
+      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) ? "No rocket in the air" : world_->swarms(f) && slot == Skill3 ? "No other fly" : world_->swarms(f) && slot == Skill2 ? "Enough of them" : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : world_->barred(f, slot, world_->choice(f, slot)) ? "Hexed" : slot == Attack && f.seized ? "Overheated" : !world_->timely(f, slot, world_->choice(f, slot)) ? (slot == Ult && !world_->other(f) && f.debt <= 0 && world_->untold(f) > 0 ? "The past is too short" : "Not at this time") : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
   if (!why) return;
   hud_.refuse(slot, why);
   if (sounds_) sounds_->refused();
@@ -1619,7 +1619,6 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   camera_.flatten(onPage());
   if (onPage()) wreckage_.page(content_, *world_);
   if (camera_.flat()) camera_.climb(0, 0);
-  else if (eye_ == me_ && followed.posting > 0) camera_.climb(0, 1);      // all of the arena, to send the flies out
   else camera_.climb(high, top > 0 ? smooth((high / top - .1f) / .6f) : 0.f);        // all of the arena from up there, and closer and closer on the way down
   camera_.update(real, eye, lean, (padded_ ? padLook() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   see(real);
@@ -1787,7 +1786,7 @@ Instance Game::fighterInstance(size_t index) const {
   i.model = look.model;
   if (index < worn_.size()) i.dye = dyeOf(worn_[index].dye);
   i.blink = v.dead >= 0 ? saturate(v.dead / .35f) : blinking(time_, uint32_t(f.id));      // whoever falls shuts their eyes
-  float up = risen(index);
+  float up = risen(index) + hovers(f, v.dead);
   if (v.actor.ready()) up += v.actor.height();
   const float large = v.coils.exists() ? v.coils.head : 1;
   if (v.coils.exists()) up += v.coils.rise;
@@ -2532,7 +2531,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
     placed.emplace_back(at, room.y);
-    hud_.bar(scene, at, screen, toneOf(int(i)), *world_, content_, f, views_[i].health, f.stunned > 0 ? "Stunned" : f.blinded > .3f ? "Blinded" : crowd() ? nameOf(int(i)) : world_->def(f.def).name, f.stunned > 0 || f.blinded > .3f, f.team == fighters[size_t(me_)].team ? 0.f : world_->due(f, fighters[size_t(me_)]));
+    hud_.bar(scene, at, screen, toneOf(int(i)), *world_, content_, f, views_[i].health, f.stunned > 0 ? "Stunned" : f.blinded > .3f ? "Blinded" : f.fly ? std::string() : crowd() ? nameOf(int(i)) : world_->def(f.def).name, f.stunned > 0 || f.blinded > .3f, f.team == fighters[size_t(me_)].team ? 0.f : world_->due(f, fighters[size_t(me_)]));
   }
   if (const Fighter& own = me(); showsMusic(own) && !eyes && !lens)
     if (Ui ui(scene, screen, uiScale(screen)); true) song_.over(ui, *world_, own, views_[size_t(me_)].pos, ahead(), [&](glm::vec2 at, glm::vec2& out) { return projected(scene.camera, ground(at), screen, out); });

@@ -787,12 +787,12 @@ void readCharacter(const Node& n, CharacterDef& c) {
   n.get("wings", c.wings);
   if (n.has("swarm")) {
     const Node g = n.at("swarm").object();
-    g.known({"fly", "most", "start", "body", "hard", "sight", "hunts", "reach", "follow", "slows", "slow", "quick", "dread", "worse", "near", "crowd", "unseen", "startle"});
+    g.known({"fly", "most", "start", "body", "hard", "sight", "hunts", "reach", "apart", "joins", "loses", "slows", "slow", "quick", "dread", "worse", "near", "crowd", "unseen", "startle"});
     SwarmDef& s = c.swarm;
     s.fly = g.at("fly").string();
     if (g.has("most")) s.most = int(g.at("most").number(1, 8));
     if (g.has("start")) s.start = int(g.at("start").number(1, float(s.most)));
-    g.get("body", s.body, .05f, 1), g.get("hard", s.hard, 0, .9f), g.get("sight", s.sight, 0, 40), g.get("hunts", s.hunts, 1, 100), g.get("reach", s.reach, 1, 40), g.get("follow", s.follow, .5f, 8);
+    g.get("body", s.body, .05f, 1), g.get("hard", s.hard, 0, .9f), g.get("sight", s.sight, 0, 40), g.get("hunts", s.hunts, 1, 100), g.get("reach", s.reach, 1, 40), g.get("apart", s.apart, .3f, 8), g.get("joins", s.joins, 0, 20), g.get("loses", s.loses, s.joins, 100);
     g.get("slows", s.slows, 1.5f, 20), g.get("slow", s.slow, .2f, 4), g.get("quick", s.quick, .5f, 3);
     if (g.has("dread")) s.dread = g.at("dread").string();
     g.get("worse", s.worse, 0, 1), g.get("near", s.near, .5f, 20), g.get("crowd", s.crowd, 0, 10), g.get("unseen", s.unseen, 0, 5);
