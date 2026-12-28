@@ -10,11 +10,13 @@ constexpr uint32_t kMost = 4096;      // of anything in a list, so a broken pack
 
 struct Hasher {
   uint64_t h = 1469598103934665603ull;
+  static constexpr bool kWhole = false;          // whether the past is part of it
   static constexpr bool kLoading = false;
   void bytes(const void* p, size_t n) { for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const unsigned char*>(p)[i]) * 1099511628211ull; }
 };
 struct Saver {
   std::vector<uint8_t> out;
+  static constexpr bool kWhole = true;
   static constexpr bool kLoading = false;
   void bytes(const void* p, size_t n) { const auto* b = static_cast<const uint8_t*>(p); out.insert(out.end(), b, b + n); }
 };
@@ -22,6 +24,7 @@ struct Loader {
   const std::vector<uint8_t>& in;
   size_t at = 0;
   bool ok = true;
+  static constexpr bool kWhole = true;
   static constexpr bool kLoading = true;
   void bytes(void* p, size_t n) {
     if (!ok || in.size() - at < n) { ok = false; std::memset(p, 0, n); return; }
@@ -59,6 +62,7 @@ template <class A, class T> void one(A& a, T& v) {
 template <class A, class... T> void each(A& a, T&... v) { (one(a, v), ...); }
 
 template <class A> void fields(A& a, Apply& p) { each(a, p.what, p.index, p.stacks, p.time, p.power, p.chance, p.self); }
+template <class A> void fields(A& a, Fighter::Mark& m) { each(a, m.pos, m.aim, m.move, m.keys); }
 template <class A> void fields(A& a, Status& s) { each(a, s.kind, s.stacks, s.left, s.lasts, s.power, s.by, s.slot, s.next, s.type); }
 template <class A> void fields(A& a, Damage& d) { each(a, d.piece, d.left); }
 template <class A> void fields(A& a, Noise& n) { each(a, n.owner, n.pos, n.loud, n.age, n.life, n.ears, n.lit, n.body); }
@@ -84,11 +88,12 @@ template <class A> void fields(A& a, Fighter& f) {
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through,
        f.bulk, f.trail, f.sprinting, f.spilt, f.grind, f.stung, f.hood, f.storm, f.wind, f.scoured,
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose,
-       f.fly, f.spent, f.kept, f.told, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled);
+       f.fly, f.spent, f.kept, f.told, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled,
+       f.twin, f.split, f.loan, f.planning, f.debt, f.axis, f.door, f.planned, f.recall, f.strayed, f.well, f.tried, f.track, f.still, f.stillWide, f.stillAt, f.foresight);
   each(a, f.pulse, f.beat, f.speed, f.touch, f.level, f.carry, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songPart, f.songAt, f.songBeat, f.songDone, f.songSharp, f.songNear, f.songWrong,
        f.songFaults, f.songGood, f.songChord, f.songs, f.sustained, f.jammed, f.hush);
 }
-template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore, p.through, p.last, p.warped); }
+template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore, p.through, p.last, p.warped, p.stopped); }
 template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent); }
 template <class A> void fields(A& a, Echo& x) { each(a, x.id, x.owner, x.team, x.slot, x.from, x.to, x.time, x.duration, x.radius, x.effect, x.hitMask); }
 template <class A> void fields(A& a, Thing& t) {
@@ -102,20 +107,60 @@ template <class A> void fields(A& a, World::Ring& r) { each(a, r.pos, r.radius);
 template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z.slot, z.pos, z.radius, z.age, z.life, z.next, z.effect); }
 }  // namespace
 
+template <class A> void World::mind(A& a, Memory& m) {
+  uint64_t next = m.nextEffect;
+  each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy, m.vain, m.vainPick,
+       m.dashFrom, m.sinceShot, m.calm, m.peace, m.woundRate, m.inLight, m.stride, m.breath, m.stocked, m.chest,
+       m.grow, m.grew, m.chose, m.drafted, m.goal, m.leapt, m.early, m.perched, m.order, m.used, m.beat, m.swing, m.nudge, m.aimed, m.boom, m.keys, m.clicked, m.flown, m.series, m.flit, m.nth);
+  each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,
+       m.waypoint, m.stuckPos, m.heading, m.visible, m.lost, m.avoided, m.pick, m.attack, m.skill, m.hopping, m.dashIn, m.dashOut,
+       m.task, m.taskPick, m.taskTime, m.taskAim, m.arm, m.level, m.called, m.calledTo);
+  m.nextEffect = size_t(next);
+}
+
 template <class A> bool World::all(A& a, World& w) {
   each(a, w.phase_, w.phaseTime_, w.score_, w.toWin_, w.round_, w.limit_, w.rest_, w.market_, w.wild_, w.prizes_, w.prize_.kind, w.prize_.team, w.prize_.held, w.prize_.due, w.maw_.on, w.maw_.end, w.maw_.now, w.shopped_, w.lastWinner_, w.rng_, w.made_, w.damage_, w.fighters_, w.projectiles_, w.lobs_, w.zones_, w.echoes_, w.things_, w.noises_, w.late_, w.boards_, w.orbs_);
   uint32_t n = uint32_t(w.memory_.size());
   one(a, n);
   if (n != w.memory_.size()) return false;
-  for (Memory& m : w.memory_) {
-    uint64_t next = m.nextEffect;
-    each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy, m.vain, m.vainPick,
-         m.dashFrom, m.sinceShot, m.calm, m.peace, m.woundRate, m.inLight, m.stride, m.breath, m.stocked, m.chest,
-         m.grow, m.grew, m.drafted, m.goal, m.leapt, m.early, m.perched, m.order, m.used, m.beat, m.swing, m.nudge, m.aimed, m.boom, m.keys, m.clicked, m.flown, m.series, m.flit, m.nth);
-    each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,
-         m.waypoint, m.stuckPos, m.heading, m.visible, m.lost, m.avoided, m.pick, m.attack, m.skill, m.hopping, m.dashIn, m.dashOut,
-         m.task, m.taskPick, m.taskTime, m.taskAim, m.arm, m.level, m.called, m.calledTo);
-    m.nextEffect = size_t(next);
+  for (Memory& m : w.memory_) mind(a, m);
+  // Time. Of the past only the first copy is kept, the others follow from it. None of it counts for a checksum: it is what has been compared before.
+  each(a, w.tick_, w.window_.open, w.window_.owner, w.window_.pos, w.window_.angle, w.window_.half, w.window_.since, w.window_.until, w.window_.inside, w.window_.touched, w.wanted_, w.course_);
+  const auto inner = [&](std::shared_ptr<World>& other) {
+    bool there = other != nullptr;
+    one(a, there);
+    if (!there) { other = nullptr; return true; }
+    if constexpr (A::kLoading) { if (!a.ok || w.course_ != Course::Live) return false; other = std::shared_ptr<World>(w.bare()); }
+    return all(a, *other);
+  };
+  if (!inner(w.then_) || !inner(w.again_)) return false;
+  if constexpr (A::kWhole) {
+    const auto list = [&](auto& v, uint32_t most) {
+      uint32_t n = uint32_t(v.size());
+      one(a, n);
+      if constexpr (A::kLoading) { if (n > most) a.ok = false; v.clear(), v.resize(a.ok ? n : 0); }
+    };
+    list(w.passages_, 4096);
+    for (Passage& p : w.passages_) each(a, p.tick, p.seat, p.body, p.shot), mind(a, p.mind);
+    list(w.chapters_, 64);
+    for (size_t i = 0; i < w.chapters_.size(); ++i) {
+      Chapter c;
+      if constexpr (!A::kLoading) c = *w.chapters_[i];
+      one(a, c.first);
+      if (i == 0) {
+        std::shared_ptr<World> at;
+        if constexpr (!A::kLoading) { at = std::make_shared<World>(*(c.at ? c.at : w.recall(c.first))); }
+        if (!inner(at) || !at) return false;
+        c.at = at;
+      }
+      list(c.moments, 64);
+      for (Moment& m : c.moments) {
+        each(a, m.before, m.after);
+        list(m.in, 64);
+        for (Input& in : m.in) each(a, in.move, in.aim, in.hold, in.turn, in.grow, in.draft, in.use, in.order, in.rise, in.sights, in.refit, in.tune);
+      }
+      if constexpr (A::kLoading) w.chapters_[i] = std::make_shared<const Chapter>(std::move(c));
+    }
   }
   return true;
 }
@@ -133,7 +178,7 @@ std::vector<uint8_t> World::save() const {
 bool World::load(const std::vector<uint8_t>& data) {
   World next = *this;
   Loader l{data};
-  if (!all(l, next) || !l.ok || l.at != data.size() || next.fighters_.size() != fighters_.size() || next.made_.size() != made_.size()) return false;
+  if (!all(l, next) || !l.ok || l.at != data.size() || next.fighters_.size() != fighters_.size() || next.course_ != Course::Live || next.made_.size() != made_.size()) return false;
   const auto played = [](const Fighter& f) { return f.brain == Brain::Human || f.brain == Brain::Bot; };      // a bot may have taken over
   for (size_t i = 0; i < fighters_.size(); ++i) {
     const Fighter &f = next.fighters_[i], &now = fighters_[i];
@@ -142,6 +187,17 @@ bool World::load(const std::vector<uint8_t>& data) {
   if (!next.sane()) return false;
   next.events_.clear();
   next.pending_.clear();
+  const auto follows = [](World& w) { w.events_.clear(), w.pending_.clear(), w.collapse(), w.rebuild(); };
+  if (next.then_) follows(*next.then_);
+  if (next.again_) follows(*next.again_);
+  if (!next.chapters_.empty()) {
+    Chapter first = *next.chapters_.front();
+    World at = *first.at;
+    if (at.fighters_.size() != fighters_.size() || !at.sane()) return false;
+    follows(at);
+    first.at = std::make_shared<const World>(std::move(at));
+    next.chapters_.front() = std::make_shared<const Chapter>(std::move(first));
+  }
   next.collapse();
   next.rebuild();
   *this = std::move(next);
@@ -152,7 +208,7 @@ bool World::load(const std::vector<uint8_t>& data) {
 bool World::sane() const {
   const auto someone = [&](int id) { return id >= 0 && size_t(id) < fighters_.size(); };
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
-  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Frenzy && e.force <= Force::Magic && e.wreck >= 0 && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
+  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Still && e.force <= Force::Magic && e.wreck >= 0 && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
   const int characters = int(fixed_->defs.size());
   if (phase_ > Phase::Shop || market_ > Market::Draft || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ >= kTeams || toWin_ < 0 || round_ < 1 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || !(maw_.now.radius >= 0) || !(glm::length(maw_.end) <= glm::length(arena().half)) || (maw_.on && !(limit_ > 0)) || rng_ == 0) return false;
   if (prize_.kind > Prize::Shrine || prize_.team < -1 || prize_.team >= kTeams || !(prize_.held >= 0 && prize_.held <= Prize::kHold)) return false;
@@ -168,7 +224,7 @@ bool World::sane() const {
     if (!(f.bulk >= 0 && f.bulk <= 10000) || f.trail.size() > 512 || f.stung.size() > 64 || f.scoured.size() > 64 || !(f.hood >= 0 && f.hood <= 60) || !(f.storm >= 0 && f.storm <= 60) || !(glm::length(f.wind) < 2) || (!def(f.def).coil.exists() && (!f.trail.empty() || f.sprinting || f.hood > 0 || (f.storm > 0 && !storm(f))))) return false;
     if (f.nose > 3) return false;
     if ((f.fly && !someone(f.owner)) || !(f.body >= 0 && f.body <= 100000) || !(f.posting >= 0 && f.posting <= 100) || !(f.frenzy >= 0 && f.frenzy <= 100) || !(f.slip >= 0 && f.slip <= 10) || !(f.slipFor >= 0 && f.slipFor <= 10) || m.nth < 0) return false;
-    if (const HangarDef& g = def(f.self).hangar; f.bay > Bay::Gone || (f.bay == Bay::Gone ? !swarms(f) : f.bay != Bay::Out && !g.exists()) || !(f.bayTime >= 0 && f.bayTime <= 100) || f.refit >= kOffered) return false;
+    if (const HangarDef& g = def(f.self).hangar; f.bay > Bay::Planning || (f.bay == Bay::Gone ? !swarms(f) : f.bay != Bay::Out && f.bay < Bay::Later && !g.exists()) || !(f.bayTime >= 0 && f.bayTime <= 100) || f.refit >= kOffered) return false;
     else {
       for (const uint8_t r : f.refits) if (r != kNoCard && size_t(r) >= g.refits.size()) return false;
       for (size_t r = 0; r < size_t(kRefits); ++r) if (f.fitted[r] && (r >= g.refits.size() || int(f.fitted[r]) > g.refits[r].most)) return false;
@@ -207,6 +263,9 @@ bool World::sane() const {
   }
   for (const Again& l : late_) if (!someone(l.owner) || l.item < 0 || size_t(l.item) >= shop().items.size() || !effect(l.effect) || l.slot < -1 || l.slot >= kInputSlots || (l.here && l.slot < 0) || !(l.pos.x > -1000 && l.pos.x < 1000)) return false;
   for (const Noise& n : noises_) if (!someone(n.owner)) return false;
+  if (window_.owner < -1 || (window_.open && (!someone(window_.owner) || !then_ || !(window_.half > 0 && window_.half < 20))) || (window_.inside && !window_.open) || tick_ < 0) return false;
+  for (const Passage& p : passages_) if (p.seat < -1 || p.seat >= int(fighters_.size())) return false;
+  for (const std::shared_ptr<World>* other : {&then_, &again_}) if (*other && ((*other)->fighters_.size() != fighters_.size() || !(*other)->sane())) return false;
   const auto things = [&](const auto& list) {
     for (const auto& t : list) if (!someone(t.owner) || !slot(t.slot) || !effect(t.effect)) return false;
     return true;

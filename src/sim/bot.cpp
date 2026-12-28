@@ -361,6 +361,7 @@ Input World::Ops::think(const Fighter& self) {
   Memory& m = w.memory_[size_t(self.id)];
   if (self.act == Act::Dead || w.phase_ != Phase::Fighting) return in;
   if (self.bay == Bay::Gone) return in.aim = self.pos + norm(self.pos - m.seenPos, {0, 1}) * 6.f, in;      // hatches away from where it was killed
+  if (self.bay == Bay::Later || self.bay == Bay::Then) return in;
   if (self.bay != Bay::Out) return choose(self, in), in;
   if (self.aloft()) return steer(self, in), in;
   const Habits& h = kHabits[size_t(m.level)];

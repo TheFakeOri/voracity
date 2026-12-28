@@ -25,11 +25,13 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "pell", "phase", "fulmar", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp", "vesna", "vesna_fly"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp", "vesna", "vesna_fly", "paradox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
+  c.back().abilities[Ult].cooldown = 9, c.back().abilities[Ult].warmup = 6;      // Paradox: as much of the past as possible in a short fight
   if (!link(c, err)) ++failures;
   return c;
 }
 ShopDef goods() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
+constexpr int kParadox = 28;                       // its place in shipped()
 constexpr int kFighters = 11;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
 ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
@@ -181,7 +183,7 @@ TEST(channel, garbage_is_harmless) {
 
 namespace {
 struct Net { int delay, jitter, loss; };      // steps, steps, percent
-struct Outcome { uint32_t sums[2]{}; int steps = 0, replays = 0, stalls = 0; std::multiset<std::string> certain[2]; int shown[2]{}, truth = 0, owned[2]{}, rounds = 0; float worstJump = 0; };
+struct Outcome { uint32_t sums[2]{}; int steps = 0, replays = 0, stalls = 0; std::multiset<std::string> certain[2]; int shown[2]{}, truth = 0, owned[2]{}, rounds = 0; float worstJump = 0; int opened = 0; };
 Outcome duel(int a, int b, uint32_t seed, Net net, int length, int lateStart = 0, bool draft = false) {
   Outcome o;
   const World start = draft ? fight(a, b, seed, Brain::Human, 5, Market::Draft) : fight(a, b, seed, Brain::Human);
@@ -208,6 +210,7 @@ Outcome duel(int a, int b, uint32_t seed, Net net, int length, int lateStart = 0
         else ++o.stalls;
       }
       o.shown[p] += int(events.size());
+      for (const Event& e : events) o.opened += p == 0 && e.kind == EventKind::Opened;
       for (const Event& e : events) if (e.kind == EventKind::Death || e.kind == EventKind::RoundWon || e.kind == EventKind::Executed) o.certain[p].insert(words(e));
       if (int(rng() % 100) >= net.loss) {
         Mail m{t + net.delay + (net.jitter ? int(rng() % unsigned(net.jitter + 1)) : 0), 1 - p, theyHave[p], {}, r.heard()};
@@ -254,6 +257,18 @@ TEST(rollback, both_sides_see_the_same_fight) {
                 replays / (fights * 2400 * .02), stalls / (fights * 2400 * .02), deaths, double(jump));
     CHECK(deaths > 5);
   }
+}
+// Somebody changes what happened before anybody's message was late.
+TEST(rollback, both_sides_see_the_same_past) {
+  int opened = 0, fights = 0;
+  for (const Net& n : {Net{3, 2, 2}, Net{7, 5, 10}, Net{15, 6, 20}})
+    for (const int b : {0, 3, 4, 6, 10, kParadox}) {
+      const Outcome o = duel(kParadox, b, uint32_t(90 + b), n, 3600);
+      CHECK(o.steps == 3600 && o.sums[0] == o.sums[1] && o.certain[0] == o.certain[1]);
+      opened += o.opened, ++fights;
+    }
+  std::printf("  %d windows in %d fights\n", opened, fights);
+  CHECK(opened > 5);
 }
 TEST(rollback, both_choose_from_the_same_draft) {
   int rounds = 0;
@@ -310,6 +325,7 @@ void replayed(int one, int two) {
 TEST(rollback, nothing_is_missing_or_shown_twice) { replayed(0, 2); }
 TEST(rollback, things_and_creatures_are_shown_once) { replayed(4, 6); }
 TEST(rollback, notes_are_heard_once) { replayed(10, 2); }
+TEST(rollback, a_changed_past_is_shown_once) { replayed(kParadox, 2); }
 
 // Up to six in one match. The first one hosts and passes on what the others do. Now and then somebody leaves and a bot plays on.
 namespace {

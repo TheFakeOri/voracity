@@ -97,6 +97,7 @@ TEST(cues, every_character_is_covered) {
             if (beat == 0) for (const SongDef::Note& n : sheet.notes) { need("note", ability.id + "_" + n.tone), need("sharp", ability.id + "_" + n.tone); if (n.held > 0) need("sustain", ability.id + "_" + n.tone); }
         }
     }
+    if (c.clock.exists()) { need("foresaw", c.id); for (const char* kind : {"skipped", "rejoined"}) need(kind, ""); }
     if (c.rage.full > 0) for (const char* kind : {"rage", "raging", "calm"}) need(kind, c.id);
     for (const AbilityDef& ability : c.abilities) {
       if (!ability.exists()) continue;
@@ -114,6 +115,13 @@ TEST(cues, every_character_is_covered) {
           if (e.kind == EffectKind::Refit) used = true;
           if (e.kind == EffectKind::Slip) need("slipped", c.id), need("clouded", c.id), need("slipover", c.id), used = true;
           if (e.kind == EffectKind::Hatch) need("emerged", c.id), used = true;
+          // What a clock does is heard when it happens, not when the hands move.
+          const auto heard = [&](std::initializer_list<const char*> kinds) { for (const char* kind : kinds) need(kind, c.id); used = true; };
+          if (e.kind == EffectKind::Window) heard({"opened", "crossed", "shut", "rewritten"});
+          if (e.kind == EffectKind::Split) heard({"parted", "chosen"});
+          if (e.kind == EffectKind::Borrow) heard({"lent", "left", "retracing", "lapsed", "repaid"});
+          if (e.kind == EffectKind::Rehearse) heard({"rehearsing", "enacted"});
+          if (e.kind == EffectKind::Still) heard({"stilled", "stirred"});
           if (e.burn > 0) need("zone", e.fx);
         }
       if (!used) { ++failures; std::printf("  %s makes no sound\n", ability.id.c_str()); }

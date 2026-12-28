@@ -85,6 +85,11 @@
       {"id": "burst", "hit": "skill", "count": 60, "text": "Hit 60 times with Last Rites", "title": "Mourned Briefly"},
       {"id": "flown", "event": "flown", "count": 300, "text": "Switch to another fly 300 times", "title": "Many of One Mind"},
       {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "What the Grave Kept"}
+    ],
+    "paradox": [
+      {"id": "skipped", "event": "skipped", "count": 40, "text": "Throw an enemy into the future 40 times", "title": "Ahead of His Time"},
+      {"id": "chosen", "event": "chosen", "count": 60, "text": "Choose at the Crossroads 60 times", "title": "The Road Not Taken"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Keeper of the Last Hour"}
     ]
   }
 }

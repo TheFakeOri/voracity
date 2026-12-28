@@ -72,6 +72,11 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   Event& e = emit(EventKind::Afflicted, f, dirOf(f.facing), slot);
   e.fighter = by, e.other = f.id, e.amount = float(now), e.fx = k.id;
   if (sets && now >= k.most) inflict(f, k.fullIndex, 1, k.fullTime, 1, by, slot);
+  if (k.skip > 0 && now >= k.most) {
+    std::erase_if(f.lasting, [&](const Status& each) { return each.kind == kind; });
+    sum(f);
+    skip(f, k.skip, by);
+  }
 }
 
 void World::Ops::inflict(Fighter& f, const Apply& a, int by, int slot, DamageType type) {
@@ -133,7 +138,7 @@ void World::Ops::beams() {
   for (Fighter& f : w.fighters_) f.turned = std::min(100.f, f.turned + kStep);
   if (w.phase_ != Phase::Fighting) return;
   for (Fighter& o : w.fighters_) {
-    if (o.act == Act::Dead || o.rift > 0 || o.height > Fighter::kHigh) continue;       // no light reaches that high
+    if (o.act == Act::Dead || o.rift > 0 || w.halted(o) || o.height > Fighter::kHigh) continue;       // no light reaches that high
     const float radius = w.def(o.def).radius;
     float hands = 0, eyes = 0;
     int by = -1;

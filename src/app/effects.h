@@ -119,6 +119,15 @@ public:
   void putrid(glm::vec2 pos, float radius, const FxStyle&);
   void startled(glm::vec2 pos);                        // somebody didn't see it coming
   void raving(int key, glm::vec3 at, float dt);
+  // Time, in clock_view.cpp. Those with `dt` are for every frame.
+  void unmade(glm::vec2 pos, glm::vec3 color, bool strong);                             // somebody is gone from this time
+  void made(glm::vec2 pos, glm::vec3 color);                                            // or is in it all at once
+  void crossed(glm::vec2 pos, float height, float angle, glm::vec3 color, float size);  // goes through a window
+  void rewritten(glm::vec2 from, glm::vec2 to, glm::vec3 color);                        // has always been somewhere else
+  void pane(glm::vec3 foot, glm::vec2 half, float angle, glm::vec3 color, float strength, float dt);
+  void hanging(glm::vec2 pos, float radius, glm::vec3 color, float dt);                 // dust where no time passes
+  void stops(glm::vec2 pos, float radius, glm::vec3 color);
+  void stirs(glm::vec2 pos, float radius, glm::vec3 color);
   // Music, in song_effects.cpp
   void blast(glm::vec3 at, glm::vec2 dir, const FxStyle&);                              // out of the pipes
   void tide(glm::vec2 pos, float radius, const FxStyle&, float strength);               // a ring of dark water that rolls out; strength 0..1

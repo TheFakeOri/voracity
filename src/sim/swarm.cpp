@@ -139,6 +139,7 @@ void World::Ops::swarm(Fighter& f, Input& in) {
   const uint8_t now = uint8_t((in.hold[Slot::Attack] ? kAttackKey : 0) | (in.hold[Slot::Skill3] ? kPostKey : 0) | (in.grow ? kChangeKey : 0)), pressed = uint8_t(now & ~m.keys);
   m.keys = now;
   in.grow = false;
+  if (w.halted(f)) return;
   if (!(now & kAttackKey)) m.clicked = false;
   if (m.clicked) in.hold[Slot::Attack] = false;
   if (f.act == Act::Dead) return;
@@ -226,7 +227,7 @@ void World::Ops::dread() {
     std::vector<Fighter*> bodies;                // those that are out in the open
     for (Fighter& o : w.fighters_) if ((o.id == f.id ? f.bay == Bay::Out : o.fly && o.owner == f.id) && o.act != Act::Dead) o.noticed.resize(w.fighters_.size()), bodies.push_back(&o);
     for (Fighter& t : w.fighters_) {
-      if (t.team == f.team || t.monster() || t.wild() || t.act == Act::Dead) continue;
+      if (t.team == f.team || t.monster() || t.wild() || t.act == Act::Dead || w.halted(t)) continue;
       const CharacterDef& d = w.def(t.def);
       int close = 0;
       for (Fighter* b : bodies) {

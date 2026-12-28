@@ -134,7 +134,8 @@ void Game::coil(size_t index, float dt) {
   std::erase_if(c.gulps, [&](const glm::vec2& g) { return g.x > c.length || g.y < .02f; });
   const float was = c.shut;
   c.shut = dead ? 0.f : approach(c.shut, f.hood > .12f ? 1.f : 0.f, dt / (f.hood > .12f ? .14f : .18f));
-  if (was >= 1 && c.shut < 1 && !dead && v.seen > .5f) effects_.shut(ground(v.pos, .7f), c.head, false);
+  if (was >= 1 && c.shut < 1 && !dead && !shading_ && v.seen > .5f) effects_.shut(ground(v.pos, .7f), c.head, false);
+  if (shading_) { c.seen.assign(size_t(std::max(1.f, std::ceil(c.length))) + 1, 1.f); return; }
   c.storm = approach(c.storm, f.storm > .5f ? 1.f : 0.f, dt / (f.storm > .5f ? .45f : .9f));
   const Fighter& me = world_->fighters()[size_t(me_)];
   if (c.storm > 0) {                             // it can be felt by everybody in it, whether they see where it comes from or not

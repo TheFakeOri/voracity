@@ -55,6 +55,7 @@ struct Teller {
     const float strong = power * n;
     const auto tell = [&](const std::string& what) { note(maybe + what + " for " + seconds(lasts)); };
     if (k.stun) tell("Stuns");
+    if (k.skip > 0) note("Whoever has " + std::to_string(k.most) + " " + lower(k.name) + " is gone for " + seconds(k.skip) + " and loses all of them. No time passes for them meanwhile");
     if (k.root) tell("Holds them in place");
     if (k.anchor) tell("Keeps them from using anything that moves them");
     if (k.blind) tell("Blinds");
@@ -200,6 +201,25 @@ struct Teller {
           const SwarmDef& s = defs[size_t(def)].swarm;
           note("For " + seconds(e.duration * (1 + has.abilities)) + " they hunt whoever comes within " + metres(s.hunts));
           note("All flies take " + percent(s.hard) + " less damage meanwhile");
+          break;
+        }
+        case EffectKind::Window: {
+          const ClockDef& c = defs[size_t(def)].clock;
+          note("Leads " + seconds(c.back) + " back, and is there for " + seconds(c.back) + ". Who dies in the past is dead now, and the other way round");
+          note("You deal " + percent(1 - c.then) + " less damage in the past"), note("Needs " + seconds(c.back) + " of the round behind it");
+          break;
+        }
+        case EffectKind::Split: note(percent(1 - defs[size_t(def)].clock.doubled) + " less damage from the second of you"), note("If one of you falls, the other one is real"); break;
+        case EffectKind::Borrow: {
+          const ClockDef& c = defs[size_t(def)].clock;
+          note("It deals " + percent(1 - c.share) + " less damage"), note(seconds(c.due) + " to go to the window it came from. Never going costs " + percent(c.price) + " of your health");
+          note("Every half second you don't follow costs " + percent(c.lapse) + ". This never kills you"), note("If it falls, there is nothing to repeat");
+          break;
+        }
+        case EffectKind::Rehearse: note(seconds(e.duration) + " to show it"), note("Your other self deals " + percent(1 - defs[size_t(def)].clock.rehearsed) + " less damage"); break;
+        case EffectKind::Still: {
+          const ClockDef& c = defs[size_t(def)].clock;
+          note("Lasts " + seconds(e.duration) + ". " + metres(e.radius) + " wide at first, up to " + metres(c.widest)), note("Your shots that were stopped in it deal " + percent(1 - c.stale) + " less damage");
           break;
         }
         case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;
@@ -472,6 +492,12 @@ AbilityInfo describeSpecial(const std::vector<CharacterDef>& defs, const std::ve
     t.out.name = "Switch fly";
     t.note("The one next to the enemy who is closest to you. If nobody is near, the one closest to the pointer");
     t.note("Again right away: the next best. V or the wheel goes through all of them");
+    return t.done();
+  }
+  if (d.clock.exists()) {
+    t.out.name = "Premonition";
+    t.note("You see your enemies and their shots where they will be a moment from now, as white outlines");
+    t.note("Costs nothing. The key switches it off and on again");
     return t.done();
   }
   t.out.name = "Order";

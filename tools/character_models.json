@@ -181,5 +181,12 @@
     "files": {
       "vesna": {}
     }
+  },
+  "paradox": {
+    "from": "paradox/models",
+    "defaults": {"texture": 2048, "quality": 88},
+    "files": {
+      "paradox": {}
+    }
   }
 }

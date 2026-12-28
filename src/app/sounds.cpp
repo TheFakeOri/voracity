@@ -159,6 +159,25 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       break;
     case EventKind::Posted: if (e.fighter == me) flat.pitch = 1 + .06f * float(e.pick), audio_.cue("posted", def.id, flat); break;
     case EventKind::Recalled: if (e.fighter == me) audio_.cue("recalled", def.id, flat); break;
+    // Time. Whoever is thrown ahead can be anybody, the rest is what somebody with a clock does.
+    case EventKind::Skipped: p.owner = -1; p.seconds = 0; audio_.cue("skipped", {}, p); break;
+    case EventKind::Rejoined: p.seconds = 0; audio_.cue("rejoined", {}, p); break;
+    case EventKind::Parted: p.seconds = 0; audio_.cue("parted", def.id, p); break;
+    case EventKind::Chosen: p.owner = -1; p.seconds = 0; audio_.cue("chosen", def.id, p); break;
+    case EventKind::Lent: p.owner = -1; p.seconds = 0; audio_.cue("lent", def.id, p); break;
+    case EventKind::Left: p.owner = -1; p.seconds = 0; audio_.cue("left", def.id, p); break;
+    case EventKind::Retracing: if (e.fighter == me) audio_.cue("retracing", def.id, flat); break;
+    case EventKind::Lapsed: if (e.fighter == me) audio_.cue("lapsed", def.id, flat); break;
+    case EventKind::Repaid: if (e.fighter == me) audio_.cue("repaid", def.id, flat); break;
+    case EventKind::Rehearsing: p.owner = -1; p.seconds = 0; audio_.cue("rehearsing", def.id, p); break;
+    case EventKind::Enacted: p.owner = -1; p.seconds = 0; audio_.cue("enacted", def.id, p); break;
+    case EventKind::Stilled: p.owner = -1; p.seconds = 0; audio_.cue("stilled", def.id, p); break;
+    case EventKind::Stirred: p.owner = -1; p.seconds = 0; audio_.cue("stirred", def.id, p); break;
+    case EventKind::Opened: p.owner = -1; p.seconds = 0; audio_.cue("opened", def.id, p); break;
+    case EventKind::Shut: p.owner = -1; p.seconds = 0; audio_.cue("shut", def.id, p); break;
+    case EventKind::Crossed: p.seconds = 0; audio_.cue("crossed", def.id, p); break;
+    case EventKind::Rewritten: audio_.cue("rewritten", def.id, flat); break;        // everybody notices that
+    case EventKind::Foresaw: if (e.fighter == me) flat.pitch = e.pick ? 1.12f : .84f, audio_.cue("foresaw", def.id, flat); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
     default: break;
   }

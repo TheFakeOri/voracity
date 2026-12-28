@@ -123,6 +123,70 @@ vec4 orb(E e, float behind) {
   return vec4(col + light, cover) * here;
 }
 
+// A window into another time: the same place as it was. The frame is a clock without hands, and its strokes go out one after the other as time runs out.
+vec4 window(E e, float behind) {
+  float t = F.eyeTime.w, seed = e.core.w, left = e.more.x;
+  vec2 size = max(e.shape.xy, vec2(0.1)), p = vQ * size, q = abs(p) - size + 0.22;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.22;            // metres from its edge, less than 0 = inside
+  float mist = cloudy(vec3(p * 1.5, t * 0.22 + seed)), in_ = smoothstep(0.012, -0.012, d);
+  vec3 col = vec3(0);
+  if (in_ > 0.0) {
+    float edge = exp(d * 4.2);
+    col = mix(e.color.rgb * 0.10, e.core.rgb * 0.75, mist * mist) * 0.8;
+    if (e.more.y > 0.5) {
+      vec2 at = vThrough.xy / vThrough.z * e.beyond.w;
+      at += (vec2(mist, cloudy(vec3(p * 1.7 + 9.0, t * 0.25))) - 0.5) * 0.030 * edge;
+      vec2 uv = clamp(at * 0.5 + 0.5, vec2(0.004), vec2(0.996));
+      vec3 there = textureLod(uThere, uv, 0.0).rgb;
+      if (LEVEL > 0u) { float split = 0.004 * edge; there.r = textureLod(uThere, uv + vec2(split, 0), 0.0).r; there.b = textureLod(uThere, uv - vec2(split, 0), 0.0).b; }
+      there = mix(vec3(luma(there)), there, 0.45) * mix(vec3(1.10), e.core.rgb, 0.45) * 1.25;       // what is over has lost most of its colour
+      col = mix(there, col, 0.55 * edge * edge);
+    }
+    col += e.core.rgb * (0.05 + 0.30 * edge * edge * (0.6 + 0.8 * mist));
+    float glint = fract(t * 0.16 + seed) * 5.0 - 2.5, across = (p.x + p.y * 0.55) - glint;
+    col += e.core.rgb * exp(-across * across * 26.0) * 0.10;
+    col *= in_;
+  }
+  // The frame: two thin lines, and sixty strokes between them
+  float around = atan(vQ.x, -vQ.y) / 6.2831853 + 0.5;
+  float stroke = abs(fract(around * 60.0 + 0.5) - 0.5), hour = step(0.4, abs(fract(around * 12.0) - 0.5));
+  float on = step(around, left), pulse = left < 0.2 ? 0.65 + 0.35 * sin(t * 15.0) : 1.0;
+  float inner = exp(-pow(d / 0.012, 2.0)), outer = exp(-pow((d - 0.13) / 0.009, 2.0)), band = smoothstep(0.0, 0.015, d) * smoothstep(0.13, 0.115, d);
+  float marks = band * smoothstep(mix(0.10, 0.20, hour), 0.05, stroke) * mix(smoothstep(0.04, 0.055, d), 1.0, hour);
+  vec3 light = e.core.rgb * (inner * 2.4 + outer * 1.3 * mix(0.35, 1.0, on)) * pulse + mix(e.color.rgb * 0.10, mix(e.color.rgb, e.core.rgb, 0.4) * 2.6, on) * marks * pulse;
+  float out_ = max(d - 0.13, 0.0);
+  light += e.color.rgb * exp(-out_ * 9.0) * step(0.0, d) * (0.16 + 0.30 * mist) * smoothstep(0.45, 0.25, out_);
+  float a = max(max(in_, band * 0.72), 0.6 * max(inner, outer));
+  return vec4(col + light, a) * saturate(behind / 0.12 + 0.35);
+}
+
+// A shell in which time stands still: clear, with the lines of a dial on it, and nothing on it moves.
+vec4 dome(E e, vec3 eye, vec3 ray, float stop) {
+  float R = e.shape.x, H = e.shape.y, seed = e.core.w, left = e.more.x;
+  vec3 squash = vec3(1.0 / R, 1.0 / H, 1.0 / R), o = (eye - e.posKind.xyz) * squash, d = ray * squash;
+  float A = dot(d, d), B = dot(o, d), D = B * B - A * (dot(o, o) - 1.0);
+  if (D <= 0.0) return vec4(0);
+  vec3 sum = vec3(0);
+  float cover = 0.0;
+  for (int side = 0; side < 2; ++side) {
+    float at = (-B + (side == 0 ? -1.0 : 1.0) * sqrt(D)) / A;
+    if (at <= 0.0 || at > stop) continue;
+    vec3 n = o + d * at;
+    if (n.y < 0.0) continue;
+    float rim = pow(1.0 - abs(dot(normalize(n * squash), ray)), 2.6);
+    float turn = atan(n.x, n.z) / 6.2831853 + 0.5, high = asin(saturate(n.y)) / 1.5707963;
+    float wide = R * sqrt(max(1.0 - n.y * n.y, 0.0)) * 6.2831853;            // metres around at this height
+    float hour = abs(fract(turn * 12.0 + 0.5) - 0.5) / 12.0 * wide, minute = abs(fract(turn * 60.0 + 0.5) - 0.5) / 60.0 * wide;
+    float lines = exp(-pow(hour / 0.020, 2.0)) * smoothstep(0.62, 0.02, high) + exp(-pow(minute / 0.013, 2.0)) * smoothstep(0.075, 0.055, high);
+    float rings = exp(-pow((high - 0.085) * R * 1.5 / 0.016, 2.0)) + 0.6 * exp(-pow((high - 0.62) * R * 1.5 / 0.016, 2.0));
+    float flaw = valueNoise(n * 5.0 + seed), crack = pow(saturate(1.0 - abs(valueNoise(n * 3.1 + seed * 2.0) - 0.5) * 22.0), 2.0);
+    float front = side == 0 ? 1.0 : 0.5;
+    sum += front * (e.color.rgb * rim * (0.35 + 0.35 * flaw) + e.core.rgb * ((lines + rings) * 0.42 * mix(0.35, 1.0, step(turn, left)) + crack * rim * 0.30 + 0.012));
+    cover += front * (0.10 * rim + 0.02);
+  }
+  return vec4(sum, saturate(cover));
+}
+
 void main() {
   E e = all_[vAt];
   float scene = viewDepth(textureLod(uDepth, gl_FragCoord.xy * F.screen.zw, 0.0).r);
@@ -130,7 +194,9 @@ void main() {
   vec4 c;
   if (e.posKind.w < 0.5) { if (length(vQ) > 1.5) discard; c = doorway(e, scene - here); }
   else if (e.posKind.w < 1.5) { vec3 ray = vWorld - F.eyeTime.xyz; float len = length(ray); c = vapour(e, F.eyeTime.xyz, ray / len, scene * len / max(here, 1e-3)); }
-  else c = orb(e, scene - here);
+  else if (e.posKind.w < 2.5) c = orb(e, scene - here);
+  else if (e.posKind.w < 3.5) c = window(e, scene - here);
+  else { vec3 ray = vWorld - F.eyeTime.xyz; float len = length(ray); c = dome(e, F.eyeTime.xyz, ray / len, scene * len / max(here, 1e-3)); }
   if (c.a <= 0.0 && luma(c.rgb) <= 0.0) discard;
   float a = e.color.a;
   if (e.posKind.w > 0.5) c.rgb *= 1.0 - vLost; else c.rgb *= 1.0 - 0.5 * vLost;

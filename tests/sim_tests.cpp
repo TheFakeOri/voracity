@@ -127,7 +127,7 @@ TEST(load, shipped_characters_with_kits) {
   const bool linked = link(all, err);
   if (!linked) std::printf("  %s\n", err.c_str());
   CHECK(linked);
-  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar", "vesna"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar", "vesna", "paradox"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
   all[0].abilities[Skill].effects.push_back({});
   all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
   CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
@@ -4254,7 +4254,7 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar", "vesna", "vesna_fly"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar", "vesna", "vesna_fly", "paradox"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -4323,14 +4323,14 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
       for (const Fighter& f : w.fighters()) {
         const CharacterDef& d = w.def(f.def);
         const float r = (d.width()) - .01f;
-        const bool stands = f.act != Act::Dead && !d.summon.flies && !f.up();
+        const bool stands = f.act != Act::Dead && f.bay != Bay::Then && !d.summon.flies && !f.up();
         const bool sane = std::isfinite(f.pos.x + f.pos.y + f.vel.x + f.vel.y + f.facing + f.health + f.knock.x + f.knock.y);
         const bool pulled = d.wings || (f.dashing && f.castSlot == Dash && w.casting(f).effects.front().web);     // over low walls, never through a tall one
         if (!sane || (stands && overlaps(arena, f.pos, r, !pulled))) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
         if (stands && !pulled && overlaps(ground, f.pos, r * .5f, true)) ++t.squeezed;
         if (f.id > 1) continue;
         const size_t i = size_t(f.id);
-        if (w.phase() == Phase::Fighting) still[i] = f.stunned <= 0 && !f.aloft() && glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;     // whoever is stunned, or comes down from a rift on the same place, has a reason
+        if (w.phase() == Phase::Fighting) still[i] = f.stunned <= 0 && !f.aloft() && !w.halted(f) && glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;     // whoever is stunned or in a bubble without time, or comes down from a rift on the same place, has a reason
         if (still[i] == 0) rest[i] = f.pos;
         if (still[i] == 240) ++t.stuck;
       }
@@ -4837,6 +4837,7 @@ TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement
 TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}, .15); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
 // In a hand that uses the slow second to get in, she does far more than a bot makes of her.
 TEST(newcomers, vesna_against_everyone) { newcomer(27, {"vesna_sting", "vesna_burst", "vesna_slip", "vesna_hatch"}, .2); }
+TEST(newcomers, paradox_against_everyone) { newcomer(29, {"borrowed_seconds", "crossroads", "skipped_beat", "loan_from_tomorrow", "dress_rehearsal", "stopped_minute", "five_seconds_ago"}, .3); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -6427,6 +6428,359 @@ TEST(ruin, shipped_maps) {
     for (const Wall& each : a.walls) for (const Wall& o : a.walls)
       if (glm::distance(o.center, -each.center) < .01f && o.stuff == each.stuff) CHECK(o.health == each.health && o.parts == each.parts);
   }
+}
+
+// ---- somebody who plays with time
+struct Clock : Rig {
+  static std::vector<CharacterDef> who(const char* other = nullptr) {
+    std::vector<CharacterDef> c;
+    std::string err;
+    if (other) {
+      c = shipped();
+      for (const char* id : {other, "paradox"}) {
+        const auto at = std::find_if(c.begin(), c.end(), [&](const CharacterDef& d) { return d.id == id; });
+        CHECK(at != c.end());
+        std::rotate(c.begin(), at, at + 1);
+      }
+    } else {
+      c.resize(2);
+      CHECK(loadCharacter(VOR_ASSETS "/characters/paradox.json", c[0], err));
+      c[1] = brawler(), c[1].health = 1000;
+    }
+    CHECK(link(c, err));
+    if (!err.empty()) std::printf("  %s\n", err.c_str());
+    for (AbilityDef& a : c[0].abilities) a.warmup = 0;
+    return c;
+  }
+  std::vector<Event> seen;
+  Input foes;
+  explicit Clock(vec2 foe = {6, 0}, Brain brain = Brain::Human, ArenaDef a = flat(), const char* other = nullptr) : Rig(std::move(a), who(other), 1, {0, 0}, brain, foe) { foes.aim = {0, 0}; }
+  void step(int n = 1) {
+    while (n-- > 0) {
+      std::vector<Input> all(w.fighters().size());
+      all[0] = in, all[1] = foes;
+      w.step(all.data(), all.size());
+      hits += count(w, EventKind::Hit), casts += count(w, EventKind::CastStart);
+      seen.insert(seen.end(), w.events().begin(), w.events().end());
+    }
+  }
+  void tap(int slot) { in.hold[slot] = true; step(); in.hold[slot] = false; step(); }
+  int told(EventKind k, int pick = -1) const { return int(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.kind == k && !e.then && (pick < 0 || e.pick == pick); })); }
+  Fighter& own() { return const_cast<Fighter&>(me()); }
+  Fighter& theirs() { return const_cast<Fighter&>(foe()); }
+  int counters() const { return w.stacks(foe(), w.def(0).clock.index); }
+  // The window stands to the right of him, and he goes through it.
+  void open() { in.aim = me().pos + vec2(3, 0), step(), tap(Ult), step(26); CHECK(w.window().open); }
+  void shootThere(int steps) {                             // at where it will be
+    in.hold[Attack] = true;
+    for (; steps > 0 && w.window().open && w.window().inside; --steps) { const Fighter& o = w.then()->fighters()[1]; in.aim = o.pos + o.vel * (glm::distance(o.pos, traveller().pos) / 21 + .03f), step(); }
+    in.hold[Attack] = false;
+  }
+  void enter() { in.move = {1, 0}; for (int i = 0; i < 60 && !w.window().inside; ++i) step(); in.move = {0, 0}; CHECK(w.window().inside); }
+  void away() { const_cast<World::Window&>(w.window()).pos = {500, 500}; }       // so that nothing gets in by chance
+  const Fighter& traveller() const { return w.then()->fighters()[size_t(w.stranger(0))]; }
+};
+bool alike(const World& a, const World& b) {
+  if (a.fighters().size() != b.fighters().size() || a.projectiles().size() != b.projectiles().size() || a.things().size() != b.things().size()) return false;
+  for (size_t i = 0; i < a.fighters().size(); ++i) {
+    const Fighter &x = a.fighters()[i], &y = b.fighters()[i];
+    if (x.twin == 2) continue;
+    if (x.pos != y.pos || x.vel != y.vel || x.health != y.health || x.act != y.act || x.facing != y.facing || x.castSlot != y.castSlot || x.shells != y.shells || !std::equal(std::begin(x.cooldown), std::end(x.cooldown), y.cooldown)) return false;
+  }
+  for (size_t i = 0; i < a.projectiles().size(); ++i) if (a.projectiles()[i].pos != b.projectiles()[i].pos) return false;
+  return true;
+}
+TEST(clock, a_window_needs_five_seconds) {
+  Clock r;
+  CHECK(!r.w.ready(r.me(), Ult) && r.w.untold(r.me()) > 4.5f);
+  r.step(150);
+  CHECK(!r.w.ready(r.me(), Ult));
+  NEAR(r.w.untold(r.me()), 2.5, .05);
+  r.step(155);
+  CHECK(r.w.ready(r.me(), Ult) && r.w.untold(r.me()) == 0);
+}
+TEST(clock, the_past_is_what_it_was) {
+  ArenaDef ruins;
+  std::string err;
+  CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err));
+  for (const char* other : {"tack", "orsin", "vorago", "hask"}) {
+    Clock r({3, 0}, Brain::Bot, ruins, other);
+    r.own().brain = Brain::Bot;
+    for (const int slot : {int(Skill), int(Skill2), int(Skill3), int(Ult)}) r.own().cooldown[slot] = 1000;
+    std::vector<World> then;
+    r.step(130);
+    for (int i = 0; i < 700; ++i) then.push_back(r.w), r.step();
+    r.own().health = r.w.most(r.me()), r.own().cooldown[Ult] = 0, r.own().brain = Brain::Human;
+    if (r.w.phase() != Phase::Fighting || r.me().act == Act::Dead) { std::printf("  %s: the round is over\n", other); continue; }
+    r.in.aim = r.me().pos + vec2(1, 0);
+    for (int i = 0; i < 60 && !r.w.window().open; ++i) { r.in.hold[Ult] = i % 2 == 0, r.own().lasting.clear(), r.own().stunned = 0, r.own().invulnerable = 1; then.push_back(r.w), r.step(); }
+    if (!r.w.window().open) { CHECK(false); continue; }
+    const size_t from = then.size() - 300;
+    r.away();
+    CHECK(alike(*r.w.then(), then[from]));
+    for (int i = 0; i < 200; ++i) then.push_back(r.w), r.step();
+    CHECK(r.w.then() && alike(*r.w.then(), then[from + 200]));
+  }
+}
+TEST(clock, nothing_changed_changes_nothing) {
+  ArenaDef ruins;
+  std::string err;
+  CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err));
+  for (const char* other : {"tack", "strafe", "orsin", "pell", "vesna", "fulmar", "ismene"}) {
+    Clock r({3, 0}, Brain::Bot, ruins, other);
+    r.own().health = 9000, r.theirs().health = 9000;
+    r.step(320);
+    r.in.aim = r.me().pos + vec2(1, 0);
+    for (int i = 0; i < 400 && !r.w.window().open; ++i) r.in.hold[Ult] = i % 2 == 0, r.step();
+    if (!r.w.window().open) { CHECK(false); continue; }
+    r.away();
+    Clock s = r;
+    const_cast<World::Window&>(s.w.window()).touched = true;      // it has to be worked out anew, and comes to the same
+    for (int i = 0; i < 340; ++i) r.step(), s.step();
+    CHECK(!s.w.window().open && !s.w.rewriting() && s.w.untold(s.me()) > 4 && r.w.untold(r.me()) < .1f);
+    CHECK(alike(r.w, s.w) && s.told(EventKind::Rewritten) == 0);
+    if (!alike(r.w, s.w)) std::printf("  %s: open %d, at work %d, untold %.2f and %.2f, %d rewritten, phase %d\n", other, s.w.window().open, s.w.rewriting(), s.w.untold(s.me()), r.w.untold(r.me()), s.told(EventKind::Rewritten), int(s.w.phase()));
+  }
+}
+TEST(clock, what_changes_there_changes_everything_since) {
+  Clock r({5, 0});
+  r.theirs().health = 500;
+  r.step(60);
+  r.foes.move = {0, 1}, r.step(150), r.foes.move = {0, 0};     // walks away upwards
+  const vec2 later = r.foe().pos;
+  r.step(100);
+  r.open();
+  CHECK(glm::distance(r.foe().pos, later) < .01f);
+  const float before = r.foe().health;
+  r.enter();
+  CHECK(r.me().bay == Bay::Then && !r.w.canSee(r.foe(), r.me()));
+  CHECK(glm::distance(r.w.then()->fighters()[1].pos, vec2(5, 0)) < 1.5f);      // there it still is where it was
+  // In there he shoots it. Moments later the present knows.
+  r.shootThere(90);
+  r.step(40);
+  CHECK(r.foe().health < before - 5 && r.told(EventKind::Rewritten) > 0);
+  CHECK(r.w.then()->fighters()[1].health < 500);
+  // And he comes out where he stands when the time is up.
+  const vec2 there = r.traveller().pos;
+  r.step(300);
+  CHECK(!r.w.window().open && r.me().bay == Bay::Out && glm::distance(r.me().pos, there) < .1f && r.told(EventKind::Shut) == 1);
+}
+TEST(clock, a_shot_flies_into_the_past) {
+  Clock r({7, 0});
+  r.step(100);
+  r.foes.move = {0, 1}, r.step(60), r.foes.move = {0, 0};
+  r.step(160);
+  r.open();
+  r.in.aim = {7, 0};
+  CHECK(r.foe().pos.y > 3);
+  const float before = r.foe().health;
+  r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
+  CHECK(!r.w.window().inside && r.w.window().touched);
+  r.step(60);
+  CHECK(r.foe().health < before);                // was hit there, five seconds ago
+}
+TEST(clock, a_death_can_be_undone_and_done) {
+  Clock r({4, 0});
+  r.theirs().health = 6;
+  r.step(200);
+  Clock s = r;
+  // He kills it in the past, and it hasn't been there since
+  r.step(110), r.open(), r.enter();
+  r.own().health = 1000;
+  r.shootThere(100);
+  for (int i = 0; i < 30 && r.w.phase() == Phase::Fighting; ++i) r.step();
+  CHECK(r.foe().act == Act::Dead && r.told(EventKind::Death) == 1);
+  r.step(30);
+  CHECK(r.w.phase() == Phase::RoundOver && !r.w.window().open && r.me().bay == Bay::Out && r.me().act != Act::Dead);
+}
+TEST(clock, only_one_window) {
+  Clock r;
+  r.step(320), r.open();
+  r.own().cooldown[Ult] = 0;
+  CHECK(!r.w.ready(r.me(), Ult));
+  r.enter();
+  const_cast<Fighter&>(r.traveller()).cooldown[Ult] = 0;
+  CHECK(!r.w.then()->ready(r.traveller(), Ult));
+  r.step(320);
+  r.own().cooldown[Ult] = 0;
+  CHECK(!r.w.window().open && !r.w.ready(r.me(), Ult));       // what he has changed is the past now: only what follows can be gone back to
+  r.step(305);
+  CHECK(r.w.ready(r.me(), Ult));
+}
+TEST(clock, he_can_come_back_through_the_window) {
+  Clock r;
+  r.step(320), r.open(), r.enter();
+  r.step(20);
+  r.in.move = {-1, 0};
+  for (int i = 0; i < 60 && r.w.window().inside; ++i) r.step();
+  r.in.move = {0, 0};
+  CHECK(r.w.window().open && !r.w.window().inside && r.me().bay == Bay::Out && r.me().act != Act::Dead);
+  r.step(10);
+  const vec2 at = r.me().pos;
+  r.step(300);
+  CHECK(glm::distance(r.me().pos, at) < .05f && !r.w.window().open);
+}
+TEST(clock, whoever_dies_there_is_dead) {
+  Clock r;
+  r.step(320), r.open(), r.enter();
+  const_cast<Fighter&>(r.traveller()).health = 0;
+  r.step(5);
+  CHECK(r.me().act == Act::Dead && r.w.phase() == Phase::RoundOver);
+}
+TEST(clock, counters_make_him_faster_and_throw_ahead) {
+  Clock r({4, 0});
+  CHECK(r.w.hurry(r.me()) == 0);
+  r.in.hold[Attack] = true, r.step(60);
+  const int some = r.counters();
+  CHECK(some >= 2 && r.w.hurry(r.me()) > .05f);
+  NEAR(r.w.hurry(r.me()), std::min(.36f, float(some) * .03f), 1e-4);
+  r.in.hold[Attack] = false, r.step(int((some + 2) * .65f * 60));
+  CHECK(r.counters() == 0 && r.w.hurry(r.me()) == 0);
+  // twelve
+  const float before = r.foe().health;
+  r.in.hold[Attack] = true;
+  int steps = 0;
+  while (r.foe().bay == Bay::Out && steps++ < 900) r.step();
+  std::printf("  thrown ahead after %.1f s of hits and %.0f damage\n", steps / 60., before - r.foe().health);
+  CHECK(r.foe().bay == Bay::Later && r.counters() == 0 && r.told(EventKind::Skipped) == 1);
+  const vec2 at = r.foe().pos;
+  const float left = r.foe().health;
+  r.step(115);
+  CHECK(r.foe().bay == Bay::Later && r.foe().health == left);
+  r.in.hold[Attack] = false, r.step(40);
+  CHECK(r.foe().bay == Bay::Out && glm::distance(r.foe().pos, at) < .5f && r.told(EventKind::Rejoined) == 1);
+}
+TEST(clock, crossroads_leaves_one_of_two) {
+  Clock r({6, 0});
+  r.tap(Skill), r.step(10);
+  CHECK(r.me().split > 0 && r.w.other(r.me()));
+  r.in.move = {0, 1}, r.step(40), r.in.move = {0, 0};
+  const Fighter other = *r.w.other(r.me());
+  CHECK(r.me().pos.y > 2 && other.pos.y < -2);
+  NEAR(r.me().pos.y + other.pos.y, 0, .8);
+  r.tap(Skill2), r.tap(Dash), r.step(5);
+  CHECK(r.me().loan == 0 && r.told(EventKind::DashStart) == 0);      // nothing else while there are two
+  // both shoot, and what they hit stays hit
+  const float before = r.foe().health;
+  r.in.aim = r.foe().pos, r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
+  const float after = r.foe().health;
+  CHECK(before - after > 15);
+  r.own().health = 20;
+  const_cast<Fighter*>(r.w.other(r.me()))->health = 70;
+  r.in.aim = r.w.other(r.me())->pos;
+  r.tap(Skill);
+  CHECK(r.me().split == 0 && !r.w.other(r.me()) && r.me().health == 70 && r.me().pos.y < -2 && r.told(EventKind::Chosen, 1) == 1);
+  r.step(20);
+  CHECK(r.foe().health <= after);
+  // if one of them falls it wasn't the real one
+  r.own().cooldown[Skill] = 0, r.tap(Skill), r.step(10);
+  CHECK(r.me().split > 0);
+  const float whole = r.w.other(r.me())->health;
+  r.own().health = 0, r.step(2);
+  CHECK(r.me().act != Act::Dead && r.me().health == whole && r.me().split == 0);
+}
+TEST(clock, a_loan_has_to_be_repeated) {
+  for (const bool well : {true, false}) {
+    Clock r({6, 0});
+    r.step(5), r.tap(Skill2), r.step(16);
+    CHECK(r.me().loan > 0 && r.told(EventKind::Lent) == 1 && r.w.other(r.me()));
+    const float before = r.foe().health;
+    r.step(245);
+    CHECK(r.me().loan == 0 && !r.w.other(r.me()) && r.me().debt > 0 && r.foe().health < before && r.me().track.size() > 200);
+    const float whole = r.me().health;
+    if (!well) {                                 // never goes in
+      r.own().pos = r.me().door + vec2(-6, 0), r.step(6 * 60 + 5);
+      CHECK(r.told(EventKind::Lapsed, 1) == 1 && r.me().debt == 0);
+      NEAR(r.me().health, whole - .3f * r.w.most(r.me()), .5);
+      continue;
+    }
+    r.own().pos = r.me().door, r.step();
+    CHECK(r.me().recall >= 0);
+    while (r.me().recall >= 0) {
+      const Fighter::Mark next = r.me().track[size_t(std::min(r.me().recall + 5, int(r.me().track.size()) - 1))];
+      const vec2 to = next.pos - r.me().pos;
+      r.in.move = glm::length(to) > .15f ? glm::normalize(to) : vec2(0), r.in.aim = r.foe().pos, r.in.hold[Attack] = true, r.in.hold[Dash] = glm::length(to) > 1.5f && r.w.ability(r.me(), Dash).exists() && r.me().cooldown[Dash] <= 0;
+      r.step();
+    }
+    std::printf("  repeated with %d lapses\n", r.told(EventKind::Lapsed));
+    CHECK(r.told(EventKind::Repaid) == 1 && r.told(EventKind::Lapsed) <= 1);
+  }
+}
+TEST(clock, does_what_was_planned) {
+  Clock r({6, 0});
+  r.in.turn = 1, r.step(), r.in.turn = 0;
+  CHECK(r.me().pick[Skill2] == 1);
+  r.step(20), r.tap(Skill2), r.step(14);
+  CHECK(r.me().bay == Bay::Planning && !r.w.canSee(r.foe(), r.me()));
+  const vec2 start = r.me().pos;
+  const float before = r.foe().health;
+  r.in.move = {0, 1}, r.step(60), r.in.move = {0, 0};
+  const vec2 up = r.me().pos;
+  r.in.aim = r.foe().pos, r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
+  CHECK(r.foe().health == before && up.y > start.y + 3);
+  while (r.me().bay != Bay::Out) r.step();
+  CHECK(glm::distance(r.me().pos, start) < .05f && r.w.other(r.me()));
+  r.in.move = {0, -1}, r.step(75), r.in.move = {0, 0};
+  CHECK(r.w.other(r.me()) && glm::distance(r.w.other(r.me())->pos, up) < .3f && r.me().pos.y < start.y - 3);
+  r.step(80);
+  CHECK(r.foe().health < before - 5);
+  r.step(60);
+  CHECK(!r.w.other(r.me()) && r.me().loan == 0 && r.me().debt == 0);
+}
+TEST(clock, a_bubble_without_time) {
+  Clock r({6, 0});
+  r.foes.move = {0, 1};
+  r.in.aim = {6, 1.2f};
+  r.tap(Skill3), r.step(30);
+  CHECK(r.me().still > 0 && r.told(EventKind::Stilled) == 1);
+  r.step(20);
+  const vec2 held = r.foe().pos;
+  const float before = r.foe().health;
+  CHECK(r.w.halted(r.foe()));
+  // shots hang in it
+  r.in.aim = held, r.in.hold[Attack] = true, r.step(120), r.in.hold[Attack] = false;
+  CHECK(r.foe().pos == held && r.foe().health == before && r.w.projectiles().size() >= 4);
+  // it grows as long as the key is held
+  const float wide = r.me().stillWide;
+  r.in.hold[Skill3] = true, r.step(60), r.in.hold[Skill3] = false;
+  NEAR(r.me().stillWide, wide + .9f, .03);
+  r.in.move = {1, 0}, r.step(30), r.in.move = {0, 0};      // he himself walks through
+  CHECK(r.me().pos.x > 2);
+  while (r.me().still > 0) r.step();
+  r.step(30);
+  CHECK(r.foe().health < before - 4 && r.foe().pos != held && r.told(EventKind::Stirred) == 1);
+}
+TEST(clock, sees_a_little_ahead) {
+  Clock r({6, 0});
+  r.foes.move = {0, 1}, r.step(30);
+  const World ahead = r.w.ahead(.15f);
+  CHECK(r.me().foresight && ahead.fighters()[1].pos.y > r.foe().pos.y + .5f);
+  r.step(9);
+  CHECK(glm::distance(ahead.fighters()[1].pos, r.foe().pos) < .02f);
+  r.in.grow = true, r.step(3), r.in.grow = false, r.step();
+  CHECK(!r.me().foresight && r.told(EventKind::Foresaw, 0) == 1);
+}
+TEST(clock, goes_on_alike_after_loading) {
+  ArenaDef ruins;
+  std::string err;
+  CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err));
+  Clock a({3, 0}, Brain::Bot, ruins, "tack");
+  a.own().brain = Brain::Bot, a.own().health = a.theirs().health = 5000;
+  size_t most = 0;
+  int windows = 0;
+  bool was = false;
+  for (int i = 0; i < 75; ++i) {
+    if (a.w.untold(a.me()) == 0) a.own().cooldown[Ult] = 0;
+    Clock b({3, 0}, Brain::Bot, ruins, "tack");
+    const auto saved = a.w.save();
+    most = std::max(most, saved.size());
+    CHECK(b.w.load(saved));
+    CHECK(a.w.checksum() == b.w.checksum());
+    for (int n = 0; n < 45; ++n) a.step(), b.step(), windows += a.w.window().open && !was, was = a.w.window().open;
+CHECK(a.w.checksum() == b.w.checksum());
+  }
+  std::printf("  %d windows, saved in at most %zu KB\n", windows, most / 1024);
+  CHECK(windows >= 2 && most < 900 * 1024);
 }
 
 int main(int argc, char** argv) {

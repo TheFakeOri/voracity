@@ -35,6 +35,7 @@ Input World::Ops::serve(const Fighter& self) {
   const bool wild = self.wild();
   const Fighter& owner = wild ? self : w.fighters_[size_t(self.owner)];      // a wild one has only itself to look after
   if (self.fly) return attend(self, owner);
+  if (self.twin) return lent(self, owner);
 
   m.seenAge -= kDt;
   if (m.seenAge <= 0 && wild) {

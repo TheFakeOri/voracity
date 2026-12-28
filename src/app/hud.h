@@ -44,7 +44,7 @@ public:
   void reset();
   void damage(glm::vec3 pos, float amount, DamageType, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
-  void word(glm::vec3 pos, const char* text);          // rises like a number
+  void word(glm::vec3 pos, const char* text, bool good = false);          // rises like a number
   void earned(glm::vec3 pos, int gold);                // rises too, and the purse lights up
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
   void refuse(int slot, std::string why);              // the key of this ability can do nothing now
@@ -53,7 +53,7 @@ public:
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
   void herald(const std::string& what, const std::string& line, glm::vec4 color) { herald_ = {what, line, color, 0}; }      // news for everybody, across the top
-  void closes() { closes_ = 0; }      // the safe area begins to shrink
+  void closes() { if (!closing_) closes_ = 0; closing_ = true; }      // the safe area begins to shrink. Once a round is enough, even if somebody goes back to before it did
   void knell();                                        // the bell shows where everybody is, see ArenaDef::knell
   void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
   void update(float dt, const World&, int player);
@@ -68,6 +68,7 @@ private:
   struct Spot { Box box; int slot, pick; const char* key; float over; };      // an ability on the screen, for the pointer; over: where a sheet about it may end. slot kSpecial: the right button
   static constexpr int kSpecial = -1;
   void swarm(Ui&, const World&, const Fighter&) const;
+  void time(Ui&, const World&, const Fighter&) const;        // what somebody who plays with it has to know just now, in clock_view.cpp
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&, std::vector<Spot>&) const;
   void hovered(Ui&, const Content&, const Roster&, const World&, const Fighter&, const std::vector<Spot>&, glm::vec2 pointer) const;
   void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one
@@ -109,6 +110,7 @@ private:
   float loaded_ = 0; bool wasLoading_ = false;         // flash: the weapon has just been loaded
   float purse_ = 0;                                    // since gold was earned, 1 -> 0
   int weapon_ = 0; float turned_ = 0;                  // the weapon in hand, and how long its neighbours are still shown after changing it
+  bool closing_ = false;
   float closes_ = 99;                                    // seconds since the safe area began to shrink
   void haven(Ui&, const World&, const Fighter&) const;   // which way it is, for whoever is outside or soon will be
   float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since nothing is safe any more; knell_: since the bell, and its strokes so far

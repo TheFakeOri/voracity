@@ -31,6 +31,7 @@ EYES = {
                 "top": [[.028, 1.911], [.050, 1.920], [.074, 1.915]], "foot": [[.028, 1.901], [.050, 1.895], [.074, 1.903]]},
     # turn: how far the bowl turns back over the eyeball
     "vorago": {"file": "vorago/vorago.glb", "kind": "shell", "at": [[.230, .738, .355], [-.230, .738, .355]], "turn": 2.2, "like": [.290, .800, .45]},
+    "paradox": {"file": "paradox/paradox.glb", "kind": "skin", "at": [[-.032, 1.758], [.032, 1.758]]},
     "maud": {"file": "maud/maud.glb", "kind": "skin", "at": [[-.031, 1.622], [.031, 1.622]]},
 }
 TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
