@@ -135,6 +135,7 @@ void World::Ops::swarm(Fighter& f, Input& in) {
   const uint8_t now = uint8_t((in.hold[Slot::Attack] ? kAttackKey : 0) | (in.hold[Slot::Skill3] ? kPostKey : 0) | (in.grow ? kChangeKey : 0)), pressed = uint8_t(now & ~m.keys);
   m.keys = now;
   in.grow = false;
+  if (w.halted(f)) return;
   if (!(now & kAttackKey)) m.clicked = false;
   if (m.clicked) in.hold[Slot::Attack] = false;
   if (f.act == Act::Dead) return;

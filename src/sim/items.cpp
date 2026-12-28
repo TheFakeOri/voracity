@@ -129,7 +129,7 @@ Stats World::stats(const Fighter& f) const {
     if (scarred) all.resist[kMagic] += std::min(missing, scarred->most), all.bound[kMagic] = std::max(all.bound[kMagic], std::min(missing, scarred->most));
   }
   all.rate = std::max(all.rate, -.75f);
-  if (f.owner < 0) return all;
+  if (f.owner < 0 || f.twin) return all;
   Stats passed;
   std::copy(std::begin(all.bound), std::end(all.bound), passed.bound);
   std::copy(std::begin(all.damage), std::end(all.damage), passed.damage), std::copy(std::begin(all.resist), std::end(all.resist), passed.resist);

@@ -55,7 +55,7 @@ void World::Ops::hunger() {
   for (Fighter& f : w.fighters_)
     if (f.act != Act::Dead && (f.fly ? w.outside(f.pos) : f.brain != Brain::Dummy && f.brain != Brain::Creature && w.bitten(f))) f.health = std::max(0.f, f.health - w.most(f) * bite * kStep);
 }
-bool World::bitten(const Fighter& f) const { return hunger() || (f.bay == Bay::Out && outside(f.pos)); }        // whoever is in the hangar is nowhere, but that doesn't help at the very end
+bool World::bitten(const Fighter& f) const { return (hunger() && f.bay != Bay::Then) || (f.bay == Bay::Out && outside(f.pos)); }        // whoever is in the hangar is nowhere, but that doesn't help at the very end
 
 // Whether a bot had better go, and where to. hurry: the edge is about to reach it, or has already
 bool World::Ops::haven(const Fighter& self, glm::vec2& to, bool& hurry) const {

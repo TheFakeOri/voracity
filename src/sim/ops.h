@@ -187,6 +187,32 @@ struct World::Ops {
   void slip(Fighter&);
   Input attend(const Fighter& self, const Fighter& owner);           // what a body does that nobody flies
   void lead(const Fighter& self, const Fighter& foe, Input&, bool sight);     // a bot
+  // Time (clock.cpp)
+  void skip(Fighter&, float seconds, int by);       // is thrown ahead in time
+  void later(Fighter&, const Input&);               // takes the place of control() until then
+  void clockwork(Fighter&, const Input&);           // its own waits, before control()
+  void openWindow(Fighter&);
+  Fighter* other(const Fighter&);                   // the seat of its second self
+  void part(Fighter&, const Effect&);               // becomes two
+  void decide(Fighter&, glm::vec2 aim);             // and one again: the one that the pointer is closer to
+  void decide(Fighter&, bool second);
+  bool spared(Fighter&);                            // falls, but there is another one of it
+  void borrow(Fighter&, const Effect&);
+  void giveBack(Fighter&);                          // the one from the future leaves
+  void noteShot(Fighter&);
+  void retrace(Fighter&);                           // and its moves are repeated
+  void rehearse(Fighter&, const Effect&);
+  void enact(Fighter&);
+  void still(Fighter&, const Effect&);
+  bool stops(Projectile&) const;                    // it hangs in a bubble
+  Fighter* twin(Fighter&);                          // a second body, the same in everything, that isn't in the world yet
+  void lapse(Fighter&, float share, bool never);
+  Input allowed(const Fighter&, Input) const;       // what is left of its keys
+  static glm::vec2 mirrored(glm::vec2 v, glm::vec2 axis) { return axis * (2 * glm::dot(v, axis)) - v; }
+  static Input reflected(const Fighter&, const Input&, glm::vec2 axis);
+  Input lent(const Fighter& self, const Fighter& owner);      // what the one from the future does
+  void wind(const Fighter&, Input&);                // a bot
+  Input decided(const Fighter&);                    // everything a bot presses
   // Portals and the like (warp.cpp)
   void bring(Fighter&, glm::vec2 to, int by, int slot, const std::string& fx, bool on);   // on: it goes on with what it was doing
   void portals();
