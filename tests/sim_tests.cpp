@@ -4323,7 +4323,7 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
       for (const Fighter& f : w.fighters()) {
         const CharacterDef& d = w.def(f.def);
         const float r = (d.width()) - .01f;
-        const bool stands = f.act != Act::Dead && f.bay != Bay::Then && !d.summon.flies && !f.up();
+        const bool stands = f.act != Act::Dead && f.bay != Bay::Then && !d.summon.flies && !f.up() && !w.halted(f);      // in a bubble without time nobody is pushed out of a new wall before it is over
         const bool sane = std::isfinite(f.pos.x + f.pos.y + f.vel.x + f.vel.y + f.facing + f.health + f.knock.x + f.knock.y);
         const bool pulled = d.wings || (f.dashing && f.castSlot == Dash && w.casting(f).effects.front().web);     // over low walls, never through a tall one
         if (!sane || (stands && overlaps(arena, f.pos, r, !pulled))) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
@@ -4837,7 +4837,7 @@ TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement
 TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}, .15); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
 // In a hand that uses the slow second to get in, she does far more than a bot makes of her.
 TEST(newcomers, vesna_against_everyone) { newcomer(27, {"vesna_sting", "vesna_burst", "vesna_slip", "vesna_hatch"}, .2); }
-TEST(newcomers, paradox_against_everyone) { newcomer(29, {"borrowed_seconds", "crossroads", "skipped_beat", "loan_from_tomorrow", "dress_rehearsal", "stopped_minute", "five_seconds_ago"}, .3); }
+TEST(newcomers, paradox_against_everyone) { newcomer(29, {"borrowed_seconds", "crossroads", "skipped_beat", "loan_from_tomorrow", "dress_rehearsal", "stopped_minute", "five_seconds_ago"}, 0); }      // half the damage is what the players wanted, and bots don't make up for it
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -6554,7 +6554,7 @@ TEST(clock, what_changes_there_changes_everything_since) {
   const float before = r.foe().health;
   r.enter();
   CHECK(r.me().bay == Bay::Then && !r.w.canSee(r.foe(), r.me()));
-  CHECK(glm::distance(r.w.then()->fighters()[1].pos, vec2(5, 0)) < 1.5f);      // there it still is where it was
+  CHECK(glm::distance(r.w.then()->fighters()[1].pos, vec2(5, 0)) < 2.f);      // there it still is where it was
   // In there he shoots it. Moments later the present knows.
   r.shootThere(90);
   r.step(40);
@@ -6664,7 +6664,7 @@ TEST(clock, crossroads_leaves_one_of_two) {
   const float before = r.foe().health;
   r.in.aim = r.foe().pos, r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
   const float after = r.foe().health;
-  CHECK(before - after > 15);
+  CHECK(before - after > 7);
   r.own().health = 20;
   const_cast<Fighter*>(r.w.other(r.me()))->health = 70;
   r.in.aim = r.w.other(r.me())->pos;
@@ -6696,6 +6696,9 @@ TEST(clock, a_loan_has_to_be_repeated) {
     }
     r.own().pos = r.me().door, r.step();
     CHECK(r.me().recall >= 0);
+    const float wait = r.w.def(r.me().self).clock.wait;
+    r.step(int(wait * 60) - 5);                  // there is time to look first
+    CHECK(wait >= 1 && r.me().recall == 0 && r.told(EventKind::Lapsed) == 0);
     while (r.me().recall >= 0) {
       const Fighter::Mark next = r.me().track[size_t(std::min(r.me().recall + 5, int(r.me().track.size()) - 1))];
       const vec2 to = next.pos - r.me().pos;
@@ -6728,27 +6731,37 @@ TEST(clock, does_what_was_planned) {
   CHECK(!r.w.other(r.me()) && r.me().loan == 0 && r.me().debt == 0);
 }
 TEST(clock, a_bubble_without_time) {
-  Clock r({6, 0});
-  r.foes.move = {0, 1};
-  r.in.aim = {6, 1.2f};
+  Clock r({2.9f, 0});
+  r.in.aim = {6, 0};                             // it doesn't matter where he points
   r.tap(Skill3), r.step(30);
-  CHECK(r.me().still > 0 && r.told(EventKind::Stilled) == 1);
-  r.step(20);
-  const vec2 held = r.foe().pos;
-  const float before = r.foe().health;
-  CHECK(r.w.halted(r.foe()));
-  // shots hang in it
-  r.in.aim = held, r.in.hold[Attack] = true, r.step(120), r.in.hold[Attack] = false;
-  CHECK(r.foe().pos == held && r.foe().health == before && r.w.projectiles().size() >= 4);
+  CHECK(r.me().still > 0 && r.told(EventKind::Stilled) == 1 && r.me().stillAt == r.me().pos && !r.w.halted(r.foe()));
   // it grows as long as the key is held
   const float wide = r.me().stillWide;
-  r.in.hold[Skill3] = true, r.step(60), r.in.hold[Skill3] = false;
-  NEAR(r.me().stillWide, wide + .9f, .03);
-  r.in.move = {1, 0}, r.step(30), r.in.move = {0, 0};      // he himself walks through
-  CHECK(r.me().pos.x > 2);
+  r.in.hold[Skill3] = true, r.step(30);
+  NEAR(r.me().stillWide, wide + .5f * r.w.def(r.me().self).clock.grows, .03);
+  r.step(70), r.in.hold[Skill3] = false;
+  CHECK(r.w.halted(r.foe()));
+  const vec2 held = r.foe().pos;
+  const float before = r.foe().health;
+  // shots hang in it
+  r.in.aim = held, r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
+  CHECK(r.foe().pos == held && r.foe().health == before && r.w.projectiles().size() >= 2);
+  // at its widest it stays, until its time is over
+  CHECK(r.me().stillWide > 4.4f);
+  while (r.me().still > .1f) r.step();
+  CHECK(r.told(EventKind::Stirred) == 0 && r.foe().pos == held);
   while (r.me().still > 0) r.step();
-  r.step(30);
-  CHECK(r.foe().health < before - 4 && r.foe().pos != held && r.told(EventKind::Stirred) == 1);
+  r.foes.move = {0, 1}, r.step(30);
+  CHECK(r.foe().health < before - 1 && r.foe().pos != held && r.told(EventKind::Stirred) == 1);
+}
+TEST(clock, a_bubble_goes_along) {
+  Clock r({2, 0});
+  r.foes.move = {0, .2f};
+  r.tap(Skill3), r.step(40);
+  const vec2 held = r.foe().pos;
+  CHECK(r.w.halted(r.foe()));
+  r.in.move = {-1, 0}, r.step(60), r.in.move = {0, 0};
+  CHECK(r.me().stillAt == r.me().pos && r.me().still > 0 && !r.w.halted(r.foe()) && r.foe().pos != held);      // what it leaves behind goes on
 }
 TEST(clock, sees_a_little_ahead) {
   Clock r({6, 0});

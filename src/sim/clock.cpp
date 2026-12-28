@@ -542,7 +542,7 @@ void World::Ops::retrace(Fighter& f) {
   if (f.recall < 0) {
     count(f.debt);
     if (glm::distance(f.pos, f.door) < c.door && !f.aloft() && !f.track.empty()) {
-      f.recall = f.strayed = f.well = 0, f.tried = 100;
+      f.recall = f.strayed = f.well = 0, f.tried = 100, f.poise = c.wait;
       emit(EventKind::Retracing, f, dirOf(f.facing), Slot::Skill2).amount = float(f.track.size()) * kStep;
     } else if (f.debt <= 0) {
       f.track.clear();
@@ -550,6 +550,7 @@ void World::Ops::retrace(Fighter& f) {
     }
     return;
   }
+  if (f.poise > 0) return count(f.poise);
   const int n = int(f.track.size());
   const Fighter::Mark& now = f.track[size_t(std::min(f.recall, n - 1))];
   if (glm::distance(f.pos, now.pos) > c.leash) ++f.strayed;
@@ -595,7 +596,7 @@ void World::Ops::enact(Fighter& f) {
 
 // ---- Stopped Minute
 void World::Ops::still(Fighter& f, const Effect& e) {
-  f.still = e.duration, f.stillWide = e.radius, f.stillAt = f.castPoint;
+  f.still = e.duration, f.stillWide = e.radius, f.stillAt = f.pos;
   Event& ev = emit(EventKind::Stilled, f, f.castDir, f.castSlot);
   ev.pos = f.stillAt, ev.amount = e.duration, ev.fx = e.fx;
 }
@@ -660,6 +661,7 @@ void World::Ops::wind(const Fighter& self, Input& in) {
     return;
   }
   if (self.recall >= 0) {                        // does it all again
+    if (self.poise > 0) return walk(self.track.front().pos);
     const int n = int(self.track.size());
     const Fighter::Mark& next = self.track[size_t(std::min(self.recall + 6, n - 1))];
     const glm::vec2 to = next.pos - self.pos;
@@ -670,11 +672,11 @@ void World::Ops::wind(const Fighter& self, Input& in) {
   }
   if (self.debt > 0 && self.loan <= 0 && (self.debt < 3.2f || !m.visible) && m.evade <= 0) return walk(self.door);
   if (self.still > 0) {                          // wider, if that gets hold of somebody
-    if (const float off = glm::distance(m.seenPos, self.stillAt); off > self.stillWide - .5f && off < self.stillWide + 1.2f) in.hold[Slot::Skill3] = true;
+    if (const float off = glm::distance(m.seenPos, self.stillAt); off > self.stillWide - .5f && off < self.stillWide + 1.5f) in.hold[Slot::Skill3] = true;
   }
   if (!m.visible || !m.skill || self.blinded > .3f || self.planning > 0 || self.still > 0) return;
   if (can(Slot::Ult) && dist < 10) return press(Slot::Ult);
-  if (can(Slot::Skill3) && dist < w.ability(self, Slot::Skill3).effects.front().range && m.pick == 2) return in.aim = m.seenPos + m.seenVel * .3f, press(Slot::Skill3);
+  if (can(Slot::Skill3) && dist < w.ability(self, Slot::Skill3).effects.front().radius + 2 && m.pick == 2) return press(Slot::Skill3);
   if (const int choices = w.def(self.def).choices(Slot::Skill2); choices > 1 && self.castSlot < 0 && self.debt <= 0 && self.rack[Slot::Skill2][self.pick[Slot::Skill2]] > 0) {      // the other one may be ready
     if (const int next = (self.pick[Slot::Skill2] + 1) % choices; self.rack[Slot::Skill2][next] <= 0) in.turn = 1;
   }

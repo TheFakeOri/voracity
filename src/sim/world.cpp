@@ -265,6 +265,7 @@ void World::play(const Input* byFighter, size_t count) {
   for (size_t i = 0; i < fighters_.size(); ++i) ops.control(fighters_[i], inputs[i]);
   ops.separate();
   ops.portals();
+  for (Fighter& f : fighters_) if (f.still > 0 && f.bay == Bay::Out) f.stillAt = f.pos;      // the bubble stays around whoever made it
   for (Fighter& f : fighters_) if (halted(f)) continue; else if (def(f.def).coil.exists()) ops.coil(f); else ops.blow(f);
   ops.orbs();
   ops.beams();
@@ -755,7 +756,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   float reach = 0;
   bool leaps = false, over = false;
   for (const Effect& e : effects) {
-    if (e.kind == EffectKind::AreaBurst || e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.kind == EffectKind::Window || e.kind == EffectKind::Still || e.toAim) reach = std::max(reach, e.range * farther);
+    if (e.kind == EffectKind::AreaBurst || e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.kind == EffectKind::Window || e.toAim) reach = std::max(reach, e.range * farther);
     if (e.bats) reach = std::max(reach, kBatted);
     leaps |= e.toAim && e.kind == EffectKind::Dash, over |= e.over;
   }
