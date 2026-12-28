@@ -46,13 +46,13 @@ struct GpuModel {
 };
 struct DrawItem {
   uint64_t key = 0; float distance = 0; const GpuModel* model = nullptr; uint32_t prim = 0; uint32_t indices = 0, from = 0;     // indices: how many, from the one at `from`; both follow from the version that is drawn
-  bool skinned = false, masked = false, blend = false, core = false, twoSided = false, flipped = false, dynamic = false;
+  bool skinned = false, masked = false, blend = false, core = false, twoSided = false, flipped = false, dynamic = false, exact = false;     // exact: never a simpler version
   InstanceRec rec;
 };
 struct Batch { const GpuModel* model; uint32_t prim, indices, from, first, count; bool skinned, masked, core, twoSided, flipped, dynamic; };
 
 // One part of the scenery, ready to be drawn, and the squares it is sorted into.
-struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; glm::mat4 world{1}; };   // cutOut: masked even where nothing thins out
+struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; uint32_t which = 0; glm::mat4 world{1}; };   // cutOut: masked even where nothing thins out; which: the place in the list it came with
 struct Square { Box box; uint32_t first = 0, count = 0; };
 enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BWalls, BBays, BRubble, BCount };
 
@@ -104,7 +104,7 @@ struct Renderer::Impl {
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
   // Models on their way in, by path. `model` is empty afterwards if the file couldn't be used.
   struct Loading { enum { Waiting, Running, Done } state = Waiting; long order = 0; std::unique_ptr<GpuModel> model; std::string error; };
-  mutable std::mutex loadLock; std::condition_variable loaded; std::map<std::string, std::shared_ptr<Loading>> loading; long orders = 0; TextureRules textureRules;
+  mutable std::mutex loadLock; std::condition_variable loaded; std::map<std::string, std::shared_ptr<Loading>> loading; long orders = 0; TextureRules textureRules; std::map<std::string, bool> breakable;
   Workers workers;
 
   // Per-frame CPU data. Vectors keep their capacity between frames.
@@ -125,7 +125,7 @@ struct Renderer::Impl {
   void readModel(const std::string& rel, Loading&); void readNext(); bool uploadTexture(const ImageData&, Image&);
   bool uploadImage(const void* px, uint32_t w, uint32_t h, VkFormat, uint32_t pixelBytes, bool mips, Image&);
   // scene.cpp
-  void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform);
+  void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform); void addBroken(const Instance&, const glm::mat4& transform); void addShade(const Box&);
   std::vector<Prop> props; std::vector<Square> squares; uint32_t sceneryNumber = 0; void setScenery(const std::vector<Instance>&); void addScenery(const FrameScene&);
   struct Views { glm::vec4 camera[6], sun[4]; glm::vec3 eye; float perPixel = 0; } views;     // perPixel: metres a pixel covers at a distance of one
   Blinds blinds; std::vector<Blinds::Piece> pieces; std::vector<uint32_t> hiding; void drawBlinds(const FrameScene&); bool inTheWay(const Box&) const;      // hiding: the props that can hide others

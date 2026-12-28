@@ -102,7 +102,7 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
 void Effects::reset(const ArenaDef& arena, const FxArt& art) {
   puffs_.clear(); stains_.clear(); art_ = art;
   sparks_.clear(); glows_.clear(); marks_.clear(); slashes_.clear(); ribbons_.clear(); shots_.clear(); fires_.clear(); strands_.clear(); wires_.clear(); balls_.clear(); energies_.clear();
-  half_ = arena.half; lights_ = arena.lights; flameDebt_.assign(lights_.size(), 0.f);
+  half_ = arena.half; lights_ = arena.lights; flameDebt_.assign(lights_.size(), 0.f), out_.assign(lights_.size(), false);
   if (embers_.empty())
     for (size_t i = 0; i < kEmbers; ++i)
       embers_.push_back({{rng_.range(-half_.x, half_.x), rng_.range(.2f, 4.5f), rng_.range(-half_.y, half_.y)},
@@ -484,6 +484,26 @@ void Effects::rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color
     else spark(ground(at, rng_.range(.2f, 1.9f)), ground(v, rng_.range(.5f, 3.6f)), color * rng_.range(.5f, 1.f), rng_.range(.05f, .11f), .03f, rng_.range(.45f, .9f), -13, 1, .02f);
   }
 }
+void Effects::lit(size_t light, bool on) { if (light < out_.size()) out_[light] = !on; }
+void Effects::landed(glm::vec3 pos, float size) {
+  for (int i = 0; i < 3; ++i) dust({pos.x, pos.z}, dirOf(rng_.range(-kPi, kPi)) * rng_.range(.3f, 1.f), size * rng_.range(1.2f, 2.f), .4f);
+}
+void Effects::crumble(const Wall& w, Stuff stuff, glm::vec2 dir, float force, float share) {
+  const bool wood = stuff == Stuff::Wood, iron = stuff == Stuff::Iron;
+  const glm::vec3 chip = wood ? glm::vec3(.36f, .25f, .15f) : iron ? glm::vec3(.30f, .30f, .32f) : stuff == Stuff::Bone ? glm::vec3(.60f, .55f, .44f) : glm::vec3(.40f, .38f, .34f);
+  const glm::vec3 haze = wood ? glm::vec3(.42f, .35f, .27f) : glm::vec3(.50f, .47f, .42f);
+  const glm::vec2 half = w.circle ? glm::vec2(w.half.x) : w.half, x(std::cos(w.angle), -std::sin(w.angle)), z(std::sin(w.angle), std::cos(w.angle));
+  const float high = std::min(w.height, 3.5f), size = std::clamp(half.x * half.y * high * 2.5f + .4f, .4f, 3.f);
+  const auto inside = [&] { return w.center + x * rng_.range(-half.x, half.x) + z * rng_.range(-half.y, half.y); };
+  for (int i = 0, n = int((10 + 16 * size) * share); i < n; ++i) {
+    const glm::vec2 v = dir * rng_.range(.5f, 5.f) * force + dirOf(rng_.range(-kPi, kPi)) * rng_.range(.3f, 2.f);
+    spark(ground(inside(), rng_.range(.2f, high)), ground(v, rng_.range(.3f, 1.5f + 3 * force)), chip * rng_.range(.6f, 1.15f), rng_.range(.035f, .10f), .03f, rng_.range(.5f, 1.1f), -13, .8f, wood ? .05f : .01f);
+  }
+  for (int i = 0, n = int((iron ? 3 : wood ? 5 : 9) * size * share + 1); i < n; ++i) {      // what hangs in the air for a moment after a wall came down
+    const glm::vec2 v = dir * rng_.range(.1f, 1.8f) * force + dirOf(rng_.range(-kPi, kPi)) * rng_.range(.1f, .7f);
+    puff(ground(inside(), rng_.range(.1f, high * .8f)), ground(v, rng_.range(-.1f, .35f)), haze * rng_.range(.8f, 1.1f), wood ? .30f : .48f, rng_.range(.35f, .7f), rng_.range(1.f, 1.9f), rng_.range(.7f, 1.7f), 0, 1.6f);
+  }
+}
 void Effects::coins(glm::vec2 pos, int count) {
   for (int i = 0; i < count; ++i) {
     const glm::vec2 out = dirOf(rng_.range(-kPi, kPi));
@@ -752,7 +772,7 @@ void Effects::update(float dt) {
   std::erase_if(ribbons_, [](const Ribbon& r) { return r.points.empty(); });
   // Braziers and embers
   for (size_t i = 0; i < lights_.size(); ++i) {
-    if (!isFire(lights_[i])) continue;
+    if (out_[i] || !isFire(lights_[i])) continue;
     glm::vec3 tint = unitColor(lights_[i].color);
     for (flameDebt_[i] += dt * 7; flameDebt_[i] >= 1; flameDebt_[i] -= 1) {
       glm::vec2 d = dirOf(rng_.range(0, 2 * kPi)) * rng_.range(0, .2f);
@@ -807,7 +827,7 @@ void Effects::emit(FrameScene& scene) const {
     scene.decals.push_back({DecalShape::Disc, {s.pos.x, s.pos.z}, 0, {s.radius * 2.2f, 0}, glm::vec4(s.style.color * .4f, .2f), 1});
   }
   for (size_t i = 0; i < lights_.size(); ++i) {
-    if (!isFire(lights_[i])) continue;
+    if (out_[i] || !isFire(lights_[i])) continue;
     Particle q; q.pos = lights_[i].pos - glm::vec3(0, .42f, 0); q.size = .40f; q.picture = kFlame; q.angle = float(i) * 3.7f;
     scene.particles.push_back(q);
   }
@@ -870,6 +890,7 @@ void Effects::emit(FrameScene& scene) const {
   for (const Glow& g : glows_) scene.lights.push_back({g.pos, g.radius, g.color * (.4f * (1 - g.age / g.life))});
   for (size_t i = 0; i < lights_.size(); ++i) {
     const LightDef& l = lights_[i];
+    if (out_[i]) continue;
     float f = l.flicker ? 1 + .16f * wobble(time_ * 7, float(i) * 5.3f) : 1.f;
     scene.lights.push_back({l.pos, l.radius * (l.flicker ? .97f + .03f * f : 1.f), l.color * f});
   }

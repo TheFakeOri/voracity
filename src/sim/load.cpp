@@ -402,13 +402,13 @@ void weights(const Node& n, float (&to)[kRarities], float lo, float hi) {
 }
 
 // What it is made of and how much it stands, which belong together.
-void readStuff(const Node& n, Stuff& stuff, float& health) {
-  if (n.has("stuff") != n.has("health")) n.fail("needs both \"stuff\" and \"health\", or neither");
+void readStuff(const Node& n, Stuff& stuff, float& health, bool leans = false) {      // leans: it falls with something else
+  if (leans ? n.has("health") : n.has("stuff") != n.has("health")) n.fail(leans ? "has no \"health\" of its own as long as it is \"on\" a wall" : "needs both \"stuff\" and \"health\", or neither");
   if (!n.has("stuff")) return;
   const std::string name = n.at("stuff").string();
   for (int i = 1; i < kStuffs; ++i) if (name == nameOf(Stuff(i))) stuff = Stuff(i);
   if (stuff == Stuff::None) n.at("stuff").fail("is no material; use wood, stone, iron or bone");
-  n.get("health", health, 1, 10000);
+  if (!leans) n.get("health", health, 1, 10000);
 }
 Wall readWall(const Node& w) {
   w.object();
@@ -907,7 +907,7 @@ void readArena(const Node& n, ArenaDef& a) {
     p.get("shadow", prop.shadow);
     p.get("thin", prop.thin);
     p.get("reach", prop.reach, 0, kFar);
-    readStuff(p, prop.stuff, prop.health);
+    readStuff(p, prop.stuff, prop.health, p.has("on"));
     p.get("size", prop.size, .05f, 10);
     if (p.has("on")) for (size_t i = 0, count = p.at("on").array(); i < count; ++i) prop.on.push_back(int(p.at("on").at(i).number(0, float(a.walls.size()) - 1)));
     a.props.push_back(std::move(prop));

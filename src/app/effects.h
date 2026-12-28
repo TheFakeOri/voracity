@@ -51,6 +51,9 @@ public:
   void thud(glm::vec2 pos, float radius);                                   // something is put down: a little dust around it
   void coins(glm::vec2 pos, int count);                                    // out of a wild creature's bell
   void rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color); // a wall or a chest falls to pieces
+  void crumble(const Wall&, Stuff, glm::vec2 dir, float force, float share);      // so much of an object of the arena breaks, 1 = what was left of it. force: 0 it just gives in .. 1 a rocket
+  void landed(glm::vec3 pos, float size);                                   // a block of it comes down
+  void lit(size_t light, bool);                                             // whether a light of the arena is on
   void snapshot(glm::vec2 pos, float radius);                               // the flash of a camera
   void update(float dt);                                                    // once per frame, before the calls below
   // Every frame for things that exist; what is not mentioned fades out.
@@ -167,7 +170,7 @@ private:
   std::vector<Spark> sparks_; std::vector<Glow> glows_; std::vector<Mark> marks_; std::vector<Slash> slashes_;
   std::vector<Ribbon> ribbons_; std::vector<Shot> shots_; std::vector<Ember> embers_;
   std::vector<PointLight> fires_;
-  std::vector<LightDef> lights_; std::vector<float> flameDebt_;
+  std::vector<LightDef> lights_; std::vector<float> flameDebt_; std::vector<bool> out_;
   glm::vec2 half_{14, 10};
   float time_ = 0, side_ = 1;
   Random rng_{0x51ed27u};

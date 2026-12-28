@@ -375,7 +375,7 @@ void Content::enter(int to) {
   if (to == place) return;
   place = to, arena = arenas[size_t(to)];
   std::erase_if(coming_, [&](const Coming& c) { return c.character == -1 - to; });
-  scenery.clear(), scenery2d.clear();
+  scenery.clear(), scenery2d.clear(), stands.clear();
   covered = false, chart = -1;
   const fs::path assets(assetDir);
   const ArenaDef& a = arena;
@@ -389,6 +389,7 @@ void Content::enter(int to) {
       it->second = loadFrom(*renderer, assets, prop.model, problem);
       if (it->second < 0) logLine("skipping arena model " + prop.model + ": " + problem);
     }
+    stands.push_back(it->second < 0 ? -1 : int(scenery.size()));
     if (it->second < 0) continue;
     ++placed;
     Instance i; i.model = it->second; i.castShadow = prop.shadow; i.seeThrough = prop.thin; i.still = true; i.reach = prop.reach;
@@ -517,6 +518,9 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     if (a.spawns.empty()) a.spawns.push_back({-a.half.x * .6f, 0});
     if (a.spawns.size() < 2) a.spawns.push_back(-a.spawns[0]);
   }
+  std::map<std::string, bool> breakable;
+  for (const ArenaDef& a : c.arenas) for (const PropDef& p : a.props) if (p.stuff != Stuff::None) breakable[pathOf(assetDir, p.model)] |= p.stuff == Stuff::Stone || p.stuff == Stuff::Bone;
+  renderer.setBreakable(breakable);
   c.arena = c.arenas[0];                // a place to begin with; somebody still has to enter() one
   c.place = -1;
   if ((c.fang = renderer.loadModel("models/menu/fang.glb", problem)) < 0) logLine("the edge of the safe area goes without its teeth: " + problem);

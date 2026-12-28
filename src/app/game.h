@@ -7,6 +7,7 @@
 #include "animator.h"
 #include "content.h"
 #include "effects.h"
+#include "wreckage.h"
 #include "eyes.h"
 #include "hud.h"
 #include "lesson.h"
@@ -298,7 +299,7 @@ private:
   std::vector<Ghost> ghosts_;
   std::vector<Remains> remains_;
   std::vector<Actor::Cue> cues_;
-  Effects effects_;
+  Effects effects_; Wreckage wreckage_;
   Props props_;
   Rifts rifts_;
   glm::vec2 goal_{0}, goalAt_{9};              // where the glider is sent, and where the pointer was on the screen by then

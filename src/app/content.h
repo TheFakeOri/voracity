@@ -49,6 +49,7 @@ struct Content {
   int chart = -1;                       // picture of the whole arena for the corner of the screen, -1 = none
   std::string rules;                    // the text of all files that decide how a fight goes, to compare with another player's
   std::vector<Instance> scenery;
+  std::vector<int> stands;              // where each prop of the arena is in there, -1 = its model could not be loaded
   bool covered = false;                 // the picture for the ground is there
   std::vector<Decal> scenery2d;         // walls drawn on the ground when no geometry could be loaded
 

@@ -65,6 +65,19 @@ float World::whole(int piece) const {
   return at == damage_.end() || int(at->piece) != piece ? 1.f : at->left / pieces()[size_t(piece)].shape.health;
 }
 
+bool World::burns(const LightDef& l) const {
+  if (l.of < 0 || damage_.empty()) return true;
+  const std::vector<int>& on = arena().props[size_t(l.of)].on;
+  int piece = -1;
+  float best = 1e30f;
+  for (const Damage& d : damage_) if (pieces()[d.piece].prop == l.of) return d.left > 0;
+  for (const int wall : on) for (int k = 0; k < arena().walls[size_t(wall)].parts && fixed_->firstPiece[size_t(wall)] >= 0; ++k) {      // the closest of what holds it up
+    glm::vec2 n;
+    const float far = -penetration(pieces()[size_t(fixed_->firstPiece[size_t(wall)] + k)].shape, {l.pos.x, l.pos.z}, 0, n);
+    if (far < best) best = far, piece = fixed_->firstPiece[size_t(wall)] + k;
+  }
+  return piece < 0 || whole(piece) > 0;
+}
 std::vector<Wall> World::standing() const {
   std::vector<Wall> out;
   const Ground here = terrain();
@@ -187,4 +200,12 @@ void World::Ops::brush(glm::vec2 from, glm::vec2 to, float radius, const Blow& b
   });
   for (int i = 0; i < n; ++i) batter(found[i], b, damage, w.pieces()[size_t(found[i])].shape.center, norm(way, {0, 1}));
 }
+
+void Obstacles::take(const ArenaDef& arena, std::vector<Wall> walls) { left_.half = arena.half, left_.walls = std::move(walls), map_.build(left_); }
+bool Obstacles::stops(glm::vec2 from, glm::vec2 to, float radius, bool low, glm::vec2& normal) const {
+  const Sweep s = sweepCircle(Ground(left_, nullptr, &map_), from, to, radius, low);
+  normal = s.normal;
+  return s.hit;
+}
+float distanceTo(const Wall& w, glm::vec2 p) { glm::vec2 n; return -penetration(w, p, 0, n); }
 }  // namespace vor

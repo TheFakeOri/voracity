@@ -102,7 +102,7 @@ void Renderer::Impl::put(DrawItem& it, const Box& box, float scale, bool inView,
   const auto choose = [&](float allowed, float Simpler::*error) {      // metres it may stray
     uint64_t version = 0;
     it.indices = p.indexCount, it.from = p.firstIndex;
-    for (size_t i = 0; i < p.simpler.size() && p.simpler[i].*error * scale <= allowed; ++i) it.indices = p.simpler[i].indexCount, it.from = p.simpler[i].firstIndex, version = i + 1;
+    for (size_t i = 0; !it.exact && i < p.simpler.size() && p.simpler[i].*error * scale <= allowed; ++i) it.indices = p.simpler[i].indexCount, it.from = p.simpler[i].firstIndex, version = i + 1;
     it.key = base | version;
   };
   const glm::vec3 span = box.hi - box.lo, c = (box.lo + box.hi) * .5f;
@@ -133,8 +133,51 @@ void Renderer::Impl::put(DrawItem& it, const Box& box, float scale, bool inView,
   }
 }
 
+// Marks what the shadow of a moving thing covers of the shadow map, 0..1.
+void Renderer::Impl::addShade(const Box& shade) {
+  if (!shade.valid()) return;
+  const float size = float(shadowSize);
+  const glm::ivec2 lo = glm::clamp(glm::ivec2(glm::floor(glm::vec2(shade.lo) * size)) - 2, 0, int(size)), hi = glm::clamp(glm::ivec2(glm::ceil(glm::vec2(shade.hi) * size)) + 2, 0, int(size));
+  if (lo.x < hi.x && lo.y < hi.y) moving.push_back({{lo.x, lo.y}, {uint32_t(hi.x - lo.x), uint32_t(hi.y - lo.y)}});
+}
+// Something that has fallen apart, or is about to. It keeps the look of a thing that stands still.
+void Renderer::Impl::addBroken(const Instance& in, const glm::mat4& transform) {
+  const GpuModel& g = *models[size_t(in.model)];
+  const ModelData& m = g.data;
+  const auto moved = [&](size_t chunk) -> const glm::mat4& { static const glm::mat4 kPlace(1); return chunk < in.bones.size() ? in.bones[chunk] : kPlace; };
+  Box box;
+  for (size_t i = 0; i < m.info.chunks.size(); ++i) {
+    const Chunk& c = m.info.chunks[i];
+    const glm::mat4& bone = moved(i);
+    if (glm::dot(glm::vec3(bone[0]), glm::vec3(bone[0])) > 1e-6f) box.add(transformed(Box{c.centre - c.half, c.centre + c.half}, bone));
+  }
+  if (!box.valid()) return;
+  box = transformed(box, transform);
+  const bool shadows = in.castShadow && !doorNow && fd.sunColor.w > 0 && !(in.still && stillFresh);
+  const bool inView = visible(box, views.camera, 6), inSun = shadows && visible(box, views.sun, 4);
+  if (!inView && !inSun) return;
+  int node = -1;
+  uint32_t row = 0;
+  for (const MeshNode& mn : m.shards) {
+    if (mn.node != node) {
+      node = mn.node, row = uint32_t(joints.size());
+      const glm::mat4& rest = m.restGlobals[size_t(node)];
+      for (size_t i = 0; i < m.info.chunks.size(); ++i) { const glm::mat4 t = glm::transpose(moved(i) * rest); joints.insert(joints.end(), {t[0], t[1], t[2]}); }
+    }
+    DrawItem it;
+    it.skinned = it.exact = true;
+    describe(g, in.model, mn, in, transform, it);
+    it.flipped = it.flipped != (glm::determinant(glm::mat3(m.restGlobals[size_t(node)])) < 0);
+    it.rec.misc.x = row;
+    put(it, box, 1, inView, inSun, in.still);
+    if (m.materials[size_t(m.prims[size_t(mn.prim)].material)].kind == 2 && inSun && !in.still) glassMoves = true;
+  }
+  if (inSun && !in.still) addShade(transformed(box, fd.shadowMat));
+}
+
 void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform) {
   if (in.model < 0 || size_t(in.model) >= models.size() || in.dissolve >= 1 || in.tint.a <= 0 || !finite(transform)) return;
+  if (!in.bones.empty() && !models[size_t(in.model)]->data.shards.empty()) { addBroken(in, transform); return; }
   const GpuModel& g = *models[size_t(in.model)];
   const ModelData& m = g.data;
   if (in.reach > 0 && glm::length(glm::vec3(transform[3]) - views.eye) > in.reach) return;
@@ -187,18 +230,15 @@ void Renderer::Impl::addInstance(const Instance& in, const glm::mat4& transform)
       shade.add(transformed(box, fd.shadowMat));
     }
   }
-  if (shade.valid()) {
-    const float size = float(shadowSize);
-    const glm::ivec2 lo = glm::clamp(glm::ivec2(glm::floor(glm::vec2(shade.lo) * size)) - 2, 0, int(size)), hi = glm::clamp(glm::ivec2(glm::ceil(glm::vec2(shade.hi) * size)) + 2, 0, int(size));
-    if (lo.x < hi.x && lo.y < hi.y) moving.push_back({{lo.x, lo.y}, {uint32_t(hi.x - lo.x), uint32_t(hi.y - lo.y)}});
-  }
+  addShade(shade);
 }
 
 void Renderer::Impl::setScenery(const std::vector<Instance>& all) {
   props.clear(), squares.clear(), hiding.clear(), ++sceneryNumber;
   constexpr float kSide = 12;
   std::map<std::pair<int, int>, std::vector<Prop>> sorted;
-  for (const Instance& in : all) {
+  for (size_t which = 0; which < all.size(); ++which) {
+    const Instance& in = all[which];
     if (in.model < 0 || size_t(in.model) >= models.size() || in.dissolve >= 1 || in.tint.a <= 0 || !finite(in.transform)) continue;
     const GpuModel& g = *models[size_t(in.model)];
     for (const MeshNode& mn : g.data.meshNodes) {
@@ -208,7 +248,7 @@ void Renderer::Impl::setScenery(const std::vector<Instance>& all) {
       o.box = transformed(g.data.prims[size_t(mn.prim)].bounds, world);
       o.item.dynamic = g.dynamic;
       o.cutOut = describe(g, in.model, mn, in, world, o.item);
-      o.world = world, o.scale = scaleOf(world), o.reach = in.reach, o.shadow = in.castShadow && in.tint.a >= .999f;
+      o.world = world, o.scale = scaleOf(world), o.reach = in.reach, o.shadow = in.castShadow && in.tint.a >= .999f, o.which = uint32_t(which);
       const glm::vec3 c = (o.box.lo + o.box.hi) * .5f;
       sorted[{int(std::floor(c.x / kSide)), int(std::floor(c.z / kSide))}].push_back(std::move(o));
     }
@@ -243,7 +283,7 @@ void Renderer::Impl::drawBlinds(const FrameScene& s) {
   pieces.clear();
   for (const uint32_t i : hiding) {
     const Prop& o = props[i];
-    if (o.reach > 0 || !visible(o.box, views.camera, 6)) continue;
+    if (o.reach > 0 || std::binary_search(s.gone.begin(), s.gone.end(), o.which) || !visible(o.box, views.camera, 6)) continue;
     if (s.sceneryThins && o.item.rec.flashDissolve.w < 0 && inTheWay(o.box)) continue;
     pieces.push_back({&o.item.model->solids[o.item.prim], &o.world, &o.box, o.scale});
   }
@@ -258,6 +298,7 @@ void Renderer::Impl::addScenery(const FrameScene& s) {
     if (!seen && !shines) continue;
     for (uint32_t i = q.first; i < q.first + q.count; ++i) {
       const Prop& o = props[i];
+      if (!s.gone.empty() && std::binary_search(s.gone.begin(), s.gone.end(), o.which)) continue;
       const bool inView = seen && visible(o.box, views.camera, 6) && (o.reach <= 0 || glm::length((o.box.lo + o.box.hi) * .5f - views.eye) < o.reach) && !blinds.hides(o.box), inSun = shines && o.shadow && visible(o.box, views.sun, 4);
       if (!inView && !inSun) continue;
       DrawItem it = o.item;
@@ -429,7 +470,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   uint64_t key = fd.sunColor.w > 0 ? 1469598103934665603ull : 1;
   const auto mix = [&](const void* data, size_t n) { for (const auto* b = static_cast<const unsigned char*>(data); n >= 4; b += 4, n -= 4) { uint32_t w; std::memcpy(&w, b, 4); key = (key ^ w) * 1099511628211ull; } };
   for (const Instance& in : s.instances) if (in.still) { mix(&in.model, 4); mix(&in.transform[0], 16); mix(&in.transform[3], 16); }
-  if (s.scenery) { const uint32_t shown[] = {sceneryNumber, s.sceneryThins}; mix(shown, 8); }
+  if (s.scenery) { const uint32_t shown[] = {sceneryNumber, s.sceneryThins}; mix(shown, 8); mix(s.gone.data(), s.gone.size() * 4); }
   stillFresh = doorNow || (stillKey == key && stillView == fd.vp[1] && !glassMoves);
   if (!stillFresh) glassItems.clear(), glassMoves = false;
   stillKey = key; stillView = fd.vp[1];

@@ -1,4 +1,5 @@
 #include "impl.h"
+#include "shatter.h"
 #include <algorithm>
 #include <cstring>
 
@@ -79,7 +80,6 @@ bool Renderer::Impl::uploadTexture(const ImageData& s, Image& to) {
 // The part of an upload that any thread can do: makes the buffers and textures and fills the memory they will be copied from.
 bool Renderer::Impl::stageModel(GpuModel& g) {
   ModelData& m = g.data;
-  g.solids = solidsOf(m);
   const VkDeviceSize vb = m.vertices.size() * sizeof(Vertex), sb = m.skinVertices.size() * sizeof(SkinVertex), ib = m.indices.size() * 4;
   const VkDeviceSize align = std::max<VkDeviceSize>(gpu.props.limits.minUniformBufferOffsetAlignment, 16);
   g.materialStride = (sizeof(GpuMaterial) + align - 1) / align * align;
@@ -167,13 +167,16 @@ bool Renderer::Impl::finishModel(GpuModel& g) {
 void Renderer::Impl::readModel(const std::string& rel, Loading& to) {
   try {
     TextureRules rules;
-    { const std::lock_guard hold(loadLock); rules = textureRules; }
+    int breaks = 0;                              // 2 = into small pieces
+    { const std::lock_guard hold(loadLock); rules = textureRules; if (const auto it = breakable.find(rel); it != breakable.end()) breaks = it->second ? 2 : 1; }
     // When textures take a large share of the card's memory, later models get smaller ones.
     const VkDeviceSize used = textureBytes;
     if (used > gpu.localMemory / 10 * 4) rules.figures = std::min(rules.figures, 1024), rules.things = std::min(rules.things, 512);
     if (used > gpu.localMemory / 10 * 6) rules.figures = std::min(rules.figures, 512), rules.things = std::min(rules.things, 256);
     auto m = std::make_unique<GpuModel>();
     if (!loadGltf(assetPath(rel), rules, [this](size_t n, const std::function<void(size_t)>& fn) { workers.each(n, fn); }, m->data, to.error)) return;
+    m->solids = solidsOf(m->data);
+    if (breaks) shatter(m->data, breaks == 2);
     if (!stageModel(*m)) { destroyModel(*m); to.error = "The model " + rel + " doesn't fit in the graphics card's memory. Close other programs and try again."; return; }
     to.model = std::move(m);
   } catch (const std::exception&) { to.error = "The model " + rel + " could not be loaded because memory ran out."; }

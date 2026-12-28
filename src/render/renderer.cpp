@@ -849,6 +849,7 @@ bool Renderer::loadEnvironment(const std::string& rel, std::string& error) {
   } catch (const std::exception&) { error = "The sky file " + rel + " could not be loaded because memory ran out."; return false; }
 }
 void Renderer::setScenery(const std::vector<Instance>& all) { if (p->ready) try { p->setScenery(all); } catch (const std::exception&) {} }
+void Renderer::setBreakable(const std::map<std::string, bool>& models) { const std::lock_guard hold(p->loadLock); p->breakable = models; }
 const ModelInfo& Renderer::info(ModelId id) const {
   static const ModelInfo none;
   return id >= 0 && size_t(id) < p->models.size() ? p->models[size_t(id)]->data.info : none;

@@ -987,6 +987,7 @@ public:
   const std::vector<Piece>& pieces() const { return fixed_->pieces; }
   const std::vector<Damage>& damage() const { return damage_; }                   // in the order of the pieces, without those that are whole
   float whole(int piece) const;                               // the share of its health that is left, 0 = gone
+  bool burns(const LightDef&) const;                          // false once what it belongs to is gone
   std::vector<Wall> standing() const;                         // what is left of the walls of the arena
   // Copying a world is cheap: copies share what never changes. Two worlds made and fed alike stay equal to the last bit,
   // which online play relies on. Everything that changes goes through state.cpp, so add new members there too.
@@ -1050,4 +1051,14 @@ private:
   template <class Archive> static bool all(Archive&, World&);
   bool sane() const;
 };
+// What still stands of an arena, for things that only exist in the picture, such as the stones of a wall that fell.
+class Obstacles {
+public:
+  void take(const ArenaDef&, std::vector<Wall> walls);
+  const std::vector<Wall>& walls() const { return left_.walls; }
+  bool stops(glm::vec2 from, glm::vec2 to, float radius, bool low, glm::vec2& normal) const;      // low: low walls are in the way as well
+private:
+  ArenaDef left_; WallMap map_;
+};
+float distanceTo(const Wall&, glm::vec2);                    // metres from its edge, less than 0 = inside
 }

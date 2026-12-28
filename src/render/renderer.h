@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -8,7 +9,8 @@ struct GLFWwindow;
 namespace vor {
 using ModelId = int32_t;                       // -1 is invalid
 struct ClipInfo { std::string name; float duration = 0; };
-struct ModelInfo { glm::vec3 boundsMin{0}, boundsMax{0}; std::vector<ClipInfo> clips; };
+struct Chunk { glm::vec3 centre{0}, half{0}; float volume = 0; };       // a piece of a model that can fall apart: the box around it, in the space of the model
+struct ModelInfo { glm::vec3 boundsMin{0}, boundsMax{0}; std::vector<ClipInfo> clips; std::vector<Chunk> chunks; };      // chunks: see Renderer::setBreakable
 
 struct Camera { glm::vec3 eye{0,16,9}, target{0}; float fovY = 0.6f, nearZ = 0.5f, farZ = 120.f;
   bool passing = false; };       // a short look from far away, which says nothing about what the graphics card can keep up with
@@ -40,7 +42,8 @@ struct Instance {
   std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
   std::vector<NodeTurn> turns;                 // only together with layers
   std::vector<int> hidden;                     // nodes whose meshes are not drawn
-  std::vector<glm::mat4> bones;                // where the joints of its skin are, in their order and relative to `transform`, instead of any clip
+  std::vector<glm::mat4> bones;                // where the joints of its skin are, in their order and relative to `transform`, instead of any clip.
+                                               // Of a model that can fall apart: how each of its chunks has moved since it was whole
   int parent = -1, parentNode = -1;            // rides on this node of an earlier instance in the scene; `transform` is then relative to the node
 };
 uint32_t dyeOf(glm::vec3 color);               // linear, 0..1; black is no dye
@@ -106,6 +109,7 @@ struct FrameScene {
   Camera camera; Environment env; float time = 0;
   std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;
   bool scenery = false, sceneryThins = true;       // show what setScenery was given; thins: as Instance::seeThrough says
+  std::vector<uint32_t> gone;                      // the places in that list, in order, of what isn't to be shown, because it fell apart
   std::vector<Decal> decals; std::vector<Trail> trails; std::vector<Energy> energies; std::vector<UiRect> rects; std::vector<UiText> texts;
   struct UiLayer { size_t rects, texts; };
   std::vector<UiLayer> layers;                     // see layer()
@@ -137,6 +141,8 @@ public:
   // Everything that stands around for good, handed over once instead of in every scene. It is sorted into squares, so what is out of view costs nothing.
   // Animation, dissolving, parents and the like are ignored. Replaces what was there before; call it when the models are loaded.
   void setScenery(const std::vector<Instance>&);
+  // Models that can fall apart, by their names, and whether what they are made of is brittle, so that large blocks of it break as well. Only counts for what is loaded later.
+  void setBreakable(const std::map<std::string, bool>& relPaths);
   const ModelInfo& info(ModelId) const;
   int node(ModelId, const std::string& name) const;       // -1 when the model has no node of that name
   bool nodeTransform(const Instance&, int node, glm::mat4& world) const; // where a node of a posed instance is; ignores Instance::parent

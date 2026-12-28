@@ -196,6 +196,7 @@ void Game::begin() {
   hearing_ = 0; echo_ = 1e3f; wheel_ = 0; turns_ = 0;
   watched_ = newest_ = 0; through_ = walked_ = fired_ = false; torn_ = 0; insetAge_ = 1; dark_ = 0; hand_ = 1;
   effects_.reset(content_.arena, content_.art);
+  wreckage_.reset(content_, *world_);
   camera_.setBounds(content_.arena.half);
   camera_.snap(views_[me_].pos);
   hud_.reset();
@@ -1078,6 +1079,22 @@ void Game::handle(const Event& e) {
       break;
     case EventKind::Returned: if (shown) effects_.ready(ground(v.pos + dirOf(v.facing) * .4f, 1.2f), styleFor("", EffectKind::MeleeCone, def.color)); break;
     case EventKind::Swallowed: if (inView(e.pos) || e.fighter == me_) effects_.shatter(e.pos, styleFor("", EffectKind::AreaBurst, def.color)); break;
+    case EventKind::Battered: case EventKind::Crumbled: {
+      wreckage_.blow(e);
+      if (!inView(e.pos)) break;
+      const Piece& p = world_->pieces()[size_t(e.other)];
+      const Force how = Force(e.pick);
+      const float power = how == Force::Blast ? 1.f : how == Force::Blunt ? .6f : .3f;
+      if (e.kind == EventKind::Crumbled) {
+        effects_.crumble(p.shape, p.shape.stuff, e.dir, power, 1);
+        camera_.shake((p.wall >= 0 && p.shape.tall() ? .22f : .06f) * nearness(e.pos));
+      } else if (how != Force::Fire) {
+        Wall spot = p.shape;
+        spot.center = e.pos, spot.half = glm::min(spot.half, glm::vec2(.35f));
+        effects_.crumble(spot, p.shape.stuff, -e.dir, power * .6f, std::min(1.f, .3f + e.amount));
+      }
+      break;
+    }
     case EventKind::Gone: {
       if (e.amount != 2) break;
       for (const CharacterDef* d : {&def, &world_->def(f.self)}) for (const ThingDef& t : d->things)
@@ -1393,6 +1410,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   hurt_ = std::max(0.f, hurt_ - real * 2.4f);
   effects_.detail(content_.renderer->quality() == Quality::Low ? .6f : 1.f);
   effects_.update(dt);
+  wreckage_.update(*world_, effects_, dt);
   const auto& fighters = world_->fighters();
   const bool lifted = world_->phase() == Phase::RoundOver || fighters[me_].height > Fighter::kHigh || fighters[me_].rift > 0 || fighters[me_].act == Act::Dead || opening();
   fog_ += ((lifted ? 0.f : 1.f) - fog_) * damp(5, dt);
@@ -2253,6 +2271,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (!door) scene.camera = opening() ? openingCamera() : winner >= 0 ? closeUp(views_[size_t(winner)], winner == me_ ? -1.f : 1.f, saturate((world_->phaseTime() - Hud::kEnding) / 4)) : camera_.camera();
   scene.scenery = true, scene.sceneryThins = !lens && (door || posed || out_ > 0);       // nothing stands between somebody's eyes and that somebody
   if (!page) scene.decals = content_.scenery2d;
+  if (!page) wreckage_.emit(scene);
   const auto& fighters = world_->fighters();
   const float playerHealth = fighters[me_].health / std::max(1.f, world_->most(fighters[me_]));
   const float low = !posed && playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
@@ -2277,7 +2296,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   } else lamps(scene);
   const bool eyes = out_ <= 0 && !posed;
   const auto close = [&](glm::vec3 body) { return !eyes && opening() && world_->def(me().def).eyes.exists() && glm::distance(scene.camera.eye, body) < .75f; };      // the camera is about to go in
-  for (const Wall& w : content_.arena.walls) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
+  for (const Wall& w : wreckage_.walls()) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
   if (!posed) middle(scene);
   scene.env.slow = posed || lens || door ? 0.f : slow_;

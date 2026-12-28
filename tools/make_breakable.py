@@ -1,6 +1,6 @@
 """Writes into the arena files what can be broken: make_breakable.py [REPOSITORY]. Run it after tools/knellwater/build.py or tools/make_stage.py.
 
-Every wall gets what it is made of ("stuff") and how much each part of it stands ("health"), every prop that shows a wall the walls it belongs to ("on"),
+Every wall gets what it is made of ("stuff") and how much each part of it stands ("health"), every prop that shows a wall its material and the walls it belongs to ("on"),
 props in nobody's way a material, health and size of their own, and every light the prop it goes out with ("of"). What isn't listed below can't be broken."""
 import json
 import math
@@ -86,8 +86,9 @@ def annotate(path):
         if k in HANGING:
             reach = {"lintel": 2.2, "rafters": 4.6}.get(k, .7)
             hold = [i for i in solid if "health" in walls[i] and outside(walls[i], middle(p)) < reach]
-            if hold: p["on"] = hold
-        elif k in KINDS and "on" not in p and len(KINDS[k]) > 2 and abs(p["pos"][0]) < half[0] and abs(p["pos"][2]) < half[1] and p["pos"][1] > -.6 and not any(outside(walls[i], middle(p)) < .1 for i in spared):
+            if hold: p["on"], p["stuff"] = hold, "wood"
+        elif "on" in p: p["stuff"] = KINDS[k][0]
+        elif k in KINDS and len(KINDS[k]) > 2 and abs(p["pos"][0]) < half[0] and abs(p["pos"][2]) < half[1] and p["pos"][1] > -.6 and not any(outside(walls[i], middle(p)) < .1 for i in spared):
             p["stuff"], p["health"], p["size"] = KINDS[k][0], KINDS[k][2], KINDS[k][3]
     breaks = [i for i, p in enumerate(props) if "on" in p or "health" in p]
     for l in lights:
