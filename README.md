@@ -486,6 +486,13 @@ A round starts with three flies, and there can be up to five. You fly one of the
 
 Each fly has a health of its own, about a quarter of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
 
+**Dread.** Red eyes open around an enemy whom the flies frighten, up to ten of them, and each one makes everything the flies do to that enemy 5% stronger. The number also stands above their health bar. There are two ways to open them:
+
+- **A surprise.** A sting adds two and a burst four, and they count for that very blow. It is a surprise if the enemy has had this fly in view for less than a second (it came around a wall, out of the grey cloud, or has only just hatched), or if you changed to it less than a second ago. The same enemy can be surprised every 1.5 seconds.
+- **A swarm.** While two or more flies are within 3.5 metres and in the enemy's view, an eye opens every now and then: one in 2.5 seconds with two flies, one in about 0.6 seconds with five.
+
+When the swarm is gone they close again, one every 1.6 seconds.
+
 | Ability | What it does |
 |---|---|
 | Coffin Nail (left click) | A quick sting for a little damage. |
@@ -783,7 +790,7 @@ Nobody has decided these yet. Each one is a guess.
 | Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase, Fulmar and Vesna Cull were made for this game. Pell's songs are new too. |
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
 | Fulmar | The numbers, the dash, the name, look and story, the upgrades and that they stay for the whole match. |
-| Vesna Cull | The numbers, the name, look and story, that a burst costs no health, and that one blow on several flies counts once. |
+| Vesna Cull | The numbers, the name, look and story, that a burst costs no health, that one blow on several flies counts once, and all about Dread but that it grows with surprises and with many flies close by. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

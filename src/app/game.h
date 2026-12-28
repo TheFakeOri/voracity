@@ -128,6 +128,7 @@ private:
     glm::vec2 tilt{0}, sway{0};               // a blow, a shot or its own swing tips the body over (radians), and a spring rights it again
     FxStyle dashStyle;
     HealthView health;
+    float dread = 0, gaze = 0;                // eyes of a swarm that are open around somebody, and how wide a surprise has torn them open
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
     Actor actor;                              // in charge of the body when the character has a kit
     int def = -1, held = 0;                   // the character and the weapon that are shown
@@ -214,6 +215,7 @@ private:
   void swarm(const Event&, const FxStyle&, bool shown);
   void swarm(size_t index, float dt);         // every frame
   void swarm(FrameScene&, size_t index) const;
+  void dread(FrameScene&, size_t index, float r) const;
   void posts(FrameScene&) const;              // where the flies of the player are sent
   void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
   int nextFly_ = -1;                          // the body the player's swarm would change to now

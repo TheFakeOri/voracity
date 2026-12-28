@@ -10,7 +10,7 @@ constexpr std::pair<const char*, int> kSlots[] = {{"attack", Attack}, {"skill", 
 constexpr std::pair<const char*, EventKind> kKinds[] = {{"dashed", EventKind::DashStart}, {"reload", EventKind::Reload}, {"rage", EventKind::RageFull}, {"reaped", EventKind::Reaped}, {"rolled", EventKind::Rolled},
   {"blinded", EventKind::Blinded}, {"placed", EventKind::Placed}, {"became", EventKind::Became}, {"drew", EventKind::Drew}, {"grown", EventKind::Grown}, {"perched", EventKind::Perched}, {"drafted", EventKind::Drafted},
   {"ordered", EventKind::Ordered}, {"returned", EventKind::Returned}, {"swapped", EventKind::WeaponSwap}, {"ate", EventKind::Ate}, {"sprinted", EventKind::Sprinted}, {"noted", EventKind::Noted}, {"sung", EventKind::Sung},
-  {"passed", EventKind::Passed}, {"moved", EventKind::Moved}, {"arrived", EventKind::Arrived}, {"picked", EventKind::Picked}, {"summoned", EventKind::Summoned}, {"flown", EventKind::Flown}, {"posted", EventKind::Posted}};
+  {"passed", EventKind::Passed}, {"moved", EventKind::Moved}, {"arrived", EventKind::Arrived}, {"picked", EventKind::Picked}, {"summoned", EventKind::Summoned}, {"flown", EventKind::Flown}, {"posted", EventKind::Posted}, {"startled", EventKind::Startled}};
 template <size_t N, class T> bool find(const std::pair<const char*, T> (&list)[N], const std::string& name, T& to) { for (const auto& [n, v] : list) if (name == n) { to = v; return true; } return false; }
 }
 LessonStep readStep(const jsonio::Json& j) {

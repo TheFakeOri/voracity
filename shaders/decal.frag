@@ -73,6 +73,23 @@ void main() {
     float a = d.color.a * height;
     oColor = vec4((d.color.rgb * (0.60 + 0.40 * core) + vec3(0.08) * core) * body * a, max(body * 0.94, shade) * a);
     return;
+  } else if (shape == SHAPE_EYE) {                                 // the eye of a fly in the ground, which looks where it is turned to
+    vec2 q = l / max(d.size.x, 1e-3);
+    float soft = aa / max(d.size.x, 1e-3), lid = 0.60 * fill * pow(saturate(1.0 - q.x * q.x), 0.75);
+    float gap = abs(q.y) - lid, inside = saturate(0.5 - gap / soft) * step(0.01, fill) * step(abs(q.x), 1.0);
+    vec2 at = q - vec2(0.0, d.size.y);
+    float out01 = length(at) / 0.50, iris = saturate(0.5 - (out01 - 1.0) * 0.50 / soft);
+    vec2 cell = at * 7.5, a0 = mod(cell, vec2(1.0, 1.732)) - vec2(0.5, 0.866), b0 = mod(cell - vec2(0.5, 0.866), vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+    vec2 g = abs(dot(a0, a0) < dot(b0, b0) ? a0 : b0);
+    float facet = mix(1.0, smoothstep(0.0, 0.16, 0.5 - max(g.x, dot(g, vec2(0.5, 0.866)))), saturate(1.4 - soft * 9.0));      // six sides each, until they get too small to see
+    float slit = smoothstep(0.075, 0.13, abs(at.x) + 0.10 * out01 * out01);
+    vec3 hot = mix(vec3(1.0, 0.55, 0.12), d.color.rgb, smoothstep(0.05, 0.75, out01));
+    vec3 c = hot * (0.45 + 0.75 * facet) * (1.15 - 0.55 * out01) * slit * iris + d.color.rgb * 0.05;
+    float rim = exp(-abs(gap) * 13.0) * saturate(1.05 - abs(q.x) * 0.8) * step(abs(q.x), 1.15) * smoothstep(0.0, 0.12, fill);
+    float shade = exp(-max(max(gap, 0.0), abs(q.x) - 1.0) * 4.0) * 0.42 * smoothstep(0.0, 0.2, fill) * smoothstep(1.5, 1.0, length(q));
+    float a = d.color.a * height;
+    oColor = vec4((c * inside + d.color.rgb * rim * 0.55) * a, max(inside * 0.96, shade) * a);
+    return;
   } else if (shape == SHAPE_BEAM) {                                // a hand light: soft at the sides and brighter down the middle
     float off = abs(atan(l.x, l.y)) / max(d.size.y, 0.01), out01 = r / max(d.size.x, 1e-3);
     float a = (1.0 - smoothstep(0.35, 1.0, off)) * (0.55 + 0.45 * exp(-off * off * 7.0)) * smoothstep(0.02, 0.22, out01) * (1.0 - smoothstep(0.55, 1.0, out01));

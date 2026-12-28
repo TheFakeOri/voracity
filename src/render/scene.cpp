@@ -372,6 +372,7 @@ void Renderer::Impl::buildEffects(const FrameScene& s) {
     glm::vec4 b(-r, -r, r, r);
     if (d.shape == DecalShape::Line || d.shape == DecalShape::Arrow) { const float w = d.size.y * .5f + kMargin; b = {-w, -kMargin, w, r}; }
     if (d.shape == DecalShape::Picture) b = glm::vec4(-1, -1, 1, 1) * d.size.x;
+    if (d.shape == DecalShape::Eye) b *= 1.5f;
     decals.push_back({glm::vec4(d.pos, facing(d.angle)), glm::vec4(d.size, d.fill, 0), d.color, b, pictureUv(d.picture), glm::uvec4(uint32_t(d.shape), 0, 0, 0)});
   }
 

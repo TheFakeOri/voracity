@@ -108,6 +108,14 @@ void Game::swarm(const Event& e, const FxStyle& style, bool shown) {
       if (e.fighter == me_ || inView(f.pos)) effects_.revealed(f.pos, kGrey);
       if (e.fighter != me_) v.before = v.pos = f.pos, v.off = {};
       break;
+    case EventKind::Startled: {
+      if (e.other < 0 || size_t(e.other) >= views_.size() || !(shown || e.other == me_)) break;
+      views_[size_t(e.other)].gaze = 1;
+      effects_.startled(e.pos);
+      if (e.fighter == me_ || e.other == me_) hud_.word(ground(e.pos, content_.looks[size_t(world_->fighters()[size_t(e.other)].def)].height + 1.8f), "Surprise");
+      if (e.other == me_) camera_.shake(.16f);
+      break;
+    }
     case EventKind::Posted:
       if (e.fighter == me_) effects_.settle(e.pos, style);
       break;
@@ -131,6 +139,27 @@ void Game::swarm(size_t index, float dt) {
   const FxStyle style = styleFor("vesna_burst", EffectKind::AreaBurst, w.def(f.def).color);
   if (f.castSlot == Skill && !w.castEffects(f).empty()) effects_.fester(ground(v.pos, kFlies), style, saturate(f.castTime / std::max(.05f, w.castEffects(f).front().at)), dt);
   if (w.raving(f)) effects_.raving(f.id, ground(v.pos, kFlies), dt);
+}
+// One eye in the ground for each stack of dread, around whoever has it. All of them look at the one in the middle.
+void Game::dread(FrameScene& scene, size_t index, float r) const {
+  const FighterView& v = views_[index];
+  const Fighter& f = world_->fighters()[index];
+  int most = 10;
+  for (const Status& s : f.lasting) if (s.by >= 0 && world_->def(world_->fighters()[size_t(s.by)].self).swarm.dreadIndex == s.kind) most = world_->lasting(s.kind).most;
+  const float all = v.dread / float(most), full = smooth((all - .75f) / .25f), beat = full * std::pow(.5f + .5f * std::sin(time_ * 9), 3.f);
+  const float ring = r * 1.5f + .62f;
+  scene.decals.push_back({DecalShape::Disc, v.pos, 0, {ring + .42f, 0}, glm::vec4(glm::vec3(.05f + .16f * beat, .002f, .002f), (.35f + .75f * all) * v.seen), 1});
+  for (int n = 0; n < most; ++n) {
+    float open = smooth(v.dread - float(n));
+    if (open <= .02f) continue;
+    const float own = glm::fract(float(n) * .618034f), blink = glm::fract(time_ * (.13f + .07f * own) + own);     // each in its own time
+    if (blink < .035f) open *= std::abs(blink / .0175f - 1);
+    // Not one next to the other, so a few of them are all around already.
+    const float place = float(n * (most % 3 ? 3 : 1) % most) / float(most), a = 2 * kPi * place + .15f * std::sin(time_ * .5f), out = ring + .10f * (own - .5f) + .05f * v.gaze;
+    const float wide = (.25f + .05f * own) * (1 + .35f * v.gaze + .12f * beat);
+    scene.decals.push_back({DecalShape::Eye, v.pos + dirOf(a) * out, a + kPi + .10f * std::sin(time_ * (1.1f + own) + own * 9), {wide, .10f}, glm::vec4(glm::vec3(1.f, .075f, .03f) * (1.0f + .9f * v.gaze + .8f * beat + .5f * all), (.80f + .2f * all) * v.seen), open * (.82f + .18f * std::max(v.gaze, full))});
+  }
+  if (all > .3f) scene.lights.push_back({ground(v.pos, .35f), 1.6f + all, glm::vec3(1.f, .07f, .02f) * (all * (.9f + 1.6f * beat + 2.f * v.gaze)) * v.seen});
 }
 void Game::swarm(FrameScene& scene, size_t index) const {
   const Fighter& f = world_->fighters()[index];
@@ -297,6 +326,16 @@ void Effects::putrid(glm::vec2 pos, float radius, const FxStyle& s) {
   spark(at, {}, glm::vec3(1.f, .80f, .42f) * 1.7f, radius * .55f, radius * .2f, .055f);
   mark(DecalShape::Ring, pos, 0, {radius * .2f, radius * .16f}, {radius, .04f}, glm::vec4(glm::mix(bile, hot, .6f) * 1.6f, .85f), .22f);
   glow(ground(pos, 1.5f), glm::mix(bile, hot, .7f) * 20.f, radius * 4.f, .32f);
+}
+// Whoever is taken by surprise: for a moment something looks at them out of the dark.
+void Effects::startled(glm::vec2 pos) {
+  const glm::vec3 red(1.f, .10f, .03f);
+  mark(DecalShape::Ring, pos, 0, {2.3f, .02f}, {.55f, .16f}, glm::vec4(red * 1.7f, .9f), .20f);
+  for (int i = 0; i < 26; ++i) {
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    spark(ground(pos + d * rng_.range(1.1f, 2.f), rng_.range(.1f, 1.6f)), ground(-d * rng_.range(5.f, 8.f), 0), (i % 3 ? red : kAmber) * 2.f, .05f, .012f, .20f, 0, .6f, .07f);
+  }
+  glow(ground(pos, 1.3f), red * 11.f, 3.6f, .30f);
 }
 void Effects::raving(int key, glm::vec3 at, float dt) {
   const glm::vec3 red(1.f, .20f, .04f);

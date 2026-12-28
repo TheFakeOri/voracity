@@ -12,6 +12,7 @@
 #define SHAPE_PICTURE 5u
 #define SHAPE_BEAM 6u
 #define SHAPE_ARC 7u
+#define SHAPE_EYE 8u
 
 struct Occluder { vec4 shape; vec4 more; };   // xy centre, z half x or radius, w half z or -1 for a circle; more: sin, cos, height, blocks sight
 struct Light { vec4 posRadius; vec4 color; };
