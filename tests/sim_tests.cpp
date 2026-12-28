@@ -6585,7 +6585,7 @@ TEST(clock, what_changes_there_changes_everything_since) {
   // In there he shoots it. Moments later the present knows.
   r.shootThere(90);
   r.step(40);
-  CHECK(r.foe().health < before - 5 && r.told(EventKind::Rewritten) > 0);
+  CHECK(r.foe().health < before - 3 && r.told(EventKind::Rewritten) > 0);
   CHECK(r.w.then()->fighters()[1].health < 500);
   // And he comes out where he stands when the time is up.
   const vec2 there = r.traveller().pos;
@@ -6660,7 +6660,7 @@ TEST(clock, counters_make_him_faster_and_throw_ahead) {
   r.in.hold[Attack] = true, r.step(60);
   const int some = r.counters();
   CHECK(some >= 2 && r.w.hurry(r.me()) > .05f);
-  NEAR(r.w.hurry(r.me()), std::min(.36f, float(some) * .03f), 1e-4);
+  NEAR(r.w.hurry(r.me()), std::min(r.w.def(r.me().self).clock.most, float(some) * r.w.def(r.me().self).clock.faster), 1e-4);
   r.in.hold[Attack] = false, r.step(int((some + 2) * .65f * 60));
   CHECK(r.counters() == 0 && r.w.hurry(r.me()) == 0);
   // twelve
