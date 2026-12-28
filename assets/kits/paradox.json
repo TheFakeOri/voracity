@@ -1,0 +1,27 @@
+{
+  "folder": "models/paradox/",
+  "upper": "spine_01",
+  "hand": "gun",
+  "source": "muzzle",
+  "torso": ["spine_01", "spine_02", "spine_03"],
+  "stances": {
+    "pistol": { "idle": "idle", "run": "run", "strides": [3.3, 3.3, 3.3, 3.3] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "stunned",
+  "enter": { "clip": "enter" },
+  "win": { "clip": "victory" },
+  "play": { "clip": "still_hold", "upper": true },
+  "weapons": [
+    { "stance": "pistol", "fire": { "clip": "shot_a", "either": ["shot_b"], "strike": 0.045, "upper": true } }
+  ],
+  "abilities": {
+    "crossroads": { "clip": "part", "strike": 0.13, "upper": true },
+    "skipped_beat": { "clip": "dash", "fit": true },
+    "loan_from_tomorrow": { "clip": "borrow", "strike": 0.21, "upper": true },
+    "dress_rehearsal": { "clip": "rehearse", "strike": 0.13, "upper": true },
+    "stopped_minute": { "clip": "still", "strike": 0.41, "upper": true },
+    "five_seconds_ago": { "clip": "window", "strike": 0.36 }
+  }
+}

@@ -133,6 +133,7 @@ private:
     int def = -1, held = 0;                   // the character and the weapon that are shown
     float highBefore = 0;                     // Fighter::height at the previous step
     bool bursts = false;                      // of a swarm: nothing will be left of this body
+    float wide = 0, widens = 0;               // how large its bubble was, and seconds for which the hand still pushes it farther out
     float up = 0;                             // stands on a slope, or on something that hangs in the air
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in

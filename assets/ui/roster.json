@@ -3,7 +3,7 @@
 // close: the middle of the face in the portrait and how much around it is shown where the portrait is small, all as parts of its size.
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar", "vesna"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar", "vesna", "paradox"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.625, 0.559], "close": [0.5, 0.42, 0.56],
@@ -247,9 +247,29 @@
         "vesna_hatch": "One more fly, up to five. If the last one dies, the next hatches by itself once this is ready.",
         "vesna_post": "See the whole map and give each fly its place with {attack}. Again: all of them come back.",
         "vesna_frenzy": "Every fly hunts, stings and bursts by itself, and takes half the damage.",
-        "grow": ["Switch fly", "Into the fly next to the closest enemy."]
+        "grow": "Into the fly next to the closest enemy."
       },
       "note": "Every fly can be hit, and what hurts a fly hurts her. A fly that bursts costs no health, so spend them before they are shot."
+    },
+    "paradox": {
+      "face": [0.0, 1.72, 0.46], "close": [0.5, 0.45, 0.5],
+      "title": "The Borrowed Hour", "role": "Time traveller",
+      "about": "He kept the clock of Knellwater. The night the water came he held its hands back, to give everybody one more hour, and the hour tore. Half of him walked through it in a minute, the other half waited forty years on the far side. He wears what is left of the dial, and he still owes that hour to somebody.",
+      "weight": 2, "reach": 4, "speed": 4, "trick": 5,
+      "moves": {
+        "borrowed_seconds": "Every bullet leaves a second on whoever it hits, and he gets faster for each. Twelve of them throw that enemy two seconds ahead.",
+        "crossroads": "Two of him, one the mirror image of the other, for three seconds. Then choose which one was real.",
+        "skipped_beat": "He leaves out the moment in which he would have crossed the ground.",
+        "loan_from_tomorrow": "Tomorrow's Paradox comes and fights beside him. Afterwards he has to do everything it did.",
+        "dress_rehearsal": "He is gone for three seconds and shows what he will do. Then a second one does it while he fights on.",
+        "stopped_minute": "A bubble in which nobody and nothing moves but him. Hold the key to widen it.",
+        "five_seconds_ago": "A window into the arena as it was five seconds ago. What he changes there is changed here.",
+        "grow": "Shows as pale outlines where everybody will be in a moment. Switch it on and off whenever you like."
+      },
+      "keys": {
+        "skill2": ["Second self", "Loan from Tomorrow: a second self that fights for him, to be repaid. Dress Rehearsal: one that does what he planned."]
+      },
+      "note": "Keep hitting: seconds run out quickly, and everything he has comes back sooner while enemies carry them. In the past, fight, heal or walk elsewhere. All that followed is played again."
     }
   }
 }

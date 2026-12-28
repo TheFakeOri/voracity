@@ -10,7 +10,8 @@ constexpr std::pair<const char*, int> kSlots[] = {{"attack", Attack}, {"skill", 
 constexpr std::pair<const char*, EventKind> kKinds[] = {{"dashed", EventKind::DashStart}, {"reload", EventKind::Reload}, {"rage", EventKind::RageFull}, {"reaped", EventKind::Reaped}, {"rolled", EventKind::Rolled},
   {"blinded", EventKind::Blinded}, {"placed", EventKind::Placed}, {"became", EventKind::Became}, {"drew", EventKind::Drew}, {"grown", EventKind::Grown}, {"perched", EventKind::Perched}, {"drafted", EventKind::Drafted},
   {"ordered", EventKind::Ordered}, {"returned", EventKind::Returned}, {"swapped", EventKind::WeaponSwap}, {"ate", EventKind::Ate}, {"sprinted", EventKind::Sprinted}, {"noted", EventKind::Noted}, {"sung", EventKind::Sung},
-  {"passed", EventKind::Passed}, {"moved", EventKind::Moved}, {"arrived", EventKind::Arrived}, {"picked", EventKind::Picked}, {"summoned", EventKind::Summoned}, {"flown", EventKind::Flown}, {"posted", EventKind::Posted}};
+  {"passed", EventKind::Passed}, {"moved", EventKind::Moved}, {"arrived", EventKind::Arrived}, {"picked", EventKind::Picked}, {"summoned", EventKind::Summoned}, {"flown", EventKind::Flown}, {"posted", EventKind::Posted},
+  {"skipped", EventKind::Skipped}, {"chosen", EventKind::Chosen}, {"repaid", EventKind::Repaid}, {"enacted", EventKind::Enacted}, {"foresaw", EventKind::Foresaw}};
 template <size_t N, class T> bool find(const std::pair<const char*, T> (&list)[N], const std::string& name, T& to) { for (const auto& [n, v] : list) if (name == n) { to = v; return true; } return false; }
 }
 LessonStep readStep(const jsonio::Json& j) {
@@ -46,7 +47,7 @@ bool Lessons::load(const std::string& file, const std::vector<CharacterDef>& def
 float LessonStep::counts(const World& w, const Event& e, int me) const {
   const auto& all = w.fighters();
   const auto there = [&](int id) { return id >= 0 && size_t(id) < all.size(); };
-  int by = e.fighter;
+  int by = e.kind == EventKind::Skipped ? e.other : e.fighter;      // of who is thrown ahead the event says who did it as well
   if (there(by) && all[size_t(by)].brain == Brain::Creature && all[size_t(by)].owner >= 0) by = all[size_t(by)].owner;      // what it has called
   if (by != me || !there(by) || what == What::Walk) return 0;
   if (e.kind != (what == What::Cast ? EventKind::CastStart : what == What::Hit ? EventKind::Hit : kind)) return 0;

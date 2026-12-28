@@ -479,3 +479,42 @@ def vesna_painting(p):
     p.sparks(9, (2.2, .5, .15), (.0012, .0026), where=(0, 1, .1, .7), bright=(.4, 1.1))
     p.smoke((.12, .17, .12), .45, 3, p.step(.70, 1, p.y), stretch=(2, 1))
     return p.finish(saturation=1.05)
+
+
+# Paradox: between two hours. On his old side the bell tower stands in the flood, on his young side its clock still runs.
+@shot
+def paradox_shot(Shot):
+    s = Shot('paradox/paradox', 'idle', .5, ('head', 0, -.02, .09), see=.92, yaw=-10, pitch=2, lens=66, where=(.50, .43), glow=1.6, sky=(.55, .68, 1), sky_strength=.30)
+    s.light(-42, 32, WARM, 42, .5)
+    s.light(48, 18, MOON, 26, .7)
+    s.light(150, 28, (.60, .78, 1), 100, .5)
+    s.light(-145, 22, GOLD, 105, .5)
+    s.light(0, -30, WARM, 8, .9)
+    return s
+
+@painting
+def paradox_painting(p):
+    np = __import__('numpy')
+    p.sky((0, (.030, .045, .090)), (.55, (.070, .085, .125)), (1, (.016, .018, .030)))
+    left = p.step(.62, .38, p.x)
+    p.add(left * .9, (.120, .070, .022))
+    p.glow(.18, .34, .46, (.42, .25, .09))
+    p.glow(.84, .30, .40, (.10, .19, .36))
+    p.smoke((.09, .10, .13), .7, 2.4, stretch=(2.6, 1))
+    # the dial of the tower, as large as the sky, whole on the left and drowned in fog on the right
+    u, v = p.x - .5, p.y - .40
+    r, a = np.hypot(u, v), np.arctan2(u, -v)
+    near = lambda q, w: np.clip(1 - np.abs(q) / w, 0, 1)
+    ring = near(r - .455, .006) + .7 * near(r - .372, .004)
+    hour = np.abs((a / np.pi * 6 + .5) % 1 - .5) * np.pi / 6 * r
+    minute = np.abs((a / np.pi * 30 + .5) % 1 - .5) * np.pi / 30 * r
+    ring = np.maximum(ring, np.clip((.0085 - hour) / .003, 0, 1) * p.step(.380, .384, r) * p.step(.450, .446, r))
+    ring = np.maximum(ring, np.clip((.0028 - minute) / .002, 0, 1) * p.step(.425, .428, r) * p.step(.450, .446, r))
+    p.add(ring * (.30 + .70 * left), (.95, .62, .24))
+    p.add(ring * (1 - left) * .55, (.30, .48, .85))
+    p.smoke((.12, .13, .17), .55, 2.8, p.step(.45, .95, p.y), stretch=(3, 1))
+    p.put()
+    p.sparks(46, (1.9, 1.15, .40), (.0010, .0032), where=(0, .5, .1, .95), bright=(.2, .9))
+    p.sparks(40, (.7, 1.1, 1.9), (.0010, .0030), where=(.5, 1, .1, .95), bright=(.2, .8))
+    p.smoke((.07, .075, .10), .45, 3, p.step(.72, 1, p.y), stretch=(2.4, 1))
+    return p.finish(saturation=1.04)

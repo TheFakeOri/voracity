@@ -1378,6 +1378,9 @@ void Game::animateActor(size_t index, float dt) {
     drive.clock = std::max(0.f, (float(f.pulse) + ahead()) / float(world_->beat(f)) * kNods);
     if (f.playing() && f.stunned <= 0) drive.under = f.songSlot == Ult ? &k.grand : &k.play;
   }
+  v.widens = f.still > 0 && f.stillWide > v.wide && v.wide > 0 ? .15f : std::max(0.f, v.widens - dt);
+  v.wide = f.still > 0 ? f.stillWide : 0;
+  if (v.widens > 0 && f.act != Act::Dead && f.stunned <= 0) drive.under = &k.play;
   v.actor.update(drive, v.held, adt, cues_);
   for (const Actor::Cue& c : cues_) perform(index, c);
 }

@@ -143,5 +143,16 @@
     {"event": "posted", "count": 2, "say": "Open the map with {skill3} and give each fly its place with {attack}.", "why": "They wait there, watch for you, and you can switch into them. {skill3} again calls them back."},
     {"cast": "dash", "say": "Slow the world down with {dash}, and fly somewhere else.", "why": "Enemies only see a grey cloud until it is over."},
     {"cast": "ult", "say": "Send all of them hunting with {ult}.", "why": "They sting and burst by themselves, and take half the damage."}
+  ],
+  "paradox": [
+    {"hit": "attack", "count": 6, "say": "Hit the dummy six times with {attack}.", "why": "Every bullet leaves a second on it. The more it carries, the faster you shoot, dash and recover."},
+    {"event": "skipped", "say": "Keep shooting until it carries twelve.", "why": "Then it is thrown two seconds into the future, and all of them are gone."},
+    {"event": "chosen", "say": "Split in two with {skill}, shoot, and press it again next to the one you want to be.", "why": "What the other one suffered never happened. What it hit stays hit."},
+    {"event": "repaid", "say": "Call tomorrow's self with {skill2}. Then go back to its window and do what it did.", "why": "You are shown each step a moment ahead. What you get wrong costs health."},
+    {"event": "enacted", "say": "Turn {wheel} for Dress Rehearsal, press {skill2} and plan three seconds.", "why": "Then a second you does exactly that, while you are free to do something else."},
+    {"cast": "skill3", "say": "Stop a minute around the dummy with {skill3}, and keep the key down.", "why": "The bubble widens as long as you hold it. Only you can walk through it."},
+    {"cast": "dash", "say": "Skip a step with {dash}."},
+    {"event": "foresaw", "say": "Switch Premonition on or off with {camera}.", "why": "The outlines show where everybody will be in a moment."},
+    {"cast": "ult", "say": "Open a window into the past with {ult}, and walk through it.", "why": "For five seconds you are where the arena was five seconds ago. Everything since then is played again with what you changed."}
   ]
 }

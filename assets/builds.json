@@ -104,5 +104,12 @@
     "core": ["grim_primer", "last_flask"],
     "late": ["black_sun", "grave_refusal", "widening_echo"],
     "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "thick_hide", "when": "For tougher flies"}, {"item": "frost_phial", "when": "To slow them"}]
+  },
+  "paradox": {
+    "tip": "Many small shots, so everything that adds to each hit pays off. Then more health, to stand in the past without dying there.",
+    "start": ["field_dressing", "whetstone"],
+    "core": ["thunder_nail", "butchers_hone"],
+    "late": ["iron_storm", "grave_refusal"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "way_lantern", "when": "To dare more"}, {"item": "slowing_hex", "when": "Against dashing"}]
   }
 }
