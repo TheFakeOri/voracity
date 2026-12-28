@@ -17,10 +17,10 @@ bool World::prizeIn(float seconds) const {
   const float at = phaseTime_ + seconds;
   return prizes_ && phase_ == Phase::Fighting && d.exists() && !hunger() && at >= d.first - kStep / 2 && std::fmod(at - d.first + kStep / 2, d.every) < kStep;
 }
-// It has to be worth the way: the safe area leaves the middle alone, or only comes for it when there was time to take it.
+// It has to be worth the way: the edge of the safe area only comes for it when there was time to take it.
 bool World::prizeFits() const {
-  const glm::vec2 at = arena().prize.pos;
-  return !shrinks() || (!outside(at) && (glm::distance(at, maw_.next.pos) <= maw_.next.radius || closesIn() > kPrizeWarning + 12));
+  const Ring then = safeIn(kPrizeWarning + 12);
+  return !shrinks() || glm::distance(arena().prize.pos, then.pos) <= then.radius;
 }
 int World::inPrize(const Fighter& f) const { return prize_.kind && f.act != Act::Dead && f.brain != Brain::Creature && f.brain != Brain::Dummy && f.bay == Bay::Out && glm::distance(f.pos, arena().prize.pos) <= arena().prize.radius; }
 

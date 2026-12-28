@@ -676,7 +676,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "haste", "hear", "loaded" or "bore".
 //              fx = "found": slot and pick tell what it was, amount = its rarity (attack) or how many there are now
 //  ShieldBroke fighter
-//  Hunger      pick = the stage of the safe area, pos = the middle of what it closes to, amount = 1 it begins to close, 0 it is known where to
+//  Hunger      pick = 0 the safe area begins to shrink, 1 nothing is left of it; pos = its middle
 //  Drew        fighter, slot, pick: the card, amount = cards in the hand now. Discarded: the same for one that was given up
 //  Offered     fighter: new cards to choose from. Drafted: slot, pick = the one that was taken
 //  Grown       fighter, other = the thing that hangs there now, pos, amount = its storeys
@@ -900,11 +900,10 @@ public:
   float roundLimit() const { return limit_; }
   // The safe area, see maw.cpp. It keeps its last size until the next round.
   struct Ring { glm::vec2 pos{0}; float radius = 0; };
-  bool shrinks() const { return maw_.stage >= 0; }           // there is one in this round
+  bool shrinks() const { return maw_.on; }           // there is one in this round
   const Ring& safe() const { return maw_.now; }
-  const Ring& safeNext() const { return maw_.next; }         // what it closes to; everybody may know
-  float closesIn() const;                                    // seconds until it begins to, zero or less while it does
-  float closedIn() const;                                    // and until it has
+  Ring safeIn(float seconds) const;                          // what will be left of it by then
+  float closedIn() const;                                    // seconds until nothing is
   bool outside(glm::vec2 p) const { return shrinks() && glm::distance(p, maw_.now.pos) > maw_.now.radius; }
   bool bitten(const Fighter&) const;                         // loses health now
   float bite() const;                                        // the share of the full health that this takes every second
@@ -944,7 +943,7 @@ private:
   int inPrize(const Fighter&) const;                     // stands where it can take the prize
   bool prizes_ = false; Prize prize_;
   bool wild_ = false;                                    // see camps()
-  struct Maw { int8_t stage = -1; Ring last, next, now; } maw_;     // from last to next; now: in between
+  struct Maw { bool on = false; glm::vec2 end{0}; Ring now; } maw_;     // end: where it closes to
   Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app

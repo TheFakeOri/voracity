@@ -726,7 +726,7 @@ void Game::handle(const Event& e) {
   }
   if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
   if (middle(e)) return;
-  if (e.kind == EventKind::Hunger) { if (e.amount > 0) camera_.shake(.4f), hud_.closes(e.pick); return; }
+  if (e.kind == EventKind::Hunger) { camera_.shake(.4f); if (e.pick == 0) hud_.closes(); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
   if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.reset(); idle(); return; }
   if (!valid(e.fighter)) return;

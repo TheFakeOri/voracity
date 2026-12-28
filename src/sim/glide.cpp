@@ -65,7 +65,7 @@ void World::Ops::steer(const Fighter& self, Input& in) {
     const float room = glm::distance(t.pos, m.seenPos), far = glm::distance(t.pos, self.pos) - (weak ? 1.5f * std::min(12.f, room) : 0.f);
     if (room > 5 && far < best && !w.outside(t.pos)) best = far, goal = t.pos + glm::vec2(0, .9f);
   }
-  if (w.outside(goal) && !w.hunger()) goal = w.maw_.next.pos;
+  if (w.outside(goal) && !w.hunger()) goal = w.maw_.end;
   goal = freeSpot(w.ground(), glm::clamp(goal, -w.arena().half + 1.f, w.arena().half - 1.f), w.def(self.def).width());
   in.aim = goal;
   const GlideDef& g = w.def(self.def).glide;

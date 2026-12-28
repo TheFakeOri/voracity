@@ -5,9 +5,7 @@
 namespace vor::maw {
 Maw edge(const World& w) {
   if (!w.shrinks()) return {};
-  const World::Ring &now = w.safe(), &next = w.safeNext();
-  const bool fights = w.phase() == Phase::Fighting;
-  return {now.pos, now.radius, next.pos, fights ? next.radius : 0.f, 1, fights && w.closesIn() <= 0 ? 1.f : 0.f};
+  return {w.safe().pos, w.safe().radius, 1};
 }
 
 void teeth(FrameScene& s, ModelId fang, glm::vec2 around) {
@@ -17,7 +15,6 @@ void teeth(FrameScene& s, ModelId fang, glm::vec2 around) {
   const float off = glm::distance(around, now.pos) - now.radius;
   if (off < -kSight - kLast || off > kSight + kLast) return;
   const float time = s.time;
-  const bool gnaws = now.closing > .5f;
   const auto dice = [](int x, int y, uint32_t salt) { uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u + salt * 2246822519u; h = (h ^ h >> 13) * 1274126177u; return float((h ^ h >> 16) & 0xffff) / 65535.f; };
   const glm::ivec2 lo(glm::floor((around - kSight) / kApart)), hi(glm::ceil((around + kSight) / kApart));
   for (int y = lo.y; y <= hi.y; ++y) for (int x = lo.x; x <= hi.x; ++x) {
@@ -27,7 +24,7 @@ void teeth(FrameScene& s, ModelId fang, glm::vec2 around) {
     const auto smooth = [](float t) { return t * t * (3 - 2 * t); };
     const float up = smooth(saturate((far - kFirst) / .8f)) * (1 - smooth(saturate((far - 1.6f - own) / .8f)));
     if (up <= .02f) continue;
-    const float size = glm::mix(.19f, .37f, own * own) * (far < 1.2f ? 1.f : .85f), beat = (gnaws ? .07f : .025f) * std::sin(time * (gnaws ? 5.f : 1.3f) + 6.28f * dice(x, y, 4));
+    const float size = glm::mix(.19f, .37f, own * own) * (far < 1.2f ? 1.f : .85f), beat = .05f * std::sin(time * 3.2f + 6.28f * dice(x, y, 4));
     Instance i;
     i.model = fang;
     const float yaw = std::atan2(in.x, in.y) + .7f * (dice(x, y, 5) - .5f);          // they bend inwards
