@@ -306,7 +306,8 @@ void a_hex_holds_everybody() {
         const float free = far(false), held = far(true);
         if (c.coil.exists()) continue;           // never stands still
         moved += free > 1.2f && held < .1f;
-        if (free > 1.2f && held > .1f) ++failures, std::printf("  %s, %s: %g m, hexed %g m\n", c.id.c_str(), c.ability(slot, pick).name.c_str(), double(free), double(held));
+        const bool goesOn = std::any_of(c.ability(slot, pick).effects.begin(), c.ability(slot, pick).effects.end(), [](const Effect& e) { return e.spends; });      // in another body, which was there before
+        if (free > 1.2f && held > .1f && !goesOn) ++failures, std::printf("  %s, %s: %g m, hexed %g m\n", c.id.c_str(), c.ability(slot, pick).name.c_str(), double(free), double(held));
       }
   }
   CHECK(moved >= 16);

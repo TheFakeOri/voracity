@@ -2041,7 +2041,7 @@ TEST(damage, weapons_are_physical_and_abilities_magical) {
     };
     for (int s = 0; s < SlotCount; ++s)
       for (int i = 0; i < c.choices(s); ++i) {
-        const DamageType type = (s == Attack || s == AltAttack) && c.summon.life <= 0 && !(s == Attack && c.id == "phase") ? DamageType::Physical : DamageType::Magical;     // Phase shoots radiation
+        const DamageType type = (s == Attack || s == AltAttack) && (c.summon.life <= 0 || c.id == "vesna_fly") && !(s == Attack && c.id == "phase") ? DamageType::Physical : DamageType::Magical;     // Phase shoots radiation, and a fly stings like the one that is flown
         all(c.ability(s, i).effects, type), all(c.ability(s, i).raged, type);
       }
     for (const ThingDef& t : c.things) all(t.effects, DamageType::Magical);

@@ -9,7 +9,6 @@
 namespace vor {
 namespace {
 constexpr float kFlies = 1.12f;                // metres above the ground
-glm::vec3 whiter(glm::vec3 c, float k) { return glm::mix(c, glm::vec3(1), k); }
 const glm::vec3 kGrey(.50f, .53f, .56f), kAmber(1.f, .46f, .06f);
 }
 

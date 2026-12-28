@@ -4,7 +4,7 @@
  "model": "models/vesna/vesna.glb",
  "health": 120,
  "speed": 5.4,
- "radius": 0.34,
+ "radius": 0.36,
  "color": [
   0.62,
   0.86,
