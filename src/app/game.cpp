@@ -726,7 +726,7 @@ void Game::handle(const Event& e) {
   }
   if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
   if (middle(e)) return;
-  if (e.kind == EventKind::Hunger) { if (e.amount > 0) camera_.shake(.4f), hud_.closes(e.pick); return; }
+  if (e.kind == EventKind::Hunger) { camera_.shake(.4f); if (e.pick == 0) hud_.closes(); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
   if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.reset(); idle(); return; }
   if (!valid(e.fighter)) return;
@@ -784,9 +784,7 @@ void Game::handle(const Event& e) {
         if (list[i].kind != EffectKind::Dash && list[i].fx == e.fx) { effect = &list[i]; v.fired = int(i) + 1; }
       if (!effect && e.item < 0) effect = effectOf(e);      // a note
       if (!effect || !shown) break;
-      if (effect->kind == EffectKind::Aid && effect->guard > 0 && effect->guardAngle < 3) {      // the blade is turned to meet a shot
-        effects_.slash(e.fighter, e.pos, e.dir, effect->guardReach, effect->guardAngle, style, v.actor.ready() ? v.actor.sweep() : -1.f);
-      } else if (effect->kind == EffectKind::MeleeCone) {
+      if (effect->kind == EffectKind::MeleeCone) {
         effects_.slash(e.fighter, e.pos, e.dir, e.amount, e.item >= 0 ? effect->halfAngle : scaled(*effect, world_->extent(f, e.slot)).halfAngle, style, v.actor.ready() ? v.actor.sweep() : -1.f), v.sway += e.dir * 1.7f;
         if (effect->guard > 0 && e.fighter == me_) camera_.shake(effect->damage > 30 ? .22f : .07f);
       } else if (effect->kind == EffectKind::Beam) effects_.ignition(tipOf(size_t(e.fighter)), e.dir, style), camera_.shake(.45f * nearness(e.pos));

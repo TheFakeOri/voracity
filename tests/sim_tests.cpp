@@ -2946,8 +2946,8 @@ ArenaDef field(std::vector<Wall> walls) {
   a.half = {40, 26}, a.spawns = {{-30, 0}, {30, 0}}, a.walls = std::move(walls);
   return a;
 }
-// The safe area: known before it closes, always inside the last one, and gone in the end.
-TEST(round, the_safe_area_closes_in_stages) {
+// The safe area: it never stops shrinking, stays inside what it was, and is gone in the end.
+TEST(round, the_safe_area_never_stops_shrinking) {
   const CharacterDef c = brawler();
   for (uint32_t seed = 1; seed < 9; ++seed) {
     World w(field({}), {c}, seed);
@@ -2957,22 +2957,26 @@ TEST(round, the_safe_area_closes_in_stages) {
     w.playTo(3, 100);
     std::vector<Input> in(2);
     CHECK(!w.shrinks() && !w.outside({39, 25}));
-    int known = 0, closes = 0;
-    World::Ring before{};
-    while (w.phase() != Phase::RoundOver && !w.hunger()) {
-      const World::Ring next = w.safeNext(), now = w.safe();
-      const bool waits = w.shrinks() && w.closesIn() > World::kStep * 2;
-      for (size_t i = 0; i < 2; ++i) if (const vec2 to = next.pos - w.fighters()[i].pos; w.shrinks()) in[i].move = glm::length(to) > 1 ? glm::normalize(to) : vec2(0);
+    int begins = 0, ends = 0;
+    World::Ring before{}, promised{};
+    float when = 0;
+    while (w.phase() != Phase::RoundOver && !ends) {
+      for (size_t i = 0; i < 2; ++i) if (const vec2 to = w.safeIn(100).pos - w.fighters()[i].pos; w.shrinks()) in[i].move = glm::length(to) > 1 ? glm::normalize(to) : vec2(0);
       w.step(in.data(), 2);
       if (w.phase() != Phase::Fighting) continue;
       CHECK(w.shrinks());
-      if (waits) { NEAR(w.safe().radius, now.radius, 1e-4f); NEAR(glm::distance(w.safeNext().pos, next.pos), 0, 1e-4f); }       // it says where it goes and keeps to that
-      if (before.radius > 0) CHECK(w.safe().radius <= before.radius + 1e-3f && glm::distance(w.safe().pos, before.pos) <= before.radius - w.safe().radius + 1e-2f);
-      CHECK(glm::distance(w.safeNext().pos, w.safe().pos) <= w.safe().radius - w.safeNext().radius + 1e-2f);
-      before = w.safe();
-      for (const Event& e : w.events()) if (e.kind == EventKind::Hunger) { (e.amount > 0 ? closes : known) += 1; NEAR(glm::distance(e.pos, w.safeNext().pos), 0, 1e-4f); }
+      const World::Ring now = w.safe();
+      if (before.radius > 0) {
+        CHECK(glm::distance(now.pos, before.pos) <= before.radius - now.radius + 1e-3f && before.radius - now.radius < .03f);       // no leaps
+        if (w.phaseTime() > 5 && !w.hunger()) CHECK(now.radius < before.radius);
+      }
+      if (w.phaseTime() < 3.9f) CHECK(!w.outside({39, 25}) && !w.outside({-39, -25}));
+      before = now;
+      if (when == 0 && w.phaseTime() > 30) promised = w.safeIn(20), when = w.phaseTime() + 20;
+      if (when > 0 && std::abs(w.phaseTime() - when) < World::kStep / 2) { NEAR(now.radius, promised.radius, .02f); NEAR(glm::distance(now.pos, promised.pos), 0, .02f); }
+      for (const Event& e : w.events()) if (e.kind == EventKind::Hunger) (e.pick ? ends : begins) += 1;
     }
-    CHECK(known == 3 && closes == 4);
+    CHECK(begins == 1 && ends == 1);
     CHECK(w.hunger() && w.safe().radius < .05f);
   }
 }
@@ -3307,52 +3311,6 @@ TEST(blade, only_a_well_timed_swing_sends_a_shot_home) {
   for (int i = -4; i < 20; ++i) window += meets(i).back;
   std::printf("  a bullet can be met for %d steps\n", window);
   CHECK(window >= 5 && window <= 9);             // about a tenth of a second
-}
-// Between two blows a new press turns the blade: no damage, but it meets shots, and that much sooner than the next blow could.
-TEST(blade, the_blade_turns_between_two_blows) {
-  const AbilityDef swing = weaver()[0].abilities[Attack], turn = weaver()[0].more[Attack][1];
-  CHECK(turn.from == AbilityDef::From::Between && turn.rest < swing.cooldown * .7f);
-  const auto starts = [](Rig& r, int pick) { int n = 0; for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.fighter == 0 && e.slot == Attack && e.pick == pick; return n; };
-  // Held down it only ever cuts, in its own rhythm.
-  Rig held(flat(), weaver(), 0, {-1.6f, 0}, Brain::Dummy, {0, 0});
-  held.in.hold[Attack] = true;
-  int cuts = 0, turns = 0;
-  for (int i = 0; i < 185; ++i) held.step(), cuts += starts(held, 0), turns += starts(held, 2);
-  CHECK(cuts == 4 && turns == 0);
-  // Pressed again and again it does both, and the turns neither hurt nor hold the cuts up for long.
-  Rig fast(flat(), weaver(), 0, {-1.6f, 0}, Brain::Dummy, {0, 0});
-  fast.in.aim = {0, 0};
-  int last = -100, apart = 1000;
-  cuts = turns = 0;
-  for (int i = 0; i < 185; ++i) {
-    fast.in.hold[Attack] = i % 10 < 3;
-    fast.step();
-    const int cut = starts(fast, 0), turned = starts(fast, 2);
-    if (cut || turned) apart = std::min(apart, i - last), last = i;
-    cuts += cut, turns += turned;
-  }
-  if (cuts < 3 || turns < 2) std::printf("  %d cuts, %d turns\n", cuts, turns);
-  CHECK(cuts >= 3 && turns >= 2 && fast.hits > 0 && fast.hits <= cuts);      // the dummy is pushed out of reach
-  CHECK(apart >= 12);
-  // A shot that comes too soon after a blow for the next one is sent back all the same.
-  int back = 0;
-  for (int press = 36; press < 56; ++press) {
-    Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
-    std::vector<Input> both(2);
-    both[0].aim = {3, 0}, both[1].aim = {-3, 0};
-    for (int i = 0; i < 59; ++i) {
-      both[0].hold[Attack] = i == 0 || i == press;
-      both[1].hold[Attack] = i >= 40 && i < 43;
-      r.w.step(both.data(), 2);
-      back += count(r.w, EventKind::Reflected);
-    }
-  }
-  std::printf("  met by turning the blade in %d of 20 tries\n", back);
-  CHECK(back >= 5 && back <= 9);
-  // Not without the blade.
-  Rig gone(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
-  gone.tap(Skill2), gone.step(50), gone.tap(Attack), gone.step(20);
-  CHECK(gone.w.away(gone.me()) && gone.w.between(gone.me()) == 0);
 }
 TEST(blade, holding_a_charge_sends_nothing_back) {
   Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
@@ -4861,7 +4819,7 @@ TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swip
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap", "card_hop", "high_leap", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "call_cathedral_stag", "call_inkhound", "call_candle_shepherd", "call_tollgate_ox",
   "jaw_of_debts", "hanging_verdict", "mirror_grave", "bramble_cellar", "widow_lantern", "ember_writ", "ninefold_blades", "borrowed_hour", "magpies_due", "wax_seal", "long_winter", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
 TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
-TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "turned_blade", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
+TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
 TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "doorman", "last_word", "sounding_stake", "red_draw", "quickwire", "deadhand", "core_rounds", "slide", "way_out"}); }
 // Bots win less with Vorago than with anybody else, on purpose: in real hands the body did too much.
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace"}, .15); }

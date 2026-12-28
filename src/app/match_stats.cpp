@@ -51,7 +51,7 @@ void MatchStats::event(const World& w, const Event& e) {
     case EventKind::CastStart: if (s && e.slot != Attack && e.slot != AltAttack && e.slot != SwapBack) ++s->casts; break;
     case EventKind::Aided: if (s && (e.fx == "heal" || e.fx == "shield")) s->mended += e.amount; break;
     case EventKind::Purged: if (s) s->mended += e.amount; break;
-    case EventKind::Hunger: hunger_ = hunger_ || (e.pick == 3 && e.amount > 0); break;   // the last circle has begun to close
+    case EventKind::Hunger: hunger_ = hunger_ || e.pick == 1; break;   // nothing was safe any more
     case EventKind::RoundWon: {
       MatchReport::Round r;
       r.team = int(e.amount);

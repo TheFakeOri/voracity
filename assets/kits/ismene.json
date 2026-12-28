@@ -18,8 +18,7 @@
   "charge": { "clip": "draw", "upper": true },
   "weapons": [
     { "model": "selvage", "stance": "blade", "fire": { "clip": "slash", "either": ["slash_back", "cleave"], "strike": 0.262, "upper": true } },
-    { "stance": "bare", "fire": { "clip": "spur", "strike": 0.18 } },
-    { "model": "selvage", "stance": "blade", "fire": { "clip": "slash_back", "strike": 0.262, "upper": true } }
+    { "stance": "bare", "fire": { "clip": "spur", "strike": 0.18 } }
   ],
   "abilities": {
     "draw_taut": { "clip": "strike", "strike": 0.224, "lands": 1 },

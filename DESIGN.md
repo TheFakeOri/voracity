@@ -160,8 +160,6 @@ Everything that decides a fight is in the simulation and in `assets/characters`.
   `Projectile::def` keeps the character it came from, so its look, sound and name stay the same; use that instead of the owner's. `heavy` ones can't be sent back.
 - **Lines.** `beam` lasts for `duration` and follows the aim by `turn`; `World::beam` is the one that is on and `World::ray` how far it gets. `rays` leave a thing in `lines` directions. `pull` of a thing drags opponents in and swallows shots. `web` on a dash pulls to the aimed point.
 - **Choices with a wait of their own.** `rest` counts for one choice, `cooldown` for the whole key. Ask `World::wait` with a pick.
-- **Between two blows.** The choice of the attack that is `from` "between" is what a new press does while the attack still cools down (`World::between`), so that Ismene can send shots back sooner than she can cut again. Its `rest` runs from the last blow or the last time it was done.
-  A key that is held never does it, a press less than `kSoon` before the next blow waits for the blow, and the blow may follow as soon as its `castTime` is over.
 - **A blow that meets nothing.** `missed` of an attack is how long it then has to rest, 0 = off. Nobody uses it for now: it was 3.5 for Ismene's Selvage, and that number in `ismene.json` brings it back. `Memory::vain` runs from the blow until its `guard` is over, and whatever it meets ends it (`Ops::met`): an opponent, a thing with health, a shot, beam or ray it stops. The wait goes on the same clock as `rest`, so other choices of the key don't wait. `World::missed` tells what is left of it.
 - **A sheath** (`sheath.cpp`, `CharacterDef::sheath`). `Fighter::sheathed` says whether the weapon is put away; rounds begin that way. `blade` of an effect ("in" or "out") changes it, and the choice that is `from` "sheathed" takes the place of the attack
   while it is. The kit has a stance for each of the two.
@@ -309,17 +307,17 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 - **Bots.** The grid for `A*` has 128 squares along the longer side at most. A bot that loses sight of its opponent searches around the place where it saw them last.
 - **Finding each other.** Players get no hint where opponents are: a rule of the game. `ArenaDef::knell` is off in Knellwater for that reason; where a file sets it, `Ops::knell` sets everybody's `Fighter::shown` and tells bots where their target is; the event `Knell` rings the bell. `ArenaDef::stride`: `Ops::strides` makes whoever is alone run faster, after 2.5 s without a blow and with no opponent in view within 15 m. `Hud::chart` shows teammates, never opponents.
 - **Chests.** `Ops::stock` keeps the usual number within reach of whoever looks for them, and adds some far off at the start of a round, more on a larger arena.
-- **Time.** `ArenaDef::limit` replaces the usual 90 s. The stages of the safe area are shares of it.
+- **Time.** `ArenaDef::limit` replaces the usual 90 s. The safe area takes that long to close.
 
 ## The safe area
 
 `src/sim/maw.cpp` closes the arena in while a round goes on. Code calls it the maw, players read "the hunger" and "safe area".
 
-- **Stages.** `kStages`: how long each waits, how long it closes, how much radius it leaves and what it bites. At the start of a stage the next circle is drawn and everybody can see it; it always lies inside the one before, and its middle can be walked to. The first one stays near the middle of the arena, or whoever starts on the right side would get it as a gift. At `roundLimit()` nothing is left and the bite grows every second, so a round always ends.
+- **One movement.** `safeIn` is all of it: a circle around the whole arena shrinks without a break towards a place drawn for the round, fast at first and slower later, and its middle moves along. The place can be walked to and lies near the middle of the arena, or whoever starts on the right side would get it as a gift. At `roundLimit()` nothing is left and the bite grows every second, so a round always ends. Nobody is told where it closes to.
 - **The bite** is a share of full health and passes shields. Dummies and creatures are spared (camps outside just don't come back), and so is whoever is in Fulmar's hangar until the very end.
-- **Asking.** `World::safe`, `safeNext`, `closesIn`, `closedIn`, `outside(place)`, `bitten(fighter)`. Anything that sends somebody to a place should ask `outside` first.
-- **Bots.** `Ops::haven` tells them where to go. They leave in time for the way they have, look for nobody and nothing outside the next circle, and only fight on when the opponent is close.
-- **Events.** `EventKind::Hunger`: `pick` is the stage, `amount` 0 when the next circle is known and 1 when it begins to close, `pos` its middle.
+- **Asking.** `World::safe`, `safeIn(seconds)`, `closedIn`, `outside(place)`, `bitten(fighter)`. Anything that sends somebody to a place should ask `outside` first.
+- **Bots.** `Ops::haven` tells them where to go. They leave in time for the way they have, look for nobody and nothing where the edge will soon be, and only fight on when the opponent is close.
+- **Events.** `EventKind::Hunger`: `pick` 0 when it begins to shrink, 1 when nothing is left.
 - **Looks.** `FrameScene::maw` goes to `composite.frag`, which draws the edge from the depth of the picture, so it lies on every ground and costs no geometry: `jaw` the burning line with its cracks and curtain, `eaten` what is outside. Fulmar's flat page gets a row of teeth, the Hush hears the line. `src/app/maw_view.cpp` adds the fangs that rise where the edge is near. All of it is the same at every quality level.
 
 ## Wild creatures

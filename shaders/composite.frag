@@ -81,7 +81,7 @@ vec4 jaw(vec2 uv, out vec3 p) {
   if (flat_) p = eye + ray * (-eye.y / ray.y), ray = p - eye;
   float far = length(ray), px = 2.0 * far / (abs(F.proj[1][1]) * F.window.y);        // metres in a pixel
   vec2 from = p.xz - F.maw.xy;
-  float l = length(from), d = l - F.maw.z, around = atan(from.y, from.x) * F.maw.z, beat = 0.86 + 0.14 * sin(t * (F.mawNext.w > 0.5 ? 6.0 : 2.0));
+  float l = length(from), d = l - F.maw.z, around = atan(from.y, from.x) * F.maw.z, beat = 0.86 + 0.14 * sin(t * 4.0);
   float low_ = 1.0 - smoothstep(4.0, 11.0, p.y);                                      // the sky and high towers stay as they are, seen from inside
   if (distance(eye.xz, F.maw.xy) > F.maw.z && !flat_) low_ = max(low_, 0.75);
   else if (depth >= 1.0 && !flat_) low_ = 0.75 * exp(-max(ray.y / far, 0.0) * 9.0), p = eye + ray / far * 30.0;       // a red haze over the horizon
@@ -115,11 +115,6 @@ vec4 jaw(vec2 uv, out vec3 p) {
     }
   }
   light *= 1.0 - 0.4 * F.dark.x;                                                       // or it would outshine everything for somebody in the dark
-  if (F.mawNext.z > 0.0 && p.y < 0.6) {                                                // where it goes to
-    vec2 to = p.xz - F.mawNext.xy;
-    float dn = abs(length(to) - F.mawNext.z), line = max(0.045, px * 0.9), dash = step(0.38, fract(atan(to.y, to.x) * F.mawNext.z / 1.6));
-    light += vec3(0.80, 0.72, 0.55) * (1.0 - smoothstep(line * 0.5, line * 1.5, dn)) * dash * 0.55 * (1.0 - 0.7 * F.dark.x);
-  }
   return vec4(light, smoothstep(0.0, 1.6, d + 0.5 * (valueNoise(vec3(p.xz * 1.3, t * 0.4)) - 0.5) - 0.1) * low_) * F.maw.w;
 }
 // What lies outside loses its colours to a dull red, but whoever stands there can still be made out.

@@ -177,8 +177,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   // take the place of the usual one when they can be done, and never wait.
   // Away: while the weapon is thrown, it is what the key does instead. That one does wait, and so does Sheathed, while the weapon is in its sheath.
   // Answer: no key does it, only a blow that was waited for (Effect::answer). Fitted: takes the place of the usual one for good, once it was built in, see HangarDef.
-  // Between: of the attack. A new press does it while the blow itself is not ready again, see World::between(). Its `rest` also counts from the last blow.
-  enum class From : uint8_t { Anywhere, ToCard, OffCard, Again, Away, Sheathed, Answer, Fitted, Between } from = From::Anywhere;
+  enum class From : uint8_t { Anywhere, ToCard, OffCard, Again, Away, Sheathed, Answer, Fitted } from = From::Anywhere;
   float again = 0;                              // for this long after it started, the same key does the choice that is `from` "again"
   std::vector<Effect> last{};                   // replaces `effects` for the last shell in the gun; empty = no difference
   bool free() const { return from != From::Anywhere && from != From::Away && from != From::Sheathed && from != From::Fitted; }
@@ -682,7 +681,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Aided       fighter, amount = health or shield given, fx = "heal", "shield", "boost", "supply", "haste", "hear", "loaded" or "bore".
 //              fx = "found": slot and pick tell what it was, amount = its rarity (attack) or how many there are now
 //  ShieldBroke fighter
-//  Hunger      pick = the stage of the safe area, pos = the middle of what it closes to, amount = 1 it begins to close, 0 it is known where to
+//  Hunger      pick = 0 the safe area begins to shrink, 1 nothing is left of it; pos = its middle
 //  Drew        fighter, slot, pick: the card, amount = cards in the hand now. Discarded: the same for one that was given up
 //  Offered     fighter: new cards to choose from. Drafted: slot, pick = the one that was taken
 //  Grown       fighter, other = the thing that hangs there now, pos, amount = its storeys
@@ -735,7 +734,6 @@ public:
   static constexpr float kPullOut = .35f;                // seconds until a weapon just turned to can fire
   static constexpr float kCountdown = 1.5f, kRoundOver = 3.f, kBetween = 1.4f, kDummyRespawn = 2.f;
   static constexpr float kBuffer = .25f, kPatience = .7f;   // seconds a press is remembered: while its ability cools down, and in all while another move or a stun is in the way
-  static constexpr float kSoon = .12f;                  // a press this close to the next blow waits for it instead of doing what is `from` "between"
   static constexpr float kAfterBreak = .35f;             // seconds until a cast that was broken off can be tried again
   static constexpr float kAgainAnew = 1.5f;              // and to press the second part of an ability anew, if that was broken off
   static constexpr float kOpening = 5.f;   // of a real match, see opening()
@@ -878,7 +876,6 @@ public:
   float missed(const Fighter& f, int slot, int pick) const { return slot == Attack && pick < kCarried && def(f.def).ability(slot, pick).missed > 0 ? f.rack[slot][pick] : 0.f; }   // the part of that which is left after a blow that met nothing
   int chosen(int def, int slot) const { int n = 0; for (int i = 0; i < this->def(def).choices(slot); ++i) n += this->def(def).ability(slot, i).chosen(); return n; }   // how many the player turns through
   bool away(const Fighter& f) const;                         // the weapon is thrown
-  int between(const Fighter& f) const;                       // the choice of the attack that a press does right now, before the next blow is ready; 0 = none
   float ray(glm::vec2 from, glm::vec2 dir, float range, float radius, int team, int* struck = nullptr) const;   // how far a beam gets; struck: the opponent it stops at, or -1
   std::optional<Effect> beam(const Fighter& f) const;                // the one that is on right now, or null
   bool queued(const Fighter& f, int slot) const;             // it was pressed during something else and follows as soon as it can
@@ -908,11 +905,10 @@ public:
   float roundLimit() const { return limit_; }
   // The safe area, see maw.cpp. It keeps its last size until the next round.
   struct Ring { glm::vec2 pos{0}; float radius = 0; };
-  bool shrinks() const { return maw_.stage >= 0; }           // there is one in this round
+  bool shrinks() const { return maw_.on; }           // there is one in this round
   const Ring& safe() const { return maw_.now; }
-  const Ring& safeNext() const { return maw_.next; }         // what it closes to; everybody may know
-  float closesIn() const;                                    // seconds until it begins to, zero or less while it does
-  float closedIn() const;                                    // and until it has
+  Ring safeIn(float seconds) const;                          // what will be left of it by then
+  float closedIn() const;                                    // seconds until nothing is
   bool outside(glm::vec2 p) const { return shrinks() && glm::distance(p, maw_.now.pos) > maw_.now.radius; }
   bool bitten(const Fighter&) const;                         // loses health now
   float bite() const;                                        // the share of the full health that this takes every second
@@ -952,7 +948,7 @@ private:
   int inPrize(const Fighter&) const;                     // stands where it can take the prize
   bool prizes_ = false; Prize prize_;
   bool wild_ = false;                                    // see camps()
-  struct Maw { int8_t stage = -1; Ring last, next, now; } maw_;     // from last to next; now: in between
+  struct Maw { bool on = false; glm::vec2 end{0}; Ring now; } maw_;     // end: where it closes to
   Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one
   struct Ops; friend struct Ops;
   struct Memory {  // per fighter: what does not concern the app
