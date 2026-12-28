@@ -218,6 +218,7 @@ private:
   void swarm(size_t index, float dt);         // every frame
   void swarm(FrameScene&, size_t index) const;
   void dread(FrameScene&, size_t index, float r) const;
+  float hovers(const Fighter&, float dead) const;
   void posts(FrameScene&) const;              // where the flies of the player are sent
   void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
   int nextFly_ = -1;                          // the body the player's swarm would change to now

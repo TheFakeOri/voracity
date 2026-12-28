@@ -53,6 +53,7 @@ bool World::affords(const Fighter& f, int slot, int pick) const {
   const AbilityDef& a = def(f.def).ability(slot, pick);
   if (std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) && !std::any_of(projectiles_.begin(), projectiles_.end(), [&](const Projectile& p) { return bursts(f, p); })) return false;
   if (swarms(f) && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Hatch; }) && bodies(f) >= def(f.self).swarm.most) return false;
+  if (swarms(f) && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Post; }) && bodies(f) < 2) return false;      // nobody to send
   return a.needed.empty() || pays(f, a.needed, a.found > 0 ? slot * kCarried + pick : int(kNoCard));
 }
 bool World::sooner(const Fighter& f, int slot) const {

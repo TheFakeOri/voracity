@@ -89,7 +89,7 @@ void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at,
   i.model = look.model, i.rim = rim, i.dissolve = 1 - shown_, i.dye = dyeOf(dye_);
   i.blink = fell_ ? 1.f : blinking(idle_, eyes_);
   const float up = actor_.ready() ? std::min(.8f, actor_.height()) : 0.f, facing = actor_.ready() ? actor_.facing() : facing_;
-  i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), at + glm::vec3(0, up, 0)), facing + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
+  i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), at + glm::vec3(0, up, 0)), facing + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(c.defs[size_t(def_)].swarm.exists() ? 1.f : look.scale));      // one of a swarm is shown large, or nobody could see what it looks like
   if (actor_.ready()) actor_.pose(i);
   else anim_.apply(i);
   if (c.defs[size_t(def_)].rage.exists()) i.glow = .25f;

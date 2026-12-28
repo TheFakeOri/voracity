@@ -67,14 +67,13 @@ void Hud::swarm(Ui& ui, const World& w, const Fighter& f) const {
     ui.text({at.x, at.y + 29}, f.cooldown[Skill2] > .05f ? "The next one hatches in " + amountText(std::max(.1f, f.cooldown[Skill2])) + " s, where you point" : "Hatching", {18, kDim, kPlain, .01f, 1});
   } else {
     int nth = 1, all = 0;
-    for (const Fighter& o : w.fighters()) if (o.act != Act::Dead && ((o.fly && o.owner == f.id) || o.id == f.id)) ++all, nth += o.told;
-    const Fighter* next = w.toPost(f);
+    for (const Fighter& o : w.fighters()) if (o.act != Act::Dead && o.fly && o.owner == f.id) ++all, nth += o.told;
     band(96), left = saturate(f.posting / 8);
-    ui.text(at, next && next->id == f.id ? "A place for the one you fly" : "A place for fly " + std::to_string(std::min(nth, all)) + " of " + std::to_string(all), {30, kBone, kTitle, .05f, 1});
-    const std::string place = "Send it there", back = "Enough";
-    const float gap = 10, wide = Ui::keyWidth("LMB", 22) + gap + Ui::width(place, {18, kDim, kPlain}) + 28 + Ui::keyWidth("RMB", 22) + gap + Ui::width(back, {18, kDim, kPlain});
+    ui.text(at, all == 1 ? "A place for the other fly" : "A place for fly " + std::to_string(std::min(nth, all)) + " of " + std::to_string(all), {30, kBone, kTitle, .05f, 1});
+    const std::string place = "Send it there", here = nth > 1 ? "The rest to me" : all == 1 ? "To me" : "All to me", back = "Enough";
+    const float gap = 10, wide = Ui::keyWidth("LMB", 22) + gap + Ui::width(place, {18, kDim, kPlain}) + 28 + Ui::keyWidth("3", 22) + gap + Ui::width(here, {18, kDim, kPlain}) + 28 + Ui::keyWidth("RMB", 22) + gap + Ui::width(back, {18, kDim, kPlain});
     float x = at.x - wide / 2;
-    for (const auto& [key, text] : {std::pair<const char*, const std::string&>{"LMB", place}, {"RMB", back}}) {
+    for (const auto& [key, text] : {std::pair<const char*, const std::string&>{"LMB", place}, {"3", here}, {"RMB", back}}) {
       ui.key({x, at.y + 31}, key, 22, 1), x += Ui::keyWidth(key, 22) + gap;
       ui.text({x, at.y + 31}, text, {18, kDim, kPlain}), x += Ui::width(text, {18, kDim, kPlain}) + 28;
     }
@@ -441,19 +440,18 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   if (def.swarm.exists()) {                        // its bodies: the one that is flown first, then the others, each with what is left of it
     const float w = hb.size.x / float(def.swarm.most), full = world.bodyOf(f);
     int n = 0;
-    const auto cell = [&](float left, bool own, bool kept) {
+    const auto cell = [&](float left, bool own) {
       const Box b{{hb.pos.x + w * float(n) + 2, over - 14}, {w - 4, 9}};
       const glm::vec4 color = own ? kGlow : glm::vec4(glm::mix(def.color, glm::vec3(1), .12f) * .82f, 1);
       if (own) ui.soft(b, with(kGlow, .28f), 10, 3);
       ui.rect(b.grown(2), with(kInk, .88f), 3);
       if (left > 0) ui.shade({b.pos, {b.size.x * saturate(left / full), b.size.y}}, glm::mix(color, kInk, .35f), color, {1, 0}, 1);
       if (own) ui.frame(b.grown(2), with(kGlow, .85f), 1.5f, 3);
-      if (kept) ui.rect({{b.mid().x - 3, b.pos.y - 7}, {6, 4}}, with(kBone, .85f), 1);      // it waits at its place
       ++n;
     };
-    if (f.bay == Bay::Out && f.act != Act::Dead) cell(f.body, true, f.kept);
-    for (const Fighter& o : world.fighters()) if (o.fly && o.owner == f.id && o.act != Act::Dead && n < def.swarm.most) cell(o.health, false, o.kept);
-    while (n < def.swarm.most) cell(0, false, false);
+    if (f.bay == Bay::Out && f.act != Act::Dead) cell(f.body, true);
+    for (const Fighter& o : world.fighters()) if (o.fly && o.owner == f.id && o.act != Act::Dead && n < def.swarm.most) cell(o.health, false);
+    while (n < def.swarm.most) cell(0, false);
     over -= 27;
   }
   if (def.coil.exists()) {                         // how large it has grown

@@ -2,9 +2,10 @@
  "id": "vesna_fly",
  "name": "Vesna Cull",
  "model": "models/vesna/vesna.glb",
- "health": 26,
+ "health": 16,
  "speed": 5.4,
- "radius": 0.36,
+ "radius": 0.18,
+ "modelScale": 0.5,
  "color": [
   0.62,
   0.86,
@@ -58,7 +59,7 @@
     {
      "kind": "area_burst",
      "at": 0.5,
-     "damage": 18,
+     "damage": 14,
      "radius": 2.5,
      "knockback": 6,
      "spends": true,

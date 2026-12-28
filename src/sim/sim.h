@@ -410,7 +410,8 @@ struct SwarmDef { std::string fly; int index = -1;
   float sight = 9;                             // the player sees what is this close to any of them, unless a tall wall is in the way
   float hunts = 14;                            // and that far each of them goes for somebody during a Frenzy
   float reach = 8;                             // metres from where the last one fell to where a new one can hatch
-  float follow = 1.7f;                         // those without a post stay this close
+  float apart = 1.7f;                          // this far around the player they start, fly along, and gather when they are called
+  float joins = 1.4f, loses = 4;               // one that is this close to the player comes along, until it is so far away
   // A Slip: for `slow` seconds the player sees the world `slows` times slower than it is while its body moves on as usual, and then so much faster until the two are
   // together again. That is only a picture. In the world it moves for World::slipTime(), can neither be hurt nor do anything else, and opponents see no more than a cloud
   // as far around as it can have got.
@@ -638,8 +639,9 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t twin = 0;
   bool aloft() const { return height > 0 || rift > 0 || bay != Bay::Out; }     // not on the ground, or not in the world at all
   // One body of a swarm, see SwarmDef. fly: the seat of one that its owner doesn't fly just now; body: what is left of the one that is flown, for the others that is
-  // `health`; spent: it went up in its own blast; kept: it stays at `post`, or the player's own one is on the way there; told: it has been sent there since the last Post began.
-  bool fly = false, spent = false, kept = false, told = false; float body = 0; glm::vec2 post{0};
+  // `health`; spent: it went up in its own blast; told: it has been sent to its `post` since the last Post began. along: it moves with the one that is flown;
+  // kept: it was sent to where it is, and doesn't come along before the player has been somewhere else. All others stay where they are, which is their `post` then.
+  bool fly = false, spent = false, told = false, along = false, kept = false; float body = 0; glm::vec2 post{0};
   float posting = 0, frenzy = 0;                           // seconds left to send them to their places, and of the hunt
   float slip = 0, slipFor = 0; glm::vec2 slipFrom{0};      // seconds left of a slip, how long it takes in all, and where it began
   float fresh = 0; std::vector<float> noticed;             // seconds for which nobody expects anything from the body just taken over; how long each fighter has had this body in view
@@ -780,7 +782,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Startled    fighter = whose swarm it is, other = who didn't see it coming, slot, pos = of the victim, dir, amount = stacks of dread it has now
 //  Fallen      fighter, pos: its last body is gone, amount = 1 if that was its own blast. Emerged: a new one hatches at pos, amount = seconds until it can act
 //  Slipped     fighter, slot, pos, amount = seconds until SlipOver, when everybody can see again where it is
-//  Posted      fighter, other = the body that was sent (its own for the one it flies), pos = where to, pick = the how many-th. Recalled: all of them follow again
+//  Posted      fighter, other = the body that was sent, pos = where to, pick = the how many-th. Recalled: all that had no new place yet are on their way to where fighter is
 //  Gathered    fighter, slot, pos, dir, amount = radius, fx: everybody around it is there now. A Moved for each of them follows
 //  Battered    fighter = who did it, slot, other = the piece of the arena that was hit, pos, dir = the way of the blow, amount = the share of its health it lost, fx = what it is made of,
 //              pick = the Force. Crumbled: the same when nothing is left of it
@@ -921,7 +923,7 @@ public:
   float slipReach(const Fighter& f) const;                   // how far it can be by now from where its slip began
   bool raving(const Fighter& f) const { return (f.fly ? fighters_[size_t(f.owner)] : f).frenzy > 0; }
   const Fighter* nextBody(const Fighter& f, glm::vec2 aim, uint64_t but = 0) const;    // the one it would fly next: close to the opponent who is closest just now, or else to the aim. but: not those, a bit for each. Null if there is none
-  const Fighter* toPost(const Fighter& f) const;             // whose place comes next while it sends them out: itself last, null = everybody has one
+  const Fighter* toPost(const Fighter& f) const;             // whose place comes next while it sends the others out, null = all of them have one
   bool swarmSees(const Fighter& f, glm::vec2 p, float radius = 0) const;       // one of the bodies it doesn't fly has this in view
   // Items
   const ShopDef& shop() const { return fixed_->shop; }
