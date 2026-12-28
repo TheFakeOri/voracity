@@ -127,7 +127,7 @@ TEST(load, shipped_characters_with_kits) {
   const bool linked = link(all, err);
   if (!linked) std::printf("  %s\n", err.c_str());
   CHECK(linked);
-  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar", "vesna"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
   all[0].abilities[Skill].effects.push_back({});
   all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
   CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
@@ -4828,7 +4828,8 @@ TEST(newcomers, pell_against_everyone) { newcomer(24, {"downbeat", "drowned_marc
 TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement", "portal", "switcharoo", "switch_pistol", "blink_step", "singularity"}); }
 // Weak on purpose as well: short guns that soon get hot.
 TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}, .15); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
-TEST(newcomers, vesna_against_everyone) { newcomer(27, {"vesna_sting", "vesna_burst", "vesna_slip", "vesna_hatch", "vesna_fly_sting", "vesna_fly_burst"}); }
+// In a hand that uses the slow second to get in, she does far more than a bot makes of her.
+TEST(newcomers, vesna_against_everyone) { newcomer(27, {"vesna_sting", "vesna_burst", "vesna_slip", "vesna_hatch"}, .2); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -6103,7 +6104,7 @@ TEST(swarm, a_blast_costs_the_fly_and_nothing_else) {
   r.tap(Skill), r.step(20);
   CHECK(r.hits == 0 && r.w.bodies(r.me()) == 3);         // there is time to get away
   r.step(12);
-  CHECK(r.hits == 1 && lost(r) == 26);
+  CHECK(r.hits == 1 && lost(r) == r.w.def(r.me().def).abilities[Skill].effects.front().damage);
   CHECK(r.w.bodies(r.me()) == 2 && r.me().health == full && r.me().act != Act::Dead);
   CHECK(r.told(EventKind::Flown) == 1 && r.told(EventKind::Death) == 0);
   CHECK(glm::distance(r.me().pos, vec2(0, 5)) < .5f);    // now the one that is closer to the opponent
@@ -6157,7 +6158,7 @@ TEST(swarm, slips_out_of_sight_and_out_of_reach) {
 }
 TEST(swarm, comes_back_without_a_single_fly) {
   Swarm r({9, 0});
-  for (int i = 0; i < 3; ++i) r.own().cooldown[Skill] = 0, r.tap(Skill), r.step(32), std::printf("  %d %d %d\n", r.w.bodies(r.me()), r.casts, int(r.me().bay));
+  for (int i = 0; i < 3; ++i) r.own().cooldown[Skill] = 0, r.own().cooldown[Skill2] = 4, r.tap(Skill), r.step(32);
   CHECK(r.w.bodies(r.me()) == 0 && r.me().bay == Bay::Gone && r.me().act != Act::Dead && r.told(EventKind::Fallen) == 1);
   CHECK(r.w.phase() == Phase::Fighting && !r.w.canSee(r.foe(), r.me()));
   r.in.aim = {-30, 0};

@@ -153,7 +153,7 @@ bool World::reaches(const Fighter& from, const Fighter& to) const {
   return clearSight(from.pos, to.pos) || clearSight(from.pos, to.pos + side) || clearSight(from.pos, to.pos - side);
 }
 bool World::canSee(const Fighter& viewer, const Fighter& target) const {
-  if (viewer.bay != Bay::Out || target.bay != Bay::Out || (target.slip > 0 && target.team != viewer.team)) return false;
+  if ((viewer.bay != Bay::Out && viewer.bay != Bay::Gone) || target.bay != Bay::Out || (target.slip > 0 && target.team != viewer.team)) return false;
   if (def(viewer.def).blind) return false;              // knows the others by their noise, see hears()
   if (target.shown > 0) return true;
   if (viewer.blinded > kBlindSight) return false;       // shapes come back shortly before the last glare is gone
@@ -1332,6 +1332,16 @@ void World::Ops::applyHits() {
   struct Told { int fighter; When when; int other, slot; };
   std::vector<PendingHit> shared;                // over a thread, and what an item adds to a shot
   std::vector<std::pair<int, int>> answers;      // who strikes back, and at whom
+  // One blow that catches several flies costs whoever they belong to only as much as the worst of it.
+  struct Paid { int by, who; float much; };
+  std::vector<Paid> paid;
+  const auto share = [&](int by, int who, float lost) {
+    const auto it = std::find_if(paid.begin(), paid.end(), [&](const Paid& p) { return p.by == by && p.who == who; });
+    Paid& p = it != paid.end() ? *it : paid.emplace_back(by, who, 0.f);
+    const float more = std::max(0.f, lost - p.much);
+    p.much += more;
+    return more;
+  };
   std::vector<Told> told;                        // what items hear about, once all blows of this step have landed
   for (const PendingHit& h : hits) {
     Fighter& t = w.fighters_[size_t(h.victim)];
@@ -1364,7 +1374,7 @@ void World::Ops::applyHits() {
     }
     if (later > 0) t.wound += later, m.woundRate = t.wound / grit.time;
     float lost = taken - later;
-    if (w.swarms(t)) lost = std::min(lost, t.body), t.body -= lost;      // what is more than this body had left does nothing
+    if (w.swarms(t)) lost = std::min(lost, t.body), t.body -= lost, lost = share(h.attacker, t.id, lost);      // what is more than this body had left does nothing
     t.health = std::max(0.f, t.health - lost);
     float ends = e.execute;
     if (e.mate > 0) for (const Status& s : t.lasting) if (w.lasting(s.kind).frail > 0) ends += e.mate * float(s.stacks);
@@ -1372,7 +1382,7 @@ void World::Ops::applyHits() {
     if (finished) t.health = 0;
     if (t.fly) {
       Fighter& all = w.fighters_[size_t(t.owner)];
-      all.health = std::max(0.f, all.health - (before - t.health));
+      all.health = std::max(0.f, all.health - share(h.attacker, all.id, before - t.health));
       w.memory_[size_t(all.id)].lastHitBy = h.attacker, w.memory_[size_t(all.id)].peace = 0;
     }
     t.knock += h.dir * (e.knockback * (w.def(t.def).summon.boss ? .25f : 1.f));

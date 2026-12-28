@@ -135,6 +135,14 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Cooled: p.seconds = 0; if (e.fighter == me) audio_.cue("cooled", def.id, p); break;
     case EventKind::Inbound: p.owner = -1; p.seconds = 0; audio_.cue("inbound", def.id, p); break;
     case EventKind::Arrived: p.seconds = 0; audio_.cue("arrived", def.id, p); break;
+    // A swarm. To fly another one is only heard by whoever does it, and so are their orders.
+    case EventKind::Flown: if (e.fighter == me) p.seconds = 0, p.pos = f.pos, audio_.cue("flown", def.id, p); break;
+    case EventKind::Fallen: p.owner = -1; p.seconds = 0; if (e.amount <= 0) audio_.cue("fallen", def.id, p); break;
+    case EventKind::Emerged: p.owner = -1; p.seconds = 0; audio_.cue("emerged", w.def(f.self).id, p); break;
+    case EventKind::Slipped: audio_.cue(e.fighter == me ? "slipped" : "clouded", def.id, p); break;
+    case EventKind::SlipOver: p.seconds = 0; audio_.cue("slipover", def.id, p); break;
+    case EventKind::Posted: if (e.fighter == me) flat.pitch = 1 + .06f * float(e.pick), audio_.cue("posted", def.id, flat); break;
+    case EventKind::Recalled: if (e.fighter == me) audio_.cue("recalled", def.id, flat); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
     default: break;
   }
@@ -179,6 +187,10 @@ void Sounds::fighter(const World& w, const Fighter& f) {
   if (w.def(f.def).flat && f.bay == Bay::Out) {
     Play hum = p; hum.volume = .55f + .45f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed));
     audio_.hold(EngineKey | uint32_t(f.id), "engine", w.def(f.def).id, hum);
+  }
+  if (w.def(f.self).wings && !w.def(f.self).flat && f.bay == Bay::Out) {          // wings: each has a voice of its own, and all of them get higher in the frenzy
+    Play buzz = p; buzz.volume = (f.fly ? .5f : .7f) + .3f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed)), buzz.pitch = (.90f + .05f * float(f.id % 5)) * (w.raving(f) ? 1.22f : 1);
+    audio_.hold(EngineKey | uint32_t(f.id), "engine", w.def(f.fly && f.owner >= 0 ? w.fighters()[size_t(f.owner)].self : f.self).id, buzz);
   }
   if (f.gliding()) audio_.hold(GlideKey | uint32_t(f.id), "gliding", w.def(f.def).id, p);
   if (f.storm > 0) audio_.hold(StormKey | uint32_t(f.id), "storming", w.def(f.def).id, p);

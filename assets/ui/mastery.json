@@ -80,6 +80,11 @@
       {"id": "rocket", "hit": "skill", "count": 40, "text": "Hit 40 times with the Heavy Rocket", "title": "Registered Mail"},
       {"id": "arrived", "event": "arrived", "count": 25, "text": "Come back to the page 25 times", "title": "Second Draft"},
       {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Delivered"}
+    ],
+    "vesna": [
+      {"id": "burst", "hit": "skill", "count": 60, "text": "Hit 60 times with Last Rites", "title": "Mourned Briefly"},
+      {"id": "flown", "event": "flown", "count": 300, "text": "Switch to another fly 300 times", "title": "Many of One Mind"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "What the Grave Kept"}
     ]
   }
 }

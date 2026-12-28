@@ -1,0 +1,308 @@
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/matrix_transform.hpp>
+#include "effects.h"
+#include "game.h"
+#include "mathx.h"
+#include "sounds.h"
+// How a swarm looks, and the moment in which its player sees the world slowed down. The rules are in src/sim/swarm.cpp.
+namespace vor {
+namespace {
+constexpr float kFlies = 1.12f;                // metres above the ground
+glm::vec3 whiter(glm::vec3 c, float k) { return glm::mix(c, glm::vec3(1), k); }
+const glm::vec3 kGrey(.50f, .53f, .56f), kAmber(1.f, .46f, .06f);
+}
+
+// ---- the slow second
+// The true world never waits. Its steps are kept, and the picture goes through them a fifth as fast and then five times as fast, see SwarmDef. The fighter of
+// the player is always taken from the newest one, so it answers at once.
+void Game::take(const std::vector<Event>& events) {
+  const Fighter& f = me();                       // of the true world
+  if (lag_.on()) {
+    std::vector<Event> now, later;
+    for (const Event& e : events) (e.fighter == me_ ? now : later).push_back(e);
+    show(now);
+    lag_.past.push_back({truth(), std::move(later)});
+    if (f.slip <= 0 || world_->phase() != Phase::Fighting) { inStep(); return; }
+    if (lag_.view) lag_.view->graft(truth(), me_), world_ = &*lag_.view;
+    return;
+  }
+  show(events);
+  if (f.slip > 0 && world_->phase() == Phase::Fighting && !replaying()) lag_.past.push_back({truth(), {}});
+}
+void Game::behind(size_t step) {
+  const World& before = lag_.past[step - 1].world;
+  for (size_t i = 0; i < views_.size(); ++i) {
+    if (int(i) == me_) continue;
+    const Fighter& f = before.fighters()[i];
+    views_[i].before = f.pos, views_[i].facingBefore = f.facing, views_[i].highBefore = f.height;
+  }
+  shotsBefore_.clear();
+  for (const Projectile& p : before.projectiles()) shotsBefore_.push_back({p.id, p.pos});
+  lag_.view.emplace(lag_.past[step].world);
+  lag_.view->graft(truth(), me_);
+  world_ = &*lag_.view;
+  lag_.shown = int(step) - 1;
+  const std::vector<Event> events = std::move(lag_.past[step].events);
+  show(events);
+}
+void Game::inStep() {
+  for (size_t step = size_t(lag_.shown + 2); step < lag_.past.size(); ++step) behind(step);
+  world_ = &truth();
+  lag_ = {};
+}
+float Game::lag(float dt, float alpha) {
+  alpha_ = alpha;
+  const Fighter* next = world_->swarms(me()) && me().act != Act::Dead && me().slip <= 0 && me().posting <= 0 ? world_->nextBody(me(), aim_) : nullptr;
+  nextFly_ = next ? next->id : -1;
+  slow_ = approach(slow_, lag_.on() ? 1.f : 0.f, dt / (lag_.on() ? .10f : .22f));
+  const size_t steps = lag_.past.size();
+  if (steps < 2) return dt;
+  const SwarmDef& s = world_->def(me().self).swarm;
+  const float now = float(steps - 2) + alpha, t = now * World::kStep;
+  const float want = std::max(lag_.seen, std::min(now, (t < s.slow ? t / s.slows : s.slow / s.slows + (t - s.slow) * s.slows) / World::kStep));
+  for (size_t step = size_t(lag_.shown + 2); step < steps && float(step - 1) <= want; ++step) behind(step);
+  const float passed = (want - lag_.seen) * World::kStep;
+  lag_.seen = want, lag_.rate = passed / std::max(dt, 1e-4f);
+  alpha_ = saturate(want - float(lag_.shown));
+  return passed;
+}
+
+// ---- what happens to the bodies
+void Game::leaveSwarm(glm::vec2 pos, float facing, int def, int team) {
+  const CharacterLook& look = content_.looks[size_t(def)];
+  if (look.model < 0) return;
+  Remains r;
+  r.pos = pos, r.team = team;
+  r.length = look.clips.death >= 0 ? look.info[size_t(look.clips.death)].duration : .1f;
+  r.instance.model = look.model, r.instance.clipA = look.clips.death;
+  r.instance.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), ground(pos)), facing + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
+  remains_.push_back(r);
+}
+void Game::swarm(const Event& e, const FxStyle& style, bool shown) {
+  const Fighter& f = world_->fighters()[size_t(e.fighter)];
+  FighterView& v = views_[size_t(e.fighter)];
+  switch (e.kind) {
+    case EventKind::Flown: {                     // the two bodies have changed their seats, so their pictures do, too
+      FighterView& to = views_[size_t(e.other)];
+      std::swap(v, to);
+      std::swap(v.health, to.health), std::swap(v.def, to.def), std::swap(v.castKey, to.castKey), std::swap(v.hitKey, to.hitKey);
+      v.castSlot = to.castSlot = -1;
+      if (e.fighter != me_) break;               // nobody else needs to know
+      if (glm::distance(e.pos, f.pos) > 13) camera_.snap(f.pos);
+      effects_.settle(f.pos, style);
+      if (e.amount > 0) camera_.shake(.12f);
+      break;
+    }
+    case EventKind::Fallen:
+      if (e.amount <= 0 && shown) leaveSwarm(e.pos, angleOf(e.dir), f.def, f.team), effects_.thud(e.pos, .5f);
+      break;
+    case EventKind::Emerged:
+      v.before = v.pos = f.pos, v.facingBefore = v.facing = f.facing, v.off = {}, v.appear = 0, v.bursts = false, v.castSlot = -1;
+      if (shown || inView(f.pos)) effects_.hatch(f.pos, style);
+      break;
+    case EventKind::Slipped:
+      if (shown) effects_.vanish(e.pos, kGrey, e.fighter == me_);
+      if (e.fighter == me_) camera_.shake(.10f);
+      break;
+    case EventKind::SlipOver:
+      if (e.fighter == me_ || inView(f.pos)) effects_.revealed(f.pos, kGrey);
+      if (e.fighter != me_) v.before = v.pos = f.pos, v.off = {};
+      break;
+    case EventKind::Posted:
+      if (e.fighter == me_) effects_.settle(e.pos, style);
+      break;
+    default: break;
+  }
+}
+
+// ---- every frame
+void Game::swarm(size_t index, float dt) {
+  const Fighter& f = world_->fighters()[index];
+  const FighterView& v = views_[index];
+  const World& w = *world_;
+  const bool mine = int(index) == me_, friendly = f.team == me().team;
+  if (f.slip > 0 && w.swarms(f)) {
+    const float since = f.slipFor - f.slip;
+    if (!friendly && (inView(f.slipFrom) || inView(glm::mix(f.slipFrom, me().pos, .3f))))
+      effects_.shroud(f.id, f.slipFrom, std::max(1.f, w.slipReach(f)), saturate(since / .12f) * saturate(f.slip / .10f + .25f), dt);
+    if (mine || friendly) effects_.flit(f.id, ground(v.pos, kFlies), safeDir(f.vel, dirOf(f.facing)), glm::length(f.vel) / std::max(1.f, w.def(f.def).speed), dt);
+  }
+  if (f.act == Act::Dead || absent(f) || v.seen < .5f) return;
+  const FxStyle style = styleFor("vesna_burst", EffectKind::AreaBurst, w.def(f.def).color);
+  if (f.castSlot == Skill && !w.castEffects(f).empty()) effects_.fester(ground(v.pos, kFlies), style, saturate(f.castTime / std::max(.05f, w.castEffects(f).front().at)), dt);
+  if (w.raving(f)) effects_.raving(f.id, ground(v.pos, kFlies), dt);
+}
+void Game::swarm(FrameScene& scene, size_t index) const {
+  const Fighter& f = world_->fighters()[index];
+  const FighterView& v = views_[index];
+  const World& w = *world_;
+  const SwarmDef& s = w.def(f.self).swarm;
+  const bool mine = int(index) == me_;
+  const glm::vec3 team = colorOf(f), color = w.def(f.self).color;
+  if (f.act == Act::Dead) return;
+  if (f.bay == Bay::Gone) {                      // for its player: where the next one hatches, and when
+    if (!mine) return;
+    const float whole = std::max(.1f, w.cooldown(f, Skill2, 0)), t = 1 - saturate(f.cooldown[Skill2] / whole), beat = glm::fract(time_ * 1.5f);
+    scene.decals.push_back({DecalShape::Ring, f.pos, 0, {s.reach, .05f}, glm::vec4(team, .35f), 1});
+    scene.decals.push_back({DecalShape::Ring, f.landing, 0, {.75f, .10f}, glm::vec4(color, .95f), t});
+    scene.decals.push_back({DecalShape::Disc, f.landing, 0, {.75f, 0}, glm::vec4(color * .6f, .45f), 1});
+    scene.decals.push_back({DecalShape::Ring, f.landing, 0, {.75f + .9f * (1 - beat), .04f}, glm::vec4(color, beat * .8f), 1});
+    if (const float far = glm::distance(f.pos, f.landing); far > 1.2f) scene.decals.push_back({DecalShape::Line, f.pos, angleOf((f.landing - f.pos) / far), {far - .8f, .05f}, glm::vec4(team, .5f), 1});
+    return;
+  }
+  if (f.slip > 0) {
+    if (f.team == me().team) {                   // what is left of the slow second, around the one who has it
+      const float whole = std::max(.1f, f.slipFor), left = f.slip / whole;
+      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {1.02f, .05f}, glm::vec4(.70f, .78f, .84f, .95f), left});
+      scene.decals.push_back({DecalShape::Disc, v.pos, 0, {1.02f, 0}, glm::vec4(.42f, .50f, .56f, .30f), 1});
+      for (int n = 0; n < 12; ++n) {             // the face of a clock
+        const float a = float(n) * kPi / 6;
+        scene.decals.push_back({DecalShape::Line, v.pos + dirOf(a) * 1.08f, a, {n % 3 ? .10f : .20f, .035f}, glm::vec4(.70f, .78f, .84f, .8f), 1});
+      }
+    } else if (inView(f.slipFrom) || inView(v.pos)) {
+      const float reach = std::max(.6f, w.slipReach(f));
+      scene.decals.push_back({DecalShape::Ring, f.slipFrom, 0, {reach, .09f}, glm::vec4(glm::mix(team, kGrey * 1.6f, .55f), .85f), 1});
+      scene.decals.push_back({DecalShape::Disc, f.slipFrom, 0, {reach, 0}, glm::vec4(kGrey * .8f, .34f), 1});
+    }
+  }
+  if (mine && f.frenzy > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {.98f, .07f}, glm::vec4(glm::vec3(.95f, .36f, .08f) * (.9f + .1f * std::sin(time_ * 17)), .95f), saturate(f.frenzy / 6)});
+}
+// Where the flies of the player wait or are going to, and a line from each to its place.
+void Game::posts(FrameScene& scene) const {
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  if (!world_->swarms(me) || me.act == Act::Dead || me.bay == Bay::Gone) return;
+  const glm::vec3 color = glm::mix(colorOf(me), world_->def(me.self).color, .5f);
+  const float strong = me.posting > 0 ? 1.f : .42f, big = me.posting > 0 ? 2.2f : 1.f;      // seen from far above
+  for (const Fighter& f : world_->fighters()) {
+    if (f.act == Act::Dead || !(f.id == me_ || (f.fly && f.owner == me_)) || !f.kept) continue;
+    const glm::vec2 from = views_[size_t(f.id)].pos, way = f.post - from;
+    const float far = glm::length(way);
+    scene.decals.push_back({DecalShape::Ring, f.post, 0, glm::vec2(.58f, .06f) * big, glm::vec4(color, .9f * strong), 1});
+    for (int k = 0; k < 4; ++k) { const float a = float(k) * kPi / 2 + kPi / 4; scene.decals.push_back({DecalShape::Line, f.post + dirOf(a) * (.50f * big), a, glm::vec2(.24f, .06f) * big, glm::vec4(color, .9f * strong), 1}); }
+    if (far > 1.6f) scene.decals.push_back({DecalShape::Line, from + way / far * .9f, angleOf(way / far), {far - 1.5f, .04f * big}, glm::vec4(color, .45f * strong), 1});
+  }
+  if (const Fighter* next = me.posting > 0 ? world_->toPost(me) : nullptr) {
+    const glm::vec2 from = views_[size_t(next->id)].pos, way = aim_ - from;
+    const float beat = .5f + .5f * std::sin(time_ * 9), far = glm::length(way);
+    scene.decals.push_back({DecalShape::Ring, from, 0, {2.f + .25f * beat, .20f}, glm::vec4(world_->def(me.self).color, 1), 1});
+    scene.decals.push_back({DecalShape::Ring, aim_, 0, {1.3f, .20f}, glm::vec4(world_->def(me.self).color, 1), 1});
+    scene.decals.push_back({DecalShape::Disc, aim_, 0, {1.3f, 0}, glm::vec4(world_->def(me.self).color * .7f, .5f), 1});
+    if (far > 1.6f) scene.decals.push_back({DecalShape::Line, from + way / far, angleOf(way / far), {far - 1.6f, .15f}, glm::vec4(world_->def(me.self).color, .7f), 1});
+  }
+}
+
+// ---- effects
+// Where a fly may be: a bank of grey, faintly glowing vapour that grows as fast as it can move.
+void Effects::shroud(int key, glm::vec2 pos, float reach, float strength, float dt) {
+  Energy e;
+  e.kind = Energy::Vapour, e.amount = .85f * strength, e.special = 0;
+  e.color = glm::vec4(.40f, .43f, .47f, .92f), e.core = {.86f, .92f, .98f};
+  e.pos = ground(pos, .5f), e.half = {reach * 1.10f, 1.5f}, e.seed = float(key % 23) * 1.7f;
+  energies_.push_back(e);
+  const auto each = [&](float rate, auto&& make) { for (float n = dt * rate * strength; n > 0; n -= 1) if (n >= 1 || rng_.unit() < n) make(); };
+  const auto anywhere = [&](float from) { return pos + dirOf(rng_.range(0, 2 * kPi)) * reach * std::sqrt(rng_.range(from, 1.f)); };
+  each(16 + 9 * reach * reach * .5f, [&] { puff(ground(anywhere(0), rng_.range(.2f, 1.4f)), rng_.inSphere() * .5f, glm::vec3(.60f, .63f, .67f) * rng_.range(.7f, 1.15f), .34f, .5f, rng_.range(1.1f, 1.9f), rng_.range(.45f, .8f), .1f, 1.5f); });
+  each(26 * reach, [&] { puff(ground(anywhere(.82f), rng_.range(.1f, .7f)), rng_.inSphere() * .4f, glm::vec3(.70f, .73f, .77f) * rng_.range(.8f, 1.1f), .42f, .35f, rng_.range(.7f, 1.2f), rng_.range(.3f, .55f), .1f, 2.f); });
+  each(12 * reach, [&] { spark(ground(anywhere(0), rng_.range(.3f, 1.6f)), rng_.inSphere() * 2.6f, glm::vec3(.80f, .88f, .95f) * rng_.range(.8f, 2.4f), .035f, .012f, rng_.range(.2f, .5f), .3f, 1.2f, .05f); });
+  fires_.push_back({ground(pos, 1.5f), reach * 1.5f + 2, glm::vec3(.62f, .70f, .80f) * 3.2f * strength});
+}
+// The other side of it: what a fly leaves in air that hardly moves.
+void Effects::flit(int key, glm::vec3 at, glm::vec2 way, float speed, float dt) {
+  const glm::vec3 pale(.62f, .74f, .84f), side = ground(glm::vec2(-way.y, way.x));
+  for (int k = 0; k < 2; ++k)
+    if (Ribbon* r = ribbon(key * 8 + 5 + k, pale * .55f, .035f, .55f)) addPoint(*r, at + side * (k ? .24f : -.24f) + glm::vec3(0, .10f + .05f * std::sin(time_ * 40 + float(k) * 2), 0));
+  if (Ribbon* r = ribbon(key * 8 + 7, pale * .16f, .30f, .40f)) addPoint(*r, at);
+  for (float n = dt * 60 * speed; n > 0; n -= 1) if (n >= 1 || rng_.unit() < n) spark(at + rng_.inSphere() * .35f, -ground(way) * rng_.range(.2f, .9f) + rng_.inSphere() * .3f, pale * rng_.range(.8f, 2.f), .03f, .01f, rng_.range(.3f, .6f), 0, 1, .03f);
+  fires_.push_back({at + glm::vec3(0, .3f, 0), 3.2f, pale * 1.7f});
+}
+void Effects::vanish(glm::vec2 pos, glm::vec3 color, bool own) {
+  for (int i = 0; i < 26; ++i) {
+    const glm::vec2 d = dirOf(float(i) / 26 * 2 * kPi + rng_.range(-.1f, .1f));
+    puff(ground(pos + d * .25f, rng_.range(.5f, 1.4f)), ground(d * rng_.range(2.f, own ? 5.f : 7.5f), rng_.range(-.2f, .5f)), color * rng_.range(1.f, 1.5f), .55f, .3f, rng_.range(.8f, 1.3f), rng_.range(.3f, .55f), 0, 2.6f);
+    if (i % 2) spark(ground(pos, kFlies), ground(d * rng_.range(4.f, 9.f), rng_.range(-.5f, 1.f)), glm::vec3(.8f, .9f, 1.f) * 2.4f, .045f, .01f, rng_.range(.15f, .35f), 0, 3, .06f);
+  }
+  mark(DecalShape::Ring, pos, 0, {.3f, .10f}, {own ? 2.2f : 3.6f, .03f}, glm::vec4(.75f, .84f, .92f, .9f), .28f);
+  glow(ground(pos, 1.3f), glm::vec3(.7f, .82f, 1.f) * 10.f, 5, .22f);
+}
+// The cloud falls together where the fly is.
+void Effects::revealed(glm::vec2 pos, glm::vec3 color) {
+  for (int i = 0; i < 40; ++i) {
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    const float far = rng_.range(1.2f, 3.4f), life = rng_.range(.16f, .30f);
+    spark(ground(pos + d * far, rng_.range(.3f, 1.8f)), ground(-d * far / life * .9f, 0), glm::vec3(.78f, .88f, 1.f) * 2.2f, .06f, .012f, life, 0, .3f, .07f);
+    if (i % 3 == 0) puff(ground(pos + d * far * .7f, rng_.range(.3f, 1.2f)), ground(-d * far * 2.2f, .1f), color * 1.3f, .45f, .7f, .2f, .26f, 0, .6f);
+  }
+  mark(DecalShape::Ring, pos, 0, {3.4f, .03f}, {.7f, .11f}, glm::vec4(.80f, .88f, .95f, .95f), .24f);
+  spark(ground(pos, kFlies), {}, glm::vec3(.85f, .93f, 1.f) * 2.2f, .3f, 1.3f, .13f);
+  glow(ground(pos, 1.4f), glm::vec3(.75f, .86f, 1.f) * 13.f, 5, .28f);
+}
+void Effects::settle(glm::vec2 pos, const FxStyle& s) {
+  mark(DecalShape::Ring, pos, 0, {1.8f, .04f}, {.62f, .12f}, glm::vec4(s.color * 1.7f, .95f), .22f);
+  for (int i = 0; i < 16; ++i) { const glm::vec2 d = dirOf(float(i) / 16 * 2 * kPi); spark(ground(pos + d * 1.5f, .1f), ground(-d * 5.f, .4f), s.core * 1.6f, .045f, .01f, .22f, 0, 1, .06f); }
+  glow(ground(pos, 1.f), s.color * 5.f, 3, .2f);
+}
+// Something wet comes apart, and a fly is in it.
+void Effects::hatch(glm::vec2 pos, const FxStyle& s) {
+  const glm::vec3 slime = glm::mix(s.color, glm::vec3(.5f, .42f, .2f), .4f);
+  for (int i = 0; i < 30; ++i) {
+    const glm::vec3 d = glm::normalize(rng_.inSphere() + glm::vec3(0, .35f, 0));
+    spark(ground(pos, .35f) + d * .15f, d * rng_.range(1.5f, 5.f), (i % 3 ? slime : s.core) * rng_.range(.5f, 1.6f), .07f, .02f, rng_.range(.25f, .55f), -11, 1.2f, .04f);
+  }
+  for (int i = 0; i < 12; ++i) { const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi)); puff(ground(pos + d * .2f, rng_.range(.1f, .6f)), ground(d * rng_.range(.4f, 1.8f), rng_.range(.3f, 1.3f)), glm::vec3(.30f, .34f, .20f) * rng_.range(.7f, 1.3f), .55f, .2f, rng_.range(.5f, .9f), rng_.range(.4f, .8f), .3f, 2.4f); }
+  mark(DecalShape::Ring, pos, 0, {.2f, .14f}, {1.3f, .03f}, glm::vec4(s.color * 1.5f, .9f), .32f);
+  stain(art_.smoke, pos, .8f, s.color * .5f, glm::vec3(.035f, .042f, .02f), .6f, .5f, 5);
+  glow(ground(pos, .8f), s.color * 7.f, 3.2f, .32f);
+}
+// It fills with light before it bursts: everybody close by has that long to get away.
+void Effects::fester(glm::vec3 at, const FxStyle& s, float full, float dt) {
+  const glm::vec3 hot = glm::mix(s.color, kAmber, full);
+  for (float n = dt * (40 + 150 * full); n > 0; n -= 1) if (n >= 1 || rng_.unit() < n) {
+    const glm::vec3 d = glm::normalize(rng_.inSphere() + glm::vec3(0, .01f, 0));
+    const float far = rng_.range(.7f, 1.5f);
+    spark(at + d * far, -d * far * 5.f, hot * 2.4f, .05f, .012f, .18f, 0, .2f, .06f);
+  }
+  Energy e;
+  e.kind = Energy::Orb, e.pos = at - glm::vec3(0, .05f, 0), e.half = glm::vec2(.16f + .34f * full * full) * (1 + .10f * std::sin(time_ * (30 + 40 * full))), e.special = full;
+  e.color = glm::vec4(hot, 1), e.core = glm::mix(s.color, glm::vec3(1.f, .62f, .18f), full) * 1.3f, e.seed = 3;
+  energies_.push_back(e);
+  fires_.push_back({at, 2.5f + 3.5f * full, hot * (2.f + 13.f * full * full)});
+}
+// And then it does: burning bile, bits of shell, wings that come down after everything else.
+void Effects::putrid(glm::vec2 pos, float radius, const FxStyle& s) {
+  const glm::vec3 at = ground(pos, 1.f), bile = s.color, hot = kAmber;
+  const auto way = [&] { return dirOf(rng_.range(0, 2 * kPi)); };
+  for (int i = 0; i < 95; ++i) {
+    glm::vec3 d = glm::normalize(rng_.inSphere() + glm::vec3(0, .08f, 0));
+    d.y = std::abs(d.y) * .75f - .05f;
+    const bool green = i % 3 == 1;
+    spark(at + d * .2f, d * radius * rng_.range(2.4f, 6.6f), (green ? bile * .8f : hot * 1.3f) * rng_.range(.8f, 1.9f), green ? .075f : .06f, .012f, rng_.range(.2f, .65f), -9, 2.6f, .05f);
+  }
+  for (int i = 0; i < 22; ++i) {                 // black splinters of shell
+    const glm::vec2 d = way();
+    spark(at, ground(d * radius * rng_.range(1.f, 3.2f), rng_.range(1.5f, 6.f)), glm::vec3(.03f, .06f, .045f), rng_.range(.05f, .10f), .04f, rng_.range(.5f, .9f), -13, .9f, .01f);
+  }
+  // The ball of fire: a heart of flame, burning bile around it, and all of it turns to greasy smoke.
+  for (int i = 0; i < 24; ++i) {
+    const float far = float(i) / 24;
+    const glm::vec2 d = way();
+    puff(ground(pos + d * radius * .34f * far, rng_.range(.3f, 1.2f)), ground(d * radius * (.8f + 2.6f * far), rng_.range(.5f, 2.f) * (1.3f - far)), glm::mix(glm::vec3(.055f, .06f, .035f), glm::vec3(.20f, .23f, .11f), far * rng_.unit()), .82f, .4f, rng_.range(.9f, 1.6f), rng_.range(.55f, 1.2f), .5f, 2.8f);
+  }
+  for (int i = 0; i < 20; ++i) {
+    const float far = float(i) / 20;
+    const glm::vec2 d = way();
+    puff(ground(pos + d * radius * .30f * far, rng_.range(.5f, 1.3f)), ground(d * radius * (.6f + 3.2f * far), rng_.range(.4f, 2.2f)), glm::mix(glm::vec3(2.6f, 1.05f, .16f), bile * glm::vec3(.75f, .85f, .6f), smooth((far - .35f) / .5f)) * rng_.range(.7f, 1.15f), .92f, .30f, rng_.range(.8f, 1.35f), rng_.range(.13f, .30f), .8f, 3.4f);
+  }
+  for (int i = 0; i < 6; ++i) { const glm::vec2 d = way() * radius * rng_.range(.25f, .85f); stain(art_.smoke, pos + d, rng_.range(.3f, .7f), bile * .7f, glm::vec3(.03f, .045f, .012f), .75f, .9f, 7); }
+  stain(art_.smoke, pos, radius * .85f, glm::vec3(1.f, .45f, .08f), glm::vec3(.026f, .030f, .016f), .8f, .5f, 8);
+  spark(at, {}, glm::vec3(1.f, .80f, .42f) * 1.7f, radius * .55f, radius * .2f, .055f);
+  mark(DecalShape::Ring, pos, 0, {radius * .2f, radius * .16f}, {radius, .04f}, glm::vec4(glm::mix(bile, hot, .6f) * 1.6f, .85f), .22f);
+  glow(ground(pos, 1.5f), glm::mix(bile, hot, .7f) * 20.f, radius * 4.f, .32f);
+}
+void Effects::raving(int key, glm::vec3 at, float dt) {
+  const glm::vec3 red(1.f, .20f, .04f);
+  if (Ribbon* r = ribbon(key * 8 + 3, red * .8f, .07f, .28f)) addPoint(*r, at + glm::vec3(0, .05f, 0));
+  for (float n = dt * 26; n > 0; n -= 1) if (n >= 1 || rng_.unit() < n) spark(at + rng_.inSphere() * .3f, rng_.inSphere() * 1.2f + glm::vec3(0, .6f, 0), glm::mix(red, kAmber, rng_.unit()) * 2.2f, .035f, .01f, rng_.range(.2f, .5f), 1, 1.5f, .04f);
+  fires_.push_back({at, 2.6f, red * (3.f + .8f * std::sin(time_ * 23 + float(key)))});
+}
+}

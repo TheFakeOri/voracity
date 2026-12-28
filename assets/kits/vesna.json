@@ -1,0 +1,21 @@
+{
+  "folder": "models/vesna/",
+  "strafe": true,
+  "source": "sting",
+  "stances": {
+    "flight": { "idle": "idle", "run": ["run", "run_left", "run_back", "run_right"], "strides": [5.4, 5.4, 5.4, 5.4] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "stunned",
+  "enter": { "clip": "enter" },
+  "win": { "clip": "win" },
+  "abilities": {
+    "vesna_sting": { "clip": "sting", "strike": 0.1 },
+    "vesna_burst": { "clip": "burst", "strike": 0.45 },
+    "vesna_slip": { "clip": "slip" },
+    "vesna_hatch": { "clip": "hatch", "strike": 0.28 },
+    "vesna_post": { "clip": "post" },
+    "vesna_frenzy": { "clip": "frenzy", "strike": 0.3 }
+  }
+}

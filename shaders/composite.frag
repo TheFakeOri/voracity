@@ -167,8 +167,22 @@ vec3 smoothed(vec2 uv) {
   float f = TONE(far);
   return f < lo || f > hi ? near : far;
 }
+// Where a place of the picture lies in its facet, for the eye of a fly: xy from the middle of the facet, z 0 there .. 1 at its rim.
+vec3 facet(vec2 p) {
+  const vec2 r = vec2(1.0, 1.7320508), h = r * 0.5;
+  vec2 a = mod(p, r) - h, b = mod(p - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b, e = abs(g);
+  return vec3(g, max(dot(e, vec2(0.5, 0.8660254)), e.x) * 2.0);
+}
 void main() {
   vec2 uv = vUv;
+  float slow = F.envInfo.w, rim = 0.0, far = 0.0;
+  if (slow > 0.0) {
+    vec2 aspect = vec2(F.screen.x * F.screen.w, 1.0), e = uv * 2.0 - 1.0;
+    far = smoothstep(0.62, 1.25, length(e * vec2(0.92, 1.0))) * slow;
+    vec3 f = facet(uv * aspect * 13.0);
+    rim = smoothstep(0.78, 1.0, f.z) * far;
+    uv = clamp(uv - f.xy / (aspect * 13.0) * 0.62 * far, 0.0, 1.0);       // every facet shows a little more than its share
+  }
   if (F.lens.x > 0.0) {                                   // a cheap wide lens, whose picture tears when it is disturbed
     vec2 e = uv * 2.0 - 1.0;
     uv = e * (0.93 + 0.055 * dot(e, e) * F.lens.x) / mix(0.93, 1.04, F.lens.x) * 0.5 + 0.5;
@@ -188,6 +202,13 @@ void main() {
   float l = luma(c);
   c = mix(vec3(l), c, 0.98);
   c = saturate(c * mix(vec3(0.97, 1.0, 1.035), vec3(1.02, 1.0, 0.965), smoothstep(0.02, 0.55, l)));   // cool shadows, warm lights
+  if (slow > 0.0) {
+    float g = luma(c);
+    vec3 pale = pow(vec3(g), vec3(1.10, 1.0, 0.94)) * vec3(0.90, 1.0, 1.05);
+    c = mix(c, mix(c, pale, 0.74) * 1.04, slow);
+    c *= 1.0 - 0.55 * rim - 0.42 * far;
+    c += vec3(0.10, 0.16, 0.13) * rim * (1.0 - rim) * 1.6 * (0.4 + g);
+  }
   float hurt = saturate(F.params.w);
   if (hurt > 0.0) {
     vec2 e = abs(q);

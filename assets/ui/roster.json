@@ -3,7 +3,7 @@
 // close: the middle of the face in the portrait and how much around it is shown where the portrait is small, all as parts of its size.
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar", "vesna"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.625, 0.559], "close": [0.5, 0.42, 0.56],
@@ -234,6 +234,22 @@
         "skill3": ["Rocket Boom", "Sets off your rocket in a wide blast. Upgrades can put something else here."]
       },
       "note": "You see the world flat, like a drawing, and only you do. Damage brings the next upgrade sooner, and upgrades last for the whole match."
+    },
+    "vesna": {
+      "face": [0.0, 1.12, 1.25], "close": [0.5, 0.45, 0.9],
+      "title": "The Hundred Eyes", "role": "Swarm",
+      "about": "They buried her in Knellwater the spring before the water came, and nobody stayed to watch over the grave. Something hatched there instead. Every fly that crawled out carries a little of her: a face made of dust, a scrap of her veil, a nail of the coffin. Together they remember who left first.",
+      "weight": 2, "reach": 3, "speed": 4, "trick": 5,
+      "moves": {
+        "vesna_sting": "A quick stab with the nail she was buried with. Little damage, always ready.",
+        "vesna_burst": "This fly swells and bursts. Heavy damage close by. You go on in the next one.",
+        "vesna_slip": "The world runs five times slower for a second, and you can only fly. Enemies see a grey cloud and not where you are in it.",
+        "vesna_hatch": "One more fly, up to five. If the last one dies, the next hatches by itself once this is ready.",
+        "vesna_post": "See the whole map and give each fly its place with {attack}. Again: all of them come back.",
+        "vesna_frenzy": "Every fly hunts, stings and bursts by itself, and takes half the damage.",
+        "grow": ["Switch fly", "Into the fly next to the closest enemy."]
+      },
+      "note": "Every fly can be hit, and what hurts a fly hurts her. A fly that bursts costs no health, so spend them before they are shot."
     }
   }
 }

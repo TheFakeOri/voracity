@@ -73,6 +73,9 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"heavy_rocket", "swarm_rocket"})) { s.color = {1.f, .44f, .12f}; s.weight = has({"heavy"}) ? 1.4f : .7f; s.burns = true; }
   if (has({"splinter", "nose_round"})) { s.color = {1.f, .50f, .16f}; s.weight = .6f; }
   if (has({"sun_lance"})) { s.color = {1.f, .58f, .14f}; s.core = {1.f, .90f, .62f}; s.weight = 2; }
+  // Vesna Cull: what flies and graves have in common, a green that glows by itself, and a nail.
+  if (has({"vesna"})) { s.color = {.44f, 1.f, .10f}; s.core = {.92f, 1.f, .60f}; s.lift = 1; s.weight = 1.3f; }
+  if (has({"vesna_sting"})) { s.stuff = FxStyle::Steel; s.color = {.92f, .72f, .36f}; s.weight = .7f; s.lift = -12; }
   // Plain steel for the sword and the axe, earth and grit for everything that moves the ground.
   if (has({"rend", "draw_slash", "ripple", "famished", "last_", "hollow_burst", "heavy_cleave", "still"})) { s.stuff = FxStyle::Steel; s.color = {.60f, .63f, .66f}; s.lift = -12; s.weight = has({"draw_slash", "last_", "heavy"}) ? 1.5f : 1.15f; }
   if (has({"quake", "boulder", "pit_slam"})) { s.stuff = FxStyle::Rubble; s.glowing = false; s.color = {.62f, .54f, .44f}; s.weight = 1.4f; s.lift = -13; }

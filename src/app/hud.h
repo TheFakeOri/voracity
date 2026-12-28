@@ -67,6 +67,7 @@ private:
   void numbers(Ui&, const ViewCamera&, glm::vec2 screen, const HudMode&) const;
   struct Spot { Box box; int slot, pick; const char* key; float over; };      // an ability on the screen, for the pointer; over: where a sheet about it may end. slot kSpecial: the right button
   static constexpr int kSpecial = -1;
+  void swarm(Ui&, const World&, const Fighter&) const;
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&, std::vector<Spot>&) const;
   void hovered(Ui&, const Content&, const Roster&, const World&, const Fighter&, const std::vector<Spot>&, glm::vec2 pointer) const;
   void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one

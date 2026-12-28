@@ -451,7 +451,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
     lightList.resize(kMaxLights);
   }
   for (size_t i = 0; i < lightList.size(); ++i) fd.lights[i] = {glm::vec4(lightList[i].pos, lightList[i].radius), glm::vec4(lightList[i].color, 0)};
-  fd.envInfo = {float(env.cube.mips - 1), float(lightList.size()), float(shadowSize), 0};
+  fd.envInfo = {float(env.cube.mips - 1), float(lightList.size()), float(shadowSize), glm::clamp(s.env.slow, 0.f, 1.f)};
 
   fd.sky = glm::vec4(glm::max(e.skyTint, 0.f), glm::clamp(e.canopy, 0.f, 1.f));
   // Walls far from the picture neither hide nor shade anything in it.

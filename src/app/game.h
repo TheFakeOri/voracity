@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include "actor.h"
@@ -130,6 +131,7 @@ private:
     Actor actor;                              // in charge of the body when the character has a kit
     int def = -1, held = 0;                   // the character and the weapon that are shown
     float highBefore = 0;                     // Fighter::height at the previous step
+    bool bursts = false;                      // of a swarm: nothing will be left of this body
     float up = 0;                             // stands on a slope, or on something that hangs in the air
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
@@ -189,9 +191,31 @@ private:
   glm::vec3 tipOf(size_t index) const;
   void threads(size_t index, float dt);                 // burning edges, beams and lines
   static bool docked(const Fighter& f) { return f.bay == Bay::Choosing || f.bay == Bay::Placing; }       // not in this world, see HangarDef
-  bool absent(const Fighter& f) const { return docked(f) || (f.brain == Brain::Creature && f.act == Act::Dead); }      // also a creature nobody has called
+  bool absent(const Fighter& f) const { return docked(f) || f.bay == Bay::Gone || (f.brain == Brain::Creature && f.act == Act::Dead); }      // also a creature nobody has called
   void wing(size_t index, float dt);                              // a ship and its storm, in wing.cpp
   void wing(FrameScene&, size_t index) const;
+  // Swarms, in swarm_view.cpp. While the player's fighter has slipped between two ticks, the player sees the world as it was a moment ago: `world_` is then a
+  // copy of that moment in which only this fighter is as it is now. See SwarmDef for how far behind it is.
+  struct Lag {
+    struct Then { World world; std::vector<Event> events; };                      // a step of the true world, and what happened in it
+    std::vector<Then> past;                     // since it began, the first one is the step it began with
+    std::optional<World> view;                  // what is shown, once the second step is there
+    int shown = -1;                             // the picture is between past[shown] and the next
+    float seen = 0, alpha = 1, rate = 1;        // steps shown so far; how fast the shown world runs just now
+    bool on() const { return !past.empty(); }
+  } lag_;
+  const World& truth() const { return match_ ? match_->world() : *offline_; }
+  void take(const std::vector<Event>&);       // what a step of the true world brought: shown at once, or when its time comes
+  void behind(size_t step);                   // the shown world goes on to this one
+  float lag(float dt, float alpha);           // every frame. Returns how much time passes for everything but the player's fighter
+  void inStep();                              // the shown world and the true one are the same again
+  void swarm(const Event&, const FxStyle&, bool shown);
+  void swarm(size_t index, float dt);         // every frame
+  void swarm(FrameScene&, size_t index) const;
+  void posts(FrameScene&) const;              // where the flies of the player are sent
+  void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
+  int nextFly_ = -1;                          // the body the player's swarm would change to now
+  float slow_ = 0;                            // 0..1, how much of the look of the slow second the picture has
   bool onPage() const { return world_->def(me().def).flat && eye_ == me_ && !opening() && victor() < 0; }              // sees the world flat, see flat_view.h
   void crumble(const Event&, int kind);
   void leave(const Event&, int def, bool tribute);      // a creature goes

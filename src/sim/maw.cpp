@@ -50,9 +50,10 @@ void World::Ops::hunger() {
   if (passes(kWaits * w.limit_)) tell(0);
   if (passes(w.limit_)) tell(1);
   // It takes the same share of everybody's health, so of two who are both outside the one who is worse off falls first. Nothing helps against it but to get inside.
+  // A fly that nobody flies pays with its own health only, or a swarm would be eaten several times over.
   const float bite = w.bite();
   for (Fighter& f : w.fighters_)
-    if (f.act != Act::Dead && f.brain != Brain::Dummy && f.brain != Brain::Creature && w.bitten(f)) f.health = std::max(0.f, f.health - w.most(f) * bite * kStep);
+    if (f.act != Act::Dead && (f.fly ? w.outside(f.pos) : f.brain != Brain::Dummy && f.brain != Brain::Creature && w.bitten(f))) f.health = std::max(0.f, f.health - w.most(f) * bite * kStep);
 }
 bool World::bitten(const Fighter& f) const { return hunger() || (f.bay == Bay::Out && outside(f.pos)); }        // whoever is in the hangar is nowhere, but that doesn't help at the very end
 

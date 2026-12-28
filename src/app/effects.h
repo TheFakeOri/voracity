@@ -105,6 +105,16 @@ public:
   void exhaust(int key, glm::vec3 at, glm::vec3 dir, float power, float dt);            // power 0 idles, 1 flies, above burns
   void fumes(glm::vec3 at, glm::vec3 back, float strength, bool seized, float dt);
   void gale(int key, glm::vec2 pos, float reach, glm::vec2 wind, float age, float strength, float dt);
+  // A swarm, in swarm_view.cpp. Those with `dt` are for every frame.
+  void shroud(int key, glm::vec2 pos, float reach, float strength, float dt);           // the cloud somebody is hidden in
+  void flit(int key, glm::vec3 at, glm::vec2 way, float speed, float dt);               // and what that somebody sees of its own way
+  void vanish(glm::vec2 pos, glm::vec3 color, bool own);
+  void revealed(glm::vec2 pos, glm::vec3 color);
+  void settle(glm::vec2 pos, const FxStyle&);                                           // this is the one now
+  void hatch(glm::vec2 pos, const FxStyle&);
+  void fester(glm::vec3 at, const FxStyle&, float full, float dt);                      // about to burst: full 0..1
+  void putrid(glm::vec2 pos, float radius, const FxStyle&);
+  void raving(int key, glm::vec3 at, float dt);
   // Music, in song_effects.cpp
   void blast(glm::vec3 at, glm::vec2 dir, const FxStyle&);                              // out of the pipes
   void tide(glm::vec2 pos, float radius, const FxStyle&, float strength);               // a ring of dark water that rolls out; strength 0..1

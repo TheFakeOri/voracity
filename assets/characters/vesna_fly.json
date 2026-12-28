@@ -26,7 +26,7 @@
  },
  "abilities": {
   "attack": {
-   "id": "vesna_fly_sting",
+   "id": "vesna_sting",
    "name": "Coffin Nail",
    "clip": "attack",
    "cooldown": 0.7,
@@ -47,7 +47,7 @@
    ]
   },
   "skill": {
-   "id": "vesna_fly_burst",
+   "id": "vesna_burst",
    "name": "Last Rites",
    "clip": "cast",
    "cooldown": 2.2,

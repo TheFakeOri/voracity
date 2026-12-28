@@ -9,6 +9,7 @@ constexpr float kStep = World::kStep, kPi = 3.14159265f, kTwoPi = 6.2831853f;
 constexpr float kSeries = 1.3f;                // seconds in which the next change goes to a body that wasn't flown just before
 constexpr float kFlit = .35f;                  // seconds a wish to change waits for the end of whatever is in its way
 constexpr float kUrgent = .6f;                 // without any body the next one comes so much faster
+constexpr float kNowhere = .6f;                // seconds it is nowhere at least
 constexpr uint8_t kAttackKey = 1, kPostKey = 2, kChangeKey = 4;
 uint64_t bit(int id) { return uint64_t(1) << unsigned(id); }
 }  // namespace
@@ -111,7 +112,7 @@ void World::Ops::unhatched(Fighter& f, const Input& in) {
   f.landing = glm::clamp(f.pos + way * std::min(1.f, s.reach / std::max(.01f, glm::length(way))), -w.arena().half + 1.f, w.arena().half - 1.f);
   if (w.outside(f.landing) && !w.hunger()) f.landing = w.maw_.now.pos + norm(f.landing - w.maw_.now.pos, {0, 1}) * (w.maw_.now.radius * .9f);
   f.cooldown[Slot::Skill2] = std::max(0.f, f.cooldown[Slot::Skill2] - kUrgent * kStep);
-  if (f.cooldown[Slot::Skill2] <= 0 || w.phase_ != Phase::Fighting) emerge(f);
+  if ((f.cooldown[Slot::Skill2] <= 0 && f.bayTime >= kNowhere) || w.phase_ != Phase::Fighting) emerge(f);
 }
 void World::Ops::emerge(Fighter& f) {
   f.bay = Bay::Out, f.bayTime = 0, f.air = 0, f.lift = 0;
@@ -255,7 +256,7 @@ void World::Ops::lead(const Fighter& self, const Fighter& foe, Input& in, bool s
   if (m.evade <= 0 || self.slip > 0) {
     glm::vec2 goal = m.seenPos + m.seenVel * (.3f * m.lead);
     if (m.visible && !keen) {                    // around the opponent, out of the reach of most blades, and in for a sting now and then
-      const float ring = m.attack && m.strafeTime < .5f ? .9f : 3.4f;
+      const float ring = bodies > 1 && m.attack && m.strafeTime < .3f ? .9f : 6.5f;
       goal = m.seenPos + dirOf(angleOf(-dir) + m.strafe * .7f) * ring;
     }
     if (sweepCircle(w.ground(), self.pos, goal, width, false).hit) {
@@ -271,7 +272,7 @@ void World::Ops::lead(const Fighter& self, const Fighter& foe, Input& in, bool s
   if (!m.visible) return;
   if (can(Slot::Ult) && m.skill && bodies >= 3 && dist < 9) return void(in.hold[Slot::Ult] = true);
   if (can(Slot::Skill) && keen && sight && dist < reach * .5f + wide && (m.attack || ends)) return void(in.hold[Slot::Skill] = true);
-  if (can(Slot::Dash) && m.skill && keen && dist > 3.2f && dist < 7.5f && random() < .08f) return void(in.hold[Slot::Dash] = true);
+  if (can(Slot::Dash) && m.skill && (keen ? dist > 3.f && dist < 7.5f : dist < 2.6f && foe.castSlot >= 0) && random() < .15f) return void(in.hold[Slot::Dash] = true);
   if (const Fighter* other = bodies > 1 && !(m.keys & kChangeKey) && self.cooldown[Slot::Skill] < 1 ? w.nextBody(self, m.seenPos) : nullptr; other && glm::distance(other->pos, m.seenPos) + 2 < dist && random() < .06f) in.grow = true;
   if (m.attack && sight && dist < sting.range + wide) in.hold[Slot::Attack] = true;
 }
