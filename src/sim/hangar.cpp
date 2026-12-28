@@ -177,7 +177,7 @@ void World::Ops::choose(const Fighter& self, Input& in) {
     const float worth = (w.clearSight(at, m.seenPos) ? 4.f : 0.f) + (w.outside(at) ? 0.f : 40.f) - std::abs(to.y) - .5f * std::abs(std::abs(to.x) - 7) - (glm::length(to) < 3.5f ? 5.f : 0.f);
     if (worth > best) best = worth, in.aim = at;
   }
-  if (w.outside(in.aim) && !w.hunger()) in.aim = w.maw_.next.pos;
+  if (w.outside(in.aim) && !w.hunger()) in.aim = w.maw_.end;
   in.hold[Slot::Attack] = g.place - self.bayTime > .9f && !m.held[Slot::Attack];
 }
 

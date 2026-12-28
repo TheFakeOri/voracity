@@ -46,7 +46,7 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 dark;           // x how dark it is where no lamp shines, y this close around the eye it isn't, z lamp count, w unused
   vec4 lens;           // the picture of a camera: x how much of its look, y its light is on, z disturbance, w unused
   vec4 page;           // x 1 = the world is a flat page, see page.frag; yz world -> uWalls, w metres its distances reach
-  vec4 maw, mawNext;   // the safe area and the one it closes to: xy middle, z radius; w how much of it is there, and 1 = it is on the move
+  vec4 maw;            // the safe area: xy middle, z radius; w how much of its edge is there
 } F;
 
 struct InstanceRec {

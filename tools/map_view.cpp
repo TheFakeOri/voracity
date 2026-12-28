@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
     }
     if (const char* safe = std::getenv("SAFE")) {
       Maw& m = s.maw;
-      if (std::sscanf(safe, "%f,%f,%f,%f,%f,%f", &m.pos.x, &m.pos.y, &m.radius, &m.next.x, &m.next.y, &m.nextRadius) >= 3) m.amount = m.closing = 1;
+      if (std::sscanf(safe, "%f,%f,%f", &m.pos.x, &m.pos.y, &m.radius) == 3) m.amount = 1;
       maw::teeth(s, r.loadModel("models/menu/fang.glb", error), {s.camera.target.x, s.camera.target.z});
     }
     if (!r.draw(s, error) || !r.screenshot(out + "/" + name + ".png")) { std::printf("%s: %s\n", name, error.c_str()); return 1; }

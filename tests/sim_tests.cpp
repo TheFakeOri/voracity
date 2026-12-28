@@ -2946,8 +2946,8 @@ ArenaDef field(std::vector<Wall> walls) {
   a.half = {40, 26}, a.spawns = {{-30, 0}, {30, 0}}, a.walls = std::move(walls);
   return a;
 }
-// The safe area: known before it closes, always inside the last one, and gone in the end.
-TEST(round, the_safe_area_closes_in_stages) {
+// The safe area: it never stops shrinking, stays inside what it was, and is gone in the end.
+TEST(round, the_safe_area_never_stops_shrinking) {
   const CharacterDef c = brawler();
   for (uint32_t seed = 1; seed < 9; ++seed) {
     World w(field({}), {c}, seed);
@@ -2957,22 +2957,26 @@ TEST(round, the_safe_area_closes_in_stages) {
     w.playTo(3, 100);
     std::vector<Input> in(2);
     CHECK(!w.shrinks() && !w.outside({39, 25}));
-    int known = 0, closes = 0;
-    World::Ring before{};
-    while (w.phase() != Phase::RoundOver && !w.hunger()) {
-      const World::Ring next = w.safeNext(), now = w.safe();
-      const bool waits = w.shrinks() && w.closesIn() > World::kStep * 2;
-      for (size_t i = 0; i < 2; ++i) if (const vec2 to = next.pos - w.fighters()[i].pos; w.shrinks()) in[i].move = glm::length(to) > 1 ? glm::normalize(to) : vec2(0);
+    int begins = 0, ends = 0;
+    World::Ring before{}, promised{};
+    float when = 0;
+    while (w.phase() != Phase::RoundOver && !ends) {
+      for (size_t i = 0; i < 2; ++i) if (const vec2 to = w.safeIn(100).pos - w.fighters()[i].pos; w.shrinks()) in[i].move = glm::length(to) > 1 ? glm::normalize(to) : vec2(0);
       w.step(in.data(), 2);
       if (w.phase() != Phase::Fighting) continue;
       CHECK(w.shrinks());
-      if (waits) { NEAR(w.safe().radius, now.radius, 1e-4f); NEAR(glm::distance(w.safeNext().pos, next.pos), 0, 1e-4f); }       // it says where it goes and keeps to that
-      if (before.radius > 0) CHECK(w.safe().radius <= before.radius + 1e-3f && glm::distance(w.safe().pos, before.pos) <= before.radius - w.safe().radius + 1e-2f);
-      CHECK(glm::distance(w.safeNext().pos, w.safe().pos) <= w.safe().radius - w.safeNext().radius + 1e-2f);
-      before = w.safe();
-      for (const Event& e : w.events()) if (e.kind == EventKind::Hunger) { (e.amount > 0 ? closes : known) += 1; NEAR(glm::distance(e.pos, w.safeNext().pos), 0, 1e-4f); }
+      const World::Ring now = w.safe();
+      if (before.radius > 0) {
+        CHECK(glm::distance(now.pos, before.pos) <= before.radius - now.radius + 1e-3f && before.radius - now.radius < .03f);       // no leaps
+        if (w.phaseTime() > 5 && !w.hunger()) CHECK(now.radius < before.radius);
+      }
+      if (w.phaseTime() < 3.9f) CHECK(!w.outside({39, 25}) && !w.outside({-39, -25}));
+      before = now;
+      if (when == 0 && w.phaseTime() > 30) promised = w.safeIn(20), when = w.phaseTime() + 20;
+      if (when > 0 && std::abs(w.phaseTime() - when) < World::kStep / 2) { NEAR(now.radius, promised.radius, .02f); NEAR(glm::distance(now.pos, promised.pos), 0, .02f); }
+      for (const Event& e : w.events()) if (e.kind == EventKind::Hunger) (e.pick ? ends : begins) += 1;
     }
-    CHECK(known == 3 && closes == 4);
+    CHECK(begins == 1 && ends == 1);
     CHECK(w.hunger() && w.safe().radius < .05f);
   }
 }

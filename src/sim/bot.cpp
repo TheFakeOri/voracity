@@ -447,7 +447,7 @@ Input World::Ops::think(const Fighter& self) {
       m.lost = 0;
     }
     // Nobody waits outside the safe area for long, so there is no use in looking there.
-    if (const Ring& next = w.maw_.next; w.shrinks() && next.radius > 0 && (w.outside(m.seenPos) || (m.lost <= 0 && glm::distance(m.seenPos, next.pos) > next.radius)))
+    if (const Ring next = w.safeIn(15); w.shrinks() && next.radius > 0 && (w.outside(m.seenPos) || (m.lost <= 0 && glm::distance(m.seenPos, next.pos) > next.radius)))
       m.seenPos = freeSpot(w.ground(), next.pos + norm(m.seenPos - next.pos, {0, 1}) * (next.radius * random(.2f, .9f)), me.radius + .1f);
   }
   const glm::vec2 to = m.seenPos - self.pos, dir = norm(to, dirOf(self.facing));

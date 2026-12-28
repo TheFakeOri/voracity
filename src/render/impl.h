@@ -24,7 +24,7 @@ struct FrameData {
   GpuLight sounds[kMaxSounds];
   glm::vec4 cover, air, window; glm::uvec4 sight; glm::vec4 detail;
   struct { glm::vec4 at, reach; glm::uvec4 walls; } lamps[kMaxLamps];
-  glm::vec4 dark, lens, page, maw, mawNext;
+  glm::vec4 dark, lens, page, maw;
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
