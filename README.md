@@ -86,6 +86,23 @@ If somebody else struck the last blow of a round, you see it once more from thei
 
 Knellwater is large, with places to hide and creatures to hunt. The Ruined Courtyard is a small yard where you meet at once, for quick matches.
 
+### What breaks
+
+Most of what stands on the maps can be broken, if the attack suits what it is made of:
+
+| | Wood | Stone | Iron | Bone |
+|---|---|---|---|---|
+| Swords, axes, claws | yes | no | no | slowly |
+| Bullets and arrows | slowly | no | no | slowly |
+| Fire | yes | no | no | no |
+| Most magic | slowly | no | no | slowly |
+| Heavy blows: slams, boulders, a charge | quickly | yes | slowly | quickly |
+| Rockets, grenades, explosions | at once | quickly | yes | at once |
+
+So no sword ever gets through a stone wall, but two or three rockets do. Attacks that bring down stone say "Breaks walls" when you point at them. A long wall breaks piece by piece, and a gap is a real one: you can walk, look and shoot through it, and so can bots. What a wall held up comes down with it, and a lamp that falls goes out. A wall protects what is behind it from an explosion. Everything stands again when the next round begins.
+
+The landmarks can't be broken: the bell in the middle, the great tree, the tomb of the abbots, the light tower and the bridges.
+
 ### The prize in the middle
 
 Every 45 seconds (40 in the courtyard) something worth fighting for appears in the middle of the map. A light and the small map say so eight seconds before. Stand next to it for three seconds, with no opponent there, to take it. None comes where the safe area is about to close, and one that lies outside is lost. It is a hoard or a shrine, by turns. The hoard has 400 gold, and half as much for each of your team. The shrine gives back 30% of your health and makes you 15% stronger and faster for 15 seconds. In a draft, where gold is worth nothing, it is always a shrine. The switch for the creatures turns it on and off too.
@@ -664,6 +681,8 @@ Any effect of an ability can also leave lasting effects, in stacks if you like:
 
 Damage has a type. The effects of `attack` and `alt_attack` are `physical`, everything else is `magical`, and so is all that creatures do. `"type": "physical"` or `"type": "magical"` in an effect changes that, also for what a shot leaves behind. A character can be stronger or tougher with one type: `"bonus": { "physical": 0.1 }` deals a tenth more of it, `"resist": { "magical": 0.2 }` takes a fifth less, and with `"leech": { "physical": 0.3 }` three tenths of the damage dealt come back as health.
 
+What an effect can break on the map follows from its kind: swings and dashes cut like a blade, shots are bullets or magic, whatever has `splash` and everything thrown is an explosion. `"force"` says otherwise: `none`, `blade`, `bullet`, `blunt`, `blast`, `fire` or `magic`. `"wreck": 2` breaks things twice as fast as its damage says. See "What breaks" above.
+
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `phase.json` shows portals, a weapon that leaves clouds and a pistol that is only drawn for one shot. `DESIGN.md` explains all of it.
 
 `python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell, Fulmar and Vesna into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Run `python tools/make_lids.py` afterwards (it needs numpy), or the new models can't blink; a new fighter with eyes gets an entry in `EYES` there. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
@@ -726,6 +745,8 @@ Large arenas may also have `knell` (every so many seconds a bell shows everybody
 
 `camps` in the arena's file says where groups of creatures live: `{"at": [0, -8.9], "who": ["tollcrab", "great_tollcrab"]}`. Up to eight fit in a group, and a match has room for 64 fighters and creatures in all. For Knellwater the list is in `tools/knellwater/build.py`. A creature for a camp is a file in `assets/characters` like any other, with `"creature": {"life": 3600, "enter": 1.1, "kind": "wild", "gold": 50}`. `tools/make_tollcrabs.py` makes the models of the tollcrabs with Blender's Python module (`pip install bpy`).
 
+What can be broken is in the same file: a wall with `"stuff": "stone"` (or `wood`, `iron`, `bone`) and `"health": 45`, which is what each piece of about 1.8 m of it stands. A prop has `"stuff"` and `"on": [12]`, the numbers of the walls that it shows or hangs on, or `"stuff"`, `"health"` and `"size"` (its radius) if it stands in nobody's way. `"of": 7` on a light is the prop it goes out with. `python tools/make_breakable.py` writes all of that, going by the names of the models; the table at its top says how much each kind of thing stands. Run it after `build.py`.
+
 After changing a file in `shaders`, run `python tools/build_shaders.py`. That one step needs `glslangValidator` from the Vulkan SDK.
 
 ## Change the sounds
@@ -742,6 +763,7 @@ Nobody has decided these yet. Each one is a guess.
 |---|---|
 | Online | Up to six in one match, everyone alone or in two teams, as the host likes. Bots take over for whoever leaves. |
 | Platform | Windows PC first, with mouse and keyboard or a controller. |
+| What breaks | Which attack breaks what, how much each object stands, that everything is back in the next round, and which landmarks stay. |
 | Match format | First to 3 rounds, a round ends when one side is left, no lanes. Against bots up to six, as online. |
 | Prize | Every 45 seconds from the 30th on, three seconds to take it, 400 gold. `prize` in the file of the arena, the rest at the top of `src/sim/prize.cpp`. |
 | Mastery | Ten levels, five colours, three titles and three challenges for each fighter, in `assets/ui/mastery.json`. How many points a match brings is in `src/app/progress.cpp`. |

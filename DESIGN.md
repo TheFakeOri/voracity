@@ -316,6 +316,17 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 - **Chests.** `Ops::stock` keeps the usual number within reach of whoever looks for them, and adds some far off at the start of a round, more on a larger arena.
 - **Time.** `ArenaDef::limit` replaces the usual 90 s. The safe area takes that long to close.
 
+## What breaks
+
+`src/sim/ruin.cpp` decides it, `src/render/shatter.cpp` and `src/app/wreckage.cpp` show it.
+
+- **Pieces.** `World::pieces` lists what can be broken: each wall in parts of about 1.8 m (`Wall::parts`), and each prop that is in nobody's way. Walls have a `Stuff` and `health` per part, from the arena's file.
+- **Forces.** `forceOf(effect)` says how an effect hits: by its kind, or as `"force"` in the character's file says. `breaking(force, stuff)` is the table. Damage times that, times `"wreck"`, comes off the health of the piece. Items and rage don't count. To let a new kind of effect break things, call `Ops::blast`, `swing`, `brush` or `batterWall` where it hits.
+- **State.** Only `World::damage_` is saved and sent: the pieces that aren't whole, in order. `collapse()` works out the rest: a bit for each missing part (`Ground::holes`) and the squares that bots can use now. `standing()` calls back for each stretch that is left of a wall, and `nearby()` goes through it, so movement, shots, sight and bots all see the same gaps. Whoever asks about walls must use `World::ground()` or `World::standing()`, never `arena().walls`.
+- **Pieces of a model.** `shatter()` finds what isn't joined to the rest of a mesh, single stones and planks, and cuts large blocks of stone in two until they are small. Each becomes one of up to 96 `ModelInfo::chunks`. A whole model is drawn as before. An `Instance` of it with `bones` is drawn from `ModelData::shards`, one matrix per chunk. `FrameScene::gone` takes the whole one out of the scenery.
+- **Rubble.** `Wreckage` compares the damage with what it showed last, so it is right after a rollback, in a replay and in a new round. Events only add which way things fly, dust and sound. Each chunk belongs to the closest piece; one between two pillars falls with either. Trees and lamp posts go over in one piece. Nothing here reaches the simulation.
+- **Fulmar's page** is mended around the gap by `flat::redraw`.
+
 ## The safe area
 
 `src/sim/maw.cpp` closes the arena in while a round goes on. Code calls it the maw, players read "the hunger" and "safe area".

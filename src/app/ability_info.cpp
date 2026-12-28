@@ -434,6 +434,7 @@ struct Teller {
     float reach = 0;
     for (const Effect& e : list) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, scaled(e, extent).range);
     if (reach >= kEndless) out.facts.push_back("No maximum range"); else if (reach > 0) out.facts.push_back("Range " + metres(reach));
+    if (std::any_of(list.begin(), list.end(), [](const Effect& e) { return std::max(e.damage, e.slam) >= 5 && e.wreck > 0 && breaking(forceOf(e), Stuff::Stone) >= 1; })) out.facts.push_back("Breaks walls");
     if (a.ammo) out.facts.push_back("Max ammo " + std::to_string(here ? w->charges(*f, slot) : a.charges));
     else if (a.charges > 1) out.facts.push_back(std::to_string(a.charges) + " charges");
     if (a.heat.exists()) {
