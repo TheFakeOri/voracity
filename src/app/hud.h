@@ -44,7 +44,7 @@ public:
   void reset();
   void damage(glm::vec3 pos, float amount, DamageType, bool toPlayer, float side);   // side: 1 right of the health bar, -1 left
   void gain(glm::vec3 pos, float amount, bool shield);  // health or a shield
-  void word(glm::vec3 pos, const char* text);          // rises like a number
+  void word(glm::vec3 pos, const char* text, bool good = false);          // rises like a number
   void earned(glm::vec3 pos, int gold);                // rises too, and the purse lights up
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
   void refuse(int slot, std::string why);              // the key of this ability can do nothing now
@@ -68,6 +68,7 @@ private:
   struct Spot { Box box; int slot, pick; const char* key; float over; };      // an ability on the screen, for the pointer; over: where a sheet about it may end. slot kSpecial: the right button
   static constexpr int kSpecial = -1;
   void swarm(Ui&, const World&, const Fighter&) const;
+  void time(Ui&, const World&, const Fighter&) const;        // what somebody who plays with it has to know just now, in clock_view.cpp
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&, std::vector<Spot>&) const;
   void hovered(Ui&, const Content&, const Roster&, const World&, const Fighter&, const std::vector<Spot>&, glm::vec2 pointer) const;
   void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one

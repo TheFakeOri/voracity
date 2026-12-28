@@ -88,6 +88,9 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   if (has({"great_lance", "great_finale"})) s.color = {1.f, .52f, .14f};
   if (has({"water_"})) { s.color = {.13f, .62f, .66f}; s.core = {.72f, .95f, .96f}; s.lift = -9; }
   if (has({"bone_note", "bone_finale"})) { s.color = {.86f, .74f, .54f}; s.lift = -14; s.weight = 1; }
+  // Paradox: lamplight on brass, and the pale light behind his windows.
+  if (has({"paradox"})) { s = {}; s.color = {1.f, .66f, .22f}; s.core = {1.f, .93f, .74f}; s.weight = .7f; s.lift = 0; }
+  if (has({"paradox_dash", "paradox_window", "paradox_split", "paradox_still"})) { s.color = {.46f, .62f, 1.f}; s.core = {.90f, .95f, 1.f}; s.weight = 1; }
   s.tint = s.color;
   if (s.stuff == FxStyle::Steel) s.tint = unitColor(glm::pow(glm::max(characterColor, glm::vec3(0)), glm::vec3(2.4f))) * .75f;
   if (has({"rend", "draw_slash", "ripple", "famished", "last_", "still"})) s.tint = {.95f, .24f, .06f};      // hunger glows along his sword

@@ -137,11 +137,12 @@ private:
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
     Coils coils;                              // of somebody with a long body
+    float castAt = 0;                         // of one that only shows another time: how far its cast was when last looked at
     float sky = -1; glm::vec2 left{0}; float leftFor = 0;     // of a ship in its hangar: seconds up there, or -1; where it left from, and which way it looked
   };
   // What is left of a creature. Its seat in the world may be somebody else's by then.
   struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
-  struct Ghost { Instance instance; float age = 0; };
+  struct Ghost { Instance instance; float age = 0, life = 0; };      // life: of one that shows where somebody was before the past was changed; 0 = the usual
   struct ShotBefore { int id; glm::vec2 pos; };
   std::vector<Rifts::Body> riders() const;    // everybody, for the rifts
   Camera openingCamera() const;
@@ -193,7 +194,7 @@ private:
   glm::vec3 tipOf(size_t index) const;
   void threads(size_t index, float dt);                 // burning edges, beams and lines
   static bool docked(const Fighter& f) { return f.bay == Bay::Choosing || f.bay == Bay::Placing; }       // not in this world, see HangarDef
-  bool absent(const Fighter& f) const { return docked(f) || f.bay == Bay::Gone || (f.brain == Brain::Creature && f.act == Act::Dead); }      // also a creature nobody has called
+  bool absent(const Fighter& f) const { return docked(f) || f.bay == Bay::Gone || f.bay == Bay::Later || f.bay == Bay::Then || (f.bay == Bay::Planning && f.id != me_) || (f.brain == Brain::Creature && f.act == Act::Dead); }      // also a creature nobody has called
   void wing(size_t index, float dt);                              // a ship and its storm, in wing.cpp
   void wing(FrameScene&, size_t index) const;
   // Swarms, in swarm_view.cpp. While the player's fighter has slipped between two ticks, the player sees the world as it was a moment ago: `world_` is then a
@@ -218,6 +219,35 @@ private:
   void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
   int nextFly_ = -1;                          // the body the player's swarm would change to now
   float slow_ = 0;                            // 0..1, how much of the look of the slow second the picture has
+  // Another time, in clock_view.cpp. Whoever has gone through a window plays in the past: `world_` is then `past_`, that world as it looks from their seat, and the
+  // true one goes on beside it. Everybody in a world that isn't the one on the screen moves as well, in a second set of views, and shows as an outline.
+  struct Shades {
+    std::optional<World> world;
+    std::vector<FighterView> views;
+    std::vector<std::vector<Instance>> bodies;   // by fighter, with what they hold; empty = nobody is there
+    bool on() const { return world && bodies.size() == world->fighters().size(); }
+  } other_, soon_, lent_;                     // on the other side of the window; a moment from now; what the self from the future did, for as long as it has to be repeated
+  std::optional<World> past_;
+  std::vector<World> tomorrow_;               // the steps while that self was here
+  struct Gate { glm::vec2 pos; float angle, life, age = 0; };      // a small window that somebody comes out of or leaves through
+  std::vector<Gate> gates_;
+  float opened_ = 0, bubbled_[64]{};          // how far the window is open; and each fighter's bubble
+  bool shading_ = false;                      // the views in use are those of shades, which leave no trace in this world
+  void tidings(const std::vector<Event>&);    // show(), but only what happens in the time the player is in
+  void arrive(const std::vector<Event>&);     // take(), once it is clear in which time the player is
+  bool settle();                              // finds that out. True if it has changed
+  void follow(Shades&, std::optional<World> now);
+  void pose(Shades&, float dt);
+  template <class Do> void among(Shades&, Do&&);
+  void glimpse();                             // every step: what all of these show
+  void clockwork(const Event&, bool shown);
+  void clockwork(float dt);                   // every frame
+  void clockwork(FrameScene&) const;
+  void outline(FrameScene&, const Shades&, size_t index, glm::vec3 color) const;
+  void through(FrameScene&, const Energy& window) const;      // what is seen in it
+  Energy windowLook() const;
+  static constexpr int kWindow = 1 << 28;     // its Energy::id
+  void begin(size_t index, int slot, int pick, float angle);  // the body starts on the move of an ability
   // A ship on the way to its hangar, circling while its player chooses, and on the way back. Only a picture: the rules know no place for it.
   struct Soar { glm::vec2 pos{0}, way{0, 1}; float height = 0, pitch = 0, bank = 0, there = 1; };     // there: how solid it is
   static bool soars(const Fighter& f) { return f.bay != Bay::Out && f.bay != Bay::Gone && f.act != Act::Dead; }

@@ -13,7 +13,7 @@ void main() {
   E e = all_[gl_InstanceIndex];
   vec2 q = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1) * 2.0 - 1.0;
   vec3 at = e.posKind.xyz, w;
-  if (e.posKind.w < 0.5) {                                 // upright, leaning back a little
+  if (e.posKind.w < 0.5 || e.posKind.w == 3.0) {           // upright, leaning back a little
     float s = sin(e.shape.z), c = cos(e.shape.z), lean = 0.5;
     vec3 side = vec3(c, 0, -s), rise = normalize(vec3(-s * lean, 0.87, -c * lean));
     if (F.page.x > 0.0) side = vec3(1, 0, 0), rise = vec3(0, 0, -1);
@@ -22,7 +22,7 @@ void main() {
     w = at + rise * (e.shape.y * 1.02) + side * q.x * size.x + rise * q.y * size.y;
   } else {
     vec3 right = vec3(F.view[0][0], F.view[1][0], F.view[2][0]), up = vec3(F.view[0][1], F.view[1][1], F.view[2][1]);
-    q *= e.posKind.w < 1.5 ? 1.15 : 2.2;
+    q *= e.posKind.w == 2.0 ? 2.2 : 1.15;
     w = at + (right * q.x + up * q.y) * e.shape.x;
   }
   vQ = q;

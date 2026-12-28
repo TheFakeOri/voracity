@@ -164,6 +164,7 @@ World World::thenFor(int fighter) const {
   for (Thing& t : w.things_) to(t.owner);
   for (Board& b : w.boards_) to(b.owner);
   w.events_.clear();
+  if (size_t(spare) < w.said_.in.size() && size_t(fighter) < w.said_.in.size()) std::swap(w.said_.in[size_t(fighter)], w.said_.in[size_t(spare)]);
   w.window_ = window_;                           // it can be seen from both sides
   w.window_.inside = true;
   w.tick_ = tick_;
@@ -386,8 +387,11 @@ void World::Ops::openWindow(Fighter& f) {
   if (w.course_ != Course::Live || w.window_.open || w.again_ || w.wanted_) return;
   const ClockDef& c = w.def(f.self).clock;
   const float far = sweepCircle(w.ground(), f.pos, f.castPoint, .3f, false).t;
+  // Everybody looks at the arena from the same side, so it never stands edge on.
+  glm::vec2 leaning = f.castDir;
+  if (std::abs(leaning.x) > .55f) leaning = norm(glm::vec2(leaning.x < 0 ? -.55f : .55f, leaning.y < 0 ? -.835f : .835f), {0, 1});
   w.window_ = {};
-  w.window_.owner = f.id, w.window_.half = c.wide / 2, w.window_.angle = angleOf(f.castDir);
+  w.window_.owner = f.id, w.window_.half = c.wide / 2, w.window_.angle = angleOf(leaning);
   w.window_.pos = f.pos + f.castDir * std::max(1.1f, glm::distance(f.pos, f.castPoint) * far);
   w.wanted_ = true;
 }

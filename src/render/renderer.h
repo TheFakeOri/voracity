@@ -72,11 +72,11 @@ struct UiText { glm::vec2 pos; float size = 18; glm::vec4 color{1}; std::string 
   int face = 0; float tracking = 0;            // tracking: extra space between letters, as a share of the size
   float backing = 1; float fall = 0; };        // backing: strength of the soft dark edge, for text on top of the scene. fall: how much darker the foot of the letters is
 // Light that is more than a spot: a doorway with another place behind it, a heap of glowing vapour, or a boiling ball. energy.frag draws them.
-struct Energy { enum Kind { Doorway, Vapour, Orb } kind = Doorway;
-  glm::vec3 pos{0}; glm::vec2 half{1};         // Doorway: stands on `pos`. Vapour: radius and height of the heap around `pos`. Orb: radius in x
+struct Energy { enum Kind { Doorway, Vapour, Orb, Window, Dome } kind = Doorway;
+  glm::vec3 pos{0}; glm::vec2 half{1};         // Doorway: stands on `pos`. Vapour: radius and height of the heap around `pos`. Orb: radius in x. Window: as a Doorway, but with a frame like the face of a clock. Dome: radius and height of a clear shell around `pos`
   float angle = 0, amount = 1, seed = 0;       // angle: the way a doorway faces; amount: 0 closed or thin .. 1
   glm::vec4 color{1}; glm::vec3 core{1};       // core: of what is hottest in it
-  float special = 0;                           // Doorway: how clear the view is, 0 = only a whirl. Orb: 1 = wild
+  float special = 0;                           // Doorway: how clear the view is, 0 = only a whirl. Orb: 1 = wild. Window, Dome: the share of its time that is left
   int view = -1; glm::vec3 beyond{0}; float wide = 1; int id = -1; };   // Doorway: which of draw()'s views is seen in it, how far away the other end stands, how much more than the true piece is shown; id is the caller's
 struct Environment {
   glm::vec3 sunDir{-.45f,-1.f,-.35f}, sunColor{3.2f,2.9f,2.5f};
