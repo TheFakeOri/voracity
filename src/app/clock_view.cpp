@@ -8,12 +8,11 @@
 #include "mathx.h"
 #include "sounds.h"
 #include "ui.h"
-// How time looks when somebody plays with it: another time as white outlines, a window that one can look through, a shell in which everything stands still, and
+// How time looks when somebody plays with it: another time as white outlines, a window that one can look through, a shell in which shots stand still, and
 // the way that has to be gone once more. The rules are in src/sim/clock.cpp.
 namespace vor {
 namespace {
 const glm::vec3 kPale(.80f, .88f, 1.f), kGold(1.f, .70f, .26f), kIvory(1.f, .90f, .66f), kWrong(.95f, .22f, .10f);
-constexpr float kAhead = .15f;                 // seconds that he sees ahead
 constexpr int kLead = 24;                      // steps that the self from the future is ahead of whoever repeats it
 constexpr float kGate = .75f;                  // seconds that a small window stands open
 constexpr float kTall = 1.35f;                 // half the height of the large one
@@ -110,9 +109,8 @@ void Game::pose(Shades& s, float dt) {
       v.lean += (f.vel / std::max(speed, 1.f) * (f.dashing ? .3f : std::min(speed, 6.f) * .016f) - v.lean) * damp(14, dt);
       if (f.castSlot >= 0 && (v.castSlot != f.castSlot || f.castTime < v.castAt)) begin(i, f.castSlot, f.castPick, angleOf(f.castDir));
       v.castAt = f.castTime;
-      const float own = world_->halted(f) ? 0.f : dt;
-      if (v.actor.ready()) animateActor(i, own); else { animate(i, own); if (f.castSlot < 0) v.castSlot = -1; }
-      if (world_->coils(f)) coil(i, own);
+      if (v.actor.ready()) animateActor(i, dt); else { animate(i, dt); if (f.castSlot < 0) v.castSlot = -1; }
+      if (world_->coils(f)) coil(i, dt);
       Instance one = fighterInstance(i);
       if (world_->coils(f)) { FrameScene rest; coil(rest, i, one); body = std::move(rest.instances); }
       body.insert(body.begin(), one);
@@ -131,8 +129,6 @@ void Game::glimpse() {
   else follow(other_, *t.then());
   const Fighter& own = this->me();
   const bool clocked = fights && world_->def(own.self).clock.exists() && own.act != Act::Dead;
-  if (clocked && own.foresight && own.bay == Bay::Out && !onPage()) follow(soon_, world_->ahead(kAhead));
-  else follow(soon_, {});
   // What the one from the future does is kept, everybody around it as well, until it has been repeated.
   if (!clocked || past_ || me.track.empty() || me.planned || me.bay == Bay::Planning) { tomorrow_.clear(), follow(lent_, {}); return; }
   const size_t at = me.track.size();
@@ -243,14 +239,13 @@ void Game::clockwork(const Event& e, bool shown) {
     case EventKind::Rehearsing: if (shown) effects_.unmade(e.pos, kGold, false); if (mine) hud_.note("Move and shoot. Your other self will do the same", {1.f, .84f, .55f}); break;
     case EventKind::Stilled: if (shown || inView(e.pos)) effects_.stops(e.pos, f.stillWide, kPale); camera_.shake(.16f * nearness(e.pos)); break;
     case EventKind::Stirred: if (shown || inView(e.pos)) effects_.stirs(e.pos, f.stillWide, kPale); break;
-    case EventKind::Foresaw: if (mine) hud_.note(e.pick ? "You see what is about to happen" : "You see only what is", {.86f, .92f, 1.f}); break;
     default: break;
   }
 }
 void Game::clockwork(float dt) {
   const World::Window& w = world_->window();
   opened_ = approach(opened_, w.open ? 1.f : 0.f, dt / (w.open ? .35f : .20f));
-  pose(other_, dt), pose(soon_, dt), pose(lent_, dt);
+  pose(other_, dt), pose(lent_, dt);
   if (w.open && opened_ > .3f) effects_.pane(ground(w.pos), {w.half, kTall}, faced(w.angle), kPale, opened_, dt);
   for (Gate& g : gates_) g.age += dt;
   std::erase_if(gates_, [](const Gate& g) { return g.age >= g.life; });
@@ -393,21 +388,6 @@ void Game::clockwork(FrameScene& scene) const {
     }
   if (other_.on() && w.window().owner == me_)
     for (const Projectile& p : other_.world->projectiles()) scene.particles.push_back({ground(p.pos, 1.1f), p.radius * 1.3f, glm::vec4(kPale * .5f, 1), .06f, ground(p.vel)});
-  if (soon_.on() && !me.up()) {
-    for (size_t i = 0; i < soon_.bodies.size(); ++i) {
-      const Fighter& f = soon_.world->fighters()[i];
-      const glm::vec2 now = views_[i].pos, then = soon_.views[i].pos;
-      if (f.team == me.team || f.act == Act::Dead || views_[i].seen < .5f || fighters[i].act == Act::Dead) continue;
-      const bool strikes = f.castSlot >= 0 && fighters[i].castSlot != f.castSlot;        // it is about to do something
-      if (!strikes && glm::distance(now, then) < .12f) continue;
-      outline(scene, soon_, i, strikes ? glm::mix(kPale, kIvory, .5f) * .95f : kPale * .40f);
-    }
-    for (const Projectile& p : soon_.world->projectiles()) {
-      if (fighters[size_t(p.owner)].team == me.team || !inView(p.pos)) continue;
-      for (const Projectile& o : w.projectiles()) if (o.id == p.id && !p.home) line(o.pos, p.pos, .05f, glm::vec4(kPale, .55f));
-      scene.particles.push_back({ground(p.pos, 1.1f), p.radius * 1.1f, glm::vec4(kPale * .7f, 1)});
-    }
-  }
   if (me.act == Act::Dead) return;
   const ClockDef& c = w.def(me.self).clock;
   const glm::vec2 pos = views_[size_t(me_)].pos;

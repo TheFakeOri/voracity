@@ -436,8 +436,9 @@ struct ClockDef { std::string counter; int index = -1;      // the lasting effec
   float share = .7f, due = 6, door = .9f, wait = 1.5f, leash = 1.5f, lapse = .045f, price = .3f;
   float worn = .4f;                            // what a blow does to either of these two, as a share of what it would do to anybody else
   float rehearsed = .8f;                       // share of the usual damage of the self that does what was planned
-  // The bubble goes wherever its owner goes: how many metres a second it grows while the key is held, up to how many, and the share of the damage that is left of its owner's shots that were stopped in it.
-  float grows = 2.1f, widest = 7.5f, stale = .5f;
+  // The bubble goes wherever its owner goes: how many metres a second it grows while the key is held, up to how many, the share of the damage that is left of its owner's shots that were stopped in it,
+  // and the share of their speed that is left to others who walk in it.
+  float grows = 2.1f, widest = 7.5f, stale = .5f, drag = .5f;
   bool exists() const { return !counter.empty(); } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
@@ -656,7 +657,6 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   struct Mark { glm::vec2 pos{0}, aim{0}, move{0}; uint8_t keys = 0; static constexpr uint8_t kShoot = 1, kDash = 2, kShot = 4; };      // kShot: a shot came of it
   std::vector<Mark> track;
   float still = 0, stillWide = 0; glm::vec2 stillAt{0};    // seconds left of the bubble, its radius and middle
-  bool foresight = true;                                   // sees what is about to happen. The player can switch it off
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
   bool vivid = false; float turned = 100;                  // its cameras light up what they see; seconds since that was switched on or off
@@ -799,7 +799,6 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Retracing   fighter, pos: has gone in and repeats it now. Lapsed: not well enough, amount = the health it costs; pick = 1: never went in. Repaid: it is over, amount = the share that went well
 //  Rehearsing  fighter, pos: out of the world to plan, amount = seconds. Enacted: back, and other = the self that does it now
 //  Stilled     fighter, slot, pos = the middle of its bubble, amount = seconds. Stirred: time goes on there
-//  Foresaw     fighter, pick = 1 if it sees ahead from now on, 0 if it doesn't any more
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
 //  Earned      fighter, pos = where it came from, amount = gold
 //  Hatched     fighter, item, pick = the place in ShopDef::boons of what it got, amount = how much of it, other = how many came before it. One for each
@@ -811,7 +810,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
   Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Recalled, Startled, Battered, Crumbled,
-  Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Foresaw };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; bool then = false; };      // then: in the past behind a window, where only whoever has gone through it sees it
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -906,9 +905,8 @@ public:
   float untold(const Fighter& f) const;                      // seconds until enough of the past is known for a window, 0 = there is
   bool timely(const Fighter& f, int slot, int pick) const;    // nothing about time is in the way of this ability just now
   bool halted(glm::vec2 p) const;                            // no time passes there, see EffectKind::Still
-  bool halted(const Fighter& f) const;                       // nor for this one: whoever made the bubble, and all its selves, can move in it
+  float drag(const Fighter& f) const;                        // share of its running speed that such a bubble leaves this one: all of it to whoever made it and to its selves
   bool rewriting() const { return again_ != nullptr; }       // the present is being worked out anew
-  World ahead(float seconds) const;                          // what comes if everybody goes on doing what they do now
   const Input* pressed(int fighter) const;                   // in the last step, or null
   int tick() const { return tick_; }
   const Thing* piece(const Fighter&, glm::vec2 aim) const;   // the one that would take an order now, or null

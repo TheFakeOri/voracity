@@ -95,8 +95,6 @@ def told_again():                            # five seconds are played once more
     gaps = [.085 * .90 ** i for i in range(22)]; q = sum(gaps)
     return [halls(put([(ticks(gaps, 1.05), -6, 0), (glide(q, 90, 720, 1.5) * np.linspace(0, 1, n(q)) ** 2, -13, 0), (swell(moving(noise(q), (150, 1500), (900, 9000)), .85, .1), -8, 0), (drum(78, 28, 3.2, .7, 1.5), 1, q), (bell(147, 2.4, 1.5, .55), -3, q), (bell(220, 2.0, 1.9, .5), -9, q), (bell(293.7, 1.8, 2.2, .5), -11, q)]), 2.2, .26)]
 @recipe
-def foresight(): return [put([(shine(1760, .35, 11), -4, 0), (tick(1.5, .06), -7, 0)])]
-@recipe
 def paradox_hurt(): return [older(shipped(sys.argv[1], f'orsin_hurt_{i}'), 1.02 + .025 * k) for k, i in enumerate((2, 4, 1, 3))]
 @recipe
 def paradox_death():                         # the works run down

@@ -97,7 +97,7 @@ TEST(cues, every_character_is_covered) {
             if (beat == 0) for (const SongDef::Note& n : sheet.notes) { need("note", ability.id + "_" + n.tone), need("sharp", ability.id + "_" + n.tone); if (n.held > 0) need("sustain", ability.id + "_" + n.tone); }
         }
     }
-    if (c.clock.exists()) { need("foresaw", c.id); for (const char* kind : {"skipped", "rejoined"}) need(kind, ""); }
+    if (c.clock.exists()) for (const char* kind : {"skipped", "rejoined"}) need(kind, "");
     if (c.rage.full > 0) for (const char* kind : {"rage", "raging", "calm"}) need(kind, c.id);
     for (const AbilityDef& ability : c.abilities) {
       if (!ability.exists()) continue;

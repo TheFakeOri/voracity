@@ -180,7 +180,7 @@ void Game::begin() {
   views_.assign(world_->fighters().size(), {});
   song_.reset();
   lag_ = {}, slow_ = 0;
-  other_ = soon_ = lent_ = {}, past_.reset(), tomorrow_.clear(), gates_.clear(), opened_ = 0;
+  other_ = lent_ = {}, past_.reset(), tomorrow_.clear(), gates_.clear(), opened_ = 0;
   for (float& b : bubbled_) b = 0;
   fighting_ = int(std::count_if(world_->fighters().begin(), world_->fighters().end(), [](const Fighter& f) { return f.brain != Brain::Creature; }));
   eye_ = me_, killer_ = -1, down_ = 0;
@@ -409,10 +409,6 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   const bool orders = !eyes && !world_->def(me.def).grow.exists() && world_->commands(me.def);       // a controller has its own way for those
   input_.grow = eyes ? in.keyDown(GLFW_KEY_R) || in.padDown(Pad::B) : grows && (in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padDown(Pad::X)));
   if (eyes ? in.keyPressed(GLFW_KEY_R) || in.padPressed(Pad::B) : grows && (in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padPressed(Pad::X)))) grow_ = World::kStep, sent_ = false;
-  if (!eyes && world_->def(me.self).clock.exists()) {              // looks ahead, or doesn't any more
-    input_.grow = in.keyDown(GLFW_KEY_T) || in.padDown(Pad::B);
-    if (in.keyPressed(GLFW_KEY_T) || in.padPressed(Pad::B)) grow_ = World::kStep, sent_ = false;
-  }
   input_.draft = me.offered() && (in.keyDown(GLFW_KEY_G) || in.padDown(Pad::B));
   if (me.offered() && (in.keyPressed(GLFW_KEY_G) || in.padPressed(Pad::B))) draft_ = World::kStep;
   if (!eyes) keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E}, {Pad::LB}), keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F}, {Pad::LT}), keys(Ult, {GLFW_KEY_4, GLFW_KEY_R}, {Pad::Y});
@@ -792,7 +788,7 @@ void Game::handle(const Event& e) {
       swarm(e, styleFor("vesna", EffectKind::AreaBurst, def.color), shown);
       break;
     case EventKind::Skipped: case EventKind::Rejoined: case EventKind::Opened: case EventKind::Shut: case EventKind::Crossed: case EventKind::Rewritten: case EventKind::Parted: case EventKind::Chosen: case EventKind::Lent:
-    case EventKind::Left: case EventKind::Retracing: case EventKind::Lapsed: case EventKind::Repaid: case EventKind::Rehearsing: case EventKind::Enacted: case EventKind::Stilled: case EventKind::Stirred: case EventKind::Foresaw:
+    case EventKind::Left: case EventKind::Retracing: case EventKind::Lapsed: case EventKind::Repaid: case EventKind::Rehearsing: case EventKind::Enacted: case EventKind::Stilled: case EventKind::Stirred:
       clockwork(e, shown);
       break;
     case EventKind::CastStart: {
@@ -1502,9 +1498,9 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const float ratio = f.health / std::max(1.f, world_->most(f));
     if (v.health.chip < ratio) v.health.chip = ratio;
     else if (v.health.hold <= 0) v.health.chip = std::max(ratio, v.health.chip - dt * .9f);
-    const float lying = v.dead, own = world_->halted(f) ? 0.f : dt;       // no time passes for a body in a bubble
-    if (v.actor.ready()) animateActor(i, own);
-    else animate(i, own);
+    const float lying = v.dead;
+    if (v.actor.ready()) animateActor(i, dt);
+    else animate(i, dt);
     if (constexpr float kFalls = .72f; lying < kFalls && v.dead >= kFalls && v.seen > .5f && f.brain != Brain::Creature) effects_.thud(v.pos, .55f);
     effects_.anchor(f.id, v.pos);
     if (f.answer > v.answer && v.seen > .5f) effects_.glint(ground(v.pos + dirOf(v.facing) * .35f, 1.05f));      // the sword goes home

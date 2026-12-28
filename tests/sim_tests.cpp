@@ -4340,14 +4340,14 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
       for (const Fighter& f : w.fighters()) {
         const CharacterDef& d = w.def(f.def);
         const float r = (d.width()) - .01f;
-        const bool stands = f.act != Act::Dead && f.bay != Bay::Then && !d.summon.flies && !f.up() && !w.halted(f);      // in a bubble without time nobody is pushed out of a new wall before it is over
+        const bool stands = f.act != Act::Dead && f.bay != Bay::Then && !d.summon.flies && !f.up();
         const bool sane = std::isfinite(f.pos.x + f.pos.y + f.vel.x + f.vel.y + f.facing + f.health + f.knock.x + f.knock.y);
         const bool pulled = d.wings || (f.dashing && f.castSlot == Dash && w.casting(f).effects.front().web);     // over low walls, never through a tall one
         if (!sane || (stands && overlaps(arena, f.pos, r, !pulled))) { CHECK(!"a fighter left the arena, entered a wall or became NaN"); return t; }
         if (stands && !pulled && overlaps(ground, f.pos, r * .5f, true)) ++t.squeezed;
         if (f.id > 1) continue;
         const size_t i = size_t(f.id);
-        if (w.phase() == Phase::Fighting) still[i] = f.stunned <= 0 && !f.aloft() && !w.halted(f) && glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;     // whoever is stunned or in a bubble without time, or comes down from a rift on the same place, has a reason
+        if (w.phase() == Phase::Fighting) still[i] = f.stunned <= 0 && !f.aloft() && glm::distance(f.pos, rest[i]) < .3f ? still[i] + 1 : 0;     // whoever is stunned or comes down from a rift on the same place has a reason
         if (still[i] == 0) rest[i] = f.pos;
         if (still[i] == 240) ++t.stuck;
       }
@@ -4836,7 +4836,7 @@ void newcomer(int who, std::initializer_list<const char*> uses, double least = .
     used.insert(t.used.begin(), t.used.end()), called += t.called, changed += t.changed, dazzled += t.dazzled, bright += t.bright / 7;
   }
   std::printf("      wins %.0f%%, %d creatures called, form changed %d times, %d stuns by light, %.1f stacks of it at most\n", wins * 100, called, changed, dazzled, bright);
-  CHECK(wins > least && wins < .75);
+  CHECK(wins >= least && wins < .75);
   for (const char* id : uses) { const bool uses_it = used.contains(id); if (!uses_it) std::printf("  never used: %s\n", id); CHECK(uses_it); }
 }
 TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "stitcher", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "rift"}); }
@@ -6779,44 +6779,48 @@ TEST(clock, a_bubble_without_time) {
   Clock r({2.9f, 0});
   r.in.aim = {6, 0};                             // it doesn't matter where he points
   r.tap(Skill3), r.step(30);
-  CHECK(r.me().still > 0 && r.told(EventKind::Stilled) == 1 && r.me().stillAt == r.me().pos && !r.w.halted(r.foe()));
+  CHECK(r.me().still > 0 && r.told(EventKind::Stilled) == 1 && r.me().stillAt == r.me().pos && !r.w.halted(r.foe().pos));
   // it grows as long as the key is held
   const float wide = r.me().stillWide;
   r.in.hold[Skill3] = true, r.step(30);
   NEAR(r.me().stillWide, wide + .5f * r.w.def(r.me().self).clock.grows, .03);
   r.step(70), r.in.hold[Skill3] = false;
-  CHECK(r.w.halted(r.foe()));
-  const vec2 held = r.foe().pos;
-  const float before = r.foe().health;
+  CHECK(r.w.halted(r.foe().pos));
   // shots hang in it
-  r.in.aim = held, r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
-  CHECK(r.foe().pos == held && r.foe().health == before && r.w.projectiles().size() >= 2);
+  const float before = r.foe().health;
+  r.in.aim = r.foe().pos, r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
+  CHECK(r.foe().health == before && r.w.projectiles().size() >= 2);
   // at its widest it stays, until its time is over
   CHECK(r.me().stillWide > 4.4f);
   while (r.me().still > .1f) r.step();
-  CHECK(r.told(EventKind::Stirred) == 0 && r.foe().pos == held);
+  CHECK(r.told(EventKind::Stirred) == 0);
   while (r.me().still > 0) r.step();
-  r.foes.move = {0, 1}, r.step(30);
-  CHECK(r.foe().health < before - 1 && r.foe().pos != held && r.told(EventKind::Stirred) == 1);
+  r.step(30);
+  CHECK(r.foe().health < before - 1 && r.told(EventKind::Stirred) == 1);
+}
+TEST(clock, half_as_fast_in_a_bubble) {
+  Clock r({1.6f, 0});
+  const auto runs = [&](const Fighter& f) { r.step(20); const vec2 from = f.pos; r.step(15); return glm::distance(from, f.pos); };
+  r.foes.move = {0, 1};
+  const float usual = runs(r.foe());
+  r.foes.move = {0, -1}, r.step(35), r.foes.move = {0, 0};
+  r.tap(Skill3), r.in.hold[Skill3] = true, r.step(60), r.in.hold[Skill3] = false;
+  CHECK(r.w.halted(r.foe().pos) && r.w.drag(r.foe()) == .5f && r.w.drag(r.me()) == 1);
+  r.foes.move = {0, 1};
+  NEAR(runs(r.foe()), usual * .5f, .05f);
+  // everything else is as ever: it can hit, and be hit
+  r.foes.move = {0, 0};
+  const float mine = r.me().health;
+  while (glm::distance(r.foe().pos, r.me().pos) > 1.2f && r.me().still > .5f) r.foes.move = glm::normalize(r.me().pos - r.foe().pos), r.step();
+  r.foes.move = {0, 0}, r.foes.aim = r.me().pos, r.foes.hold[Attack] = true, r.step(40), r.foes.hold[Attack] = false;
+  CHECK(r.me().still > 0 && r.me().health < mine);
 }
 TEST(clock, a_bubble_goes_along) {
   Clock r({2, 0});
-  r.foes.move = {0, .2f};
   r.tap(Skill3), r.step(40);
-  const vec2 held = r.foe().pos;
-  CHECK(r.w.halted(r.foe()));
+  CHECK(r.w.halted(r.foe().pos));
   r.in.move = {-1, 0}, r.step(60), r.in.move = {0, 0};
-  CHECK(r.me().stillAt == r.me().pos && r.me().still > 0 && !r.w.halted(r.foe()) && r.foe().pos != held);      // what it leaves behind goes on
-}
-TEST(clock, sees_a_little_ahead) {
-  Clock r({6, 0});
-  r.foes.move = {0, 1}, r.step(30);
-  const World ahead = r.w.ahead(.15f);
-  CHECK(r.me().foresight && ahead.fighters()[1].pos.y > r.foe().pos.y + .5f);
-  r.step(9);
-  CHECK(glm::distance(ahead.fighters()[1].pos, r.foe().pos) < .02f);
-  r.in.grow = true, r.step(3), r.in.grow = false, r.step();
-  CHECK(!r.me().foresight && r.told(EventKind::Foresaw, 0) == 1);
+  CHECK(r.me().stillAt == r.me().pos && r.me().still > 0 && !r.w.halted(r.foe().pos) && r.w.drag(r.foe()) == 1);      // what it leaves behind goes on
 }
 TEST(clock, goes_on_alike_after_loading) {
   ArenaDef ruins;

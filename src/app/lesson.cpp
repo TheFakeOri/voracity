@@ -11,7 +11,7 @@ constexpr std::pair<const char*, EventKind> kKinds[] = {{"dashed", EventKind::Da
   {"blinded", EventKind::Blinded}, {"placed", EventKind::Placed}, {"became", EventKind::Became}, {"drew", EventKind::Drew}, {"grown", EventKind::Grown}, {"perched", EventKind::Perched}, {"drafted", EventKind::Drafted},
   {"ordered", EventKind::Ordered}, {"returned", EventKind::Returned}, {"swapped", EventKind::WeaponSwap}, {"ate", EventKind::Ate}, {"sprinted", EventKind::Sprinted}, {"noted", EventKind::Noted}, {"sung", EventKind::Sung},
   {"passed", EventKind::Passed}, {"moved", EventKind::Moved}, {"arrived", EventKind::Arrived}, {"picked", EventKind::Picked}, {"summoned", EventKind::Summoned}, {"flown", EventKind::Flown}, {"posted", EventKind::Posted}, {"startled", EventKind::Startled},
-  {"skipped", EventKind::Skipped}, {"chosen", EventKind::Chosen}, {"repaid", EventKind::Repaid}, {"enacted", EventKind::Enacted}, {"foresaw", EventKind::Foresaw}};
+  {"skipped", EventKind::Skipped}, {"chosen", EventKind::Chosen}, {"repaid", EventKind::Repaid}, {"enacted", EventKind::Enacted}};
 template <size_t N, class T> bool find(const std::pair<const char*, T> (&list)[N], const std::string& name, T& to) { for (const auto& [n, v] : list) if (name == n) { to = v; return true; } return false; }
 }
 LessonStep readStep(const jsonio::Json& j) {

@@ -219,7 +219,7 @@ struct Teller {
         case EffectKind::Rehearse: note(seconds(e.duration) + " to show it"), note("Your other self deals " + percent(1 - defs[size_t(def)].clock.rehearsed) + " less damage and takes " + percent(1 - defs[size_t(def)].clock.worn) + " less"); break;
         case EffectKind::Still: {
           const ClockDef& c = defs[size_t(def)].clock;
-          note("Lasts " + seconds(e.duration) + ". " + metres(e.radius) + " wide at first, up to " + metres(c.widest)), note("Your shots that were stopped in it deal " + percent(1 - c.stale) + " less damage");
+          note("Lasts " + seconds(e.duration) + ". " + metres(e.radius) + " wide at first, up to " + metres(c.widest)), note("Enemies in it move " + percent(1 - c.drag) + " slower"), note("Your shots that were stopped in it deal " + percent(1 - c.stale) + " less damage");
           break;
         }
         case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;
@@ -493,12 +493,6 @@ AbilityInfo describeSpecial(const std::vector<CharacterDef>& defs, const std::ve
     t.out.name = "Switch fly";
     t.note("The one next to the enemy who is closest to you. If nobody is near, the one closest to the pointer");
     t.note("Again right away: the next best. V or the wheel goes through all of them");
-    return t.done();
-  }
-  if (d.clock.exists()) {
-    t.out.name = "Premonition";
-    t.note("You see your enemies and their shots where they will be a moment from now, as white outlines");
-    t.note("Costs nothing. The key switches it off and on again");
     return t.done();
   }
   t.out.name = "Order";

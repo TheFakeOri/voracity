@@ -27,7 +27,7 @@ constexpr std::pair<int, const char*> kOrder[] = {{Attack, "LMB"}, {kGrowing, "R
 std::string whole(float v) { return std::to_string(int(std::ceil(v - 1e-3f))); }
 float share(const World& w, const Fighter& f) { return saturate(f.health / std::max(1.f, w.most(f))); }
 bool commands(const CharacterDef& def) { return std::any_of(def.things.begin(), def.things.end(), [](const ThingDef& t) { return t.orders.exists(); }); }
-bool shows(const CharacterDef& def, int slot) { return slot == kGrowing ? def.grow.exists() || def.swarm.exists() || def.clock.exists() || commands(def) : def.abilities[slot].exists(); }
+bool shows(const CharacterDef& def, int slot) { return slot == kGrowing ? def.grow.exists() || def.swarm.exists() || commands(def) : def.abilities[slot].exists(); }
 // The picture of a lasting effect, or a plain square in its place.
 void mark(Ui& ui, Box b, int icon, bool good) {
   if (icon >= 64) ui.picture(icon, b, glm::vec4(1), 2);
@@ -359,7 +359,7 @@ void Hud::state(Ui& ui, glm::vec2 centre, const Content& content, const World& w
   if (f.bore > 0) list.push_back({timed("Core Rounds", f.bore), kGood, content.looks[size_t(f.def)].icon[Skill3]});
   if (f.hearing > 0) list.push_back({timed("Listening", f.hearing), kGood, content.listening});
   if (f.cover) list.push_back({"Hidden", kGood});
-  if (f.slowed <= 0 && f.mud > 0) list.push_back({"Slowed", kBad, content.lasting[Slow]});
+  if (f.slowed <= 0 && (f.mud > 0 || world.drag(f) < 1)) list.push_back({"Slowed", kBad, content.lasting[Slow]});
   float total = -8;
   for (const auto& [text, color, icon] : list) total += Ui::width(text, {16, color, kNarrow, .04f}) + 28 + (icon >= 64 ? 22.f : 0.f);
   float x = centre.x - total / 2;
@@ -484,7 +484,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   const float clear = hb.pos.y - 12;
   for (const auto& [slot, usual] : kOrder) {
     if (!shows(def, slot)) continue;
-    const char* key = slot == kGrowing && def.clock.exists() ? "T" : def.eyes.exists() && slot != kGrowing ? keyOf(def, slot) : usual;
+    const char* key = def.eyes.exists() && slot != kGrowing ? keyOf(def, slot) : usual;
     if (slot == kGrowing && commands(def)) {
       // The piece that is ready first, and how long it still has to wait.
       const Box b{{x, base - kBox}, glm::vec2(kBox)};
@@ -525,19 +525,6 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       if (others > 0) ui.text({b.right() - 5, b.bottom() - 11}, "x" + std::to_string(others), {17, kBone, kNarrow, 0, 2});
       ui.key({b.mid().x - Ui::keyWidth(key, 22) / 2, base + 19}, key, 22, tone < 1 ? .55f : 1.f);
       ui.text({b.mid().x, b.pos.y - 11}, "Switch", {15, kBone, kNarrow, .02f, 1});
-      x += kBox + kGap;
-      continue;
-    }
-    if (slot == kGrowing && def.clock.exists()) {    // a switch
-      const Box b{{x, base - kBox}, glm::vec2(kBox)};
-      spots.push_back({b, kSpecial, 0, key, clear});
-      const float tone = f.act == Act::Dead ? .30f : f.foresight ? 1.f : .42f;
-      ui.rect(b.grown(2), with(kInk, .92f), 4);
-      ui.picture(look.change >= 0 ? look.change : look.icon[Attack], b, {tone, tone, tone, 1}, 3);
-      ui.frame(b, with(kBone, f.foresight ? .42f : .14f), 1, 3);
-      ui.rect({{b.pos.x, b.bottom() - 20}, {kBox, 20}}, with(kInk, .78f)), ui.text({b.mid().x, b.bottom() - 10}, f.foresight ? "ON" : "OFF", {17, f.foresight ? kGlow : kDim, kNarrow, .1f, 1});
-      ui.key({b.mid().x - Ui::keyWidth(key, 22) / 2, base + 19}, key, 22, 1);
-      ui.text({b.mid().x, b.pos.y - 11}, "Premonition", {13.5f, kBone, kNarrow, .0f, 1});
       x += kBox + kGap;
       continue;
     }

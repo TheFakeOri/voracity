@@ -177,7 +177,6 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Shut: p.owner = -1; p.seconds = 0; audio_.cue("shut", def.id, p); break;
     case EventKind::Crossed: p.seconds = 0; audio_.cue("crossed", def.id, p); break;
     case EventKind::Rewritten: audio_.cue("rewritten", def.id, flat); break;        // everybody notices that
-    case EventKind::Foresaw: if (e.fighter == me) flat.pitch = e.pick ? 1.12f : .84f, audio_.cue("foresaw", def.id, flat); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
     default: break;
   }
