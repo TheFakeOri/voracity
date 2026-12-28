@@ -201,6 +201,7 @@ struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime
   bool forward = false;                         // goes where the nose points instead of towards the aim, see CharacterDef::flat
   float rest = 0;                               // this choice alone can't be used again for so long, while `cooldown` holds for the whole key
   float missed = 0;                             // Attack: the same after a blow that met nothing: no opponent, nothing that can be broken, and no shot that it sent back. 0 = off
+  float struck = 1;                             // once it hits an opponent, its cooldown is only this share of the usual one. 1 = no difference
   // Held to gather strength and let go to strike. `effects` are for a full charge; a shorter one does less, down to `weak` of the damage, the push and the way.
   struct Charge { float full = 0, most = 0, weak = .4f, move = .6f;   // seconds until it is full, and until the arm gives way; factor on the run speed meanwhile
     std::vector<Effect> peak{};                 // replaces `effects` for a full one; empty = no difference
@@ -1096,6 +1097,7 @@ private:
     size_t nextEffect = 0; float dashLeft = 0; glm::vec2 dashVel{0}; Effect dash; uint64_t dashHits = 0; int8_t dashSlot = -1; float castReach = 0; float flinch = 0;
     bool hopQueued = false; float grounded = 0;           // a well timed press waits for the landing; seconds since the last one
     int lastHitBy = -1;
+    bool repaid = false;                                  // this cast has hit somebody and got its part of the cooldown back, see AbilityDef::struck
     float vain = 0; uint8_t vainPick = 0;                 // seconds that the last blow still has to meet something, see AbilityDef::missed; 0 = it has, or nobody asks
     uint8_t beat[kInputSlots]{};                          // Verdict of the last press of each key
     int swing = 0;                                        // a bot's: how far off it plays the next beat

@@ -450,6 +450,7 @@ struct Teller {
       out.facts.push_back("Charges in " + seconds(wait / d.beam.idle));
       note("Charges faster with every stack of light on an enemy, in " + seconds(wait / d.beam.most) + " at best");
     } else if (!a.free() && wait > 0 && list.front().kind != EffectKind::Sprint) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
+    if (a.struck < 1) note("If it hits: ready again after " + seconds(wait * a.struck));
     if (a.missed > 0) note("If it meets nothing: ready again after " + seconds(a.missed));
     float reach = 0;
     for (const Effect& e : list) if (!e.anywhere && e.kind != EffectKind::Summon) reach = std::max(reach, scaled(e, extent).range);

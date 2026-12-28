@@ -3220,7 +3220,24 @@ TEST(blade, a_longer_charge_strikes_harder) {
   const float tap = strike(4), half = strike(30), full = strike(72), late = strike(400);
   CHECK(tap > 4 && half > tap + 2 && full > half + 2);
   NEAR(late, full, .01);                         // the arm gives way, and it strikes all the same
-  NEAR(full, 34, .01);
+  NEAR(full, 39, .01);
+}
+TEST(blade, a_lunge_that_hits_is_ready_sooner) {
+  const auto left = [](float away) {
+    Rig r(flat(), weaver(), 0, {-2.4f, 0}, Brain::Dummy, {away, 0});
+    r.in.aim = {1, 0};
+    const float usual = r.w.cooldown(r.me(), Skill, 0);
+    r.in.hold[Skill] = true, r.step(4), r.in.hold[Skill] = false;
+    const vec2 from = r.me().pos;
+    r.step(3);
+    CHECK(r.me().pos.x > from.x + .3f);           // off at once
+    r.step(30);
+    return std::pair(r.hits, r.me().cooldown[Skill] / usual);
+  };
+  const auto hit = left(1), miss = left(9);
+  if (hit.first != 1 || miss.first != 0) std::printf("  %d and %d hits\n", hit.first, miss.first);
+  CHECK(hit.first == 1 && miss.first == 0);
+  NEAR(miss.second - hit.second, 1 - weaver()[0].abilities[Skill].struck, .001);
 }
 TEST(blade, being_stunned_or_leaving_ends_a_charge) {
   Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});

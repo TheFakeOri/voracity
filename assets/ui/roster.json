@@ -140,7 +140,7 @@
       "weight": 3, "reach": 4, "speed": 4, "trick": 5,
       "moves": {
         "selvage": "A bow of bone strung with burning thread. Meet a shot with the blow and it flies back.",
-        "draw_taut": "Hold to charge the blade, let go to lunge and cut. A full charge cuts wider and slows.",
+        "draw_taut": "Hold to charge the blade, let go to lunge and cut. A full charge cuts wider and slows. Hit, and it is ready again sooner.",
         "long_stitch": "Fire a line where you aim and pull yourself there, over water and low walls. Twice.",
         "loose_ends": "Five wasps of thread and bone hunt your enemies with short blades."
       },
