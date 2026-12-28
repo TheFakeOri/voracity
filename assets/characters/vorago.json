@@ -2,8 +2,8 @@
   "id": "vorago", "name": "Vorago", "model": "models/vorago/vorago.glb", "health": 95, "speed": 5.3, "radius": 0.45, "tall": 1.3, "color": [1.0, 0.66, 0.24],
   "clips": { "idle": "idle", "run": "crawl", "attack": "crawl", "dash": "crawl", "cast": "spit", "maw": "maw", "hit": "hit", "death": "death" },
   "coil": {
-    "most": 80, "start": 6, "length": [2.4, 16], "thick": [0.22, 0.36], "ahead": [0.95, 1.58], "behind": [0.25, 0.42], "head": [0.24, 0.38], "turn": [230, 165],
-    "stronger": 0.6, "again": 0.75, "farther": 1.2, "reach": 1.3, "apart": 3, "left": 0.5, "soft": 0.2
+    "most": 140, "start": 6, "length": [2.6, 26], "thick": [0.28, 0.62], "ahead": [0.9, 1.97], "behind": [0.26, 0.57], "head": [0.263, 0.58], "turn": [230, 165],
+    "stronger": 1.05, "again": 0.75, "farther": 1.2, "reach": 1.3, "apart": 3, "left": 0.5, "soft": 0.2
   },
   "abilities": {
     "attack": {

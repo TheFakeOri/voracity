@@ -6,7 +6,7 @@ namespace vor {
 namespace {
 constexpr float kStep = World::kStep, kEps = 1e-4f, kTwoPi = 6.2831853f, kLink = Fighter::kLink;
 constexpr float kNeck = .3f;          // the first metres behind the skull neither hurt nor shield
-constexpr float kFlare = 1.1f;        // over so many metres behind that the neck narrows from the width of the head to that of the body
+constexpr float kGrown = 80;          // a bot dares more from this size on
 constexpr float kSnout = .72f;        // how thick a long head is at its tip, of its radius
 constexpr float kShut = .15f;         // the plates around the head when it is shut
 constexpr float kOver = .6f;          // seconds that anybody has at least to climb over the body once it has hurt them
@@ -68,8 +68,8 @@ float World::cheek(const Fighter& f, glm::vec2 at) const {
 }
 float World::thickness(const Fighter& f, float far) const {
   const CoilDef& c = def(f.def).coil;
-  const float body = thickness(f), t = std::clamp((far - c.at(c.behind, f.bulk)) / kFlare, 0.f, 1.f);
-  return c.behind[1] <= 0 ? body : std::max(body, cheek(f, f.pos) + (body - cheek(f, f.pos)) * t * t * (3 - 2 * t));
+  const float behind = c.at(c.behind, f.bulk);
+  return thickness(f) * coilShape((far - behind) / std::max(.1f, length(f) - behind));
 }
 glm::vec2 World::along(const Fighter& f, float far) {
   glm::vec2 from = f.pos;
@@ -299,7 +299,7 @@ void World::Ops::orbs() {
 void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
   Memory& m = w.memory_[size_t(self.id)];
   const CharacterDef& me = w.def(self.def);
-  const float full = self.bulk / me.coil.most, body = me.width() - .03f, dist = glm::distance(m.seenPos, self.pos), snout = me.coil.at(me.coil.ahead, self.bulk);
+  const float full = self.bulk / std::min(me.coil.most, kGrown), body = me.width() - .03f, dist = glm::distance(m.seenPos, self.pos), snout = me.coil.at(me.coil.ahead, self.bulk);
   const glm::vec2 ahead = dirOf(self.facing);
   glm::vec2 want = ahead;
   const glm::vec2 apart = norm(self.pos - m.seenPos, ahead);
@@ -369,7 +369,7 @@ void World::Ops::slither(const Fighter& self, const Fighter& foe, Input& in) {
     const Effect& e = me.abilities[s].effects.front();
     if (e.kind == EffectKind::Hood && threatened()) return void(in.hold[s] = true);
     if (glm::vec2 d = ahead; e.kind == EffectKind::Storm && m.visible && foe.height <= 0 && dist < 12 && lee(d)) { in.hold[s] = true, in.aim = self.pos + d * 4.f; return; }
-    if (e.kind == EffectKind::Feed && full < .9f && clear(self.pos + ahead * e.range)) return void(in.hold[s] = true);
+    if (e.kind == EffectKind::Feed && self.bulk < me.coil.most * .9f && clear(self.pos + ahead * e.range)) return void(in.hold[s] = true);
     if (e.kind == EffectKind::Drag && m.visible && foe.height <= 0 && dist > 1.4f + snout && dist < e.range * w.extent(self, s).range * .92f && w.clearSight(self.pos, m.seenPos)) return void(in.hold[s] = true);
   }
 }
