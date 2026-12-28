@@ -25,7 +25,7 @@
           "kind": "dash", "at": 0.33, "damage": 8, "knockback": 4, "stun": 0.3, "range": 6.5, "duration": 0.4, "radius": 0.8, "hitOnPass": true,
           "fx": "wolf_leap"
         },
-        { "kind": "area_burst", "at": 0.76, "damage": 10, "knockback": 6, "radius": 2.0, "fx": "crater_wolf" }
+        { "kind": "area_burst", "at": 0.76, "damage": 10, "knockback": 6, "radius": 2.0, "fx": "crater_wolf", "force": "blunt" }
       ]
     },
     "dash": {

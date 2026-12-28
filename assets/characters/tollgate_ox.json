@@ -5,11 +5,11 @@
   "abilities": {
     "attack": {
       "id": "ox_gore", "name": "Gore", "clip": "attack", "cooldown": 2.0, "castTime": 0.9, "recover": 0.6, "moveScale": 0.5,
-      "effects": [ { "kind": "melee_cone", "at": 0.68, "damage": 15.2, "knockback": 11, "range": 2.7, "halfAngle": 45, "fx": "heavy_ox" } ]
+      "effects": [ { "kind": "melee_cone", "at": 0.68, "damage": 15.2, "knockback": 11, "range": 2.7, "halfAngle": 45, "fx": "heavy_ox", "force": "blunt" } ]
     },
     "skill": {
       "id": "gate_shut", "name": "Gate shut", "clip": "effect", "cooldown": 8, "castTime": 1.1, "recover": 0.6, "moveScale": 0.1, "warmup": 2.5,
-      "effects": [ { "kind": "area_burst", "at": 0.8, "damage": 11.2, "knockback": 3, "stun": 0.8, "radius": 3.0, "fx": "crater_gate" } ]
+      "effects": [ { "kind": "area_burst", "at": 0.8, "damage": 11.2, "knockback": 3, "stun": 0.8, "radius": 3.0, "fx": "crater_gate", "force": "blunt" } ]
     }
   }
 }

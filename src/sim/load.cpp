@@ -63,6 +63,11 @@ std::vector<Apply> readApply(const Node& n) {
   return all;
 }
 
+Force readForce(const Node& n) {
+  static constexpr std::pair<const char*, Force> kNames[] = {{"none", Force::None}, {"blade", Force::Blade}, {"bullet", Force::Bullet}, {"blunt", Force::Blunt}, {"blast", Force::Blast}, {"fire", Force::Fire}, {"magic", Force::Magic}};
+  for (const auto& [name, f] : kNames) if (n.string() == name) return f;
+  n.fail("is no force; use none, blade, bullet, blunt, blast, fire or magic");
+}
 Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.object().known({"kind", "at", "damage", "type", "knockback", "stun", "slow", "slowTime", "range", "radius", "halfAngle", "speed", "duration",
                     "pierce", "invulnerable", "hitOnPass", "fx", "spread", "moveSpread", "fuse", "blind", "burn", "burnDamage", "shots", "model",
@@ -71,11 +76,13 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
                     "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
                     "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "drop", "loads", "bore", "boreLeft",
-                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped", "seek", "there", "spends"});
+                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped", "seek", "there", "spends", "force", "wreck"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
   n.get("damage", e.damage, 0, 10000);
+  if (n.has("force")) e.force = readForce(n.at("force"));
+  n.get("wreck", e.wreck, 0, 20);
   e.type = n.has("type") ? readType(n.at("type")) : type;
   n.get("knockback", e.knockback, -24, 24);              // below zero: pulls
   n.get("stun", e.stun, 0, 10);
@@ -394,6 +401,15 @@ void weights(const Node& n, float (&to)[kRarities], float lo, float hi) {
   if (all <= 0) n.fail("must not be all zero");
 }
 
+// What it is made of and how much it stands, which belong together.
+void readStuff(const Node& n, Stuff& stuff, float& health) {
+  if (n.has("stuff") != n.has("health")) n.fail("needs both \"stuff\" and \"health\", or neither");
+  if (!n.has("stuff")) return;
+  const std::string name = n.at("stuff").string();
+  for (int i = 1; i < kStuffs; ++i) if (name == nameOf(Stuff(i))) stuff = Stuff(i);
+  if (stuff == Stuff::None) n.at("stuff").fail("is no material; use wood, stone, iron or bone");
+  n.get("health", health, 1, 10000);
+}
 Wall readWall(const Node& w) {
   w.object();
   Wall wall;
@@ -405,6 +421,9 @@ Wall readWall(const Node& w) {
   if (wall.low) wall.height = .8f;
   w.get("height", wall.height, .1f, 100);
   w.get("core", wall.core, .1f, 1);
+  readStuff(w, wall.stuff, wall.health);
+  constexpr float kPart = 1.8f;                  // metres, about
+  if (wall.health > 0 && !wall.circle) wall.parts = std::clamp(int(std::lround(2 * std::max(wall.half.x, wall.half.y) / kPart)), 1, 8);
   return wall;
 }
 
@@ -888,6 +907,9 @@ void readArena(const Node& n, ArenaDef& a) {
     p.get("shadow", prop.shadow);
     p.get("thin", prop.thin);
     p.get("reach", prop.reach, 0, kFar);
+    readStuff(p, prop.stuff, prop.health);
+    p.get("size", prop.size, .05f, 10);
+    if (p.has("on")) for (size_t i = 0, count = p.at("on").array(); i < count; ++i) prop.on.push_back(int(p.at("on").at(i).number(0, float(a.walls.size()) - 1)));
     a.props.push_back(std::move(prop));
   });
   if (n.has("look")) {
@@ -910,6 +932,7 @@ void readArena(const Node& n, ArenaDef& a) {
     if (l.has("color")) light.color = l.at("color").vec3(0, 1000);
     l.get("radius", light.radius, .01f, kFar);
     l.get("flicker", light.flicker);
+    if (l.has("of")) light.of = int(l.at("of").number(0, float(a.props.size()) - 1));
     a.lights.push_back(light);
   });
   n.get("knell", a.knell, 0, 600), n.get("stride", a.stride, 0, 2), n.get("limit", a.limit, 10, 3600);

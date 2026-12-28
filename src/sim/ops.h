@@ -134,6 +134,17 @@ struct World::Ops {
   const Effect* homing(int def) const;              // the way the weapon of this character comes back
   void burst(const Projectile&, int struck);
   void beams();
+  // Objects of the arena that break (ruin.cpp)
+  static void number(Fixed&);
+  struct Blow { Force force = Force::None; float wreck = 1; int by = -1, slot = -1; };
+  Blow blowOf(const Effect&, int by, int slot) const;
+  bool batter(int piece, const Blow&, float damage, glm::vec2 at, glm::vec2 dir);     // false if that does nothing to it
+  void batterWall(int wall, const Blow&, float damage, glm::vec2 at, glm::vec2 dir);
+  template <class Share> void batterAll(glm::vec2 c, float reach, const Blow&, float damage, Share&&);
+  void blast(glm::vec2 c, float reach, const Blow&, float damage);
+  void swing(glm::vec2 c, glm::vec2 dir, float reach, float halfAngle, const Blow&, float damage);
+  void ram(Fighter&, glm::vec2 from);               // a dash that hits whatever it meets, after a step of it
+  void brush(glm::vec2 from, glm::vec2 to, float radius, const Blow&, float damage, float height = 0);
   // The sheathed blade (sheath.cpp)
   void reap(Fighter&, const Effect&);
   void answer(Fighter&, const Fighter& to);         // strikes back at whoever ran into it

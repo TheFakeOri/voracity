@@ -124,6 +124,7 @@ void World::Ops::heading(Fighter& f, const Input& in) {
 void World::Ops::detonate(Fighter& f, const Effect& e) {
   Memory& m = w.memory_[size_t(f.id)];
   uint64_t struck = 0;                           // everybody once, however many go off
+  std::vector<glm::vec2> places;
   for (const Projectile& p : w.projectiles_) {
     if (!bursts(f, p)) continue;
     m.boom = p.pos;
@@ -131,12 +132,14 @@ void World::Ops::detonate(Fighter& f, const Effect& e) {
     Event& ev = emit(EventKind::Detonated, f, way, f.castSlot);
     ev.pos = p.pos, ev.amount = e.radius, ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick;
     for (Thing& t : w.things_) if (const glm::vec2 near = nearest(t, c); glm::distance(near, c) <= e.radius) strike(t, f, e.damage, near, norm(near - c, way));
+    places.push_back(c);
     for (const Fighter& t : w.fighters_) {
       if ((struck >> unsigned(t.id) & 1) || !canHit(f.team, t) || t.up() || glm::distance(w.flesh(t, c), c) > e.radius + w.def(t.def).radius || !sees(c, t.pos)) continue;
       struck |= uint64_t(1) << unsigned(t.id);
       hits.push_back({f.id, t.id, f.castSlot, norm(t.pos - c, way), e});
     }
   }
+  for (const glm::vec2 c : places) blast(c, e.radius, blowOf(e, f.id, f.castSlot), e.damage);      // after that: a wall that breaks has still kept off this blast
   std::erase_if(w.projectiles_, [&](const Projectile& p) { return bursts(f, p); });
 }
 

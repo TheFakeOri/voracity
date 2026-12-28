@@ -163,8 +163,10 @@ bool World::Ops::roam(Projectile& p, float distance) {
     p.hitMask |= bit(t.id), hits.push_back({p.owner, t.id, p.slot, dir, p.effect});
   }
   p.pos = from + (to - from) * wall.t + (wall.hit ? wall.normal * .02f : glm::vec2(0)), p.travelled += distance;      // clear of the wall, or it would meet it again at once
+  brush(from, p.pos, p.radius, blowOf(p.effect, p.owner, p.slot), p.effect.damage);
   if (!wall.hit) { p.bounced = 0; return true; }
   if (thing) strike(*thing, owner, p.effect.damage, p.pos, dir);
+  else batterWall(wall.wall, blowOf(p.effect, p.owner, p.slot), p.effect.damage, p.pos, dir);
   p.vel = (glm::dot(wall.normal, wall.normal) < .5f ? -dir : dir - wall.normal * (2 * std::min(0.f, glm::dot(dir, wall.normal)))) * p.effect.speed, p.side = 0;
   Event e;
   e.kind = EventKind::Bounced, e.fighter = p.owner, e.slot = p.slot, e.pos = p.pos, e.dir = norm(p.vel, {0, 1}), e.fx = p.effect.fx;
@@ -224,6 +226,7 @@ void World::Ops::beam(Fighter& f, const Input& in) {
   }
   const glm::vec2 end = f.pos + f.castDir * (far + .1f);
   for (Thing& t : w.things_) if (const glm::vec2 near = nearest(t, end); glm::distance(near, end) <= e->radius + .15f) { strike(t, f, tick.damage, near, f.castDir); break; }
+  blast(end, e->radius + .15f, blowOf(tick, f.id, f.castSlot), tick.damage);
 }
 
 void World::Ops::rays(const Thing& t, const Effect& e) {

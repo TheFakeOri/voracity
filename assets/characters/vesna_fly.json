@@ -62,7 +62,7 @@
      "radius": 2.5,
      "knockback": 6,
      "spends": true,
-     "fx": "vesna_burst"
+     "fx": "vesna_burst", "force": "blast"
     }
    ]
   }

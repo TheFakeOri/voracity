@@ -6,13 +6,17 @@
 #include <cmath>
 // Geometry for circles moving among rotated boxes, circles and the arena border. Internal to vor_sim.
 namespace vor {
-struct Sweep { bool hit = false; float t = 1; glm::vec2 normal{0}; int built = -1; bool border = false; };  // t is the fraction of the way from a to b; built: index of the built wall that was hit
-// What stands in the way: the arena, and walls that were built during the fight. The map only makes it faster.
+struct Sweep { bool hit = false; float t = 1; glm::vec2 normal{0}; int built = -1; bool border = false; int wall = -1; };  // wall: index of the wall of the arena that was hit. t is the fraction of the way from a to b; built: index of the built wall that was hit
+// The parts of a wall from the one with the number `from` up to but without `to`, as a wall.
+Wall partOf(const Wall&, int from, int to);
+int partAt(const Wall&, glm::vec2 p);           // the part that is closest to a place
+// What stands in the way: the arena, and walls that were built during the fight. The map only makes it faster. holes: a bit for each part that is gone, for each wall of the arena.
 struct Ground {
   const ArenaDef& arena;
   const std::vector<Wall>* built = nullptr;
   const WallMap* map = nullptr;
-  Ground(const ArenaDef& a, const std::vector<Wall>* b = nullptr, const WallMap* m = nullptr) : arena(a), built(b), map(m && m->exists() ? m : nullptr) {}
+  const std::vector<uint8_t>* holes = nullptr;
+  Ground(const ArenaDef& a, const std::vector<Wall>* b = nullptr, const WallMap* m = nullptr, const std::vector<uint8_t>* h = nullptr) : arena(a), built(b), map(m && m->exists() ? m : nullptr), holes(h && !h->empty() ? h : nullptr) {}
   size_t size() const { return arena.walls.size() + (built ? built->size() : 0); }
   const Wall& operator[](size_t i) const { return i < arena.walls.size() ? arena.walls[i] : (*built)[i - arena.walls.size()]; }
 };
@@ -24,11 +28,25 @@ inline glm::vec2 norm(glm::vec2 v, glm::vec2 fallback) {
   return l > 1e-5f ? v / l : fallback;
 }
 
+// Calls each(wall, index) for what is left of a wall of the arena, once for each stretch of it that still hangs together.
+template <class Each> bool standing(const Ground& ground, size_t i, Each&& each) {
+  const Wall& w = ground.arena.walls[i];
+  const unsigned gone = ground.holes ? (*ground.holes)[i] : 0u;
+  if (!gone) return each(w, i);
+  for (int from = 0; from < w.parts; ++from) {
+    if (gone >> from & 1u) continue;
+    int to = from + 1;
+    while (to < w.parts && !(gone >> to & 1u)) ++to;
+    if (each(partOf(w, from, to), i)) return true;
+    from = to;
+  }
+  return false;
+}
 // Calls each(wall, index) in the order of the index for at least every wall within r of the line a -> b, until it returns true.
 template <class Each> bool nearby(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, Each&& each) {
   const size_t fixed = ground.arena.walls.size();
   if (!ground.map) {
-    for (size_t i = 0; i < ground.size(); ++i) if (each(ground[i], i)) return true;
+    for (size_t i = 0; i < ground.size(); ++i) if (i < fixed ? standing(ground, i, each) : each(ground[i], i)) return true;
     return false;
   }
   const WallMap& map = *ground.map;
@@ -37,7 +55,7 @@ template <class Each> bool nearby(const Ground& ground, glm::vec2 a, glm::vec2 b
   const int x0 = place(lo.x, map.across), x1 = place(hi.x, map.across), y0 = place(lo.y, map.down), y1 = place(hi.y, map.down);
   if (x0 == x1 && y0 == y1) {
     const size_t c = size_t(y0 * map.across + x0);
-    for (uint32_t k = map.from[c]; k < map.from[c + 1]; ++k) if (each(ground.arena.walls[map.list[k]], size_t(map.list[k]))) return true;
+    for (uint32_t k = map.from[c]; k < map.from[c + 1]; ++k) if (standing(ground, size_t(map.list[k]), each)) return true;
   } else {
     uint64_t some[WallMap::kMost / 64]{};
     const glm::vec2 d = b - a;
@@ -53,7 +71,7 @@ template <class Each> bool nearby(const Ground& ground, glm::vec2 a, glm::vec2 b
     }
     for (size_t w = 0; w * 64 < fixed; ++w)
       for (uint64_t bits = some[w]; bits; bits &= bits - 1)
-        if (const size_t i = w * 64 + size_t(std::countr_zero(bits)); each(ground.arena.walls[i], i)) return true;
+        if (const size_t i = w * 64 + size_t(std::countr_zero(bits)); standing(ground, i, each)) return true;
   }
   if (ground.built) for (size_t i = 0; i < ground.built->size(); ++i) if (each((*ground.built)[i], fixed + i)) return true;
   return false;

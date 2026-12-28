@@ -7,14 +7,15 @@ namespace {
 constexpr float kPi = 3.14159265f, kGrab = .35f, kShove = 5;   // kGrab: how far in a step somebody is pushed into place in front of the one who carries them; kShove: the push when they are let go
 uint64_t bit(int n) { return uint64_t(1) << unsigned(n); }
 // Boulders may stand partly inside a tall wall. Before one rolls off it comes out, and the edge of the arena holds it as well.
-glm::vec2 clearOf(const ArenaDef& a, glm::vec2 p, float radius) {
-  for (int pass = 0; pass < 6 && overlaps(a, p, radius, false); ++pass) {
-    const glm::vec2 room = glm::max(a.half - glm::vec2(radius), glm::vec2(0));
+glm::vec2 clearOf(const Ground& ground, glm::vec2 p, float radius) {
+  for (int pass = 0; pass < 6 && overlaps(ground, p, radius, false); ++pass) {
+    const glm::vec2 room = glm::max(ground.arena.half - glm::vec2(radius), glm::vec2(0));
     p = glm::clamp(p, -room, room);
-    for (const Wall& wall : a.walls) {
+    nearby(ground, p, p, radius, [&](const Wall& wall, size_t) {
       glm::vec2 out;
       if (const float deep = wall.low ? 0 : penetration(wall, p, radius, out); deep > 0) p += out * (deep + 1e-3f);
-    }
+      return false;
+    });
   }
   return p;
 }
@@ -36,7 +37,7 @@ void World::Ops::knock(Thing& t, int slot, glm::vec2 dir) {
   const Effect e = scaled(w.kind(t).roll[0], {1, t.extent.range});      // the boulder itself stays as large as it looks
   Projectile p;
   p.id = w.newId(t.owner);
-  p.owner = t.owner, p.team = t.team, p.pos = clearOf(w.arena(), t.pos, e.radius), p.vel = dir * e.speed, p.radius = e.radius, p.effect = e, p.slot = t.slot >= 0 ? t.slot : slot, p.def = t.def;
+  p.owner = t.owner, p.team = t.team, p.pos = clearOf(w.terrain(), t.pos, e.radius), p.vel = dir * e.speed, p.radius = e.radius, p.effect = e, p.slot = t.slot >= 0 ? t.slot : slot, p.def = t.def;
   p.effect.damage *= t.longer;
   rolls.push_back(std::move(p));
   t.gone = 4;
@@ -73,7 +74,7 @@ void World::Ops::ring(Fighter& f, const Effect& e) {
   for (int i = 0; i < e.count; ++i) {
     const float angle = angleOf(f.castDir) + 2 * kPi * (float(i) + .5f) / float(e.count);
     const glm::vec2 at = centre + dirOf(angle) * e.ring;
-    if (!overlaps(w.arena(), at, width * .4f, true)) put(f, e.index, at, angle, f.castSlot);    // walls close the gaps
+    if (!overlaps(w.terrain(), at, width * .4f, true)) put(f, e.index, at, angle, f.castSlot);    // walls close the gaps
   }
 }
 
@@ -99,11 +100,12 @@ void World::Ops::haul(Fighter& f) {
       continue;
     }
     stopped = true;
-    if (s.built >= 0)
+    if (s.built >= 0) {
       for (Thing& o : w.things_) if (o.id == w.builtBy_[size_t(s.built)]) {
         if (o.owner == f.id && !w.kind(o).roll.empty()) o.gone = 2, o.taker = f.id;        // it breaks on them
         else strike(o, f, m.dash.slam, t.pos, dir);
       }
+    } else if (s.wall >= 0) batterWall(s.wall, {m.dash.force == Force::Auto ? Force::Blunt : m.dash.force, m.dash.wreck, f.id, m.dashSlot}, m.dash.slam, t.pos + dir * width, dir);
     Effect blow = m.dash;
     blow.damage = m.dash.slam, blow.stun = m.dash.slamStun, blow.knockback = 0, blow.apply.clear();
     if (canHit(f.team, t)) hits.push_back({f.id, t.id, m.dashSlot, dir, std::move(blow)});

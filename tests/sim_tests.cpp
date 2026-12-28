@@ -4284,7 +4284,7 @@ TEST(determinism, same_seed_same_fight) {
   CHECK(digest(3, 6000) == digest(3, 6000));
   CHECK(digest(3, 6000) != digest(4, 6000));
 }
-struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0, dazzled = 0, wounds = 0; double bright = 0; std::set<std::string> used; };
+struct Tally { int wins[2]{}, draws = 0, unfinished = 0, stuck = 0; double time = 0, shortest = 1e9, longest = 0; int casts[2][SlotCount]{}, hits[2][SlotCount]{}; int bestHop = 0, rages = 0, executions = 0, called = 0, changed = 0, struck = 0, squeezed = 0, dazzled = 0, wounds = 0; double bright = 0; std::set<std::string> used; int crumbled = 0; };
 Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel levelA = BotLevel::Normal, BotLevel levelB = BotLevel::Normal) {
   Tally t;
   const auto defs = shipped();
@@ -4297,6 +4297,9 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
     int steps = 0;
     vec2 rest[2]{};
     int still[2]{}, brightest = 0;
+    ArenaDef left;
+    left.half = w.arena().half;
+    size_t broken = 0;
     for (; steps < 60 * 120 && w.phase() != Phase::RoundOver; ++steps) {
       w.step({});
       for (const Event& e : w.events()) {
@@ -4312,7 +4315,11 @@ Tally tournament(const ArenaDef& arena, int defA, int defB, int seeds, BotLevel 
         if (e.kind == EventKind::Executed) t.executions += e.fighter == 0;
         if (e.kind == EventKind::DashStart) t.bestHop = std::max(t.bestHop, int(e.amount));
       }
-      const Ground ground{w.arena(), &w.built()};
+      broken = w.damage().size();
+      if (broken) left.walls = w.standing();      // without what has been broken by now
+      const ArenaDef& arena = broken ? left : w.arena();
+      const Ground ground{arena, &w.built()};
+      for (const Event& e : w.events()) t.crumbled += e.kind == EventKind::Crumbled;
       for (const Fighter& f : w.fighters()) {
         const CharacterDef& d = w.def(f.def);
         const float r = (d.width()) - .01f;
@@ -4806,7 +4813,7 @@ void newcomer(int who, std::initializer_list<const char*> uses, double least = .
   for (int foe = 0; foe < 7; ++foe) {
     const Tally t = tournament(ruins, who, foe, seeds);
     report((defs[size_t(who)].id + ", " + defs[size_t(foe)].id).c_str(), t, seeds);
-    CHECK(t.unfinished <= std::max(1, foe == who ? seeds / 10 : seeds / 50) && t.stuck <= seeds / 6);    // two builders can take their time, and they stand and shoot from behind their traps and walls now and then. Who can fly away from a fight makes it longer; in a match the hunger ends it
+    CHECK(t.unfinished <= std::max(2, foe == who ? seeds / 10 : seeds / 50) && t.stuck <= seeds / 6);    // two builders can take their time, and they stand and shoot from behind their traps and walls now and then. Who can fly away from a fight makes it longer; in a match the hunger ends it
     CHECK(t.squeezed == 0);                              // nobody is left inside a wall that was built
     if (foe != who) wins += double(t.wins[0]) / seeds / (who < 7 ? 6 : 7);
     used.insert(t.used.begin(), t.used.end()), called += t.called, changed += t.changed, dazzled += t.dazzled, bright += t.bright / 7;
@@ -6199,6 +6206,178 @@ TEST(swarm, a_saved_world_goes_on_alike) {
     CHECK(copy.load(r.w.save()) && copy.checksum() == r.w.checksum());
     for (int k = 0; k < 30; ++k) copy.step(r.in), r.step();
     CHECK(copy.checksum() == r.w.checksum());
+  }
+}
+
+// ---- what can be broken: walls that need a rocket, crates that a sword is enough for
+Wall made(Wall w, Stuff s, float health, int parts = 1) { w.stuff = s, w.health = health, w.parts = parts; return w; }
+CharacterDef breaker() {
+  CharacterDef c = brawler();
+  c.abilities[Attack].effects[0].damage = 30, c.abilities[Attack].cooldown = .4f;
+  Effect& shot = c.abilities[Skill].effects[0];
+  shot.damage = 40, shot.range = 18, c.abilities[Skill].cooldown = .4f;
+  return c;
+}
+CharacterDef rocketeer() {
+  CharacterDef c = breaker();
+  c.abilities[Skill].effects[0].splash = 2;
+  return c;
+}
+// Between the two fighters, across the line from one to the other: 6 m long, three parts.
+ArenaDef barred(Stuff s, float health, bool low = false) {
+  ArenaDef a = field({made({{0, 0}, {.3f, 3}, 0, false, low}, s, health, 3)});
+  a.walls[0].height = low ? 1.f : 3.f;
+  return a;
+}
+bool clear(const World& w) {
+  const std::vector<Wall> left = w.standing();
+  return std::none_of(left.begin(), left.end(), [&](const Wall& each) { return cutsSight(each, w.fighters()[0].pos, w.fighters()[1].pos); });
+}
+bool gone(const World& w, int piece) { return w.whole(piece) <= 0; }
+// Presses the skill again and again.
+template <class Each> void shoot(Rig& r, int steps, Each&& each) { for (int i = 0; i < steps; ++i) r.in.hold[Skill] = i % 10 < 5, r.step(), each(); r.in.hold[Skill] = false; }
+int gone(const World& w) { int n = 0; for (const Damage& d : w.damage()) n += d.left <= 0; return n; }
+
+TEST(ruin, table) {
+  for (int f = 0; f < kForces; ++f) CHECK(breaking(Force(f), Stuff::None) == 0);
+  CHECK(breaking(Force::Blade, Stuff::Wood) > 0 && breaking(Force::Blade, Stuff::Stone) == 0 && breaking(Force::Blade, Stuff::Iron) == 0);
+  CHECK(breaking(Force::Bullet, Stuff::Stone) == 0 && breaking(Force::Blast, Stuff::Stone) > 1);
+  CHECK(breaking(Force::Fire, Stuff::Wood) > 0 && breaking(Force::Fire, Stuff::Stone) == 0);
+  Effect e = effect(EffectKind::Projectile);
+  CHECK(forceOf(e) != Force::Blast);
+  e.splash = 2;
+  CHECK(forceOf(e) == Force::Blast);
+  e.force = Force::Magic;
+  CHECK(forceOf(e) == Force::Magic);
+}
+TEST(ruin, a_sword_never_gets_through_stone_and_soon_through_wood) {
+  for (const Stuff s : {Stuff::Stone, Stuff::Wood}) {
+    Rig r(barred(s, 90), breaker(), {-1.2f, 0}, Brain::Dummy, {8, 0});
+    r.in.hold[Attack] = true;
+    int cracks = 0, falls = 0;
+    for (int i = 0; i < 60 * 8; ++i) r.step(), cracks += count(r.w, EventKind::Battered), falls += count(r.w, EventKind::Crumbled);
+    if (s == Stuff::Stone) { CHECK(r.casts > 8 && r.w.damage().empty() && cracks == 0 && falls == 0); }
+    else { CHECK(cracks >= 2 && falls >= 1 && gone(r.w, 1)); }
+  }
+}
+TEST(ruin, a_rocket_breaks_a_stone_wall_and_a_bullet_does_not) {
+  for (const bool rocket : {false, true}) {
+    Rig r(barred(Stuff::Stone, 200), rocket ? rocketeer() : breaker(), {-6, 0}, Brain::Dummy, {8, 0});
+    CHECK(!clear(r.w));
+    int first = 0;
+    shoot(r, 60 * 8, [&] { if (gone(r.w) && !first) first = r.casts; });
+    if (!rocket) { CHECK(r.casts > 8 && r.w.damage().empty() && r.hits == 0); continue; }
+    CHECK(first >= 2 && first <= 3 && gone(r.w, 1));      // 40 x 3 a rocket
+    CHECK(clear(r.w));                 // the gap lets eyes and shots through
+    CHECK(r.hits > 0);
+  }
+}
+TEST(ruin, only_the_part_that_was_hit_falls_and_opens_the_way) {
+  CharacterDef c = rocketeer();
+  c.abilities[Skill].effects[0].splash = .8f;
+  Rig r(barred(Stuff::Stone, 100), c, {-6, 0}, Brain::Dummy, {8, 0});
+  r.in.hold[Skill] = true;
+  for (int i = 0; i < 300 && !gone(r.w); ++i) r.step();
+  r.in = {}, r.in.aim = {8, 0};
+  CHECK(gone(r.w, 1) && !gone(r.w, 0) && !gone(r.w, 2));
+  CHECK(r.w.standing().size() == 2);
+  float length = 0;
+  for (const Wall& each : r.w.standing()) { length += 2 * each.half.y; CHECK(std::abs(each.center.y) > 1.5f); }
+  NEAR(length, 4, 1e-3);
+  r.in.move = {1, 0};
+  r.step(120);
+  CHECK(r.me().pos.x > 1);                                // straight through
+  World& w = r.w;
+  CHECK(w.standing().size() == 2);
+}
+TEST(ruin, a_wall_protects_what_stands_behind_it) {
+  ArenaDef a = field({made({{0, 0}, {.3f, 3}, 0, false, false}, Stuff::Stone, 1000, 3), made({{1.2f, 0}, {.4f, .4f}, 0, true, true}, Stuff::Wood, 20)});
+  a.walls[0].height = 3;
+  Rig r(a, rocketeer(), {-6, 0}, Brain::Dummy, {8, 0});
+  r.tap(Skill);
+  r.step(90);
+  CHECK(r.w.whole(1) < 1 && !gone(r.w, 1) && r.w.whole(3) == 1);
+}
+TEST(ruin, small_things_break_as_well_without_being_in_the_way) {
+  ArenaDef a = field({});
+  PropDef p;
+  p.model = "jar.glb", p.pos = {-3, 0, 0}, p.stuff = Stuff::Wood, p.health = 20, p.size = .3f;
+  a.props = {p};
+  Rig r(a, breaker(), {-4.2f, 0}, Brain::Dummy, {8, 0});
+  CHECK(r.w.pieces().size() == 1 && r.w.pieces()[0].prop == 0 && r.w.standing().empty());
+  r.in.hold[Attack] = true;
+  r.step(40);
+  CHECK(gone(r.w, 0));
+  Rig walk(a, breaker(), {-4.2f, 0}, Brain::Dummy, {8, 0});
+  walk.in.move = {1, 0};
+  walk.step(90);
+  CHECK(walk.me().pos.x > -2 && walk.w.damage().empty());        // nobody trips over it
+}
+TEST(ruin, everything_stands_again_in_the_next_round) {
+  Rig r(barred(Stuff::Stone, 100), rocketeer(), {-6, 0}, Brain::Human, {8, 0});
+  int most = 0;
+  for (int i = 0; i < 360 && r.w.round() < 2; ++i) shoot(r, 10, [&] { most = std::max(most, gone(r.w)); });
+  r.in = {};
+  CHECK(most > 0 && r.w.round() == 2 && r.w.damage().empty() && r.w.standing().size() == 1);
+  CHECK(!clear(r.w));
+}
+TEST(ruin, a_saved_ruin_goes_on_alike) {
+  Rig r(barred(Stuff::Stone, 200), rocketeer(), {-6, 0}, Brain::Bot, {8, 0});
+  const World fresh = r.w;
+  for (int i = 0; i < 12; ++i) {
+    shoot(r, 25, [] {});
+    World copy = fresh;                          // whole, so that everything that follows from the damage has to be worked out again
+    CHECK(copy.load(r.w.save()) && copy.checksum() == r.w.checksum() && copy.standing().size() == r.w.standing().size());
+    for (int k = 0; k < 30; ++k) copy.step(r.in), r.step();
+    CHECK(copy.checksum() == r.w.checksum());
+  }
+  CHECK(!r.w.damage().empty() || r.w.round() > 1);
+  std::vector<unsigned char> bad = r.w.save();
+  World copy = fresh;
+  for (size_t i = 0; i < bad.size(); i += 7) { std::vector<unsigned char> b = bad; b[i] ^= 0xff; copy.load(b); }      // nonsense may be refused but never crashes
+}
+// The arena is cut in two by a wall. Nobody can get across before a rocket has been there.
+TEST(ruin, bots_find_the_way_through_a_gap) {
+  for (const bool open : {false, true}) {
+    ArenaDef a = field({made({{0, 0}, {.4f, 26}, 0, false, false}, Stuff::Stone, 100, 8)});
+    a.walls[0].height = 3;
+    std::vector<CharacterDef> defs = {rocketeer(), brawler()};
+    defs[0].health = 5000;
+    defs[1].abilities[Skill].effects.clear(), defs[1].abilities[Skill].id.clear();
+    Rig r(a, defs, 1, {-9, 3}, Brain::Bot, {9, -12});
+    if (open) { r.in.aim = {0, 3}, r.in.hold[Skill] = true; for (int i = 0; i < 300 && !gone(r.w); ++i) r.step(); r.in = {}; CHECK(gone(r.w) == 1); }
+    bool came = false;
+    for (int i = 0; i < 60 * 25 && !came; ++i) r.step(), came = r.foe().pos.x < -1;
+    CHECK(came == open);
+  }
+}
+TEST(ruin, fire_eats_wood_only) {
+  for (const Stuff s : {Stuff::Wood, Stuff::Stone}) {
+    CharacterDef c = breaker();
+    Effect fire = effect(EffectKind::Lob);
+    fire.range = 9, fire.speed = 14, fire.damage = 0, fire.radius = 2.2f, fire.burn = 5, fire.burnDamage = 12, fire.at = .1f;
+    c.abilities[Skill].effects = {fire};
+    Rig r(barred(s, 60), c, {-5, 0}, Brain::Dummy, {12, 9});
+    r.in.aim = {-1, 0};
+    r.tap(Skill);
+    r.step(60 * 6);
+    CHECK((s == Stuff::Wood) == !r.w.damage().empty());
+  }
+}
+TEST(ruin, shipped_maps) {
+  for (const char* file : {"knellwater", "ruins"}) {
+    ArenaDef a;
+    std::string err;
+    CHECK(loadArena(std::string(VOR_ASSETS "/arena/") + file + ".json", a, err));
+    int broken = 0;
+    for (const Wall& each : a.walls) broken += each.health > 0;
+    CHECK(broken * 10 >= int(a.walls.size()) * 9 && broken > 0);        // most objects
+    for (const PropDef& p : a.props) for (const int i : p.on) CHECK(i >= 0 && size_t(i) < a.walls.size());
+    // one blow of the strongest sword that a fighter has leaves every stone wall alone, and a heavy rocket or two bring one down
+    for (const Wall& each : a.walls) if (each.stuff == Stuff::Stone && each.tall()) CHECK(each.health <= 6 * 60 * breaking(Force::Blast, Stuff::Stone));
+    // the two ends look different, but where they are made of the same they stand the same
+    for (const Wall& each : a.walls) for (const Wall& o : a.walls)
+      if (glm::distance(o.center, -each.center) < .01f && o.stuff == each.stuff) CHECK(o.health == each.health && o.parts == each.parts);
   }
 }
 

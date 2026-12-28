@@ -45,6 +45,7 @@ World::World(ArenaDef arena, std::vector<CharacterDef> defs, uint32_t seed, Shop
   }
   fixed->walls.build(fixed->arena);
   Ops::buildGrid(*fixed);
+  Ops::number(*fixed);
   fixed_ = std::move(fixed);
 }
 
@@ -112,7 +113,8 @@ void World::leaveTo(int fighter, BotLevel level) {
   f.done = true;
 }
 
-Ground World::ground() const { return {arena(), &built_, &fixed_->walls}; }
+Ground World::ground() const { return {arena(), &built_, &fixed_->walls, &holes_}; }
+Ground World::terrain() const { return {arena(), nullptr, &fixed_->walls, &holes_}; }
 bool World::clearSight(glm::vec2 a, glm::vec2 b) const {
   return !nearby(ground(), a, b, 0, [&](const Wall& w, size_t) { return cutsSight(w, a, b); });
 }
@@ -361,6 +363,8 @@ void World::Ops::resetRound(std::vector<Event>& out) {
   w.orbs_.clear();
   w.late_.clear();
   w.prize_ = {};
+  w.damage_.clear();
+  w.collapse();
   w.rebuild();
   w.phase_ = Phase::Countdown;
   w.phaseTime_ = 0;
@@ -907,6 +911,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     }
     if (any && f.castSlot == Slot::Attack) met(f);
     if (e.bats) bat(f, e);
+    swing(f.pos, f.castDir, e.range, e.halfAngle, blowOf(e, f.id, f.castSlot), e.damage);
   } else if (e.kind == EffectKind::AreaBurst) {
     glm::vec2 c = f.pos;
     if (e.range > 0) {
@@ -921,6 +926,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       if (!canHit(f.team, t) || t.up() || glm::distance(w.flesh(t, c), c) > e.radius + w.def(t.def).radius) continue;
       if (buried || sees(c, t.pos)) hits.push_back({f.id, t.id, f.castSlot, norm(t.pos - c, f.castDir), e});
     }
+    blast(c, e.radius, blowOf(e, f.id, f.castSlot), e.damage);
     if (e.spends) f.spent = true;
   } else if (e.kind == EffectKind::Lob) {
     glm::vec2 to = f.castPoint - f.castDir * std::max(0.f, m.castReach - e.range);
@@ -1066,6 +1072,11 @@ bool World::Ops::advance(Projectile& p, float distance) {
   p.pos = from + (to - from) * wall.t;
   p.travelled += distance;
   p.height = high + (low - high) * wall.t;
+  const Blow bash = blowOf(p.effect, p.owner, p.slot);
+  if (p.effect.splash <= 0) {                    // a shell has all its force in the blast
+    brush(from, p.pos, p.radius, bash, blow, p.level ? 0.f : p.height);
+    if (wall.hit && !thing) batterWall(wall.wall, bash, blow, p.pos, dir);
+  }
   const auto mark = [&] {
     Event e;
     e.kind = EventKind::WallHit, e.fighter = p.owner, e.pos = p.pos, e.dir = dir, e.fx = p.effect.fx, e.amount = p.level ? 0.f : std::max(.01f, p.height);
@@ -1114,6 +1125,7 @@ void World::Ops::burst(const Projectile& p, int struck) {
       if (p.shot) shots.push_back({p.owner, p.shot, Shot::Hit});
     }
   for (Thing& t : w.things_) if (const glm::vec2 near = nearest(t, c); glm::distance(near, c) <= p.effect.splash && glm::distance(near, c) > .15f) strike(t, w.fighters_[size_t(p.owner)], p.effect.damage, near, norm(near - c, {0, 1}));
+  blast(c, p.effect.splash, blowOf(p.effect, p.owner, p.slot), p.effect.damage);
 }
 
 bool World::Ops::fly(Lob& l) {
@@ -1145,12 +1157,13 @@ bool World::Ops::fly(Lob& l) {
       ev.fighter = l.owner, ev.other = t.id, ev.amount = seconds, ev.fx = e.fx;
     }
   }
+  if (e.damage > 0) blast(l.to, e.radius, blowOf(e, l.owner, l.slot), e.damage);
   if (e.burn > 0) {
     Zone z;
     z.id = l.id, z.owner = l.owner, z.team = l.team, z.slot = l.slot, z.pos = l.to, z.radius = e.radius, z.life = e.burn, z.effect = e;
     z.effect.damage = e.burnDamage * kZoneTick;
     z.effect.knockback = z.effect.stun = z.effect.slow = z.effect.slowTime = z.effect.bleed = 0;   // those come with the blast alone
-    z.effect.light = 0, z.effect.apply.clear();
+    z.effect.light = 0, z.effect.apply.clear(), z.effect.force = Force::Fire;
     w.zones_.push_back(std::move(z));
   }
   return false;
@@ -1164,6 +1177,7 @@ bool World::Ops::burn(Zone& z) {
     for (const Fighter& t : w.fighters_)
       if (canHit(z.team, t) && t.air <= 0 && glm::distance(w.flesh(t, z.pos), z.pos) < z.radius + w.def(t.def).radius * .5f && w.clearSight(z.pos, w.flesh(t, z.pos)))   // hopping over it is safe
         hits.push_back({z.owner, t.id, z.slot, norm(t.pos - z.pos, {0, 1}), z.effect, false, false, true});
+    blast(z.pos, z.radius, blowOf(z.effect, z.owner, z.slot), z.effect.damage);
   }
   return z.age < z.life - kEps;
 }
@@ -1187,6 +1201,7 @@ bool World::Ops::retrace(Echo& x) {
     x.hitMask |= bit(t.id);
     hits.push_back({x.owner, t.id, x.slot, dir, x.effect});
   }
+  brush(from, to, x.radius, blowOf(x.effect, x.owner, x.slot), x.effect.damage);
   return x.time < x.duration - kEps;
 }
 
@@ -1263,6 +1278,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     if (m.dash.over || m.dash.web) f.pos = glm::clamp(f.pos + m.dashVel * std::min(kStep, m.dashLeft), -w.arena().half + radius, w.arena().half - radius);
     else slide(w.ground(), f.pos, m.dashVel * std::min(kStep, m.dashLeft) + f.knock * kStep, d.width(), nullptr, &f.knock);
     f.vel = m.dashVel;
+    if (m.dash.hitOnPass) ram(f, from);
     if (m.dash.hitOnPass)
       for (const Fighter& t : w.fighters_) {
         float at = 0;

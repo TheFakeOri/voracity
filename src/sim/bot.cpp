@@ -103,6 +103,7 @@ void World::Ops::buildGrid(Fixed& f) {
   for (int y = 0; y < f.gridH; ++y)
     for (int x = 0; x < f.gridW; ++x) {
       const glm::vec2 c = (glm::vec2(float(x), float(y)) + .5f) * f.gridCell - f.arena.half;
+      f.gridRoom = radius + .04f;
       f.grid[size_t(y * f.gridW + x)] = !overlaps({f.arena, nullptr, &f.walls}, c, radius + .04f, true);
     }
   // Where one can get to from the first spawn, in the order of the grid.
@@ -131,7 +132,7 @@ glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const
   const int gw = w.fixed_->gridW, gh = w.fixed_->gridH;
   const std::vector<uint8_t>& arena = w.fixed_->grid;
   // Kept from call to call, as clearing it all would take longer than the search. Only what bears the number of this one counts.
-  struct Cell { uint32_t seen = 0, shut = 0; int cost = 0, to = -1; };
+  struct Cell { uint32_t seen = 0, shut = 0, cleared = 0; int cost = 0, to = -1; };
   thread_local std::vector<Cell> cells;
   thread_local uint32_t now = 0;
   if (cells.size() != arena.size() || now == ~0u) cells.assign(arena.size(), {}), now = 0;
@@ -146,7 +147,8 @@ glm::vec2 World::Ops::waypoint(glm::vec2 from, glm::vec2 to, float radius) const
       for (int x = std::max(0, int(lo.x)); x <= std::min(gw - 1, int(hi.x)); ++x)
         if (penetration(each, centre(y * gw + x), radius + .06f, n) > 0) cells[size_t(y * gw + x)].shut = now;
   }
-  const auto free = [&](int i) { return arena[size_t(i)] && cells[size_t(i)].shut != now; };
+  for (const int i : w.cleared_) cells[size_t(i)].cleared = now;       // and where a wall has been broken
+  const auto free = [&](int i) { return (arena[size_t(i)] || cells[size_t(i)].cleared == now) && cells[size_t(i)].shut != now; };
   const auto cellAt = [&](glm::vec2 p) {
     const glm::vec2 g = (p + w.arena().half) / w.fixed_->gridCell;
     const int cx = std::clamp(int(g.x), 0, gw - 1), cy = std::clamp(int(g.y), 0, gh - 1);

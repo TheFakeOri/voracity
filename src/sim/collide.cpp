@@ -63,6 +63,22 @@ glm::vec2 clampToBorder(const ArenaDef& arena, glm::vec2 p, float r) {
 }
 }  // namespace
 
+Wall partOf(const Wall& w, int from, int to) {
+  Wall out = w;
+  const bool wide = w.half.x >= w.half.y;
+  const float length = 2 * (wide ? w.half.x : w.half.y), each = length / float(w.parts);
+  out.center += (wide ? axisX(w.angle) : dirOf(w.angle)) * (each * float(from + to) * .5f - length * .5f);
+  (wide ? out.half.x : out.half.y) = each * float(to - from) * .5f;
+  out.parts = to - from;
+  return out;
+}
+int partAt(const Wall& w, glm::vec2 p) {
+  if (w.parts <= 1 || w.circle) return 0;
+  const bool wide = w.half.x >= w.half.y;
+  const float half = wide ? w.half.x : w.half.y, along = glm::dot(p - w.center, wide ? axisX(w.angle) : dirOf(w.angle));
+  return std::clamp(int(std::floor((along + half) / (2 * half) * float(w.parts))), 0, w.parts - 1);
+}
+
 void WallMap::build(const ArenaDef& a) {
   *this = {};
   if (a.walls.empty() || a.walls.size() > kMost) return;
@@ -142,7 +158,7 @@ Sweep sweepCircle(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, bool 
   float t = 0;
   glm::vec2 n;
   nearby(ground, a, b, r, [&](const Wall& w, size_t i) {
-    if ((includeLow || !w.low) && sweepWall(w, a, b, r, t, n) && (!out.hit || t < out.t)) out = {true, t, n, int(i) - int(arena.walls.size())};
+    if ((includeLow || !w.low) && sweepWall(w, a, b, r, t, n) && (!out.hit || t < out.t)) out = {true, t, n, int(i) - int(arena.walls.size()), false, i < arena.walls.size() ? int(i) : -1};
     return false;
   });
   out.built = std::max(out.built, -1);
@@ -159,7 +175,7 @@ Sweep sweepOver(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, float f
       if (to >= w.height || penetration(w, b, r, n) <= 0) return;
       t = (from - w.height) / (from - to);
     }
-    if (!out.hit || t < out.t) out = {true, t, n, which};
+    if (!out.hit || t < out.t) out = {true, t, n, which, false, which < 0 ? which + int(ground.arena.walls.size()) : -1};
   };
   nearby(ground, a, b, r, [&](Wall w, size_t i) {
     const int which = int(i) - int(ground.arena.walls.size());

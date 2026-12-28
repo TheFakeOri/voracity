@@ -3,7 +3,7 @@
   "girth": 0.55, "color": [0.6, 0.58, 0.5],
   "creature": {
     "life": 22, "enter": 1.4, "kind": "stone",
-    "falls": [ { "kind": "area_burst", "at": 0, "damage": 12.8, "knockback": 10, "radius": 2.8, "fx": "crater_cairn" } ]
+    "falls": [ { "kind": "area_burst", "at": 0, "damage": 12.8, "knockback": 10, "radius": 2.8, "fx": "crater_cairn", "force": "blunt" } ]
   },
   "clips": { "idle": "idle", "run": "move", "attack": "attack", "hit": "hit", "death": "death", "effect": "effect" },
   "abilities": {

@@ -5,7 +5,7 @@
   "abilities": {
     "attack": {
       "id": "crab_slam", "name": "Bell slam", "clip": "attack", "cooldown": 2.9, "castTime": 0.95, "recover": 0.55, "moveScale": 0.2, "warmup": 0.8,
-      "effects": [ { "kind": "area_burst", "at": 0.75, "damage": 7, "knockback": 5, "range": 0.8, "radius": 1.7, "fx": "dust_bell" } ]
+      "effects": [ { "kind": "area_burst", "at": 0.75, "damage": 7, "knockback": 5, "range": 0.8, "radius": 1.7, "fx": "dust_bell", "force": "blunt" } ]
     }
   }
 }

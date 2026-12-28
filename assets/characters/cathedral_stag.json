@@ -5,7 +5,7 @@
   "abilities": {
     "attack": {
       "id": "spire_gore", "name": "Gore", "clip": "attack", "cooldown": 1.3, "castTime": 0.65, "recover": 0.5, "moveScale": 0.7,
-      "effects": [ { "kind": "melee_cone", "at": 0.53, "damage": 12.8, "knockback": 9, "range": 2.6, "halfAngle": 45, "fx": "heavy_horns" } ]
+      "effects": [ { "kind": "melee_cone", "at": 0.53, "damage": 12.8, "knockback": 9, "range": 2.6, "halfAngle": 45, "fx": "heavy_horns", "force": "blunt" } ]
     },
     "skill": {
       "id": "cathedral_toll", "name": "Cathedral toll", "clip": "toll", "cooldown": 7, "castTime": 1.2, "recover": 0.7, "moveScale": 0.2,

@@ -28,6 +28,10 @@ struct Ground;
 // Anything that makes a fighter stronger or tougher against only one of them goes through World::bonus and World::resist.
 enum class DamageType : uint8_t { Physical, Magical };
 constexpr int kDamageTypes = 2;
+// What an object of the arena is made of, and the way something hits it: a blade does nothing to a stone wall, a rocket does. See ruin.cpp for how well each breaks each.
+enum class Stuff : uint8_t { None, Wood, Stone, Iron, Bone };
+enum class Force : uint8_t { Auto, None, Blade, Bullet, Blunt, Blast, Fire, Magic };      // Auto: follows from the kind of the effect, see forceOf()
+constexpr int kStuffs = 5, kForces = 8;
 enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint, Hood, Storm, Detonate, Refit, Slip, Hatch, Post, Frenzy };
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
@@ -136,7 +140,11 @@ struct Effect {
   bool spends = false;                         // AreaBurst: takes the body that did it along, see SwarmDef
   float seek = 0;                              // Projectile: turns towards an opponent ahead of it, by so many radians per second
   bool there = false;                          // Projectile: starts where the caster's last shot was set off (Detonate), not in its hand
+  Force force = Force::Auto; float wreck = 1;  // how it hits objects of the arena, and how much harder than its damage says
 };
+Force forceOf(const Effect&);                    // never Auto
+float breaking(Force, Stuff);                    // of its damage, what an object made of that takes. 0 = it can't be broken that way
+const char* nameOf(Stuff);                       // "wood", "stone", as in the arena files
 // Leaping again just as the feet touch the ground chains hops, each faster than the last.
 struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land; };  // window: seconds before and after landing; gain: speed added per hop
 // ---- Music. A character with a beat keeps time in steps, so that a press can be judged to the step on every PC. See song.cpp.
@@ -286,7 +294,9 @@ struct SummonDef { float life = 0, enter = 0; bool boss = false, flies = false; 
 struct Wall { glm::vec2 center{0}, half{1}; float angle = 0; bool circle = false; bool low = false;  // circle: radius = half.x; low: blocks movement, not projectiles
   float height = 2.5f, core = 1;               // metres; core: share of `half` that is as tall as `height` (a pillar is thinner than its plinth)
   static constexpr float kTall = 1.8f;         // from here on it hides a standing fighter
-  bool tall() const { return height >= kTall; } };
+  bool tall() const { return height >= kTall; }
+  Stuff stuff = Stuff::None; float health = 0; // health: of each of its parts, 0 = nothing breaks it
+  int parts = 1; };                            // a long one breaks piece by piece, along its longer side
 // Something a character puts into the world: a wall, a trap, a camera, a chest.
 struct ThingDef { std::string id, name;
   float radius = .4f, health = 0;              // for being hit; without health nothing can hurt it
@@ -491,12 +501,14 @@ inline uint8_t selling(int place) { return uint8_t(kSell + place); }
 inline uint8_t imbuing(int place, int slot) { return uint8_t(kImbue + place * (kInputSlots - 1) + slot - 1); }      // binds what is in this place to the ability of this slot, any but the attack
 enum class Deal : uint8_t { Fine, Closed, Owned, Poor, Full, Keys, Useless };       // why something can't be bought: not on sale, no gold, no room, no key left, no ability it could be bound to
 
-struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; bool shadow = true, thin = false; float reach = 0; };  // thin: lets you see a fighter behind it; reach: not drawn from farther away than this many metres, 0 = always
+struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; bool shadow = true, thin = false; float reach = 0;
+  Stuff stuff = Stuff::None; float health = 0, size = .3f;   // for what stands around without being in anybody's way: health above zero = it can be broken, size: its radius
+  std::vector<int> on; };                      // on: the walls that it is the picture of, or that hold it up; thin: lets you see a fighter behind it; reach: not drawn from farther away than this many metres, 0 = always
 // How a place is lit and what lies on its ground. Only for the eye.
 struct LookDef { glm::vec3 sunDir{.62f, -.80f, .30f}, sunColor{7.6f, 5.8f, 3.7f}, skyTint{.93f, .97f, 1.03f}, fogColor{.045f, .06f, .095f};
   float ambient = .6f, canopy = .8f, fogDensity = .006f, exposure = 1, mist = 0, shafts = 0, lake = -1000;
   std::string cover; glm::vec2 coverHalf{0}; std::string chart; };  // a picture of the whole ground: red moss, green water, blue mist, alpha open sky
-struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = false; };
+struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = false; int of = -1; };      // of: the prop it belongs to, and goes out with
 inline bool isFire(const LightDef& l) { return l.flicker && l.radius >= 6; }   // a brazier; smaller lights that flicker are candles
 // Something worth having in the open middle of an arena: when it comes for the first time in a round, and how often after that.
 struct PrizeDef { glm::vec2 pos{0}; float radius = 0, height = 1.2f, first = 25, every = 45; int gold = 400; bool exists() const { return radius > 0; } };   // height: of where it is seen, metres
@@ -734,6 +746,8 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Slipped     fighter, slot, pos, amount = seconds until SlipOver, when everybody can see again where it is
 //  Posted      fighter, other = the body that was sent (its own for the one it flies), pos = where to, pick = the how many-th. Recalled: all of them follow again
 //  Gathered    fighter, slot, pos, dir, amount = radius, fx: everybody around it is there now. A Moved for each of them follows
+//  Battered    fighter = who did it, slot, other = the piece of the arena that was hit, pos, dir = the way of the blow, amount = the share of its health it lost, fx = what it is made of,
+//              pick = the Force. Crumbled: the same when nothing is left of it
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
 //  Earned      fighter, pos = where it came from, amount = gold
 //  Hatched     fighter, item, pick = the place in ShopDef::boons of what it got, amount = how much of it, other = how many came before it. One for each
@@ -744,13 +758,16 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
-  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Recalled };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Recalled, Battered, Crumbled };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; };
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
 struct Prize { enum Kind : uint8_t { None, Hoard, Shrine }; uint8_t kind = None; int8_t team = -1; float held = 0; bool due = false; static constexpr float kHold = 3; };
 enum class Phase : uint8_t { Countdown, Fighting, RoundOver, Shop };   // Shop comes before the countdown, if it is open at all
 enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: between the rounds, for gold. Open: at any time and for nothing. Draft: between the rounds one out of a few, see ShopDef::draftTiers
+// One of the things in the arena that can be broken: a part of a wall, or a prop that is in nobody's way. shape: where it stands.
+struct Piece { int wall = -1, part = 0, prop = -1; Wall shape{}; };
+struct Damage { uint16_t piece = 0; float left = 0; };             // a piece that isn't whole any more; left 0 = it is gone
 struct Again { int owner = 0, item = 0; float left = 0; glm::vec2 pos{0}, aim{0}; Effect effect;    // an attack that will happen once more, from where it was made
   int slot = -1; uint8_t pick = 0; bool here = false, first = false; };   // here: an ability instead, see ItemDef::twice, from where its owner is by then; pos.x is how far it goes, aim the way of a dash. first: of its effects
 constexpr int kWild = 8;                                           // the team of all wild creatures
@@ -966,6 +983,11 @@ public:
   bool blocked(glm::vec2 a, glm::vec2 b, float radius) const; // swept circle against non-low walls and the border
   void graft(const World& from, int fighter) { fighters_[size_t(fighter)] = from.fighters_[size_t(fighter)], memory_[size_t(fighter)] = from.memory_[size_t(fighter)]; }      // for a picture of another moment with this one as it is now
   const std::vector<Wall>& built() const { return built_; }   // the walls of the things
+  // What can be broken (ruin.cpp). Everything stands again when a round begins.
+  const std::vector<Piece>& pieces() const { return fixed_->pieces; }
+  const std::vector<Damage>& damage() const { return damage_; }                   // in the order of the pieces, without those that are whole
+  float whole(int piece) const;                               // the share of its health that is left, 0 = gone
+  std::vector<Wall> standing() const;                         // what is left of the walls of the arena
   // Copying a world is cheap: copies share what never changes. Two worlds made and fed alike stay equal to the last bit,
   // which online play relies on. Everything that changes goes through state.cpp, so add new members there too.
   uint32_t checksum() const;
@@ -974,15 +996,21 @@ public:
 private:
   struct Fixed { ArenaDef arena; WallMap walls; std::vector<CharacterDef> defs; ShopDef shop; std::vector<LastingDef> lasting;
     std::vector<uint8_t> grid; int gridW = 0, gridH = 0; float gridCell = .5f;     // walkable cells for bot paths
+    float gridRoom = 0;                                                            // how much room a cell needs around its middle
+    std::vector<Piece> pieces; std::vector<int> firstPiece;                        // firstPiece: of each wall, -1 = nothing breaks it
+    ArenaDef loose; WallMap looseMap; std::vector<int> looseFirst;                 // the pieces that are in nobody's way, as walls of an arena of their own
     std::vector<glm::vec2> open; };                                               // the middle of each cell that can be reached from the first spawn
   std::shared_ptr<const Fixed> fixed_;
   std::vector<Fighter> fighters_; std::vector<Projectile> projectiles_;
   std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_; std::vector<Thing> things_; std::vector<Noise> noises_; std::vector<Board> boards_; std::vector<Orb> orbs_;
   std::vector<Again> late_;
   std::vector<Wall> built_; std::vector<int> builtBy_;       // follows from things_: their walls, and the id each belongs to
+  std::vector<Damage> damage_;
+  std::vector<uint8_t> holes_; std::vector<int> cleared_;    // follow from damage_: a bit for each part of each wall that is gone, empty while all stand; cells of the grid that can be walked on since
   bool seated_ = false;
   void rebuild();
-  Ground ground() const;
+  void collapse();                                           // works out what follows from damage_
+  Ground ground() const, terrain() const;                    // terrain: without what was built
   std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0, rest_ = kRoundOver; uint32_t rng_ = 1;
   bool prizeFits() const;                                // the middle stays safe long enough for one
   int inPrize(const Fighter&) const;                     // stands where it can take the prize

@@ -5,7 +5,7 @@
   "abilities": {
     "attack": {
       "id": "briar_gore", "name": "Gore", "clip": "attack", "cooldown": 1.4, "castTime": 0.65, "recover": 0.5, "moveScale": 0.7,
-      "effects": [ { "kind": "melee_cone", "at": 0.53, "damage": 8.8, "knockback": 7, "range": 2.4, "halfAngle": 40, "fx": "heavy_horns" } ]
+      "effects": [ { "kind": "melee_cone", "at": 0.53, "damage": 8.8, "knockback": 7, "range": 2.4, "halfAngle": 40, "fx": "heavy_horns", "force": "blunt" } ]
     },
     "skill": {
       "id": "briar_burst", "name": "Briar", "clip": "effect", "cooldown": 7, "castTime": 0.9, "recover": 0.5, "moveScale": 0.2, "warmup": 2.5,

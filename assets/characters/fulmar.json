@@ -28,7 +28,7 @@
       "id": "air_storm", "name": "Air Storm", "clip": "storm", "icon": "ui/fulmar/air_storm.png",
       "about": "Roll for two seconds. The wind of it pushes everybody around you the way the nose points, hurts those it presses against a wall, and sends shots back. The guns keep firing.",
       "cooldown": 30, "castTime": 0.12, "recover": 0.04, "moveScale": 1, "forward": true,
-      "effects": [{"kind": "storm", "at": 0.04, "damage": 3, "speed": 6.5, "range": 5.2, "duration": 2, "guard": 2, "guardReach": 1.9, "guardAngle": 180, "fx": "air_storm"}]
+      "effects": [{"kind": "storm", "at": 0.04, "damage": 3, "speed": 6.5, "range": 5.2, "duration": 2, "guard": 2, "guardReach": 1.9, "guardAngle": 180, "fx": "air_storm", "force": "none"}]
     },
     "skill3": [
       {
@@ -50,13 +50,13 @@
         "id": "swarm_rack", "name": "Swarm Rack", "clip": "cast", "icon": "ui/fulmar/swarm_rack.png", "from": "fitted",
         "about": "Five small rockets that fan out and then turn towards whoever is ahead of them. They need no big one.",
         "cooldown": 7, "castTime": 0.16, "recover": 0.08, "moveScale": 0.9,
-        "effects": [{"kind": "projectile", "at": 0.08, "damage": 5, "knockback": 1, "speed": 12, "range": 13, "radius": 0.17, "count": 5, "fan": 90, "seek": 210, "fx": "swarm_rocket"}]
+        "effects": [{"kind": "projectile", "at": 0.08, "damage": 5, "knockback": 1, "speed": 12, "range": 13, "radius": 0.17, "count": 5, "fan": 90, "seek": 210, "fx": "swarm_rocket", "force": "blast"}]
       },
       {
         "id": "sun_lance", "name": "Sun Lance", "clip": "boom", "icon": "ui/fulmar/sun_lance.png", "from": "fitted", "forward": true,
         "about": "After a moment, a lance of light straight ahead, through everybody in its way.",
         "cooldown": 7, "castTime": 0.5, "recover": 0.15, "moveScale": 0.55,
-        "effects": [{"kind": "projectile", "at": 0.44, "damage": 26, "knockback": 7, "speed": 46, "range": 17, "radius": 0.42, "pierce": true, "fx": "sun_lance"}]
+        "effects": [{"kind": "projectile", "at": 0.44, "damage": 26, "knockback": 7, "speed": 46, "range": 17, "radius": 0.42, "pierce": true, "fx": "sun_lance", "force": "blast"}]
       }
     ],
     "dash": {

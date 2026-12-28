@@ -15,7 +15,7 @@
     "skill": {
       "id": "solenne_dawn", "name": "Dawn", "clip": "heavy", "cooldown": 7, "castTime": 1.7, "recover": 1.4, "moveScale": 0.1, "warmup": 2.5,
       "effects": [
-        { "kind": "area_burst", "at": 1.4, "damage": 21.6, "knockback": 4, "blind": 0, "light": 0, "range": 7, "radius": 2.8, "fx": "sun_dawn" }
+        { "kind": "area_burst", "at": 1.4, "damage": 21.6, "knockback": 4, "blind": 0, "light": 0, "range": 7, "radius": 2.8, "fx": "sun_dawn", "force": "blast" }
       ]
     }
   }

@@ -54,7 +54,7 @@
       "effects": [
         {
           "kind": "projectile", "at": 0.6, "damage": 38, "knockback": 9, "speed": 5, "range": 24, "radius": 0.44, "splash": 2.6, "heavy": true, "warped": 1,
-          "fx": "critical_mass"
+          "fx": "critical_mass", "force": "blast", "wreck": 2
         }
       ]
     },

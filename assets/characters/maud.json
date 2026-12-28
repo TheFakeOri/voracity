@@ -31,7 +31,7 @@
       "orders": { "range": 9, "speed": 17, "cooldown": 1.8, "most": 2, "rank": 1, "leaps": true },
       "effects": [
         {
-          "kind": "area_burst", "at": 0, "damage": 9, "knockback": 7, "radius": 2.1, "execute": 0.08, "mate": 0.04, "fx": "regnant_slam",
+          "kind": "area_burst", "at": 0, "damage": 9, "knockback": 7, "radius": 2.1, "execute": 0.08, "mate": 0.04, "fx": "regnant_slam", "force": "blunt",
           "apply": [ { "what": "check" } ]
         },
         {
@@ -46,11 +46,11 @@
       "id": "pawns", "name": "Pawns", "clip": "attack", "fx": "pawn_ready", "cooldown": 0.46, "castTime": 0.16, "recover": 0.2, "moveScale": 0.8,
       "track": true, "icon": "ui/maud/pawns.png", "shells": 8, "reload": 1.8,
       "effects": [
-        { "kind": "projectile", "at": 0.12, "damage": 3, "knockback": 1, "speed": 19, "range": 10, "radius": 0.17, "splash": 0.7, "fx": "pawn" }
+        { "kind": "projectile", "at": 0.12, "damage": 3, "knockback": 1, "speed": 19, "range": 10, "radius": 0.17, "splash": 0.7, "fx": "pawn", "force": "blunt" }
       ],
       "last": [
         {
-          "kind": "projectile", "at": 0.12, "damage": 8, "knockback": 5, "speed": 19, "range": 10, "radius": 0.24, "splash": 1.6, "fx": "pawn_promoted",
+          "kind": "projectile", "at": 0.12, "damage": 8, "knockback": 5, "speed": 19, "range": 10, "radius": 0.24, "splash": 1.6, "fx": "pawn_promoted", "force": "blunt",
           "apply": [ { "what": "check" } ]
         }
       ],
@@ -74,7 +74,7 @@
         "icon": "ui/maud/marshal_leap.png",
         "effects": [
           { "kind": "dash", "at": 0, "range": 7, "duration": 0.54, "radius": 0.45, "toAim": true, "over": true, "invulnerable": true, "cleanse": true, "fx": "marshal_leap" },
-          { "kind": "area_burst", "at": 0.57, "damage": 8, "knockback": 9, "radius": 1.9, "fx": "marshal_land", "apply": [ { "what": "check" } ] }
+          { "kind": "area_burst", "at": 0.57, "damage": 8, "knockback": 9, "radius": 1.9, "fx": "marshal_land", "force": "blunt", "apply": [ { "what": "check" } ] }
         ],
         "about": "Over walls and people, and down on whoever is there."
       }

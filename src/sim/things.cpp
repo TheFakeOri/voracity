@@ -450,6 +450,7 @@ void World::Ops::goOff(Thing& t, const Effect& does) {
       for (const Fighter& f : w.fighters_)
         if (canHit(t.team, f) && !f.up() && glm::distance(w.flesh(f, t.pos), t.pos) <= e.radius + w.def(f.def).radius && w.clearSight(t.pos, f.pos))
           hits.push_back({t.owner, f.id, t.slot, norm(f.pos - t.pos, dirOf(t.angle)), e});
+      if (e.damage > 0) blast(t.pos, e.radius, blowOf(e, t.owner, t.slot), e.damage);
       break;
     }
     case EffectKind::Dash: {
