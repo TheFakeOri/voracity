@@ -243,6 +243,7 @@ int run(const Options& options) {
   OnlineMenu lobby(session, content, roster, stage, mastery);
   session.update(glfwGetTime());
   session.choose(chosen[0]);
+  session.beginWithPicks(settings.picks);
   if (options.host) session.hostLocal(options.host);
   else if (!options.join.empty()) session.joinLocal(options.join);
   else if (options.lobby) session.joinSteam(options.lobby);
@@ -355,6 +356,7 @@ int run(const Options& options) {
 
     const auto toFight = [&] { input.releaseAll(); accumulator = 0; };
     if (lobby.open()) {
+      session.beginWithPicks(settings.picks);
       const OnlineMenu::Went went = lobby.update(input, pointer, screen, now, dt);
       sounds.menu(lobby.sound());
       if (content.playable(session.me().character)) front.plan.me = session.me().character;

@@ -603,6 +603,19 @@ TEST(session, many_with_bots_and_teams) {
   p.run(1);
   CHECK(host.stage() == Stage::Lobby && p[1].stage() == Stage::Lobby && host.result().there && !p[2].matchIsOn() && host.result().won == p[1].result().won);
 }
+TEST(session, bans_only_if_the_host_wants_them) {
+  Party p(2, 28121);
+  Session::Rules r = p[0].rules();
+  CHECK(!r.picks);
+  r.picks = true;
+  p[0].setRules(r);
+  p.run(.4);
+  CHECK(p[1].rules().picks);
+  p[1].hostLocal(28122);                          // a lobby of their own doesn't take it over
+  CHECK(!p[1].rules().picks);
+  p[1].beginWithPicks(true), p[1].hostLocal(28123);
+  CHECK(p[1].rules().picks);
+}
 TEST(session, bans_and_picks) {
   using Stage = Session::Stage;
   Party p(3, 28119);

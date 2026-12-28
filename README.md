@@ -603,7 +603,7 @@ Up to six play together, through Steam lobbies: everyone alone, or in two teams.
 
 The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, whether there is a shop or a draft before each round, the map, and whether tollcrabs live in the arena and a prize comes to its middle. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
 
-With "Ban and pick" on, everybody first takes one fighter out of the match, one after the other, and then in the opposite order chooses one of those that are left. Nobody can play the same as another. There are 20 seconds for a ban and 30 for a pick; whoever does nothing bans nobody and gets the fighter they stood there with, or another that is free.
+"Ban and pick" is off unless you turn it on, for one lobby in its rules, or under Game in the settings for every lobby you open. With it on, everybody first takes one fighter out of the match, one after the other, and then in the opposite order chooses one of those that are left. Nobody can play the same as another. There are 20 seconds for a ban and 30 for a pick; whoever does nothing bans nobody and gets the fighter they stood there with, or another that is free.
 
 - With more than two, a round ends when one player or one team is left. Whoever has fallen watches the others; a click goes to the next one.
 - In teams nobody can hurt their own side.

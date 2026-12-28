@@ -86,6 +86,7 @@ public:
   void ready(bool);
   // For the host only
   void setRules(Rules);
+  void beginWithPicks(bool on) { picksFirst_ = on; }      // what lobbies opened from now on start with, whatever the last one had
   void addBot();
   void setBot(int id, int character, int level);
   void setSide(int id, int side);
@@ -167,6 +168,7 @@ private:
   std::vector<Seat> seats_;
   int myId_ = 0, nextId_ = 1;
   Rules rules_;
+  bool picksFirst_ = false;
   Draft draft_;
   double turnAt_ = 0;                               // when this turn began, for the host
   uint8_t edition_ = 0;                             // of the rules: being ready counts for one edition only
