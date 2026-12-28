@@ -27,7 +27,7 @@ constexpr std::pair<int, const char*> kOrder[] = {{Attack, "LMB"}, {kGrowing, "R
 std::string whole(float v) { return std::to_string(int(std::ceil(v - 1e-3f))); }
 float share(const World& w, const Fighter& f) { return saturate(f.health / std::max(1.f, w.most(f))); }
 bool commands(const CharacterDef& def) { return std::any_of(def.things.begin(), def.things.end(), [](const ThingDef& t) { return t.orders.exists(); }); }
-bool shows(const CharacterDef& def, int slot) { return slot == kGrowing ? def.grow.exists() || commands(def) : def.abilities[slot].exists(); }
+bool shows(const CharacterDef& def, int slot) { return slot == kGrowing ? def.grow.exists() || def.swarm.exists() || commands(def) : def.abilities[slot].exists(); }
 // The picture of a lasting effect, or a plain square in its place.
 void mark(Ui& ui, Box b, int icon, bool good) {
   if (icon >= 64) ui.picture(icon, b, glm::vec4(1), 2);
@@ -52,6 +52,36 @@ glm::vec3 rarityColor(int r) {
 }
 
 void Hud::reset() { *this = {}; }
+// What a swarm waits for: the next place while it sends its flies out, or the next fly when none is left.
+void Hud::swarm(Ui& ui, const World& w, const Fighter& f) const {
+  if (w.phase() != Phase::Fighting) return;
+  const bool gone = f.bay == Bay::Gone;
+  if (!gone && f.posting <= 0) return;
+  const glm::vec2 at(ui.room.x / 2, ui.room.y * (gone ? .36f : .15f));
+  const auto band = [&](float tall) { ui.shade({{at.x - 330, at.y - 30}, {330, tall}}, with(kInk, 0), with(kInk, .80f), {1, 0}), ui.shade({{at.x, at.y - 30}, {330, tall}}, with(kInk, .80f), with(kInk, 0), {1, 0}); };
+  float left = 0;
+  if (gone) {
+    const float whole = std::max(.1f, w.cooldown(f, Skill2, 0));
+    band(74), left = 1 - saturate(f.cooldown[Skill2] / whole);
+    ui.text(at, "No fly is left", {30, kBone, kTitle, .05f, 1});
+    ui.text({at.x, at.y + 29}, f.cooldown[Skill2] > .05f ? "The next one hatches in " + amountText(std::max(.1f, f.cooldown[Skill2])) + " s, where you point" : "Hatching", {18, kDim, kPlain, .01f, 1});
+  } else {
+    int nth = 1, all = 0;
+    for (const Fighter& o : w.fighters()) if (o.act != Act::Dead && ((o.fly && o.owner == f.id) || o.id == f.id)) ++all, nth += o.told;
+    const Fighter* next = w.toPost(f);
+    band(96), left = saturate(f.posting / 8);
+    ui.text(at, next && next->id == f.id ? "A place for the one you fly" : "A place for fly " + std::to_string(std::min(nth, all)) + " of " + std::to_string(all), {30, kBone, kTitle, .05f, 1});
+    const std::string place = "Send it there", back = "Enough";
+    const float gap = 10, wide = Ui::keyWidth("LMB", 22) + gap + Ui::width(place, {18, kDim, kPlain}) + 28 + Ui::keyWidth("RMB", 22) + gap + Ui::width(back, {18, kDim, kPlain});
+    float x = at.x - wide / 2;
+    for (const auto& [key, text] : {std::pair<const char*, const std::string&>{"LMB", place}, {"RMB", back}}) {
+      ui.key({x, at.y + 31}, key, 22, 1), x += Ui::keyWidth(key, 22) + gap;
+      ui.text({x, at.y + 31}, text, {18, kDim, kPlain}), x += Ui::width(text, {18, kDim, kPlain}) + 28;
+    }
+  }
+  const Box bar{{at.x - 120, at.y + (gone ? 47.f : 54.f)}, {240, 4}};
+  ui.rect(bar.grown(1), with(kInk, .8f)), ui.rect({bar.pos, {bar.size.x * left, bar.size.y}}, kBrass);
+}
 void Hud::damage(glm::vec3 pos, float amount, DamageType type, bool toPlayer, float side) {
   for (Number& n : numbers_)      // hits in quick succession add up instead of printing over each other
     if (!n.text && !n.gain && n.toPlayer == toPlayer && n.type == type && n.age < .3f && glm::length(n.pos - pos) < 1.2f) { n.amount += amount; n.pos = pos; n.age = 0; return; }
@@ -396,6 +426,24 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     }
     over -= 24;
   }
+  if (def.swarm.exists()) {                        // its bodies: the one that is flown first, then the others, each with what is left of it
+    const float w = hb.size.x / float(def.swarm.most), full = world.bodyOf(f);
+    int n = 0;
+    const auto cell = [&](float left, bool own, bool kept) {
+      const Box b{{hb.pos.x + w * float(n) + 2, over - 14}, {w - 4, 9}};
+      const glm::vec4 color = own ? kGlow : glm::vec4(glm::mix(def.color, glm::vec3(1), .12f) * .82f, 1);
+      if (own) ui.soft(b, with(kGlow, .28f), 10, 3);
+      ui.rect(b.grown(2), with(kInk, .88f), 3);
+      if (left > 0) ui.shade({b.pos, {b.size.x * saturate(left / full), b.size.y}}, glm::mix(color, kInk, .35f), color, {1, 0}, 1);
+      if (own) ui.frame(b.grown(2), with(kGlow, .85f), 1.5f, 3);
+      if (kept) ui.rect({{b.mid().x - 3, b.pos.y - 7}, {6, 4}}, with(kBone, .85f), 1);      // it waits at its place
+      ++n;
+    };
+    if (f.bay == Bay::Out && f.act != Act::Dead) cell(f.body, true, f.kept);
+    for (const Fighter& o : world.fighters()) if (o.fly && o.owner == f.id && o.act != Act::Dead && n < def.swarm.most) cell(o.health, false, o.kept);
+    while (n < def.swarm.most) cell(0, false, false);
+    over -= 27;
+  }
   if (def.coil.exists()) {                         // how large it has grown
     const Box strip{{hb.pos.x, over - 11}, {hb.size.x, 7}};
     const float grown = saturate(f.bulk / def.coil.most), burn = f.sprinting ? .5f + .5f * std::sin(time_ * 16) : 0.f;
@@ -453,6 +501,20 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       if (ready > 1) ui.text({b.right() - 5, b.bottom() - 11}, "x" + std::to_string(ready), {16, kBone, kNarrow, 0, 2});
       ui.key({b.mid().x - Ui::keyWidth(key, 22) / 2, base + 19}, key, 22, ready > 0 ? 1.f : .55f);
       ui.text({b.mid().x, b.pos.y - 11}, "Order", {15, kBone, kNarrow, .02f, 1});
+      x += kBox + kGap;
+      continue;
+    }
+    if (slot == kGrowing && def.swarm.exists()) {
+      const Box b{{x, base - kBox}, glm::vec2(kBox)};
+      spots.push_back({b, kSpecial, 0, key, clear});
+      const int others = world.bodies(f) - (f.bay == Bay::Out ? 1 : 0);
+      const float tone = others < 1 || f.act == Act::Dead || f.slip > 0 ? .32f : 1.f;
+      ui.rect(b.grown(2), with(kInk, .92f), 4);
+      ui.picture(look.change >= 0 ? look.change : look.icon[Attack], b, {tone, tone, tone, 1}, 3);
+      ui.frame(b, with(kBone, tone < 1 ? .14f : .42f), 1, 3);
+      if (others > 0) ui.text({b.right() - 5, b.bottom() - 11}, "x" + std::to_string(others), {17, kBone, kNarrow, 0, 2});
+      ui.key({b.mid().x - Ui::keyWidth(key, 22) / 2, base + 19}, key, 22, tone < 1 ? .55f : 1.f);
+      ui.text({b.mid().x, b.pos.y - 11}, "Switch", {15, kBone, kNarrow, .02f, 1});
       x += kBox + kGap;
       continue;
     }
@@ -1309,6 +1371,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   else if (!world.matchOver()) {
     ui.alpha = 1 - .66f * mode.under;                        // so that nobody can hide behind it
     abilities(ui, content, world, me, mode, spots);
+    if (world.swarms(me) && me.act != Act::Dead) swarm(ui, world, me);
     ui.alpha = 1;
   }
   if (!mode.replay.empty()) { replay(ui, mode); return; }

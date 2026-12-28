@@ -174,5 +174,12 @@
       "fulmar": {},
       "fulmar_rocket": {"texture": 512}
     }
+  },
+  "vesna": {
+    "from": "vesna/models",
+    "defaults": {"texture": 2048, "quality": 88},
+    "files": {
+      "vesna": {}
+    }
   }
 }

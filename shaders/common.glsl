@@ -28,7 +28,7 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 fog;            // rgb, w density
   vec4 screen;         // w, h, 1/w, 1/h
   vec4 params;         // ibl intensity, exposure, vignette, hurt
-  vec4 envInfo;        // x specular mips - 1, y light count, z shadow map size, w unused
+  vec4 envInfo;        // x specular mips - 1, y light count, z shadow map size, w how much of the slow second shows, see Environment::slow
   vec4 sh[9];
   Light lights[MAX_LIGHTS];
   vec4 sky;            // rgb tint of the image-based light, w canopy shade

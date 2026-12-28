@@ -79,6 +79,7 @@ struct Environment {
   glm::vec3 sunDir{-.45f,-1.f,-.35f}, sunColor{3.2f,2.9f,2.5f};
   float iblIntensity = 1.f, exposure = 1.f, fogDensity = .008f; glm::vec3 fogColor{.05f,.06f,.09f};
   float vignette = .25f; float hurt = 0;       // hurt: red screen edge pulse 0..1
+  float slow = 0;                              // 0..1: time goes by more slowly than it should. Colours fade, and towards the edge the picture falls into the facets of an insect's eye
   glm::vec3 skyTint{1};                        // multiplies the image-based light
   float canopy = 0;                            // 0..1 drifting leaf and cloud shade in the sunlight
   float lake = -1e3f;                          // height of the water around the play area

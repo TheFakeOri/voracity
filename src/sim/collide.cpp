@@ -176,7 +176,7 @@ Sweep sweepOver(const Ground& ground, glm::vec2 a, glm::vec2 b, float r, float f
   return out;
 }
 
-void slide(const Ground& ground, glm::vec2& p, glm::vec2 delta, float r, glm::vec2* velA, glm::vec2* velB) {
+void slide(const Ground& ground, glm::vec2& p, glm::vec2 delta, float r, glm::vec2* velA, glm::vec2* velB, bool low) {
   const ArenaDef& arena = ground.arena;
   // Short steps, never longer than a fraction of the radius, so that nothing is skipped however thin.
   const float len = glm::length(delta);
@@ -202,6 +202,7 @@ void slide(const Ground& ground, glm::vec2& p, glm::vec2 delta, float r, glm::ve
       p = inside;
       nearby(ground, p, p, 2 * r + .5f, [&](const Wall& w, size_t) {       // a bit farther, as it moves on the way
         glm::vec2 n;
+        if (w.low && !low) return false;
         const float depth = penetration(w, p, r, n);
         if (depth <= 0) return false;
         p += n * (depth + 1e-5f);
@@ -211,7 +212,7 @@ void slide(const Ground& ground, glm::vec2& p, glm::vec2 delta, float r, glm::ve
       });
       p = clampToBorder(arena, p, r);
     }
-    if (!clear && overlaps(ground, p, r - 2 * kSkin, true)) {  // wedged in a tight corner: stay put
+    if (!clear && overlaps(ground, p, r - 2 * kSkin, low)) {  // wedged in a tight corner: stay put
       p = before;
       return;
     }

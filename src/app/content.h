@@ -22,7 +22,7 @@ struct ClipSet {
 };
 struct MeterArt { int back = -1, fill = -1, frame = -1, glow = -1; };  // layers of the rage meter, for UiRect::icon
 struct CharacterLook { ModelId model = -1; float scale = 1, yaw = 0, height = 1.8f; ClipSet clips, swapped, raged; std::vector<ClipInfo> info;   // swapped: with the other weapon in hand; raged: at full rage
-  int icon[SlotCount]{}; std::vector<int> choices[kInputSlots]; MeterArt meter; std::vector<int> refits, cards; int back = -1;   // cards: by slot * kCarried + choice, -1 = no card
+  int icon[SlotCount]{}; std::vector<int> choices[kInputSlots]; MeterArt meter; std::vector<int> refits, cards; int back = -1, change = -1;   // cards: by slot * kCarried + choice, -1 = no card. change: for taking over another body of a swarm
                         // for UiRect::icon; choices: those of CharacterDef::more; refits: of HangarDef
   int cardOf(int code) const { return size_t(code) < cards.size() ? cards[size_t(code)] : -1; }
   int iconOf(int slot, int pick) const { return pick > 0 && slot < kInputSlots && size_t(pick) <= choices[slot].size() ? choices[slot][size_t(pick - 1)] : icon[slot]; } };
@@ -32,7 +32,7 @@ struct Content {
   std::string assetDir;
   std::vector<CharacterDef> defs;       // hero first, rival second, then the rest by file name, and those nobody can choose last
   std::vector<CharacterLook> looks;     // parallel to defs; the icons are there from the start, the models once prepare() was called
-  std::vector<std::unique_ptr<Kit>> kits; // parallel to defs; null for characters that only play whole-body clips
+  std::vector<std::shared_ptr<Kit>> kits; // parallel to defs; null for characters that only play whole-body clips. All bodies of a swarm share one
   struct Hands { ModelId model = -1; Kit kit; };
   std::vector<std::unique_ptr<Hands>> hands; // parallel to defs; what those with eyes see of themselves, see eyes.h. Null for all others
   std::map<std::string, ModelId> thrown; // models of thrown things that could be loaded

@@ -358,6 +358,7 @@ Input World::Ops::think(const Fighter& self) {
   in.aim = self.pos + dirOf(self.facing);
   Memory& m = w.memory_[size_t(self.id)];
   if (self.act == Act::Dead || w.phase_ != Phase::Fighting) return in;
+  if (self.bay == Bay::Gone) return in.aim = self.pos + norm(self.pos - m.seenPos, {0, 1}) * 6.f, in;      // hatches away from where it was killed
   if (self.bay != Bay::Out) return choose(self, in), in;
   if (self.aloft()) return steer(self, in), in;
   const Habits& h = kHabits[size_t(m.level)];
@@ -597,6 +598,14 @@ Input World::Ops::think(const Fighter& self) {
     slither(self, *foe, in);
     if (fleeing || blind) in.move = m.evadeDir;
     else if (leaves) in.move = homewards();
+    return in;
+  }
+  if (me.swarm.exists()) {
+    if (m.evade > 0) in.move = m.evadeDir;
+    lead(self, *foe, in, sight);
+    if (leaves && m.evade <= 0) in.move = homewards();
+    if (blind) in.hold[Slot::Attack] = in.hold[Slot::Skill] = false;
+    if (panic && w.ready(self, Slot::Dash) && self.castSlot < 0) in.hold[Slot::Dash] = !m.held[Slot::Dash];
     return in;
   }
   if (me.flat) {

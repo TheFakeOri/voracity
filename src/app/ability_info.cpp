@@ -182,6 +182,26 @@ struct Teller {
           if (h.keeps) note("Upgrades last for the whole match");
           break;
         }
+        case EffectKind::AreaBurst: if (e.spends) note("Takes the fly with it, but none of your health"); break;
+        case EffectKind::Slip: {
+          const SwarmDef& s = defs[size_t(def)].swarm;
+          note("The world is " + plain(s.slows) + " times slower for " + seconds(s.slow) + ", then as much faster for " + seconds(s.slow / s.slows));
+          note("You fly " + percent(s.quick - 1) + " faster, and can do nothing else"), note("Nothing can hit this fly meanwhile. The others can be hit");
+          break;
+        }
+        case EffectKind::Hatch: {
+          const SwarmDef& s = defs[size_t(def)].swarm;
+          note("Up to " + std::to_string(s.most) + " flies. Each has " + percent(s.body) + " of your health");
+          note("Without any fly this gets ready 1.6 times as fast, and then one hatches within " + metres(s.reach) + " of where the last one fell");
+          break;
+        }
+        case EffectKind::Post: note(seconds(e.duration) + " to choose"), note("They see " + metres(defs[size_t(def)].swarm.sight) + " around them for you"); break;
+        case EffectKind::Frenzy: {
+          const SwarmDef& s = defs[size_t(def)].swarm;
+          note("For " + seconds(e.duration * (1 + has.abilities)) + " they hunt whoever comes within " + metres(s.hunts));
+          note("All flies take " + percent(s.hard) + " less damage meanwhile");
+          break;
+        }
         case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;
         default: break;
       }
@@ -447,6 +467,12 @@ AbilityInfo describeSpecial(const std::vector<CharacterDef>& defs, const std::ve
     return t.done();
   }
   if (d.flat) { t.out.name = "Turn"; return t.done(); }
+  if (d.swarm.exists()) {
+    t.out.name = "Switch fly";
+    t.note("The one next to the enemy who is closest to you. If nobody is near, the one closest to the pointer");
+    t.note("Again right away: the next best. V or the wheel goes through all of them");
+    return t.done();
+  }
   t.out.name = "Order";
   for (const ThingDef& k : d.things) {
     if (!k.orders.exists()) continue;

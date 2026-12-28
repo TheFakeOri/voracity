@@ -23,11 +23,12 @@ struct Ground;
 // Storm also works for somebody without such a body, as an ability of any key: that fighter isn't carried along, and may do anything else meanwhile.
 // Detonate sets off all shots of the caster that would burst (Effect::splash), wherever they are by then: it is its own damage that counts, within `radius`.
 // Refit takes the caster out of the world into the hangar, see HangarDef.
+// Slip, Hatch, Post and Frenzy are for a swarm, see SwarmDef: moving on while the world is slow, one more of them, telling each where to wait, and all of them on the hunt for `duration`.
 // Damage of weapons is physical, damage of abilities and of whatever they put into the world is magical, unless an effect says something else.
 // Anything that makes a fighter stronger or tougher against only one of them goes through World::bonus and World::resist.
 enum class DamageType : uint8_t { Physical, Magical };
 constexpr int kDamageTypes = 2;
-enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint, Hood, Storm, Detonate, Refit };
+enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint, Hood, Storm, Detonate, Refit, Slip, Hatch, Post, Frenzy };
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
 enum class Wear : uint8_t { Together, OneByOne };   // Together: one clock for all stacks. A new stack renews it, and at the end they all go. OneByOne: each time the clock runs out, one stack goes
@@ -132,6 +133,7 @@ struct Effect {
   float gather = 0;                            // Projectile: everybody this close to where it ends is taken there, whichever side they are on, and so is what lies around. Its damage is for each opponent among them
   bool trade = false;                          // Projectile: whoever or whatever it hits changes places with the shooter. It hits the shooter's own side too, without harm
   float warped = 0;                            // Projectile: a fraction more damage once it has gone through a portal, see ThingDef::portal
+  bool spends = false;                         // AreaBurst: takes the body that did it along, see SwarmDef
   float seek = 0;                              // Projectile: turns towards an opponent ahead of it, by so many radians per second
   bool there = false;                          // Projectile: starts where the caster's last shot was set off (Detonate), not in its hand
 };
@@ -384,11 +386,28 @@ struct HangarDef { float choose = 5, place = 4, arrive = .8f;
   bool keeps = true;                           // what was built in stays for the match, not only for the round
   std::vector<RefitDef> refits;
   bool exists() const { return !refits.empty(); } };
+// ---- A swarm (swarm.cpp): somebody with several bodies, of which the player flies one. That one is the Fighter itself, the others have seats of their own as
+// creatures of its character `fly`, and to take over another one the two change places. Each body has a health of its own. Whatever a body loses its owner loses as
+// well, but never more than was left of that body. Without any body it is nowhere (Bay::Gone) until the next one hatches.
+struct SwarmDef { std::string fly; int index = -1;
+  int most = 5, start = 3;                     // bodies at once, and at the start of a round, with the one that is flown
+  float body = .3f;                            // the health of each, as a share of the full health of its owner
+  float hard = .5f;                            // a fraction less damage taken by all of them during a Frenzy
+  float sight = 9;                             // the player sees what is this close to any of them, unless a tall wall is in the way
+  float hunts = 14;                            // and that far each of them goes for somebody during a Frenzy
+  float reach = 8;                             // metres from where the last one fell to where a new one can hatch
+  float follow = 1.7f;                         // those without a post stay this close
+  // A Slip: for `slow` seconds the player sees the world `slows` times slower than it is while its body moves on as usual, and then so much faster until the two are
+  // together again. That is only a picture. In the world it moves for World::slipTime(), can neither be hurt nor do anything else, and opponents see no more than a cloud
+  // as far around as it can have got.
+  float slows = 5, slow = 1, quick = 1.15f;    // quick: factor on how fast it moves meanwhile
+  bool exists() const { return !fly.empty(); } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
   std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
   std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
-  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil; HangarDef hangar;
+  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil; HangarDef hangar; SwarmDef swarm;
+  bool wings = false;                          // low walls are no obstacle
   bool flat = false;                           // its player sees the world from the side, as a flat picture. It looks right, up, left or down and nowhere in between, and only Input::turn turns it, a quarter at a time
   EyesDef eyes; float tall = 1.8f;             // tall: metres, for shots that can miss above it
   MusicDef music;
@@ -510,7 +529,7 @@ struct Input { glm::vec2 move{0}; glm::vec2 aim{0,1}; bool hold[SlotCount]{}; in
   float rise = 0; bool sights = false; uint8_t refit = 0, tune = 0; };  // refit: in the hangar, 1 to kOffered for the refit that the pointer is on; the attack takes it.
   // tune: for a character with music, 1 + speed * kHands + hand to choose those, kEndSong to end the song it plays
   // for a fighter with eyes: how steeply it looks up (metres for each metre forward), and whether it looks down the sights. `grow` loads its weapon  // aim = world point under the mouse; turn: next (1) or previous (-1) choice, of the held slot that has any, or else of the attack; draft: held to choose among the new cards, taken when it is let go; use: keys of the items; order: see buying()
-enum class Bay : uint8_t { Out, Choosing, Placing, Arriving };    // of a fighter with a hangar: in the world, choosing a refit, choosing a place, on the way there
+enum class Bay : uint8_t { Out, Choosing, Placing, Arriving, Gone };    // of a fighter with a hangar: in the world, choosing a refit, choosing a place, on the way there. Gone: a swarm of which nothing is left just now
 enum class BotLevel : uint8_t { Easy, Normal, Hard, Brutal };  // how well a bot plays, see kHabits in bot.cpp
 enum class Brain : uint8_t { Human, Dummy, Bot, Creature }; // Dummy stands and respawns; Bot moves, dodges and fights; a Creature serves its owner and isn't there (Act::Dead) until it is called. Without an owner it is wild
 enum class Act : uint8_t { Idle, Run, Cast, Hit, Dead };
@@ -581,6 +600,11 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t nose = 0;                            // of a flat one: where it points, in quarter turns from the right over the top
   glm::vec2 ahead() const { constexpr float kX[] = {1, 0, -1, 0}, kY[] = {0, -1, 0, 1}; return {kX[nose & 3], kY[nose & 3]}; }
   bool aloft() const { return height > 0 || rift > 0 || bay != Bay::Out; }     // not on the ground, or not in the world at all
+  // One body of a swarm, see SwarmDef. fly: the seat of one that its owner doesn't fly just now; body: what is left of the one that is flown, for the others that is
+  // `health`; spent: it went up in its own blast; kept: it stays at `post`, or the player's own one is on the way there; told: it has been sent there since the last Post began.
+  bool fly = false, spent = false, kept = false, told = false; float body = 0; glm::vec2 post{0};
+  float posting = 0, frenzy = 0;                           // seconds left to send them to their places, and of the hunt
+  float slip = 0, slipFor = 0; glm::vec2 slipFrom{0};      // seconds left of a slip, how long it takes in all, and where it began
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
   bool vivid = false; float turned = 100;                  // its cameras light up what they see; seconds since that was switched on or off
@@ -598,7 +622,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t imbued[kItems]{};                                // the Slot of the ability that an item with ItemDef::imbue is bound to, 0 = none
   int8_t called = -1;                                      // creatures: the Slot of the ability that called them
   uint16_t boons[kBoons]{};                                // how much of each of ShopDef::boons it has for good, in quarters
-  bool monster() const { return brain == Brain::Creature; }  // called by somebody, or at home here: nobody who plays
+  bool monster() const { return brain == Brain::Creature && !fly; }  // called by somebody, or at home here: nobody who plays
   int worth[kItems]{}, gold = 0; bool done = false;        // what each sells for; done: has finished shopping
   uint8_t choices[kChoices]{};                             // in a draft: what there is to choose from in this round, as in `items`
   float ground = 0, power = 0, quick = 0, mud = 0; bool cover = false; };  // from the things it stands on: faster, stronger, quicker cooldowns, slower, out of sight
@@ -705,6 +729,10 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Passed      fighter = owner of a shot that went into a portal, slot, other = the portal, pos, dir, amount = id of the shot, fx
 //  Refitting   fighter, pos: gone into the hangar. Fitted: slot, pick = the place in HangarDef::refits, amount = how many times it is built in now, fx = its id
 //  Inbound     fighter, pos = where it will be, amount = seconds until then; don't interpolate. Arrived: it is there
+//  Flown       fighter has changed places with other, another body of its swarm; pos = where fighter was until then, amount = 1 if that body is dead
+//  Fallen      fighter, pos: its last body is gone, amount = 1 if that was its own blast. Emerged: a new one hatches at pos, amount = seconds until it can act
+//  Slipped     fighter, slot, pos, amount = seconds until SlipOver, when everybody can see again where it is
+//  Posted      fighter, other = the body that was sent (its own for the one it flies), pos = where to, pick = the how many-th. Recalled: all of them follow again
 //  Gathered    fighter, slot, pos, dir, amount = radius, fx: everybody around it is there now. A Moved for each of them follows
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
 //  Earned      fighter, pos = where it came from, amount = gold
@@ -716,7 +744,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
-  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Recalled };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; };
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -800,6 +828,16 @@ public:
   bool hears(const Fighter& f, const Noise& n) const { return n.ears >> unsigned(f.id) & 1; }
   bool byEar(const Fighter& f) const { return f.act != Act::Dead && (f.hearing > 0 || def(f.def).blind); }   // sees noises as lights
   const LastingDef& lasting(int kind) const { return fixed_->lasting[size_t(kind)]; }
+  // Swarms, see SwarmDef
+  bool swarms(const Fighter& f) const { return !f.fly && def(f.self).swarm.exists(); }
+  float bodyOf(const Fighter& f) const { return std::max(1.f, most(f) * def(f.self).swarm.body); }       // the full health of each body of this swarm
+  int bodies(const Fighter& f) const;                        // how many there are, with the one that is flown
+  float slipTime(const Fighter& f) const { const SwarmDef& s = def(f.self).swarm; return s.slow * (1 + 1 / s.slows); }
+  float slipReach(const Fighter& f) const;                   // how far it can be by now from where its slip began
+  bool raving(const Fighter& f) const { return (f.fly ? fighters_[size_t(f.owner)] : f).frenzy > 0; }
+  const Fighter* nextBody(const Fighter& f, glm::vec2 aim, uint64_t but = 0) const;    // the one it would fly next: close to the opponent who is closest just now, or else to the aim. but: not those, a bit for each. Null if there is none
+  const Fighter* toPost(const Fighter& f) const;             // whose place comes next while it sends them out: itself last, null = everybody has one
+  bool swarmSees(const Fighter& f, glm::vec2 p, float radius = 0) const;       // one of the bodies it doesn't fly has this in view
   // Items
   const ShopDef& shop() const { return fixed_->shop; }
   Market market() const { return market_; }
@@ -828,7 +866,7 @@ public:
   bool rebuilt(const Fighter& f, int slot) const;            // whether that makes a difference to the shots of this ability
   int burden(const Fighter& f) const;                        // stacks of harmful effects that come in stacks
   Stats stats(const Fighter& f) const;                       // of all items together. Creatures get the damage, resistance and effect durations of their owner's
-  float most(const Fighter& f) const { return f.owner < 0 ? whole(f, stats(f)) : std::max(1.f, def(f.def).health); }   // full health
+  float most(const Fighter& f) const { return f.owner < 0 ? whole(f, stats(f)) : f.fly ? bodyOf(fighters_[size_t(f.owner)]) : std::max(1.f, def(f.def).health); }   // full health
   float whole(const Fighter& f, const Stats& s) const { return std::max(1.f, (def(f.def).health + s.health) * (1 + s.vigor)); }
   float cooldown(const Fighter& f, int slot, int pick) const; // of an ability, with its items
   float rest(const Fighter& f, int slot, int pick) const;    // the same for a choice with a clock of its own
@@ -845,6 +883,7 @@ public:
   float resist(const Fighter& f, DamageType type) const {
     const Stats mine = stats(f);
     float all = std::min(mine.bound[size_t(type)], def(f.def).resist[size_t(type)] + mine.resist[size_t(type)]);
+    if (raving(f)) all = 1 - (1 - all) * (1 - def((f.fly ? fighters_[size_t(f.owner)] : f).self).swarm.hard);
     for (const Status& s : f.lasting) all -= lasting(s.kind).weak[size_t(type)] * s.power * float(s.stacks);
     return all;
   }
@@ -925,6 +964,7 @@ public:
   bool reaches(const Fighter& from, const Fighter& to) const;  // no tall wall between them, or not in front of all of the other one
   bool canSee(const Fighter& viewer, const Fighter& target) const; // any part of the target is in view and the viewer isn't blind; fighters only know about opponents they can see or hear
   bool blocked(glm::vec2 a, glm::vec2 b, float radius) const; // swept circle against non-low walls and the border
+  void graft(const World& from, int fighter) { fighters_[size_t(fighter)] = from.fighters_[size_t(fighter)], memory_[size_t(fighter)] = from.memory_[size_t(fighter)]; }      // for a picture of another moment with this one as it is now
   const std::vector<Wall>& built() const { return built_; }   // the walls of the things
   // Copying a world is cheap: copies share what never changes. Two worlds made and fed alike stay equal to the last bit,
   // which online play relies on. Everything that changes goes through state.cpp, so add new members there too.
@@ -965,6 +1005,7 @@ private:
     bool stocked = false; float chest = 0;                // the chests of the round are out; seconds until the next one
     glm::vec2 dashFrom{0}; float sinceShot = 0, calm = 0, peace = 0, woundRate = 0;
     int8_t nudge = 0; glm::vec2 aimed{0}, boom{0};        // in the hangar: the way the stick is held, and where the aim was; where its last shot was set off
+    uint8_t keys = 0; bool clicked = false; uint64_t flown = 0; float series = 0, flit = 0; int nth = 0;      // a swarm: keys that are down; a click that sent somebody off and mustn't sting; the bodies left in this series of changes, and seconds until it is over; seconds a wish to change still waits; the last one of those taken in turn
     float inLight = 0, stride = 0, breath = 0;            // seconds in somebody's beam; metres since the last step, seconds until the next breath
     // bot
     BotLevel level = BotLevel::Normal;

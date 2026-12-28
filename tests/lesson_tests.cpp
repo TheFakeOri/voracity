@@ -50,6 +50,20 @@ void possible(const std::vector<CharacterDef>& defs, const Lessons& lessons, con
       }
     }
   }
+  if (left && defs[d].swarm.exists()) {            // sending flies out is something only people do
+    World w(arena, defs, 1, shop);
+    w.addFighter(int(d), 0, Brain::Human, arena.spawns[0]), w.addFighter(other, 1, Brain::Bot, arena.spawns[1]);
+    w.setLevel(1, BotLevel::Easy);
+    w.seat();
+    for (int t = 0; t < 60 * 10; ++t, needed += World::kStep) {
+      Input in;
+      in.aim = arena.spawns[0] + glm::vec2(std::cos(float(t)), std::sin(float(t))) * 3.f;
+      if (w.phase() == Phase::Fighting) in.hold[Skill3] = w.fighters()[0].posting <= 0 && t % 60 < 4, in.hold[Attack] = t % 20 > 16;
+      w.step(in);
+      left = 0;
+      for (Lesson& l : each) { for (const Event& e : w.events()) l.event(w, e, 0); l.step(w, 0), left += !l.done(); }
+    }
+  }
   std::printf("  %-8s %d steps, all of them done after %.0f s\n", defs[d].id.c_str(), int(steps.size()), double(needed));
   for (size_t i = 0; i < steps.size(); ++i) if (!each[i].done()) ++failures, std::printf("  nobody has managed: %s\n", steps[i].say.c_str());
 }

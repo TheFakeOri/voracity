@@ -1,0 +1,70 @@
+{
+ "id": "vesna_fly",
+ "name": "Vesna Cull",
+ "model": "models/vesna/vesna.glb",
+ "health": 26,
+ "speed": 5.4,
+ "radius": 0.36,
+ "color": [
+  0.62,
+  0.86,
+  0.3
+ ],
+ "wings": true,
+ "creature": {
+  "life": 3600,
+  "enter": 0.5,
+  "kind": "swarm"
+ },
+ "clips": {
+  "idle": "idle",
+  "run": "run",
+  "attack": "sting",
+  "cast": "burst",
+  "hit": "hit",
+  "death": "death"
+ },
+ "abilities": {
+  "attack": {
+   "id": "vesna_sting",
+   "name": "Coffin Nail",
+   "clip": "attack",
+   "cooldown": 0.7,
+   "castTime": 0.12,
+   "recover": 0.12,
+   "moveScale": 0.9,
+   "effects": [
+    {
+     "kind": "melee_cone",
+     "at": 0.1,
+     "damage": 4,
+     "range": 1.15,
+     "halfAngle": 55,
+     "knockback": 0.5,
+     "type": "physical",
+     "fx": "vesna_sting"
+    }
+   ]
+  },
+  "skill": {
+   "id": "vesna_burst",
+   "name": "Last Rites",
+   "clip": "cast",
+   "cooldown": 2.2,
+   "castTime": 0.5,
+   "recover": 0,
+   "moveScale": 0.6,
+   "effects": [
+    {
+     "kind": "area_burst",
+     "at": 0.5,
+     "damage": 18,
+     "radius": 2.5,
+     "knockback": 6,
+     "spends": true,
+     "fx": "vesna_burst"
+    }
+   ]
+  }
+ }
+}

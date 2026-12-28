@@ -112,6 +112,8 @@ TEST(cues, every_character_is_covered) {
           if (e.kind == EffectKind::Projectile) need("wall", e.fx);
           if (e.kind == EffectKind::Lob || e.kind == EffectKind::Detonate) need("boom", e.fx);
           if (e.kind == EffectKind::Refit) used = true;
+          if (e.kind == EffectKind::Slip) need("slipped", c.id), need("clouded", c.id), need("slipover", c.id), used = true;
+          if (e.kind == EffectKind::Hatch) need("emerged", c.id), used = true;
           if (e.burn > 0) need("zone", e.fx);
         }
       if (!used) { ++failures; std::printf("  %s makes no sound\n", ability.id.c_str()); }

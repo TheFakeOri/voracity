@@ -440,3 +440,42 @@ def fulmar_painting(p):
         im = np.ascontiguousarray(p.im); p.cv.fillConvexPoly(im, q, (.90, .82, .66), p.cv.LINE_AA)
         p.cv.polylines(im, [np.array([q[0], q.mean(0).astype(np.int32), q[1]])], False, (.35, .25, .16), max(1, p.n // 600), p.cv.LINE_AA); p.im = im
     return p.finish(foot=.45)
+
+
+# Vesna Cull: one of a hundred, over the grave they came from. What is left of her looks up from its back.
+@shot
+def vesna_shot(Shot):
+    s = Shot('vesna/vesna', 'idle', .25, (None, 0, .10, 1.19), see=1.16, yaw=24, pitch=33, lens=58, where=(.56, .50), roll=8, glow=.55, sky=(.55, .72, .85), sky_strength=.35)
+    s.light(-40, 45, WARM, 75, .5, 2)
+    s.light(140, 30, (.45, .70, 1), 150, .6, 2.2)
+    s.light(-150, 10, (.55, 1, .30), 90, .6, 2.2)
+    s.put('vesna/vesna', -.92, -.38, 1.9, 1, (0, 40, -14), 'swarm', glow=.7, clip='run', at=.13)
+    s.put('vesna/vesna', 1.30, -.62, 2.2, 1, (0, -35, 18), 'swarm', glow=.7, clip='run', at=.31)
+    s.put('vesna/vesna', -.10, .10, 4.2, 1, (0, 10, 5), 'swarm', glow=.7, clip='run', at=.52)
+    s.light(150, 35, MOON, 420, 1, 3, layer='swarm', to=(0, .5, 2.2))
+    s.light(-40, 20, WARM, 90, 1, 3, layer='swarm', to=(0, .5, 2.2))
+    return s
+
+@painting
+def vesna_painting(p):
+    np = __import__('numpy')
+    p.sky((0, (.020, .045, .060)), (.45, (.085, .150, .140)), (.75, (.13, .14, .070)), (1, (.030, .034, .016)))
+    p.disc(.77, .20, .115, (.95, 1.0, .84), spots=.4)
+    p.glow(.77, .20, .42, (.20, .30, .25))
+    p.smoke((.10, .15, .15), .7, 2.5, stretch=(2.4, 1))
+    p.ridge(.56, .07, (.030, .046, .044))
+    for x, top, w, lean in ((.10, .50, .045, .05), (.24, .56, .034, -.08), (.70, .53, .042, .03), (.90, .47, .050, -.05), (.52, .59, .026, .10)):      # stones and crosses, nobody has straightened them for years
+        u, v = (p.x - x) - lean * (p.y - top), p.y - top
+        stone = np.maximum(p.step(w + .003, w - .003, np.abs(u)) * p.step(0, .004, v), p.step(w + .003, w - .003, np.hypot(u, v)))
+        if w > .044: stone = np.maximum(p.step(.013, .010, np.abs(u)) * p.step(-.17, -.166, v), p.step(.062, .058, np.abs(u)) * p.step(.013, .010, np.abs(v + .115)) * 1.) if x > .5 else stone
+        p.cover(stone, (.018, .027, .025))
+        p.add(stone * p.step(.0, w, u) * .5 * p.noise(12, 4), (.05, .08, .07))
+    p.smoke((.16, .22, .17), .75, 2.2, p.step(.45, .80, p.y), stretch=(3, 1))
+    p.put('swarm', blur=.0035, haze=(.07, .11, .10), haze_by=.35)
+    p.sparks(16, (.9, 1.6, .25), (.002, .004), where=(0, 1, .05, .6), bright=(.4, 1.2))
+    p.smoke((.10, .15, .08), .6, 2.5, p.step(.55, 1, p.y), stretch=(2, 1))
+    p.put()
+    p.sparks(70, (1.0, 1.5, .4), (.0008, .0028), bright=(.1, .7))
+    p.sparks(9, (2.2, .5, .15), (.0012, .0026), where=(0, 1, .1, .7), bright=(.4, 1.1))
+    p.smoke((.12, .17, .12), .45, 3, p.step(.70, 1, p.y), stretch=(2, 1))
+    return p.finish(saturation=1.05)

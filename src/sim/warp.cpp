@@ -65,7 +65,7 @@ glm::vec2 World::Ops::exit(const Fighter& f, const Thing& in, const Thing& out) 
 
 void World::Ops::portals() {
   for (Fighter& f : w.fighters_) {
-    if (f.act == Act::Dead || f.aloft() || f.up() || f.perch != 0 || f.entering > 0 || w.def(f.def).summon.flies) continue;
+    if (f.act == Act::Dead || f.aloft() || f.slip > 0 || f.up() || f.perch != 0 || f.entering > 0 || w.def(f.def).summon.flies) continue;
     if (leaving(f.through, f.pos, kBody + kClear)) continue;
     f.through = 0;
     for (const Thing& t : w.things_) {

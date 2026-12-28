@@ -1,0 +1,160 @@
+{
+ "id": "vesna",
+ "name": "Vesna Cull",
+ "model": "models/vesna/vesna.glb",
+ "health": 120,
+ "speed": 5.4,
+ "radius": 0.36,
+ "color": [
+  0.62,
+  0.86,
+  0.3
+ ],
+ "wings": true,
+ "clips": {
+  "idle": "idle",
+  "run": "run",
+  "attack": "sting",
+  "cast": "burst",
+  "dash": "slip",
+  "hatch": "hatch",
+  "post": "post",
+  "ult": "frenzy",
+  "hit": "hit",
+  "death": "death"
+ },
+ "abilities": {
+  "attack": {
+   "id": "vesna_sting",
+   "name": "Coffin Nail",
+   "clip": "attack",
+   "icon": "ui/vesna/sting.png",
+   "about": "A quick stab with the nail she was buried with. It does little, but it is always ready.",
+   "cooldown": 0.5,
+   "castTime": 0.12,
+   "recover": 0.12,
+   "moveScale": 0.9,
+   "effects": [
+    {
+     "kind": "melee_cone",
+     "at": 0.1,
+     "damage": 6,
+     "range": 1.15,
+     "halfAngle": 55,
+     "knockback": 0.5,
+     "fx": "vesna_sting"
+    }
+   ]
+  },
+  "skill": {
+   "id": "vesna_burst",
+   "name": "Last Rites",
+   "clip": "cast",
+   "icon": "ui/vesna/burst.png",
+   "about": "This fly swells, glows and bursts. Everybody close by is hurt badly. The fly is gone, and you go on in the next one. It costs you no health, only the fly.",
+   "cooldown": 1.8,
+   "castTime": 0.45,
+   "recover": 0,
+   "moveScale": 1.15,
+   "effects": [
+    {
+     "kind": "area_burst",
+     "at": 0.45,
+     "damage": 32,
+     "radius": 2.5,
+     "knockback": 7,
+     "spends": true,
+     "fx": "vesna_burst"
+    }
+   ]
+  },
+  "dash": {
+   "id": "vesna_slip",
+   "name": "Between Two Ticks",
+   "clip": "dash",
+   "icon": "ui/vesna/slip.png",
+   "about": "For one second the world runs five times slower for you, and you can only fly. Then it catches up in a rush. Nothing can hurt this fly meanwhile. Enemies only see a grey cloud, as wide as you can have come, until it is over.",
+   "cooldown": 9,
+   "castTime": 0,
+   "recover": 0,
+   "moveScale": 1,
+   "effects": [
+    {
+     "kind": "slip",
+     "fx": "vesna_slip"
+    }
+   ]
+  },
+  "skill2": {
+   "id": "vesna_hatch",
+   "name": "One More",
+   "clip": "hatch",
+   "icon": "ui/vesna/hatch.png",
+   "about": "One more fly hatches, up to five of them. Every fly has a health of its own, and whatever hurts one of them hurts you. If you lose the last one, the next hatches by itself as soon as this is ready.",
+   "cooldown": 4.5,
+   "castTime": 0.3,
+   "recover": 0.1,
+   "moveScale": 0.8,
+   "effects": [
+    {
+     "kind": "hatch",
+     "at": 0.28,
+     "fx": "vesna_hatch"
+    }
+   ]
+  },
+  "skill3": {
+   "id": "vesna_post",
+   "name": "A Place for Each",
+   "clip": "post",
+   "icon": "ui/vesna/post.png",
+   "about": "See the whole map and give each fly its place, one after the other, with the attack. The one you fly comes last. They wait there and watch for you. Press it again to call all of them back to you.",
+   "cooldown": 0.6,
+   "castTime": 0.08,
+   "recover": 0,
+   "moveScale": 1,
+   "effects": [
+    {
+     "kind": "post",
+     "at": 0.06,
+     "duration": 8,
+     "fx": "vesna_post"
+    }
+   ]
+  },
+  "ult": {
+   "id": "vesna_frenzy",
+   "name": "The Hundred Eyes",
+   "clip": "ult",
+   "icon": "ui/vesna/frenzy.png",
+   "about": "For six seconds every fly hunts whoever is near it, stings them, and bursts when it has to. All your flies take half the damage.",
+   "cooldown": 60,
+   "warmup": 25,
+   "castTime": 0.35,
+   "recover": 0.05,
+   "moveScale": 0.8,
+   "effects": [
+    {
+     "kind": "frenzy",
+     "at": 0.3,
+     "duration": 6,
+     "fx": "vesna_frenzy"
+    }
+   ]
+  }
+ },
+ "swarm": {
+  "fly": "vesna_fly",
+  "most": 5,
+  "start": 3,
+  "body": 0.26,
+  "hard": 0.5,
+  "sight": 9,
+  "hunts": 14,
+  "reach": 8,
+  "follow": 1.7,
+  "slows": 5,
+  "slow": 1,
+  "quick": 1.15
+ }
+}

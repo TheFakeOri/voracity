@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: two arenas, fourteen fighters, a training dummy, a bot, and online matches for up to six through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: two arenas, fifteen fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -13,11 +13,11 @@ Otherwise run `voracity.exe` in this folder. If you downloaded the project from 
 | WASD or arrow keys | Move |
 | Mouse | Aim. The fighter always faces the pointer |
 | Left click | Basic attack |
-| 1, Q or right click | First skill |
+| 1, Q or right click | First skill. Vesna Cull: right click changes to another fly |
 | 2 or E, 3 or F | Second and third skill, for fighters who have them |
 | R or 4 | Ultimate, for fighters who have one |
 | Space or Shift | Dash or leap. Vorago: hold to sprint |
-| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask). Slower or faster songs (Ambrose Pell) |
+| Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask). Slower or faster songs (Ambrose Pell). Next fly (Vesna Cull) |
 | T or press the wheel | Hask: a camera's picture on the whole screen, and back |
 | Z, X, C | Use the active items |
 | H | Show what the abilities do |
@@ -47,8 +47,8 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | RB, LB, LT | First, second and third skill |
 | Y | Ultimate. If it is put down somewhere, such as Maud's queen, a tap puts it at the opponent; hold Y and use the left stick to choose the spot |
 | A, or press the left stick | Dash or leap |
-| X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
-| D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask) |
+| X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), change to another fly (Vesna Cull), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
+| D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask). Next or previous fly (Vesna Cull) |
 | B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back. Ambrose Pell: easy or hard notes, or end a song |
 | View / Menu | What the abilities do / menu |
 | D-pad up, D-pad down, press the right stick | Use the active items |
@@ -148,8 +148,9 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Ambrose Pell | Rhythm fighter with a church organ on his back. Everything he does is judged against a beat that never stops. His skills are songs whose notes you play on three keys, in time; each note you hit is an attack. |
 | Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
 | Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice close by. |
+| Vesna Cull | A swarm of up to five carrion flies, of which you fly one and change to another at any time. Each fly can be hit and has a health of its own. She stings a little, and does her real harm by letting a fly burst among her enemies. For one second the world runs five times slower for her, and nobody else can tell where she is. |
 
-Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
+Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin and Vesna Cull, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
 Orrek's abilities:
 
@@ -462,6 +463,22 @@ Off the Page is ready for the first time after 30 seconds of a round, and again 
 | Sun Lance | In the place of your third ability: a lance of light straight ahead, through everybody. |
 | Overcharge | Your third ability, whatever it is, does 20% more damage and is ready 15% sooner. Up to 2 times. |
 
+### Vesna Cull and her flies
+
+A round starts with three flies, and there can be up to five. You fly one of them. The others follow it, or wait where you put them and let you see what is around them. They only fight by themselves during the ultimate. The row of cells above the health bar shows every fly and how much is left of it.
+
+Each fly has a health of its own, about a quarter of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
+
+| Ability | What it does |
+|---|---|
+| Coffin Nail (left click) | A quick sting for a little damage. |
+| Switch (right click, wheel or V) | Right click changes to the fly closest to the nearest opponent; a mark on the ground shows which one that is. Pressed again right away it goes to the next closest. The wheel and V go through all of them in turn. |
+| Last Rites (1) | The fly swells for half a second and bursts, with heavy damage to everybody within 2.5 metres. The fly is gone and you go on in the next one. It costs no health. |
+| One More (2) | One more fly hatches. Ready every 4.5 seconds. |
+| A Place for Each (3) | Shows the whole map. Each click sends one fly to its place, the one you fly comes last, and right click ends it early. Pressed once more, it calls all of them back. |
+| Between Two Ticks (Space) | For one second you see the world five times slower, and fly at your normal speed. The next fifth of a second it runs five times faster, and then you are level with everybody else. You can only move meanwhile, and this fly can't be hurt. Enemies see a glowing grey cloud, as wide as you can have come, and your real place after 1.2 seconds. |
+| The Hundred Eyes (R) | For six seconds every fly hunts the enemies near it, stings them, and bursts when it is badly hurt, when that finishes somebody off, or when the hunt is nearly over. All flies take half the damage. |
+
 ## Items
 
 Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
@@ -649,7 +666,7 @@ Damage has a type. The effects of `attack` and `alt_attack` are `physical`, ever
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `phase.json` shows portals, a weapon that leaves clouds and a pistol that is only drawn for one shot. `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell and Fulmar into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Run `python tools/make_lids.py` afterwards (it needs numpy), or the new models can't blink; a new fighter with eyes gets an entry in `EYES` there. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell, Fulmar and Vesna into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Run `python tools/make_lids.py` afterwards (it needs numpy), or the new models can't blink; a new fighter with eyes gets an entry in `EYES` there. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities.
 
@@ -715,7 +732,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene, Vorago and Fulmar by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py`, `tools/make_vorago_sounds.py` and `tools/make_fulmar_sounds.py`. `tools/make_fight_music.py` composes the music of a fight. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the songs of Ambrose Pell from the notes in `assets/characters/pell.json`: run it again after changing one of them. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene, Vorago, Fulmar and Vesna by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py`, `tools/make_vorago_sounds.py`, `tools/make_fulmar_sounds.py` and `tools/make_vesna_sounds.py`. `tools/make_fight_music.py` composes the music of a fight. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the songs of Ambrose Pell from the notes in `assets/characters/pell.json`: run it again after changing one of them. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
 
 ## Guesses to confirm
 
@@ -741,9 +758,10 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. The music in the fight is calculated by `tools/make_fight_music.py`. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase and Fulmar were made for this game. Pell's songs are new too. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase, Fulmar and Vesna Cull were made for this game. Pell's songs are new too. |
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
 | Fulmar | The numbers, the dash, the name, look and story, the upgrades and that they stay for the whole match. |
+| Vesna Cull | The numbers, the name, look and story, that a burst costs no health, and that one blow on several flies counts once. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

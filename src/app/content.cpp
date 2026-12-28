@@ -253,6 +253,7 @@ std::vector<int> Content::family(int index) const {
   for (size_t i = 0; i < all.size(); ++i) {
     const CharacterDef& d = defs[size_t(all[i])];
     for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < d.choices(s); ++n) visit(d.ability(s, n).effects);
+    if (const int fly = d.swarm.index; fly >= 0 && std::find(all.begin(), all.end(), fly) == all.end()) all.push_back(fly);
   }
   for (const ArenaDef::Camp& c : arena.camps) for (const std::string& id : c.who) if (const int i = find(id); i >= 0 && std::find(all.begin(), all.end(), i) == all.end()) all.push_back(i);
   return all;
@@ -309,10 +310,11 @@ bool Content::prepareOne(int index, std::string& error) {
   for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < def.choices(s); ++n) AbilityDef::lists(def.ability(s, n), thrownBy);
   const fs::path file = assets / "kits" / (def.id + ".json");
   if (!fs::exists(file, ec)) return true;
-  auto kit = std::make_unique<Kit>();
+  auto kit = std::make_shared<Kit>();
   if (!loadKit(*renderer, narrow(file), look.model, def, *kit, problem)) { logLine("playing " + def.name + " without a kit: " + problem); return true; }
   if (int(kit->weapons.size()) != def.choices(Attack) && !kit->weapons.empty() && !(def.abilities[AltAttack].exists() && int(kit->weapons.size()) == def.choices(Attack) + 1)) logLine(def.name + " has a different number of weapons in its kit and in its choices for the attack");
   kits[size_t(index)] = std::move(kit);
+  if (def.swarm.index >= 0) kits[size_t(def.swarm.index)] = kits[size_t(index)];
   if (!def.eyes.exists()) return true;
   auto own = std::make_unique<Hands>();         // <model>_arms.glb and <id>_arms.json
   own->model = loadFrom(*renderer, assets, def.model.substr(0, def.model.rfind('.')) + "_arms.glb", problem);
@@ -461,6 +463,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
       look.icon[s] = iconOf(def.abilities[s], s);
       if (s < kInputSlots) for (const AbilityDef& a : def.more[s]) look.choices[s].push_back(iconOf(a, s));
     }
+    if (def.swarm.exists()) look.change = renderer.loadPicture("ui/" + def.id + "/switch.png", problem);
     for (const RefitDef& r : def.hangar.refits) {
       look.refits.push_back(r.icon.empty() ? -1 : renderer.loadPicture(r.icon, problem));
       if (look.refits.back() < 0) look.refits.back() = 1, logLine("the upgrade " + r.id + " goes without its picture: " + problem);

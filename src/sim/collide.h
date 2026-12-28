@@ -70,7 +70,7 @@ float penetration(const Wall&, glm::vec2 p, float radius, glm::vec2& normal);
 bool cutsSight(const Wall&, glm::vec2 a, glm::vec2 b);
 bool overlaps(const Ground&, glm::vec2 p, float radius, bool includeLow);
 // Moves p by delta, sliding along whatever is in the way; removes the blocked part of the velocities given.
-void slide(const Ground&, glm::vec2& p, glm::vec2 delta, float radius, glm::vec2* velA = nullptr, glm::vec2* velB = nullptr);
+void slide(const Ground&, glm::vec2& p, glm::vec2 delta, float radius, glm::vec2* velA = nullptr, glm::vec2* velB = nullptr, bool low = true);      // low: low walls are in the way as well
 // Nearest free place, for spawning.
 glm::vec2 freeSpot(const Ground&, glm::vec2 p, float radius);
 // A wall given relative to something that stands at `pos`, turned by `angle`.

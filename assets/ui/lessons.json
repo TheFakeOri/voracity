@@ -133,5 +133,15 @@
     {"cast": "skill2", "say": "Throw everybody forward with {skill2}."},
     {"cast": "dash", "say": "Burst ahead with {dash}."},
     {"event": "arrived", "say": "Leave the page with {ult}, take an upgrade and choose where to land.", "why": "Damage brings the next one sooner, and upgrades last for the whole match."}
+  ],
+  "vesna": [
+    {"walk": 8, "say": "Fly with {move}. You are one of three flies, the others follow you."},
+    {"hit": "attack", "count": 3, "say": "Sting the dummy three times with {attack}."},
+    {"event": "flown", "count": 2, "say": "Switch to another fly with {second}, twice.", "why": "It takes the one next to the closest enemy. {wheel} goes through all of them."},
+    {"hit": "skill", "say": "Fly up to the dummy and burst with {skill}.", "why": "The fly is gone, your health isn't. You go on in the next one."},
+    {"cast": "skill2", "say": "Hatch one more with {skill2}.", "why": "Up to five. If the last one dies, the next hatches by itself."},
+    {"event": "posted", "count": 2, "say": "Open the map with {skill3} and give each fly its place with {attack}.", "why": "They wait there, watch for you, and you can switch into them. {skill3} again calls them back."},
+    {"cast": "dash", "say": "Slow the world down with {dash}, and fly somewhere else.", "why": "Enemies only see a grey cloud until it is over."},
+    {"cast": "ult", "say": "Send all of them hunting with {ult}.", "why": "They sting and burst by themselves, and take half the damage."}
   ]
 }

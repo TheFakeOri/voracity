@@ -97,5 +97,12 @@
     "core": ["butchers_hone", "thunder_nail"],
     "late": ["gallows_edge", "iron_storm", "giant_killer"],
     "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "endless_belt", "when": "For more rockets"}, {"item": "grim_primer", "when": "For stronger rockets"}, {"item": "frost_phial", "when": "To slow them"}, {"item": "slowing_hex", "when": "Against dashing"}]
+  },
+  "vesna": {
+    "tip": "Bursts do the work, so make them stronger and have them back sooner. Health makes every fly tougher.",
+    "start": ["field_dressing", "chipped_focus"],
+    "core": ["grim_primer", "last_flask"],
+    "late": ["black_sun", "grave_refusal", "widening_echo"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "thick_hide", "when": "For tougher flies"}, {"item": "frost_phial", "when": "To slow them"}]
   }
 }
