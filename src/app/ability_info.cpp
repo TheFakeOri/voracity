@@ -212,11 +212,11 @@ struct Teller {
         case EffectKind::Split: note(percent(1 - defs[size_t(def)].clock.doubled) + " less damage from the second of you"), note("If one of you falls, the other one is real"); break;
         case EffectKind::Borrow: {
           const ClockDef& c = defs[size_t(def)].clock;
-          note("It deals " + percent(1 - c.share) + " less damage"), note(seconds(c.due) + " to go to the window it came from. Never going costs " + percent(c.price) + " of your health");
+          note("It deals " + percent(1 - c.share) + " less damage and takes " + percent(1 - c.worn) + " less"), note(seconds(c.due) + " to go to the window it came from. Never going costs " + percent(c.price) + " of your health");
           note("Every half second you don't follow costs " + percent(c.lapse) + ". This never kills you"), note("If it falls, there is nothing to repeat");
           break;
         }
-        case EffectKind::Rehearse: note(seconds(e.duration) + " to show it"), note("Your other self deals " + percent(1 - defs[size_t(def)].clock.rehearsed) + " less damage"); break;
+        case EffectKind::Rehearse: note(seconds(e.duration) + " to show it"), note("Your other self deals " + percent(1 - defs[size_t(def)].clock.rehearsed) + " less damage and takes " + percent(1 - defs[size_t(def)].clock.worn) + " less"); break;
         case EffectKind::Still: {
           const ClockDef& c = defs[size_t(def)].clock;
           note("Lasts " + seconds(e.duration) + ". " + metres(e.radius) + " wide at first, up to " + metres(c.widest)), note("Your shots that were stopped in it deal " + percent(1 - c.stale) + " less damage");

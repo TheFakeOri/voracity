@@ -1439,7 +1439,7 @@ void World::Ops::applyHits() {
     const SwarmDef& swarm = w.def(gains.self).swarm;
     const bool dreads = swarm.dreadIndex >= 0 && h.slot >= 0 && !h.bite && !h.exact;
     if (dreads) startle(t, by, gains, e, with, h.dir);
-    const float damage = h.exact ? e.damage : e.damage * self * (1 + by.boost + by.power + t.frail + (h.bite ? 0.f : w.def(t.def).coil.soft) + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type) + (dreads ? swarm.worse * float(w.stacks(t, swarm.dreadIndex)) : 0.f) + gift.damage[size_t(e.type)] + (t.monster() ? w.stats(gains).monsters : 0.f)) * (1 - w.resist(t, e.type)), taken = damage - std::min(damage, t.shield);
+    const float damage = w.worn(t) * (h.exact ? e.damage : e.damage * self * (1 + by.boost + by.power + t.frail + (h.bite ? 0.f : w.def(t.def).coil.soft) + w.def(by.def).beam.hunts * float(std::min(t.lit, kLitTold)) + (e.wounded > 0 && bleeds(t) ? e.wounded : 0.f) + w.bonus(by, e.type) + (dreads ? swarm.worse * float(w.stacks(t, swarm.dreadIndex)) : 0.f) + gift.damage[size_t(e.type)] + (t.monster() ? w.stats(gains).monsters : 0.f)) * (1 - w.resist(t, e.type))), taken = damage - std::min(damage, t.shield);
     if (t.shield > 0 && damage > 0) {
       t.shield = std::max(0.f, t.shield - damage);
       if (t.shield <= 0) t.shielded = 0, emit(EventKind::ShieldBroke, t, h.dir, h.slot);

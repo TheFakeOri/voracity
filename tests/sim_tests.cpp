@@ -6682,8 +6682,11 @@ TEST(clock, crossroads_leaves_one_of_two) {
 TEST(clock, a_loan_has_to_be_repeated) {
   for (const bool well : {true, false}) {
     Clock r({6, 0});
-    r.step(5), r.tap(Skill2), r.step(16);
+    r.in.turn = 1, r.step(), r.in.turn = 0;
+    CHECK(r.me().pick[Skill2] == 1);
+    r.step(20), r.tap(Skill2), r.step(16);
     CHECK(r.me().loan > 0 && r.told(EventKind::Lent) == 1 && r.w.other(r.me()));
+    CHECK(r.w.worn(*r.w.other(r.me())) == r.w.def(r.me().self).clock.worn && r.w.worn(r.me()) == 1);
     const float before = r.foe().health;
     r.step(245);
     CHECK(r.me().loan == 0 && !r.w.other(r.me()) && r.me().debt > 0 && r.foe().health < before && r.me().track.size() > 200);
@@ -6711,8 +6714,6 @@ TEST(clock, a_loan_has_to_be_repeated) {
 }
 TEST(clock, does_what_was_planned) {
   Clock r({6, 0});
-  r.in.turn = 1, r.step(), r.in.turn = 0;
-  CHECK(r.me().pick[Skill2] == 1);
   r.step(20), r.tap(Skill2), r.step(14);
   CHECK(r.me().bay == Bay::Planning && !r.w.canSee(r.foe(), r.me()));
   const vec2 start = r.me().pos;

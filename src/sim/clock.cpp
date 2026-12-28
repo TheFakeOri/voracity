@@ -110,6 +110,11 @@ float World::hurry(const Fighter& f) const {
   for (const Fighter& o : fighters_) if (o.team != f.team && o.act != Act::Dead && !o.lasting.empty()) all += stacks(o, c.index);
   return std::min(c.most, c.faster * float(all));
 }
+float World::worn(const Fighter& f) const {
+  if (f.twin != 1) return 1;
+  const Fighter& owner = fighters_[size_t(f.owner)];
+  return owner.loan > 0 ? def(owner.self).clock.worn : 1;
+}
 bool World::timely(const Fighter& f, int slot, int pick) const {
   if (!def(f.self).clock.exists()) return true;
   const std::vector<Effect>& effects = def(f.def).ability(slot, pick).effects;

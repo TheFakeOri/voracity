@@ -15,7 +15,7 @@ float World::due(const Fighter& f, const Fighter& by) const {
   for (int s = Skill; s < Ult; ++s)
     for (const Effect& e : d.abilities[s].effects) {
       if (e.kind != EffectKind::Reap) continue;
-      for (const Status& each : f.lasting) if (each.kind == e.index && each.by == by.id) return e.damage * float(each.stacks) * (1 + by.boost + by.power + f.frail + bonus(by, e.type)) * (1 - resist(f, e.type));
+      for (const Status& each : f.lasting) if (each.kind == e.index && each.by == by.id) return e.damage * float(each.stacks) * (1 + by.boost + by.power + f.frail + bonus(by, e.type)) * (1 - resist(f, e.type)) * worn(f);
       return 0;
     }
   return 0;
