@@ -57,7 +57,8 @@ void draw(Ui& over, const Content& content, const World& w, const Fighter& f, fl
     return;
   }
   const int n = offered(f);
-  const float since = g.choose - f.bayTime;
+  const float since = g.choose - f.bayTime - .5f;               // first it is seen climbing
+  if (since <= 0) return;
   ui.layer();
   ui.alpha = ease(since / .25f);
   ui.shade({{0, 0}, {ui.room.x, ui.room.y / 2}}, {.010f, .012f, .016f, .93f}, {.016f, .019f, .024f, .66f}, {0, 1});

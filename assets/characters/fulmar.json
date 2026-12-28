@@ -67,7 +67,7 @@
     },
     "ult": {
       "id": "hangar", "name": "Off the Page", "clip": "ult", "icon": "ui/fulmar/hangar.png",
-      "about": "Fade out of the world, where nothing reaches you. Take one of three upgrades within seven seconds, then choose where to come back, inside a small circle around the place you left. Upgrades last for the whole match. The damage you deal makes this ready sooner.",
+      "about": "Climb into the sky, where nothing reaches you, though everybody sees you circle there. Take one of three upgrades within seven seconds, then choose where to come back, inside a small circle around the place you left. Upgrades last for the whole match. The damage you deal makes this ready sooner.",
       "cooldown": 60, "warmup": 30, "castTime": 0.4, "recover": 0, "moveScale": 0.6,
       "effects": [{"kind": "refit", "at": 0.36, "fx": "off_the_page"}]
     }
