@@ -231,7 +231,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::SwapWeapon: case EffectKind::Aid: case EffectKind::Squares: case EffectKind::Rift: case EffectKind::Refit: case EffectKind::Slip: case EffectKind::Hatch: break;
     case EffectKind::Window: need("range", e.range); break;
     case EffectKind::Split: case EffectKind::Borrow: case EffectKind::Rehearse: need("duration", e.duration); break;
-    case EffectKind::Still: need("range", e.range); need("radius", e.radius); need("duration", e.duration); break;
+    case EffectKind::Still: need("radius", e.radius); need("duration", e.duration); break;
     case EffectKind::Post: case EffectKind::Frenzy: need("duration", e.duration); break;
     case EffectKind::Detonate: need("radius", e.radius); break;
   }
@@ -800,11 +800,11 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("clock")) {
     const Node g = n.at("clock").object();
-    g.known({"counter", "faster", "most", "back", "wide", "then", "doubled", "share", "due", "door", "leash", "lapse", "price", "rehearsed", "grows", "widest", "stale"});
+    g.known({"counter", "faster", "most", "back", "wide", "then", "doubled", "share", "due", "door", "wait", "leash", "lapse", "price", "rehearsed", "grows", "widest", "stale"});
     ClockDef& k = c.clock;
     k.counter = g.at("counter").string();
     g.get("faster", k.faster, 0, 1), g.get("most", k.most, 0, 3), g.get("back", k.back, 1, 8), g.get("wide", k.wide, 1, 12), g.get("then", k.then, 0, 3);
-    g.get("share", k.share, 0, 3), g.get("due", k.due, 1, 30), g.get("door", k.door, .3f, 4), g.get("leash", k.leash, .3f, 10), g.get("lapse", k.lapse, 0, .5f), g.get("price", k.price, 0, .9f);
+    g.get("share", k.share, 0, 3), g.get("due", k.due, 1, 30), g.get("door", k.door, .3f, 4), g.get("wait", k.wait, 0, 5), g.get("leash", k.leash, .3f, 10), g.get("lapse", k.lapse, 0, .5f), g.get("price", k.price, 0, .9f);
     g.get("doubled", k.doubled, 0, 3), g.get("rehearsed", k.rehearsed, 0, 3), g.get("grows", k.grows, 0, 10), g.get("widest", k.widest, .5f, 20), g.get("stale", k.stale, 0, 1);
   }
   if (n.has("pack")) c.pack = int(n.at("pack").number(1, 6));

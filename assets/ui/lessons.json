@@ -151,7 +151,7 @@
     {"event": "chosen", "say": "Split in two with {skill}, shoot, and press it again next to the one you want to be.", "why": "What the other one suffered never happened. What it hit stays hit."},
     {"event": "repaid", "say": "Call tomorrow's self with {skill2}. Then go back to its window and do what it did.", "why": "You are shown each step a moment ahead. What you get wrong costs health."},
     {"event": "enacted", "say": "Turn {wheel} for Dress Rehearsal, press {skill2} and plan three seconds.", "why": "Then a second you does exactly that, while you are free to do something else."},
-    {"cast": "skill3", "say": "Stop a minute around the dummy with {skill3}, and keep the key down.", "why": "The bubble widens as long as you hold it. Only you can walk through it."},
+    {"cast": "skill3", "say": "Go close to the dummy, stop a minute around you with {skill3}, and keep the key down.", "why": "The bubble goes where you go, and widens as long as you hold the key. Everybody in it but you stands still."},
     {"cast": "dash", "say": "Skip a step with {dash}."},
     {"event": "foresaw", "say": "Switch Premonition on or off with {camera}.", "why": "The outlines show where everybody will be in a moment."},
     {"cast": "ult", "say": "Open a window into the past with {ult}, and walk through it.", "why": "For five seconds you are where the arena was five seconds ago. Everything since then is played again with what you changed."}

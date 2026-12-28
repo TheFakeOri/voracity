@@ -430,10 +430,11 @@ struct ClockDef { std::string counter; int index = -1;      // the lasting effec
   float doubled = .6f;                         // the same for its second self while it is two
   // The one from the future: `share` of the usual damage. Once it has left, the way back to where it came from is open for `due` seconds, metres around it that count as in it: `door`. Going in
   // means to repeat every move: whoever is more than `leash` metres off the track, or doesn't shoot when it did, loses `lapse` of the full health for every half second of that. Not going at all costs `price`.
-  float share = .7f, due = 6, door = .9f, leash = 1.5f, lapse = .045f, price = .3f;
+  // The first `wait` seconds in there nothing moves yet, so that there is time to see what is coming.
+  float share = .7f, due = 6, door = .9f, wait = 1.5f, leash = 1.5f, lapse = .045f, price = .3f;
   float rehearsed = .8f;                       // share of the usual damage of the self that does what was planned
-  // The bubble: how many metres a second it grows while the key is held, up to how many, and the share of the damage that is left of its owner's shots that were stopped in it.
-  float grows = .9f, widest = 5, stale = .5f;
+  // The bubble goes wherever its owner goes: how many metres a second it grows while the key is held, up to how many, and the share of the damage that is left of its owner's shots that were stopped in it.
+  float grows = 1.4f, widest = 5, stale = .5f;
   bool exists() const { return !counter.empty(); } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
@@ -647,7 +648,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   // Somebody with a clock. split: seconds until it has to choose between its two selves, and the line that they mirror each other on. loan: seconds that the one from the future, or the one
   // that does what was `planned`, stays. planning: seconds left to show it. track: what one of them did or is to do, step by step. debt: seconds left to go in at `door`, or as long as it is in there;
   // recall: steps of the track that it has repeated, -1 = not in there. strayed: of these, how many it was off the track since the last half second was judged; tried: seconds since it shot as it should; well: half seconds it did well.
-  float split = 0, loan = 0, planning = 0, debt = 0; glm::vec2 axis{0, 1}, door{0}; bool planned = false; int recall = -1, strayed = 0, well = 0; float tried = 100;
+  float split = 0, loan = 0, planning = 0, debt = 0; glm::vec2 axis{0, 1}, door{0}; bool planned = false; int recall = -1, strayed = 0, well = 0; float tried = 100, poise = 0;      // poise: seconds until the first step of the track is due
   struct Mark { glm::vec2 pos{0}, aim{0}, move{0}; uint8_t keys = 0; static constexpr uint8_t kShoot = 1, kDash = 2, kShot = 4; };      // kShot: a shot came of it
   std::vector<Mark> track;
   float still = 0, stillWide = 0; glm::vec2 stillAt{0};    // seconds left of the bubble, its radius and middle

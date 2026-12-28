@@ -515,9 +515,9 @@ When the swarm is gone they close again, one every 1.6 seconds.
 |---|---|
 | Borrowed Seconds (left click) | A quick pistol. Each hit leaves a second. |
 | Crossroads (1) | For three seconds there are two of you, one the mirror image of the other. Both walk and shoot, for 60% of the damage each, and can do nothing else. Press again, or wait, and the one closer to the pointer is real. What the other one suffered never happened, what it hit stays hit. If one of them falls, the other is the real one. |
-| Loan from Tomorrow (2) | Your self from tomorrow steps out of a window, fights beside you for four seconds the way a Normal bot does, and leaves through another. Then you have six seconds to go back to the first window. There you repeat what it did: white outlines show you where to be and when to shoot, a moment ahead. Each half second that you get wrong costs 4.5% of your health, at most 30% in all, and never the last of it. Not going at all costs those 30% as well. If your other self falls, you owe nothing. |
+| Loan from Tomorrow (2) | Your self from tomorrow steps out of a window, fights beside you for four seconds the way a Normal bot does, and leaves through another. Then you have six seconds to go back to the first window. There everything waits for a second and a half, so that you see what is coming. Then you repeat what it did: white outlines show you where to be and when to shoot, a moment ahead. Each half second that you get wrong costs 4.5% of your health, at most 30% in all, and never the last of it. Not going at all costs those 30% as well. If your other self falls, you owe nothing. |
 | Dress Rehearsal (2, after the wheel or V) | You are out of the world for three seconds and show what you are going to do. Then you are back where you began, and a second self does exactly that, with 80% of your damage, while you play on beside it. |
-| Stopped Minute (3) | Time stops in a bubble for five seconds. Enemies and shots hang in it, and nothing can hurt them. Only you walk through. While you hold the key it grows, from 2.2 up to 5 metres, and stops whatever it reaches. Your own shots that were stopped in it have half their force left. |
+| Stopped Minute (3) | Time stops in a bubble around you for five seconds, and it goes where you go. Enemies and shots hang in it, and nothing can hurt them. While you hold the key it grows, from 2.2 up to 5 metres, and stops whatever it reaches. At 5 metres it stays that wide until its time is over. What it leaves behind goes on. Your own shots that were stopped in it have half their force left. |
 | Skipped Beat (Space) | A short dash. Nothing can hit you in it. |
 | Premonition (T) | On or off at any time. Pale outlines show where everybody will be about 0.15 seconds from now, if they go on like this. |
 | Five Seconds Ago (R) | Opens the window. |
@@ -810,7 +810,7 @@ Nobody has decided these yet. Each one is a guess.
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
 | Fulmar | The numbers, the dash, the name, look and story, the upgrades and that they stay for the whole match. |
 | Vesna Cull | The numbers, the name, look and story, that a burst costs no health, that one blow on several flies counts once, and all about Dread but that it grows with surprises and with many flies close by. |
-| Paradox | The numbers, the look and the story, that nothing but walking and shooting works while he is two, that the debt is paid in the present with the other world laid over it, that nobody but him walks through his bubble, and that he does less damage in the past. Of the two second selves probably only one will stay. |
+| Paradox | The numbers, the look and the story, that nothing but walking and shooting works while he is two, that the debt is paid in the present with the other world laid over it, that nobody but him moves in his bubble, and that he does less damage in the past. Of the two second selves probably only one will stay. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits
