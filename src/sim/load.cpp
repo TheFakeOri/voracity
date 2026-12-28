@@ -323,11 +323,11 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   each(n, "early", [&](const Node& one) { a.early.push_back(one.string()); });
   if (n.has("from")) {
     const std::string from = n.at("from").string();
-    if (from != "to_card" && from != "off_card" && from != "again" && from != "away" && from != "sheathed" && from != "answer" && from != "fitted" && from != "between") n.at("from").fail("must be \"to_card\", \"off_card\", \"again\", \"away\", \"sheathed\", \"answer\", \"fitted\" or \"between\"");
+    if (from != "to_card" && from != "off_card" && from != "again" && from != "away" && from != "sheathed" && from != "answer" && from != "fitted") n.at("from").fail("must be \"to_card\", \"off_card\", \"again\", \"away\", \"sheathed\", \"answer\" or \"fitted\"");
     if (from == "fitted" && !c.hangar.exists()) n.at("from").fail("needs a character with \"hangar\"");
     if (from == "sheathed" && !c.sheath.exists()) n.at("from").fail("needs a character with \"sheath\"");
     if ((from == "to_card" || from == "off_card") && !c.grow.exists()) n.at("from").fail("needs a character with \"grow\"");
-    a.from = from == "to_card" ? AbilityDef::From::ToCard : from == "off_card" ? AbilityDef::From::OffCard : from == "away" ? AbilityDef::From::Away : from == "sheathed" ? AbilityDef::From::Sheathed : from == "answer" ? AbilityDef::From::Answer : from == "fitted" ? AbilityDef::From::Fitted : from == "between" ? AbilityDef::From::Between : AbilityDef::From::Again;
+    a.from = from == "to_card" ? AbilityDef::From::ToCard : from == "off_card" ? AbilityDef::From::OffCard : from == "away" ? AbilityDef::From::Away : from == "sheathed" ? AbilityDef::From::Sheathed : from == "answer" ? AbilityDef::From::Answer : from == "fitted" ? AbilityDef::From::Fitted : AbilityDef::From::Again;
   }
   if (n.has("found")) a.found = int(n.at("found").number(1, 99));
   if (n.has("charges")) a.charges = int(n.at("charges").number(1, 20));
@@ -764,7 +764,6 @@ void readCharacter(const Node& n, CharacterDef& c) {
       for (size_t i = 1; i < one.array(); ++i) c.more[s].push_back(readAbility(one.at(i), c, type));
       for (const AbilityDef& a : c.more[s]) if (a.onRelease != c.abilities[s].onRelease || a.charges != c.abilities[s].charges) one.fail("holds choices that differ in onRelease or charges");
       for (int i = 0; i < c.choices(s); ++i) if (s != Attack && c.ability(s, i).missed > 0) one.at(size_t(i)).at("missed").fail("only works for \"attack\"");
-      for (int i = 0; i < c.choices(s); ++i) if (const AbilityDef& a = c.ability(s, i); a.from == AbilityDef::From::Between && (s != Attack || i == 0 || a.rest <= 0)) one.at(size_t(i)).at("from").fail("\"between\" only works for a further choice of \"attack\", with \"rest\"");
       if (s == Attack && one.array() > 8) one.fail("can hold at most 8 weapons");
       for (size_t i = size_t(kCarried) - 1; i < c.more[s].size(); ++i) if (c.more[s][i].rest > 0) one.at(i + 1).at("rest").fail("only works for the first eight choices");
       for (int i = 0; i < c.choices(s); ++i) if (c.ability(s, i).perShot) one.at(size_t(i)).at("perShot").fail("only works for a character with a single weapon");
