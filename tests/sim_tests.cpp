@@ -6108,7 +6108,7 @@ TEST(swarm, a_blast_costs_the_fly_and_nothing_else) {
   Swarm r({1.5f, 0});
   const float full = r.me().health;
   r.keep(0, {0, 5}), r.keep(1, {5, 5});
-  r.tap(Skill), r.step(20);
+  r.step(90), r.tap(Skill), r.step(20);
   CHECK(r.hits == 0 && r.w.bodies(r.me()) == 3);         // there is time to get away
   r.step(12);
   CHECK(r.hits == 1 && lost(r) == r.w.def(r.me().def).abilities[Skill].effects.front().damage);
@@ -6196,6 +6196,54 @@ TEST(swarm, dies_with_all_its_flies_and_starts_the_next_round_whole) {
   CHECK(r.me().act == Act::Dead && r.w.bodies(r.me()) == 0);
   r.step(300);
   CHECK(r.w.round() == 2 && r.w.bodies(r.me()) == 3 && r.me().body == r.w.bodyOf(r.me()));
+}
+TEST(swarm, a_surprise_frightens_and_hurts_more) {
+  // In the open and in view for long: just a blow.
+  Swarm r({1.2f, 0});
+  r.keep(0, {-9, 0}), r.keep(1, {-9, 4});
+  r.step(90);
+  const float sting = r.w.def(r.me().def).abilities[Attack].effects.front().damage, blast = r.w.def(r.me().def).abilities[Skill].effects.front().damage;
+  r.in.aim = r.foe().pos, r.tap(Attack), r.step(20);
+  CHECK(r.hits == 1 && r.w.dread(r.foe()) == 0 && r.told(EventKind::Startled) == 0);
+  NEAR(lost(r), sting, 1e-3);
+  // From the fly it took over just now: twice the dread for a blast, and that counts for the blast already.
+  r.keep(0, {1.2f, 1.2f}), r.step(100);
+  const float before = r.foe().health;
+  r.change();
+  CHECK(r.w.startles(r.me(), r.foe()));
+  r.tap(Skill), r.step(29);
+  CHECK(r.w.dread(r.foe()) == 4 && r.told(EventKind::Startled) == 1);
+  NEAR(before - r.foe().health, blast * 1.2f, .02);
+  r.step(700);                                           // it wears off, one after the other
+  CHECK(r.w.dread(r.foe()) == 0);
+}
+TEST(swarm, a_body_that_was_out_of_sight_is_a_surprise) {
+  ArenaDef a = flat();
+  a.walls.push_back({{0, 3}, {4, .3f}});
+  Swarm r({0, 0}, Brain::Dummy, a);
+  r.own().pos = {0, 5}, r.keep(0, {-15, 9}), r.keep(1, {15, 9});
+  r.step(120);
+  CHECK(r.w.startles(r.me(), r.foe()));
+  r.own().pos = {0, 1.5f}, r.step(50);
+  CHECK(r.w.startles(r.me(), r.foe()));                  // there is a moment to strike
+  r.step(20);
+  CHECK(!r.w.startles(r.me(), r.foe()));
+  r.in.move = {1, 0}, r.tap(Dash), r.in.move = {0, 0}, r.step(80);
+  CHECK(r.me().slip <= 0 && r.w.startles(r.me(), r.foe()));     // so does the cloud
+}
+TEST(swarm, many_flies_around_somebody_frighten) {
+  Swarm r({2, 0});
+  r.keep(0, {2, 1.5f}), r.keep(1, {3.5f, 0});
+  const int before = r.w.dread(r.foe());
+  r.step(300);
+  CHECK(r.w.dread(r.foe()) == before + 4);               // for two more than one, in five seconds
+  r.step(900);
+  CHECK(r.w.dread(r.foe()) == 10);                       // and no more
+  r.keep(1, {-15, 0}), r.keep(0, {-15, 4}), r.step(200);
+  CHECK(r.w.dread(r.foe()) < 10);                        // a single one isn't a swarm
+  Swarm far({2, 0});
+  far.keep(0, {-9, 1.5f}), far.keep(1, {-9, 0}), far.step(300);
+  CHECK(far.w.dread(far.foe()) == 0);
 }
 TEST(swarm, a_saved_world_goes_on_alike) {
   Swarm r({5, 0}, Brain::Bot);

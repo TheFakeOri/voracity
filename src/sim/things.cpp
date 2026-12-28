@@ -72,6 +72,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
     if (c.swarm.exists()) {
       c.swarm.index = character(c.swarm.fly);
       if (c.swarm.index < 0 || defs[size_t(c.swarm.index)].summon.life <= 0 || !defs[size_t(c.swarm.index)].abilities[Slot::Skill].exists()) miss(c.swarm.fly, "creature with a skill");
+      if (!c.swarm.dread.empty() && (c.swarm.dreadIndex = lasts(c.swarm.dread)) < 0) miss(c.swarm.dread, "lasting effect");
     }
     effects(c.summon.falls);
     for (std::vector<AbilityDef>& list : c.more) for (AbilityDef& a : list) ability(a);

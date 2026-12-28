@@ -411,6 +411,10 @@ struct SwarmDef { std::string fly; int index = -1;
   // together again. That is only a picture. In the world it moves for World::slipTime(), can neither be hurt nor do anything else, and opponents see no more than a cloud
   // as far around as it can have got.
   float slows = 5, slow = 1, quick = 1.15f;    // quick: factor on how fast it moves meanwhile
+  // Dread: a lasting effect that grows on each opponent by itself, and every blow of a body does `worse` more for each stack its victim has. A blow that comes as a
+  // surprise adds `startle` stacks before it lands, twice as many if the body bursts: the victim has seen that body for less than `unseen` seconds, or the player has
+  // taken it over since then. Bodies within `near` that the victim can see add `crowd` stacks a second for each but the first, and none wears off meanwhile.
+  std::string dread; int dreadIndex = -1; float worse = 0, near = 3.5f, crowd = .4f, unseen = 1; int startle = 2;
   bool exists() const { return !fly.empty(); } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
@@ -617,6 +621,8 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   bool fly = false, spent = false, kept = false, told = false; float body = 0; glm::vec2 post{0};
   float posting = 0, frenzy = 0;                           // seconds left to send them to their places, and of the hunt
   float slip = 0, slipFor = 0; glm::vec2 slipFrom{0};      // seconds left of a slip, how long it takes in all, and where it began
+  float fresh = 0; std::vector<float> noticed;             // seconds for which nobody expects anything from the body just taken over; how long each fighter has had this body in view
+  float crowd = 0, startled = 0;                           // of a swarm's victim: how much of the next stack of dread is there, and seconds until it can be taken by surprise again
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
   bool vivid = false; float turned = 100;                  // its cameras light up what they see; seconds since that was switched on or off
@@ -742,6 +748,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Refitting   fighter, pos: gone into the hangar. Fitted: slot, pick = the place in HangarDef::refits, amount = how many times it is built in now, fx = its id
 //  Inbound     fighter, pos = where it will be, amount = seconds until then; don't interpolate. Arrived: it is there
 //  Flown       fighter has changed places with other, another body of its swarm; pos = where fighter was until then, amount = 1 if that body is dead
+//  Startled    fighter = whose swarm it is, other = who didn't see it coming, slot, pos = of the victim, dir, amount = stacks of dread it has now
 //  Fallen      fighter, pos: its last body is gone, amount = 1 if that was its own blast. Emerged: a new one hatches at pos, amount = seconds until it can act
 //  Slipped     fighter, slot, pos, amount = seconds until SlipOver, when everybody can see again where it is
 //  Posted      fighter, other = the body that was sent (its own for the one it flies), pos = where to, pick = the how many-th. Recalled: all of them follow again
@@ -758,7 +765,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   HopMissed, Landed, Detonated, Blinded, WeaponSwap, RageFull, RageOver, Reload, EchoStart, Purged, Executed,
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
-  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Recalled, Battered, Crumbled };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Recalled, Startled, Battered, Crumbled };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; };
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -846,6 +853,8 @@ public:
   bool byEar(const Fighter& f) const { return f.act != Act::Dead && (f.hearing > 0 || def(f.def).blind); }   // sees noises as lights
   const LastingDef& lasting(int kind) const { return fixed_->lasting[size_t(kind)]; }
   // Swarms, see SwarmDef
+  int dread(const Fighter& f) const { int most = 0; for (const Status& s : f.lasting) if (s.by >= 0 && def(fighters_[size_t(s.by)].self).swarm.dreadIndex == s.kind) most = std::max(most, s.stacks); return most; }   // how much a swarm frightens it
+  bool startles(const Fighter& body, const Fighter& victim) const;       // a blow of this body of a swarm would come as a surprise now
   bool swarms(const Fighter& f) const { return !f.fly && def(f.self).swarm.exists(); }
   float bodyOf(const Fighter& f) const { return std::max(1.f, most(f) * def(f.self).swarm.body); }       // the full health of each body of this swarm
   int bodies(const Fighter& f) const;                        // how many there are, with the one that is flown

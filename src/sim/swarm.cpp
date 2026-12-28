@@ -10,6 +10,10 @@ constexpr float kSeries = 1.3f;                // seconds in which the next chan
 constexpr float kFlit = .35f;                  // seconds a wish to change waits for the end of whatever is in its way
 constexpr float kUrgent = .6f;                 // without any body the next one comes so much faster
 constexpr float kNowhere = .6f;                // seconds it is nowhere at least
+constexpr float kStartled = 1.5f;             // seconds before the same opponent can be taken by surprise again
+constexpr float kScreen = 13;                 // metres: what is farther away than this is out of the picture for most
+constexpr float kForgets = .5f;               // a body that was in view for long is a surprise again once it has been out of sight for this and a bit more
+constexpr float kCorner = .5f;                // cosine of how far from the middle of the view somebody in first person still notices things
 constexpr uint8_t kAttackKey = 1, kPostKey = 2, kChangeKey = 4;
 uint64_t bit(int id) { return uint64_t(1) << unsigned(id); }
 }  // namespace
@@ -68,7 +72,7 @@ void World::Ops::fly(Fighter& f, Fighter& to, bool dead) {
   Memory &m = w.memory_[size_t(f.id)], &other = w.memory_[size_t(to.id)];
   const glm::vec2 was = f.pos;
   std::swap(f.pos, to.pos), std::swap(f.vel, to.vel), std::swap(f.knock, to.knock), std::swap(f.facing, to.facing), std::swap(f.lasting, to.lasting);
-  std::swap(f.invulnerable, to.invulnerable), std::swap(f.entering, to.entering), std::swap(f.spent, to.spent), std::swap(f.body, to.health), std::swap(m.flinch, other.flinch);
+  std::swap(f.invulnerable, to.invulnerable), std::swap(f.entering, to.entering), std::swap(f.spent, to.spent), std::swap(f.body, to.health), std::swap(f.noticed, to.noticed), std::swap(f.crowd, to.crowd), std::swap(f.startled, to.startled), std::swap(m.flinch, other.flinch);
   f.castSlot = to.castSlot = -1, f.castTime = to.castTime = 0;
   f.castDir = dirOf(f.facing), to.castDir = dirOf(to.facing);
   other.lastHitBy = m.lastHitBy;
@@ -76,7 +80,7 @@ void World::Ops::fly(Fighter& f, Fighter& to, bool dead) {
     for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && !o.kept) o.kept = true, o.post = o.pos;
     to.post = to.pos;
   }
-  f.kept = false;
+  f.kept = false, f.fresh = dead ? 0 : w.def(f.self).swarm.unseen;
   sum(f), sum(to);
   Event& e = emit(EventKind::Flown, f, dirOf(f.facing));
   e.other = to.id, e.pos = was, e.amount = dead;
@@ -95,7 +99,7 @@ void World::Ops::fallen(Fighter& f) {
   Event& e = emit(EventKind::Fallen, f, dirOf(f.facing));
   e.amount = f.spent;
   cure(f);
-  f.spent = f.kept = false, f.posting = f.slip = 0, f.vel = f.knock = {0, 0}, f.landing = f.pos;
+  f.spent = f.kept = false, f.posting = f.slip = f.fresh = 0, f.vel = f.knock = {0, 0}, f.landing = f.pos;
   f.bay = Bay::Gone, f.bayTime = 0;
 }
 
@@ -117,7 +121,7 @@ void World::Ops::unhatched(Fighter& f, const Input& in) {
 void World::Ops::emerge(Fighter& f) {
   f.bay = Bay::Out, f.bayTime = 0, f.air = 0, f.lift = 0;
   f.pos = freeSpot(w.ground(), f.landing, w.def(f.def).width());
-  f.body = w.bodyOf(f), f.entering = kHatching, f.invulnerable = std::max(f.invulnerable, kHatching);
+  f.body = w.bodyOf(f), f.noticed.clear(), f.entering = kHatching, f.invulnerable = std::max(f.invulnerable, kHatching);
   f.cooldown[Slot::Skill2] = w.cooldown(f, Slot::Skill2, 0);
   emit(EventKind::Emerged, f, dirOf(f.facing), Slot::Skill2).amount = kHatching;
 }
@@ -140,7 +144,7 @@ void World::Ops::swarm(Fighter& f, Input& in) {
   if (f.act == Act::Dead) return;
   const auto count = [](float& t) { t = t > kStep * 1.001f ? t - kStep : 0; };
   if (f.slip > 0) if (count(f.slip); f.slip <= 0) emit(EventKind::SlipOver, f, dirOf(f.facing));
-  count(f.entering), count(m.series), count(m.flit);
+  count(f.entering), count(f.fresh), count(m.series), count(m.flit);
   if (m.series <= 0) m.flown = 0;
   if (w.phase_ != Phase::Fighting || f.bay != Bay::Out) { f.posting = 0, f.kept = false; return; }
   count(f.frenzy);
@@ -194,6 +198,52 @@ void World::Ops::swarm(Fighter& f, Input& in) {
       if (!sweepCircle(w.ground(), f.pos, f.post, width, false).hit) m.waypoint = f.post;
       else if (m.pathTime <= 0 || glm::distance(f.pos, m.waypoint) < .3f) m.pathTime = .25f, m.waypoint = waypoint(f.pos, f.post, width);
       in.move = norm(m.waypoint - f.pos, {0, 1}) * std::min(1.f, far * 2);
+    }
+  }
+}
+
+// ---- Dread, see SwarmDef
+bool World::startles(const Fighter& body, const Fighter& victim) const {
+  const Fighter& owner = body.fly ? fighters_[size_t(body.owner)] : body;
+  const SwarmDef& s = def(owner.self).swarm;
+  if (s.dreadIndex < 0 || s.startle <= 0 || victim.startled > 0 || victim.monster() || victim.wild()) return false;
+  const size_t eyes = size_t(victim.fly ? victim.owner : victim.id);
+  return body.fresh > 0 || (eyes < body.noticed.size() ? body.noticed[eyes] : 0.f) < s.unseen;
+}
+void World::Ops::startle(Fighter& victim, const Fighter& body, const Fighter& owner, const Effect& blow, int slot, glm::vec2 dir) {
+  if (!w.startles(body, victim)) return;
+  const SwarmDef& s = w.def(owner.self).swarm;
+  victim.startled = kStartled;
+  inflict(victim, s.dreadIndex, s.startle * (blow.spends ? 2 : 1), 0, 1, owner.id, slot);
+  Event& e = emit(EventKind::Startled, owner, dir, slot);
+  e.other = victim.id, e.pos = victim.pos, e.amount = float(w.stacks(victim, s.dreadIndex));
+}
+void World::Ops::dread() {
+  for (Fighter& t : w.fighters_) if (t.startled > 0) t.startled = std::max(0.f, t.startled - kStep);
+  for (const Fighter& f : w.fighters_) {
+    const SwarmDef& s = w.def(f.self).swarm;
+    if (s.dreadIndex < 0 || !w.swarms(f) || f.act == Act::Dead) continue;
+    std::vector<Fighter*> bodies;                // those that are out in the open
+    for (Fighter& o : w.fighters_) if ((o.id == f.id ? f.bay == Bay::Out : o.fly && o.owner == f.id) && o.act != Act::Dead) o.noticed.resize(w.fighters_.size()), bodies.push_back(&o);
+    for (Fighter& t : w.fighters_) {
+      if (t.team == f.team || t.monster() || t.wild() || t.act == Act::Dead) continue;
+      const CharacterDef& d = w.def(t.def);
+      int close = 0;
+      for (Fighter* b : bodies) {
+        const float far = glm::distance(b->pos, t.pos);
+        bool seen = far < kScreen && b->slip <= 0 && b->entering <= 0 && (d.blind || w.canSee(t, *b));     // the blind hear them hum
+        if (d.eyes.exists() && glm::dot(dirOf(t.facing), norm(b->pos - t.pos, dirOf(t.facing))) < kCorner) seen = false;      // behind the back of somebody in first person
+        if (!t.fly) {
+          float& n = b->noticed[size_t(t.id)];
+          n = seen ? std::min(s.unseen + kForgets, n + kStep) : std::max(0.f, n - 1.5f * kStep);
+        }
+        close += seen && t.bay == Bay::Out && far < s.near + d.radius;
+      }
+      if (close < 2 || w.phase_ != Phase::Fighting) { t.crowd = std::max(0.f, t.crowd - kStep); continue; }
+      for (Status& on : t.lasting) if (on.kind == s.dreadIndex) on.left = std::max(on.left, on.lasts);
+      if ((t.crowd += s.crowd * float(close - 1) * kStep) < 1) continue;
+      t.crowd -= 1;
+      inflict(t, s.dreadIndex, 1, 0, 1, f.id, -1);
     }
   }
 }

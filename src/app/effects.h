@@ -117,6 +117,7 @@ public:
   void hatch(glm::vec2 pos, const FxStyle&);
   void fester(glm::vec3 at, const FxStyle&, float full, float dt);                      // about to burst: full 0..1
   void putrid(glm::vec2 pos, float radius, const FxStyle&);
+  void startled(glm::vec2 pos);                        // somebody didn't see it coming
   void raving(int key, glm::vec3 at, float dt);
   // Music, in song_effects.cpp
   void blast(glm::vec3 at, glm::vec2 dir, const FxStyle&);                              // out of the pipes

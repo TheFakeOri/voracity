@@ -11,6 +11,9 @@
   0.3
  ],
  "wings": true,
+ "lasting": {
+  "dread": { "name": "Dread", "stacks": 10, "time": 1.6, "wear": "one_by_one", "icon": "ui/lasting/dread.png" }
+ },
  "clips": {
   "idle": "idle",
   "run": "run",
@@ -29,7 +32,7 @@
    "name": "Coffin Nail",
    "clip": "attack",
    "icon": "ui/vesna/sting.png",
-   "about": "A quick stab with the nail she was buried with. It does little, but it is always ready.",
+   "about": "A quick stab with the nail she was buried with. It does little, but it is always ready. A sting that nobody saw coming adds two Dread.",
    "cooldown": 0.5,
    "castTime": 0.12,
    "recover": 0.12,
@@ -51,7 +54,7 @@
    "name": "Last Rites",
    "clip": "cast",
    "icon": "ui/vesna/burst.png",
-   "about": "This fly swells, glows and bursts. Everybody close by is hurt badly. The fly is gone, and you go on in the next one. It costs you no health, only the fly.",
+   "about": "This fly swells, glows and bursts. Everybody close by is hurt badly. The fly is gone, and you go on in the next one. It costs you no health, only the fly. A blast that nobody saw coming adds four Dread. Each Dread makes everything your flies do to that enemy 5% stronger.",
    "cooldown": 1.8,
    "castTime": 0.45,
    "recover": 0,
@@ -155,6 +158,12 @@
   "follow": 1.7,
   "slows": 5,
   "slow": 1,
-  "quick": 1.15
+  "quick": 1.15,
+  "dread": "dread",
+  "worse": 0.05,
+  "near": 3.5,
+  "crowd": 0.4,
+  "unseen": 1,
+  "startle": 2
  }
 }

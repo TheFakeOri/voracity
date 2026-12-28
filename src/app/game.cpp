@@ -749,7 +749,7 @@ void Game::handle(const Event& e) {
   const bool shown = e.fighter == me_ || inView(e.pos);   // what happens in the fog of war stays there
   props_.event(e, *world_);
   switch (e.kind) {
-    case EventKind::Flown: case EventKind::Fallen: case EventKind::Emerged: case EventKind::Slipped: case EventKind::SlipOver: case EventKind::Posted: case EventKind::Recalled:
+    case EventKind::Flown: case EventKind::Fallen: case EventKind::Emerged: case EventKind::Slipped: case EventKind::SlipOver: case EventKind::Posted: case EventKind::Recalled: case EventKind::Startled:
       swarm(e, styleFor("vesna", EffectKind::AreaBurst, def.color), shown);
       break;
     case EventKind::CastStart: {
@@ -1426,6 +1426,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (world_->def(f.self).swarm.exists() || f.fly) swarm(i, dt);
     const bool visible = !docked(fighters[size_t(me_)]) && (lifted || f.team == fighters[me_].team || world_->canSee(fighters[me_], f));
     v.seen = std::clamp(v.seen + (visible ? dt : -dt) / .12f, 0.f, 1.f);
+    v.dread = f.act == Act::Dead ? 0.f : approach(v.dread, float(world_->dread(f)), dt * (4 + 2 * std::abs(v.dread - float(world_->dread(f))))), v.gaze = std::max(0.f, v.gaze - dt / .5f);
     v.off *= std::exp(-13.f * dt), v.offTurn *= std::exp(-13.f * dt);
     v.pos = glm::mix(v.before, f.pos, at) + v.off;
     v.facing = lerpAngle(v.facingBefore, f.facing, at) + v.offTurn;
@@ -2357,6 +2358,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
         scene.decals.push_back({DecalShape::Line, v.pos + dirOf(a) * (r * 1.5f + .10f), a + .35f, {.38f, full ? .13f : .10f}, glm::vec4(full ? glm::vec3(.72f, .20f, .12f) : glm::vec3(.40f, .09f, .06f), beat * v.seen), 1});
       }
     }
+    if (v.dread > .01f) dread(scene, i, r);
     if (f.answer > 0) {                                // still water: the ring runs out, and circles draw together in it
       scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.5f + .26f, .05f}, glm::vec4(.86f, .90f, .94f, .95f * v.seen), saturate(f.answer / .7f)});
       scene.decals.push_back({DecalShape::Disc, v.pos, 0, {r * 1.5f + .26f, 0}, glm::vec4(.42f, .56f, .62f, .30f * v.seen), 1});
@@ -2541,6 +2543,7 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Arrived: std::printf("%.2f %s is back\n", t, name(e.fighter)); break;
     case EventKind::Gathered: std::printf("%.2f gathered by %s at %.1f %.1f\n", t, name(e.fighter), double(e.pos.x), double(e.pos.y)); break;
     case EventKind::Blinded: std::printf("%.2f blinded %s for %.2f s\n", t, name(e.other), double(e.amount)); break;
+    case EventKind::Startled: std::printf("%.2f %s takes %s by surprise, x%.0f\n", t, name(e.fighter), name(e.other), double(e.amount)); break;
     case EventKind::Afflicted: std::printf("%.2f %s has %s x%.0f from %s\n", t, name(e.other), e.fx.c_str(), double(e.amount), name(e.fighter)); break;
     case EventKind::WeaponSwap: std::printf("%.2f swap %s, %.0f shots\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::RageFull: std::printf("%.2f full rage %s\n", t, name(e.fighter)); break;
