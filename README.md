@@ -339,7 +339,7 @@ Vorago always crawls on. It turns towards the pointer, or to where the move keys
 
 | Ability | What it does |
 |---|---|
-| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which is long and takes 20% more damage. A full-grown body is 16 metres long and hurts 60% more. |
+| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which is long and takes 20% more damage. A full-grown body is 26 metres long, more than a metre thick, and hurts about twice as much. |
 | Windfall (1) | A big orb appears right in front of the head, worth twelve small ones. |
 | Undertow (2) | The jaws open and everybody close by is dragged to the head, or against the body if that is in between. Reaches 4 metres, more than twice as far when full-grown. |
 | Carapace (3) | Plates snap shut around the head for 1.2 seconds. Nothing hurts it, shots stop at it, and touching it hurts like touching the body. Every 16 seconds. |
@@ -440,7 +440,7 @@ The plane moves in all directions, but its guns only fire where the nose points.
 | Air Storm (2) | The plane rolls for two seconds. The wind pushes everybody within 5 metres the way the nose points, hurts whoever it presses against something, and sends shots back. The guns keep firing. Ready again after 30 seconds. |
 | Rocket Boom (3) | Sets off the rocket wherever it is, in a wide blast. Without a rocket in the air it does nothing and costs nothing. Three upgrades put something else on this key. |
 | Afterburner (Space) | A short burst of speed. Nothing can hit it on the way. |
-| Off the Page (R) | It fades out of the world, where nothing reaches it, and has seven seconds to take one of three upgrades. Then it has three seconds to choose where to come back, no farther than 6 metres from where it left; everybody sees a ring there shortly before. |
+| Off the Page (R) | It climbs into the sky, where nothing reaches it, and has seven seconds to take one of three upgrades. Then it has three seconds to choose where to come back, no farther than 6 metres from where it left; meanwhile everybody sees it circle up there, faintly, and then dive to a ring on the ground. |
 
 Off the Page is ready for the first time after 30 seconds of a round, and again after 60, and a second sooner for every 10 damage dealt. An upgrade can be taken early, which goes straight on to the choice of the place. If the time runs out, the marked one is taken. Upgrades last for the whole match:
 

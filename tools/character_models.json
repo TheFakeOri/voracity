@@ -148,7 +148,7 @@
   },
   "vorago": {
     "from": "vorago/models",
-    "defaults": {"texture": 2048, "quality": 88, "tone": {"vorago_body": 0.62, "vorago_hood": 0.8, "vorago_head": 0.8}},
+    "defaults": {"texture": 2048, "quality": 88, "tone": {"vorago_body": 0.62, "vorago_hood": 0.64, "vorago_head": 0.6}},
     "files": {
       "vorago": {},
       "vorago_body_a": {},

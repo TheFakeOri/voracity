@@ -258,6 +258,11 @@ struct ChasedDef { std::string what; int index = -1; float halfAngle = 0; };   /
 // that. The body is hurt by nothing, stops the shots of opponents, and does its attack, a Touch, to every opponent it touches. It grows by eating orbs, which
 // lie all over the arena and which only somebody with such a body can see. It never stands still: it goes on the way it looks and turns towards the aim, or to
 // where the move keys point. Pairs of numbers are for no size at all and for the full one.
+// How thick a long body is there, 1 = as thick as it gets. at: 0 behind the head .. 1 at the tip of the tail
+inline float coilShape(float at) {
+  const float x = std::clamp(at, 0.f, 1.f), swells = std::min(1.f, x / .3f), ends = std::clamp((1 - x) / .56f, 0.f, 1.f);
+  return (.95f + .05f * swells * swells * (3 - 2 * swells)) * (.08f + .92f * std::sqrt(ends) * (.55f + .45f * ends));
+}
 struct CoilDef { float most = 0, start = 0;    // its full size, and that at the start of a round, in orbs
   float length[2]{4, 16}, thick[2]{.3f, .5f};  // metres; thick: from the middle of the body to its side
   float ahead[2]{0, 0}, behind[2]{0, 0};       // a long head: how far the middle line of it reaches in front of where it stands and behind that
@@ -803,7 +808,7 @@ public:
   bool coils(const Fighter& f) const { return def(f.def).coil.exists() && !f.trail.empty(); }
   float length(const Fighter& f) const;                      // metres, of as much of it as there is
   float thickness(const Fighter& f) const { const CoilDef& c = def(f.def).coil; return c.at(c.thick, f.bulk); }
-  float thickness(const Fighter& f, float far) const;        // so many metres behind where it stands: a long head has a neck to match
+  float thickness(const Fighter& f, float far) const;        // so many metres behind where it stands, see coilShape()
   float touch(const Fighter& f) const { const CoilDef& c = def(f.def).coil; return 1 + c.stronger * std::clamp(f.bulk / std::max(1.f, c.most), 0.f, 1.f); }     // factor on what its body does
   struct Skull { glm::vec2 back{0}, front{0}; };
   Skull skull(const Fighter& f) const;                       // the middle line of a long head, as far as no wall is in its way

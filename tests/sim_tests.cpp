@@ -5441,7 +5441,7 @@ TEST(coil, the_body_hurts_and_the_head_does_not) {
   const_cast<Fighter&>(r.me()).bulk = 40;
   r.in.aim = {12, 0};
   int early = 0;
-  while (r.me().pos.x < -1.6f) r.step(), early += r.hits;
+  while (r.me().pos.x < -1.75f) r.step(), early += r.hits;
   CHECK(early == 0);                                             // the head goes by
   r.step(50);
   CHECK(r.hits == 1);                                            // one that short is gone before it could happen again
@@ -5612,7 +5612,7 @@ TEST(coil, bad_coils) {
     CHECK(at != std::string::npos);
     return at == std::string::npos ? s : s.replace(at, a.size(), b);
   };
-  rejects(true, with("\"length\": [2.4, 16]", "\"length\": [4]"), "length");
+  rejects(true, with("\"length\": [2.6, 26]", "\"length\": [4]"), "length");
   rejects(true, with("\"kind\": \"sprint\"", "\"kind\": \"aid\""), "dash");
   rejects(true, with("\"coil\": {", "\"coli\": {"), "coli");
 }
