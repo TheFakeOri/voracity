@@ -134,6 +134,7 @@ private:
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
     Coils coils;                              // of somebody with a long body
+    float sky = -1; glm::vec2 left{0}; float leftFor = 0;     // of a ship in its hangar: seconds up there, or -1; where it left from, and which way it looked
   };
   // What is left of a creature. Its seat in the world may be somebody else's by then.
   struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
@@ -192,6 +193,11 @@ private:
   bool absent(const Fighter& f) const { return docked(f) || (f.brain == Brain::Creature && f.act == Act::Dead); }      // also a creature nobody has called
   void wing(size_t index, float dt);                              // a ship and its storm, in wing.cpp
   void wing(FrameScene&, size_t index) const;
+  // A ship on the way to its hangar, circling while its player chooses, and on the way back. Only a picture: the rules know no place for it.
+  struct Soar { glm::vec2 pos{0}, way{0, 1}; float height = 0, pitch = 0, bank = 0, there = 1; };     // there: how solid it is
+  static bool soars(const Fighter& f) { return f.bay != Bay::Out && f.act != Act::Dead; }
+  Soar soar(size_t index) const;
+  Instance soaring(size_t index) const;
   bool onPage() const { return world_->def(me().def).flat && eye_ == me_ && !opening() && victor() < 0; }              // sees the world flat, see flat_view.h
   void crumble(const Event&, int kind);
   void leave(const Event&, int def, bool tribute);      // a creature goes

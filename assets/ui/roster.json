@@ -228,7 +228,7 @@
         "swarm_rack": "Five small rockets that find their own way.",
         "sun_lance": "After a moment, a lance of light straight ahead, through everybody.",
         "afterburner": "A short burst of speed. Nothing can hit you on the way.",
-        "hangar": "Fade away, take an upgrade, then choose where close by to come back."
+        "hangar": "Climb into the sky, take an upgrade, then choose where close by to come back."
       },
       "keys": {
         "skill3": ["Rocket Boom", "Sets off your rocket in a wide blast. Upgrades can put something else here."]

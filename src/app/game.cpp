@@ -945,20 +945,20 @@ void Game::handle(const Event& e) {
     }
     case EventKind::Refitting:
       if (!shown) break;
-      addGhost(size_t(e.fighter));
-      effects_.fold(e.pos, def.color, true);
+      effects_.thud(e.pos, .8f);
       break;
     case EventKind::Fitted:
       if (e.fighter == me_ && size_t(e.pick) < def.hangar.refits.size()) hud_.note(def.hangar.refits[size_t(e.pick)].name + (e.amount > 1 ? " x" + std::to_string(int(e.amount)) : ""), {.98f, .80f, .50f});
       break;
     case EventKind::Inbound:
-      v.before = v.pos = f.pos, v.off = {}, v.jump.on = false, v.appear = 0;
+      v.before = v.pos = f.pos, v.off = {}, v.jump.on = false;
       effects_.parted(-(e.fighter + 1));
       if (e.fighter == me_) camera_.snap(f.pos);
       break;
     case EventKind::Arrived:
+      if (e.fighter == me_ || f.team == fighters[size_t(me_)].team || world_->canSee(fighters[size_t(me_)], f)) v.seen = 1;      // it was there all the way down
       if (!shown && !inView(f.pos)) break;
-      effects_.fold(f.pos, def.color, false);
+      effects_.thud(f.pos, 1.1f);
       if (e.fighter == me_) camera_.shake(.22f);
       break;
     case EventKind::Passed: {
@@ -1390,6 +1390,14 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     v.pos = glm::mix(v.before, f.pos, alpha) + v.off;
     v.facing = lerpAngle(v.facingBefore, f.facing, alpha) + v.offTurn;
     if (v.def != f.def) { enter(i); if (const Kit* k = kit(i)) v.actor.begin(k->arrive, v.facing); }      // another form
+    if (docked(f)) {                             // up in the sky for as long as its player chooses
+      if (v.sky < 0) v.sky = 0, v.left = f.pos, v.leftFor = v.facing;
+      v.sky += dt, v.castSlot = -1;
+      if (v.actor.ready()) animateActor(i, dt);
+      wing(i, dt);
+      continue;
+    }
+    if (f.bay == Bay::Out) v.sky = -1;
     if (absent(f)) { v.castSlot = -1; continue; }
     if (f.act != Act::Dead) v.dead = -1;
     if (f.air > v.airFor || f.air <= 0) v.airFor = f.air;
@@ -2250,6 +2258,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   scene.env.hurt = posed ? 0.f : std::max({hurt_ * .3f, low, bitten_ * (.19f + .06f * std::sin(time_ * 7))});
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
+    if (soars(f)) scene.instances.push_back(soaring(i)), wing(scene, i);      // everybody sees that, and where it comes down
     if (absent(f)) continue;
     FighterView shown;
     if (door && f.act != Act::Dead) shown = views_[i], shown.seen = f.cover && f.castSlot < 0 && f.team != fighters[size_t(me_)].team ? 0.f : world_->clearSight(door->pos, f.pos) ? 1.f : shown.seen;
@@ -2270,7 +2279,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (v.seen < 1) { body.tint.a = v.seen; body.castShadow = false; }
     if (v.seen <= 0 || Rifts::gone(f)) continue;
     if (f.cover && f.team == fighters[size_t(me_)].team) body.tint.a *= .8f;       // out of sight, as long as it keeps still
-    if (body.dissolve < 1) {
+    if (body.dissolve < 1 && !soars(f)) {
       const size_t first = scene.instances.size();
       body.shadowOnly = int(i) == me_ && (eyes || out_ < .12f || close(ground(v.pos, world_->def(f.def).eyes.height)));
       scene.instances.push_back(body);
@@ -2279,7 +2288,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
     if (f.act == Act::Dead) continue;
     if (posed) continue;
-    if (world_->def(f.def).hangar.exists()) wing(scene, i);
+    if (world_->def(f.def).hangar.exists() && !soars(f)) wing(scene, i);
     if (showsMusic(f)) int(i) == me_ && !lens ? song_.ground(scene, *world_, f, v.pos, ahead()) : SongView::beat(scene, *world_, f, v.pos, ahead(), team, v.seen);
     const float r = world_->def(f.def).radius;
     scene.occluders.push_back({v.pos, glm::vec2(r * .75f), 0, 1.7f, true, false});   // soft shadows from fires and spells

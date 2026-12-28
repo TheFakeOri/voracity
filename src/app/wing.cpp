@@ -1,17 +1,73 @@
 #include <algorithm>
 #include <cmath>
+#include <glm/gtc/matrix_transform.hpp>
 #include "effects.h"
 #include "game.h"
 #include "mathx.h"
 // What a flat ship leaves in the air: its exhaust, the storm it turns in, and the way it comes and goes. See flat_view.h for what its own player sees.
 namespace vor {
-namespace { constexpr float kHull = 1.05f, kTail = .78f; }
+namespace {
+constexpr float kHull = 1.05f, kTail = .78f;
+constexpr float kSky = 4.8f, kSoarRound = 1.7f, kSoarTurn = 1.6f, kRise = 1.1f, kFaint = .40f;      // how high it waits, the circle it flies there, radians per second, seconds until it is up, and what is left of it there
+}
+
+Game::Soar Game::soar(size_t index) const {
+  const Fighter& f = world_->fighters()[index];
+  const FighterView& v = views_[index];
+  const bool page = world_->def(f.def).flat && onPage();
+  const auto up = [&](float s) {                 // x and y on the ground, z the height
+    const float k = smooth(s / kRise), a = v.leftFor + kSoarTurn * s;
+    const glm::vec2 p = page ? glm::vec2((v.side < 0 ? -1.f : 1.f) * kSoarRound * std::sin(kSoarTurn * s) * k, 0) : dirOf(a) * (kSoarRound * k);
+    return glm::vec3(v.left + p, kSky * k);
+  };
+  const float s = std::max(0.f, v.sky), arrive = std::max(.01f, world_->def(f.self).hangar.arrive);
+  const auto down = [&](float t) {               // steep at first, and level again at the end
+    const glm::vec3 from = up(s);
+    return glm::vec3(glm::mix(glm::vec2(from), f.landing, smooth(t)), from.z * (1 - t) * (1 - t));
+  };
+  const bool back = f.bay == Bay::Arriving;
+  const float t = saturate(1 - (f.bayTime - alpha_ * World::kStep) / arrive), e = back ? .02f : .03f;
+  const glm::vec3 at = back ? down(t) : up(s), move = back ? down(std::min(1.f, t + e)) - down(std::max(0.f, t - e)) : up(s + e) - up(std::max(0.f, s - e));
+  Soar o;
+  o.pos = glm::vec2(at), o.height = at.z;
+  const float far = glm::length(glm::vec2(move)), level = back ? smooth((t - .55f) / .45f) : 0.f;
+  const float turn = lerpAngle(far > 1e-4f ? angleOf(glm::vec2(move)) : back ? f.facing : v.leftFor, f.facing, level);
+  o.way = dirOf(turn);
+  o.pitch = std::clamp(std::atan2(move.z, std::max(far, .02f)), -1.1f, 1.1f) * (1 - level);
+  o.bank = back ? 0.f : .5f * smooth(s / kRise);
+  o.there = back ? glm::mix(kFaint, 1.f, smooth(t / .6f)) : glm::mix(1.f, kFaint, smooth(s / kRise));
+  if (page) {                                    // there only quarters: up, along, down, and at the end as it will be
+    const bool steep = std::abs(o.pitch) > .45f, settled = back && !steep;
+    o.way = dirOf(settled ? v.side : o.way.x < 0 ? -kPi / 2 : kPi / 2);
+    o.pitch = settled ? v.climb : !steep ? 0.f : o.pitch > 0 ? kPi / 2 : -kPi / 2, o.bank = 0;
+  }
+  return o;
+}
+Instance Game::soaring(size_t index) const {
+  const Fighter& f = world_->fighters()[index];
+  const CharacterLook& look = content_.looks[size_t(f.def)];
+  const Soar o = soar(index);
+  Instance i = fighterInstance(index);
+  glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1), ground(o.pos, o.height + kHull)), angleOf(o.way), glm::vec3(0, 1, 0));
+  m = glm::rotate(glm::rotate(m, -o.pitch, glm::vec3(1, 0, 0)), -o.bank, glm::vec3(0, 0, 1));
+  i.transform = glm::scale(glm::rotate(glm::translate(m, glm::vec3(0, -kHull, 0)), look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
+  i.rim = glm::vec3(.05f) + colorOf(f) * .3f;
+  i.tint.a = std::min(o.there, .995f);
+  i.dissolve = 0;
+  return i;
+}
 
 void Game::wing(size_t index, float dt) {
   const Fighter& f = world_->fighters()[index];
   const FighterView& v = views_[index];
-  if (f.act == Act::Dead || docked(f) || v.seen < .5f) return;
-  if (f.bay == Bay::Arriving) return;
+  if (soars(f)) {
+    const Soar o = soar(index);
+    const float push = f.bay == Bay::Arriving ? 1.6f : 2.2f * (1 - smooth((v.sky - .5f) / .8f));        // it burns to get up there and on the way back, and glides in between
+    const glm::vec3 nose = ground(o.way * std::cos(o.pitch), std::sin(o.pitch));
+    if (o.there > .5f || push > .1f) effects_.exhaust(f.id, ground(o.pos, kHull + o.height) - nose * kTail, nose, push * saturate(o.there * 1.3f), dt);
+    return;
+  }
+  if (f.act == Act::Dead || v.seen < .5f) return;
   const float up = onPage() ? v.climb : 0.f;
   const glm::vec3 nose = ground(dirOf(onPage() ? v.side : v.actor.ready() ? v.actor.facing() : v.facing) * std::cos(up), std::sin(up));
   const float speed = glm::length(f.vel) / std::max(.1f, world_->def(f.def).speed);
@@ -28,6 +84,7 @@ void Game::wing(FrameScene& scene, size_t index) const {
   const Fighter& f = world_->fighters()[index];
   const FighterView& v = views_[index];
   const glm::vec3 color = world_->def(f.def).color, team = colorOf(f);
+  if (docked(f)) return;
   if (f.bay == Bay::Arriving) {                  // whoever stands there can get out of the way
     const float whole = world_->def(f.self).hangar.arrive, t = saturate(1 - (f.bayTime - alpha_ * World::kStep) / std::max(.01f, whole));
     scene.decals.push_back({DecalShape::Ring, f.pos, 0, {glm::mix(2.6f, .85f, t), .05f + .05f * t}, glm::vec4(team, .4f + .5f * t), 1});

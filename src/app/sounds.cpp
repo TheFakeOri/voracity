@@ -176,8 +176,8 @@ void Sounds::flying(int id, glm::vec2 pos, const std::string& fx) {
 void Sounds::fighter(const World& w, const Fighter& f) {
   if (f.act == Act::Dead) return;
   Play p; p.pos = f.pos;
-  if (w.def(f.def).flat && f.bay == Bay::Out) {
-    Play hum = p; hum.volume = .55f + .45f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed));
+  if (w.def(f.def).flat && (f.bay == Bay::Out || f.id != me_)) {      // from the sky it is only faint
+    Play hum = p; hum.volume = f.bay == Bay::Choosing || f.bay == Bay::Placing ? .35f : .55f + .45f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed));
     audio_.hold(EngineKey | uint32_t(f.id), "engine", w.def(f.def).id, hum);
   }
   if (f.gliding()) audio_.hold(GlideKey | uint32_t(f.id), "gliding", w.def(f.def).id, p);
