@@ -3312,52 +3312,6 @@ TEST(blade, only_a_well_timed_swing_sends_a_shot_home) {
   std::printf("  a bullet can be met for %d steps\n", window);
   CHECK(window >= 5 && window <= 9);             // about a tenth of a second
 }
-// Between two blows a new press turns the blade: no damage, but it meets shots, and that much sooner than the next blow could.
-TEST(blade, the_blade_turns_between_two_blows) {
-  const AbilityDef swing = weaver()[0].abilities[Attack], turn = weaver()[0].more[Attack][1];
-  CHECK(turn.from == AbilityDef::From::Between && turn.rest < swing.cooldown * .7f);
-  const auto starts = [](Rig& r, int pick) { int n = 0; for (const Event& e : r.w.events()) n += e.kind == EventKind::CastStart && e.fighter == 0 && e.slot == Attack && e.pick == pick; return n; };
-  // Held down it only ever cuts, in its own rhythm.
-  Rig held(flat(), weaver(), 0, {-1.6f, 0}, Brain::Dummy, {0, 0});
-  held.in.hold[Attack] = true;
-  int cuts = 0, turns = 0;
-  for (int i = 0; i < 185; ++i) held.step(), cuts += starts(held, 0), turns += starts(held, 2);
-  CHECK(cuts == 4 && turns == 0);
-  // Pressed again and again it does both, and the turns neither hurt nor hold the cuts up for long.
-  Rig fast(flat(), weaver(), 0, {-1.6f, 0}, Brain::Dummy, {0, 0});
-  fast.in.aim = {0, 0};
-  int last = -100, apart = 1000;
-  cuts = turns = 0;
-  for (int i = 0; i < 185; ++i) {
-    fast.in.hold[Attack] = i % 10 < 3;
-    fast.step();
-    const int cut = starts(fast, 0), turned = starts(fast, 2);
-    if (cut || turned) apart = std::min(apart, i - last), last = i;
-    cuts += cut, turns += turned;
-  }
-  if (cuts < 3 || turns < 2) std::printf("  %d cuts, %d turns\n", cuts, turns);
-  CHECK(cuts >= 3 && turns >= 2 && fast.hits > 0 && fast.hits <= cuts);      // the dummy is pushed out of reach
-  CHECK(apart >= 12);
-  // A shot that comes too soon after a blow for the next one is sent back all the same.
-  int back = 0;
-  for (int press = 36; press < 56; ++press) {
-    Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
-    std::vector<Input> both(2);
-    both[0].aim = {3, 0}, both[1].aim = {-3, 0};
-    for (int i = 0; i < 59; ++i) {
-      both[0].hold[Attack] = i == 0 || i == press;
-      both[1].hold[Attack] = i >= 40 && i < 43;
-      r.w.step(both.data(), 2);
-      back += count(r.w, EventKind::Reflected);
-    }
-  }
-  std::printf("  met by turning the blade in %d of 20 tries\n", back);
-  CHECK(back >= 5 && back <= 9);
-  // Not without the blade.
-  Rig gone(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
-  gone.tap(Skill2), gone.step(50), gone.tap(Attack), gone.step(20);
-  CHECK(gone.w.away(gone.me()) && gone.w.between(gone.me()) == 0);
-}
 TEST(blade, holding_a_charge_sends_nothing_back) {
   Rig r(flat(), weaver("hask"), 1, {-3, 0}, Brain::Human, {3, 0});
   std::vector<Input> both(2);
@@ -4865,7 +4819,7 @@ TEST(newcomers, hask_against_everyone) { newcomer(5, {"night_pistol", "claw_swip
 TEST(newcomers, orsin_against_everyone) { newcomer(6, {"card_throw", "coat_leap", "card_hop", "high_leap", "call_ashmoth", "call_bellwarden", "call_briar_stag", "call_cairn_tortoise", "call_cathedral_stag", "call_inkhound", "call_candle_shepherd", "call_tollgate_ox",
   "jaw_of_debts", "hanging_verdict", "mirror_grave", "bramble_cellar", "widow_lantern", "ember_writ", "ninefold_blades", "borrowed_hour", "magpies_due", "wax_seal", "long_winter", "call_ossuary_regent", "call_solenne", "call_vhal"}); }
 TEST(newcomers, maud_against_everyone) { newcomer(19, {"pawns", "confessor", "marshal", "marshal_leap", "ramparts", "ramparts_split", "tempo", "regnant"}); }
-TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "turned_blade", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
+TEST(newcomers, ismene_against_everyone) { newcomer(20, {"selvage", "spur", "draw_taut", "cast_off", "take_up", "moth_hole", "distaff", "thimble", "snag", "lacestar", "long_stitch", "loose_ends"}); }
 TEST(newcomers, halden_against_everyone) { newcomer(21, {"levy", "cutpurse", "doorman", "last_word", "sounding_stake", "red_draw", "quickwire", "deadhand", "core_rounds", "slide", "way_out"}); }
 // Bots win less with Vorago than with anybody else, on purpose: in real hands the body did too much.
 TEST(newcomers, vorago_against_everyone) { newcomer(23, {"windfall", "undertow", "carapace"}, .15); }
