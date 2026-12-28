@@ -14,6 +14,7 @@ constexpr float kStartled = 1.5f;             // seconds before the same opponen
 constexpr float kScreen = 13;                 // metres: what is farther away than this is out of the picture for most
 constexpr float kForgets = .5f;               // a body that was in view for long is a surprise again once it has been out of sight for this and a bit more
 constexpr float kCorner = .5f;                // cosine of how far from the middle of the view somebody in first person still notices things
+constexpr float kAstray = 4.5f;               // metres: a bot calls the others when one of them is farther away
 constexpr uint8_t kAttackKey = 1, kPostKey = 2, kChangeKey = 4;
 uint64_t bit(int id) { return uint64_t(1) << unsigned(id); }
 }  // namespace
@@ -37,7 +38,7 @@ const Fighter* World::nextBody(const Fighter& f, glm::vec2 aim, uint64_t but) co
 const Fighter* World::toPost(const Fighter& f) const {
   if (f.posting <= 0) return nullptr;
   for (const Fighter& o : fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && !o.told) return &o;
-  return f.told ? nullptr : &f;
+  return nullptr;
 }
 bool World::swarmSees(const Fighter& f, glm::vec2 p, float radius) const {
   const float far = def(f.self).swarm.sight + radius;
@@ -51,7 +52,7 @@ bool World::Ops::hatch(Fighter& f, glm::vec2 at, float enter) {
   const CharacterDef& d = w.def(seat->self);
   Fighter c;
   c.id = seat->id, c.owner = f.id, c.team = f.team, c.brain = Brain::Creature, c.def = c.self = seat->self, c.home = f.home, c.called = int8_t(Slot::Skill2), c.fly = true;
-  c.pos = c.castPoint = freeSpot(w.ground(), at, d.width());
+  c.pos = c.post = c.castPoint = freeSpot(w.ground(), at, d.width());
   c.castDir = dirOf(f.facing), c.facing = f.facing;
   c.health = w.bodyOf(f), c.life = d.summon.life, c.entering = c.invulnerable = enter;
   *seat = c;
@@ -64,7 +65,7 @@ bool World::Ops::hatch(Fighter& f, glm::vec2 at, float enter) {
 void World::Ops::muster(Fighter& f) {
   if (!w.swarms(f) || f.act == Act::Dead) return;
   const SwarmDef& s = w.def(f.self).swarm;
-  for (int i = 1; i < s.start; ++i) hatch(f, f.pos + dirOf(f.facing + kPi + (float(i) - .5f * float(s.start)) * 1.1f) * s.follow, 0);
+  for (int i = 1; i < s.start; ++i) hatch(f, f.pos + dirOf(f.facing + kPi + (float(i) - .5f * float(s.start)) * 1.1f) * s.apart, 0);
 }
 
 // The two change places. What one body suffers from stays with that body; keys, items and cooldowns stay with the player.
@@ -76,11 +77,9 @@ void World::Ops::fly(Fighter& f, Fighter& to, bool dead) {
   f.castSlot = to.castSlot = -1, f.castTime = to.castTime = 0;
   f.castDir = dirOf(f.facing), to.castDir = dirOf(to.facing);
   other.lastHitBy = m.lastHitBy;
-  if (to.kept) {                                 // it was somewhere else: those who stayed close to the player stay where they are now
-    for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && !o.kept) o.kept = true, o.post = o.pos;
-    to.post = to.pos;
-  }
-  f.kept = false, f.fresh = dead ? 0 : w.def(f.self).swarm.unseen;
+  to.post = to.pos, to.along = to.kept = false;  // the one that is left behind stays there, unless the other one is close
+  for (Fighter& o : w.fighters_) if (o.along && o.owner == f.id && glm::distance(o.pos, f.pos) > w.def(f.self).swarm.joins) o.along = false, o.post = o.pos;      // they were with the other one
+  f.fresh = dead ? 0 : w.def(f.self).swarm.unseen;
   sum(f), sum(to);
   Event& e = emit(EventKind::Flown, f, dirOf(f.facing));
   e.other = to.id, e.pos = was, e.amount = dead;
@@ -99,8 +98,17 @@ void World::Ops::fallen(Fighter& f) {
   Event& e = emit(EventKind::Fallen, f, dirOf(f.facing));
   e.amount = f.spent;
   cure(f);
-  f.spent = f.kept = false, f.posting = f.slip = f.fresh = 0, f.vel = f.knock = {0, 0}, f.landing = f.pos;
+  f.spent = false, f.posting = f.slip = f.fresh = 0, f.vel = f.knock = {0, 0}, f.landing = f.pos;
   f.bay = Bay::Gone, f.bayTime = 0;
+}
+
+// A place of its own for each of them close to this one.
+glm::vec2 World::Ops::around(glm::vec2 p, const Fighter& body) const {
+  return freeSpot(w.ground(), p + dirOf(2.3999632f * float(body.id)) * w.def(w.fighters_[size_t(body.owner)].self).swarm.apart, w.def(body.def).width() + .02f);
+}
+// Where the safe area is closest to that place.
+glm::vec2 World::Ops::sheltered(glm::vec2 p) const {
+  return w.outside(p) && !w.hunger() ? w.maw_.now.pos + norm(p - w.maw_.now.pos, {0, 1}) * (w.maw_.now.radius * .9f) : p;
 }
 
 // Nothing is left of it but the wish to go on: the next one hatches by itself, close to where the last one fell and where the pointer is.
@@ -114,7 +122,7 @@ void World::Ops::unhatched(Fighter& f, const Input& in) {
   const SwarmDef& s = w.def(f.self).swarm;
   const glm::vec2 way = in.aim - f.pos;
   f.landing = glm::clamp(f.pos + way * std::min(1.f, s.reach / std::max(.01f, glm::length(way))), -w.arena().half + 1.f, w.arena().half - 1.f);
-  if (w.outside(f.landing) && !w.hunger()) f.landing = w.maw_.now.pos + norm(f.landing - w.maw_.now.pos, {0, 1}) * (w.maw_.now.radius * .9f);
+  f.landing = sheltered(f.landing);
   f.cooldown[Slot::Skill2] = std::max(0.f, f.cooldown[Slot::Skill2] - kUrgent * kStep);
   if ((f.cooldown[Slot::Skill2] <= 0 && f.bayTime >= kNowhere) || w.phase_ != Phase::Fighting) emerge(f);
 }
@@ -124,6 +132,21 @@ void World::Ops::emerge(Fighter& f) {
   f.body = w.bodyOf(f), f.noticed.clear(), f.entering = kHatching, f.invulnerable = std::max(f.invulnerable, kHatching);
   f.cooldown[Slot::Skill2] = w.cooldown(f, Slot::Skill2, 0);
   emit(EventKind::Emerged, f, dirOf(f.facing), Slot::Skill2).amount = kHatching;
+}
+
+// Whoever is really close flies along. After a slip they are left behind: they would show where it went.
+void World::Ops::company(Fighter& f) {
+  const SwarmDef& s = w.def(f.self).swarm;
+  const bool lost = f.slip > 0 || f.bay != Bay::Out;
+  for (Fighter& o : w.fighters_) {
+    if (!o.fly || o.owner != f.id || o.act == Act::Dead) continue;
+    const float far = glm::distance(o.pos, f.pos);
+    if (o.along) {
+      if (lost || far > s.loses) o.along = false, o.post = o.pos;
+    } else if (o.kept) {                         // not on its way there, and not before the player has been away
+      o.kept = lost || glm::distance(o.pos, sheltered(o.post)) > .5f || glm::distance(f.pos, o.post) < s.joins * 1.7f;
+    } else o.along = !lost && far < s.joins;
+  }
 }
 
 void World::Ops::slip(Fighter& f) {
@@ -140,22 +163,23 @@ void World::Ops::swarm(Fighter& f, Input& in) {
   m.keys = now;
   in.grow = false;
   if (w.halted(f)) return;
+  company(f);
   if (!(now & kAttackKey)) m.clicked = false;
   if (m.clicked) in.hold[Slot::Attack] = false;
   if (f.act == Act::Dead) return;
   const auto count = [](float& t) { t = t > kStep * 1.001f ? t - kStep : 0; };
-  if (f.slip > 0) if (count(f.slip); f.slip <= 0) emit(EventKind::SlipOver, f, dirOf(f.facing));
+  if (f.slip > 0) if (count(f.slip); f.slip <= 0) f.noticed.clear(), emit(EventKind::SlipOver, f, dirOf(f.facing));      // nobody knows it is there
   count(f.entering), count(f.fresh), count(m.series), count(m.flit);
   if (m.series <= 0) m.flown = 0;
-  if (w.phase_ != Phase::Fighting || f.bay != Bay::Out) { f.posting = 0, f.kept = false; return; }
+  if (w.phase_ != Phase::Fighting || f.bay != Bay::Out) { f.posting = 0; return; }
   count(f.frenzy);
 
   if (f.posting > 0) {
     count(f.posting);
     const auto call = [&](int s) { return in.hold[s] && !m.held[s]; };
-    if (pressed & kPostKey) {                    // the same key again: everybody back
-      f.posting = 0, m.spent[Slot::Skill3] = true, f.kept = false;
-      for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id) o.kept = false;
+    if (pressed & kPostKey) {                    // the same key again: all that have no new place yet come here
+      f.posting = 0, m.spent[Slot::Skill3] = true;
+      for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && !o.told) o.told = o.kept = true, o.along = false, o.post = around(f.pos, o);
       emit(EventKind::Recalled, f, dirOf(f.facing), Slot::Skill3);
     } else if ((pressed & kChangeKey) || call(Slot::Skill) || call(Slot::Skill2) || call(Slot::Dash) || call(Slot::Ult)) {
       f.posting = 0;
@@ -163,7 +187,7 @@ void World::Ops::swarm(Fighter& f, Input& in) {
       Fighter& o = w.fighters_[size_t(next->id)];
       int nth = 1;
       for (const Fighter& t : w.fighters_) nth += t.fly && t.owner == f.id && t.act != Act::Dead && t.told;
-      o.kept = o.told = true, o.post = freeSpot(w.ground(), glm::clamp(in.aim, -w.arena().half, w.arena().half), w.def(o.def).width() + .02f);
+      o.told = o.kept = true, o.along = false, o.post = freeSpot(w.ground(), glm::clamp(in.aim, -w.arena().half, w.arena().half), w.def(o.def).width() + .02f);
       Event& e = emit(EventKind::Posted, f, norm(o.post - o.pos, dirOf(o.facing)), Slot::Skill3);
       e.other = o.id, e.pos = o.post, e.pick = nth;
       if (!w.toPost(f)) f.posting = 0;
@@ -190,17 +214,6 @@ void World::Ops::swarm(Fighter& f, Input& in) {
     if (to) fly(f, w.fighters_[size_t(to->id)], false), m.flown |= bit(to->id), m.series = kSeries;
   }
   in.turn = 0;
-
-  if (f.kept) {                                  // its own way to its place, until the player steers
-    const float width = w.def(f.def).width() - .03f, far = glm::distance(f.post, f.pos);
-    if (glm::length(in.move) > .1f || far < .25f || f.slip > 0) f.kept = false;
-    else {
-      m.pathTime -= kStep;
-      if (!sweepCircle(w.ground(), f.pos, f.post, width, false).hit) m.waypoint = f.post;
-      else if (m.pathTime <= 0 || glm::distance(f.pos, m.waypoint) < .3f) m.pathTime = .25f, m.waypoint = waypoint(f.pos, f.post, width);
-      in.move = norm(m.waypoint - f.pos, {0, 1}) * std::min(1.f, far * 2);
-    }
-  }
 }
 
 // ---- Dread, see SwarmDef
@@ -249,7 +262,7 @@ void World::Ops::dread() {
   }
 }
 
-// A body that nobody flies waits at its post, or stays close to the one that is flown. During a Frenzy it hunts by itself.
+// A body that nobody flies comes along with the one that is flown, or waits at its post and only leaves it when the safe area does. During a Frenzy it hunts by itself.
 Input World::Ops::attend(const Fighter& self, const Fighter& owner) {
   Input in;
   Memory& m = w.memory_[size_t(self.id)];
@@ -286,9 +299,8 @@ Input World::Ops::attend(const Fighter& self, const Fighter& owner) {
       return in;
     }
   }
-  if (self.kept) head(self.post);
-  else head((owner.slip > 0 ? owner.slipFrom : owner.bay == Bay::Gone ? owner.landing : owner.pos) + dirOf(round) * s.follow);      // they don't show where it slips to
-  in.aim = self.pos + (glm::length(in.move) > .3f ? in.move * 3.f : dirOf(self.kept ? self.facing + .25f * sinOf(self.actTime * .7f) : owner.facing) * 3.f);
+  head(self.along ? owner.pos + dirOf(round) * s.apart : sheltered(self.post));
+  in.aim = self.pos + (glm::length(in.move) > .3f ? in.move * 3.f : dirOf(self.along ? owner.facing : self.facing + .25f * sinOf(self.actTime * .7f)) * 3.f);
   return in;
 }
 
@@ -306,8 +318,8 @@ void World::Ops::lead(const Fighter& self, const Fighter& foe, Input& in, bool s
   in.aim = m.seenPos;
   if (m.evade <= 0 || self.slip > 0) {
     glm::vec2 goal = m.seenPos + m.seenVel * (.3f * m.lead);
-    if (m.visible && !keen) {                    // around the opponent, out of the reach of most blades, and in for a sting now and then
-      const float ring = bodies > 1 && m.attack && m.strafeTime < .3f ? .9f : 6.5f;
+    if (m.visible && !keen) {                    // around the opponent, out of the reach of most blades, unless there are flies to spare: a sting is always ready, the blast is not
+      const float ring = bodies > 1 && m.strafeTime < 1.2f ? .9f : 6.5f;
       goal = m.seenPos + dirOf(angleOf(-dir) + m.strafe * .7f) * ring;
     }
     if (sweepCircle(w.ground(), self.pos, goal, width, false).hit) {
@@ -318,10 +330,12 @@ void World::Ops::lead(const Fighter& self, const Fighter& foe, Input& in, bool s
     if (glm::distance(goal, self.pos) > .1f) in.move = norm(goal - self.pos, dir);
   }
   if (self.slip > 0 || self.castSlot >= 0 || self.entering > 0) return;
+  if (self.posting > 0) return void(in.hold[Slot::Skill3] = !(m.keys & kPostKey));      // all of them to where it is
   const auto can = [&](int s) { return w.ready(self, s) && !m.held[s]; };
   if (can(Slot::Skill2) && (m.skill || bodies == 1)) return void(in.hold[Slot::Skill2] = true);
+  if (can(Slot::Skill3) && self.frenzy <= 0 && std::any_of(w.fighters_.begin(), w.fighters_.end(), [&](const Fighter& o) { return o.fly && o.owner == self.id && o.act != Act::Dead && !o.along && glm::distance(o.post, self.pos) > kAstray; })) return void(in.hold[Slot::Skill3] = true);
   if (!m.visible) return;
-  if (can(Slot::Ult) && m.skill && bodies >= 3 && dist < 9) return void(in.hold[Slot::Ult] = true);
+  if (can(Slot::Ult) && m.skill && bodies >= 2 && dist < 11) return void(in.hold[Slot::Ult] = true);
   if (can(Slot::Skill) && keen && sight && dist < reach * .5f + wide && (m.attack || ends)) return void(in.hold[Slot::Skill] = true);
   if (can(Slot::Dash) && m.skill && (keen ? dist > 3.f && dist < 7.5f : dist < 2.6f && foe.castSlot >= 0) && random() < .15f) return void(in.hold[Slot::Dash] = true);
   if (const Fighter* other = bodies > 1 && !(m.keys & kChangeKey) && self.cooldown[Slot::Skill] < 1 ? w.nextBody(self, m.seenPos) : nullptr; other && glm::distance(other->pos, m.seenPos) + 2 < dist && random() < .06f) in.grow = true;

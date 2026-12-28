@@ -3220,7 +3220,24 @@ TEST(blade, a_longer_charge_strikes_harder) {
   const float tap = strike(4), half = strike(30), full = strike(72), late = strike(400);
   CHECK(tap > 4 && half > tap + 2 && full > half + 2);
   NEAR(late, full, .01);                         // the arm gives way, and it strikes all the same
-  NEAR(full, 34, .01);
+  NEAR(full, 39, .01);
+}
+TEST(blade, a_lunge_that_hits_is_ready_sooner) {
+  const auto left = [](float away) {
+    Rig r(flat(), weaver(), 0, {-2.4f, 0}, Brain::Dummy, {away, 0});
+    r.in.aim = {1, 0};
+    const float usual = r.w.cooldown(r.me(), Skill, 0);
+    r.in.hold[Skill] = true, r.step(4), r.in.hold[Skill] = false;
+    const vec2 from = r.me().pos;
+    r.step(3);
+    CHECK(r.me().pos.x > from.x + .3f);           // off at once
+    r.step(30);
+    return std::pair(r.hits, r.me().cooldown[Skill] / usual);
+  };
+  const auto hit = left(1), miss = left(9);
+  if (hit.first != 1 || miss.first != 0) std::printf("  %d and %d hits\n", hit.first, miss.first);
+  CHECK(hit.first == 1 && miss.first == 0);
+  NEAR(miss.second - hit.second, 1 - weaver()[0].abilities[Skill].struck, .001);
 }
 TEST(blade, being_stunned_or_leaving_ends_a_charge) {
   Rig r(flat(), weaver(), 0, {-6, 0}, Brain::Dummy, {6, 0});
@@ -6079,7 +6096,7 @@ struct Swarm : Rig {
   int told(EventKind k) const { return int(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.kind == k; })); }
   Fighter& fly(int n) { for (const Fighter& f : w.fighters()) if (f.fly && n-- == 0) return const_cast<Fighter&>(f); return const_cast<Fighter&>(w.fighters()[0]); }
   Fighter& own() { return const_cast<Fighter&>(me()); }
-  void keep(int n, vec2 at) { fly(n).pos = fly(n).post = at, fly(n).kept = true; }
+  void keep(int n, vec2 at) { fly(n).pos = fly(n).post = at, fly(n).kept = true, fly(n).along = false; }
 };
 TEST(swarm, starts_with_three_and_hatches_up_to_five) {
   Swarm r;
@@ -6090,7 +6107,7 @@ TEST(swarm, starts_with_three_and_hatches_up_to_five) {
   CHECK(!r.w.ready(r.me(), Skill2));
   r.tap(Skill2), r.step(40);
   CHECK(r.w.bodies(r.me()) == 5);
-  for (int i = 0; i < 4; ++i) CHECK(glm::distance(r.fly(i).pos, r.me().pos) < 3);      // they stay close
+  for (int i = 0; i < 4; ++i) CHECK(glm::distance(r.fly(i).pos, r.me().pos) < 2);
 }
 TEST(swarm, what_hurts_one_hurts_all_but_no_more_than_it_had) {
   Swarm r({1.6f, 0}, Brain::Dummy);
@@ -6141,14 +6158,41 @@ TEST(swarm, everybody_gets_a_place) {
   Swarm r({9, 9});
   r.tap(Skill3), r.step(8);
   CHECK(r.me().posting > 0);
-  const vec2 at[] = {{-7, 0}, {0, 7}, {3, -6}};
+  const vec2 at[] = {{-7, 0}, {0, 7}}, was = r.me().pos;
   for (const vec2 p : at) r.in.aim = p, r.step(5), r.tap(Attack);
-  CHECK(r.me().posting <= 0 && r.told(EventKind::Posted) == 3 && r.casts == 1);        // the clicks don't sting
+  CHECK(r.me().posting <= 0 && r.told(EventKind::Posted) == 2 && r.casts == 1);        // the clicks don't sting
   r.step(200);
-  CHECK(glm::distance(r.fly(0).pos, at[0]) < .4f && glm::distance(r.fly(1).pos, at[1]) < .4f && glm::distance(r.me().pos, at[2]) < .5f);
-  r.tap(Skill3), r.step(8), r.tap(Skill3), r.step(200);  // twice: everybody back
+  CHECK(glm::distance(r.fly(0).pos, at[0]) < .4f && glm::distance(r.fly(1).pos, at[1]) < .4f && glm::distance(r.me().pos, was) < .1f);
+  r.in.move = {1, 0}, r.step(40), r.in.move = {0, 0};
+  const vec2 here = r.me().pos;
+  r.step(60), r.tap(Skill3), r.step(8), r.tap(Skill3);   // twice: all of them to where it is now
   CHECK(r.told(EventKind::Recalled) == 1 && r.me().posting <= 0);
-  CHECK(glm::distance(r.fly(0).pos, r.me().pos) < 2.6f && glm::distance(r.fly(1).pos, r.me().pos) < 2.6f);
+  r.in.move = {0, -1}, r.step(60), r.in.move = {0, 0}, r.step(200);
+  CHECK(glm::distance(r.me().pos, here) > 4 && glm::distance(r.fly(0).pos, here) < 1.5f && glm::distance(r.fly(1).pos, here) < 1.5f);      // and there they stay
+  // One gets a place, the rest comes here.
+  r.tap(Skill3), r.step(8), r.in.aim = {-7, 0}, r.step(5), r.tap(Attack), r.step(8), r.tap(Skill3), r.step(250);
+  CHECK(glm::distance(r.fly(0).pos, at[0]) < .4f && glm::distance(r.fly(1).pos, r.me().pos) < 1.5f);
+}
+TEST(swarm, only_those_really_close_come_along) {
+  Swarm r({9, 9});
+  r.keep(0, {-4, 0}), r.step(30);
+  CHECK(!r.fly(0).along && r.fly(1).along);
+  r.in.move = {0, -1}, r.step(90), r.in.move = {0, 0}, r.step(60);
+  CHECK(glm::distance(r.fly(0).pos, vec2(-4, 0)) < .3f && glm::distance(r.fly(1).pos, r.me().pos) < 1.5f);
+  const vec2 left = r.me().pos;
+  r.in.aim = {-4, 0}, r.own().cooldown[Skill] = 0;
+  r.in.turn = 1, r.step(), r.in.turn = 0, r.step();      // whichever it is, everybody else stays
+  if (glm::distance(r.me().pos, vec2(-4, 0)) > 1) r.in.turn = 1, r.step(), r.in.turn = 0, r.step();
+  CHECK(glm::distance(r.me().pos, vec2(-4, 0)) < .5f);
+  r.in.move = {-1, 0}, r.step(60), r.in.move = {0, 0}, r.step(30);
+  CHECK(glm::distance(r.fly(0).pos, left) < 1.6f && glm::distance(r.fly(1).pos, left) < 1.6f);
+}
+TEST(swarm, one_blast_after_the_other_takes_its_time) {
+  Swarm r({9, 9});
+  r.step(5), r.tap(Skill), r.step(40);
+  CHECK(r.w.bodies(r.me()) == 2 && r.me().cooldown[Skill] > 3);
+  r.change(), r.tap(Skill), r.step(40);                  // no way around it with another fly
+  CHECK(r.w.bodies(r.me()) == 2);
 }
 TEST(swarm, slips_out_of_sight_and_out_of_reach) {
   Swarm r({6, 0});
@@ -6156,12 +6200,12 @@ TEST(swarm, slips_out_of_sight_and_out_of_reach) {
   r.in.move = {0, 1};
   r.tap(Dash);
   CHECK(r.me().slip > 0 && !r.w.canSee(r.foe(), r.me()) && r.w.canSee(r.me(), r.foe()));
-  NEAR(r.me().slipFor, 1.2, 1e-4);
+  NEAR(r.me().slipFor, .6, 1e-4);
   int steps = 2;
   float farthest = 0;
   while (r.me().slip > 0 && steps < 200) { r.in.hold[Attack] = true, r.step(), ++steps; if (r.me().slip > 0) { CHECK(r.me().castSlot < 0 && r.me().invulnerable > 0); farthest = std::max(farthest, glm::distance(r.me().pos, r.me().slipFrom) - r.w.slipReach(r.me())); } }
-  CHECK(steps >= 71 && steps <= 74 && farthest <= 0);    // never outside the cloud
-  CHECK(r.told(EventKind::SlipOver) == 1 && r.me().pos.y > 5 && r.w.canSee(r.foe(), r.me()));
+  CHECK(steps >= 35 && steps <= 38 && farthest <= 0);    // never outside the cloud
+  CHECK(r.told(EventKind::SlipOver) == 1 && r.me().pos.y > 2.5f && r.w.canSee(r.foe(), r.me()));
   CHECK(glm::distance(r.fly(0).pos, vec2(0, 0)) < 3);    // the others don't show the way
 }
 TEST(swarm, comes_back_without_a_single_fly) {

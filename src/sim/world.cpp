@@ -712,7 +712,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   Memory& m = w.memory_[size_t(f.id)];
   if (pick < 0) pick = w.choice(f, slot);
   const AbilityDef& a = w.def(f.def).ability(slot, pick);
-  m.nextEffect = 0;
+  m.nextEffect = 0, m.repaid = false;
   m.hopQueued = f.hopMissed = false;
   if (slot != Slot::Dash) m.peace = 0;
   f.hops = hops;
@@ -898,7 +898,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       if (e.kind == EffectKind::Hatch) hatch(f, f.pos - f.castDir * (radius * 2), kHatching);
       else if (e.kind == EffectKind::Frenzy) f.frenzy = e.duration;
       else {
-        f.posting = e.duration, f.told = f.kept = false;
+        f.posting = e.duration;
         for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id) o.told = false;
       }
       return;
@@ -1380,7 +1380,8 @@ void World::Ops::separate() {
         const float close = da.radius + db.radius - glm::distance(a.pos, b.pos);
         if (!da.wings || !db.wings || close <= 0 || a.slip > 0 || b.slip > 0 || a.bay != Bay::Out || b.bay != Bay::Out) continue;
         const glm::vec2 aside = norm(b.pos - a.pos, dirOf(float(i + 3 * j))) * std::min(close * .3f, .06f);
-        slide(w.ground(), a.pos, -aside, da.width(), nullptr, nullptr, false), slide(w.ground(), b.pos, aside, db.width(), nullptr, nullptr, false);
+        if (!(b.fly && b.owner == a.id)) slide(w.ground(), a.pos, -aside, da.width(), nullptr, nullptr, false);      // the one that is flown isn't pushed by its own
+        if (!(a.fly && a.owner == b.id)) slide(w.ground(), b.pos, aside, db.width(), nullptr, nullptr, false);
         continue;
       }
       if (da.summon.flies || db.summon.flies) {  // in the air only a swarm keeps apart, and no wall is in its way
@@ -1476,6 +1477,10 @@ void World::Ops::applyHits() {
     m.peace = w.memory_[size_t(gains.id)].peace = 0;
     Event& ev = emit(EventKind::Hit, t, h.dir, h.slot);
     ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : damage, ev.fx = e.fx, ev.type = e.type, ev.pick = h.head;
+    if (Fighter& own = w.fighters_[size_t(h.attacker)]; own.castSlot >= 0 && own.castSlot == h.slot && !h.bite && !h.ground && w.casting(own).struck < 1 && !w.memory_[size_t(own.id)].repaid) {
+      w.memory_[size_t(own.id)].repaid = true;
+      own.cooldown[h.slot] = std::max(0.f, own.cooldown[h.slot] - (1 - w.casting(own).struck) * w.cooldown(own, h.slot, own.castPick));
+    }
     if (finished) {
       Event& end = emit(EventKind::Executed, t, h.dir, h.slot);
       end.fighter = h.attacker, end.other = h.victim;
@@ -1542,7 +1547,7 @@ void World::Ops::deaths() {
     f.bay = Bay::Out, f.bayTime = 0;
     f.split = f.loan = f.debt = f.planning = 0, f.recall = -1, f.track.clear();
     if (f.still > 0) f.still = 0, emit(EventKind::Stirred, f, dirOf(f.facing), Slot::Skill3).pos = f.stillAt;
-    f.slip = f.posting = f.frenzy = 0, f.kept = f.spent = false;
+    f.slip = f.posting = f.frenzy = 0, f.spent = false;
     std::fill(std::begin(f.again), std::end(f.again), 0.f);
     f.respawn = f.brain == Brain::Dummy ? kDummyRespawn : 0;
     emit(EventKind::Death, f, dirOf(f.facing)).other = w.memory_[size_t(f.id)].lastHitBy;

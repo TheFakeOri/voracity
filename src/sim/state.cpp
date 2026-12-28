@@ -88,7 +88,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through,
        f.bulk, f.trail, f.sprinting, f.spilt, f.grind, f.stung, f.hood, f.storm, f.wind, f.scoured,
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose,
-       f.fly, f.spent, f.kept, f.told, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled,
+       f.fly, f.spent, f.told, f.along, f.kept, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled,
        f.twin, f.split, f.loan, f.planning, f.debt, f.axis, f.door, f.planned, f.recall, f.strayed, f.well, f.tried, f.poise, f.track, f.still, f.stillWide, f.stillAt, f.foresight);
   each(a, f.pulse, f.beat, f.speed, f.touch, f.level, f.carry, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songPart, f.songAt, f.songBeat, f.songDone, f.songSharp, f.songNear, f.songWrong,
        f.songFaults, f.songGood, f.songChord, f.songs, f.sustained, f.jammed, f.hush);
@@ -109,7 +109,7 @@ template <class A> void fields(A& a, Zone& z) { each(a, z.id, z.owner, z.team, z
 
 template <class A> void World::mind(A& a, Memory& m) {
   uint64_t next = m.nextEffect;
-  each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy, m.vain, m.vainPick,
+  each(a, m.buffer, m.queue, m.wish, m.held, m.spent, next, m.dashLeft, m.dashVel, m.dash, m.dashHits, m.dashSlot, m.castReach, m.flinch, m.hopQueued, m.grounded, m.lastHitBy, m.repaid, m.vain, m.vainPick,
        m.dashFrom, m.sinceShot, m.calm, m.peace, m.woundRate, m.inLight, m.stride, m.breath, m.stocked, m.chest,
        m.grow, m.grew, m.chose, m.drafted, m.goal, m.leapt, m.early, m.perched, m.order, m.used, m.beat, m.swing, m.nudge, m.aimed, m.boom, m.keys, m.clicked, m.flown, m.series, m.flit, m.nth);
   each(a, m.target, m.dodged, m.think, m.seenAge, m.aimError, m.lead, m.strafe, m.strafeTime, m.pathTime, m.evade, m.stuckTime, m.want, m.seenPos, m.seenVel, m.evadeDir,

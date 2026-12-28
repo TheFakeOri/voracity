@@ -297,7 +297,7 @@ void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type)
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "heat", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap", "ammo"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap", "ammo", "struck"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -366,6 +366,8 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   if (n.has("perShot") && (a.shells <= 0 || !a.last.empty())) n.at("perShot").fail("needs \"shells\" and doesn't go with \"last\"");
   n.get("again", a.again, 0, 60);
   n.get("wields", a.wields);
+  n.get("struck", a.struck, .05f, 1);
+  if (a.struck < 1 && (a.charges > 1 || a.cooldown <= 0)) n.at("struck").fail("needs a \"cooldown\" and doesn't go with \"charges\"");
   n.get("rest", a.rest, 0, 600);
   if (n.has("missed")) {
     a.missed = n.at("missed").number(0, 60);
@@ -787,12 +789,12 @@ void readCharacter(const Node& n, CharacterDef& c) {
   n.get("wings", c.wings);
   if (n.has("swarm")) {
     const Node g = n.at("swarm").object();
-    g.known({"fly", "most", "start", "body", "hard", "sight", "hunts", "reach", "follow", "slows", "slow", "quick", "dread", "worse", "near", "crowd", "unseen", "startle"});
+    g.known({"fly", "most", "start", "body", "hard", "sight", "hunts", "reach", "apart", "joins", "loses", "slows", "slow", "quick", "dread", "worse", "near", "crowd", "unseen", "startle"});
     SwarmDef& s = c.swarm;
     s.fly = g.at("fly").string();
     if (g.has("most")) s.most = int(g.at("most").number(1, 8));
     if (g.has("start")) s.start = int(g.at("start").number(1, float(s.most)));
-    g.get("body", s.body, .05f, 1), g.get("hard", s.hard, 0, .9f), g.get("sight", s.sight, 0, 40), g.get("hunts", s.hunts, 1, 100), g.get("reach", s.reach, 1, 40), g.get("follow", s.follow, .5f, 8);
+    g.get("body", s.body, .05f, 1), g.get("hard", s.hard, 0, .9f), g.get("sight", s.sight, 0, 40), g.get("hunts", s.hunts, 1, 100), g.get("reach", s.reach, 1, 40), g.get("apart", s.apart, .3f, 8), g.get("joins", s.joins, 0, 20), g.get("loses", s.loses, s.joins, 100);
     g.get("slows", s.slows, 1.5f, 20), g.get("slow", s.slow, .2f, 4), g.get("quick", s.quick, .5f, 3);
     if (g.has("dread")) s.dread = g.at("dread").string();
     g.get("worse", s.worse, 0, 1), g.get("near", s.near, .5f, 20), g.get("crowd", s.crowd, 0, 10), g.get("unseen", s.unseen, 0, 5);

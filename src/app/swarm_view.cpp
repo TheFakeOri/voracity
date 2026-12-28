@@ -8,7 +8,8 @@
 // How a swarm looks, and the moment in which its player sees the world slowed down. The rules are in src/sim/swarm.cpp.
 namespace vor {
 namespace {
-constexpr float kFlies = 1.12f;                // metres above the ground
+constexpr float kFlies = .95f;                 // metres above the ground
+constexpr float kModel = 1.12f;                // and that high the model hovers at its own size
 const glm::vec3 kGrey(.50f, .53f, .56f), kAmber(1.f, .46f, .06f);
 }
 
@@ -68,6 +69,12 @@ float Game::lag(float dt, float alpha) {
 }
 
 // ---- what happens to the bodies
+// A fly is drawn smaller than its model, and would be too close to the ground. A dead one lies on it.
+float Game::hovers(const Fighter& f, float dead) const {
+  const CharacterDef& d = world_->def(f.def);
+  if (!d.wings) return 0;
+  return (kFlies - kModel * content_.looks[size_t(f.def)].scale) * (dead < 0 ? 1.f : 1 - smooth(dead / .35f));
+}
 void Game::leaveSwarm(glm::vec2 pos, float facing, int def, int team) {
   const CharacterLook& look = content_.looks[size_t(def)];
   if (look.model < 0) return;
@@ -201,22 +208,24 @@ void Game::posts(FrameScene& scene) const {
   const Fighter& me = world_->fighters()[size_t(me_)];
   if (!world_->swarms(me) || me.act == Act::Dead || me.bay == Bay::Gone) return;
   const glm::vec3 color = glm::mix(colorOf(me), world_->def(me.self).color, .5f);
-  const float strong = me.posting > 0 ? 1.f : .42f, big = me.posting > 0 ? 2.2f : 1.f;      // seen from far above
+  const float strong = me.posting > 0 ? 1.f : .42f;
   for (const Fighter& f : world_->fighters()) {
-    if (f.act == Act::Dead || !(f.id == me_ || (f.fly && f.owner == me_)) || !f.kept) continue;
+    if (f.act == Act::Dead || !f.fly || f.owner != me_) continue;
     const glm::vec2 from = views_[size_t(f.id)].pos, way = f.post - from;
     const float far = glm::length(way);
-    scene.decals.push_back({DecalShape::Ring, f.post, 0, glm::vec2(.58f, .06f) * big, glm::vec4(color, .9f * strong), 1});
-    for (int k = 0; k < 4; ++k) { const float a = float(k) * kPi / 2 + kPi / 4; scene.decals.push_back({DecalShape::Line, f.post + dirOf(a) * (.50f * big), a, glm::vec2(.24f, .06f) * big, glm::vec4(color, .9f * strong), 1}); }
-    if (far > 1.6f) scene.decals.push_back({DecalShape::Line, from + way / far * .9f, angleOf(way / far), {far - 1.5f, .04f * big}, glm::vec4(color, .45f * strong), 1});
+    if (me.posting > 0 ? !f.told : f.along || far < .6f) continue;
+    scene.decals.push_back({DecalShape::Ring, f.post, 0, {.40f, .05f}, glm::vec4(color, .9f * strong), 1});
+    for (int k = 0; k < 4; ++k) { const float a = float(k) * kPi / 2 + kPi / 4; scene.decals.push_back({DecalShape::Line, f.post + dirOf(a) * .34f, a, {.18f, .05f}, glm::vec4(color, .9f * strong), 1}); }
+    if (far > 1.2f) scene.decals.push_back({DecalShape::Line, from + way / far * .6f, angleOf(way / far), {far - 1.f, .035f}, glm::vec4(color, .45f * strong), 1});
   }
   if (const Fighter* next = me.posting > 0 ? world_->toPost(me) : nullptr) {
     const glm::vec2 from = views_[size_t(next->id)].pos, way = aim_ - from;
     const float beat = .5f + .5f * std::sin(time_ * 9), far = glm::length(way);
-    scene.decals.push_back({DecalShape::Ring, from, 0, {2.f + .25f * beat, .20f}, glm::vec4(world_->def(me.self).color, 1), 1});
-    scene.decals.push_back({DecalShape::Ring, aim_, 0, {1.3f, .20f}, glm::vec4(world_->def(me.self).color, 1), 1});
-    scene.decals.push_back({DecalShape::Disc, aim_, 0, {1.3f, 0}, glm::vec4(world_->def(me.self).color * .7f, .5f), 1});
-    if (far > 1.6f) scene.decals.push_back({DecalShape::Line, from + way / far, angleOf(way / far), {far - 1.6f, .15f}, glm::vec4(world_->def(me.self).color, .7f), 1});
+    const glm::vec3 own = world_->def(me.self).color;
+    scene.decals.push_back({DecalShape::Ring, from, 0, {.62f + .10f * beat, .07f}, glm::vec4(own, 1), 1});
+    scene.decals.push_back({DecalShape::Ring, aim_, 0, {.52f, .07f}, glm::vec4(own, 1), 1});
+    scene.decals.push_back({DecalShape::Disc, aim_, 0, {.52f, 0}, glm::vec4(own * .7f, .5f), 1});
+    if (far > 1.3f) scene.decals.push_back({DecalShape::Line, from + way / far * .7f, angleOf(way / far), {far - 1.2f, .05f}, glm::vec4(own, .7f), 1});
   }
 }
 

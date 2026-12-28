@@ -56,11 +56,11 @@ def fly_swells():                           # a kettle about to burst: the buzz 
 def fly_bursts():
     return [halls(put([(blast(1.25, 54 - 3 * i, .95, 1.3), 0, 0), (wet(.5, 26, 180, 900), -5, .02), (level(low(noise(.16), 520) * np.exp(-times(.16) * 26)), -2, 0), (chitin(20, .75, 3000), -14, .10), (chips(.7, 16, 2600), -17, .12), (wings(.5, slide(.5, 260, 90)) * np.linspace(1, 0, n(.5)) ** 2, -13, .02)]), 1.1, .13) for i in range(3)]
 @recipe
-def clock_stretched():                      # a clock slows down between two ticks, everything sinks, and after a second it is all let go again
+def clock_stretched():                      # a clock slows down between two ticks, everything sinks, and after half a second it is all let go again
     tick = lambda p, d=.12: put([(wood(1900 * p, d, 60, 1.6), 0, 0), (metal(3100 * p, d * 1.6, 26, .7), -8, 0)]).mean(1)
-    sink = .75; t = times(sink) / sink; down = level(np.sin(2 * np.pi * np.cumsum(slide(sink, 330, 42, .55)) / RATE) + .5 * np.sin(2 * np.pi * np.cumsum(slide(sink, 662, 83, .55)) / RATE)) * (1 - t) ** .6
-    rush = .26; q = times(rush) / rush; up = moving(noise(rush), (220, 1600), (900, 9500)) * q ** 1.6; wing = wings(1.0, slide(1.0, 150, 34, .3), .15, .02) * np.linspace(1, .5, n(1.0))
-    return [halls(put([(tick(1), -3, 0), (down, -3, .02), (swell(moving(noise(.8), (1500, 70), (8000, 500)), .04, .8), -5, 0), (wing, -8, .03), (tick(.62, .2), -6, .34), (tick(.40, .3), -4, .80), (up, -3, 1.0), (tick(1.0), -9, 1.02), (tick(1.1), -8, 1.08), (tick(1.2), -7, 1.13), (tick(1.3), -5, 1.18)]), 1.4, .16)]
+    sink = .40; t = times(sink) / sink; down = level(np.sin(2 * np.pi * np.cumsum(slide(sink, 330, 42, .55)) / RATE) + .5 * np.sin(2 * np.pi * np.cumsum(slide(sink, 662, 83, .55)) / RATE)) * (1 - t) ** .6
+    rush = .16; q = times(rush) / rush; up = moving(noise(rush), (220, 1600), (900, 9500)) * q ** 1.6; wing = wings(.5, slide(.5, 150, 34, .3), .15, .02) * np.linspace(1, .5, n(.5))
+    return [halls(put([(tick(1), -3, 0), (down, -3, .02), (swell(moving(noise(.45), (1500, 70), (8000, 500)), .04, .45), -5, 0), (wing, -8, .02), (tick(.62, .2), -6, .17), (tick(.40, .3), -4, .38), (up, -3, .47), (tick(1.0), -9, .51), (tick(1.15), -7, .55), (tick(1.3), -5, .59)]), .85, .16)]
 @recipe
 def cloud_opens():                          # what everybody else hears
     d = 1.0; t = times(d) / d; many = sum(wings(d, slide(d, 150 * k, 230 * k), .5, .09) for k in (1, 1.13, 1.31))
