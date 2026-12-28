@@ -493,7 +493,6 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
     if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick), missed ? a.missed : 0.f, i == Attack && f.seized ? a.heat.seize : 0.f}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
-    if (i == Attack && world.between(f) > 0) ui.frame(b.grown(2), with(kGlow, .75f), 2, 4);      // the blow is not ready, but the blade can already be turned
     if (f.def == f.self && f.owner < 0) {            // the items that are bound to it, small in the corner
       float at = b.right() - 13;
       for (int n = 0; n < kItems; ++n) if (const ItemDef* d = world.item(f, n); d && d->imbue && int(f.imbued[n]) == i) drawItem(ui, content, f.items[n] - 1, {{at, b.pos.y - 5}, {19, 19}}, f.act == Act::Dead ? .3f : 1.f), at -= 23;

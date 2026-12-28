@@ -139,7 +139,7 @@
       "about": "She wove the deaths of a whole city into one tapestry, and found her own in the last row. She cut that thread. The loom she was sitting at kept the half of her it already had.",
       "weight": 3, "reach": 4, "speed": 4, "trick": 5,
       "moves": {
-        "selvage": "A bow of bone strung with burning thread. Meet a shot with the blow and it flies back. Click again before the next cut to turn the blade against another.",
+        "selvage": "A bow of bone strung with burning thread. Meet a shot with the blow and it flies back.",
         "draw_taut": "Hold to charge the blade, let go to lunge and cut. A full charge cuts wider and slows.",
         "long_stitch": "Fire a line where you aim and pull yourself there, over water and low walls. Twice.",
         "loose_ends": "Five wasps of thread and bone hunt your enemies with short blades."

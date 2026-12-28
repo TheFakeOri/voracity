@@ -784,9 +784,7 @@ void Game::handle(const Event& e) {
         if (list[i].kind != EffectKind::Dash && list[i].fx == e.fx) { effect = &list[i]; v.fired = int(i) + 1; }
       if (!effect && e.item < 0) effect = effectOf(e);      // a note
       if (!effect || !shown) break;
-      if (effect->kind == EffectKind::Aid && effect->guard > 0 && effect->guardAngle < 3) {      // the blade is turned to meet a shot
-        effects_.slash(e.fighter, e.pos, e.dir, effect->guardReach, effect->guardAngle, style, v.actor.ready() ? v.actor.sweep() : -1.f);
-      } else if (effect->kind == EffectKind::MeleeCone) {
+      if (effect->kind == EffectKind::MeleeCone) {
         effects_.slash(e.fighter, e.pos, e.dir, e.amount, e.item >= 0 ? effect->halfAngle : scaled(*effect, world_->extent(f, e.slot)).halfAngle, style, v.actor.ready() ? v.actor.sweep() : -1.f), v.sway += e.dir * 1.7f;
         if (effect->guard > 0 && e.fighter == me_) camera_.shake(effect->damage > 30 ? .22f : .07f);
       } else if (effect->kind == EffectKind::Beam) effects_.ignition(tipOf(size_t(e.fighter)), e.dir, style), camera_.shake(.45f * nearness(e.pos));
