@@ -41,18 +41,18 @@
       }
     ],
     "skill": {
-      "id": "draw_taut", "name": "Draw Taut", "clip": "strike", "cooldown": 6, "castTime": 0.44, "recover": 0.24, "moveScale": 0.4, "wields": true,
+      "id": "draw_taut", "name": "Draw Taut", "clip": "strike", "cooldown": 6, "struck": 0.75, "castTime": 0.28, "recover": 0.2, "moveScale": 0.4, "wields": true,
       "icon": "ui/ismene/draw_taut.png",
-      "charge": { "full": 1.1, "most": 2.6, "weak": 0.4, "move": 0.6,
+      "charge": { "full": 0.7, "most": 2.6, "weak": 0.4, "move": 0.6,
         "peak": [
-          { "kind": "dash", "at": 0.02, "range": 3.4, "duration": 0.16, "toAim": true, "fx": "taut_lunge" },
-          { "kind": "melee_cone", "at": 0.2, "damage": 34, "knockback": 14, "range": 3.1, "halfAngle": 80, "slow": 0.4, "slowTime": 1.2, "guard": 0.12, "guardReach": 2.2, "guardAngle": 70, "fx": "taut_full" }
+          { "kind": "dash", "at": 0, "range": 3.4, "duration": 0.1, "toAim": true, "fx": "taut_lunge" },
+          { "kind": "melee_cone", "at": 0.1, "damage": 39, "knockback": 14, "range": 3.1, "halfAngle": 80, "slow": 0.4, "slowTime": 1.2, "guard": 0.12, "guardReach": 2.2, "guardAngle": 70, "fx": "taut_full" }
         ] },
       "effects": [
-        { "kind": "dash", "at": 0.02, "range": 3.0, "duration": 0.16, "toAim": true, "fx": "taut_lunge" },
-        { "kind": "melee_cone", "at": 0.2, "damage": 26, "knockback": 9, "range": 2.7, "halfAngle": 70, "guard": 0.1, "guardReach": 1.8, "guardAngle": 60, "fx": "taut_cut" }
+        { "kind": "dash", "at": 0, "range": 3.0, "duration": 0.1, "toAim": true, "fx": "taut_lunge" },
+        { "kind": "melee_cone", "at": 0.1, "damage": 30, "knockback": 9, "range": 2.7, "halfAngle": 70, "guard": 0.1, "guardReach": 1.8, "guardAngle": 60, "fx": "taut_cut" }
       ],
-      "about": "Hold to charge the blade, let go to lunge and cut. A full charge cuts wider and slows. Shots fly back only if the cut itself meets them."
+      "about": "Hold to charge the blade, let go to lunge and cut. A full charge cuts wider and slows. If it hits, it is ready again sooner. Shots fly back only if the cut itself meets them."
     },
     "skill2": [
       {

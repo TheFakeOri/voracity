@@ -712,7 +712,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   Memory& m = w.memory_[size_t(f.id)];
   if (pick < 0) pick = w.choice(f, slot);
   const AbilityDef& a = w.def(f.def).ability(slot, pick);
-  m.nextEffect = 0;
+  m.nextEffect = 0, m.repaid = false;
   m.hopQueued = f.hopMissed = false;
   if (slot != Slot::Dash) m.peace = 0;
   f.hops = hops;
@@ -1477,6 +1477,10 @@ void World::Ops::applyHits() {
     m.peace = w.memory_[size_t(gains.id)].peace = 0;
     Event& ev = emit(EventKind::Hit, t, h.dir, h.slot);
     ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : damage, ev.fx = e.fx, ev.type = e.type, ev.pick = h.head;
+    if (Fighter& own = w.fighters_[size_t(h.attacker)]; own.castSlot >= 0 && own.castSlot == h.slot && !h.bite && !h.ground && w.casting(own).struck < 1 && !w.memory_[size_t(own.id)].repaid) {
+      w.memory_[size_t(own.id)].repaid = true;
+      own.cooldown[h.slot] = std::max(0.f, own.cooldown[h.slot] - (1 - w.casting(own).struck) * w.cooldown(own, h.slot, own.castPick));
+    }
     if (finished) {
       Event& end = emit(EventKind::Executed, t, h.dir, h.slot);
       end.fighter = h.attacker, end.other = h.victim;

@@ -297,7 +297,7 @@ void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type)
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   n.object().known({"id", "name", "clip", "fx", "cooldown", "castTime", "recover", "moveScale", "effects", "track", "warmup", "hop", "icon", "raged", "needsRage", "shells", "reload", "heat", "perShot",
-                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap", "ammo"});
+                    "onRelease", "charges", "needs", "early", "from", "found", "about", "again", "last", "wields", "rest", "charge", "sights", "missed", "near", "sharp", "song", "forward", "inLeap", "ammo", "struck"});
   AbilityDef a;
   a.id = n.at("id").string();
   a.name = n.at("name").string();
@@ -366,6 +366,8 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   if (n.has("perShot") && (a.shells <= 0 || !a.last.empty())) n.at("perShot").fail("needs \"shells\" and doesn't go with \"last\"");
   n.get("again", a.again, 0, 60);
   n.get("wields", a.wields);
+  n.get("struck", a.struck, .05f, 1);
+  if (a.struck < 1 && (a.charges > 1 || a.cooldown <= 0)) n.at("struck").fail("needs a \"cooldown\" and doesn't go with \"charges\"");
   n.get("rest", a.rest, 0, 600);
   if (n.has("missed")) {
     a.missed = n.at("missed").number(0, 60);
