@@ -1,6 +1,8 @@
 #include "wreckage.h"
+#include "flat_view.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 namespace vor {
@@ -135,7 +137,7 @@ void Wreckage::let(Ruin& r, Bit& b, const Blow* blow) {
   glm::vec3 way = (far > .05f ? away / far : glm::vec3(0)) * .7f + (blow ? ground(blow->dir, .1f) : glm::vec3(0));
   b.vel = way * (force * 6.5f / (.7f + .8f * far) * rng_.range(.55f, 1.35f) * light);
   b.vel.y = b.vel.y * .6f + force * rng_.range(.3f, 3.2f) / (1 + .6f * far) * light;
-  b.vel += ground(dirOf(rng_.range(-kPi, kPi)) * rng_.range(.1f, .7f));
+  b.vel += ground(dirOf(rng_.range(-kPi, kPi)) * (rng_.range(.15f, .8f) * (.5f + .55f * std::max(0.f, b.home.y))));      // nothing comes down on the same spot
   b.axis = glm::normalize(rng_.inSphere() + glm::vec3(1e-3f, 0, 0));
   b.spin = rng_.range(.8f, 2.f) * (1 + 5 * force) / (.6f + 2 * std::max({b.half.x, b.half.y, b.half.z}));
   b.delay = far * rng_.range(.02f, .09f) * (1.4f - force), b.state = Bit::Waits, b.bounces = 0, b.age = 0;
@@ -268,6 +270,14 @@ void Wreckage::update(const World& w, Effects& effects, float dt) {
     for (float left = std::min(dt, .1f); left > 1e-5f; left -= 1 / 60.f) move(r, std::min(left, 1 / 60.f), &effects);
     if (before || r.moving) pose(r);
   }
+}
+void Wreckage::page(Content& c, const World& w) const {
+  std::vector<int> now, changed;
+  for (const Damage& d : w.damage()) if (d.left <= 0 && w.pieces()[d.piece].wall >= 0) now.push_back(d.piece);
+  if (now == c.paged) return;
+  std::set_symmetric_difference(now.begin(), now.end(), c.paged.begin(), c.paged.end(), std::back_inserter(changed));
+  for (const int i : changed) flat::redraw(*c.renderer, w.arena(), left_.walls(), w.pieces()[size_t(i)].shape);
+  c.paged = std::move(now);
 }
 void Wreckage::emit(FrameScene& s) const {
   s.gone = gone_;

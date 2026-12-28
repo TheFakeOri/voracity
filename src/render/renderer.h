@@ -137,6 +137,7 @@ public:
   // One picture for the whole ground: red moss, green water, blue mist, alpha how open the sky is there. Optional.
   bool loadCover(const std::string& relPng, std::string& error);
   bool loadPage(const Page&, std::string& error);       // for FrameScene::page
+  void patchPage(glm::ivec2 at, glm::ivec2 size, const std::vector<uint8_t>& walls);      // replaces a piece of Page::walls
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
   // Everything that stands around for good, handed over once instead of in every scene. It is sorted into squares, so what is out of view costs nothing.
   // Animation, dissolving, parents and the like are ignored. Replaces what was there before; call it when the models are loaded.

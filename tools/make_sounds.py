@@ -608,6 +608,31 @@ def break_stone():
 @recipe
 def break_steel():
     return [yard(mix((level(bite(cut(ME + 'METLCrsh', a, .9, end=.6), 4)), 0), (level(air(hp(cut(ME + 'METLImpt_Metal objects', .68, 1.6, end=.9), 200), -15)), -5, .1), (level(lp(part(ME + 'METLMvmt-GIRDERS', b, .5, .03, .3), 3500)), -8)), -17) for a, b in ((.03, 28.43), (3.93, 12.4))]
+# ---- what stands in the arena ------------------------------------------------------------------------------------------------------
+@recipe
+def wall_falls():                           # a crack through the stone, then the wall comes down in blocks and scree
+    out = []
+    for i, (a, b, c) in enumerate(((2.64, .4, 3.61), (4.54, 11.3, 11.4), (6.66, 14.2, 7.5))):
+        crack_ = bite(sizzle(cut(F4 + 'R26-22', c, .6), -10), 5)
+        scree = sizzle(part(ND + 'NATDAval_Rocks', b, 2.3, .05, 1.2), -12)
+        blocks = [(rock((6.66, 2.64, 4.54)[(i + k) % 3], by, .5, 2800), v, t) for k, (by, v, t) in enumerate(((.7, -2, .22), (.85, -4, .41), (.62, -5, .66), (1.0, -9, .93)))]
+        out.append(yard(drive(mix((rock(a, .62), 0), (level(crack_), -3), (level(scree), -5, .10), *blocks), 1.5), -17, 1.0, .55))
+    return out
+@recipe
+def wall_cracks():                          # it holds, but chips come off
+    return [yard(mix((rock(a, 1.05, .35, 5000), 0), (level(sizzle(cut(F4 + 'R26-22', c, .35), -10)), -5), (level(sizzle(cut(DEBRIS, d, .8, end=.5), -11)), -9, .07)), -20) for a, c, d in ((4.54, 24.03, 5.92), (2.64, 7.5, 23.73), (6.66, 3.61, 24.77))]
+@recipe
+def timber_falls():                         # a beam gives way and the rest lands on the floor
+    out = []
+    for a, s, w in ((4.95, 12.91, 0), (11.04, 9.68, 3), (24.17, 6.30, 6)):
+        smash = sizzle(bell(pitch(cut(F2 + 'R22-32', a, .9, start=.001), .8), 110, 4), -11)
+        out.append(yard(mix((level(snap(s, 'R27-08', .5, .7)), 0), (level(smash), -1, .06), (level(chop(w, .3, .6)), -4, .30), (level(chop(w + 1, .3, .75)), -7, .47), (level(chop(w + 2, .25, .95)), -11, .66)), -18, .9))
+    return out
+@recipe
+def bones_fall():                           # dry and hollow
+    t = pick(F4 + 'R27-09', 5, .4)
+    return [yard(mix((level(bite(cut(F4 + 'R27-09', t[i], .4), 4)), 0), (level(pitch(cut(F4 + 'R27-09', t[i + 1], .4), .85)), -3, .11), (level(cut(F4 + 'R27-09', t[i + 2], .3)), -6, .27),
+                     (level(sizzle(cut(DEBRIS, (5.92, 23.73, 24.77)[i], 1.1, end=.7), -10)), -7, .08), (rock(2.64, 1.2, .3), -9, .2)), -19) for i in range(3)]
 @recipe
 def trap_set():                             # iron put on the ground, a spring drawn until it catches
     out = []
@@ -1260,7 +1285,7 @@ def menu_press(): return [mix(click('SSE_Library_MECHANICAL/MECHClik', a, .16, -
 
 
 STRIKES = {'awp_fire': 2, 'shotgun': 2, 'shotgun_rage': 2, 'boom_grenade': 3, 'boom_flash': 1, 'slam': 3, 'execute': 2, 'molotov_break': 1, 'landing': 1, 'lance_wall': 1,
-           'hit_blade': 1, 'hit_axe': 2, 'hit_knife': 1, 'hit_bullet': 1, 'hit_awp': 2, 'hit_buckshot': 1, 'wrecker_fire': 2, 'build_steel': 0, 'break_timber': 1, 'break_stone': 1, 'break_steel': 1, 'spikes_up': 1, 'hit_claw': 1, 'wolf_land': 2, 'giant_card': 2, 'boss_card': 2, 'card_grows': 1, 'gate_slam': 2, 'cellar_opens': 1, 'jaw_snap': 2, 'verdict': 2, 'mirror_break': 1, 'fire_gust': 1, 'card_hit': 1, 'bell_hit': 2, 'horns_hit': 1, 'jaws': 2, 'bones_hit': 1, 'briar_burst': 1, 'dawn_burst': 2, 'sun_hit': 1, 'quake_hit': 2, 'charge_hit': 2, 'lance_hit': 1, 'blade_answers': 1, 'cuts_open': 1, 'boulder_knock': 2, 'boulder_breaks': 1, 'wall_slam': 2, 'pit_opens': 2}      # dB by which the first moment stands out
+           'hit_blade': 1, 'hit_axe': 2, 'hit_knife': 1, 'hit_bullet': 1, 'hit_awp': 2, 'hit_buckshot': 1, 'wrecker_fire': 2, 'build_steel': 0, 'break_timber': 1, 'break_stone': 1, 'wall_falls': 2, 'timber_falls': 1, 'bones_fall': 1, 'break_steel': 1, 'spikes_up': 1, 'hit_claw': 1, 'wolf_land': 2, 'giant_card': 2, 'boss_card': 2, 'card_grows': 1, 'gate_slam': 2, 'cellar_opens': 1, 'jaw_snap': 2, 'verdict': 2, 'mirror_break': 1, 'fire_gust': 1, 'card_hit': 1, 'bell_hit': 2, 'horns_hit': 1, 'jaws': 2, 'bones_hit': 1, 'briar_burst': 1, 'dawn_burst': 2, 'sun_hit': 1, 'quake_hit': 2, 'charge_hit': 2, 'lance_hit': 1, 'blade_answers': 1, 'cuts_open': 1, 'boulder_knock': 2, 'boulder_breaks': 1, 'wall_slam': 2, 'pit_opens': 2}      # dB by which the first moment stands out
 LOOPS = {'quake_roll', 'boulder_roll', 'fire_big', 'rage_pulse', 'wind', 'fire_small'}
 PEAKY = {'ak_shot', 'brad_shot', 'longspan_shot', 'stitcher_shot', 'wrecker_fire', 'struck_timber', 'struck_steel', 'tool_pick', 'mag_out', 'mag_in', 'night_shot', 'shutter', 'remote', 'card_wall', 'slide_back', 'awp_fire', 'shotgun', 'shotgun_rage', 'boom_grenade', 'boom_flash', 'slam', 'execute', 'shell_drop', 'clink', 'menu_move', 'menu_press', 'pin', 'reload_shell', 'reload_open', 'reload_close'}
 

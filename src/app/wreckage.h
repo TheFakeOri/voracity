@@ -13,6 +13,7 @@ public:
   void blow(const Event&);                                  // Battered and Crumbled
   void update(const World&, Effects&, float dt);
   void emit(FrameScene&) const;
+  void page(Content&, const World&) const;                   // the same on the flat page, which shows no rubble
   const std::vector<Wall>& walls() const { return left_.walls(); }      // of the arena, as far as they stand
 private:
   struct Blow { int piece; glm::vec2 pos, dir; float force; };

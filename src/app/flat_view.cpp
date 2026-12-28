@@ -35,21 +35,27 @@ void lay(FrameScene& s) {
   e.fogDensity = e.mist = e.shafts = e.canopy = 0, e.cover = false, e.stage = {0, 0}, e.lake = -1e3f;
 }
 
-Page page(const ArenaDef& a) {
-  constexpr float kBorder = 14, kTexels = 8;
-  Page p;
-  p.half = a.half + kBorder, p.reach = 2;
-  p.width = int(std::ceil(2 * p.half.x * kTexels)), p.height = int(std::ceil(2 * p.half.y * kTexels));
-  const glm::vec2 texel(2 * p.half.x / float(p.width), 2 * p.half.y / float(p.height));
-  std::vector<glm::vec2> d(size_t(p.width) * size_t(p.height), glm::vec2(p.reach));
-  const auto place = [&](int x, int y) { return -p.half + (glm::vec2(x, y) + .5f) * texel; };
-  for (int y = 0; y < p.height; ++y) for (int x = 0; x < p.width; ++x) {     // everything outside is rock
+namespace {
+constexpr float kBorder = 14, kTexels = 8, kReach = 2;
+struct Grid { glm::vec2 half, texel; glm::ivec2 size; };
+Grid gridOf(const ArenaDef& a) {
+  Grid g;
+  g.half = a.half + kBorder, g.size = glm::ivec2(glm::ceil(2.f * g.half * kTexels)), g.texel = 2.f * g.half / glm::vec2(g.size);
+  return g;
+}
+// The bytes of Page::walls for the places from `first` up to but without `last`.
+std::vector<uint8_t> plan(const ArenaDef& a, const Grid& g, const std::vector<Wall>& walls, glm::ivec2 first, glm::ivec2 last) {
+  const glm::ivec2 size = last - first;
+  std::vector<glm::vec2> d(size_t(size.x) * size_t(size.y), glm::vec2(kReach));
+  const auto at = [&](int x, int y) { return size_t(y - first.y) * size_t(size.x) + size_t(x - first.x); };
+  const auto place = [&](int x, int y) { return -g.half + (glm::vec2(x, y) + .5f) * g.texel; };
+  for (int y = first.y; y < last.y; ++y) for (int x = first.x; x < last.x; ++x) {     // everything outside is rock
     const glm::vec2 q = place(x, y), in = a.half - glm::abs(q);
-    d[size_t(y) * size_t(p.width) + size_t(x)].x = std::min(p.reach, std::min(in.x, in.y));
+    d[at(x, y)].x = std::min(kReach, std::min(in.x, in.y));
   }
-  for (const Wall& w : a.walls) {
-    const float s = std::sin(w.angle), c = std::cos(w.angle), r = p.reach + (w.circle ? w.half.x : glm::length(w.half));
-    const glm::ivec2 lo = glm::max(glm::ivec2(glm::floor((w.center - r + p.half) / texel)), glm::ivec2(0)), hi = glm::min(glm::ivec2(glm::ceil((w.center + r + p.half) / texel)), glm::ivec2(p.width, p.height));
+  for (const Wall& w : walls) {
+    const float s = std::sin(w.angle), c = std::cos(w.angle), r = kReach + (w.circle ? w.half.x : glm::length(w.half));
+    const glm::ivec2 lo = glm::max(glm::ivec2(glm::floor((w.center - r + g.half) / g.texel)), first), hi = glm::min(glm::ivec2(glm::ceil((w.center + r + g.half) / g.texel)), last);
     for (int y = lo.y; y < hi.y; ++y) for (int x = lo.x; x < hi.x; ++x) {
       const glm::vec2 q = place(x, y) - w.center;
       float far;
@@ -58,14 +64,29 @@ Page page(const ArenaDef& a) {
         const glm::vec2 o = glm::abs(glm::vec2(q.x * c - q.y * s, q.x * s + q.y * c)) - w.half;
         far = glm::length(glm::max(o, glm::vec2(0))) + std::min(std::max(o.x, o.y), 0.f);
       }
-      float& now = d[size_t(y) * size_t(p.width) + size_t(x)][w.low ? 1 : 0];
+      float& now = d[at(x, y)][w.low ? 1 : 0];
       now = std::min(now, far);
     }
   }
-  p.walls.resize(d.size() * 4);
-  const auto byte = [&](float far) { return uint8_t(std::lround(saturate(far / p.reach * .5f + .5f) * 255)); };
-  for (size_t i = 0; i < d.size(); ++i) p.walls[4 * i] = byte(d[i].x), p.walls[4 * i + 1] = byte(d[i].y), p.walls[4 * i + 2] = 0, p.walls[4 * i + 3] = 255;
+  std::vector<uint8_t> out(d.size() * 4);
+  const auto byte = [&](float far) { return uint8_t(std::lround(saturate(far / kReach * .5f + .5f) * 255)); };
+  for (size_t i = 0; i < d.size(); ++i) out[4 * i] = byte(d[i].x), out[4 * i + 1] = byte(d[i].y), out[4 * i + 2] = 0, out[4 * i + 3] = 255;
+  return out;
+}
+}
+
+Page page(const ArenaDef& a) {
+  const Grid g = gridOf(a);
+  Page p;
+  p.half = g.half, p.reach = kReach, p.width = g.size.x, p.height = g.size.y;
+  p.walls = plan(a, g, a.walls, {0, 0}, g.size);
   p.bays = "arena/page/bays.png", p.rubble = "arena/page/rubble.jpg";
   return p;
+}
+void redraw(Renderer& r, const ArenaDef& a, const std::vector<Wall>& walls, const Wall& around) {
+  const Grid g = gridOf(a);
+  const float far = kReach + (around.circle ? around.half.x : glm::length(around.half));
+  const glm::ivec2 lo = glm::max(glm::ivec2(glm::floor((around.center - far + g.half) / g.texel)), glm::ivec2(0)), hi = glm::min(glm::ivec2(glm::ceil((around.center + far + g.half) / g.texel)), g.size);
+  if (lo.x < hi.x && lo.y < hi.y) r.patchPage(lo, hi - lo, plan(a, g, walls, lo, hi));
 }
 }

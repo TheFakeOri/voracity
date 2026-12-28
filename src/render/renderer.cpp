@@ -833,6 +833,7 @@ bool Renderer::loadPage(const Page& page, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
   try { return p->loadPage(page, error); } catch (const std::exception&) { error = "The pictures of the flat world could not be loaded because memory ran out."; return false; }
 }
+void Renderer::patchPage(glm::ivec2 at, glm::ivec2 size, const std::vector<uint8_t>& walls) { if (p->ready) try { p->patchPage(at, size, walls); } catch (const std::exception&) {} }
 bool Renderer::loadEnvironment(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
   try {

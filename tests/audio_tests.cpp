@@ -121,6 +121,13 @@ TEST(cues, every_character_is_covered) {
     }
   }
 }
+TEST(cues, every_material_is_covered) {
+  Audio& a = shipped();
+  for (int s = 1; s < kStuffs; ++s) {
+    const std::string stuff = nameOf(Stuff(s));
+    CHECK(a.has("battered", stuff) && a.has("crumbled", stuff) && a.has("crumbled", "small_" + stuff));
+  }
+}
 TEST(cues, every_item_is_covered) {
   Audio& a = shipped();
   ShopDef shop;

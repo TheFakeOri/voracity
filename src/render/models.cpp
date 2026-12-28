@@ -214,6 +214,23 @@ bool Renderer::Impl::loadCover(const std::string& rel, std::string& error) {
   return load(rel, false, cover) && load("models/tex/moss_base.jpg", true, moss) && load("models/tex/moss_normal.jpg", false, mossNormal) && load("models/tex/ripple.png", false, ripple);
 }
 
+void Renderer::Impl::patchPage(glm::ivec2 at, glm::ivec2 size, const std::vector<uint8_t>& bytes) {
+  if (!walls.image || at.x < 0 || at.y < 0 || size.x <= 0 || size.y <= 0 || at.x + size.x > int(walls.extent.width) || at.y + size.y > int(walls.extent.height) || bytes.size() != size_t(size.x) * size_t(size.y) * 4) return;
+  Buffer staging;
+  if (gpu.createBuffer(bytes.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true, staging)) {
+    std::memcpy(staging.mapped, bytes.data(), bytes.size());
+    gpu.later([&](VkCommandBuffer cmd) {
+      constexpr auto color = VK_IMAGE_ASPECT_COLOR_BIT;
+      barrier(cmd, walls.image, color, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, sync::sampled, sync::copyWrite);
+      VkBufferImageCopy copy{};
+      copy.imageSubresource = {color, 0, 0, 1}, copy.imageOffset = {at.x, at.y, 0}, copy.imageExtent = {uint32_t(size.x), uint32_t(size.y), 1};
+      vkCmdCopyBufferToImage(cmd, staging.buffer, walls.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+      barrier(cmd, walls.image, color, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, sync::copyWrite, sync::sampled);
+    }, staging);
+  }
+  gpu.destroyBuffer(staging);
+}
+
 bool Renderer::Impl::loadPage(const Page& p, std::string& error) {
   if (p.width <= 0 || p.height <= 0 || p.walls.size() != size_t(p.width) * size_t(p.height) * 4) { error = "The plan of the walls is incomplete."; return false; }
   Image plan, back, stone;

@@ -728,7 +728,7 @@ void Game::handle(const Event& e) {
     t.hitAnim = .28f; ++t.hitKey;
     if (const Kit* k = kit(size_t(id)); k && !t.actor.busy()) t.actor.begin(k->hit, t.actor.facing());
   };
-  if (sounds_ && !(replaying() && e.kind == EventKind::RoundWon)) sounds_->event(*world_, e, me_, e.fighter == me_ || e.other == me_ || audible(e.pos));   // what the fog hides is not heard either
+  if (sounds_ && !(replaying() && e.kind == EventKind::RoundWon)) sounds_->event(*world_, e, me_, e.fighter == me_ || (e.other == me_ && e.kind != EventKind::Battered && e.kind != EventKind::Crumbled) || audible(e.pos));   // what the fog hides is not heard either
   if (e.fighter == me_) song_.event(*world_, e);
   if (e.kind == EventKind::RoundWon) {
     if (!replaying()) hud_.roundWon(int(e.amount), fighters[me_].team, e.fighter);
@@ -1588,6 +1588,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   const Fighter& followed = fighters[size_t(eye_)];
   const float top = world_->def(followed.def).glide.height, high = followed.rift > 0 ? top : followed.gliding() ? views_[size_t(eye_)].up : 0.f;
   camera_.flatten(onPage());
+  if (onPage()) wreckage_.page(content_, *world_);
   if (camera_.flat()) camera_.climb(0, 0);
   else if (eye_ == me_ && followed.posting > 0) camera_.climb(0, 1);      // all of the arena, to send the flies out
   else camera_.climb(high, top > 0 ? smooth((high / top - .1f) / .6f) : 0.f);        // all of the arena from up there, and closer and closer on the way down

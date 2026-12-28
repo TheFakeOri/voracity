@@ -375,7 +375,7 @@ void Content::enter(int to) {
   if (to == place) return;
   place = to, arena = arenas[size_t(to)];
   std::erase_if(coming_, [&](const Coming& c) { return c.character == -1 - to; });
-  scenery.clear(), scenery2d.clear(), stands.clear();
+  scenery.clear(), scenery2d.clear(), stands.clear(), paged.clear();
   covered = false, chart = -1;
   const fs::path assets(assetDir);
   const ArenaDef& a = arena;

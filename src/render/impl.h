@@ -120,7 +120,7 @@ struct Renderer::Impl {
   bool createBrdf(); bool buildEnvironment(std::vector<glm::vec4> pixels, int w, int h); bool defaultEnvironment();
   // models.cpp
   bool loadCover(const std::string&, std::string& error); bool stageModel(GpuModel&); bool finishModel(GpuModel&); void destroyModel(GpuModel&);
-  bool loadPage(const Page&, std::string& error);
+  bool loadPage(const Page&, std::string& error); void patchPage(glm::ivec2 at, glm::ivec2 size, const std::vector<uint8_t>&);
   glm::vec4 page{0};                  // where its picture of the walls lies, see FrameData
   void readModel(const std::string& rel, Loading&); void readNext(); bool uploadTexture(const ImageData&, Image&);
   bool uploadImage(const void* px, uint32_t w, uint32_t h, VkFormat, uint32_t pixelBytes, bool mips, Image&);

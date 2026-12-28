@@ -10,5 +10,6 @@ constexpr float kEye = 1000;                   // how far up the camera is
 glm::vec3 laid(glm::vec3 world);               // where a place above the ground is drawn
 void lay(FrameScene&);                         // turns a finished picture of the world, without its interface, into the flat one
 Page page(const ArenaDef&);
+void redraw(Renderer&, const ArenaDef&, const std::vector<Wall>& walls, const Wall& around);      // a wall has fallen, or stands again: walls is what there is now
 }
 }
