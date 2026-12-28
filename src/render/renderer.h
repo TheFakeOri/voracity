@@ -99,8 +99,8 @@ struct Lens { float strength = 0, light = 0, disturbed = 0; };   // the look of 
 // Seeing by ear: the picture goes dark except for faint outlines of what stands around, and a rough smudge where each sound was made.
 struct Sound { glm::vec3 pos{0}; float size = 1; glm::vec3 color{1}; float seed = 0; };
 struct Hearing { float strength = 0, pulse = 1e3f; std::vector<Sound> sounds; };   // pulse: seconds since an echo went out from the vision's eye
-// The edge of the round area that is still safe: a burning line with a curtain over it, and everything behind it is eaten away. With `nextRadius` a thin line shows where it goes to.
-struct Maw { glm::vec2 pos{0}; float radius = 0; glm::vec2 next{0}; float nextRadius = 0, amount = 0, closing = 0; };     // amount: 0 = there is none; closing: 1 = it is on the move
+// The edge of the round area that is still safe: a burning line with a curtain over it, and everything behind it is eaten away.
+struct Maw { glm::vec2 pos{0}; float radius = 0, amount = 0; };     // amount: 0 = there is none
 struct FrameScene {
   Camera camera; Environment env; float time = 0;
   std::vector<Instance> instances; std::vector<PointLight> lights; std::vector<Particle> particles;

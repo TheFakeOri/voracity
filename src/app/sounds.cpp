@@ -25,7 +25,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   const auto& fighters = w.fighters();
   auto known = [&](int id) { return id >= 0 && size_t(id) < fighters.size(); };
   Play flat; flat.placed = false;
-  if (e.kind == EventKind::Hunger) { if (e.amount > 0) audio_.cue("round", e.pick < 3 ? "closes" : "hunger", flat); return; }
+  if (e.kind == EventKind::Hunger) { audio_.cue("round", e.pick == 0 ? "closes" : "hunger", flat); return; }
   if (e.kind == EventKind::Knell) { audio_.cue("round", "knell", flat); return; }
   if (e.kind == EventKind::RoundStart) { audio_.cue("round", "start", flat); return; }
   if (e.kind == EventKind::RoundWon) { audio_.cue(w.matchOver() ? "match" : "round", e.fighter < 0 ? "draw" : int(e.amount) == fighters[size_t(me)].team ? "won" : "lost", flat); return; }
@@ -253,12 +253,13 @@ void Sounds::end(const World& w, float dt) {
     if (w.bitten(own)) {
       flat.volume = .8f, audio_.hold(MawKey, "hunger", "gnaws", flat), flat.volume = 1;
       if ((gnawed_ -= dt) <= 0) gnawed_ = .9f, audio_.cue("hunger", "bites", flat);
-    } else if (gnawed_ = 0; w.closesIn() <= 0 || w.safe().radius < glm::length(w.arena().half) - .1f) {
-      Play p; p.pos = far > .01f ? now.pos + out / far * now.radius : own.pos + glm::vec2(now.radius, 0); p.volume = w.closesIn() <= 0 ? 1.f : .6f;
+    } else {
+      gnawed_ = 0;
+      Play p; p.pos = far > .01f ? now.pos + out / far * now.radius : own.pos + glm::vec2(now.radius, 0);
       audio_.hold(MawKey, "hunger", "gnaws", p);
     }
   }
-  const float left = w.closesIn();
+  const float left = w.closedIn();
   const bool counts = w.phase() == Phase::Countdown && w.phaseTime() >= 0, late = w.phase() == Phase::Fighting && w.shrinks() && left > 0 && left <= 5;
   const int now = counts ? int(w.phaseTime() / World::kCountdown * 3) : late ? 10 + int(left) : -1;
   if (now >= 0 && now != count_) audio_.cue("round", counts ? "count" : "clock", flat);

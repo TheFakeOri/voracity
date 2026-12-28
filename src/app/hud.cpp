@@ -97,7 +97,7 @@ void Hud::update(float dt, const World& world, int player) {
   for (Note& n : notes_) n.age += dt;
   std::erase_if(notes_, [](const Note& n) { return n.age >= kNoteLife; });
   const Fighter& f = world.fighters()[size_t(player)];
-  if (world.phase() == Phase::Fighting) clock_ = std::max(0.f, world.closesIn() > 0 ? world.closesIn() : world.closedIn());
+  if (world.phase() == Phase::Fighting) clock_ = std::max(0.f, world.closedIn());
   // What the fog of war hides isn't shown up here either: the bar keeps what was last seen.
   known_.resize(world.fighters().size());
   for (const Fighter& o : world.fighters()) {
@@ -493,7 +493,6 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
     if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick), missed ? a.missed : 0.f, i == Attack && f.seized ? a.heat.seize : 0.f}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
-    if (i == Attack && world.between(f) > 0) ui.frame(b.grown(2), with(kGlow, .75f), 2, 4);      // the blow is not ready, but the blade can already be turned
     if (f.def == f.self && f.owner < 0) {            // the items that are bound to it, small in the corner
       float at = b.right() - 13;
       for (int n = 0; n < kItems; ++n) if (const ItemDef* d = world.item(f, n); d && d->imbue && int(f.imbued[n]) == i) drawItem(ui, content, f.items[n] - 1, {{at, b.pos.y - 5}, {19, 19}}, f.act == Act::Dead ? .3f : 1.f), at -= 23;
@@ -833,8 +832,8 @@ void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighte
   ui.rect(b.grown(4), with(kInk, .92f), 4);
   ui.picture(content.chart, b, {1, 1, 1, .94f}, 2);
   ui.frame(b.grown(2), struck > 0 ? with(kGlow, .4f + .6f * struck) : with(kBrass, .6f), 1.5f, 3);
-  if (world.shrinks()) {                          // what is outside goes dark, in strips, and two lines show the edge and where it goes to
-    const World::Ring &now = world.safe(), &next = world.safeNext();
+  if (world.shrinks()) {                          // what is outside goes dark, in strips, and a line shows the edge
+    const World::Ring& now = world.safe();
     const glm::vec2 k = b.size / (2.f * half), at = b.mid() + now.pos * k;
     constexpr float kStrip = 2;
     for (float x = b.pos.x; x < b.right() - .1f; x += kStrip) {
@@ -844,16 +843,8 @@ void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighte
       if (top > b.pos.y) ui.rect({{x, b.pos.y}, {kStrip, top - b.pos.y}}, dark);
       if (foot < b.bottom()) ui.rect({{x, foot}, {kStrip, b.bottom() - foot}}, dark);
     }
-    const auto circle = [&](const World::Ring& r, glm::vec4 color, float thick) {
-      const int n = std::clamp(int(2 * kPi * r.radius * k.x / 2.2f), 12, 260);
-      for (int i = 0; i < n; ++i) if (const glm::vec2 p = b.mid() + (r.pos + dirOf(2 * kPi * float(i) / float(n)) * r.radius) * k; p.x > b.pos.x && p.y > b.pos.y && p.x < b.right() && p.y < b.bottom()) ui.rect({p - thick / 2, glm::vec2(thick)}, color, thick / 2);
-    };
-    if (now.radius > 0) circle(now, kBad, 2.6f);
-    if (next.radius > 0) circle(next, with(kBone, .95f), 1.8f);
-    if (const float far = glm::distance(me.pos, next.pos) - next.radius; far > 0 && me.act != Act::Dead) {       // the shortest way in
-      const glm::vec2 way = safeDir(next.pos - me.pos, {0, 1});
-      for (float d = 3; d < far; d += 3.2f) ui.rect({place(me.pos + way * d) - .8f, glm::vec2(1.6f)}, with(kBone, .8f), .8f);
-    }
+    const int n = std::clamp(int(2 * kPi * now.radius * k.x / 2.2f), 12, 260);
+    if (now.radius > 0) for (int i = 0; i < n; ++i) if (const glm::vec2 p = b.mid() + (now.pos + dirOf(2 * kPi * float(i) / float(n)) * now.radius) * k; p.x > b.pos.x && p.y > b.pos.y && p.x < b.right() && p.y < b.bottom()) ui.rect({p - 1.3f, glm::vec2(2.6f)}, kBad, 1.3f);
   }
   if (world.camps()) for (const ArenaDef::Camp& c : world.arena().camps) dot(place(c.pos), 1.8f, with(kBrass, .85f));
   if (world.def(me.def).finds.exists() && me.act != Act::Dead) for (const Thing& t : world.things()) if (world.opens(me, t)) {
@@ -962,25 +953,25 @@ void Hud::numbers(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const HudM
   }
 }
 
-// The seconds until the safe area shrinks, or has, the round, and what there is to say about it.
+// The seconds until nothing is left of the safe area, the round, and what there is to say about it.
 void Hud::clock(Ui& ui, const World& world) const {
   const float cx = ui.room.x / 2;
   ui.soft({{cx - 34, 16}, {68, 58}}, with(kInk, .72f), 12, 6);       // names and numbers of the fight may pass below
   if (world.roundLimit() > 0) {
-    const bool fights = world.phase() == Phase::Fighting, closing = fights && world.shrinks() && world.closesIn() <= 0, close = fights && (closing || clock_ < 5.5f);
+    const bool fights = world.phase() == Phase::Fighting, close = fights && clock_ < 10.5f;
     const float beat = close ? std::pow(1 - std::fmod(world.phaseTime(), 1.f), 3.f) : 0.f;
     if (hunger_ >= 0) ui.sign(Sign::Fang, {cx, 37}, 25 + 3 * std::sin(time_ * 8), kBad), ui.sign(Sign::Fang, {cx, 30}, 14, kInk);
     else if (fights) {
       ui.text({cx, 34}, whole(clock_), {44 + 6 * beat, close ? glm::mix(kBone, kBad, .6f + .4f * beat) : kBone, kNarrow, 0, 1});
-      if (closing) for (const float side : {-1.f, 1.f}) ui.sign(Sign::Fang, {cx + side * (40 - 4 * beat), 34}, 8, kBad);
+      if (close) for (const float side : {-1.f, 1.f}) ui.sign(Sign::Fang, {cx + side * (40 - 4 * beat), 34}, 8, kBad);
     } else ui.sign(Sign::Fang, {cx, 34}, 16, with(kBone, .6f));
   }
   if (closes_ < 4 && hunger_ < 0) {
     const float in = ease(closes_ / .4f), out = 1 - smooth((closes_ - 3.2f) / .8f), y = 156;
     ui.soft({{cx - 210, y - 20}, {420, 54}}, with(kInk, .55f * in * out), 26, 8);
     ui.rule({cx, y - 26}, 420 * in, with(kBad, .9f * out)), ui.rule({cx, y + 42}, 420 * in, with(kBad, .9f * out));
-    ui.text({cx, y}, "THE HUNGER CLOSES IN", {stage_ ? 28.f : 34.f, with(kBad, in * out), kTitle, .08f, 1, 1, .2f});
-    ui.text({cx, y + 27}, stage_ == 0 ? "The safe area shrinks. Outside it eats you alive." : stage_ < 3 ? "The safe area shrinks again, and it bites harder now." : "This time nothing is left of it.", {17, with(kBone, in * out), kNarrow, .05f, 1});
+    ui.text({cx, y}, "THE HUNGER CLOSES IN", {34, with(kBad, in * out), kTitle, .08f, 1, 1, .2f});
+    ui.text({cx, y + 27}, "The safe area shrinks and never stops. Outside it eats you alive.", {17, with(kBone, in * out), kNarrow, .05f, 1});
   }
   if (hunger_ < 0 && knells_ > 0 && knells_ <= 2 && knell_ < World::kKnell) {
     const float in = ease(knell_ / .4f), out = 1 - smooth((knell_ - World::kKnell + .8f) / .8f), y = 156;
@@ -1005,20 +996,18 @@ void Hud::clock(Ui& ui, const World& world) const {
 
 void Hud::haven(Ui& ui, const World& world, const Fighter& me) const {
   if (!world.shrinks() || world.hunger() || world.phase() != Phase::Fighting || me.act == Act::Dead || me.bay != Bay::Out) return;
-  const World::Ring &now = world.safe(), &next = world.safeNext();
-  const bool out = world.outside(me.pos);
-  const World::Ring& to = out && world.closesIn() > 0 ? now : next;
+  if (!world.outside(me.pos)) return;
+  const World::Ring& to = world.safe();
   const float far = glm::distance(me.pos, to.pos) - to.radius;
-  if (far <= 0 && !out) return;
   glm::vec2 way = safeDir(to.pos - me.pos, {0, 1});
   if (world.def(me.def).eyes.exists()) { const glm::vec2 ahead = dirOf(me.facing); way = {glm::dot(way, glm::vec2(-ahead.y, ahead.x)), -glm::dot(way, ahead)}; }      // for whoever looks out of their eyes, up is ahead
-  const std::string text = (out ? "OUTSIDE  " : "SAFE AREA  ") + whole(std::max(1.f, far)) + " m";
+  const std::string text = "OUTSIDE  " + whole(std::max(1.f, far)) + " m";
   const float beat = .5f + .5f * std::sin(time_ * 8), y = 104;
-  const glm::vec4 color = out ? glm::mix(kBad, kBone, .45f * beat) : kBone;
-  const Letters l{out ? 21.f : 17.f, color, kNarrow, .08f, 0, 1};
+  const glm::vec4 color = glm::mix(kBad, kBone, .45f * beat);
+  const Letters l{21, color, kNarrow, .08f, 0, 1};
   const float wide = Ui::width(text, l), all = wide + 34;
   const Box b{{ui.room.x / 2 - all / 2 - 10, y - 15}, {all + 20, 30}};
-  ui.rect(b, with(kInk, .78f), 3), ui.frame(b, with(out ? kBad : kBone, out ? .6f + .4f * beat : .3f), 1, 3);
+  ui.rect(b, with(kInk, .78f), 3), ui.frame(b, with(kBad, .6f + .4f * beat), 1, 3);
   const glm::vec2 at(b.pos.x + 22, y);
   for (int i = 6; i >= 0; --i) ui.rect({at + way * (7.f - 2.2f * float(i)) - (1.f + .62f * float(i)), glm::vec2(2 * (1.f + .62f * float(i)))}, color, 1.f + .62f * float(i));       // a drop that points there
   ui.text({at.x + 18, y}, text, l);

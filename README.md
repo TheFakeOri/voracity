@@ -76,7 +76,7 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 ## A match
 
-A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. The arena does not stay whole: the hunger closes in from the edge in four stages, and only the circle in the middle is safe. Whoever stands outside loses health, more with every stage. The clock at the top counts down to the next change, the small map shows the circle and the next one, and a line under the clock says how far it is when you are outside the next one. The middle is somewhere else each round. After two and a half minutes nothing is safe any more, so a round always ends. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
+A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. The arena does not stay whole: the hunger closes in from the edge and never stops, and only the circle inside is safe. Whoever stands outside loses health, more the longer the round lasts. The clock at the top counts down to the end of the safe area, the small map shows what is left of it, and outside a line under the clock points the way back. The place where it closes is another one each round. After two and a half minutes nothing is safe any more, so a round always ends. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 While you fight there is music that grows with the danger: calm on your own, more once somebody is close, and all of it when the round is about to be decided. It is silent while Ambrose Pell plays, because he needs his own beat. Music in the settings makes it softer or turns it off.
 
@@ -316,7 +316,7 @@ Ismene fights with a blade of burning thread, and most of what she does turns on
 
 | Ability | What it does |
 |---|---|
-| The Selvage (left click) | A cut every second. A shot that meets the blade within about a tenth of a second of the blow flies back at whoever fired it, with 80% of its damage. Earlier or later it simply hits. Click again from 0.58 s after a cut to turn the blade: that hurts nobody, but sends shots back the same way. The box of the attack lights up when it can be done. |
+| The Selvage (left click) | A cut every second. A shot that meets the blade within about a tenth of a second of the blow flies back at whoever fired it, with 80% of its damage. Earlier or later it simply hits. |
 | Draw Taut (1) | Hold to charge, let go to lunge and cut. A full charge cuts wider, harder and slows. Holding it stops nothing; only the cut itself sends shots back. |
 | Cast Off (2) | Throws the blade like a boomerang. It never stops or sticks: it cuts through people, glances off walls and comes round in wide bends for as long as you like. Press again to pull it back through walls and people. |
 | Work basket (3) | Five tools, each with its own cooldown. Hold the key and turn the wheel to choose, let go to use. |
@@ -603,7 +603,7 @@ Up to six play together, through Steam lobbies: everyone alone, or in two teams.
 
 The host decides how many places there are (2 to 6), whether everyone fights alone or in two teams, how many rounds win the match, whether there is a shop or a draft before each round, the map, and whether tollcrabs live in the arena and a prize comes to its middle. The host can also fill places with bots, choose their fighter and level, and send somebody away. If a person joins a full lobby with bots, a bot makes room.
 
-With "Ban and pick" on, everybody first takes one fighter out of the match, one after the other, and then in the opposite order chooses one of those that are left. Nobody can play the same as another. There are 20 seconds for a ban and 30 for a pick; whoever does nothing bans nobody and gets the fighter they stood there with, or another that is free.
+"Ban and pick" is off unless you turn it on, for one lobby in its rules, or under Game in the settings for every lobby you open. With it on, everybody first takes one fighter out of the match, one after the other, and then in the opposite order chooses one of those that are left. Nobody can play the same as another. There are 20 seconds for a ban and 30 for a pick; whoever does nothing bans nobody and gets the fighter they stood there with, or another that is free.
 
 - With more than two, a round ends when one player or one team is left. Whoever has fallen watches the others; a click goes to the next one.
 - In teams nobody can hurt their own side.
@@ -732,7 +732,7 @@ Nobody has decided these yet. Each one is a guess.
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Builds | The recommended items, chosen after bot fights with every item, twelve places in a build, one build for each fighter, and sharing as a line of text. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
-| Safe area | It closes in four stages and is gone after `limit` seconds (in the file of the arena, 150 for Knellwater, 90 if it says nothing). Outside, a fighter loses 2, 4, 7 and 10% of full health per second, whatever shields it has. When each stage comes, how far it goes and what it costs are in `kStages` in `src/sim/maw.cpp`. |
+| Safe area | It shrinks without a break and is gone after `limit` seconds (in the file of the arena, 150 for Knellwater, 90 if it says nothing). Outside, a fighter loses 2% of full health per second at first and 10% in the end, whatever shields it has. The numbers are at the top of `src/sim/maw.cpp`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |
 | Fighters' titles and stories | Made up for the menu, in `assets/ui/roster.json`. |

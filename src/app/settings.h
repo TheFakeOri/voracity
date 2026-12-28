@@ -17,6 +17,7 @@ struct Settings {
   int shake = 100;                         // percent of the camera's shaking: 0, 50 or 100
   bool numbers = true;                     // damage as numbers
   bool replays = true;                     // the last blow of a round is shown again
+  bool picks = false;                      // lobbies that the player opens begin with "Ban and pick" on
   bool frames = false;                     // shows how long a frame takes
   int look = 100;                          // percent: how fast the view of a fighter with eyes turns with the mouse or the stick, 20 to 300
   Bindings keys;                           // what the player presses in a fight

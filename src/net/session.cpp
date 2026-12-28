@@ -5,7 +5,7 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 34;                       // raise it when messages change, or rules that no fight between two bots shows
+constexpr int kProtocol = 36;                       // raise it when messages change, or rules that no fight between two bots shows
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr double kSilenceOfMany = 5;               // in a match of three or more, who all have to wait for the one who is silent
 constexpr double kCount = 3, kPings = 1;           // seconds before a match once everybody is ready; between two reports of the pings
@@ -90,6 +90,7 @@ void Session::reset(Stage stage, bool hosting, bool local) {
   self_.name = steam::running() ? steam::myName() : hosting ? "Host" : "Guest";
   self_.ready = false;
   if (!hosting) return;
+  rules_.picks = picksFirst_;                      // not what somebody else had in the lobby before
   Seat mine;
   mine.id = myId_ = 1, nextId_ = 2;
   mine.name = self_.name, mine.character = self_.character;
