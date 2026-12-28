@@ -434,9 +434,10 @@ struct ClockDef { std::string counter; int index = -1;      // the lasting effec
   // means to repeat every move: whoever is more than `leash` metres off the track, or doesn't shoot when it did, loses `lapse` of the full health for every half second of that. Not going at all costs `price`.
   // The first `wait` seconds in there nothing moves yet, so that there is time to see what is coming.
   float share = .7f, due = 6, door = .9f, wait = 1.5f, leash = 1.5f, lapse = .045f, price = .3f;
+  float worn = .4f;                            // what a blow does to either of these two, as a share of what it would do to anybody else
   float rehearsed = .8f;                       // share of the usual damage of the self that does what was planned
   // The bubble goes wherever its owner goes: how many metres a second it grows while the key is held, up to how many, and the share of the damage that is left of its owner's shots that were stopped in it.
-  float grows = 1.4f, widest = 5, stale = .5f;
+  float grows = 2.1f, widest = 7.5f, stale = .5f;
   bool exists() const { return !counter.empty(); } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
@@ -901,6 +902,7 @@ public:
   int stranger(int fighter) const;                           // the seat of the self that went through the window
   const Fighter* other(const Fighter& f) const;              // its second self, or the one from the future; null if there is none
   float hurry(const Fighter& f) const;                       // a fraction that the counters on its opponents make it faster
+  float worn(const Fighter& f) const;                        // the share of any damage that gets through to it, see ClockDef::worn
   float untold(const Fighter& f) const;                      // seconds until enough of the past is known for a window, 0 = there is
   bool timely(const Fighter& f, int slot, int pick) const;    // nothing about time is in the way of this ability just now
   bool halted(glm::vec2 p) const;                            // no time passes there, see EffectKind::Still
