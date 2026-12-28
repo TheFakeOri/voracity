@@ -339,7 +339,7 @@ Vorago always crawls on. It turns towards the pointer, or to where the move keys
 
 | Ability | What it does |
 |---|---|
-| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which is long and takes 20% more damage. A full-grown body is 16 metres long and hurts 60% more. |
+| The Long Body (passive) | Whoever touches the body gets hurt, and can climb over it for a moment afterwards, so it can't lock anybody in. Shots stop at it. Blows, shots and blasts only hurt when they reach the head, which is long and takes 20% more damage. A full-grown body is 26 metres long, more than a metre thick, and hurts about twice as much. |
 | Windfall (1) | A big orb appears right in front of the head, worth twelve small ones. |
 | Undertow (2) | The jaws open and everybody close by is dragged to the head, or against the body if that is in between. Reaches 4 metres, more than twice as far when full-grown. |
 | Carapace (3) | Plates snap shut around the head for 1.2 seconds. Nothing hurts it, shots stop at it, and touching it hurts like touching the body. Every 16 seconds. |

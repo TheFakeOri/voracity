@@ -7,6 +7,7 @@
 namespace vor {
 namespace {
 constexpr float kDissolve = .65f, kGulp = 7.5f, kStep = .12f;        // kGulp: how fast food goes down; kStep: metres between two points of the line
+float waves(float thick) { return 2 + 8 * thick; }                 // metres from one bend to the next but one
 constexpr int kJoints = 5;                       // of a piece
 glm::vec3 mixed(const std::vector<glm::vec3>& p, const std::vector<float>& far, float at) {
   if (at <= 0) return p.front();
@@ -52,9 +53,7 @@ void emitBody(const Renderer& renderer, const CoilLook& look, const Instance& he
   const float behind = glm::length(glm::vec2(from.x - middle.x, from.z - middle.z));
   if (lie.length <= behind + .1f) return;
   const auto radius = [&](float at, float all) {               // of the skin at that place, metres
-    float r = glm::mix(lie.head * look.radius * .90f, lie.thick, smooth(at / 1.1f));
-    const float left = std::max(0.f, all - at), end = std::min(all * .55f, 8.f * lie.thick);
-    if (left < end) r *= .10f + .90f * std::pow(left / end, .72f);
+    float r = glm::mix(lie.head * look.radius * .97f, lie.thick * coilShape(at / all), smooth(at / (.3f + 1.2f * lie.head)));      // it begins under the crown of the head
     for (const glm::vec2& g : lie.gulps) { const float d = (at - g.x) / (.30f + .25f * lie.thick); r *= 1 + g.y * std::exp(-d * d); }
     return r;
   };
@@ -126,6 +125,7 @@ void Game::coil(size_t index, float dt) {
   const auto follow = [&](float& x, float to, float speed) { x = fresh ? to : x + (to - x) * damp(speed, dt); };
   c.on = true;
   follow(c.thick, world_->thickness(f), 5);
+  if (!dead) c.phase = std::remainder(c.phase + 2 * kPi / waves(c.thick) * glm::length(f.vel) * dt, 2 * kPi);
   follow(c.length, world_->length(f), 9);
   follow(c.head, glm::mix(k->coil.head.x, k->coil.head.y, saturate(f.bulk / std::max(1.f, def.most))), 5);
   follow(c.rise, dead ? 0.f : runs ? k->coil.low : k->coil.lift, 6);
@@ -173,7 +173,13 @@ void Game::coil(FrameScene& scene, size_t index, const Instance& head) const {
   const float late = f.act == Act::Dead ? 0.f : (1 - alpha_) * glm::distance(v.before, f.pos);
   const glm::vec2 off = v.pos - World::along(f, late);
   Lie lie;
-  lie.line = [&](float at) { return ground(World::along(f, at + late) + off * std::exp(-at * 1.5f), 0); };
+  // It winds from side to side as it goes. The bends stay where they are on the ground and the body runs through them.
+  const float bend = .26f * c.thick, wave = 2 * kPi / waves(c.thick);
+  lie.line = [&, bend, wave](float at) {
+    const glm::vec2 way = World::along(f, std::max(0.f, at - .3f) + late) - World::along(f, at + .3f + late), p = World::along(f, at + late) + off * std::exp(-at * 1.5f);
+    const float l = glm::length(way), much = bend * smooth((at - 1.1f * c.head) / 2.5f) * std::sin(c.phase - wave * at);
+    return ground(l > 1e-3f ? p + glm::vec2(way.y, -way.x) * (much / l) : p, 0);
+  };
   lie.length = c.length, lie.thick = c.thick, lie.head = c.head, lie.gulps = c.gulps;
   lie.neck = 2.6f * c.head;
   lie.seen = [&](float at) { const float x = std::clamp(at, 0.f, float(c.seen.size() - 1)); const size_t i = std::min(size_t(x), c.seen.size() - 1); return glm::mix(c.seen[i], c.seen[std::min(i + 1, c.seen.size() - 1)], x - float(i)); };
