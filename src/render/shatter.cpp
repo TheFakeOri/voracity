@@ -3,11 +3,12 @@
 #include <cmath>
 #include <cstring>
 #include <numeric>
+#include <string>
 #include <unordered_map>
 namespace vor {
 namespace {
 constexpr size_t kMost = 96;                   // pieces per model; the smallest go along with their neighbours
-constexpr float kLarge = .85f;                 // metres: longer brittle pieces are cut in two, and again
+constexpr float kLarge = 1.15f;                // metres: longer brittle pieces are cut in two, and again
 
 struct Solid3 { std::vector<Vertex> corners; std::vector<uint32_t> from; Box box; glm::vec3 centre{0}; float volume = 0; };  // three corners per triangle; from: which vertex of the part each was, ~0u = a new one
 struct Raw { size_t use; Solid3 mesh; bool cut = false; };
@@ -168,22 +169,20 @@ void shatter(ModelData& m, bool brittle) {
     MeshNode shard = uses[u];
     if (fresh[u]) {
       Primitive p = m.prims[size_t(uses[u].prim)];
-      p.simpler.clear(), p.jointBounds.clear();
-      std::unordered_map<uint64_t, uint32_t> known;
-      const uint32_t base = uint32_t(m.vertices.size());
-      p.vertexOffset = int32_t(base), p.firstIndex = uint32_t(m.indices.size());
-      const size_t old = size_t(m.prims[size_t(uses[u].prim)].vertexOffset);
+      p.simpler.clear(), p.jointBounds.clear(), p.firstIndex = uint32_t(m.indices.size());
+      const uint32_t base = uint32_t(p.vertexOffset);                  // what wasn't cut keeps its corners, unless another use of the part has given them away
+      const bool again = std::any_of(uses.begin(), uses.begin() + std::ptrdiff_t(u), [&](const MeshNode& o) { return o.prim == uses[u].prim; });
+      std::unordered_map<std::string, uint32_t> known;
       for (size_t i = 0; i < all.size(); ++i) {
         if (all[i].use != u) continue;
         const Solid3& s = all[i].mesh;
+        known.clear();                                                  // no two chunks share a corner
         for (size_t k = 0; k < s.corners.size(); ++k) {
-          const bool own = s.from[k] == ~0u;
-          const uint32_t next = uint32_t(m.vertices.size()) - base;
-          const auto [it, isNew] = own ? std::pair(known.end(), true) : known.try_emplace(uint64_t(chunkOf[i]) << 32 | s.from[k], next);
-          m.indices.push_back(isNew ? next : it->second);
+          if (!all[i].cut && !again) { hang(base + s.from[k], chunkOf[i]), m.indices.push_back(s.from[k]); continue; }
+          const auto [it, isNew] = known.try_emplace(std::string(reinterpret_cast<const char*>(&s.corners[k]), sizeof(Vertex)), uint32_t(m.vertices.size()) - base);
+          m.indices.push_back(it->second);
           if (!isNew) continue;
-          m.vertices.push_back(own ? s.corners[k] : m.vertices[old + s.from[k]]);
-          m.skinVertices.push_back({});
+          m.vertices.push_back(s.corners[k]), m.skinVertices.push_back({});
           hang(m.vertices.size() - 1, chunkOf[i]);
         }
       }
