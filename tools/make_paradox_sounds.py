@@ -16,10 +16,13 @@ from make_pell_sounds import older, shipped
 
 rng = calc.rng
 RATE = calc.RATE
+BEAT = 60 / 96                               # of the music of a fight, see make_fight_music.py
 recipes = {}
+loops = set()                                # these go round without a seam
 
 
 def recipe(f): recipes[f.__name__] = f; return f
+def loop(f): loops.add(f.__name__); return recipe(f)
 
 
 def tick(p=1., d=.10): return put([(wood(1900 * p, d, 70, 1.7), 0, 0), (metal(3100 * p, d * 1.6, 28, .7), -9, 0)]).mean(1)
@@ -28,6 +31,11 @@ def bell(hz, seconds=1.6, fall=2.6, bright=.55): return level(metal(hz, seconds,
 def before(x, rise=.02):                     # as it would sound if time ran the other way
     x = (x if x.ndim == 1 else x.mean(1))[::-1].copy(); k = min(len(x), n(rise)); x[-k:] *= np.linspace(1, 0, k); return x
 def glide(seconds, a, b, bend=1.): return level(np.sin(2 * np.pi * np.cumsum(a * (b / a) ** (np.linspace(0, 1, n(seconds)) ** bend)) / RATE))
+def round_and_round(seconds, layers):        # whatever is left at the end goes on at the beginning
+    out = np.zeros(n(seconds))
+    for x, gain, at in layers:
+        x = (x if x.ndim == 1 else x.mean(1)) * calc.db(gain); k = (n(at) + np.arange(len(x))) % len(out); np.add.at(out, k, x)
+    return out
 def ticks(gaps, p=1.):                       # a row of strokes, one after each gap
     at, out = 0, []
     for i, g in enumerate(gaps): out.append(((tick if i % 2 == 0 else tock)(p * rng.uniform(.98, 1.02)), -rng.uniform(0, 2), at)); at += g
@@ -95,6 +103,38 @@ def told_again():                            # five seconds are played once more
     gaps = [.085 * .90 ** i for i in range(22)]; q = sum(gaps)
     return [halls(put([(ticks(gaps, 1.05), -6, 0), (glide(q, 90, 720, 1.5) * np.linspace(0, 1, n(q)) ** 2, -13, 0), (swell(moving(noise(q), (150, 1500), (900, 9000)), .85, .1), -8, 0), (drum(78, 28, 3.2, .7, 1.5), 1, q), (bell(147, 2.4, 1.5, .55), -3, q), (bell(220, 2.0, 1.9, .5), -9, q), (bell(293.7, 1.8, 2.2, .5), -11, q)]), 2.2, .26)]
 @recipe
+def second_counted(): return [put([(tick(1.5 + .03 * i, .07), -3, 0), (bell(1568 + 6 * i, .5, 9, .4), -9, 0), (shine(3136, .25, 16), -17, .004)]) for i in range(2)]      # one more on the dial. The game plays each a little higher
+@recipe
+def shot_stuck():                            # a shot runs into glass, and the glass holds
+    return [put([(before(bell(2093 * p, .10, 14, .5)), -9, 0), (tick(1.7 * p, .06), -4, .10), (bell(2637 * p, .7, 8, .35), -8, .10), (chips(.10, 5, 5200), -15, .10)]) for p in (1, 1.06, .94, 1.12)]
+@recipe
+def hour_strikes():                          # the two seconds fall on somebody all at once: the large bell, from inside
+    return [halls(put([(before(swish(.16, 200, 5000, .1)), -5, 0), (drum(150, 30, 4, 1.0, 1.1), 2, .16), (bell(98, 3.0, 1.2, .7), 0, .16), (bell(146.8, 2.6, 1.5, .6), -5, .162), (bell(233, 2.0, 2.1, .6), -9, .165), (bell(587, 1.2, 4, .6), -12, .16), (tear(.12, 3600, 120), -5, .16), (level(low(noise(.5), 420) * np.exp(-times(.5) * 9)), -3, .16)]), 2.6, .26)]
+@loop
+def past_air():                              # what it sounds like in another time: a room without walls, a clock far below, and voices that run backwards
+    d = 8.; t = times(d); hum = sum(np.sin(2 * np.pi * round(f * d) / d * t + p) * g * (.7 + .3 * np.sin(2 * np.pi * r / d * t + p)) for f, g, r, p in ((55, 1, 1, 0), (82.4, .6, 2, 1), (110.3, .45, 3, 2), (165, .22, 2, 4), (247, .10, 5, 3)))
+    wind = level(low(high(noise(d + 1), 240), 1400)); k = n(1.); wind[:k] = wind[:k] * np.linspace(0, 1, k) + wind[-k:] * np.linspace(1, 0, k); wind = wind[:n(d)] * (.55 + .45 * np.sin(2 * np.pi * t * 2 / d))
+    far = [(low(x.mean(1) if x.ndim > 1 else x, 1500), -13, at) for at, x in ((i * 1., halls(tick(.55, .2) if i % 2 == 0 else tock(.55, .2), 1.6, .5)) for i in range(8))]
+    back = [(before(bell(f, 1.8, 2.4, .3), .3), -19, at) for f, at in ((330, .6), (294, 3.1), (392, 5.4))]
+    return [round_and_round(d, [(level(hum), -6, 0), (wind, -17, 0)] + far + back)]
+@loop
+def minute_rings():                          # inside the bubble: the glass goes on ringing
+    d = 4.; t = times(d); return [sum(np.sin(2 * np.pi * round(f * d) / d * t) * g * (.65 + .35 * np.sin(2 * np.pi * r / d * t + r)) for f, g, r in ((622, 1, 1), (933, .55, 2), (1244, .4, 3), (1865, .16, 5), (155.5, .8, 1)))]
+# The works: they run in time with the music of a fight, and there is more of them the more seconds his enemies carry.
+@loop
+def works_run(): return [round_and_round(8 * BEAT, [((tick if i % 2 == 0 else tock)(1 + .02 * (i % 3), .09), -2 if i % 4 == 0 else -7, i * BEAT / 2) for i in range(16)])]
+@loop
+def works_race():
+    small = [(tick(1.35 + .05 * (i % 4), .05), (-6 if i % 4 == 0 else -11 if i % 2 == 0 else -14), i * BEAT / 4) for i in range(32)]
+    heart = [(drum(96, 46, 13, .5, .35), g, (bar * 4 + b) * BEAT) for bar in range(2) for b, g in ((0, 0), (.75, -6), (2, -1), (2.75, -7))]
+    return [round_and_round(8 * BEAT, small + heart)]
+@loop
+def works_burst():                           # almost twelve
+    toms = [(drum(150 + 24 * (i % 3), 70, 12, .8, .35), g, i * BEAT / 4) for i, g in enumerate([0, None, None, -5, None, None, -2, None, 0, None, -6, None, -2, None, -5, -3] * 2) if g is not None]
+    strokes = [(wood(720, .10, 48, 1.8), -4, b * BEAT) for b in (1, 3, 5, 7)] + [(bell(294, .5, 6, .7), -10, b * BEAT) for b in (0, 4)]
+    calls = [(before(bell(587, BEAT * 1.4, 3.4, .5)), -8, b * BEAT) for b in (2.6, 6.6)]
+    return [round_and_round(8 * BEAT, toms + strokes + calls)]
+@recipe
 def paradox_hurt(): return [older(shipped(sys.argv[1], f'orsin_hurt_{i}'), 1.02 + .025 * k) for k, i in enumerate((2, 4, 1, 3))]
 @recipe
 def paradox_death():                         # the works run down
@@ -106,5 +146,5 @@ if __name__ == '__main__':
     for name in sys.argv[2:] or list(recipes):
         calc.rng = carved.rng = woven.rng = flown.rng = rng = np.random.default_rng(sum(ord(c) * 31 ** i for i, c in enumerate(name)) % 2 ** 32)
         made = recipes[name]()
-        for i, x in enumerate(made): carved.save(f'{sys.argv[1]}/{name}_{i + 1}.ogg' if len(made) > 1 else f'{sys.argv[1]}/{name}.ogg', x)
-        print(name, len(made))
+        for i, x in enumerate(made): (woven.save_loop if name in loops else carved.save)(f'{sys.argv[1]}/{name}_{i + 1}.ogg' if len(made) > 1 else f'{sys.argv[1]}/{name}.ogg', x)
+        print(name, len(made), 'loop' if name in loops else '')

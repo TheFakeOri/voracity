@@ -47,11 +47,13 @@ private:
   void music(const World&, const Fighter&);
   void meets(const World&, const Fighter&);      // an opponent the player can see
   void score(const World&, float dt);       // the music behind the fight
+  bool inThePast(const World&) const;
+  void works(const World&, float dt);         // of somebody with a clock
   void end(const World&, float dt);
   Audio& audio_;
   // The music is one piece in four layers that run side by side all the time, and only grow louder or softer. It never tells more than the player can see or feel.
   double score_ = 0;                        // where in it we are, seconds
-  float layers_[4]{}, met_ = 0, struck_ = 0;      // how loud each layer is; what is left of the last meeting and of the last blow, 1 -> 0
+  float layers_[4]{}, works_[3]{}, met_ = 0, struck_ = 0;      // how loud each layer is; what is left of the last meeting and of the last blow, 1 -> 0
   bool pulse_ = false;                      // somebody's own music can be heard in this frame, and two at once are noise
   int rays_ = -1;                           // the thing whose rays were heard last in this frame
   bool opening_ = false; int count_ = -1;   // what the clock last showed
