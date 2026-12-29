@@ -2,6 +2,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <deque>
 #include <vector>
 #include "actor.h"
 #include "animator.h"
@@ -251,6 +252,16 @@ private:
   std::vector<World> tomorrow_;               // the steps while that self was here
   struct Gate { glm::vec2 pos; float angle, life, age = 0; };      // a small window that somebody comes out of or leaves through
   std::vector<Gate> gates_;
+  struct Mark { int tick; glm::vec2 pos, way; bool there, strikes; };      // where somebody was at that step, and whether a blow of theirs began just then
+  std::vector<std::deque<Mark>> annals_;      // by fighter, the last seconds of the true world
+  float pastness_ = 0;                        // how far the look of the past has spread over the picture
+  float syrup_[64]{}, fleet_[64]{};           // until each fighter that is slow in a bubble, or fast by its counters, leaves its next shadow
+  float altered_[64]{};                       // how much health each fighter has won or lost by the window that is open
+  bool strayed_ = false;                      // the player has been told so once on this way
+  void annal(const World&);
+  void fates(FrameScene&) const;              // what comes in the past, for whoever has a window into it
+  const char* secondOf(const Fighter&) const; // null: nothing to tell
+  void caught(FrameScene&) const;             // what hangs in a bubble, and who is slow in it
   float opened_ = 0, bubbled_[64]{};          // how far the window is open; and each fighter's bubble
   bool shading_ = false;                      // the views in use are those of shades, which leave no trace in this world
   void tidings(const std::vector<Event>&);    // show(), but only what happens in the time the player is in

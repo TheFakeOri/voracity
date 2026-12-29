@@ -180,7 +180,7 @@ void Game::begin() {
   views_.assign(world_->fighters().size(), {});
   song_.reset();
   lag_ = {}, slow_ = 0;
-  other_ = lent_ = {}, past_.reset(), tomorrow_.clear(), gates_.clear(), opened_ = 0;
+  other_ = lent_ = {}, past_.reset(), tomorrow_.clear(), gates_.clear(), annals_.clear(), opened_ = pastness_ = 0;
   for (float& b : bubbled_) b = 0;
   fighting_ = int(std::count_if(world_->fighters().begin(), world_->fighters().end(), [](const Fighter& f) { return f.brain != Brain::Creature; }));
   eye_ = me_, killer_ = -1, down_ = 0;
@@ -550,6 +550,7 @@ void Game::refuse(int slot) {
   if (f.act == Act::Dead || world_->phase() != Phase::Fighting) return;
   const AbilityDef& a = world_->ability(f, slot);
   if (f.split > 0 && slot == Skill) return;      // chooses
+  if (slot == Ult && truth().window().open && truth().window().owner == me_) return;      // goes through the window
   if (slot != Dash && (f.playing() || (f.hush > 0 && slot != Ult))) return;      // the keys belong to the song
   if (slot == Attack && !f.seized && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
   if (!a.exists() || (f.again[slot] > 0) || (slot == world_->def(f.def).swap.slot && f.swapped)) return;
@@ -788,7 +789,7 @@ void Game::handle(const Event& e) {
       swarm(e, styleFor("vesna", EffectKind::AreaBurst, def.color), shown);
       break;
     case EventKind::Skipped: case EventKind::Rejoined: case EventKind::Opened: case EventKind::Shut: case EventKind::Crossed: case EventKind::Rewritten: case EventKind::Parted: case EventKind::Chosen: case EventKind::Lent:
-    case EventKind::Left: case EventKind::Retracing: case EventKind::Lapsed: case EventKind::Repaid: case EventKind::Rehearsing: case EventKind::Enacted: case EventKind::Stilled: case EventKind::Stirred:
+    case EventKind::Left: case EventKind::Retracing: case EventKind::Lapsed: case EventKind::Repaid: case EventKind::Rehearsing: case EventKind::Enacted: case EventKind::Stilled: case EventKind::Stirred: case EventKind::Caught:
       clockwork(e, shown);
       break;
     case EventKind::CastStart: {
@@ -1553,7 +1554,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   }
   for (const Projectile& p : world_->projectiles()) {
     const glm::vec3 color = world_->def(p.def >= 0 ? p.def : fighters[size_t(p.owner)].def).color;
-    if (p.owner != me_ && !inView(p.pos)) continue;
+    if ((p.owner != me_ && !inView(p.pos)) || p.caught) continue;      // what hangs has a picture of its own
     const FxStyle style = styleFor(p.effect.fx, EffectKind::Projectile, color);
     const ShotLook shot = shotOf(p);
     if (shot && shot.kit->edged == shot.model) {
@@ -2326,7 +2327,6 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     scene.env.fogColor = glm::mix(scene.env.fogColor, glm::vec3(.50f, .335f, .17f) * (.35f + .65f * saturate(glm::length(scene.env.sunColor) / 3)), .9f * sand_);
     scene.env.fogDensity *= 1 + 2.2f * sand_, scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(.82f, .62f, .40f), sand_), scene.env.vignette += .12f * sand_;
   }
-  if (past_ && !lens) scene.env.sunColor *= glm::vec3(.74f, .88f, 1.10f), scene.env.skyTint *= glm::vec3(.82f, .92f, 1.10f), scene.env.vignette += .22f;      // the light of another time
   scene.vision = {}, scene.vision.eye = door ? door->pos : views_[size_t(me_)].pos, scene.vision.strength = fog_;
   scene.lens = {};
   if (lens) {
@@ -2346,6 +2346,8 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
   if (!posed) middle(scene);
   scene.env.slow = posed || lens || door ? 0.f : slow_;
+  scene.env.past = posed || lens || door ? 0.f : pastness_;
+  if (past_ || pastness_ > 0) scene.env.present = ground(views_[size_t(me_)].pos, .85f);
   if (night_ > 0 && !posed && !lens) scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(.46f, .30f, .30f), night_), scene.env.iblIntensity *= 1 - .38f * night_, scene.env.vignette += .30f * night_;
   const float dreads = posed || lens || me().act == Act::Dead ? 0.f : saturate((views_[size_t(me_)].dread - 5) / 5), heart = std::pow(.5f + .5f * std::sin(time_ * 7.8f), 4.f);
   if (dreads > 0) scene.env.vignette += .30f * dreads;
@@ -2364,7 +2366,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     Instance body = fighterInstance(i);
     body.rim = glm::vec3(.05f) + team * .12f;
     body.flash = glm::vec3(1.f, .93f, .85f) * (v.flash * v.flash * .22f);
-    if (f.slowed > 0) body.tint = {.62f, .82f, 1.1f, 1};
+    if (f.slowed > 0 || world_->drag(f) < 1) body.tint = {.62f, .82f, 1.1f, 1};
     if (f.invulnerable > 0) body.rim = glm::vec3(.22f) + team * .2f;
     if (world_->swarms(f) || f.fly) {              // about to burst, or on the hunt
       if (f.castSlot == Skill && !world_->castEffects(f).empty()) { const float full = saturate(f.castTime / std::max(.05f, world_->castEffects(f).front().at)); body.rim += glm::mix(glm::vec3(.4f, 1.f, .1f), glm::vec3(1.f, .5f, .1f), full) * (1.6f * full * full), body.flash += glm::vec3(.9f, .8f, .3f) * (.25f * full * full); }
@@ -2553,8 +2555,16 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
     placed.emplace_back(at, room.y);
-    hud_.bar(scene, at, screen, toneOf(int(i)), *world_, content_, f, views_[i].health, f.stunned > 0 ? "Stunned" : f.blinded > .3f ? "Blinded" : f.fly ? std::string() : crowd() ? nameOf(int(i)) : world_->def(f.def).name, f.stunned > 0 || f.blinded > .3f, f.team == fighters[size_t(me_)].team ? 0.f : world_->due(f, fighters[size_t(me_)]));
+    hud_.bar(scene, at, screen, toneOf(int(i)), *world_, content_, f, views_[i].health, f.stunned > 0 ? "Stunned" : f.blinded > .3f ? "Blinded" : f.fly ? std::string() : secondOf(f) ? secondOf(f) : crowd() ? nameOf(int(i)) : world_->def(f.def).name, f.stunned > 0 || f.blinded > .3f, f.team == fighters[size_t(me_)].team ? 0.f : world_->due(f, fighters[size_t(me_)]));
   }
+  if (truth().window().owner == me_ && other_.on() && opened_ > .5f && !posed && !lens)          // who these outlines are
+    for (size_t i = 0; i < other_.bodies.size(); ++i) {
+      const Fighter& f = other_.world->fighters()[i];
+      glm::vec2 at;
+      if (int(i) == me_ || other_.bodies[i].empty() || f.act == Act::Dead || f.fly || f.wild() || !onScreen(ground(other_.views[i].pos, content_.looks[size_t(f.def)].height + .35f), at)) continue;
+      Ui ui(scene, screen, uiScale(screen));
+      ui.text(at / ui.k, past_ ? "now" : "5 seconds ago", {17, tone::with(tone::kBone, .92f), kNarrow, .05f, 1, 2});
+    }
   if (!posed && !lens) pins(scene, screen);
   if (const Fighter& own = me(); showsMusic(own) && !eyes && !lens)
     if (Ui ui(scene, screen, uiScale(screen)); true) song_.over(ui, *world_, own, views_[size_t(me_)].pos, ahead(), [&](glm::vec2 at, glm::vec2& out) { return projected(scene.camera, ground(at), screen, out); });

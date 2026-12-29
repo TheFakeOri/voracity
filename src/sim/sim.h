@@ -53,7 +53,8 @@ struct LastingDef { std::string id, name, icon;
   bool anchor = false;                         // can walk, but use nothing that moves whoever uses it: see World::moves() and World::stuck()
   // With all its stacks it sets off another effect for so long. Until that is over it neither grows nor wears off, then all its stacks are gone.
   std::string full; int fullIndex = -1; float fullTime = 0;
-  float skip = 0; };                           // with all its stacks whoever has it is thrown this many seconds ahead, and all of them are gone
+  float skip = 0;                              // with all its stacks whoever has it is thrown this many seconds ahead, and all of them are gone
+  float strike = 0; };                         // and is hurt this much on coming back, by whoever added the last one
 // Louder steps and the hunter's extra damage grow only up to this many stacks of Lit.
 constexpr int kLitTold = 20;
 // Those that every character file can use. Their numbers are 1, so `power` is the slow, the damage per second and so on.
@@ -428,6 +429,7 @@ struct SwarmDef { std::string fly; int index = -1;
 // enough to go back, change something and let the same presses lead to another present.
 struct ClockDef { std::string counter; int index = -1;      // the lasting effect that its shots leave on opponents
   float faster = 0, most = 0;                  // each stack of it, on all opponents together, makes its abilities, attacks, dash and ultimate this fraction faster, up to `most`
+  float heavier = 0;                           // and each one on whoever its weapon hits makes that hit this fraction heavier
   float back = 5;                              // seconds that the window leads back, and that it stays open
   float wide = 2.6f;                           // metres
   float then = 1;                              // factor on the damage it does in the past
@@ -438,9 +440,10 @@ struct ClockDef { std::string counter; int index = -1;      // the lasting effec
   float share = .7f, due = 6, door = .9f, wait = 1.5f, leash = 1.5f, lapse = .045f, price = .3f;
   float worn = .4f;                            // what a blow does to either of these two, as a share of what it would do to anybody else
   float rehearsed = .8f;                       // share of the usual damage of the self that does what was planned
-  // The bubble goes wherever its owner goes: how many metres a second it grows while the key is held, up to how many, the share of the damage that is left of its owner's shots that were stopped in it,
-  // and the share of their speed that is left to others who walk in it.
-  float grows = 2.1f, widest = 7.5f, stale = .5f, drag = .5f;
+  // The bubble goes wherever its owner goes: how many metres a second it grows while the key is held, up to how many,
+  // and the share of their speed that is left to opponents who walk in it.
+  float grows = 2.1f, widest = 7.5f, drag = .5f;
+  float returned = 0;                          // once it is over, what hangs in it flies back the way it came with this share of its damage; 0 = it flies on
   bool exists() const { return !counter.empty(); } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
@@ -659,6 +662,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float split = 0, loan = 0, planning = 0, debt = 0; glm::vec2 axis{0, 1}, door{0}; bool planned = false; int recall = -1, strayed = 0, well = 0; float tried = 100, poise = 0;      // poise: seconds until the first step of the track is due
   struct Mark { glm::vec2 pos{0}, aim{0}, move{0}; uint8_t keys = 0; static constexpr uint8_t kShoot = 1, kDash = 2, kShot = 4; };      // kShot: a shot came of it
   std::vector<Mark> track;
+  float owed = 0; int owedTo = -1;              // what the strike does that waits for somebody thrown ahead, and whose it is, see LastingDef::strike
   float still = 0, stillWide = 0; glm::vec2 stillAt{0};    // seconds left of the bubble, its radius and middle
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
@@ -690,10 +694,10 @@ struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; f
   int16_t def = -1; bool home = false; uint8_t sent = 0;
   bool level = true; float height = 0, climb = 0;   // level: at no height in particular. Otherwise metres above the ground, and how much that changes for each metre on the way, see EyesDef
   int through = 0, last = 0; bool warped = false;           // through: as for a Fighter; last: the thing a shot that nothing stops has just gone through; warped: has been through a portal
-  uint8_t bore = 0; bool stopped = false; };                              // 1: will go through a wall, 2: has done so, and nothing stops it any more. stopped: has been in a bubble without time
+  uint8_t bore = 0; uint8_t caught = 0; };                              // 1: will go through a wall, 2: has done so, and nothing stops it any more. caught: hangs in the bubble of this id + 1 until that is over
   // def: the character the effect belongs to, which isn't the owner's once the shot was sent back; home: the thrown weapon on its way back, through walls; sent: times it was sent back
   // hitMask: fighters already hit, one bit per id; side: -1 or 1 for the outer ones of a volley side by side, the way they turn off when they are told to
-struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect; int16_t def = -1; uint8_t sent = 0;  // def, sent: as for a Projectile; goes off at flight + effect.fuse
+struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect; int16_t def = -1; uint8_t sent = 0, caught = 0;  // def, sent, caught: as for a Projectile; goes off at flight + effect.fuse
   bool landed() const { return time >= flight; }
   glm::vec2 pos() const { return landed() || flight <= 0 ? to : from + (to - from) * (time / flight); } };
 struct Echo { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, duration = .2f, radius = .5f; Effect effect; uint64_t hitMask = 0;  // the shadow of a dash; time < 0 = still to come
@@ -802,7 +806,8 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Lent        fighter, other = the self from the future, pos = its door, amount = seconds. Left: it is gone, pos, pick = 1 if it fell or had only been planned: there is no debt then
 //  Retracing   fighter, pos: has gone in and repeats it now. Lapsed: not well enough, amount = the health it costs; pick = 1: never went in. Repaid: it is over, amount = the share that went well
 //  Rehearsing  fighter, pos: out of the world to plan, amount = seconds. Enacted: back, and other = the self that does it now
-//  Stilled     fighter, slot, pos = the middle of its bubble, amount = seconds. Stirred: time goes on there
+//  Stilled     fighter, slot, pos = the middle of its bubble, amount = seconds. Stirred: time goes on there, amount = shots that hung in it
+//  Caught      fighter = whose shot was stopped in a bubble, other = whose bubble, pos, dir = where it will fly on to, slot
 //  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
 //  Earned      fighter, pos = where it came from, amount = gold
 //  Hatched     fighter, item, pick = the place in ShopDef::boons of what it got, amount = how much of it, other = how many came before it. One for each
@@ -814,7 +819,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
   Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Unrolled, Recalled, Startled, Battered, Crumbled,
-  Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Caught };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; bool then = false; };      // then: in the past behind a window, where only whoever has gone through it sees it
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -896,7 +901,7 @@ public:
   const Fighter* stormOver(const Fighter& f) const;          // whose storm carries it along, or null
   const Fighter* scales(int team, glm::vec2 from, glm::vec2 to, float radius, float& at, glm::vec2& normal) const;
   // Time, see ClockDef and clock.cpp
-  struct Window { bool open = false; int owner = -1; glm::vec2 pos{0}; float angle = 0, half = 1.3f; int since = 0, until = 0; bool inside = false, touched = false; };   // since, until: steps; inside: its owner is in the past; touched: something has gone in, so the present has to be worked out anew
+  struct Window { bool open = false; int owner = -1; glm::vec2 pos{0}; float angle = 0, half = 1.3f; int since = 0, until = 0; bool inside = false, touched = false, ready = true, held = true; };   // since, until: steps; inside: its owner is in the past; touched: something has gone in, so the present has to be worked out anew; ready: its owner has been away from it since going through; held: the key of the ultimate was down
   const Window& window() const { return window_; }
   float windowLeft() const { return window_.open ? float(window_.until - tick_) * kStep : 0.f; }
   const World* then() const { return window_.open ? then_.get() : nullptr; }    // the world behind the window, as it was so many seconds ago
@@ -908,7 +913,7 @@ public:
   float worn(const Fighter& f) const;                        // the share of any damage that gets through to it, see ClockDef::worn
   float untold(const Fighter& f) const;                      // seconds until enough of the past is known for a window, 0 = there is
   bool timely(const Fighter& f, int slot, int pick) const;    // nothing about time is in the way of this ability just now
-  bool halted(glm::vec2 p) const;                            // no time passes there, see EffectKind::Still
+  int halted(glm::vec2 p, int team) const;                   // for what this team has sent there no time passes, see EffectKind::Still: the id of whoever made the bubble + 1, 0 = it does
   float drag(const Fighter& f) const;                        // share of its running speed that such a bubble leaves this one: all of it to whoever made it and to its selves
   bool rewriting() const { return again_ != nullptr; }       // the present is being worked out anew
   const Input* pressed(int fighter) const;                   // in the last step, or null

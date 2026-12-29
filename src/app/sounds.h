@@ -52,6 +52,8 @@ private:
   void music(const World&, const Fighter&);
   void meets(const World&, const Fighter&);      // an opponent the player can see
   void score(const World&, float dt);       // the music behind the fight
+  bool inThePast(const World&) const;
+  void works(const World&, float dt);         // of somebody with a clock
   void end(const World&, float dt);
   Audio& audio_;
   // Music is one piece in up to four layers that run side by side all the time, and only grow louder or softer. Each fighter has a piece, and so has the menu.
@@ -62,6 +64,7 @@ private:
   std::string pieceOf(const std::string& id) const;
   std::vector<Tune> pieces_; uint32_t nextPiece_ = 0;
   std::string chosen_, wants_ = "menu"; float dwelt_ = 0, drone_ = 0;      // whose music the menu wants, and for how long already
+  float works_[3]{};                        // how loud each layer of the clockwork is
   float met_ = 0, struck_ = 0;              // what is left of the last meeting and of the last blow, 1 -> 0
   float peak_ = 0, rest_ = 0;               // seconds: all of it after the player's ultimate; nothing after a round that was won, because a last chord plays
   bool pulse_ = false;                      // somebody's own music can be heard in this frame, and two at once are noise

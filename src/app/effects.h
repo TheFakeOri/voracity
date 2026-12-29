@@ -131,6 +131,9 @@ public:
   void pane(glm::vec3 foot, glm::vec2 half, float angle, glm::vec3 color, float strength, float dt);
   void hanging(glm::vec2 pos, float radius, glm::vec3 color, float dt);                 // dust where no time passes
   void stops(glm::vec2 pos, float radius, glm::vec3 color);
+  void sticks(glm::vec3 pos, glm::vec3 way, glm::vec3 color);     // a shot is stuck in a bubble
+  void reaches(glm::vec2 from, glm::vec2 to, glm::vec3 color, float strength);      // out of a window, onto somebody
+  void strikes(glm::vec2 pos, glm::vec3 color);      // twelve strokes fall on whoever comes back
   void stirs(glm::vec2 pos, float radius, glm::vec3 color);
   // Music, in song_effects.cpp
   void blast(glm::vec3 at, glm::vec2 dir, const FxStyle&);                              // out of the pipes

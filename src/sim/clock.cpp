@@ -12,7 +12,8 @@ namespace {
 constexpr float kStep = World::kStep, kPi = 3.14159265f;
 constexpr int kCatchUp = 16;                     // steps of a replay for each step of the present
 constexpr float kStride = 1.5f;                  // metres: nobody walks farther in one step, so whoever is that far away was put there
-constexpr float kApart = .55f;                   // metres between the two at first
+constexpr float kTouch = .45f, kClear = .8f;    // metres from the foot of a window: goes through it, is away from it
+constexpr float kApart = 1.1f;                    // metres between the two at first
 constexpr float kBeside = 1.3f;                  // and to the one from the future
 void count(float& t) { t = t > kStep * 1.001f ? t - kStep : 0; }
 // Whether the way from a to b goes through it.
@@ -29,6 +30,11 @@ bool passes(const World::Window& v, const Projectile& p) {
 }
 // The ids of the two worlds are counted apart, so that nothing on the screen is taken for something else.
 void rename(Projectile& p) { p.id ^= 1 << 19; if (p.shot) p.shot ^= 1 << 19; }
+// How far a body is from the foot of the window.
+float apart(const World::Window& v, glm::vec2 p) {
+  const glm::vec2 n = dirOf(v.angle), side{n.y, -n.x}, to = p - v.pos;
+  return glm::distance(to, side * std::clamp(glm::dot(to, side), -v.half, v.half));
+}
 }  // namespace
 
 // ---- what is known of the past
@@ -107,7 +113,10 @@ float World::hurry(const Fighter& f) const {
   const ClockDef& c = def(f.self).clock;
   if (!c.exists()) return 0;
   int all = 0;
-  for (const Fighter& o : fighters_) if (o.team != f.team && o.act != Act::Dead && !o.lasting.empty()) all += stacks(o, c.index);
+  for (const Fighter& o : fighters_) if (o.team != f.team && o.act != Act::Dead) {
+    if (o.bay == Bay::Later && o.owed > 0 && o.owedTo == f.id) return c.most;      // somebody is gone because of it: that is when to find the best place to wait
+    if (!o.lasting.empty()) all += stacks(o, c.index);
+  }
   return std::min(c.most, c.faster * float(all));
 }
 float World::worn(const Fighter& f) const {
@@ -127,17 +136,15 @@ bool World::timely(const Fighter& f, int slot, int pick) const {
   }
   return true;
 }
-bool World::halted(glm::vec2 p) const {
-  if (phase_ != Phase::Fighting) return false;
-  return std::any_of(fighters_.begin(), fighters_.end(), [&](const Fighter& f) { return f.still > 0 && f.act != Act::Dead && glm::distance(p, f.stillAt) < f.stillWide; });
+int World::halted(glm::vec2 p, int team) const {
+  if (phase_ == Phase::Fighting)
+    for (const Fighter& f : fighters_) if (f.still > 0 && f.team != team && f.act != Act::Dead && glm::distance(p, f.stillAt) < f.stillWide) return f.id + 1;
+  return 0;
 }
 float World::drag(const Fighter& f) const {
-  if (phase_ != Phase::Fighting || f.bay == Bay::Then || f.bay == Bay::Later || f.bay == Bay::Planning) return 1;
-  const int whose = f.twin ? f.owner : f.id;
-  float left = 1;
-  for (const Fighter& o : fighters_)
-    if (o.still > 0 && o.act != Act::Dead && o.id != whose && !(f.twin == 2 && o.self == f.self && o.team == f.team) && glm::distance(f.pos, o.stillAt) < o.stillWide) left = std::min(left, def(o.self).clock.drag);
-  return left;
+  if (f.bay == Bay::Then || f.bay == Bay::Later || f.bay == Bay::Planning) return 1;
+  const int by = halted(f.pos, f.team);
+  return by ? def(fighters_[size_t(by - 1)].self).clock.drag : 1;
 }
 // For the eyes only. Whatever belongs to one of the two seats belongs to the other one then.
 World World::thenFor(int fighter) const {
@@ -177,7 +184,7 @@ void World::tide(const Input* byFighter, size_t players, const std::vector<glm::
   chapters_.back() = std::make_shared<const Chapter>(std::move(now));
 
   const auto enters = [&](Projectile p, World& to, int owner) {
-    rename(p);
+    rename(p), p.caught = 0;
     if (owner >= 0) p.owner = owner;
     to.projectiles_.push_back(std::move(p));
   };
@@ -201,13 +208,23 @@ void World::tide(const Input* byFighter, size_t players, const std::vector<glm::
     for (Projectile& p : projectiles_)
       if (passes(window_, p)) enters(p, then, -1), window_.touched = true, tell(EventKind::Crossed, p.pos, norm(p.vel, {0, 1}), 1, p.id);
     std::erase_if(projectiles_, [&](const Projectile& p) { return passes(window_, p); });
-    if (!window_.inside && spare >= 0 && f.act != Act::Dead && f.health > 0 && f.bay == Bay::Out && passes(window_, before[size_t(me)], f.pos, .2f)) {
+    // Whoever touches it goes through, and has to step back from it before it takes them again. The key that opened it does the same from anywhere.
+    const bool holds = size_t(me) < said_.in.size() && said_.in[size_t(me)].hold[Slot::Ult];
+    bool asks = holds && !window_.held;
+    window_.held = holds;
+    const auto goes = [&](glm::vec2 from, glm::vec2 to) {
+      if (asks) return !(asks = false);
+      const float far = apart(window_, to);
+      if (far > kClear) window_.ready = true;
+      return window_.ready && (far < kTouch || passes(window_, from, to, .2f));
+    };
+    if (!window_.inside && spare >= 0 && f.act != Act::Dead && f.health > 0 && f.bay == Bay::Out && goes(before[size_t(me)], f.pos)) {
       Fighter& there = then.fighters_[size_t(spare)];
       there = f, then.memory_[size_t(spare)] = memory_[size_t(me)];
       there.id = spare, there.owner = -1, there.twin = 2, there.brain = Brain::Human;
       tell(EventKind::Crossed, f.pos, norm(f.pos - before[size_t(me)], dirOf(f.facing)), 1, -1);
       f.bay = Bay::Then, f.vel = f.knock = {0, 0}, f.dashing = false, f.castSlot = -1, f.castTime = 0, f.act = Act::Idle;
-      window_.inside = window_.touched = true;
+      window_.inside = window_.touched = true, window_.ready = false;
       passages_.push_back({tick_, me, f, memory_[size_t(me)], {}});
     }
     // A step of the past, from the same presses as the first time.
@@ -239,7 +256,7 @@ void World::tide(const Input* byFighter, size_t players, const std::vector<glm::
     if (window_.inside) {
       Fighter& there = then.fighters_[size_t(spare)];
       const bool dead = there.act == Act::Dead || there.health <= 0;
-      if (dead || over || (there.bay == Bay::Out && passes(window_, was, there.pos, .2f))) {
+      if (dead || over || (there.bay == Bay::Out && goes(was, there.pos))) {
         const Fighter seat = f;
         const uint8_t order = memory_[size_t(me)].order;
         f = there, memory_[size_t(me)] = then.memory_[size_t(spare)];
@@ -250,7 +267,7 @@ void World::tide(const Input* byFighter, size_t players, const std::vector<glm::
         passages_.push_back({tick_, me, f, memory_[size_t(me)], {}});
         tell(EventKind::Crossed, f.pos, norm(f.pos - was, dirOf(f.facing)), 0, -1);
         there.act = Act::Dead, there.actTime = 1000, there.owner = me, there.brain = Brain::Creature, there.lasting.clear(), there.bay = Bay::Out;
-        window_.inside = false;
+        window_.inside = window_.ready = false;
       }
     }
     if (over) tell(EventKind::Shut, window_.pos, dirOf(window_.angle), 0, -1);
@@ -362,7 +379,14 @@ void World::Ops::later(Fighter& f, const Input& in) {
   const float width = w.def(f.def).width();
   if (!w.def(f.def).summon.flies && overlaps(w.ground(), f.pos, width - .005f, true)) f.pos = freeSpot(w.ground(), f.pos, width);
   f.invulnerable = std::max(f.invulnerable, .2f);
-  emit(EventKind::Rejoined, f, dirOf(f.facing));
+  emit(EventKind::Rejoined, f, dirOf(f.facing)).amount = f.owed;
+  if (f.owed > 0 && f.owedTo >= 0) {             // the two seconds catch up with it
+    Effect blow;
+    blow.damage = f.owed, blow.type = DamageType::Magical, blow.fx = "paradox_strike", blow.knockback = 2;
+    f.invulnerable = 0;
+    hits.push_back({f.owedTo, f.id, -1, -dirOf(f.facing), std::move(blow)});
+  }
+  f.owed = 0, f.owedTo = -1;
 }
 
 // ---- its own abilities
@@ -410,7 +434,11 @@ void World::Ops::clockwork(Fighter& f, const Input& in) {
   if (f.still > 0) {
     count(f.still);
     if (in.hold[Slot::Skill3]) f.stillWide = std::max(f.stillWide, std::min(c.widest, f.stillWide + c.grows * kStep));
-    if (f.still <= 0) emit(EventKind::Stirred, f, dirOf(f.facing), Slot::Skill3).pos = f.stillAt;
+    if (f.still <= 0) {
+      const auto hangs = [&](const auto& s) { return s.caught == f.id + 1; };
+      Event& e = emit(EventKind::Stirred, f, dirOf(f.facing), Slot::Skill3);
+      e.pos = f.stillAt, e.amount = float(std::count_if(w.projectiles_.begin(), w.projectiles_.end(), hangs) + std::count_if(w.lobs_.begin(), w.lobs_.end(), hangs));
+    }
   }
   if (f.split > 0) {
     count(f.split);
@@ -457,6 +485,7 @@ void World::Ops::decide(Fighter& f, bool second) {
   f.split = 0;
   if (!o || o->act == Act::Dead) return;
   const glm::vec2 gone = second ? f.pos : o->pos;
+  const float spared = second ? o->health - f.health : f.health - o->health;
   if (second) {
     f.pos = o->pos, f.vel = o->vel, f.knock = o->knock, f.facing = o->facing, f.health = o->health, f.shield = o->shield, f.shielded = o->shielded, f.wound = o->wound;
     f.lasting = o->lasting, f.castSlot = -1, f.castTime = 0;
@@ -466,7 +495,7 @@ void World::Ops::decide(Fighter& f, bool second) {
   Memory& m = w.memory_[size_t(f.id)];
   m.held[Slot::Skill] = m.spent[Slot::Skill] = true, m.buffer[Slot::Skill] = m.queue[Slot::Skill] = 0;      // that press was for this
   Event& e = emit(EventKind::Chosen, f, dirOf(f.facing), Slot::Skill);
-  e.other = o->id, e.pos = gone, e.pick = second;
+  e.other = o->id, e.pos = gone, e.pick = second, e.amount = spared;
 }
 bool World::Ops::spared(Fighter& f) {
   if (!f.twin) {
@@ -592,14 +621,48 @@ void World::Ops::still(Fighter& f, const Effect& e) {
   Event& ev = emit(EventKind::Stilled, f, f.castDir, f.castSlot);
   ev.pos = f.stillAt, ev.amount = e.duration, ev.fx = e.fx;
 }
-bool World::Ops::stops(Projectile& p) const {
-  if (p.home || !w.halted(p.pos)) return false;
-  if (p.stopped) return true;
-  p.stopped = true;
-  const Fighter& by = w.fighters_[size_t(p.owner)];
-  const int whose = by.twin == 1 ? by.owner : by.id;
-  for (const Fighter& o : w.fighters_) if (o.id == whose && o.still > 0 && glm::distance(p.pos, o.stillAt) < o.stillWide) p.effect.damage *= w.def(o.self).clock.stale;      // they come all at once then
+// Whatever has been stopped hangs there until that bubble is over, even if the bubble has moved off it. So one look tells what still comes, and all of it comes at once.
+bool World::Ops::holds(uint8_t& caught, int owner, int team, int slot, glm::vec2 pos, glm::vec2 way) {
+  if (caught) {
+    const Fighter& by = w.fighters_[size_t(caught - 1)];
+    if (by.still > 0 && by.act != Act::Dead && w.phase_ == Phase::Fighting) return true;
+    caught = 0;
+  }
+  const int by = w.halted(pos, team);
+  if (!by) return false;
+  caught = uint8_t(by);
+  Event& e = emit(EventKind::Caught, w.fighters_[size_t(owner)], way, slot);
+  e.pos = pos, e.other = by - 1;
   return true;
+}
+bool World::Ops::stops(Projectile& p) {
+  const int by = p.caught;
+  if (p.home) return false;
+  if (holds(p.caught, p.owner, p.team, p.slot, p.pos, norm(p.vel, {0, 1}))) return true;
+  if (const Fighter* f = unwinds(by); f && !p.effect.wielded) {
+    p.vel = -p.vel, p.climb = -p.climb, p.effect.range = p.travelled + 2.5f, p.travelled = 0, p.hitMask = 0, p.side = 0, p.shot = 0;
+    p.effect.damage *= w.def(f->self).clock.returned, p.effect.execute = p.effect.mate = 0;
+    p.owner = f->id, p.team = f->team, p.slot = Slot::Skill3, p.id = w.newId(f->id), p.sent = uint8_t(std::min(250, p.sent + 1));
+  }
+  return false;
+}
+bool World::Ops::stops(Lob& l) {
+  const int by = l.caught;
+  const glm::vec2 at = l.pos();
+  if (holds(l.caught, l.owner, l.team, l.slot, at, norm(l.to - l.from, {0, 1}))) return true;
+  if (const Fighter* f = unwinds(by)) {
+    const float share = w.def(f->self).clock.returned;
+    l.to = l.from, l.from = at, l.time = 0, l.flight = std::max(.3f, glm::distance(l.from, l.to) / l.effect.speed);
+    l.effect.damage *= share, l.effect.burnDamage *= share;
+    l.owner = f->id, l.team = f->team, l.slot = Slot::Skill3, l.id = w.newId(f->id), l.sent = uint8_t(std::min(250, l.sent + 1));
+  }
+  return false;
+}
+// Whose bubble it was, if that has run its course: then everything in it goes back the way it came, and is theirs.
+const Fighter* World::Ops::unwinds(int caught) const {
+  if (!caught || w.phase_ != Phase::Fighting) return nullptr;
+  const Fighter& by = w.fighters_[size_t(caught - 1)];
+  return by.act != Act::Dead && w.def(by.self).clock.returned > 0 ? &by : nullptr;
 }
 
 // What a second self does by itself: what was planned, or else what a bot does that plays its fighter.

@@ -469,6 +469,11 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   fd.detail = {effort.shadowEffort, effort.airSteps, effort.aoDirections, effort.aoSteps};
   // With one sample a pixel the scene is lit right into the picture that would have to be read.
   fd.mirror = {rt.last && samples != VK_SAMPLE_COUNT_1_BIT ? float(effort.looks) : 0.f, 0, 0, 0};
+  if (s.env.past > 0 && s.env.present) {
+    const auto seen = [&](glm::vec3 p) { const glm::vec4 c = fd.vp[0] * glm::vec4(p, 1); return glm::vec2(c) / std::max(c.w, .01f) * .5f + .5f; };
+    const glm::vec2 at = seen(*s.env.present), top = seen(*s.env.present + glm::vec3(0, 1.2f, 0));
+    fd.mirror.y = at.x, fd.mirror.z = at.y, fd.mirror.w = std::abs(top.y - at.y) * 1.25f;
+  }
   fd.lastVp = rt.lastVp;
   buildShadow(s);
   // Has anything about the shadows of still things changed since they were drawn?
@@ -497,7 +502,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
     lightList.resize(kMaxLights);
   }
   for (size_t i = 0; i < lightList.size(); ++i) fd.lights[i] = {glm::vec4(lightList[i].pos, lightList[i].radius), glm::vec4(lightList[i].color, 0)};
-  fd.envInfo = {float(env.cube.mips - 1), float(lightList.size()), float(shadowSize), glm::clamp(s.env.slow, 0.f, 1.f)};
+  fd.envInfo = {float(env.cube.mips - 1), float(lightList.size()), float(shadowSize), s.env.past > 0 ? -std::min(s.env.past, 1.f) : glm::clamp(s.env.slow, 0.f, 1.f)};
 
   fd.sky = glm::vec4(glm::max(e.skyTint, 0.f), glm::clamp(e.canopy, 0.f, 1.f));
   // Walls far from the picture neither hide nor shade anything in it.

@@ -528,7 +528,7 @@ void byType(const Node& n, const char* key, float (&to)[kDamageTypes], float lo,
 }
 
 LastingDef readLasting(const Node& n, const std::string& id) {
-  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "weak", "stun", "blind", "root", "anchor", "full", "skip"});
+  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "weak", "stun", "blind", "root", "anchor", "full", "skip", "strike"});
   LastingDef k;
   k.id = k.name = id;
   n.get("name", k.name);
@@ -556,6 +556,8 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   n.get("root", k.root);
   n.get("anchor", k.anchor);
   n.get("skip", k.skip, .2f, 10);
+  n.get("strike", k.strike, 0, 200);
+  if (k.strike > 0 && k.skip <= 0) n.at("strike").fail("goes with \"skip\"");
   if (k.skip > 0 && (!k.limited() || k.most < 2 || n.has("full"))) n.at("skip").fail("needs a number of \"stacks\" and doesn't go with \"full\"");
   if (n.has("full")) {
     if (!k.limited()) n.at("full").fail("needs a number of \"stacks\"");
@@ -803,12 +805,12 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("clock")) {
     const Node g = n.at("clock").object();
-    g.known({"counter", "faster", "most", "back", "wide", "then", "doubled", "share", "due", "door", "wait", "leash", "lapse", "price", "worn", "rehearsed", "grows", "widest", "stale", "drag"});
+    g.known({"counter", "faster", "most", "heavier", "back", "wide", "then", "doubled", "share", "due", "door", "wait", "leash", "lapse", "price", "worn", "rehearsed", "grows", "widest", "drag", "returned"});
     ClockDef& k = c.clock;
     k.counter = g.at("counter").string();
-    g.get("faster", k.faster, 0, 1), g.get("most", k.most, 0, 3), g.get("back", k.back, 1, 8), g.get("wide", k.wide, 1, 12), g.get("then", k.then, 0, 3);
+    g.get("faster", k.faster, 0, 1), g.get("most", k.most, 0, 3), g.get("heavier", k.heavier, 0, 1), g.get("back", k.back, 1, 8), g.get("wide", k.wide, 1, 12), g.get("then", k.then, 0, 3);
     g.get("share", k.share, 0, 3), g.get("due", k.due, 1, 30), g.get("door", k.door, .3f, 4), g.get("wait", k.wait, 0, 5), g.get("leash", k.leash, .3f, 10), g.get("lapse", k.lapse, 0, .5f), g.get("price", k.price, 0, .9f);
-    g.get("doubled", k.doubled, 0, 3), g.get("worn", k.worn, 0, 3), g.get("rehearsed", k.rehearsed, 0, 3), g.get("grows", k.grows, 0, 10), g.get("widest", k.widest, .5f, 20), g.get("stale", k.stale, 0, 1), g.get("drag", k.drag, 0, 1);
+    g.get("doubled", k.doubled, 0, 3), g.get("worn", k.worn, 0, 3), g.get("rehearsed", k.rehearsed, 0, 3), g.get("grows", k.grows, 0, 10), g.get("widest", k.widest, .5f, 20), g.get("drag", k.drag, 0, 1), g.get("returned", k.returned, 0, 3);
   }
   if (n.has("pack")) c.pack = int(n.at("pack").number(1, 6));
   const Node abilities = n.at("abilities").object();
