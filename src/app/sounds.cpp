@@ -291,7 +291,7 @@ void Sounds::meets(const World& w, const Fighter& f) {
 }
 std::string Sounds::pieceOf(const std::string& id) const { return audio_.has("theme", id + "_calm") ? id : "fight"; }
 void Sounds::play(const std::string& name, std::array<float, 4> want, float dt, float grows, float fades, bool menu) {
-  constexpr float kMenu = .8f;                // how much louder music is in the menus: this share on top
+  constexpr float kMenu = .8f, kAlone = .5f;  // how much louder music is in the menus, and its quiet part while that is all there is: this share on top
   if (std::none_of(pieces_.begin(), pieces_.end(), [&](const Tune& p) { return p.name == name; })) {
     Tune piece{name, nextPiece_++ & 0xffff};
     if (audio_.has("theme", name + "_calm")) for (size_t i = 0; i < 4; ++i) piece.cues[i] = name + kLayers[i];
@@ -300,7 +300,8 @@ void Sounds::play(const std::string& name, std::array<float, 4> want, float dt, 
   }
   for (Tune& piece : pieces_) {
     const bool on = piece.name == name;
-    bool heard = piece.sounds(), there = true;
+    const bool heard = piece.sounds(), alone = piece.cues[1].empty();
+    bool there = true;
     for (size_t i = 0; i < 4 && on && !heard; ++i) if (want[i] > 0 && !piece.cues[i].empty()) there &= audio_.ready("theme", piece.cues[i]);
     if (!heard) piece.gain = menu;
     else piece.gain = std::clamp(piece.gain + (menu ? dt : -dt), 0.f, 1.f);
@@ -311,7 +312,7 @@ void Sounds::play(const std::string& name, std::array<float, 4> want, float dt, 
       float& l = piece.loud[i];
       l = to > l ? std::min(to, l + dt / grows) : std::max(to, l - dt / fades);
       if (l <= 0) continue;
-      Play p; p.placed = false; p.volume = l * l * (3 - 2 * l) * (1 + kMenu * piece.gain);
+      Play p; p.placed = false; p.volume = l * l * (3 - 2 * l) * (1 + kMenu * piece.gain) * (i == 0 && !alone ? 1 + kAlone * (1 - piece.loud[1]) * (1 - piece.gain) : 1);
       audio_.follow(ScoreKey | piece.key << 2 | i, "theme", piece.cues[i], p, piece.at);
     }
     if (piece.sounds()) piece.at += double(dt);
@@ -329,7 +330,7 @@ void Sounds::score(const World& w, float dt) {
   const std::string &id = w.def(own.self).id, piece = pieceOf(id);
   for (const char* layer : kLayers) audio_.ready("theme", piece + layer);      // so that each is there when it is needed
   audio_.ready("triumph", id);
-  play(piece, {quiet * (w.phase() == Phase::Shop ? .6f : 1), quiet * std::max({meets, peak, on && last ? .45f : 0.f}), quiet * std::max(strikes, peak), quiet * std::max({peak, dire, on && last ? .55f + .45f * meets : 0.f})},
+  play(piece, {quiet * (w.phase() == Phase::Shop ? .85f : 1), quiet * std::max({meets, peak, on && last ? .45f : 0.f}), quiet * std::max(strikes, peak), quiet * std::max({peak, dire, on && last ? .55f + .45f * meets : 0.f})},
        dt, peak > 0 ? .35f : kGrows, silent ? .8f : kFades);
   pulse_ = false;
 }
