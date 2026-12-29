@@ -213,7 +213,9 @@ struct World::Ops {
   void rehearse(Fighter&, const Effect&);
   void enact(Fighter&);
   void still(Fighter&, const Effect&);
-  bool stops(Projectile&) const;                    // it hangs in a bubble
+  bool stops(Projectile&), stops(Lob&);             // it hangs in a bubble
+  const Fighter* unwinds(int caught) const;
+  bool holds(uint8_t& caught, int owner, int team, int slot, glm::vec2 pos, glm::vec2 way);
   Fighter* twin(Fighter&);                          // a second body, the same in everything, that isn't in the world yet
   void lapse(Fighter&, float share, bool never);
   Input allowed(const Fighter&, Input) const;       // what is left of its keys

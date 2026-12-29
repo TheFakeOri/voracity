@@ -377,7 +377,7 @@ Input World::Ops::think(const Fighter& self) {
       const Noise* n = heard(self, o.id);
       away = n ? glm::distance(n->pos, self.pos) : o.id == m.target ? glm::distance(m.seenPos, self.pos) : 50.f;
     }
-    const float more = o.wild() ? worthwhile(self, o) : o.brain == Brain::Creature ? 6.f : 0.f;
+    const float more = o.wild() ? worthwhile(self, o) : o.brain == Brain::Creature && !o.twin ? 6.f : 0.f;      // a second self is worth as much as the first
     if (more < 0) continue;
     const float score = away - (o.id == m.target ? 2.f : 0.f) + more;
     if (score < foeScore) foe = &o, foeScore = score;

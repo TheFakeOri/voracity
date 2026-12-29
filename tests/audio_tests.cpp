@@ -96,7 +96,7 @@ TEST(cues, every_character_is_covered) {
             const auto [name, bend] = Band::closest(a, kind, ability.id, n.tone);
             need(kind, name); CHECK(bend > .83f && bend < 1.2f);
           }
-    if (c.clock.exists()) for (const char* kind : {"skipped", "rejoined"}) need(kind, "");
+    if (c.clock.exists()) { for (const char* kind : {"skipped", "rejoined", "stuck"}) need(kind, ""); for (const char* kind : {"counted", "minute", "pastime"}) need(kind, c.id); for (const char* layer : {"run", "race", "burst"}) need("works", layer); }
     if (c.rage.full > 0) for (const char* kind : {"rage", "raging", "calm"}) need(kind, c.id);
     for (const AbilityDef& ability : c.abilities) {
       if (!ability.exists()) continue;

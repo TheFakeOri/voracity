@@ -29,7 +29,7 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 fog;            // rgb, w density
   vec4 screen;         // w, h, 1/w, 1/h
   vec4 params;         // ibl intensity, exposure, vignette, hurt
-  vec4 envInfo;        // x specular mips - 1, y light count, z shadow map size, w how much of the slow second shows, see Environment::slow
+  vec4 envInfo;        // x specular mips - 1, y light count, z shadow map size, w how much of the slow second shows, see Environment::slow. Less than 0: how far another time has spread over it, see Environment::past
   vec4 sh[9];
   Light lights[MAX_LIGHTS];
   vec4 sky;            // rgb tint of the image-based light, w canopy shade
@@ -49,7 +49,7 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 page;           // x 1 = the world is a flat page, see page.frag; yz world -> uWalls, w metres its distances reach
   vec4 maw;            // the safe area: xy middle, z radius; w how much of its edge is there
   mat4 lastVp;         // the camera of the picture in uLast
-  vec4 mirror;         // x how many looks a reflection may take, 0 = there is no last picture to find it in; yzw unused
+  vec4 mirror;         // x how many looks a reflection may take, 0 = there is no last picture to find it in; yzw where in the picture and how far around the present is still seen, see Environment::present
 } F;
 
 struct InstanceRec {

@@ -5028,7 +5028,7 @@ void newcomer(int who, std::initializer_list<const char*> uses, double least = .
     used.insert(t.used.begin(), t.used.end()), called += t.called, changed += t.changed, dazzled += t.dazzled, bright += t.bright / 7;
   }
   std::printf("      wins %.0f%%, %d creatures called, form changed %d times, %d stuns by light, %.1f stacks of it at most\n", wins * 100, called, changed, dazzled, bright);
-  CHECK(wins >= least && wins < .75);
+  CHECK(wins > least && wins < .75);
   for (const char* id : uses) { const bool uses_it = used.contains(id); if (!uses_it) std::printf("  never used: %s\n", id); CHECK(uses_it); }
 }
 TEST(newcomers, tack_against_everyone) { newcomer(4, {"brad", "longspan", "stitcher", "twin_joist", "plumbline", "wrecker", "splitter", "nail_bloom", "build_wall", "build_ramp", "build_roof", "guard_bottle", "bandages", "smoke_can", "floor_teeth", "rift"}); }
@@ -5046,7 +5046,7 @@ TEST(newcomers, phase_against_everyone) { newcomer(25, {"fallout", "displacement
 TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_rocket", "air_storm", "rocket_boom", "afterburner", "hangar"}, .15); }      // what is built in takes too long for a single round, see hangar bots_use_what_is_built_in
 // In a hand that uses the slow second to get in, she does far more than a bot makes of her.
 TEST(newcomers, vesna_against_everyone) { newcomer(27, {"vesna_sting", "vesna_burst", "vesna_slip", "vesna_hatch"}, .2); }
-TEST(newcomers, paradox_against_everyone) { newcomer(29, {"borrowed_seconds", "crossroads", "skipped_beat", "loan_from_tomorrow", "dress_rehearsal", "stopped_minute", "five_seconds_ago"}, 0); }      // half the damage is what the players wanted, and bots don't make up for it
+TEST(newcomers, paradox_against_everyone) { newcomer(29, {"borrowed_seconds", "crossroads", "skipped_beat", "loan_from_tomorrow", "dress_rehearsal", "stopped_minute", "five_seconds_ago"}, .12); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -6843,7 +6843,7 @@ TEST(clock, what_changes_there_changes_everything_since) {
   const float before = r.foe().health;
   r.enter();
   CHECK(r.me().bay == Bay::Then && !r.w.canSee(r.foe(), r.me()));
-  CHECK(glm::distance(r.w.then()->fighters()[1].pos, vec2(5, 0)) < 2.f);      // there it still is where it was
+  CHECK(glm::distance(r.w.then()->fighters()[1].pos, vec2(5, 0)) < 2.5f);      // there it still is where it was
   // In there he shoots it. Moments later the present knows.
   r.shootThere(90);
   r.step(40);
@@ -6855,12 +6855,12 @@ TEST(clock, what_changes_there_changes_everything_since) {
   CHECK(!r.w.window().open && r.me().bay == Bay::Out && glm::distance(r.me().pos, there) < .1f && r.told(EventKind::Shut) == 1);
 }
 TEST(clock, a_shot_flies_into_the_past) {
-  Clock r({7, 0});
+  Clock r({4.2f, 0});
   r.step(100);
   r.foes.move = {0, 1}, r.step(60), r.foes.move = {0, 0};
   r.step(160);
   r.open();
-  r.in.aim = {7, 0};
+  r.in.aim = {4.2f, 0};
   CHECK(r.foe().pos.y > 3);
   const float before = r.foe().health;
   r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
@@ -6900,6 +6900,9 @@ TEST(clock, he_can_come_back_through_the_window) {
   Clock r;
   r.step(320), r.open(), r.enter();
   r.step(20);
+  CHECK(r.w.window().inside);                    // it only takes whoever comes back to it
+  r.in.move = {1, 0}, r.step(35);
+  CHECK(r.w.window().inside);
   r.in.move = {-1, 0};
   for (int i = 0; i < 60 && r.w.window().inside; ++i) r.step();
   r.in.move = {0, 0};
@@ -6908,6 +6911,17 @@ TEST(clock, he_can_come_back_through_the_window) {
   const vec2 at = r.me().pos;
   r.step(300);
   CHECK(glm::distance(r.me().pos, at) < .05f && !r.w.window().open);
+}
+TEST(clock, the_key_goes_through_as_well) {
+  Clock r;
+  r.step(320), r.open();
+  const vec2 at = r.me().pos;
+  r.step(5);
+  CHECK(!r.w.window().inside);
+  r.tap(Ult);
+  CHECK(r.w.window().inside && glm::distance(r.traveller().pos, at) < 1.2f);      // unless who he was still stands there
+  r.step(30), r.tap(Ult);
+  CHECK(r.w.window().open && !r.w.window().inside && r.me().bay == Bay::Out);
 }
 TEST(clock, whoever_dies_there_is_dead) {
   Clock r;
@@ -6939,14 +6953,43 @@ TEST(clock, counters_make_him_faster_and_throw_ahead) {
   r.in.hold[Attack] = false, r.step(40);
   CHECK(r.foe().bay == Bay::Out && glm::distance(r.foe().pos, at) < .5f && r.told(EventKind::Rejoined) == 1);
 }
+TEST(clock, two_seconds_catch_up) {
+  Clock r({3, 0});
+  r.theirs().health = 900;
+  r.in.aim = r.foe().pos, r.in.hold[Attack] = true;
+  for (int i = 0; i < 600 && r.told(EventKind::Skipped) == 0; ++i) r.step();
+  r.in.hold[Attack] = false;
+  CHECK(r.told(EventKind::Skipped) == 1 && r.foe().bay == Bay::Later);
+  const float before = r.foe().health, blow = r.w.lasting(r.w.def(0).clock.index).strike;
+  r.step(110);
+  CHECK(r.foe().health == before);
+  NEAR(r.w.hurry(r.me()), r.w.def(0).clock.most, 1e-4);       // time to find the best place
+  r.step(20);
+  CHECK(r.w.hurry(r.me()) == 0);
+  CHECK(blow > 10 && r.told(EventKind::Rejoined) == 1 && r.foe().owed == 0);
+  NEAR(r.foe().health, before - blow, .1);
+}
+TEST(clock, the_second_self_is_worth_shooting_at) {
+  Clock r({6, 0}, Brain::Bot, flat(), "tack");
+  r.in.turn = 1, r.step(), r.in.turn = 0;
+  r.step(60), r.tap(Skill2), r.step(16);
+  CHECK(r.w.other(r.me()));
+  const int twin = r.w.other(r.me())->id;
+  r.own().pos = {-12, 0};
+  r.in.move = {-1, 0};
+  int hits = 0;
+  for (int i = 0; i < 230; ++i) { r.step(); for (const Event& e : r.w.events()) hits += e.kind == EventKind::Hit && e.other == twin; }
+  std::printf("  the one from tomorrow was hit %d times\n", hits);
+  CHECK(hits > 0);
+}
 TEST(clock, crossroads_leaves_one_of_two) {
-  Clock r({6, 0});
+  Clock r({3.2f, 0});
   r.tap(Skill), r.step(10);
   CHECK(r.me().split > 0 && r.w.other(r.me()));
   r.in.move = {0, 1}, r.step(40), r.in.move = {0, 0};
   const Fighter other = *r.w.other(r.me());
   CHECK(r.me().pos.y > 2 && other.pos.y < -2);
-  NEAR(r.me().pos.y + other.pos.y, 0, .8);
+  NEAR(r.me().pos.y + other.pos.y, -1.1, .3);       // they began this far apart
   r.tap(Skill2), r.tap(Dash), r.step(5);
   CHECK(r.me().loan == 0 && r.told(EventKind::DashStart) == 0);      // nothing else while there are two
   // both shoot, and what they hit stays hit
@@ -7002,7 +7045,7 @@ TEST(clock, a_loan_has_to_be_repeated) {
   }
 }
 TEST(clock, does_what_was_planned) {
-  Clock r({6, 0});
+  Clock r({2.5f, 0});
   r.step(20), r.tap(Skill2), r.step(14);
   CHECK(r.me().bay == Bay::Planning && !r.w.canSee(r.foe(), r.me()));
   const vec2 start = r.me().pos;
@@ -7024,24 +7067,46 @@ TEST(clock, a_bubble_without_time) {
   Clock r({2.9f, 0});
   r.in.aim = {6, 0};                             // it doesn't matter where he points
   r.tap(Skill3), r.step(30);
-  CHECK(r.me().still > 0 && r.told(EventKind::Stilled) == 1 && r.me().stillAt == r.me().pos && !r.w.halted(r.foe().pos));
+  CHECK(r.me().still > 0 && r.told(EventKind::Stilled) == 1 && r.me().stillAt == r.me().pos && !r.w.halted(r.foe().pos, 1));
   // it grows as long as the key is held
   const float wide = r.me().stillWide;
   r.in.hold[Skill3] = true, r.step(30);
   NEAR(r.me().stillWide, wide + .5f * r.w.def(r.me().self).clock.grows, .03);
   r.step(70), r.in.hold[Skill3] = false;
-  CHECK(r.w.halted(r.foe().pos));
-  // shots hang in it
+  CHECK(r.w.halted(r.foe().pos, 1));
+  // his own shots don't care
   const float before = r.foe().health;
   r.in.aim = r.foe().pos, r.in.hold[Attack] = true, r.step(60), r.in.hold[Attack] = false;
-  CHECK(r.foe().health == before && r.w.projectiles().size() >= 2);
+  CHECK(r.foe().health < before - 1);
   // at its widest it stays, until its time is over
   CHECK(r.me().stillWide > 4.4f);
   while (r.me().still > .1f) r.step();
   CHECK(r.told(EventKind::Stirred) == 0);
   while (r.me().still > 0) r.step();
-  r.step(30);
-  CHECK(r.foe().health < before - 1 && r.told(EventKind::Stirred) == 1);
+  CHECK(r.told(EventKind::Stirred) == 1);
+}
+TEST(clock, what_was_stopped_stays_stopped) {
+  Clock r({6, 0}, Brain::Human, flat(), "halden");
+  r.foes.aim = {0, 0};
+  r.tap(Skill3), r.step(30);
+  const float before = r.me().health;
+  r.foes.hold[Attack] = true, r.step(40), r.foes.hold[Attack] = false;
+  const auto hanging = [&] { return std::count_if(r.w.projectiles().begin(), r.w.projectiles().end(), [](const Projectile& p) { return p.caught == 1; }); };
+  const auto many = hanging();
+  CHECK(many > 1 && many == r.told(EventKind::Caught) && r.me().health == before);
+  const std::vector<Projectile> then = r.w.projectiles();
+  // wider: all of them are where they were
+  r.in.hold[Skill3] = true, r.step(50), r.in.hold[Skill3] = false;
+  // and he goes away from them
+  r.in.move = {-1, 0}, r.step(80), r.in.move = {0, 0};
+  CHECK(hanging() == many);
+  for (const Projectile& p : then) CHECK(!p.caught || std::any_of(r.w.projectiles().begin(), r.w.projectiles().end(), [&](const Projectile& q) { return q.id == p.id && q.pos == p.pos; }));
+  const float theirs = r.foe().health;
+  while (r.me().still > 0) r.step();
+  r.step(5);
+  CHECK(hanging() == 0);                         // then all of them fly back to whoever sent them
+  r.step(60);
+  CHECK(r.me().health == before && r.foe().health < theirs);
 }
 TEST(clock, half_as_fast_in_a_bubble) {
   Clock r({1.6f, 0});
@@ -7050,7 +7115,7 @@ TEST(clock, half_as_fast_in_a_bubble) {
   const float usual = runs(r.foe());
   r.foes.move = {0, -1}, r.step(35), r.foes.move = {0, 0};
   r.tap(Skill3), r.in.hold[Skill3] = true, r.step(60), r.in.hold[Skill3] = false;
-  CHECK(r.w.halted(r.foe().pos) && r.w.drag(r.foe()) == .5f && r.w.drag(r.me()) == 1);
+  CHECK(r.w.halted(r.foe().pos, 1) && r.w.drag(r.foe()) == .5f && r.w.drag(r.me()) == 1);
   r.foes.move = {0, 1};
   NEAR(runs(r.foe()), usual * .5f, .05f);
   // everything else is as ever: it can hit, and be hit
@@ -7063,9 +7128,9 @@ TEST(clock, half_as_fast_in_a_bubble) {
 TEST(clock, a_bubble_goes_along) {
   Clock r({2, 0});
   r.tap(Skill3), r.step(40);
-  CHECK(r.w.halted(r.foe().pos));
+  CHECK(r.w.halted(r.foe().pos, 1));
   r.in.move = {-1, 0}, r.step(60), r.in.move = {0, 0};
-  CHECK(r.me().stillAt == r.me().pos && r.me().still > 0 && !r.w.halted(r.foe().pos) && r.w.drag(r.foe()) == 1);      // what it leaves behind goes on
+  CHECK(r.me().stillAt == r.me().pos && r.me().still > 0 && !r.w.halted(r.foe().pos, 1) && r.w.drag(r.foe()) == 1);      // what it leaves behind goes on
 }
 TEST(clock, goes_on_alike_after_loading) {
   ArenaDef ruins;

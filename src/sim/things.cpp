@@ -703,7 +703,7 @@ void World::Ops::things() {
   stock();
   if (w.things_.empty() && w.built_.empty()) return;
   std::vector<Thing> fresh;
-  for (Thing& t : w.things_) if (!w.halted(t.pos)) live(t, fresh);
+  for (Thing& t : w.things_) if (!w.halted(t.pos, t.team)) live(t, fresh);
   for (const Thing& t : w.things_) {
     if (!t.gone) continue;
     Event& ev = emit(EventKind::Gone, w.fighters_[size_t(t.owner)], dirOf(t.angle), t.taker);

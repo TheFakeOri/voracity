@@ -257,12 +257,12 @@
       "about": "He kept the clock of Knellwater. The night the water came he held its hands back, to give everybody one more hour, and the hour tore. Half of him walked through it in a minute, the other half waited forty years on the far side. He wears what is left of the dial, and he still owes that hour to somebody.",
       "weight": 2, "reach": 3, "speed": 2, "trick": 5,
       "moves": {
-        "borrowed_seconds": "Every bullet leaves a second on whoever it hits, and he gets faster for each. Twelve of them throw that enemy two seconds ahead.",
+        "borrowed_seconds": "Every bullet leaves a second on whoever it hits, and he gets faster for each. Twelve throw that enemy two seconds ahead, and strike as it returns.",
         "crossroads": "Two of him, one the mirror image of the other, for three seconds. Then choose which one was real.",
         "skipped_beat": "He leaves out the moment in which he would have crossed the ground.",
         "loan_from_tomorrow": "Tomorrow's Paradox comes and fights beside him. Afterwards he has to do everything it did.",
         "dress_rehearsal": "He is gone for three seconds and shows what he will do. Then a second one does it while he fights on.",
-        "stopped_minute": "A bubble around him in which shots stand still and enemies move at half speed. Hold the key to widen it.",
+        "stopped_minute": "A bubble around him that stops enemy shots and slows enemies. When it ends, the shots fly back. Hold the key to widen it.",
         "five_seconds_ago": "A window into the arena as it was five seconds ago. What he changes there is changed here."
       },
       "keys": {
