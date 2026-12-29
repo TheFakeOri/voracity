@@ -5,7 +5,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32, ScoreKey = 19ull << 32, DreadKey = 20ull << 32, MinuteKey = 21ull << 32, PastKey = 22ull << 32, WorksKey = 23ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32, ScoreKey = 19ull << 32, DreadKey = 20ull << 32, MinuteKey = 21ull << 32, PastKey = 22ull << 32, WorksKey = 23ull << 32, LeakKey = 24ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr const char* kLayers[] = {"_calm", "_pulse", "_drive", "_last"};      // of the music
@@ -20,7 +20,8 @@ void Sounds::newMatch(const World& w) {
   met_ = struck_ = peak_ = rest_ = 0;
   for (float& l : works_) l = 0;
   stage_.assign(w.fighters().size(), 0);
-  level_.assign(w.fighters().size(), 0);
+  level_.assign(w.fighters().size(), 0), rang_.assign(w.fighters().size(), 0);
+  root_.assign(w.fighters().size(), 2), heard_.clear();
   opening_ = w.phase() == Phase::Countdown && w.phaseTime() < 0 && w.round() == 1;
   if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
 }
@@ -54,7 +55,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   Play p; p.pos = e.pos; p.owner = e.fighter; p.seconds = e.amount;
   switch (e.kind) {
     case EventKind::CastStart: if (ability) audio_.cue("cast", f.castRaged && audio_.has("cast", ability->id + "+rage") ? ability->id + "+rage" : ability->id, p); break;
-    case EventKind::EffectFired: p.seconds = 0; audio_.cue("fire", e.fx, p); break;
+    case EventKind::EffectFired: p.seconds = 0; if (def.music.exists() && (e.fx.starts_with("reed") || e.fx.ends_with("finale"))) p.pitch = bent(e.fighter); audio_.cue("fire", e.fx, p); break;
     case EventKind::DashStart: p.seconds = 0; p.pitch = 1 + .025f * e.amount; audio_.cue("dash", e.fx, p); break;     // every chained hop a little higher
     case EventKind::DashEnd: p.seconds = 0; audio_.cue("dashend", ability ? ability->id : std::string(), p); break;
     case EventKind::HopMissed: audio_.cue("hopmissed", def.id, p); break;
@@ -143,10 +144,14 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       p.seconds = 0;
       if (int(e.amount) < Near) { audio_.cue("sour", def.id, p); break; }
       if (int(e.amount) < Sharp) p.volume *= .8f;
-      if (ability) audio_.cue(int(e.amount) >= Sharp ? "sharp" : "note", w.ability(f, e.slot).id + "_" + e.fx, p);
+      if (ability) {
+        const auto [stop, bend] = Band::closest(audio_, "note", w.def(e.def).ability(e.slot, 0).id, e.item);
+        p.volume *= 1 + .06f * float(f.level);            // over a band that grows as well
+        p.pitch = bend, audio_.cue(int(e.amount) >= Sharp ? "sharp" : "note", stop, p);
+      }
       break;
     case EventKind::Missed: p.seconds = 0; audio_.cue("missed", def.id, p); break;
-    case EventKind::Sung: p.seconds = 0; if (e.amount > 0 && e.note == 0) audio_.cue("flawless", def.id, p); break;
+    case EventKind::Sung: p.seconds = 0; if (e.note == -2) audio_.cue("collapse", def.id, p); else if (e.amount > 0 && e.note == 0) audio_.cue("flawless", def.id, p); break;
     case EventKind::Refitting: if (e.fighter == me) audio_.cue("refitting", def.id, flat); break;       // nobody else is there
     case EventKind::Fitted: if (e.fighter == me) audio_.cue("fitted", def.id, flat); break;
     case EventKind::Seized: audio_.cue("seized", def.id, p); break;
@@ -265,34 +270,76 @@ void Sounds::fighter(const World& w, const Fighter& f) {
   if (!f.enraged) return;
   audio_.hold(RageKey | uint32_t(f.id), "raging", w.def(f.def).id, p);
 }
-// The beat goes on for as long as the round does, and a song plays over it. Both are heard where the picture shows them.
+// His music goes on for as long as the round does: a theme of his own between the songs, with a blow of the whole band on every beat, which is when he
+// should strike, and the music of the song while he plays one. Both are heard where the picture shows them.
+bool Sounds::compose(const std::string& name, const SongDef::Piece& piece, int verse, int beat, int level, int hand, bool swells) {
+  if (!audio_.composed(name)) audio_.compose(name, band_.score(piece, verse, beat, level, hand, swells));
+  return true;
+}
+float Sounds::bent(int fighter) const {
+  if (size_t(fighter) >= root_.size()) return 1;
+  const int up = (root_[size_t(fighter)] - 2 + 17) % 12 - 5;       // they were recorded in D
+  return std::pow(2.f, float(up) / 12);
+}
 void Sounds::music(const World& w, const Fighter& f) {
   const CharacterDef& d = w.def(f.def);
-  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0), level_.resize(w.fighters().size(), 0);
+  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0), level_.resize(w.fighters().size(), 0), rang_.resize(w.fighters().size(), 0), root_.resize(w.fighters().size(), 2);
   const int stage = d.music.stage(f.run), before = std::exchange(stage_[size_t(f.id)], stage), was = std::exchange(level_[size_t(f.id)], int(f.level));
   if (w.phase() != Phase::Fighting) return;
   pulse_ = true;
   Play p; p.pos = f.pos; p.owner = f.id;
-  if (const int up = std::max(stage > before ? stage : 0, f.level > was ? int(f.level) : 0); up > 0) audio_.cue("stage", d.id + "_" + std::to_string(std::min(up, 3)), p);
-  if (f.id != me_) p.volume = f.playing() ? .6f : .35f;      // somebody else's beat is only a warning
-  const uint32_t who = uint32_t(f.id) << 8;
+  const bool rings = f.playing() && f.songChord;
+  if (!std::exchange(rang_[size_t(f.id)], uint8_t(rings)) && rings) { Play all = p; all.volume = .35f + .65f * std::min(1.f, w.earned(f)); audio_.cue("chord", d.id, all); }      // under whatever this song ends with
+  if (f.level > was && w.again(f)) audio_.cue("encore", d.id, p);
+  else if (const int up = std::max(stage > before ? stage : 0, f.level > was ? 1 + int(f.level) / 3 : 0); up > 0) audio_.cue("stage", d.id + "_" + std::to_string(std::min(up, 3)), p);
+  if (f.playing() && f.bellows < .95f) {
+    Play air = p; air.volume = (1 - f.bellows) * (1 - f.bellows) * (f.id == me_ ? 1.f : .4f);
+    audio_.hold(LeakKey | uint32_t(f.id), "leak", d.id, air);
+  }
+  if (f.id != me_) p.volume = f.playing() ? .6f : .4f;       // somebody else's beat is only a warning
+  const uint32_t who = uint32_t(f.id) << 24;
   const float at = float(f.songAt) + ahead_;
-  const auto pulse = [&](int n) { audio_.follow(PulseKey | who | uint32_t(n) | uint32_t(w.beat(f)) << 20, "pulse", d.id + "_" + std::to_string(n) + "_" + std::to_string(w.beat(f)), p, double(float(f.pulse) + ahead_) * World::kStep); };
+  const auto name = [](const std::string& piece, int verse, int beat, int level, int hand) { return piece + "-" + std::to_string(verse) + "-" + std::to_string(beat) + "-" + std::to_string(level) + "-" + std::to_string(hand); };
   if (f.playing()) {
-    const SongDef& song = w.song(f);
-    const std::string& name = d.ability(f.songSlot, f.songPick).id;
-    for (uint32_t k = 0; k < 3; ++k) if (f.sustained[k] > 0) audio_.hold(NoteKey | who | k << 6 | f.sustained[k], "sustain", name + "_" + w.sheet(f).notes[size_t(f.sustained[k] - 1)].tone, p);
+    const SongDef::Piece& piece = w.piece(f);
+    const std::string& song = d.ability(f.songSlot, f.songPick).id;
+    for (uint32_t k = 0; k < 3; ++k) if (f.sustained[k] > 0) {
+      const auto [stop, bend] = Band::closest(audio_, "sustain", song, w.sheet(f).notes[size_t(f.sustained[k] - 1)].tone);
+      Play held = p; held.pitch = bend;
+      audio_.hold(NoteKey | uint64_t(who) | k << 6 | f.sustained[k], "sustain", stop, held);
+    }
     // The part before goes on until the first beat of the new one.
-    const int part = at >= 0 ? f.songPart : f.songPart - 1, beat = at >= 0 ? f.songBeat : w.beat(f);
+    const int part = at >= 0 ? f.songPart : f.songPart - 1, beat = at >= 0 ? f.songBeat : w.beat(f), most = band_.levels(piece.band);
+    const int next = f.songPart + 1, level = std::min(most, int(f.level)), hand = f.touch;
+    compose(song + piece.id + name("", piece.part(f.songPart), f.songBeat, level, hand), piece, piece.part(f.songPart), f.songBeat, level, hand);
+    if (size_t(next) < piece.parts.size() || w.applauded(f)) for (const int l : {int(f.level) + 1, int(f.level)}) {      // so that it is ready when it comes
+      if (size_t(l) >= d.music.levels.size()) continue;
+      const int pace = d.music.speeds[f.speed].beats[size_t(l)];
+      compose(song + piece.id + name("", piece.part(next), pace, std::min(most, l), hand), piece, piece.part(next), pace, std::min(most, l), hand);
+    }
     if (part >= 0) {
-      const int verse = song.parts[size_t(part)];
-      if (f.level >= 2) pulse(2);                            // the drums come in
-      audio_.follow(SongKey | who | uint32_t(f.songSlot) << 4 | uint32_t(part & 15) | uint32_t(beat) << 20, "song", name + "_" + std::to_string(verse + 1) + "_" + std::to_string(beat), p,
-                    double(at >= 0 ? at : at + float(song.verses[size_t(verse)].beats * beat)) * World::kStep);
+      const int verse = piece.part(part), then = at >= 0 ? level : std::min(most, was);
+      const SongDef::Verse& v = piece.verses[size_t(verse)];
+      const float into = at >= 0 ? at : at + float(v.beats * beat);
+      if (const size_t b = size_t(std::max(0.f, into) / float(beat)); b < v.chords.size()) root_[size_t(f.id)] = v.chords[b].root;
+      if (at >= 0) heard_[f.id] = song + piece.id + name("", verse, beat, then, hand);
+      audio_.follow(SongKey | uint64_t(who) | uint32_t(part & 63) << 12 | uint32_t(beat), "score", heard_[f.id], p, double(into) * World::kStep);
       return;
     }
   }
-  for (int n = 0; n <= (f.playing() ? 0 : stage); ++n) pulse(n);
+  // Between the songs.
+  const SongDef::Piece& theme = band_.between();
+  if (theme.parts.empty()) return;
+  const int beat = w.beat(f), length = theme.verses.front().beats * beat;
+  const float now = float(f.pulse) + ahead_;
+  const int section = int(now / float(length)), verse = theme.part(section % int(theme.parts.size())), shown = f.playing() ? 0 : stage;
+  const int every = d.music.swell.every;
+  const auto swells = [&](int n) { return every > 0 && (n + 1) * theme.verses.front().beats % every == 0; };      // its last beats are those in which he should strike
+  const auto play = [&](int n) { return "theme" + name("", theme.part(n % int(theme.parts.size())), beat, shown, -1) + (swells(n) ? "+" : ""); };
+  compose(play(section), theme, verse, beat, shown, -1, swells(section));
+  if (now - float(section * length) > float(length) / 2) compose(play(section + 1), theme, theme.part((section + 1) % int(theme.parts.size())), beat, shown, -1, swells(section + 1));
+  if (const size_t b = size_t((now - float(section * length)) / float(beat)); b < theme.verses[size_t(verse)].chords.size()) root_[size_t(f.id)] = theme.verses[size_t(verse)].chords[b].root;
+  audio_.follow(PulseKey | uint64_t(who) | uint32_t(section & 255) << 12 | uint32_t(shown) << 8 | uint32_t(beat), "score", play(section), p, double(now - float(section * length)) * World::kStep);
 }
 void Sounds::meets(const World& w, const Fighter& f) {
   constexpr float kClose = 15;                 // metres: further away it is only somebody in the distance

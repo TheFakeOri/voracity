@@ -1,5 +1,6 @@
 #include "audio.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdio>
@@ -50,12 +51,24 @@ struct Audio::Impl {
   std::unordered_map<uint64_t, std::vector<Held>> held;
   glm::vec2 ear{0}, right{1, 0}; double now = 0, moved = -1; bool shifted = false; uint32_t nextVoice = 1, rng = 2463534242u;
 
+  struct Made : Clip { std::vector<Take> takes; Score score; };      // music that is put together here, see compose(). It has no file
+  std::deque<Made> made;
+  void mix(Made& m) {
+    std::vector<Take> takes = m.takes;
+    if (open) for (const Take& t : takes) for (int i = 0; i < 2000 && !quit && !t.clip->ready.load(std::memory_order_acquire); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(2));      // right after the start they are still being read
+    std::erase_if(takes, [](const Take& t) { return !t.clip->ready.load(std::memory_order_acquire); });
+    m.pcm = mixDown(takes, m.score.seconds, m.score.hall, m.score.tail, m.score.dark, m.score.volume);
+    m.channels = 2;
+    m.ready.store(true, std::memory_order_release);
+  }
+
   float random() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return float(rng >> 8) * (1 / 16777216.f); }
 
   static void feed(ma_device* d, void* out, const void*, ma_uint32 frames) { static_cast<Impl*>(d->pUserData)->mixer.mix(static_cast<float*>(out), int(frames)); }
 
   void load() { for (size_t i; !quit && (i = nextClip++) < clips.size();) if (!clips[i].late) load(clips[i]); }
   void load(Clip& c) {
+    if (c.path.empty()) return mix(static_cast<Made&>(c));
     std::ifstream in(c.path, std::ios::binary);
     const std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     int channels = 0, rate = 0; short* pcm = nullptr;
@@ -92,11 +105,12 @@ struct Audio::Impl {
     if (c.late && !c.asked) c.asked = true, later([this, &c] { load(c); });
     return c.ready.load(std::memory_order_acquire);
   }
-  size_t late() const { size_t sum = 0; for (const Clip& c : clips) if (c.late && c.ready.load(std::memory_order_acquire)) sum += c.pcm.size() * sizeof(int16_t); return sum; }
+  template <class F> void eachClip(F&& f) { for (Clip& c : clips) f(c); for (Made& m : made) f(static_cast<Clip&>(m)); }
+  size_t late() { size_t sum = 0; eachClip([&](const Clip& c) { if (c.late && c.ready.load(std::memory_order_acquire)) sum += c.pcm.size() * sizeof(int16_t); }); return sum; }
   void tidy() {                              // forgets what nobody plays any more, the longest unused first
     for (size_t all = late(); all > 0;) {
       Clip* oldest = nullptr;
-      for (Clip& c : clips) if (c.late && c.wanted < now && c.ready.load(std::memory_order_acquire) && c.users.load(std::memory_order_acquire) == 0 && (!oldest || c.wanted < oldest->wanted)) oldest = &c;
+      eachClip([&](Clip& c) { if (c.late && c.wanted < now && c.ready.load(std::memory_order_acquire) && c.users.load(std::memory_order_acquire) == 0 && (!oldest || c.wanted < oldest->wanted)) oldest = &c; });
       if (!oldest || (now - oldest->wanted < kKeeps && all <= kLateMost)) return;
       all -= oldest->pcm.size() * sizeof(int16_t);
       oldest->ready.store(false, std::memory_order_relaxed), oldest->asked = false;
@@ -237,6 +251,32 @@ void Audio::init(const std::string& assetDir, bool device, bool log) {
   for (size_t i = 0; i < kLoaders; ++i) a.loaders.emplace_back([&a] { a.load(); });
 }
 void Audio::finishLoading() { for (std::thread& t : impl_->loaders) t.join(); impl_->loaders.clear(); }
+
+bool Audio::composed(const std::string& name) {
+  if (impl_->silent) return true;
+  const auto s = impl_->sounds.find("score." + name);
+  if (s == impl_->sounds.end()) return false;
+  return impl_->there(*s->second.clips.front()), true;
+}
+void Audio::compose(const std::string& name, const Score& score, float reach) {
+  Impl& a = *impl_;
+  if (score.seconds <= 0 || composed(name)) return;
+  Impl::Made& m = a.made.emplace_back();
+  m.late = true, m.score = score;
+  for (const Score::Stroke& s : score.strokes) {
+    const std::vector<Part>* parts = a.find("band", s.sound);
+    if (!parts) continue;
+    for (const Part& part : *parts) {
+      if (part.sound->clips.empty()) continue;
+      const float volume = s.volume * part.sound->volume * part.volume, side = std::clamp(s.pan, 0.f, 1.f) * 1.5707963f;
+      m.takes.push_back({part.sound->clips.front(), part.sound->loop, s.at, s.length, double(s.pitch * part.pitch), volume * 1.4142f * std::cos(side), volume * 1.4142f * std::sin(side), s.attack, s.release});
+    }
+  }
+  Sound& sound = a.sounds["score." + name];
+  sound.name = "score." + name, sound.clips = {&m}, sound.reach = reach, sound.loop = true;
+  a.cues["score." + name] = {Part{&sound}};
+  a.there(m);
+}
 
 bool Audio::has(std::string_view kind, std::string_view what) const { return impl_->find(kind, what) != nullptr; }
 bool Audio::cue(std::string_view kind, std::string_view what, const Play& p) {

@@ -164,7 +164,8 @@
     "files": {
       "pell": {"texture": 2048},
       "great_organ": {},
-      "loose_bone": {"texture": 256}
+      "loose_bone": {"texture": 256},
+      "choir_pipe": {"texture": 256}
     }
   },
   "fulmar": {

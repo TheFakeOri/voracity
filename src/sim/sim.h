@@ -156,19 +156,26 @@ struct HopDef { float window = 0, gain = 0; int max = 0; std::string clip, land;
 enum Verdict : uint8_t { Unheard = 0, Off = 1, Near = 2, Sharp = 3 };   // of a press: nobody asks, off the beat, close to it, right on it
 // A song is played with the keys of the three skills: each of its notes has a moment and a key, and whoever hits it gets the effects of that key.
 // It has several parts. Each one that goes well makes the next one faster and stronger, and the song can be ended with its last chord at any time.
+// What the keys do belongs to the ability. The music is one of many pieces, each a file of its own in assets/songs, and nobody knows which one comes next.
 struct SongDef {
-  struct Note { int at = 0; uint8_t key = 0; int held = 0; std::string tone; };   // steps after the first beat; 0..2; steps it has to be held, 0 = a tap; what it sounds like, for the app
+  struct Note { int at = 0; uint8_t key = 0; int held = 0; uint8_t tone = 0; };   // steps after the first beat; 0..2; steps it has to be held, 0 = a tap; its pitch, 60 = middle C, for the app
   struct Sheet { int length = 0; std::vector<Note> notes; float worth = 1; };     // steps; in the order they are played; what one note counts, so that few notes do as much as many
-  struct Verse { int beats = 0; std::vector<Sheet> sheets; };                     // for each hand, at each of MusicDef::tempos
+  struct Chord { uint8_t root = 0, bass = 0; uint16_t tones = 0; bool operator==(const Chord&) const = default; };      // 0 = C .. 11 = B; a bit for each half tone above the root, bit 0 = the root itself
+  struct Verse { int beats = 0; std::vector<Sheet> sheets; std::vector<Chord> chords; };    // for each hand, at each of MusicDef::tempos; one chord for each beat, for the app
+  struct Piece { std::string id, name, by, band;  // by: whose it is; band: how it is accompanied, for the app
+    std::vector<Verse> verses; std::vector<uint8_t> parts;      // the verses in the order they are played
+    uint8_t encore = 0;                        // the verse that is played again and again after them
+    uint8_t part(int n) const { return size_t(n) < parts.size() ? parts[size_t(n)] : encore; } };
+  static constexpr size_t kPieces = 32;
   int lead = 0;                                // beats of warning before the first note, at least
-  std::vector<Verse> verses;
-  std::vector<uint8_t> parts;                  // the verses in the order they are played
+  std::vector<Piece> pieces; std::vector<std::string> files;     // files: where they came from
+  float notes = 40;                            // so many times the effects of its keys happen in a whole song, however many notes a piece has
   std::vector<Effect> keys[3];                 // for a note right on the beat. One that is only close to it does `World::kNearly` as much
   std::vector<Effect> sustain;                 // each half beat that a note is held
   std::vector<Effect> finale;                  // the last chord, for as much of the song as was played, and played well
   float spread = 0;                            // metres that the notes of the outer keys land to the left and to the right of the pointer
-  float encore = 0;                            // a whole song without a mistake takes this share off the wait
-  bool exists() const { return !verses.empty(); }
+  float flawless = 0;                          // a whole song without a mistake takes this share off the wait
+  bool exists() const { return !pieces.empty(); }
 };
 struct AbilityDef { std::string id, name, clip, fx; float cooldown = 1, castTime = 0, recover = 0, moveScale = 1; std::vector<Effect> effects;
   bool track = false;                          // the aim follows the mouse during the cast
@@ -244,22 +251,31 @@ struct RageDef { float full = 0;               // damage that fills it, 0 = this
 struct MusicDef {
   // What a player can choose: how fast the songs are, and which of two versions of their notes. Harder choices do more.
   struct Speed { std::string name; float power = 1; std::vector<int> beats; };    // steps from one beat to the next, for each level
-  struct Hand { std::string name; float power = 1; int sharp = 3, near = 6, late = 1; };   // steps that a press may be off, to either side; `late` more are forgiven afterwards, as pictures and sounds arrive late
+  // sharp, near: steps that a press may be off, to either side; `late` more are forgiven afterwards, as pictures and sounds arrive late.
+  // An organ needs wind, and mistakes let it out: `stray` of it for a key that nothing asked for, `miss` for a note that went by. A note right on time brings `mend` back.
+  // lead: beats more before the first note, to find the keys.
+  struct Hand { std::string name; float power = 1; int sharp = 3, near = 6, late = 1; float miss = .07f, stray = .12f, mend = .04f; int lead = 0; };
   static constexpr int kHands = 2;             // Easy never asks for two notes at once
   std::vector<Speed> speeds; Hand hands[kHands];
   std::vector<int> tempos;                     // all the beats in `speeds`, each once
   std::vector<float> levels;                   // how strong everything is on each level. A part played well leads to the next one
+  int encores = 0;                             // the last so many levels are only for encores: whoever played so well in all when the song ends goes on for up to so many more parts
+  float ovation = .75f;                        // that well
+  float breath = 3;                            // seconds in which no song can begin after one that ran out of wind
   float good = .5f, poor = .25f;               // the share of a part that has to be played for that, and to go on at all
   float carry = 2.5f;                          // seconds that the level lasts after a song, for the next one to start from
+  int top() const { return int(levels.size()) - 1 - encores; }     // the highest level without them
   float cut = .3f;                             // the share of the wait that is left for a song that ends at once
   int jam = 14;                                // steps for which a key is stuck after a wrong note
   float calm = 4;                              // seconds without a note until the run begins to fade
   struct Stage { int run = 0; float boost = 0; }; std::vector<Stage> stages;   // from so many notes in a row on: a fraction more damage. A mistake costs one stage
+  // Between the songs his own music swells: in the last `beats` of every `every` beats, blows in time do a fraction `boost` more damage.
+  struct Swell { int every = 0, beats = 0; float boost = 0; } swell;
   bool exists() const { return !speeds.empty(); }
   int choices() const { return int(speeds.size()) * kHands; }
   float power(int speed, int hand) const { return speeds[size_t(speed)].power * hands[hand].power; }
   size_t tempo(int beat) const { size_t n = 0; while (n + 1 < tempos.size() && tempos[n] != beat) ++n; return n; }
-  const SongDef::Sheet& sheet(const SongDef& s, int part, int hand, int beat) const { return s.verses[s.parts[size_t(part)]].sheets[size_t(hand) * tempos.size() + tempo(beat)]; }
+  const SongDef::Sheet& sheet(const SongDef::Piece& p, int part, int hand, int beat) const { return p.verses[p.part(part)].sheets[size_t(hand) * tempos.size() + tempo(beat)]; }
   int stage(int run) const { int n = 0; while (n < int(stages.size()) && run >= stages[size_t(n)].run) ++n; return n; }
   float boost(int run) const { const int n = stage(run); return n > 0 ? stages[size_t(n - 1)].boost : 0.f; } };
 struct GritDef { float share = 0, time = 0; };  // this share of the damage taken arrives late, spread over `time` seconds
@@ -607,6 +623,8 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t castBeat = Unheard;                  // how well the current cast was in time
   // The song it plays: the Slot, or -1; the choice of that key and the part; steps since the first beat of that part, below zero while it leads in, and its pace.
   int8_t songSlot = -1; uint8_t songPick = 0, songPart = 0; int songAt = 0, songBeat = 0;
+  uint8_t songPiece = 0; uint32_t heard[kInputSlots]{};       // which piece it is; a bit for each one that came lately, so that all come before any comes again
+  float bellows = 0;                           // 0..1, what is left in the organ. At nothing the song breaks down
   uint64_t songDone = 0;                       // a bit for each note of the part that is over, hit or not
   int songSharp = 0, songNear = 0, songWrong = 0;   // in this part: notes right on the beat, close to it, and mistakes
   int songFaults = 0; float songGood = 0;      // of the parts before: mistakes, and how well each went, added up
@@ -819,7 +837,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
   Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Unrolled, Recalled, Startled, Battered, Crumbled,
-  Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Caught };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1
+  Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Caught };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; bool then = false; };      // then: in the past behind a window, where only whoever has gone through it sees it
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -991,13 +1009,20 @@ public:
   const ThingDef& kind(const Thing& t) const { return def(t.def).things[size_t(t.kind)]; }
   // Music
   const SongDef& song(const Fighter& f) const { return def(f.def).ability(f.songSlot, f.songPick).song; }                     // the one being played
-  const SongDef::Sheet& sheet(const Fighter& f) const { return def(f.def).music.sheet(song(f), f.songPart, f.touch, f.songBeat); }    // the part of it that is on
+  const SongDef::Piece& piece(const Fighter& f) const { return song(f).pieces[f.songPiece]; }
+  const SongDef::Sheet& sheet(const Fighter& f) const { return def(f.def).music.sheet(piece(f), f.songPart, f.touch, f.songBeat); }    // the part of it that is on
+  // Beats until the music swells, 0 while it does, and -1 if it never will as things are. A blow that comes a little early belongs to the beat it was meant for.
+  float untilSwell(const Fighter&) const;
+  bool swells(const Fighter& f) const { return untilSwell(f) == 0; }
+  bool again(const Fighter& f) const { return f.playing() && size_t(f.songPart) >= piece(f).parts.size(); }     // an encore
   int beat(const Fighter& f) const { const MusicDef& m = def(f.def).music; return f.beat > 0 ? f.beat : m.speeds[f.speed].beats[f.level]; }
   const MusicDef::Hand& hand(const Fighter& f) const { return def(f.def).music.hands[f.touch]; }
   int toBeat(const Fighter& f) const;                        // steps to the closest beat, below zero if it is over
   Verdict judged(const Fighter& f, int off) const;           // a press that many steps before its moment
   float melody(const Fighter& f) const;                      // how well this part went so far, 0..1
-  float earned(const Fighter& f) const;                      // what the last chord would be worth now, 0..1: how much of the song was played, and how well
+  static constexpr int kOvation = 4;                         // beats of rest before an encore
+  bool applauded(const Fighter& f) const;                    // the song is at its end, and went so well up to now that it will go on
+  float earned(const Fighter& f) const;                      // what the last chord would be worth now, 0..1: how much of the song was played, and how well. Encores add to it
   float played(const Fighter& f) const;                      // how far the song is, 0..1
   float flair(const Fighter& f) const;                       // how much stronger the choice, the level and the run make everything
   const AbilityDef& casting(const Fighter& f) const { return def(f.def).ability(f.castSlot, f.castPick); }   // the cast in progress

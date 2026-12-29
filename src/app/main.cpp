@@ -163,7 +163,7 @@ int run(const Options& options) {
   Sounds sounds(audio);
   SoundFile recording;                    // a script has no sound device, so its sound goes to a file
   const bool recorded = scripted && !options.soundOut.empty();
-  if (!options.mute && (!scripted || recorded)) audio.init(assets, !scripted, options.log);
+  if (!options.mute && (!scripted || recorded)) audio.init(assets, !scripted, options.log), sounds.load(assets);
   if (recorded) audio.finishLoading();
   bool away = false;                      // the player has gone to another window, so the game is quiet
   const auto setVolume = [&] { audio.volume(scripted ? 1.f : away ? 0.f : settings.loudness()), audio.levels(Settings::loudness(settings.fight), Settings::loudness(settings.around), Settings::loudness(settings.menus), Settings::loudness(settings.music)); };

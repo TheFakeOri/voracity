@@ -1,0 +1,28 @@
+{
+  "name": "Sugar Plum",
+  "by": "Pyotr Tchaikovsky, 1892",
+  "band": "bones",
+  "parts": "A B A C A B D B",
+  "verses": {
+    "A": {
+      "chords": "Em . . . C . B .",
+      "easy": "g5 f#5 e5 - d5 c5 b4 b4",
+      "hard": "g5,e5 g5,f#5 d#5,e5 - d5,d5 c#5,c#5 c5,c5 b4"
+    },
+    "B": {
+      "chords": "Em . B . C Am B Em",
+      "easy": "e4 g4 f#4 d#5 e5 c5 b4 e5",
+      "hard": "e4,g4 b4 f#4,a4 d#5 e5,g5 c5,e5 b4,d#5 e5"
+    },
+    "C": {
+      "chords": "Am . Em . F# . B .",
+      "easy": "c5 e5 b4 g4 a#4 c#5 b4 f#4",
+      "hard": "c5,e5 a5 b4,e5 g5 a#4,c#5 e5,c#5 d#5,c#5 b4"
+    },
+    "D": {
+      "chords": "G . D . C . B .",
+      "easy": "g5 d5 f#5 a4 e5 g4 d#5 b4",
+      "hard": "g5,d5 b4,d5 f#5,d5 a4,d5 e5,c5 g4,c5 d#5,f#5 b4"
+    }
+  }
+}

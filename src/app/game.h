@@ -21,6 +21,7 @@
 #include "rift.h"
 #include "serpent.h"
 #include "shop.h"
+#include "choir.h"
 #include "song_view.h"
 #include "view_camera.h"
 namespace vor {
@@ -369,10 +370,13 @@ private:
   ViewCamera camera_;
   float aspect_ = 16.f / 9.f; glm::vec2 pointed_{9, 9};      // pointed_: where the pointer was, for the hangar
   Hud hud_;
-  SongView song_;
+  SongView song_; bool rang_ = false;           // rang_: the last chord of the player's song has sounded
+  Choir choir_;
+  float playing_ = 0;                                           // 0..1, how far the view has made way for the notes
   int beat_ = 0;
   int songs_ = MusicDef::kHands;              // see setSongs()
   float end_ = 0;                             // seconds that a press to end the song is remembered
+  bool plays_ = false, stale_[2]{};           // a song was on in the last frame; RB and LT were held when that changed
   void chooseSongs(const InputLayer&, int by);
   ShopPage page_;
   Builds builds_;

@@ -1,0 +1,23 @@
+{
+  "name": "Lullaby",
+  "by": "Johannes Brahms, 1868",
+  "band": "water",
+  "parts": "A B C A C",
+  "verses": {
+    "A": {
+      "chords": "F . . . . . . . . Gm C .",
+      "easy": "a4 c5 ~ a4 c5 ~ a4 f5 e5 d5 d5 c5",
+      "hard": "a4,a4 c5 ~ a4,a4 c5 ~ a4,c5 f5 e5 d5 d5 c5"
+    },
+    "B": {
+      "chords": "C . . . . . . . . . F .",
+      "easy": "g4 bb4 g4 g4 bb4 ~ g4 e5 c5 e5 f5 f4",
+      "hard": "g4,a4 bb4 g4 g4,a4 bb4 ~ g4,bb4 e5,d5 c5 e5 f5 f4+a4"
+    },
+    "C": {
+      "chords": "F Bb . . F . . Gm C . F .",
+      "easy": "f4 f5 ~ d5 c5 ~ a4 bb4 c5 g4 f4 f4",
+      "hard": "f4,f4 f5 ~ d5,bb4 c5 ~ a4,f4 bb4 c5 bb4,g4 f4 f4+a4"
+    }
+  }
+}

@@ -17,6 +17,7 @@
   "keys": [{ "clip": "note_1", "upper": true }, { "clip": "note_2", "upper": true }, { "clip": "note_3", "upper": true }],
   "falter": { "clip": "falter", "upper": true },
   "finish": { "clip": "finish", "strike": 0.05, "upper": true },
+  "choir": "choir_pipe",
   "sharp": { "clip": "strike_sharp", "strike": 0.055, "upper": true },
   "weapons": [
     { "stance": "organ", "fire": { "clip": "strike_a", "either": ["strike_b"], "strike": 0.055, "upper": true } }

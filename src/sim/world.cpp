@@ -337,7 +337,7 @@ void World::Ops::toHome(Fighter& f) {
   if (f.wild()) fresh.respawn = .8f + .15f * float(f.id % 7);      // one after the other, once the fight is on
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth), std::copy(std::begin(f.imbued), std::end(f.imbued), fresh.imbued);
   fresh.gold = f.gold, fresh.vivid = f.vivid;
-  fresh.speed = f.speed, fresh.touch = f.touch, fresh.songs = f.songs;
+  fresh.speed = f.speed, fresh.touch = f.touch, fresh.songs = f.songs, std::copy(std::begin(f.heard), std::end(f.heard), fresh.heard);
   std::copy(std::begin(f.boons), std::end(f.boons), fresh.boons);
   const HangarDef& hangar = w.def(f.self).hangar;
   if (hangar.keeps) std::copy(std::begin(f.fitted), std::end(f.fitted), fresh.fitted);
@@ -794,6 +794,7 @@ void World::Ops::fireEffects(Fighter& f) {
   const bool weapon = f.castSlot == Slot::Attack || f.castSlot == Slot::AltAttack;
   if (const MusicDef& music = w.def(f.def).music; music.exists()) {
     strength *= w.flair(f);
+    if (weapon && f.castBeat == Sharp && w.swells(f)) strength *= 1 + music.swell.boost;
     if (weapon && f.castBeat >= Near) strength *= 1 + std::max(0.f, w.stats(f).rate);      // the beat can't come sooner, so quicker hands hit harder
   }
   const Extent extent = w.extent(f, f.castSlot);

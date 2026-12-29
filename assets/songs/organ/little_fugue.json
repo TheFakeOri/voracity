@@ -1,0 +1,28 @@
+{
+  "name": "Little Fugue",
+  "by": "Johann Sebastian Bach, BWV 578",
+  "band": "organ",
+  "parts": "A B C A D B",
+  "verses": {
+    "A": {
+      "chords": "Gm . . . . . D .",
+      "easy": "g4 d5 bb4 g4 bb4 g4 f#4 d4",
+      "hard": "g4 d5 bb4 -,a4 g4,bb4 a4,g4 f#4,a4 d4"
+    },
+    "B": {
+      "chords": "Gm D Gm . D Gm D .",
+      "easy": "g4 a4 bb4 g4 d4 a4 f#4 a4",
+      "hard": "g4,d4 a4,d4 bb4,a4 g4,a4 d4,g4 a4,g4 f#4,g4 a4"
+    },
+    "C": {
+      "chords": "Cm F Bb Eb Am7b5 D Gm .",
+      "easy": "c5 a4 bb4 g4 c5 f#4 g4 g4",
+      "hard": "eb5,c5 a4,c5 d5,bb4 g4,bb4 c5,a4 f#4,a4 bb4,g4 g4+d5"
+    },
+    "D": {
+      "chords": "Dm . . . . . A .",
+      "easy": "d5 a5 f5 d5 f5 d5 c#5 a4",
+      "hard": "d5 a5 f5 -,e5 d5,f5 e5,d5 c#5,e5 a4"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Passacaglia",
+  "by": "Johann Sebastian Bach, BWV 582",
+  "band": "organ",
+  "parts": "A B A B",
+  "verses": {
+    "A": {
+      "chords": "Cm . . Cm/Eb Fm . G Ab . Fm G .",
+      "easy": "c4 g4 ~ eb4 f4 ~ g4 ab4 ~ f4 g4 d4",
+      "hard": "c4 g4,c5 eb5 eb4 f4,ab4 c5 g4 ab4,c5 f5 f4 g4,b4 d4"
+    },
+    "B": {
+      "chords": "Eb . G Cm . Fm G . . Cm . .",
+      "easy": "eb4 ~ b3 c4 ~ f4 g4 ~ g3 c4 ~ -",
+      "hard": "eb4,g4 bb4 b3 c4,eb4 g4 f4 g4,b4 d5 g4 c5,g4 eb4 c4+c5"
+    }
+  }
+}

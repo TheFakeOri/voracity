@@ -1,5 +1,6 @@
 #include "hangar_view.h"
 #include "hud.h"
+#include "song_view.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -197,13 +198,15 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
   const CharacterDef& def = world.def(f.def);
   Ui ui(s, screen, uiScale(screen));
   const bool creature = f.brain == Brain::Creature;
+  const bool plays = f.playing();
   const float w = creature && !def.summon.boss ? 78 : 112, h = creature ? 6 : 9;
   const glm::vec2 p = at / ui.k - glm::vec2(w / 2, h);
   const bool heats = def.abilities[Attack].heat.exists();
-  const float most = std::max(1.f, world.most(f)), ratio = saturate(f.health / most), lost = std::min(ratio, f.wound / most), strip = def.rage.exists() || heats ? 3.f : 0.f;       // the rage meter in small, or how hot the guns are
+  const float most = std::max(1.f, world.most(f)), ratio = saturate(f.health / most), lost = std::min(ratio, f.wound / most), strip = def.rage.exists() || heats || plays ? 3.f : 0.f;       // the rage meter in small, how hot the guns are, or how far a song has come
   ui.rect(Box{p, {w, h + (strip > 0 ? strip + 2 : 0)}}.grown(2), with(kInk, .86f), 2);
   if (strip > 0 && f.rage > 0) ui.rect({p + glm::vec2(0, h + 2), {w * f.rage, strip}}, f.enraged ? glm::vec4(.95f, .46f, .20f, 1) : glm::vec4(.62f, .30f, .20f, 1));
   if (heats && f.heat > 0) ui.rect({p + glm::vec2(0, h + 2), {w * f.heat, strip}}, heatColor(f, time_));
+  if (plays) ui.rect({p + glm::vec2(0, h + 2), {w * saturate(float(f.level + 1) / float(def.music.top() + 1)), strip}}, glm::mix(kBrass, kGlow, .5f + .5f * std::sin(time_ * 8)));
   if (view.chip > ratio) ui.rect({p + glm::vec2(w * ratio, 0), {w * (view.chip - ratio), h}}, {1.f, .9f, .72f, .95f});
   if (ratio > 0) {
     ui.shade({p, {w * ratio, h}}, glm::mix(color, kBone, .18f), color * glm::vec4(.78f, .78f, .78f, 1), {0, 1}, 1);
@@ -311,8 +314,7 @@ void Hud::music(Ui& ui, Box b, const World& world, const Fighter& f, const HudMo
   const auto percent = [](float more) { return "+" + whole(std::max(0.f, more) * 100) + "%"; };
   ui.rect(b, with(kInk, .80f), 3);
   if (f.playing()) {
-    const SongDef& song = world.song(f);
-    const int parts = int(song.parts.size());
+    const int parts = int(world.piece(f).parts.size());
     const float earned = world.earned(f), wide = 156 / float(parts);
     for (int i = 0; i < parts; ++i) {
       const Box part{{b.pos.x + 10 + wide * float(i), y - 4}, {wide - 5, 8}};
@@ -320,12 +322,14 @@ void Hud::music(Ui& ui, Box b, const World& world, const Fighter& f, const HudMo
       ui.rect(part, with(kBone, .16f), 1);
       if (over > 0) ui.shade({part.pos, {part.size.x * over, part.size.y}}, kBrass, kGlow, {1, 0}, 1);
     }
-    ui.text({b.pos.x + 176, y}, percent(world.flair(f) - 1), {19, f.level > 0 ? kGlow : kBone, kNarrow, .02f});
-    const std::string worth = whole(earned * 100) + "%";
     const Letters what{16, kDim, kNarrow, .03f}, much{19, earned > .5f ? kGlow : kBone, kNarrow, .02f, 2};
+    const float power = ui.text({b.pos.x + 176, y}, "Power", what);
+    ui.text({b.pos.x + 176 + power + 7, y}, percent(world.flair(f) - 1), {19, f.level > 0 ? kGlow : kBone, kNarrow, .02f});
+    const std::string worth = whole(earned * 100) + "%";
+    if (f.songChord) return;
     ui.text({b.right() - 10, y}, worth, much);
-    const float right = b.right() - 56 - Ui::width("End with a chord", what);
-    ui.text({right, y}, "End with a chord", what), ui.key({right - 8 - Ui::keyWidth("G", 21), y}, "G", 21);
+    const float right = b.right() - 56 - Ui::width("Last chord", what);
+    ui.text({right, y}, "Last chord", what), ui.key({right - 8 - Ui::keyWidth("G", 21), y}, "G", 21);
     return;
   }
   const int speed = std::min(mode.songs / MusicDef::kHands, int(m.speeds.size()) - 1), hand = mode.songs % MusicDef::kHands;
@@ -489,7 +493,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   const float clear = hb.pos.y - 12;
   for (const auto& [slot, usual] : kOrder) {
     if (!shows(def, slot)) continue;
-    const char* key = def.eyes.exists() && slot != kGrowing ? keyOf(def, slot) : usual;
+    const char* key = def.eyes.exists() && slot != kGrowing ? keyOf(def, slot) : f.playing() && controllerPrompts() && (slot == Skill || slot == Skill3) ? keyOf(def, Skill + Skill3 - slot) : usual;      // two buttons change places during a song
     if (slot == kGrowing && commands(def)) {
       // The piece that is ready first, and how long it still has to wait.
       const Box b{{x, base - kBox}, glm::vec2(kBox)};
@@ -557,6 +561,19 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const float left = calls ? 0.f : world.wait(f, i), size = slot == Ult ? kUlt : kBox;
     const float vain = i < SlotCount ? refused_[i] : 0.f, shake = saturate(vain * 2 - 1);
     const Box b{{x + std::sin(shake * 19) * 5 * shake, base - size}, glm::vec2(size)};
+    if (const int lane = f.playing() && f.act != Act::Dead ? (slot == Skill ? 0 : slot == Skill2 ? 1 : slot == Skill3 ? 2 : -1) : -1; lane >= 0) {      // during a song these three only play notes, in the colours of its lanes
+      const glm::vec4 c = SongView::ink(lane);
+      const float down = f.sustained[lane] > 0 ? 1.f : 0.f;
+      spots.push_back({b, i, pick, key, clear});
+      ui.soft(b, with(c, .20f + .45f * down), 12, 3);
+      ui.rect(b.grown(2), with(kInk, .92f), 4);
+      ui.picture(look.iconOf(i, pick), b, {.20f, .20f, .20f, 1}, 3);
+      ui.shade(b, with(c, .10f), with(c, .42f + .3f * down), {0, 1}, 3);
+      ui.frame(b, with(c, .85f), 2, 3);
+      ui.key({b.mid().x - Ui::keyWidth(key, 34) / 2, b.mid().y}, key, 34);
+      x += size + kGap;
+      continue;
+    }
     if (world.owns(f, i, pick)) spots.push_back({{{x, base - size}, glm::vec2(size)}, i, pick, key, clear});
     const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && (!world.affords(f, i, pick) || (a.wields && world.away(f)));
     const bool barred = !armed && !empty && !locked && f.act != Act::Dead && world.barred(f, i, pick), untimely = !calls && !world.timely(f, i, pick) || (f.split > 0 && i != Attack && i != Skill);

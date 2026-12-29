@@ -1,0 +1,18 @@
+{
+  "name": "Ride of the Valkyries",
+  "by": "Richard Wagner, 1856",
+  "band": "organ",
+  "parts": "A B A B",
+  "verses": {
+    "A": {
+      "chords": "Bm . . . . . D . . . . .",
+      "easy": "b4 d5 b4 d5 f#5 d5 f#5 a5 a4 d5 f#5 -",
+      "hard": "b4,f#4,b4 d5 b4 d5,b4,d5 f#5 d5 f#5,d5,f#5 a5 a4 d5,a4,d5 f#5 f#5"
+    },
+    "B": {
+      "chords": "D . . . . . F#m . . F# . .",
+      "easy": "d5 f#5 d5 f#5 a5 f#5 a5 c#6 c#5 f#5 a#5 -",
+      "hard": "d5,a4,d5 f#5 d5 f#5,d5,f#5 a5 f#5 a5,f#5,a5 c#6 c#5 f#5,c#5,f#5 a#5 f#5+a#5"
+    }
+  }
+}

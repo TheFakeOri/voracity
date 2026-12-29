@@ -355,6 +355,7 @@ struct Teller {
     near.extent = off.extent = extent;
     near.effects(a.near.empty() ? a.effects : a.near, strength, weapon), off.effects(a.effects, strength, weapon);
     if (!off.out.lines.empty()) note("Close to the beat: " + brief(near.out) + " damage. Off the beat: " + brief(off.out));
+    if (const MusicDef::Swell& swell = defs[size_t(def)].music.swell; weapon && swell.every > 0) note("When his music swells, for " + std::to_string(swell.beats) + " of every " + std::to_string(swell.every) + " beats, right on the beat does " + percent(swell.boost) + " more");
     for (const Effect& e : a.near) if (e.kind == EffectKind::Dash && e.invulnerable) note("Close to the beat is enough for nothing to hit you on the way");
   }
   // One part of a song in one line: what it does to them, and what it gives.
@@ -371,7 +372,11 @@ struct Teller {
     out.lines.erase(std::remove_if(out.lines.begin() + std::ptrdiff_t(from), out.lines.end(), gift), out.lines.end());
   }
   void song(const SongDef& s, const MusicDef& music) {
-    const float worth = s.verses.front().sheets[size_t(f && f->def == def ? f->touch : 0) * music.tempos.size()].worth;      // few notes do more each
+    // Pieces with few notes do more with each of them, so this is one of the usual kind.
+    const size_t hand = size_t(f && f->def == def ? f->touch : 0) * music.tempos.size();
+    float every = 0;
+    for (const SongDef::Piece& p : s.pieces) for (const uint8_t v : p.parts) every += float(p.verses[v].sheets[hand].notes.size()) / float(s.pieces.size());
+    const float worth = s.notes / every;
     constexpr const char* kKey[] = {"First key: ", "Second key: ", "Third key: "};
     const auto same = [&](int a, int b) { return std::equal(s.keys[a].begin(), s.keys[a].end(), s.keys[b].begin(), s.keys[b].end(), [](const Effect& x, const Effect& y) { return alike(x, y) && x.fx == y.fx; }); };
     for (int k = 0; k < 3; ++k) {
@@ -385,14 +390,18 @@ struct Teller {
     if (!s.sustain.empty()) before = "While you hold a long note, every half beat: ", part(s.sustain), out.notes.resize(told);
     if (!s.finale.empty()) before = "The last chord, after a perfect song: ", part(s.finale);
     before.clear();
-    note("A note close to the beat does " + percent(World::kNearly) + " as much, a wrong one jams its key");
+    note("A note close to the beat does " + percent(World::kNearly) + " as much");
+    const MusicDef::Hand& h = music.hands[f && f->def == def ? f->touch : 0];
+    note("A note missed costs " + percent(h.miss) + " of the organ's wind, a wrong key " + percent(h.stray) + ". Without wind the song breaks down: no chord, and the whole wait");
     std::string row;
-    for (const float level : music.levels) if (level > music.levels.front()) row += (row.empty() ? "" : ", ") + std::string("+") + percent(level / music.levels.front() - 1);
-    note("Each part played well makes the rest faster, and stronger: " + row);
-    note("End it early, and the chord is worth what you played and the wait is shorter" + (s.encore > 0 ? ". Without a mistake: " + percent(s.encore) + " shorter" : std::string()));
-    int notes = 0;
-    for (const SongDef::Verse& v : s.verses) notes = std::max(notes, int(v.sheets.back().notes.size()));
-    out.facts.push_back(std::to_string(s.parts.size()) + " parts of " + std::to_string(s.verses.front().beats) + " beats, up to " + std::to_string(notes) + " notes each");
+    note("Each part played well makes the rest faster, and stronger, up to +" + percent(music.levels[size_t(music.top())] / music.levels.front() - 1));
+    note("End it early, and the chord is worth what you played and the wait is shorter" + (s.flawless > 0 ? ". Without a mistake: " + percent(s.flawless) + " shorter" : std::string()));
+    if (music.encores > 0) note("Play " + percent(music.ovation) + " of it well and an encore follows, up to " + std::to_string(music.encores) + ": faster still, and the chord goes on growing. End it before you break down");
+    const SongDef::Piece& p = s.pieces.front();
+    if (s.pieces.size() > 1) out.facts.push_back("One of " + std::to_string(s.pieces.size()) + " songs, whichever comes");
+    int beats = 0;
+    for (const uint8_t v : p.parts) beats += p.verses[v].beats;
+    out.facts.push_back("About " + std::to_string(beats) + " beats, up to " + std::to_string(int(std::lround(60 / World::kStep / float(music.speeds[f && f->def == def ? f->speed : 0].beats[size_t(music.top())])))) + " a minute");
   }
   AbilityInfo done() {
     for (AbilityInfo::Line& l : out.lines) if (!l.how.empty()) l.how[0] = char(std::toupper(static_cast<unsigned char>(l.how[0])));

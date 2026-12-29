@@ -1,0 +1,28 @@
+{
+  "name": "Rondo alla Turca",
+  "by": "Wolfgang Amadeus Mozart, 1783",
+  "band": "bones",
+  "parts": "A B A C D B A C",
+  "verses": {
+    "A": {
+      "chords": "Am . . . . . . .",
+      "easy": "a4 c5 c5 e5 e5 a5 a5 c6",
+      "hard": "b4,a4,g#4,a4 c5 d5,c5,b4,c5 e5 f5,e5,d#5,e5 b5,a5 b5,a5 c6"
+    },
+    "B": {
+      "chords": "Em . . . B . Em .",
+      "easy": "a5 b5 g5 b5 a5 f#5 d#5 e5",
+      "hard": "a5,b5 b5,a5 g5,a5 b5,a5 g5,f#5 e5,f#5 d#5 e5"
+    },
+    "C": {
+      "chords": "A . . . D . E A",
+      "easy": "c#5 e5 e5 a5 f#5 d5 b4 a4",
+      "hard": "c#5,d5 e5 e5,f#5 e5,a5 f#5,e5 d5,f#5 b4,c#5 a4"
+    },
+    "D": {
+      "chords": "F . C . E . Am .",
+      "easy": "a4 c5 g4 c5 g#4 b4 a4 e4",
+      "hard": "a4,c5 f5 g4,c5 e5 g#4,b4 e5,d5 c5,b4 a4"
+    }
+  }
+}

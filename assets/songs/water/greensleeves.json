@@ -1,0 +1,28 @@
+{
+  "name": "Greensleeves",
+  "by": "Traditional, 16th century",
+  "band": "water",
+  "parts": "A B C D A B C D",
+  "verses": {
+    "A": {
+      "chords": "Dm . C . Dm . A .",
+      "easy": "f4 a4 g4 c4 f4 d4 e4 a3",
+      "hard": "f4,-,g4 a4,bb4,a4 g4,-,e4 c4,d4,e4 f4,-,d4 d4,c#4,d4 e4,-,c#4 a3"
+    },
+    "B": {
+      "chords": "Dm . C . Dm A Dm .",
+      "easy": "f4 a4 g4 c4 f4 c#4 d4 d4",
+      "hard": "f4,-,g4 a4,bb4,a4 g4,-,e4 c4,d4,e4 f4,e4,d4 c#4,b3,c#4 d4 d4"
+    },
+    "C": {
+      "chords": "F . C . Dm . A .",
+      "easy": "c5 a4 g4 e4 f4 d4 e4 a3",
+      "hard": "c5 c5,bb4,a4 g4,-,e4 c4,d4,e4 f4,-,d4 d4,c#4,d4 e4,-,c#4 a3"
+    },
+    "D": {
+      "chords": "F . C . Dm A Dm .",
+      "easy": "c5 a4 g4 e4 f4 c#4 d4 d4",
+      "hard": "c5 c5,bb4,a4 g4,-,e4 c4,d4,e4 f4,e4,d4 c#4,b3,c#4 d4 d4+a4"
+    }
+  }
+}

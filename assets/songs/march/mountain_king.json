@@ -1,0 +1,33 @@
+{
+  "name": "In the Hall of the Mountain King",
+  "by": "Edvard Grieg, 1875",
+  "band": "march",
+  "parts": "A B A B C D E D",
+  "verses": {
+    "A": {
+      "chords": "Dm . . . E . Eb .",
+      "easy": "d4 f4 a4 a4 g#4 e4 g4 eb4",
+      "hard": "d4,e4 f4,g4 a4,f4 a4 g#4,e4 g#4 g4,eb4 g4"
+    },
+    "B": {
+      "chords": "Dm . . . F . . .",
+      "easy": "d4 f4 a4 d5 c5 a4 f4 c5",
+      "hard": "d4,e4 f4,g4 a4,f4 a4,d5 c5,a4 f4,a4 c5 c5"
+    },
+    "C": {
+      "chords": "A . . . F . A .",
+      "easy": "a4 c#5 e5 e5 f5 c5 e5 c#5",
+      "hard": "a4,b4 c#5,d5 e5,c#5 e5 f5,c5 f5 e5,c#5 e5"
+    },
+    "D": {
+      "chords": "Dm . . . F . A Dm",
+      "easy": "d5 f5 a5 a5 c6 a5 e5 d5",
+      "hard": "d5,e5 f5,g5 a5,f5 a5 c6,a5 f5,a5 e5,c#5 d4+d5"
+    },
+    "E": {
+      "chords": "Dm . . . E . Eb .",
+      "easy": "d5 f5 a5 a5 g#5 e5 g5 eb5",
+      "hard": "d5,e5 f5,g5 a5,f5 a5,- g#5,e5 g#5,e5 g5,eb5 g5"
+    }
+  }
+}

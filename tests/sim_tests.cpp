@@ -1,3 +1,4 @@
+#include <random>
 // Self-contained tests of vor_sim. Arguments: [group or test name] [fights per arena].
 #include "sim/collide.h"
 #include "sim/sim.h"
@@ -3664,12 +3665,15 @@ TEST(blade, bad_files) {
 
 // ---- music: blows on the beat, and songs that are played key by key
 struct Stage : Rig {
-  static std::vector<CharacterDef> cast(int stages = 3) {
+  // Only the first piece of each ability and no encores, unless a test asks for them.
+  static std::vector<CharacterDef> cast(int stages = 3, int piece = 0, int encores = 0) {
     std::vector<CharacterDef> c(2);
     std::string err;
     CHECK(loadCharacter(VOR_ASSETS "/characters/pell.json", c[0], err));
     c[1] = brawler(), c[1].health = 100000;
     c[0].music.stages.resize(size_t(stages));
+    c[0].music.levels.resize(c[0].music.levels.size() - size_t(c[0].music.encores - encores)), c[0].music.encores = encores;
+    if (piece >= 0) for (AbilityDef& a : c[0].abilities) if (a.song.exists()) a.song.pieces = {a.song.pieces[size_t(piece) % a.song.pieces.size()]};
     for (AbilityDef& a : c[0].abilities) a.warmup = 0;
     CHECK(link(c, err));
     return c;
@@ -3678,7 +3682,7 @@ struct Stage : Rig {
   int missed = 0, wrong = 0;
   float sung = -1;
   std::vector<float> dealt;
-  Stage(vec2 foe = {5, 0}, int stages = 3) : Rig(flat(), cast(stages), 1, {0, 0}, Brain::Dummy, foe) {}
+  Stage(vec2 foe = {5, 0}, int stages = 3, int piece = 0, int encores = 0) : Rig(flat(), cast(stages, piece, encores), 1, {0, 0}, Brain::Dummy, foe) {}
   const MusicDef& music() const { return w.def(0).music; }
   void go(int n = 1) {
     while (n-- > 0) {
@@ -3711,7 +3715,7 @@ struct Stage : Rig {
     }
     for (int k : keys) in.hold[k] = false;
   }
-  int notes(int slot) const { int n = 0; const SongDef& s = w.def(0).abilities[slot].song; for (size_t p = 0; p < s.parts.size(); ++p) n += int(music().sheet(s, int(p), me().touch, w.beat(me())).notes.size()); return n; }
+  int notes(int slot) const { int n = 0; const SongDef::Piece& s = w.def(0).abilities[slot].song.pieces[0]; for (size_t p = 0; p < s.parts.size(); ++p) n += int(music().sheet(s, int(p), me().touch, w.beat(me())).notes.size()); return n; }
 };
 TEST(music, a_blow_is_judged_to_the_step) {
   for (int hand = 0; hand < MusicDef::kHands; ++hand)
@@ -3744,44 +3748,208 @@ TEST(music, hammering_is_worth_less_than_the_beat) {
   std::printf("  %.0f in time, %.0f without\n", a, b);
   CHECK(a > b * 1.5f);
 }
-TEST(music, every_song_can_be_played_without_a_mistake) {
-  for (int slot : {Skill, Skill2, Skill3, Ult})
-    for (int speed = 0; speed < 3; ++speed)
-      for (int hand = 0; hand < MusicDef::kHands; ++hand)
-        for (int off : {-3, 0, 4}) {
-          Stage s;
-          s.choose(speed, hand);
-          const SongDef song = s.w.def(0).abilities[slot].song;
-          const int notes = s.notes(slot);
-          s.open(slot);
-          CHECK(s.me().songPart == 0 && s.me().songAt <= -song.lead * s.w.beat(s.me()) + 1 && s.me().songAt > -(song.lead + 1) * s.w.beat(s.me()));
-          CHECK((s.me().pulse - s.me().songAt) % s.w.beat(s.me()) == 0);                   // the song begins on a beat
-          s.perform(off);
-          CHECK(s.verdicts[Sharp] == notes && s.verdicts[Near] == 0 && s.verdicts[Off] == 0 && s.missed == 0 && s.wrong == 0);
-          NEAR(s.sung, 1, 1e-4);
-          CHECK(s.me().cooldown[slot] <= s.w.def(0).abilities[slot].cooldown * (1 - song.encore));             // an encore comes sooner
-        }
-}
-TEST(music, easy_never_asks_for_two_notes_at_once) {
-  Stage s;
-  for (int slot : {Skill, Skill2, Skill3, Ult}) {
-    const SongDef& song = s.w.def(0).abilities[slot].song;
-    CHECK(song.parts.size() * size_t(song.verses[0].beats) >= 32);
-    for (const SongDef::Verse& v : song.verses)
-      for (size_t t = 0; t < s.music().tempos.size(); ++t) {
-        const SongDef::Sheet &easy = v.sheets[t], &hard = v.sheets[s.music().tempos.size() + t];
-        CHECK(easy.length == hard.length && easy.length == v.beats * s.music().tempos[t] && easy.notes.size() < hard.notes.size());
-        NEAR(easy.worth * float(easy.notes.size()), float(hard.notes.size()), .001);                          // the whole verse does as much
-        for (size_t i = 1; i < easy.notes.size(); ++i) CHECK(easy.notes[i].at - easy.notes[i - 1].at - easy.notes[i - 1].held >= s.music().tempos[t] / 2);
-      }
+TEST(music, his_music_swells_and_says_when_to_strike) {
+  Stage s({3, 0}, 0);
+  const MusicDef::Swell& swell = s.music().swell;
+  CHECK(swell.every == 16 && swell.beats == 4 && swell.boost > 0);
+  const int beat = s.w.beat(s.me());
+  std::vector<float> each;                                            // the damage of one blow on every beat
+  for (int n = 1; n <= swell.every * 2; ++n) {
+    const size_t before = s.dealt.size();
+    CHECK(s.w.swells(s.me()) == ((s.me().pulse + beat / 2) / beat % swell.every >= swell.every - swell.beats));
+    s.tapAt(Attack, 0), s.go(beat - 5);
+    each.push_back(s.dealt.size() > before ? s.dealt.back() : 0);
   }
+  const float usual = *std::min_element(each.begin(), each.end()), most = *std::max_element(each.begin(), each.end());
+  CHECK(usual > 0);
+  NEAR(most, usual * (1 + swell.boost), .01);
+  CHECK(std::count_if(each.begin(), each.end(), [&](float d) { return d > usual * 1.1f; }) == 2 * swell.beats);
+  s.open(Skill);
+  CHECK(!s.w.swells(s.me()) && s.w.untilSwell(s.me()) < 0);           // a song is its own swell
+}
+TEST(music, a_great_organ_goes_down_with_its_song) {
+  Stage s;
+  s.open(Ult), s.go(90);
+  CHECK(s.w.things().size() == 1);
+  s.end(), s.go(120);
+  CHECK(!s.me().playing() && s.w.things().empty());
+}
+TEST(music, every_song_can_be_played_without_a_mistake) {
+  int songs = 0;
+  for (int slot : {Skill, Skill2, Skill3, Ult})
+    for (size_t piece = 0, all = Stage::cast(3, -1)[0].abilities[slot].song.pieces.size(); piece < all; ++piece)
+      for (int choice = 0; choice < 6; ++choice) {
+        Stage s({5, 0}, 3, int(piece));
+        s.choose(choice / 2, choice % 2);
+        const SongDef song = s.w.def(0).abilities[slot].song;
+        const int notes = s.notes(slot);
+        s.open(slot);
+        const int lead = song.lead + s.w.hand(s.me()).lead;
+        CHECK(s.me().songPart == 0 && s.me().songAt <= -lead * s.w.beat(s.me()) + 1 && s.me().songAt > -(lead + 1) * s.w.beat(s.me()));
+        CHECK((s.me().pulse - s.me().songAt) % s.w.beat(s.me()) == 0);                   // the song begins on a beat
+        s.perform((choice + int(piece)) % 3 * 3 - 3);
+        CHECK(s.verdicts[Sharp] == notes && s.verdicts[Near] == 0 && s.verdicts[Off] == 0 && s.missed == 0 && s.wrong == 0);
+        NEAR(s.sung, 1, 1e-4);
+        CHECK(s.me().cooldown[slot] <= s.w.def(0).abilities[slot].cooldown * (1 - song.flawless));             // and the next one comes sooner
+        songs += choice == 0;
+      }
+  std::printf("  %d songs\n", songs);
+  CHECK(songs >= 28);
+}
+TEST(music, songs_are_long_and_easy_ones_ask_for_one_note_at_a_time) {
+  const std::vector<CharacterDef> c = Stage::cast(3, -1);
+  const MusicDef& m = c[0].music;
+  for (int slot : {Skill, Skill2, Skill3, Ult}) {
+    const SongDef& song = c[0].abilities[slot].song;
+    std::set<std::string> names;
+    for (const SongDef::Piece& p : song.pieces) {
+      names.insert(p.name);
+      int beats = 0;
+      for (const uint8_t v : p.parts) beats += p.verses[v].beats;
+      CHECK(slot == Ult ? beats >= 48 : beats >= 60 && beats <= 72);
+      CHECK(!p.by.empty() && !p.band.empty());
+      for (int hand = 0; hand < MusicDef::kHands; ++hand) {
+        float worth = 0;
+        for (size_t i = 0; i < p.parts.size(); ++i) { const SongDef::Sheet& s = m.sheet(p, int(i), hand, m.tempos[0]); worth += s.worth * float(s.notes.size()); }
+        NEAR(worth, song.notes, .01);                                                // a whole song does the same, whatever it is
+      }
+      for (const SongDef::Verse& v : p.verses)
+        for (size_t t = 0; t < m.tempos.size(); ++t) {
+          const SongDef::Sheet &easy = v.sheets[t], &hard = v.sheets[m.tempos.size() + t];
+          CHECK(int(v.chords.size()) == v.beats && easy.length == hard.length && easy.length == v.beats * m.tempos[t] && easy.notes.size() <= hard.notes.size());
+          for (size_t i = 1; i < easy.notes.size(); ++i) CHECK(easy.notes[i].at - easy.notes[i - 1].at - easy.notes[i - 1].held >= m.tempos[t] * 2 / 7);
+          bool used[3]{};
+          for (const SongDef::Note& n : hard.notes) used[n.key] = true;
+          CHECK(used[0] + used[1] + used[2] >= 2);
+        }
+    }
+    CHECK(names.size() == song.pieces.size());
+  }
+}
+TEST(music, every_piece_comes_before_any_comes_again) {
+  Stage s({5, 0}, 3, -1);
+  const size_t all = s.w.def(0).abilities[Skill].song.pieces.size();
+  std::vector<int> came;
+  for (size_t i = 0; i < all * 3; ++i) {
+    s.open(Skill), came.push_back(s.me().songPiece), s.end();
+    const_cast<Fighter&>(s.me()).cooldown[Skill] = 0, s.go(12);
+  }
+  std::set<int> first(came.begin(), came.begin() + std::ptrdiff_t(all));
+  CHECK(first.size() == all);
+  for (size_t i = 1; i < came.size(); ++i) CHECK(came[i] != came[i - 1]);
+  std::vector<int> order(came.begin(), came.begin() + std::ptrdiff_t(all));
+  CHECK(!std::is_sorted(order.begin(), order.end()));
+}
+// How much somebody gets out of a song who plays it like this. The first: whether a key is pressed for a note, the second: which other keys go down with it.
+struct Player { const char* name; float hits, strays; bool all; };
+float playedBy(const Player& p, int hand, int& broke, int& sung) {
+  float dealt = 0;
+  constexpr int keys[3] = {Skill, Skill2, Skill3};
+  for (int seed = 0; seed < 4; ++seed) {
+    std::mt19937 rng(unsigned(seed + 1));
+    const auto chance = [&](float c) { return float(rng() % 1000) < c * 1000; };
+    Stage s({2.5f, 0}, 3, seed, 2);
+    s.choose(1, hand);
+    for (int round = 0; round < 2; ++round) {
+      s.open(Skill), s.sung = -1, s.wrong = 0;
+      std::set<int> skipped, decided, slipped;
+      int part = -1;
+      while (s.me().playing()) {
+        const SongDef::Sheet v = s.w.sheet(s.me());
+        if (part != int(s.me().songPart)) part = s.me().songPart, skipped.clear(), decided.clear(), slipped.clear();
+        for (int k : keys) s.in.hold[k] = false;
+        for (size_t i = 0; i < v.notes.size(); ++i) {
+          const int at = s.me().songAt + 1 - v.notes[i].at;
+          if (at < 0 || at > v.notes[i].held) continue;
+          if (decided.insert(int(i)).second) { if (!chance(p.hits)) skipped.insert(int(i)); else if (chance(p.strays)) slipped.insert(int(i)); }
+          if (p.all) for (int k : keys) s.in.hold[k] = true;
+          else if (skipped.count(int(i))) continue;
+          else s.in.hold[keys[(v.notes[i].key + (slipped.count(int(i)) ? 1 : 0)) % 3]] = true;
+        }
+        s.go();
+        if (s.w.again(s.me())) s.end();
+      }
+      for (int k : keys) s.in.hold[k] = false;
+      broke += s.wrong == -2, ++sung;
+      s.go(60);
+      for (float& c : const_cast<Fighter&>(s.me()).cooldown) c = 0;
+    }
+    for (float d : s.dealt) dealt += d;
+  }
+  return dealt / 8;
+}
+TEST(music, pressing_every_key_breaks_the_song) {
+  const Player all[] = {{"all notes", 1, 0, false}, {"a decent player: 85% of them, 5% on a wrong key", .85f, .05f, false}, {"a beginner: 70% of them, 10% on a wrong key", .70f, .10f, false}, {"all three keys for every note", 1, 0, true}};
+  for (int hand = 0; hand < MusicDef::kHands; ++hand) {
+    float did[4];
+    int broke[4]{};
+    for (int i = 0; i < 4; ++i) {
+      int sung = 0;
+      did[i] = playedBy(all[i], hand, broke[i], sung);
+      std::printf("  %s: %s: %.0f damage for each song, %d of %d broke down\n", hand ? "Hard" : "Easy", all[i].name, did[i], broke[i], sung);
+      if (i == 3) CHECK(broke[i] == sung);
+    }
+    CHECK(broke[0] == 0 && broke[1] <= hand && did[0] > did[1] && did[1] > did[2]);
+    if (hand == 0) CHECK(broke[2] <= 1);
+    CHECK(did[3] < did[2] * .35f);
+  }
+}
+TEST(music, an_organ_without_wind_falls_silent) {
+  Stage s;
+  s.open(Skill);
+  while (s.me().songAt < 0) s.go();
+  CHECK(s.me().bellows == 1);
+  s.dealt.clear();
+  float before = 1;
+  for (int i = 0; i < 400 && s.me().playing(); ++i) {
+    for (int k : {Skill, Skill2, Skill3}) s.in.hold[k] = i % 2 == 0;
+    s.go();
+    if (!s.me().playing()) break;
+    CHECK(s.me().bellows <= before + s.w.hand(s.me()).mend * 3 + 1e-4f);
+    before = s.me().bellows;
+  }
+  for (int k : {Skill, Skill2, Skill3}) s.in.hold[k] = false;
+  CHECK(!s.me().playing() && s.wrong == -2 && s.sung == 0 && s.me().level == 0 && s.me().run == 0);
+  NEAR(s.me().cooldown[Skill], s.w.def(0).abilities[Skill].cooldown, .15);                       // the whole wait
+  for (int k : {Skill2, Skill3}) CHECK(s.me().cooldown[k] > s.music().breath - .1f);              // and nothing else can be played yet
+  s.go(int(60 * s.music().breath) + 2), s.open(Skill2);
+  CHECK(s.me().bellows == 1);
+}
+TEST(music, a_song_played_well_goes_on_for_an_encore) {
+  Stage s({3, 0}, 0, 0, 2);
+  s.open(Skill);
+  const int parts = int(s.w.piece(s.me()).parts.size()), top = s.music().top();
+  s.perform(0, -1, parts);
+  CHECK(s.me().playing() && s.w.again(s.me()) && int(s.me().level) == top + 1 && s.me().songAt < -World::kOvation * 20 && !s.me().songChord);     // a moment to breathe
+  s.perform(0, -1, parts + 1);
+  CHECK(s.me().playing() && int(s.me().level) == top + 2 && s.w.earned(s.me()) > 1.1f);
+  s.dealt.clear();
+  s.perform();
+  CHECK(!s.me().playing() && s.verdicts[Off] == 0 && s.missed == 0);
+  NEAR(s.sung, float(parts + 2) / float(parts), 1e-3);                                           // the chord goes on growing
+  // It can be ended at once, and whoever played badly gets none.
+  Stage stop({3, 0}, 0, 0, 2);
+  stop.open(Skill), stop.perform(0, -1, parts), stop.end();
+  CHECK(!stop.me().playing());
+  NEAR(stop.sung, 1, 1e-3);
+  Stage poor({3, 0}, 0, 0, 2);
+  poor.open(Skill);
+  while (poor.me().playing() && int(poor.me().songPart) < parts) {
+    const SongDef::Sheet v = poor.w.sheet(poor.me());
+    for (int k : {Skill, Skill2, Skill3}) poor.in.hold[k] = false;
+    for (size_t i = 0; i < v.notes.size(); ++i) if (i % 4 != 1 && v.notes[i].at == poor.me().songAt + 1) poor.in.hold[v.notes[i].key == 0 ? Skill : v.notes[i].key == 1 ? Skill2 : Skill3] = true;
+    poor.go();
+  }
+  CHECK(!poor.me().playing() && poor.sung > .6f && poor.sung < .8f);
 }
 TEST(music, each_good_part_makes_the_song_faster_and_stronger) {
   Stage s({3, 0}, 0);
   s.open(Skill);
   const std::vector<int> beats = s.music().speeds[1].beats;
   float before = 0;
-  for (int part = 0; part < 4; ++part) {
+  const int parts = int(s.w.piece(s.me()).parts.size());
+  CHECK(parts == 8 && float(beats[size_t(s.music().top())]) < float(beats[0]) * .78f);              // and that can be heard
+  for (int part = 0; part < parts; ++part) {
     while (s.me().songAt < 0) s.go();
     CHECK(int(s.me().songPart) == part && int(s.me().level) == part && s.w.beat(s.me()) == beats[size_t(part)] && s.me().pulse == 0);
     NEAR(s.w.flair(s.me()), s.music().power(1, 0) * s.music().levels[size_t(part)], 1e-5);
@@ -3792,10 +3960,10 @@ TEST(music, each_good_part_makes_the_song_faster_and_stronger) {
   CHECK(!s.me().playing());
   // The next song goes on from there, if it begins soon enough.
   s.go(10), s.open(Skill3);
-  CHECK(s.me().level == 3 && s.me().songBeat == beats[3]);
+  CHECK(int(s.me().level) == parts / 2 && s.me().songBeat == beats[size_t(parts) / 2]);          // from half of the way
   Stage late;
   late.open(Skill), late.perform(0, -1, 2), late.end();
-  CHECK(late.me().level == 2);
+  CHECK(late.me().level == 1);
   late.go(int(60 * late.music().carry) + 45);
   CHECK(late.me().level == 0 && late.w.beat(late.me()) == beats[0]);
 }
@@ -3813,7 +3981,7 @@ TEST(music, a_bad_part_keeps_the_pace_and_a_silent_one_ends_the_song) {
   silent.open(Skill3);
   const int notes = int(silent.w.sheet(silent.me()).notes.size());
   while (silent.me().playing()) silent.go();
-  CHECK(silent.missed == notes && silent.sung == 0 && silent.dealt.empty());
+  CHECK(silent.missed == notes && silent.sung == 0 && silent.wrong == -3 && silent.dealt.empty());         // that is no breakdown, only the end
 }
 TEST(music, a_song_can_be_ended_with_what_it_is_worth) {
   const auto cut = [](int parts) {
@@ -3822,16 +3990,16 @@ TEST(music, a_song_can_be_ended_with_what_it_is_worth) {
     while (s.me().songAt < 0) s.go();
     s.end();
     CHECK(!s.me().playing() && s.wrong == -1);
-    NEAR(s.sung, float(parts) / 4, .01);
+    NEAR(s.sung, float(parts) / 8, .01);
     const float wait = s.me().cooldown[Skill], full = s.w.def(0).abilities[Skill].cooldown, least = s.music().cut;
-    NEAR(wait, full * (least + (1 - least) * float(parts) / 4), .15);
+    NEAR(wait, full * (least + (1 - least) * float(parts) / 8), .15);
     s.go(40);
     float all = 0;
     for (float d : s.dealt) all += d;
     return all;
   };
-  const float one = cut(1), three = cut(3);
-  std::printf("  the chord after one part %.1f, after three %.1f\n", one, three);
+  const float one = cut(2), three = cut(6);
+  std::printf("  the chord after two parts %.1f, after six %.1f\n", one, three);
   CHECK(one > 0 && three > one * 3);                                  // more of it, and a higher level
   Stage none;
   none.open(Skill), none.end();
@@ -3872,7 +4040,7 @@ TEST(music, a_choice_waits_for_the_beat_and_the_end_of_the_song) {
 }
 TEST(music, close_notes_do_less_and_wrong_ones_stick) {
   Stage close({3, 0}, 0), exact({3, 0}, 0);
-  close.open(Skill), exact.open(Skill), close.perform(-8), exact.perform(0);
+  close.open(Skill), exact.open(Skill), close.perform(-7), exact.perform(0);
   NEAR(close.sung, World::kNearly, 1e-4);
   CHECK(close.verdicts[Sharp] == 0 && !exact.dealt.empty());
   if (!close.dealt.empty()) NEAR(close.dealt[0], exact.dealt[0] * World::kNearly, .01);
@@ -3901,18 +4069,18 @@ TEST(music, a_mistake_costs_one_stage) {
 TEST(music, a_note_that_goes_by_is_missed_once) {
   Stage s;
   s.open(Skill), s.perform(0, 2);
-  CHECK(s.missed == 4 && s.wrong == 4 && s.sung < 1 && s.sung > .8f);
+  CHECK(s.missed == 8 && s.wrong == 8 && s.sung < 1 && s.sung > .8f);
 }
 TEST(music, long_notes_sound_as_long_as_they_are_held) {
   const auto hits = [](int hold) {
-    Stage s({1.5f, 0});
+    Stage s({1.5f, 0}, 3, 3);
     s.open(Skill2);
-    CHECK(s.w.sheet(s.me()).notes[0].held > 38);
+    CHECK(s.w.piece(s.me()).id == "low_water" && s.w.sheet(s.me()).notes[0].held > 38);
     while (s.me().songAt != -1) s.go();
     s.in.hold[Skill2] = true, s.go(hold), s.in.hold[Skill2] = false, s.go(44 - hold);
     return s.dealt.size();
   };
-  CHECK(hits(1) == 1 && hits(18) == 2 && hits(34) == 3);
+  CHECK(hits(1) == 1 && hits(20) == 2 && hits(37) == 3);
 }
 TEST(music, the_keys_play_the_song_and_open_no_other) {
   Stage s;
@@ -3958,8 +4126,8 @@ TEST(music, a_saved_song_goes_on_the_same) {
   a.addFighter(0, 0, Brain::Bot, {-3, 0}), a.addFighter(0, 1, Brain::Bot, {3, 0});
   a.setLevel(1, BotLevel::Brutal);
   int sung = 0;
-  for (int i = 0; i < 60 * 40; ++i) {
-    if (i % 97 == 0) {
+  for (int i = 0; i < 60 * 90; ++i) {
+    if (i % 197 == 0) {
       World b(flat(), {defs[0]}, 9);
       b.addFighter(0, 0, Brain::Bot, {-3, 0}), b.addFighter(0, 1, Brain::Bot, {3, 0});
       CHECK(b.load(a.save()) && a.checksum() == b.checksum());
@@ -3985,29 +4153,54 @@ TEST(music, better_bots_play_better) {
       for (const Event& e : w.events()) if (e.kind == EventKind::Noted || e.kind == EventKind::Missed) ++all, good += e.kind == EventKind::Noted && int(e.amount) == Sharp;
     }
     std::printf("  %d: %.0f of %.0f right on the beat, up to level %d\n", level, good, all, most);
-    CHECK(all > 60 && good / all > last + .01f && most == 3);
+    CHECK(all > 60 && good / all > last + .01f && most >= 7);
     last = good / all;
   }
   CHECK(last > .93f);
 }
 TEST(music, bad_songs_are_refused) {
-  const std::string text = slurp(VOR_ASSETS "/characters/pell.json");
-  const auto swap = [&](const std::string& from, const std::string& to, const char* word) {
-    const size_t at = text.find(from);
-    CHECK(at != std::string::npos);
-    std::string bad = text;
-    if (at != std::string::npos) rejects(true, bad.replace(at, from.size(), to), word);
+  const std::string text = slurp(VOR_ASSETS "/characters/pell.json"), song = slurp(VOR_ASSETS "/songs/march/drowned.json");
+  namespace fs = std::filesystem;
+  const fs::path place = fs::path(VOR_TEST_TMP) / "music";
+  fs::remove_all(place), fs::create_directories(place / "characters");
+  for (const char* folder : {"march", "water", "bones", "organ"}) {
+    fs::create_directories(place / "songs" / folder);
+    for (const auto& f : fs::directory_iterator(fs::path(VOR_ASSETS) / "songs" / folder)) if (std::string(folder) != "march") { fs::copy_file(f.path(), place / "songs" / folder / f.path().filename()); break; }
+  }
+  const auto reads = [&](const std::string& character, const std::string& piece, std::string& err) {
+    std::ofstream(place / "characters/pell.json") << character;
+    std::ofstream(place / "songs/march/one.json") << piece;
+    CharacterDef c;
+    return loadCharacter((place / "characters/pell.json").generic_string(), c, err);
   };
-  swap("[1, 2, \"f4\"]", "[1, 4, \"f4\"]", "verses");
-  swap("[1, 2, \"f4\"]", "[1, 2]", "beat, key, tone");
-  swap("[1.5, 3, \"a4\"], [2, 3, \"a4\"]", "[2, 3, \"a4\"], [1.5, 3, \"a4\"]", "comes before");
-  swap("[1.5, 3, \"a4\"], [2, 3, \"a4\"]", "[1.8, 3, \"a4\"], [2, 3, \"a4\"]", "too soon");
-  swap("[7, 3, \"a4\"]", "[7.9, 3, \"a4\"]", "before the verse does");
-  swap("[0, 1, \"d4\"], [2, 3, \"a4\"]", "[2, 1, \"d4\"], [2, 3, \"a4\"]", "easy version");
-  swap("\"parts\": [1, 2, 3, 1]", "\"parts\": [1, 2, 4, 1]", "parts");
-  swap("\"beats\": [38, 36, 34, 32]", "\"beats\": [38, 36, 34]", "levels");
-  swap("\"music\": {", "\"musik\": {", "musik");
-  swap("\"near\": 9", "\"near\": 14", "near");
+  std::string err;
+  CHECK(reads(text, song, err));
+  const auto swap = [&](bool character, const std::string& from, const std::string& to, const char* word) {
+    std::string bad = character ? text : song;
+    const size_t at = bad.find(from);
+    CHECK(at != std::string::npos);
+    if (at == std::string::npos) return;
+    bad.replace(at, from.size(), to);
+    const bool ok = character ? reads(bad, song, err) : reads(text, bad, err);
+    if (ok || err.find(word) == std::string::npos) ++failures, std::printf("  \"%s\" gave: %s\n", to.c_str(), ok ? "no error" : err.c_str());
+  };
+  const auto note = [&](const std::string& from, const std::string& to, const char* word) { swap(false, from, to, word); };
+  note("\"hard\": \"d4 f4,a4", "\"hard\": \"d4 h4,a4", "beat 2");
+  note("\"hard\": \"d4 f4,a4", "\"hard\": \"d4 f9,a4", "octave");
+  note("\"hard\": \"d4 f4,a4", "\"hard\": \"d4 d4 f4,a4", "beats");
+  note("\"hard\": \"d4 f4,a4", "\"hard\": \"1d4,1f4,1d4 f4,a4", "too soon");
+  note("\"easy\": \"d4 f4", "\"easy\": \"d4+f4 f4", "easy version");
+  note("\"easy\": \"d4 f4", "\"easy\": \"~ f4", "nothing to hold");
+  note("e4 a4\"", "e4 a4,-,-,a4\"", "before the verse does");
+  note("\"chords\": \"Dm", "\"chords\": \"Hm", "Hm");
+  note("\"chords\": \"Dm", "\"chords\": \"Dx", "Dx");
+  note("\"chords\": \"Dm", "\"chords\": \".", "begin with a chord");
+  note("\"parts\": \"A B", "\"parts\": \"A X", "verse X");
+  note("\"by\"", "\"bye\"", "bye");
+  swap(true, "\"beats\": [40, 38,", "\"beats\": [40,", "levels");
+  swap(true, "\"music\": {", "\"musik\": {", "musik");
+  swap(true, "\"near\": 8", "\"near\": 14", "near");
+  swap(true, "\"../songs/march\"", "\"../songs/nowhere\"", "folder");
 }
 
 // ---- Phase: portals, gathering, changing places, and a weapon that no wall stops

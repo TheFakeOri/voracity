@@ -103,6 +103,9 @@ public:
   void windfall(glm::vec2 pos);                                                         // the big orb is there
   void scrape(glm::vec2 pos, glm::vec2 dir, float strength);                            // scales tear past somebody
   void deflect(glm::vec2 pos, glm::vec2 dir, glm::vec3 color);                          // a shot meets them
+  // The place plays along with a song: all lamps of the arena beat with it, and at its height the floor does as well. In song_effects.cpp.
+  void sway(float pulse, float strength) { swayPulse_ = pulse, sway_ = strength; }      // every frame. pulse: 1 on the beat, then down to 0; strength 0..1
+  void tremor(glm::vec2 pos, float strength);                                           // one beat of a loud song, through the floor
   // A ship, in wing.cpp. Those with `dt` are for every frame.
   void fold(glm::vec2 pos, glm::vec3 color, bool away);                                 // it folds up like paper and is gone, or unfolds
   void exhaust(int key, glm::vec3 at, glm::vec3 dir, float power, float dt);            // power 0 idles, 1 flies, above burns
@@ -142,6 +145,9 @@ public:
   void toll(glm::vec2 pos, float radius, const FxStyle&);                               // a wave that starts where a note hits
   void chord(glm::vec2 pos, float radius, const FxStyle&);                              // everything an organ has
   void pipes(glm::vec2 pos, float radius, const FxStyle&);                              // one rises out of the floor
+  void speak(glm::vec3 mouth, glm::vec3 color, float strength);                         // a pipe of the choir behind him sounds, see choir.h
+  void rises(glm::vec2 pos, glm::vec3 color, float strength);                           // one of them comes up out of the ground
+  void choke(glm::vec2 pos);                                                            // the organ is out of wind
   // Phase's doorways and radiation, in warp_effects.cpp. Those with `dt` are for every frame.
   void orb(int id, glm::vec3 at, glm::vec2 vel, float radius, const FxStyle&, glm::vec3 other, float wild, float dt);      // other: the colour it takes on from a doorway, wild 0..1
   void canister(int id, glm::vec3 at, glm::vec2 vel, const FxStyle&, float dt);
@@ -189,7 +195,7 @@ private:
   std::vector<PointLight> fires_;
   std::vector<LightDef> lights_; std::vector<float> flameDebt_; std::vector<bool> out_;
   glm::vec2 half_{14, 10};
-  float time_ = 0, side_ = 1;
+  float time_ = 0, side_ = 1, sway_ = 0, swayPulse_ = 0;
   Random rng_{0x51ed27u};
 };
 }

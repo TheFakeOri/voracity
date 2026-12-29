@@ -34,10 +34,22 @@ float World::melody(const Fighter& f) const {
   const int sour = std::max(0, f.songWrong - (over - f.songSharp - f.songNear));      // the other mistakes are notes that went by
   return std::clamp((float(f.songSharp) + kNearly * float(f.songNear) - .3f * float(sour)) / float(std::max(1, notes)), 0.f, 1.f);
 }
-float World::earned(const Fighter& f) const { return f.playing() ? std::min(1.f, (f.songGood + melody(f)) / float(song(f).parts.size())) : 0; }
+float World::earned(const Fighter& f) const { return f.playing() ? (f.songGood + melody(f)) / float(piece(f).parts.size()) : 0; }
+bool World::applauded(const Fighter& f) const {
+  if (!f.playing()) return false;
+  const int over = f.songPart + 1, whole = int(piece(f).parts.size());
+  const MusicDef& m = def(f.def).music;
+  return over >= whole && over < whole + m.encores && f.songGood + melody(f) >= m.ovation * float(over);
+}
 float World::played(const Fighter& f) const {
   if (!f.playing()) return 0;
-  return std::clamp((float(f.songPart) + float(f.songAt) / float(sheet(f).length)) / float(song(f).parts.size()), 0.f, 1.f);
+  return std::clamp((float(f.songPart) + float(f.songAt) / float(sheet(f).length)) / float(piece(f).parts.size()), 0.f, 1.f);
+}
+float World::untilSwell(const Fighter& f) const {
+  const MusicDef::Swell& s = def(f.def).music.swell;
+  if (s.every <= 0 || f.playing()) return -1;
+  const int half = beat(f) / 2, round = s.every * beat(f), at = (f.pulse + half) % round, begins = (s.every - s.beats) * beat(f);
+  return at >= begins ? 0.f : float(begins - at) / float(beat(f));
 }
 float World::flair(const Fighter& f) const {
   const MusicDef& m = def(f.def).music;
@@ -57,6 +69,18 @@ void World::Ops::falter(Fighter& f) {
   f.run = stage > 1 ? m.stages[size_t(stage - 2)].run : 0;
 }
 
+void World::Ops::leak(Fighter& f, float wind) {
+  if (w.phase_ != Phase::Fighting || (f.bellows -= wind) > kEps) return;
+  // Nothing is left in the bellows. No chord, the whole wait, and the organ has to draw breath before anything else is played.
+  const MusicDef& music = w.def(f.def).music;
+  Event& e = emit(EventKind::Sung, f, dirOf(f.facing), f.songSlot);
+  e.def = f.def, e.pick = f.songPick, e.note = -2;
+  silence(f);
+  f.songSlot = -1, f.hush = kHush, f.bellows = 0, f.run = f.level = 0, f.carry = 0;
+  for (uint8_t& s : f.sustained) s = 0;
+  for (int s = 0; s < kInputSlots; ++s) if (w.def(f.def).abilities[s].song.exists()) f.cooldown[s] = std::max(f.cooldown[s], music.breath);
+}
+
 void World::Ops::keepTime(Fighter& f, const Input& in) {
   const MusicDef& music = w.def(f.def).music;
   if (!music.exists()) return;
@@ -68,7 +92,7 @@ void World::Ops::keepTime(Fighter& f, const Input& in) {
   if (f.calm > music.calm && f.run > 0) falter(f), f.calm = music.calm - kFades;
   if (f.playing() && in.tune == kEndSong && f.stunned <= 0) {
     chord(f, in.aim);
-    closeSong(f, true);
+    closeSong(f);
   }
   if (!f.playing()) {
     if (in.tune > 0 && int(in.tune) <= music.choices()) f.speed = uint8_t((in.tune - 1) / MusicDef::kHands), f.touch = uint8_t((in.tune - 1) % MusicDef::kHands);
@@ -88,42 +112,60 @@ void World::Ops::keepTime(Fighter& f, const Input& in) {
     falter(f);
     Event& e = emit(EventKind::Missed, f, dirOf(f.facing), f.songSlot);
     e.def = f.def, e.pick = v.notes[i].key, e.note = int(i);
+    leak(f, hand.miss);
+    if (!f.playing()) return;
   }
-  const bool last = size_t(f.songPart) + 1 >= w.song(f).parts.size();
+  const bool last = size_t(f.songPart) + 1 >= w.piece(f).parts.size() && !w.applauded(f);
   // The next part begins a moment before its first beat, as a key may be early as well.
   if (f.songAt < v.length - (last ? 0 : hand.near + 1)) return;
   const float well = w.melody(f);
   if (last || (well < music.poor && w.phase_ == Phase::Fighting)) {
     chord(f, in.aim);
-    return closeSong(f, true);
+    return closeSong(f, w.earned(f) <= 0 || !last);
   }
   f.songGood += well, f.songFaults += f.songWrong;
-  if (well >= music.good) f.level = uint8_t(std::min(size_t(f.level) + 1, music.levels.size() - 1));
-  ++f.songPart;
-  f.songAt -= v.length, f.songBeat = music.speeds[f.speed].beats[f.level];
+  if (++f.songPart; w.again(f)) f.level = uint8_t(std::min(size_t(f.level) + 1, music.levels.size() - 1));
+  else if (well >= music.good) f.level = uint8_t(std::min(int(f.level) + 1, std::max(int(f.level), music.top())));
+  f.songAt -= v.length + (w.again(f) ? kOvation * w.beat(f) : 0), f.songBeat = music.speeds[f.speed].beats[f.level];
   f.songDone = 0, f.songSharp = f.songNear = f.songWrong = 0;
   for (uint8_t& s : f.sustained) s = 0;
 }
 
 void World::Ops::openSong(Fighter& f, int slot, int pick) {
-  if (f.playing()) chord(f, f.castPoint), closeSong(f, true);
+  if (f.playing()) chord(f, f.castPoint), closeSong(f);
   const MusicDef& music = w.def(f.def).music;
-  const int beat = w.beat(f), first = f.pulse + w.def(f.def).ability(slot, pick).song.lead * beat;
-  f.songSlot = int8_t(slot), f.songPick = uint8_t(pick), f.songPart = 0, ++f.songs;
+  const int beat = w.beat(f), first = f.pulse + (w.def(f.def).ability(slot, pick).song.lead + w.hand(f).lead) * beat;
+  f.songSlot = int8_t(slot), f.songPick = uint8_t(pick), f.songPart = 0, f.bellows = 1, ++f.songs;
+  // Any piece but those that came since all of them did, and never the same twice in a row.
+  const uint32_t all = uint32_t((uint64_t(1) << w.song(f).pieces.size()) - 1);
+  uint32_t& heard = f.heard[slot];
+  if ((heard & all) == all) heard = 0;
+  int left = 0;
+  for (size_t i = 0; i < w.song(f).pieces.size(); ++i) left += !(heard >> i & 1);
+  int nth = std::min(left - 1, int(random() * float(left)));
+  for (f.songPiece = 0; heard >> f.songPiece & 1 || nth-- > 0;) ++f.songPiece;
+  heard |= uint32_t(1) << f.songPiece;
+  if (heard == all) heard = w.song(f).pieces.size() > 1 ? uint32_t(1) << f.songPiece : 0;
   f.songAt = f.pulse - (first + beat - 1) / beat * beat;   // the next beat that leaves enough time
   f.songBeat = music.speeds[f.speed].beats[f.level], f.carry = music.carry;
   f.songDone = 0, f.songSharp = f.songNear = f.songWrong = f.songFaults = 0, f.songGood = 0, f.songChord = false;
   for (int k = 0; k < kKeys; ++k) f.sustained[k] = f.jammed[k] = 0;
 }
 
-void World::Ops::closeSong(Fighter& f, bool ended) {
+// What the song has brought up goes down again with it.
+void World::Ops::silence(const Fighter& f) {
+  if (f.songSlot == Slot::Ult) for (Thing& t : w.things_) if (t.owner == f.id && t.slot == Slot::Ult) t.age = std::max(t.age, w.kind(t).life * t.longer);
+}
+void World::Ops::closeSong(Fighter& f, bool apart) {
   if (!f.playing()) return;
   const MusicDef& music = w.def(f.def).music;
   const float far = w.played(f);
   const int faults = f.songFaults + f.songWrong;
   Event& e = emit(EventKind::Sung, f, dirOf(f.facing), f.songSlot);
-  e.def = f.def, e.pick = f.songPick, e.amount = ended ? w.earned(f) : 0, e.note = far >= 1 ? faults : -1;
-  f.cooldown[f.songSlot] *= (music.cut + (1 - music.cut) * far) * (far >= 1 && faults == 0 ? 1 - w.song(f).encore : 1.f);
+  e.def = f.def, e.pick = f.songPick, e.amount = w.earned(f), e.note = apart ? -3 : far >= 1 ? faults : -1;
+  f.cooldown[f.songSlot] *= (music.cut + (1 - music.cut) * far) * (far >= 1 && faults == 0 ? 1 - w.song(f).flawless : 1.f);
+  silence(f);
+  f.level = uint8_t((std::min(int(f.level), music.top()) + 1) / 2);      // half of the way is kept for the next song, if it begins soon enough
   f.songSlot = -1, f.hush = kHush, f.carry = music.carry;
   for (uint8_t& s : f.sustained) s = 0;
 }
@@ -174,26 +216,27 @@ void World::Ops::playKey(Fighter& f, int key, bool pressed, const Input& in) {
     inTime(f, Off, f.songSlot);
     Event& e = w.events_.back();
     e.def = f.def, e.pick = key;
-    return;
+    return leak(f, w.hand(f).stray);
   }
   const SongDef::Note& n = v.notes[size_t(best)];
   f.songDone |= bit(best);
   ++(verdict == Sharp ? f.songSharp : f.songNear);
+  f.bellows = std::min(1.f, f.bellows + w.hand(f).mend * (verdict == Sharp ? 1.f : .5f));
   if (n.held > 0) f.sustained[key] = uint8_t(best + 1);
   inTime(f, verdict, f.songSlot);
   Event& e = w.events_.back();
-  e.def = f.def, e.pick = key, e.note = best, e.fx = n.tone;
+  e.def = f.def, e.pick = key, e.note = best, e.item = n.tone;
   sing(f, song.keys[key], v.worth * (verdict == Sharp ? 1.f : kNearly), in.aim + glm::vec2(song.spread * float(key - 1), 0));      // left is left on the screen as well
-  if (left == 1 && size_t(f.songPart) + 1 == song.parts.size()) chord(f, in.aim);
+  if (left == 1 && size_t(f.songPart) + 1 >= w.piece(f).parts.size() && !w.applauded(f)) chord(f, in.aim);
 }
 
 // ---- bots
 void World::Ops::accompany(const Fighter& self, Input& in) {
   const MusicDef& music = w.def(self.def).music;
   if (!music.exists() || self.act == Act::Dead || (w.phase_ != Phase::Fighting && !self.playing())) return;
-  // By BotLevel: steps it is off, how often it leaves a note out, the speed and the notes it chooses, and whether it goes on striking during a song.
-  struct Habit { float loose, forgets; int speed, hand; bool strikes; };
-  constexpr Habit kHabits[4] = {{7.f, .15f, 0, 0, false}, {6.f, .10f, 1, 0, false}, {3.6f, .04f, 1, 1, true}, {1.7f, .0f, 2, 1, true}};
+  // By BotLevel: steps it is off, how often it leaves a note out, the speed and the notes it chooses, whether it goes on striking during a song, and how many encores it gives.
+  struct Habit { float loose, forgets; int speed, hand; bool strikes; int encores; };
+  constexpr Habit kHabits[4] = {{7.f, .15f, 0, 0, false, 0}, {6.f, .10f, 1, 0, false, 0}, {3.6f, .04f, 1, 1, true, 1}, {1.7f, .0f, 2, 1, true, 2}};
   Memory& m = w.memory_[size_t(self.id)];
   const Habit& habit = kHabits[size_t(m.level)];
   const auto off = [&](uint32_t seed) {                    // between -1.5 and 1.5, mostly close to 0
@@ -212,7 +255,9 @@ void World::Ops::accompany(const Fighter& self, Input& in) {
   in.hold[Slot::Ult] = false;
   for (const int s : kLastSkill) in.hold[s] = false;
   if (habit.strikes) strike(); else in.hold[Slot::Attack] = false;
-  if (self.songPart > 0 && self.songAt == 0 && idles(self)) in.tune = kEndSong;
+  // A song is long. Between two parts it is given up for the great organ, though not before it has come far enough for a chord that counts, or for the lullaby by whoever is badly hurt.
+  const bool greater = self.songSlot != Slot::Ult && self.cooldown[Slot::Ult] <= 0 && w.earned(self) >= .5f, hurt = self.songSlot != Slot::Ult && self.songSlot != Slot::Skill2 && self.cooldown[Slot::Skill2] <= 0 && self.health < w.most(self) * .4f;
+  if (self.songPart > 0 && self.songAt == 0 && (greater || hurt || idles(self) || int(self.songPart) >= int(w.piece(self).parts.size()) + habit.encores)) in.tune = kEndSong;
   const SongDef::Sheet& v = w.sheet(self);
   const uint32_t which = uint32_t(self.id * 64 + w.round_ * 1024 + self.songs * 7);
   const int near = w.hand(self).near;
