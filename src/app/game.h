@@ -7,6 +7,7 @@
 #include "animator.h"
 #include "content.h"
 #include "effects.h"
+#include "midges.h"
 #include "wreckage.h"
 #include "eyes.h"
 #include "hud.h"
@@ -130,6 +131,10 @@ private:
     glm::vec2 tilt{0}, sway{0};               // a blow, a shot or its own swing tips the body over (radians), and a spring rights it again
     FxStyle dashStyle;
     HealthView health;
+    float drowned = 0;                        // 1 when the last of those eyes has just opened
+    float raves = 0, alert = 0;               // of a swarm: 0..1 it is on the hunt; of a fly that waits: 1 when it has just seen an opponent
+    int eyes = 0;                             // how many were open when last looked at
+    int prey = -1;                            // whom that one looks at
     float dread = 0, gaze = 0;                // eyes of a swarm that are open around somebody, and how wide a surprise has torn them open
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
     Actor actor;                              // in charge of the body when the character has a kit
@@ -141,11 +146,13 @@ private:
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
     Coils coils;                              // of somebody with a long body
+    glm::vec2 flew{0}, thrust{0};             // wings: the speed when last looked at, and how hard they work to change it
+    float taken = 0;                          // of a swarm: 1 when its player has just come over to it
     float castAt = 0;                         // of one that only shows another time: how far its cast was when last looked at
     float sky = -1; glm::vec2 left{0}; float leftFor = 0;     // of a ship in its hangar: seconds up there, or -1; where it left from, and which way it looked
   };
   // What is left of a creature. Its seat in the world may be somebody else's by then.
-  struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
+  struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; float drop = 0; glm::mat4 place{1}; };      // drop: metres it falls first, down to `place`
   struct Ghost { Instance instance; float age = 0, life = 0; };      // life: of one that shows where somebody was before the past was changed; 0 = the usual
   struct ShotBefore { int id; glm::vec2 pos; };
   std::vector<Rifts::Body> riders() const;    // everybody, for the rifts
@@ -220,10 +227,18 @@ private:
   void swarm(size_t index, float dt);         // every frame
   void swarm(FrameScene&, size_t index) const;
   void dread(FrameScene&, size_t index, float r) const;
+  void hundredEyes(FrameScene&, size_t index) const;
+  void watches(FrameScene&, size_t index) const;                 // a fly that waits, and whoever it sees
   float hovers(const Fighter&, float dead) const;
+  glm::vec3 drifts(const Fighter&, const FighterView&) const;      // nothing with wings ever stands still in the air
+  void midges(float dt);
+  void pins(FrameScene&, glm::vec2 screen) const;
+  glm::vec2 banks(FighterView&, const Fighter&, float dt) const;
   void posts(FrameScene&) const;              // where the flies of the player are sent
   void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
   int nextFly_ = -1;                          // the body the player's swarm would change to now
+  float night_ = 0;                           // 0..1, how dark it is because a hundred eyes are open close by
+  std::vector<int> bodies_;                   // the player's flies in the order in which the display shows them: a body keeps its place while its player changes
   float slow_ = 0;                            // 0..1, how much of the look of the slow second the picture has
   // Another time, in clock_view.cpp. Whoever has gone through a window plays in the past: `world_` is then `past_`, that world as it looks from their seat, and the
   // true one goes on beside it. Everybody in a world that isn't the one on the screen moves as well, in a second set of views, and shows as an outline.
@@ -336,7 +351,7 @@ private:
   std::vector<Ghost> ghosts_;
   std::vector<Remains> remains_;
   std::vector<Actor::Cue> cues_;
-  Effects effects_; Wreckage wreckage_;
+  Effects effects_; Midges midges_; Wreckage wreckage_;
   Props props_;
   Rifts rifts_;
   glm::vec2 goal_{0}, goalAt_{9};              // where the glider is sent, and where the pointer was on the screen by then

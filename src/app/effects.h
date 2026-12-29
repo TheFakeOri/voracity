@@ -114,6 +114,10 @@ public:
   void vanish(glm::vec2 pos, glm::vec3 color, bool own);
   void revealed(glm::vec2 pos, glm::vec3 color);
   void settle(glm::vec2 pos, const FxStyle&);                                           // this is the one now
+  void passOver(glm::vec2 from, glm::vec2 to, const FxStyle&);                          // from the body that was flown to the next
+  void dart(int key, glm::vec3 at);                    // the way of a sting through the air
+  void prick(glm::vec2 pos, glm::vec2 dir, float reach, float high, const FxStyle&);    // its point
+  void squash(glm::vec2 pos, float high, const FxStyle&);                               // one of them is swatted
   void hatch(glm::vec2 pos, const FxStyle&);
   void fester(glm::vec3 at, const FxStyle&, float full, float dt);                      // about to burst: full 0..1
   void putrid(glm::vec2 pos, float radius, const FxStyle&);

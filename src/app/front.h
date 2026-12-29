@@ -44,6 +44,8 @@ public:
   Ask update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt, bool lobbyWaits);
   void draw(FrameScene&, glm::vec2 screen) const;
   const char* sound() const { return sound_; }
+  std::string theme() const;                    // whose music fits what is shown: the fighter that is looked at, the winner, or nobody in particular
+  bool titled() const { return screen_ == Screen::Title; }
   MatchPlan plan;
 private:
   enum class Screen { Closed, Title, Main, Fighter, Rival, Versus, Results, Settings };

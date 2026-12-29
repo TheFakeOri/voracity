@@ -508,7 +508,7 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     if (id < 0) logLine("an effect goes without its picture: " + problem);
     return id;
   };
-  c.art = {picture("grudge/fx/smoke_puff.png", 2), picture("grudge/fx/bleed_splat.png", 2), picture("grudge/fx/crater_decal_rage.png", 4), picture("maud/fx/square_edge.png", 1), picture("maud/fx/square_carving.png", 1)};
+  c.art = {picture("grudge/fx/smoke_puff.png", 2), picture("grudge/fx/bleed_splat.png", 2), picture("grudge/fx/crater_decal_rage.png", 4), picture("maud/fx/square_edge.png", 1), picture("maud/fx/square_carving.png", 1), picture("vesna/fx/midge.png", 1)};
   // Arenas
   for (const char* name : {"knellwater.json", "ruins.json"}) {
     const fs::path file = assets / "arena" / name;

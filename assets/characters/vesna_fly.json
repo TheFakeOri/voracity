@@ -2,7 +2,7 @@
  "id": "vesna_fly",
  "name": "Vesna Cull",
  "model": "models/vesna/vesna.glb",
- "health": 16,
+ "health": 8,
  "speed": 5.4,
  "radius": 0.18,
  "modelScale": 0.5,
@@ -34,11 +34,12 @@
    "castTime": 0.12,
    "recover": 0.12,
    "moveScale": 0.9,
+   "lunge": 1.1,
    "effects": [
     {
      "kind": "melee_cone",
      "at": 0.1,
-     "damage": 4,
+     "damage": 6,
      "range": 1.15,
      "halfAngle": 55,
      "knockback": 0.5,

@@ -256,7 +256,8 @@ int run(const Options& options) {
     if (!scripted) for (const RosterEntry& r : roster.list) content.begin(r.def);      // the rest arrives while the player looks at the menu
   }
   window.showCursor(false, false);
-  bool aiming = false, cursorless = false, captured = false, failed = false, hadCompany = false, hadToWait = false, wasPaused = false;
+  bool aiming = false, cursorless = false, captured = false, failed = false, hadCompany = false, hadToWait = false;
+  int wasStill = 0;                       // 1: the fight stands still, 2: its music as well
   int matchNumber = 0;
   float accumulator = 0, waiting = 0;
   double last = glfwGetTime(), scriptTime = 0;
@@ -458,7 +459,7 @@ int run(const Options& options) {
     }
     // Either a fight is on the screen, or the stage behind the menus.
     const bool staged = front.open() || lobby.open(), anyMenu = menu.open() || staged, paused = anyMenu && !game.online();      // an online match goes on behind the menu
-    if (staged) stage.update(content, dt, input.padded() ? glm::vec2(0) : ndc), sounds.menuFrame(dt);
+    if (staged) stage.update(content, dt, input.padded() ? glm::vec2(0) : ndc), sounds.menuFrame(dt, front.open() ? front.theme() : "", !front.open() || !front.titled(), settings.music > 0);
     setVolume();
     game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp), game.setLook(float(settings.look) / 100), game.setBeat(settings.beat);
     if (settings.songs != game.songs()) settings.songs = game.songs(), settings.changed = true;
@@ -469,7 +470,7 @@ int run(const Options& options) {
       aiming = !pointing, cursorless = input.padded(), captured = capture;
       window.showCursor(aiming, cursorless, captured);
     }
-    if (paused != wasPaused) { wasPaused = paused; audio.pause(paused); }
+    if (const int still = paused ? staged ? 1 : 2 : 0; still != wasStill) wasStill = still, audio.pause(still > 0, still > 1);      // the menus have music of their own
     const bool gone = !scripted && paused && (minimised || !glfwGetWindowAttrib(window.handle, GLFW_FOCUSED));
     if (gone != away) { away = gone; setVolume(); }
 

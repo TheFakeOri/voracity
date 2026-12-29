@@ -248,6 +248,18 @@ TEST(cues, every_song_has_its_music) {
     before = float(now);
   }
 }
+TEST(cues, every_fighter_has_music) {
+  std::ifstream in(VOR_ASSETS "/ui/roster.json");
+  const nlohmann::json j = nlohmann::json::parse(in, nullptr, false, true);
+  Audio& a = shipped();
+  for (const auto& id : j["order"]) {
+    const std::string who = id.get<std::string>();
+    if (who == "pell") continue;               // he plays himself, see song.cpp
+    for (const char* layer : {"_calm", "_pulse", "_drive", "_last"}) if (!a.has("theme", who + layer)) { ++failures; std::printf("  %s has no music%s\n", who.c_str(), layer); }
+    if (!a.has("triumph", who)) { ++failures; std::printf("  %s has no music for a round that was won\n", who.c_str()); }
+  }
+  CHECK(a.has("theme", "menu_calm") && a.has("theme", "menu_pulse"));
+}
 // Music has to be where the beat is, also after the game has jumped.
 TEST(mix, music_stays_with_the_clock) {
   constexpr double step = 1 / 60.;
@@ -317,12 +329,12 @@ TEST(mix, the_music_of_a_fight) {
   Audio& a = shipped();
   double now = 0;
   const auto loudness = [&](std::vector<const char*> layers) {
-    const auto play = [&] { for (size_t i = 0; i < layers.size(); ++i) a.follow(40 + i, "music", layers[i], flat(), now); now += 1 / 60.; };
+    const auto play = [&] { for (size_t i = 0; i < layers.size(); ++i) a.follow(40 + i, "theme", layers[i], flat(), now); now += 1 / 60.; };
     listen(a, 1, play);
     const Heard h = listen(a, 3, play);
     return 10 * std::log10((h.left + h.right) / (2 * 3 * 48000) + 1e-12f);
   };
-  const float calm = loudness({"calm"}), all = loudness({"calm", "pulse", "drive", "last"});
+  const float calm = loudness({"fight_calm"}), all = loudness({"fight_calm", "fight_pulse", "fight_drive", "fight_last"});
   listen(a, 1);
   int i = 0;
   const Heard shots = listen(a, 4, [&] { if (i++ % 30 == 0) a.cue("fire", "buckshot", at(1, 0)); });
@@ -330,11 +342,38 @@ TEST(mix, the_music_of_a_fight) {
   std::printf("  calm %.1f dB, all layers %.1f dB, a shotgun twice a second %.1f dB\n", double(calm), double(all), double(fight));
   CHECK(calm > -50 && all > calm + 6 && all < fight - 6);
   a.pause(true), listen(a, .3f);
-  CHECK(loudness({"calm", "pulse"}) < -70);    // stands still with the fight
+  CHECK(loudness({"fight_calm", "fight_pulse"}) < -70);    // stands still with the fight
   a.pause(false);
   a.levels(1, 1, 1, 0), listen(a, .3f);
-  CHECK(loudness({"calm", "pulse"}) < -60);    // and has a volume of its own
+  CHECK(loudness({"fight_calm", "fight_pulse"}) < -60);    // and has a volume of its own
   a.levels(1, 1, 1), listen(a, 1);
+}
+// Long music is only in memory while somebody wants it.
+TEST(mix, late_recordings_come_and_go) {
+  Audio a;
+  a.init(VOR_ASSETS, false), a.finishLoading();
+  CHECK(a.late() == 0);
+  double now = 0;
+  const auto play = [&] { a.follow(40, "theme", "fight_calm", flat(), now), now += 1 / 60.; };
+  CHECK(listen(a, 2, play).peak > .005f);
+  CHECK(a.late() > 1000000);
+  listen(a, 10, play);
+  CHECK(a.late() > 1000000);                   // for as long as it plays
+  a.pause(true), listen(a, 10);
+  CHECK(a.late() > 1000000);                   // whoever stands still may still go on
+  a.pause(false), listen(a, 10);
+  CHECK(a.late() == 0);
+  CHECK(listen(a, 2, play).peak > .005f);      // and once more
+}
+TEST(mix, music_of_the_menu_plays_while_the_fight_stands_still) {
+  Audio& a = shipped();
+  a.pause(true, false);
+  double now = 0;
+  CHECK(listen(a, 2, [&] { a.follow(40, "theme", "fight_pulse", flat(), now), now += 1 / 60.; }).peak > .01f);
+  a.cue("fire", "buckshot", at(0, 0));
+  listen(a, 1);
+  CHECK(listen(a, 1).peak < 1e-4f);
+  a.pause(false), listen(a, 2);
 }
 TEST(mix, same_input_same_sound) {
   std::vector<float> out[2];

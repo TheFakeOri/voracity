@@ -132,7 +132,7 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
       case RowVolume: return {"Volume", "Of everything. M turns it off and on"};
       case RowFight: return {"Fight", "Blows, abilities, steps, songs"};
       case RowAround: return {"Surroundings", "Wind, water and the place itself"};
-      case RowMusic: return {"Music", "Grows with a fight. Quiet next to Ambrose Pell"};
+      case RowMusic: return {"Music", "Of the menus, and of your fighter: it grows with the fight"};
       case RowMenus: return {"Menus", "Buttons and the end of a match"};
       case RowBeat: return {"Beat timing", "Ambrose Pell: raise it if you press late"};
       default: return {"", ""};

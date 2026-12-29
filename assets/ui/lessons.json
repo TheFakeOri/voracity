@@ -140,7 +140,7 @@
     {"event": "flown", "count": 2, "say": "Switch to another fly with {second}, twice.", "why": "It takes the one next to the closest enemy. {wheel} goes through all of them."},
     {"hit": "skill", "say": "Fly up to the dummy and burst with {skill}.", "why": "The fly is gone, your health isn't. You go on in the next one."},
     {"cast": "skill2", "say": "Hatch one more with {skill2}.", "why": "Up to five. If the last one dies, the next hatches by itself."},
-    {"event": "posted", "count": 2, "say": "Press {skill3}, then send the other two flies somewhere with {attack}.", "why": "They wait there, watch for you, and you can switch into them. {skill3} twice puts all of them where you are."},
+    {"event": "posted", "count": 2, "say": "Press {skill3}, then send the other two flies somewhere with {attack}.", "why": "They wait there, watch for you, and you can switch into them. {skill3} again shows the whole map to choose from, and a third time calls the rest to you."},
     {"cast": "dash", "say": "Slow the world down with {dash}, and fly somewhere else.", "why": "Enemies only see a grey cloud until it is over."},
     {"event": "startled", "say": "Take the dummy by surprise: switch to a fly next to it with {second} and strike within a second.", "why": "A fly that was out of sight until just now surprises, too. Every red eye around an enemy makes your flies hurt them 5% more."},
     {"cast": "ult", "say": "Send all of them hunting with {ult}.", "why": "They sting and burst by themselves, and take half the damage."}

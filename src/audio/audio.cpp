@@ -1,10 +1,12 @@
 #include "audio.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <mutex>
@@ -33,8 +35,9 @@ struct Sound {
   size_t last = size_t(-1); double started = -100; std::vector<Playing> playing;  // oldest first
 };
 struct Part { Sound* sound = nullptr; float at = 0, of = 0, volume = 1, pitch = 1, chance = 1; };
-struct Held { uint32_t voice = 0; const Sound* sound = nullptr; float volume = 1; bool wanted = false; const Clip* clip = nullptr; double began = 0; float pitch = 1; };    // began: for music, the moment at which the loop was at its beginning
+struct Held { uint32_t voice = 0; const Sound* sound = nullptr; float volume = 1; bool wanted = false; Clip* clip = nullptr; double began = 0; float pitch = 1; };    // began: for music, the moment at which the loop was at its beginning
 constexpr double kAhead = .035, kApart = .03, kPatience = .5;     // seconds: what the way to the ears takes; how far music may be off; how long it is left alone after it was put right
+constexpr double kKeeps = 6; constexpr size_t kLateMost = 80u << 20;      // how long a late recording stays after its last use, and how much of them may lie around unused
 }
 
 struct Audio::Impl {
@@ -44,52 +47,74 @@ struct Audio::Impl {
   std::map<std::string, Sound, std::less<>> sounds;
   std::map<std::string, std::vector<Part>, std::less<>> cues;
   std::vector<std::thread> loaders; std::atomic<size_t> nextClip{0}; std::atomic<bool> quit{false}; std::atomic<int> broken{0};
+  std::thread worker; std::mutex guard; std::condition_variable woken; std::deque<std::function<void()>> jobs;      // for what is only made when it is wanted
   std::unordered_map<uint64_t, std::vector<Held>> held;
   glm::vec2 ear{0}, right{1, 0}; double now = 0, moved = -1; bool shifted = false; uint32_t nextVoice = 1, rng = 2463534242u;
 
-  // Music that is put together here, see compose().
-  struct Job { Clip* clip = nullptr; std::vector<Take> takes; Score score; };
-  std::deque<Clip> made; std::deque<Job> jobs; std::mutex desk; std::condition_variable bell; std::thread composer;
-
-  static void make(Job& j) {
-    j.clip->pcm = mixDown(j.takes, j.score.seconds, j.score.hall, j.score.tail, j.score.dark, j.score.volume);
-    j.clip->channels = 2;
-    j.clip->ready.store(true, std::memory_order_release);
-  }
-  void compose() {
-    for (;;) {
-      std::unique_lock lock(desk);
-      bell.wait(lock, [&] { return quit || !jobs.empty(); });
-      if (quit) return;
-      Job j = std::move(jobs.front());
-      jobs.pop_front();
-      lock.unlock();
-      for (const Take& t : j.takes) for (int i = 0; i < 2000 && !quit && !t.clip->ready.load(std::memory_order_acquire); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(2));      // right after the start they are still being read
-      std::erase_if(j.takes, [](const Take& t) { return !t.clip->ready.load(std::memory_order_acquire); });
-      make(j);
-    }
+  struct Made : Clip { std::vector<Take> takes; Score score; };      // music that is put together here, see compose(). It has no file
+  std::deque<Made> made;
+  void mix(Made& m) {
+    std::vector<Take> takes = m.takes;
+    if (open) for (const Take& t : takes) for (int i = 0; i < 2000 && !quit && !t.clip->ready.load(std::memory_order_acquire); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(2));      // right after the start they are still being read
+    std::erase_if(takes, [](const Take& t) { return !t.clip->ready.load(std::memory_order_acquire); });
+    m.pcm = mixDown(takes, m.score.seconds, m.score.hall, m.score.tail, m.score.dark, m.score.volume);
+    m.channels = 2;
+    m.ready.store(true, std::memory_order_release);
   }
 
   float random() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return float(rng >> 8) * (1 / 16777216.f); }
 
   static void feed(ma_device* d, void* out, const void*, ma_uint32 frames) { static_cast<Impl*>(d->pUserData)->mixer.mix(static_cast<float*>(out), int(frames)); }
 
-  void load() {
-    for (size_t i; !quit && (i = nextClip++) < clips.size();) {
-      Clip& c = clips[i];
-      std::ifstream in(c.path, std::ios::binary);
-      const std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-      int channels = 0, rate = 0; short* pcm = nullptr;
-      const int n = data.empty() ? -1 : stb_vorbis_decode_memory(reinterpret_cast<const unsigned char*>(data.data()), int(data.size()), &channels, &rate, &pcm);
-      if (n > 0 && (channels == 1 || channels == 2) && rate == kSoundRate) {
-        c.pcm.assign(pcm, pcm + size_t(n) * size_t(channels));
-        c.channels = channels;
-        c.ready.store(true, std::memory_order_release);
-      } else {
-        ++broken;
-        note("cannot use the sound " + c.path + (n > 0 ? ": it must be 48000 Hz with one or two channels" : ""));
-      }
-      std::free(pcm);
+  void load() { for (size_t i; !quit && (i = nextClip++) < clips.size();) if (!clips[i].late) load(clips[i]); }
+  void load(Clip& c) {
+    if (c.path.empty()) return mix(static_cast<Made&>(c));
+    std::ifstream in(c.path, std::ios::binary);
+    const std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    int channels = 0, rate = 0; short* pcm = nullptr;
+    const int n = data.empty() ? -1 : stb_vorbis_decode_memory(reinterpret_cast<const unsigned char*>(data.data()), int(data.size()), &channels, &rate, &pcm);
+    if (n > 0 && (channels == 1 || channels == 2) && rate == kSoundRate) {
+      c.pcm.assign(pcm, pcm + size_t(n) * size_t(channels));
+      c.channels = channels;
+      c.ready.store(true, std::memory_order_release);
+    } else {
+      ++broken;
+      note("cannot use the sound " + c.path + (n > 0 ? ": it must be 48000 Hz with one or two channels" : ""));
+    }
+    std::free(pcm);
+  }
+
+  // Work for a thread of its own, one thing after the other. Without a device it is done at once, so that a script always sounds the same.
+  void later(std::function<void()> job) {
+    if (!open) { job(); return; }
+    { const std::lock_guard lock(guard); jobs.push_back(std::move(job)); }
+    woken.notify_one();
+    if (!worker.joinable()) worker = std::thread([this] { work(); });
+  }
+  void work() {
+    for (std::unique_lock lock(guard);;) {
+      woken.wait(lock, [this] { return quit || !jobs.empty(); });
+      if (quit) return;
+      const std::function<void()> job = std::move(jobs.back());      // what was asked for last is what is wanted now
+      jobs.pop_back();
+      lock.unlock(), job(), lock.lock();
+    }
+  }
+  bool there(Clip& c) {                      // and if not, it is on its way
+    c.wanted = now;
+    if (c.late && !c.asked) c.asked = true, later([this, &c] { load(c); });
+    return c.ready.load(std::memory_order_acquire);
+  }
+  template <class F> void eachClip(F&& f) { for (Clip& c : clips) f(c); for (Made& m : made) f(static_cast<Clip&>(m)); }
+  size_t late() { size_t sum = 0; eachClip([&](const Clip& c) { if (c.late && c.ready.load(std::memory_order_acquire)) sum += c.pcm.size() * sizeof(int16_t); }); return sum; }
+  void tidy() {                              // forgets what nobody plays any more, the longest unused first
+    for (size_t all = late(); all > 0;) {
+      Clip* oldest = nullptr;
+      eachClip([&](Clip& c) { if (c.late && c.wanted < now && c.ready.load(std::memory_order_acquire) && c.users.load(std::memory_order_acquire) == 0 && (!oldest || c.wanted < oldest->wanted)) oldest = &c; });
+      if (!oldest || (now - oldest->wanted < kKeeps && all <= kLateMost)) return;
+      all -= oldest->pcm.size() * sizeof(int16_t);
+      oldest->ready.store(false, std::memory_order_relaxed), oldest->asked = false;
+      std::vector<int16_t>().swap(oldest->pcm);
     }
   }
 
@@ -112,7 +137,7 @@ struct Audio::Impl {
           if (!f.is_string()) continue;
           const std::string file = f.get<std::string>();
           Clip*& c = known[file];
-          if (!c) { c = &clips.emplace_back(); c->path = dir + "/" + file; }
+          if (!c) { c = &clips.emplace_back(); c->path = dir + "/" + file; c->late = o.contains("late") && o["late"] == true; }
           s.clips.push_back(c);
         }
     }
@@ -161,7 +186,7 @@ struct Audio::Impl {
     size_t i = std::min(n - 1, size_t(random() * float(n)));
     if (n > 1 && i == s.last) i = (i + 1 + std::min(n - 2, size_t(random() * float(n - 1)))) % n;
     s.last = i;
-    return s.clips[i]->ready.load(std::memory_order_acquire) ? s.clips[i] : nullptr;
+    return there(*s.clips[i]) ? s.clips[i] : nullptr;
   }
 
   // Starts music `at` seconds into its loop, or moves it there.
@@ -202,11 +227,11 @@ struct Audio::Impl {
 
 Audio::Audio() : impl_(std::make_unique<Impl>()) {}
 Audio::~Audio() {
-  { std::lock_guard lock(impl_->desk); impl_->quit = true; }
-  impl_->bell.notify_all();
-  if (impl_->composer.joinable()) impl_->composer.join();
+  { const std::lock_guard lock(impl_->guard); impl_->quit = true; }
+  impl_->woken.notify_all();
   if (impl_->open) ma_device_uninit(&impl_->device);      // the callback has returned for good after this
   for (std::thread& t : impl_->loaders) t.join();
+  if (impl_->worker.joinable()) impl_->worker.join();
 }
 
 void Audio::init(const std::string& assetDir, bool device, bool log) {
@@ -224,30 +249,33 @@ void Audio::init(const std::string& assetDir, bool device, bool log) {
   }
   a.silent = false;
   for (size_t i = 0; i < kLoaders; ++i) a.loaders.emplace_back([&a] { a.load(); });
-  if (a.open) a.composer = std::thread([&a] { a.compose(); });
 }
 void Audio::finishLoading() { for (std::thread& t : impl_->loaders) t.join(); impl_->loaders.clear(); }
 
-bool Audio::composed(const std::string& name) const { return impl_->silent || impl_->cues.contains("score." + name); }
+bool Audio::composed(const std::string& name) {
+  if (impl_->silent) return true;
+  const auto s = impl_->sounds.find("score." + name);
+  if (s == impl_->sounds.end()) return false;
+  return impl_->there(*s->second.clips.front()), true;
+}
 void Audio::compose(const std::string& name, const Score& score, float reach) {
   Impl& a = *impl_;
-  if (composed(name) || score.seconds <= 0) return;
-  Impl::Job j;
-  j.clip = &a.made.emplace_back(), j.score = score;
+  if (score.seconds <= 0 || composed(name)) return;
+  Impl::Made& m = a.made.emplace_back();
+  m.late = true, m.score = score;
   for (const Score::Stroke& s : score.strokes) {
     const std::vector<Part>* parts = a.find("band", s.sound);
     if (!parts) continue;
     for (const Part& part : *parts) {
       if (part.sound->clips.empty()) continue;
       const float volume = s.volume * part.sound->volume * part.volume, side = std::clamp(s.pan, 0.f, 1.f) * 1.5707963f;
-      j.takes.push_back({part.sound->clips.front(), part.sound->loop, s.at, s.length, double(s.pitch * part.pitch), volume * 1.4142f * std::cos(side), volume * 1.4142f * std::sin(side), s.attack, s.release});
+      m.takes.push_back({part.sound->clips.front(), part.sound->loop, s.at, s.length, double(s.pitch * part.pitch), volume * 1.4142f * std::cos(side), volume * 1.4142f * std::sin(side), s.attack, s.release});
     }
   }
   Sound& sound = a.sounds["score." + name];
-  sound.name = "score." + name, sound.clips = {j.clip}, sound.reach = reach, sound.loop = true;
+  sound.name = "score." + name, sound.clips = {&m}, sound.reach = reach, sound.loop = true;
   a.cues["score." + name] = {Part{&sound}};
-  if (a.open) { std::lock_guard lock(a.desk); a.jobs.push_back(std::move(j)); a.bell.notify_one(); }
-  else std::erase_if(j.takes, [](const Take& t) { return !t.clip->ready.load(std::memory_order_acquire); }), Impl::make(j);
+  a.there(m);
 }
 
 bool Audio::has(std::string_view kind, std::string_view what) const { return impl_->find(kind, what) != nullptr; }
@@ -272,7 +300,7 @@ void Audio::hold(uint64_t key, std::string_view kind, std::string_view what, con
       a.place(o, *part.sound, p, part.volume);
       o.clip = c; o.loop = true; o.bus = part.sound->bus; o.voice = a.nextVoice++; o.rate = part.pitch * p.pitch; o.fade = .15f;
       a.mixer.send(o);
-      layers.push_back({o.voice, part.sound, part.volume, true});
+      layers.push_back({o.voice, part.sound, part.volume, true, c});
     }
     if (layers.empty()) a.held.erase(key);
     return;
@@ -290,7 +318,7 @@ void Audio::follow(uint64_t key, std::string_view kind, std::string_view what, c
   std::vector<Held>& layers = a.held[key];
   if (layers.empty()) {
     if (const std::vector<Part>* parts = a.find(kind, what)) for (const Part& part : *parts) {
-      const Clip* c = a.pick(*part.sound);
+      Clip* c = a.pick(*part.sound);
       if (!c || !c->frames()) continue;
       Held h{0, part.sound, part.volume, true, c, 0, part.pitch};
       a.begin(h, p, at, .03f);
@@ -324,11 +352,13 @@ void Audio::update(float dt) {
     bool wanted = false;
     for (Held& h : i->second) {
       wanted |= h.wanted;
+      if (h.wanted) h.clip->wanted = a.now;
       if (!h.wanted) { Order o; o.kind = Order::Stop; o.voice = h.voice; o.fade = .25f; a.mixer.send(o); }
       h.wanted = false;
     }
     i = wanted ? std::next(i) : a.held.erase(i);
   }
+  a.tidy();
 }
 void Audio::volume(float v) { Order o; o.kind = Order::Volume; o.left = std::clamp(v, 0.f, 1.f); if (!impl_->silent) impl_->mixer.send(o); }
 void Audio::levels(float world, float air, float menu, float music) {
@@ -336,9 +366,16 @@ void Audio::levels(float world, float air, float menu, float music) {
   o.kind = Order::Levels, o.left = std::clamp(world, 0.f, 1.f), o.right = std::clamp(air, 0.f, 1.f), o.dull = std::clamp(menu, 0.f, 1.f), o.rate = std::clamp(music, 0.f, 1.f);
   if (!impl_->silent) impl_->mixer.send(o);
 }
-void Audio::pause(bool on) { Order o; o.kind = Order::Pause; o.loop = on; if (!impl_->silent) impl_->mixer.send(o); }
+void Audio::pause(bool fight, bool music) { Order o; o.kind = Order::Pause; o.loop = fight, o.music = music; if (!impl_->silent) impl_->mixer.send(o); }
 void Audio::deafen(float seconds) { Order o; o.kind = Order::Deafen; o.fade = seconds; if (!impl_->silent) impl_->mixer.send(o); }
 void Audio::render(float* stereo, int frames) { if (!impl_->open) impl_->mixer.mix(stereo, frames); }
+bool Audio::ready(std::string_view kind, std::string_view what) {
+  const std::vector<Part>* parts = impl_->silent ? nullptr : impl_->find(kind, what);
+  bool all = parts != nullptr;
+  if (parts) for (const Part& p : *parts) for (Clip* c : p.sound->clips) all &= impl_->there(*c);
+  return all;
+}
+size_t Audio::late() const { return impl_->late(); }
 int Audio::broken() const { return impl_->broken.load(); }
 float Audio::squeezed() const { return impl_->mixer.squeezed(); }
 int Audio::playing() const { return impl_->mixer.playing(); }
