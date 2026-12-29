@@ -159,12 +159,16 @@ void the_songs_are_told() {
     n.in[0].hold[Skill] = true, n.step(), n.in[0].hold[Skill] = false;
     while (!n.me().playing()) n.step();
     const AbilityInfo info = n.info(Skill);
-    const SongDef::Note& first = n.w.sheet(n.me()).notes[0];
+    const SongDef::Sheet& sheet = n.w.sheet(n.me());
+    const SongDef& song = n.w.def(n.me().def).abilities[Skill].song;
+    float every = 0;                                  // the text tells of a usual piece, but this one may have more or fewer notes
+    for (const SongDef::Piece& p : song.pieces) for (size_t k = 0; k < p.parts.size(); ++k) every += float(n.w.def(n.me().def).music.sheet(p, int(k), hand, n.w.beat(n.me())).notes.size()) / float(song.pieces.size());
+    const SongDef::Note first = *std::find_if(sheet.notes.begin(), sheet.notes.end(), [](const SongDef::Note& each) { return each.key == 0; });
     while (n.me().songAt < first.at - 1) n.step();
     float done = 0;
-    n.in[0].hold[first.key == 0 ? Skill : first.key == 1 ? Skill2 : Skill3] = true;
+    n.in[0].hold[Skill] = true;
     for (int i = 0; i < 12; ++i) { n.step(); for (const Event& e : n.w.events()) if (e.kind == EventKind::Hit && e.fighter == 0) done += e.amount; }
-    CHECK(n.me().touch == hand && n.me().speed == 2 && std::abs(done - info.lines[0].amount) < .02f);
+    CHECK(n.me().touch == hand && n.me().speed == 2 && std::abs(done - info.lines[0].amount * sheet.worth * every / song.notes) < .02f);
   }
 }
 // Orrek's cuts: told for one, and all of them together while they are there.

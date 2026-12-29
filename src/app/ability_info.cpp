@@ -355,6 +355,7 @@ struct Teller {
     near.extent = off.extent = extent;
     near.effects(a.near.empty() ? a.effects : a.near, strength, weapon), off.effects(a.effects, strength, weapon);
     if (!off.out.lines.empty()) note("Close to the beat: " + brief(near.out) + " damage. Off the beat: " + brief(off.out));
+    if (const MusicDef::Swell& swell = defs[size_t(def)].music.swell; weapon && swell.every > 0) note("When his music swells, for " + std::to_string(swell.beats) + " of every " + std::to_string(swell.every) + " beats, right on the beat does " + percent(swell.boost) + " more");
     for (const Effect& e : a.near) if (e.kind == EffectKind::Dash && e.invulnerable) note("Close to the beat is enough for nothing to hit you on the way");
   }
   // One part of a song in one line: what it does to them, and what it gives.
