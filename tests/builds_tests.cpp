@@ -1,5 +1,6 @@
 // Builds: the text that players send each other, the file they are kept in, and what the game recommends. Arguments: [test name].
 #include "app/builds.h"
+#include "app/text_field.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -7,6 +8,7 @@
 #include <fstream>
 #include <sstream>
 #include <set>
+#include <GLFW/glfw3.h>
 using namespace vor;
 namespace {
 int failures = 0;
@@ -28,27 +30,68 @@ Build items(const ShopDef& s, std::initializer_list<const char*> ids) { Build b;
 void share() {
   const ShopDef s = shelf();
   const Build b = items(s, {"whetstone", "butchers_hone", "winners_ledger", "crown_seal"});
-  const std::string text = shareText("Ismene Quarl", s, b);
+  const auto plain = [](Build items) { Plan p; p.categories[0].items = std::move(items); return p; };
+  const std::string text = shareText("Ismene Quarl", s, plain(b));
   CHECK(text == "Voracity build for Ismene Quarl: Whetstone > Butcher's Hone > Winner's Ledger > Crown Seal");
   const SharedBuild back = readShared(text, s);
-  CHECK(back.found && back.items == b && back.fighter == "Ismene Quarl" && back.unknown == 0);
+  CHECK(back.found && back.plan == plain(b) && back.fighter == "Ismene Quarl" && back.unknown == 0);
   // What chats and people make of it
-  CHECK(readShared("try this one\r\n> **" + text + "**\r\nit is great > trust me", s).items == b);
-  CHECK(readShared("voracity BUILD for ismene quarl :  whetstone>BUTCHER\xE2\x80\x99S  hone >winners ledger> crown_seal", s).items == b);
-  CHECK(readShared(text + " and then whatever you like", s).items == b);
-  CHECK(readShared("Voracity build: Whetstone > Whetstone", s).items == items(s, {"whetstone"}));
+  CHECK(readShared("try this one\r\n> **" + text + "**\r\nit is great > trust me", s).plan.all() == b);
+  CHECK(readShared("voracity BUILD for ismene quarl :  whetstone>BUTCHER\xE2\x80\x99S  hone >winners ledger> crown_seal", s).plan.all() == b);
+  CHECK(readShared(text + " and then whatever you like", s).plan.all() == b);
+  CHECK(readShared("Voracity build: Whetstone > Whetstone", s).plan.all() == items(s, {"whetstone"}));
   const SharedBuild newer = readShared("Voracity build for Somebody\x01\xC3\xA9: Whetstone > Sword of Tomorrow > Crown Seal", s);
-  CHECK(newer.found && newer.unknown == 1 && newer.items == items(s, {"whetstone", "crown_seal"}));
+  CHECK(newer.found && newer.unknown == 1 && newer.plan.all() == items(s, {"whetstone", "crown_seal"}));
   CHECK(std::all_of(newer.fighter.begin(), newer.fighter.end(), [](char c) { return c >= 32 && c < 127; }));
   for (const char* no : {"", "hello", "Voracity build", "Voracity build for Grudge", "Voracity build for Grudge:", "Voracity build for Grudge: > > >", "Voracity build for Grudge\n: Whetstone", "Voracity build: nothing of use"}) CHECK(!readShared(no, s).found);
   CHECK(!readShared(std::string(1 << 20, '>') + text, s).found);
   // Every item survives the way there and back, and nobody gets more than fits.
   std::string all = "Voracity build for Tack:";
   for (int i = 0; i < int(s.items.size()); ++i) {
-    CHECK(readShared(shareText("Tack", s, {i}), s).items == Build{i});
+    CHECK(readShared(shareText("Tack", s, plain({i})), s).plan.all() == Build{i});
     all += " > " + s.items[size_t(i)].name;
   }
-  CHECK(readShared(all, s).items.size() == kMostPlanned);
+  CHECK(readShared(all, s).plan.all().size() == kMostPlanned);
+}
+void sorted() {                                              // categories and notes, there and back
+  const ShopDef s = shelf();
+  const Build b = items(s, {"whetstone", "butchers_hone", "winners_ledger", "crown_seal"});
+  Plan p;
+  p.categories = {{"Early", false, {b[0], b[1]}}, {"If they > dash", true, {b[2]}}, {"", false, {b[3]}}};
+  p.notes = {{b[0], "first > of all, [really] \"now\""}, {b[3], "it's late"}};
+  p.tidy();
+  CHECK(p.note(b[0]) == "first > of all, (really) 'now'" && p.note(b[1]).empty());
+  const std::string text = shareText("Grudge", s, p);
+  CHECK(text == "Voracity build for Grudge: [Early] Whetstone \"first > of all, (really) 'now'\" > Butcher's Hone [If they > dash] (optional) Winner's Ledger [] Crown Seal \"it's late\"");
+  CHECK(readShared(text, s).plan == p && readShared("**" + text + "**\nsee you [later] \"friend\"", s).plan == p && readShared("\"" + text + "\"", s).plan == p);
+  std::string phone = text;                                  // which likes its quotes curly
+  bool open = true;
+  for (size_t at = 0; (at = phone.find('"', at)) != std::string::npos; at += 3, open = !open) phone.replace(at, 1, open ? "\xE2\x80\x9C" : "\xE2\x80\x9D");
+  for (size_t at = 0; (at = phone.find('\'', at)) != std::string::npos; at += 3) phone.replace(at, 1, "\xE2\x80\x99");
+  CHECK(readShared(phone, s).plan == p);
+  CHECK(readShared("Voracity build for X: Whetstone \"never ends > Crown Seal", s).plan.all() == (Build{b[0], b[3]}));
+  CHECK(readShared("Voracity build for X: [Early] [Late] Whetstone [Empty]", s).plan.categories == (std::vector<Plan::Category>{{"Late", false, {b[0]}}}));
+  CHECK(!readShared("Voracity build for X: [Early", s).found);
+  // The largest build there can be
+  Plan most;
+  most.categories.assign(kMostCategories, {std::string(kLongestName, 'n'), true, {}});
+  for (int i = 0; i < int(kMostPlanned); ++i) most.put(i, {i % int(kMostCategories), 99}), most.notes[i] = std::string(kLongestNote, 'w');
+  Plan same = most;
+  same.tidy();
+  CHECK(same == most && most.full() && readShared(shareText("Ismene Quarl", s, most), s).plan == most);
+  most.put(40, {0, 0});
+  CHECK(most == same);
+  // Moving things about
+  CHECK(p.all() == b && p.needed() == (Build{b[0], b[1], b[3]}) && p.number(b[2]) == 2 && p.find(b[2]).category == 1);
+  p.shift(b[1], 1), p.shift(b[0], -1);
+  CHECK(p.categories[0].items == Build{b[0]} && p.categories[1].items == (Build{b[1], b[2]}));
+  p.shift(b[1], -1), p.shift(b[3], 1);
+  CHECK(p.all() == b && p.find(b[1]).category == 0);
+  p.put(b[3], {0, 0});
+  CHECK(p.categories[0].items == (Build{b[3], b[0], b[1]}) && p.note(b[3]) == "it's late");
+  p.remove(b[3]);
+  CHECK(!p.find(b[3]).there() && p.note(b[3]).empty());
+  CHECK(plainWords("  a\n b\xD7\xA9  \"c\" ", 100) == "a b? 'c'" && plainWords("abcdef", 3) == "abc");
 }
 
 void file() {
@@ -62,32 +105,45 @@ void file() {
     CHECK(mine.of("grudge").empty() && !mine.undoable("grudge"));
     for (const int i : b) mine.toggle("grudge", i);
     mine.toggle("tack", b[0]);
-    CHECK(mine.of("grudge") == b && mine.placeIn("grudge", b[2]) == 2 && mine.placeIn("tack", b[2]) == -1);
+    CHECK(mine.of("grudge").all() == b);
   }
+  Plan sorted;
+  sorted.categories = {{"Early", false, {b[2]}}, {"Situational", true, {b[0]}}, {"Later", false, {}}};
+  sorted.notes[b[0]] = "against guns";
   {
+    std::stringstream text;
+    text << std::ifstream(path).rdbuf();
+    CHECK(text.str().find("categories") == std::string::npos);         // a plain build stays a plain list
     Builds mine;
     mine.open(path, s);
-    CHECK(mine.of("grudge") == b && mine.of("tack") == Build{b[0]});
-    mine.insert("grudge", b[2], 0);
-    CHECK(mine.of("grudge") == (Build{b[2], b[0], b[1]}));
+    CHECK(mine.of("grudge").all() == b && mine.of("tack").all() == Build{b[0]});
     mine.toggle("grudge", b[0]);
-    CHECK(mine.of("grudge") == (Build{b[2], b[1]}));
+    CHECK(mine.of("grudge").all() == (Build{b[1], b[2]}));
     mine.set("grudge", {});
     mine.undo("grudge"), mine.undo("grudge"), mine.undo("grudge");
-    CHECK(mine.of("grudge") == b && !mine.undoable("grudge"));
-    // Twelve at most, however they come in
-    for (int i = 0; i < 20; ++i) mine.toggle("hask", i);
-    CHECK(mine.full("hask"));
-    const Build twelve = mine.of("hask");
-    mine.insert("hask", 30, 0);
-    CHECK(mine.of("hask") == twelve);
+    CHECK(mine.of("grudge").all() == b && !mine.undoable("grudge"));
+    // No more than fit, however they come in
+    for (int i = 0; i < 40; ++i) mine.toggle("hask", i);
+    CHECK(mine.of("hask").full() && mine.of("hask").size() == kMostPlanned);
+    mine.set("pell", sorted);
+    CHECK(mine.of("pell") == sorted);
+    mine.toggle("pell", b[1], 1), mine.toggle("pell", b[0]);
+    CHECK(mine.of("pell").categories[1].items == Build{b[1]} && mine.of("pell").notes.empty());
+    mine.undo("pell"), mine.undo("pell");
   }
-  // Fighters and items of another version stay in the file until that build is changed.
-  std::ofstream(path) << R"({"grudge": ["thick_hide", "sword_of_tomorrow", 3, "thick_hide"], "somebody_new": ["whetstone", "item_new"], "tack": 7})";
   {
     Builds mine;
     mine.open(path, s);
-    CHECK(mine.of("grudge") == Build{b[0]} && mine.of("tack").empty());
+    CHECK(mine.of("pell") == sorted && mine.of("grudge").all() == b);
+  }
+  // Fighters and items of another version stay in the file until that build is changed.
+  std::ofstream(path) << R"({"grudge": ["thick_hide", "sword_of_tomorrow", 3, "thick_hide"], "somebody_new": ["whetstone", "item_new"], "tack": 7,
+    "hask": {"categories": [{"name": "A \u05e9", "items": ["thick_hide", "item_new"]}, 5, {"name": 3, "items": ["thick_hide", "iron_ribs"], "optional": 1}], "notes": {"iron_ribs": "ok", "item_new": "no", "whetstone": "not in it"}}, "orsin": {}})";
+  {
+    Builds mine;
+    mine.open(path, s);
+    CHECK(mine.of("grudge").all() == Build{b[0]} && mine.of("tack").empty() && mine.of("orsin") == Plan{});
+    CHECK(mine.of("hask").categories == (std::vector<Plan::Category>{{"A ?", false, {b[0]}}, {"", false, {b[1]}}}) && mine.of("hask").notes == (std::map<int, std::string>{{b[1], "ok"}}));
     mine.toggle("tack", b[1]);
   }
   std::stringstream text;
@@ -98,6 +154,43 @@ void file() {
   mine.open(path, s);
   CHECK(mine.of("grudge").empty());
   std::filesystem::remove(path);
+}
+
+void writing() {
+  TextField t;
+  InputLayer in;
+  const auto paste = [] { return std::string("  from\r\n\"afar\"  "); };
+  using Did = TextField::Did;
+  const auto write = [&](const char* what) { for (; *what; ++what) in.letter(char32_t(*what)); const Did d = t.update(in, paste); in.endFrame(); return d; };
+  const auto press = [&](int key, bool control = false) { if (control) in.key(GLFW_KEY_LEFT_CONTROL, true); in.key(key, true); const Did d = t.update(in, paste); in.endFrame(), in.releaseAll(); return d; };
+  t.start("", 20);
+  CHECK(write("Early gam") == Did::Changed && write("") == Did::Nothing && t.text() == "Early gam" && t.cursor() == 9);
+  press(GLFW_KEY_HOME), press(GLFW_KEY_RIGHT), write("x");
+  CHECK(t.text() == "Exarly gam" && press(GLFW_KEY_BACKSPACE) == Did::Changed && t.text() == "Early gam");
+  press(GLFW_KEY_DELETE);
+  CHECK(t.text() == "Erly gam" && t.cursor() == 1);
+  press(GLFW_KEY_RIGHT, true);
+  CHECK(t.cursor() == 4);
+  press(GLFW_KEY_END), press(GLFW_KEY_BACKSPACE, true);
+  CHECK(t.text() == "Erly ");
+  press(GLFW_KEY_V, true);
+  CHECK(t.text() == "Erly from 'afar'" && t.cursor() == t.text().size());
+  write("123456789");
+  CHECK(t.text() == "Erly from 'afar'1234");                 // twenty and no more
+  in.letter(0x5E9);
+  CHECK(t.update(in, paste) == Did::Refused && t.text().size() == 20);
+  in.endFrame();
+  // A key that is held repeats. What was pressed between two frames keeps its order.
+  t.start("abcdef", 20);
+  in.key(GLFW_KEY_BACKSPACE, true), in.repeat(GLFW_KEY_BACKSPACE), in.letter('x'), in.key(GLFW_KEY_LEFT, true), in.letter('y');
+  t.update(in, paste);
+  CHECK(t.text() == "abcdyx");
+  in.endFrame(), in.releaseAll(), in.repeat(GLFW_KEY_BACKSPACE);
+  CHECK(in.strokes().empty());
+  // While somebody writes, letters are nothing but letters.
+  for (const int k : {GLFW_KEY_M, GLFW_KEY_B, GLFW_KEY_SPACE, GLFW_KEY_W, GLFW_KEY_LEFT, GLFW_KEY_ENTER, GLFW_KEY_ESCAPE, GLFW_KEY_DOWN}) in.key(k, true);
+  in.hush();
+  CHECK(!in.keyPressed(GLFW_KEY_M) && !in.keyPressed(GLFW_KEY_B) && in.way() == glm::ivec2(0, 1) && in.confirmed() && in.back() && in.strokes().size() == 8);
 }
 
 ArenaDef flat() { ArenaDef a; a.name = "flat"; a.half = {20, 20}; a.spawns = {{-5, 0}, {5, 0}}; return a; }
@@ -138,6 +231,9 @@ void advice() {
         CHECK(had(c.w, c.me(), b[n]));
       }
       CHECK(nextOf(c.w, c.me(), b) == -1);
+      const Plan p = a.plan();
+      CHECK(p.needed() == b && p.size() == b.size() + a.other.size() && nextItem(c.w, c.me(), p) == -1);
+      for (const Advice::Pick& o : a.other) CHECK(p.note(o.item) == o.when);
       for (const Advice::Pick& p : a.other) CHECK((p.item == s.find("monster_rounds") || c.w.suits(c.me(), p.item)) && p.when.size() < 24);
     }
     if (failures > before) std::printf("  ... with %s\n", defs[i].id.c_str());
@@ -159,7 +255,7 @@ void next() {
   CHECK(costOf(s, b) == 500 + 750 + 500 + 3250);
   CHECK(costOf(s, items(s, {"iron_ribs", "thick_hide"})) == 1250 + 500 && costOf(s, {}) == 0);
 }
-struct { const char* name; void (*run)(); } kTests[] = {{"share", share}, {"file", file}, {"advice", advice}, {"next", next}};
+struct { const char* name; void (*run)(); } kTests[] = {{"share", share}, {"sorted", sorted}, {"file", file}, {"writing", writing}, {"advice", advice}, {"next", next}};
 }
 int main(int argc, char** argv) {
   bool any = false;

@@ -55,8 +55,11 @@ struct Window {
     if (GLFWcursor* c = glfwCreateStandardCursor(GLFW_CROSSHAIR_CURSOR)) aimCursor = c;
     glfwSetFramebufferSizeCallback(handle, [](GLFWwindow* g, int, int) { of(g).resized = true; });
     glfwSetKeyCallback(handle, [](GLFWwindow* g, int key, int, int action, int) {
-      if (of(g).live && action != GLFW_REPEAT) of(g).input.key(key, action == GLFW_PRESS);
+      if (!of(g).live) return;
+      if (action == GLFW_REPEAT) of(g).input.repeat(key);
+      else of(g).input.key(key, action == GLFW_PRESS);
     });
+    glfwSetCharCallback(handle, [](GLFWwindow* g, unsigned letter) { if (of(g).live) of(g).input.letter(letter); });
     glfwSetMouseButtonCallback(handle, [](GLFWwindow* g, int b, int action, int) { if (of(g).live) of(g).input.button(b, action == GLFW_PRESS); });
     glfwSetScrollCallback(handle, [](GLFWwindow* g, double, double y) { if (of(g).live) of(g).input.wheel(float(y)); });
     glfwSetCursorPosCallback(handle, [](GLFWwindow* g, double x, double y) { if (of(g).live) of(g).input.mouse({float(x), float(y)}); });
@@ -312,6 +315,7 @@ int run(const Options& options) {
     const glm::vec2 pointer01 = input.mousePos() / windowSize, pointer = pointer01 * screen;
     const glm::vec2 ndc(pointer01.x * 2 - 1, 1 - pointer01.y * 2);
 
+    if (!front.open() && !lobby.open() && !menu.open() && game.writing()) input.hush();
     if (input.keyPressed(GLFW_KEY_F11)) settings.fullscreen = !settings.fullscreen, settings.changed = true;
     if (window.live && settings.fullscreen != window.fullscreen) { window.toggleFullscreen(); settings.fullscreen = window.fullscreen; }
     if (quality != settings.quality) setQuality(), speed.clear();

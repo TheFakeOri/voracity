@@ -57,6 +57,9 @@ bool Script::load(const std::string& path, std::string& error) {
     } else if (ok && what == "shot") {
       c.kind = ScriptCommand::Shot;
       ok = bool(s >> c.path);
+    } else if (ok && what == "type") {
+      c.kind = ScriptCommand::Type;
+      ok = bool(std::getline(s >> std::ws, c.path));
     } else if (ok && what == "focus") {
       c.kind = ScriptCommand::Focus;
       ok = bool(s >> a) && (a == "lost" || a == "gained");
@@ -93,6 +96,7 @@ std::vector<ScriptCommand> Script::advance(double time, InputLayer& input, float
       case ScriptCommand::Button: input.button(c.code, c.down); break;
       case ScriptCommand::Mouse: input.mouse(c.pos); break;
       case ScriptCommand::Wheel: input.wheel(c.pos.y); break;
+      case ScriptCommand::Type: for (const char each : c.path) input.letter(static_cast<unsigned char>(each)); break;
       case ScriptCommand::Focus: input.focus(c.down); break;
       case ScriptCommand::PadButton: (c.code == int(Pad::LT) ? pad_.lt : c.code == int(Pad::RT) ? pad_.rt : pull) = c.down ? 1.f : 0.f; if (c.code < int(pad_.buttons.size())) pad_.buttons[size_t(c.code)] = c.down; break;
       case ScriptCommand::PadStick: (c.down ? pad_.right : pad_.left) = c.pos; break;

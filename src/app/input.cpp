@@ -29,7 +29,15 @@ bool PadState::active() const { return std::any_of(buttons.begin(), buttons.end(
 void InputLayer::key(int k, bool down) {
   if (!valid(k) || (down && echo() && std::find(std::begin(kEchoes), std::end(kEchoes), k) != std::end(kEchoes))) return;
   if (down && !keyDown_[size_t(k)]) keyPressed_[size_t(k)] = true, padded_ = false;
+  if (down) strokes_.push_back({k, 0});
   keyDown_[size_t(k)] = down;
+}
+void InputLayer::repeat(int k) { if (keyDown(k)) strokes_.push_back({k, 0}); }
+void InputLayer::letter(char32_t c) { strokes_.push_back({-1, c}); }
+void InputLayer::hush() {
+  for (int k = GLFW_KEY_SPACE; k <= GLFW_KEY_WORLD_2; ++k) keyPressed_[size_t(k)] = false;      // all that print something
+  for (int k = GLFW_KEY_KP_0; k <= GLFW_KEY_KP_EQUAL; ++k) if (k != GLFW_KEY_KP_ENTER) keyPressed_[size_t(k)] = false;
+  keyPressed_[size_t(GLFW_KEY_LEFT)] = keyPressed_[size_t(GLFW_KEY_RIGHT)] = false;
 }
 void InputLayer::button(int b, bool down) {
   if (b < 0 || b >= kButtons || (down && echo())) return;
@@ -112,10 +120,12 @@ void InputLayer::releaseAll() {
   keyDown_.fill(false); keyPressed_.fill(false);
   buttonDown_.fill(false); buttonPressed_.fill(false);
   padDown_.fill(false); padPressed_.fill(false);
+  strokes_.clear();
   steps_ = glm::ivec2(0);
 }
 void InputLayer::endFrame() {
   keyPressed_.fill(false); buttonPressed_.fill(false); padPressed_.fill(false);
+  strokes_.clear();
   mouseMoved_ = focusLost_ = padLost_ = false;
   steps_ = glm::ivec2(0);
   travel_ = {0, 0};

@@ -775,7 +775,7 @@ void Game::handle(const Event& e) {
   if (middle(e)) return;
   if (e.kind == EventKind::Hunger) { camera_.shake(.4f); if (e.pick == 0) hud_.closes(); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
-  if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.reset(); idle(); return; }
+  if (e.kind == EventKind::ShopOpened || e.kind == EventKind::ShopClosed) { page_.finish(builds_), page_.reset(); idle(); return; }
   if (!valid(e.fighter)) return;
   FighterView& v = views_[size_t(e.fighter)];
   const Fighter& f = fighters[size_t(e.fighter)];

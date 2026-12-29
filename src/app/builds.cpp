@@ -17,8 +17,9 @@ std::string trimmed(const std::string& s) {
   const size_t a = s.find_first_not_of(" \t\r*`_\""), z = s.find_last_not_of(" \t\r*`_\"");
   return a == std::string::npos ? "" : s.substr(a, z - a + 1);
 }
-int itemCalled(const std::string& word, const ShopDef& shop, bool goesOn) {
+int itemCalled(const std::string& word, const ShopDef& shop, bool goesOn, bool* exactly = nullptr) {
   const std::string w = bare(word);
+  if (exactly) *exactly = true;
   int best = -1;
   size_t most = 0;
   for (size_t i = 0; i < shop.items.size(); ++i)
@@ -26,20 +27,98 @@ int itemCalled(const std::string& word, const ShopDef& shop, bool goesOn) {
       if (w == name) return int(i);
       if (goesOn && name.size() > most && w.compare(0, name.size(), name) == 0) best = int(i), most = name.size();
     }
+  if (exactly) *exactly = false;
   return best;
 }
+// Phones and chats turn plain quotes into others.
+std::string plainQuotes(std::string s) {
+  for (const auto& [fancy, plain] : {std::pair{"\xE2\x80\x9C", '"'}, std::pair{"\xE2\x80\x9D", '"'}, std::pair{"\xE2\x80\x9E", '"'}, std::pair{"\xE2\x80\x98", '\''}, std::pair{"\xE2\x80\x99", '\''}})
+    for (size_t at = 0; (at = s.find(fancy, at)) != std::string::npos; ++at) s.replace(at, 3, 1, plain);
+  return s;
+}
+bool startsWith(const std::string& s, size_t at, const char* word) { for (; *word; ++word, ++at) if (at >= s.size() || std::tolower(static_cast<unsigned char>(s[at])) != *word) return false; return true; }
+constexpr const char* kOptional = "(optional)";
 constexpr const char* kHead = "voracity build";
-constexpr size_t kLongest = 4000;                // of a text that is looked through
+constexpr size_t kLongest = 12000;               // of a text that is looked through
 }
 
-std::string shareText(const std::string& fighter, const ShopDef& shop, const Build& items) {
+size_t Plan::size() const { size_t n = 0; for (const Category& c : categories) n += c.items.size(); return n; }
+Build Plan::all() const { Build b; for (const Category& c : categories) b.insert(b.end(), c.items.begin(), c.items.end()); return b; }
+Build Plan::needed() const { Build b; for (const Category& c : categories) if (!c.optional) b.insert(b.end(), c.items.begin(), c.items.end()); return b; }
+Plan::Place Plan::find(int item) const {
+  for (size_t c = 0; c < categories.size(); ++c)
+    for (size_t i = 0; i < categories[c].items.size(); ++i) if (categories[c].items[i] == item) return {int(c), int(i)};
+  return {};
+}
+int Plan::number(int item) const {
+  const Build b = all();
+  const auto it = std::find(b.begin(), b.end(), item);
+  return it == b.end() ? -1 : int(it - b.begin());
+}
+const std::string& Plan::note(int item) const {
+  static const std::string kNone;
+  const auto it = notes.find(item);
+  return it == notes.end() ? kNone : it->second;
+}
+void Plan::remove(int item) {
+  if (const Place p = find(item); p.there()) { Build& b = categories[size_t(p.category)].items; b.erase(b.begin() + p.at); }
+  notes.erase(item);
+}
+void Plan::put(int item, Place to) {
+  const Place from = find(item);
+  if (!to.there() || size_t(to.category) >= categories.size() || (!from.there() && full())) return;
+  if (from.there()) { Build& b = categories[size_t(from.category)].items; b.erase(b.begin() + from.at); }
+  Build& b = categories[size_t(to.category)].items;
+  b.insert(b.begin() + std::clamp(to.at, 0, int(b.size())), item);
+}
+void Plan::shift(int item, int by) {
+  const Place p = find(item);
+  if (!p.there()) return;
+  const int to = p.at + by;
+  if (to >= 0 && size_t(to) < categories[size_t(p.category)].items.size()) put(item, {p.category, to});
+  else if (const int c = p.category + by; c >= 0 && size_t(c) < categories.size()) put(item, {c, by > 0 ? 0 : int(categories[size_t(c)].items.size())});
+}
+void Plan::tidy() {
+  if (categories.size() > kMostCategories) categories.resize(kMostCategories);
+  if (categories.empty()) categories.resize(1);
+  Build seen;
+  for (Category& c : categories) {
+    c.name = plainWords(c.name, kLongestName);
+    std::erase_if(c.items, [&](int i) { if (in(seen, i) || seen.size() >= kMostPlanned) return true; seen.push_back(i); return false; });
+  }
+  for (auto& [item, note] : notes) note = plainWords(note, kLongestNote);
+  std::erase_if(notes, [&](const auto& n) { return n.second.empty() || !in(seen, n.first); });
+}
+std::string plainWords(const std::string& raw, size_t most) {
+  std::string out;
+  for (const char c : plainQuotes(raw)) {
+    const auto u = static_cast<unsigned char>(c);
+    if (u >= 0x80 && u < 0xC0) continue;                                       // the rest of a letter that has its "?" already
+    const char to = u >= 0x80 ? '?' : u <= 32 || u == 127 ? ' ' : c == '"' ? '\'' : c == '[' ? '(' : c == ']' ? ')' : c;
+    if (to != ' ' || (!out.empty() && out.back() != ' ')) out += to;
+    if (out.size() >= most) break;
+  }
+  while (!out.empty() && out.back() == ' ') out.pop_back();
+  return out;
+}
+
+std::string shareText(const std::string& fighter, const ShopDef& shop, const Plan& plan) {
   std::string all = "Voracity build for " + fighter + ":";
-  for (size_t i = 0; i < items.size(); ++i) all += (i ? " > " : " ") + shop.items[size_t(items[i])].name;
+  bool first = true;
+  for (const Plan::Category& c : plan.categories) {
+    if (c.items.empty()) continue;
+    if (!first || !c.name.empty() || c.optional) all += " [" + c.name + "]" + (c.optional ? std::string(" ") + kOptional : "");
+    first = false;
+    for (size_t i = 0; i < c.items.size(); ++i) {
+      all += (i ? " > " : " ") + shop.items[size_t(c.items[i])].name;
+      if (const std::string& note = plan.note(c.items[i]); !note.empty()) all += " \"" + note + "\"";
+    }
+  }
   return all;
 }
 SharedBuild readShared(const std::string& whole, const ShopDef& shop) {
   SharedBuild out;
-  const std::string text = whole.substr(0, kLongest);
+  const std::string text = plainQuotes(whole.substr(0, kLongest));
   std::string low = text;
   for (char& c : low) c = char(std::tolower(static_cast<unsigned char>(c)));
   const size_t head = low.find(kHead);
@@ -50,16 +129,41 @@ SharedBuild readShared(const std::string& whole, const ShopDef& shop) {
   if (name < colon) out.fighter = trimmed(text.substr(name + 4, colon - name - 4)).substr(0, 40);
   for (char& c : out.fighter) if (c < 32 || c > 126) c = '?';                   // the game's letters are plain
   const std::string list = text.substr(colon + 1, line == std::string::npos ? line : line - colon - 1);
-  for (size_t at = 0; at <= list.size();) {
-    const size_t end = std::min(list.find('>', at), list.size());
-    const std::string word = list.substr(at, end - at);
-    at = end + 1;
+  Plan& plan = out.plan;
+  for (size_t at = 0; at < list.size();) {
+    if (list[at] == ' ' || list[at] == '>') { ++at; continue; }
+    if (list[at] == '[') {
+      const size_t shut = list.find(']', at);
+      if (shut == std::string::npos) { ++at; continue; }
+      Plan::Category c{plainWords(list.substr(at + 1, shut - at - 1), kLongestName), false, {}};
+      for (at = shut + 1; at < list.size() && list[at] == ' ';) ++at;
+      if (startsWith(list, at, kOptional)) c.optional = true, at += std::string(kOptional).size();
+      if (plan.categories.back().items.empty()) plan.categories.back() = std::move(c);      // nobody shares empty ones
+      else if (plan.categories.size() < kMostCategories) plan.categories.push_back(std::move(c));
+      continue;
+    }
+    // An item, perhaps with a note in quotes, which may hold any sign.
+    size_t end = at, quote = std::string::npos;
+    std::string note;
+    for (; end < list.size() && list[end] != '>' && list[end] != '['; ++end) {
+      if (list[end] != '"' || quote != std::string::npos) continue;
+      const size_t shut = list.find('"', end + 1);
+      quote = end;
+      if (shut != std::string::npos) note = list.substr(end + 1, shut - end - 1), end = shut;
+    }
+    const std::string word = list.substr(at, std::min(quote, end) - at);
+    at = end;
     if (bare(word).empty()) continue;
-    const int item = itemCalled(word, shop, end == list.size());               // after the last one somebody may have written more
-    if (item < 0) ++out.unknown;
-    else if (!in(out.items, item) && out.items.size() < kMostPlanned) out.items.push_back(item);
+    bool exactly = false;
+    const int item = itemCalled(word, shop, end == list.size(), &exactly);     // after the last one somebody may have written more
+    if (item < 0) { ++out.unknown; continue; }
+    if (plan.find(item).there() || plan.full()) continue;
+    plan.categories.back().items.push_back(item);
+    if (exactly && !note.empty()) plan.notes[item] = note;
   }
-  out.found = !out.items.empty();
+  if (plan.categories.size() > 1 && plan.categories.back().items.empty()) plan.categories.pop_back();
+  plan.tidy();
+  out.found = !plan.empty();
   return out;
 }
 
@@ -71,6 +175,11 @@ bool had(const World& w, const Fighter& f, int item) {
 int nextOf(const World& w, const Fighter& f, const Build& b) {
   for (size_t i = 0; i < b.size(); ++i) if (w.suits(f, b[i]) && !had(w, f, b[i])) return int(i);
   return -1;
+}
+int nextItem(const World& w, const Fighter& f, const Plan& p) {
+  const Build b = p.needed();
+  const int at = nextOf(w, f, b);
+  return at < 0 ? -1 : b[size_t(at)];
 }
 int costOf(const ShopDef& shop, const Build& b) {
   int sum = 0;
@@ -87,6 +196,16 @@ Build Advice::all() const {
   Build b;
   for (const Build* part : {&start, &core, &late}) for (const int i : *part) if (!in(b, i) && b.size() < kMostPlanned) b.push_back(i);
   return b;
+}
+Plan Advice::plan() const {
+  Plan p;
+  p.categories.clear();
+  int row = 0;
+  for (const Build* part : {&start, &core, &late}) { if (!part->empty()) p.categories.push_back({kAdviceRows[row], false, *part}); ++row; }
+  if (!other.empty()) p.categories.push_back({kAdviceRows[row], true, {}});
+  for (const Pick& o : other) p.categories.back().items.push_back(o.item), p.notes[o.item] = o.when;
+  p.tidy();
+  return p;
 }
 bool loadAdvice(const std::string& path, const ShopDef& shop, std::map<std::string, Advice>& out, std::string& error) {
   try {
@@ -139,61 +258,72 @@ void Builds::open(const std::string& file, const ShopDef& shop) {
   std::ifstream from(pathOf(file));
   const nlohmann::json j = nlohmann::json::parse(from, nullptr, false);
   if (!j.is_object()) return;
+  const auto read = [&](const nlohmann::json& list, Build& to) {
+    if (list.is_array()) for (const auto& id : list) if (id.is_string()) if (const int item = shop.find(id.get<std::string>()); item >= 0) to.push_back(item);
+  };
   for (const auto& entry : j.items()) {
-    if (!entry.value().is_array()) continue;
-    Build b;
-    std::vector<std::string>& words = written_[entry.key()];
-    for (const auto& id : entry.value()) {
-      if (!id.is_string()) continue;
-      words.push_back(id.get<std::string>());
-      const int item = shop.find(words.back());
-      if (item >= 0 && !in(b, item) && b.size() < kMostPlanned) b.push_back(item);
-    }
-    all_[entry.key()] = std::move(b);
+    const nlohmann::json& v = entry.value();
+    written_[entry.key()] = v.dump();
+    Plan p;
+    if (v.is_array()) read(v, p.categories[0].items);                          // a plain list
+    else if (v.is_object()) {
+      p.categories.clear();
+      if (const auto all = v.find("categories"); all != v.end() && all->is_array())
+        for (const auto& c : *all) {
+          if (!c.is_object()) continue;
+          p.categories.emplace_back();
+          if (const auto n = c.find("name"); n != c.end() && n->is_string()) p.categories.back().name = n->get<std::string>();
+          if (const auto o = c.find("optional"); o != c.end() && o->is_boolean()) p.categories.back().optional = o->get<bool>();
+          if (const auto i = c.find("items"); i != c.end()) read(*i, p.categories.back().items);
+        }
+      if (const auto all = v.find("notes"); all != v.end() && all->is_object())
+        for (const auto& n : all->items()) if (const int item = shop.find(n.key()); item >= 0 && n.value().is_string()) p.notes[item] = n.value().get<std::string>();
+    } else continue;
+    p.tidy();
+    all_[entry.key()] = std::move(p);
   }
 }
-const Build& Builds::of(const std::string& fighter) const {
-  static const Build kNone;
+const Plan& Builds::of(const std::string& fighter) const {
+  static const Plan kNone;
   const auto it = all_.find(fighter);
   return it == all_.end() ? kNone : it->second;
 }
-int Builds::placeIn(const std::string& fighter, int item) const {
-  const Build& b = of(fighter);
-  const auto it = std::find(b.begin(), b.end(), item);
-  return it == b.end() ? -1 : int(it - b.begin());
-}
-void Builds::put(const std::string& fighter, Build b) {
-  std::vector<std::string> words;
-  for (const int i : b) words.push_back(ids_[size_t(i)]);
-  written_[fighter] = std::move(words), all_[fighter] = std::move(b);
+void Builds::put(const std::string& fighter, Plan p) {
+  const auto words = [&](const Build& b) { nlohmann::json list = nlohmann::json::array(); for (const int i : b) list.push_back(ids_[size_t(i)]); return list; };
+  nlohmann::json out;
+  if (p.categories.size() == 1 && p.categories[0].name.empty() && !p.categories[0].optional && p.notes.empty()) out = words(p.categories[0].items);      // as older versions wrote it
+  else {
+    out["categories"] = nlohmann::json::array();
+    for (const Plan::Category& c : p.categories) {
+      nlohmann::json one{{"name", c.name}, {"items", words(c.items)}};
+      if (c.optional) one["optional"] = true;
+      out["categories"].push_back(std::move(one));
+    }
+    for (const auto& [item, note] : p.notes) out["notes"][ids_[size_t(item)]] = note;
+  }
+  written_[fighter] = out.dump(), all_[fighter] = std::move(p);
   save();
 }
-void Builds::set(const std::string& fighter, Build b) {
-  if (b == of(fighter)) return;
+void Builds::set(const std::string& fighter, Plan p) {
+  p.tidy();
+  if (p == of(fighter)) return;
   constexpr size_t kRemembered = 30;
-  std::vector<Build>& before = before_[fighter];
+  std::vector<Plan>& before = before_[fighter];
   before.push_back(of(fighter));
   if (before.size() > kRemembered) before.erase(before.begin());
-  put(fighter, std::move(b));
+  put(fighter, std::move(p));
 }
 void Builds::undo(const std::string& fighter) {
   if (!undoable(fighter)) return;
-  Build b = std::move(before_[fighter].back());
+  Plan p = std::move(before_[fighter].back());
   before_[fighter].pop_back();
-  put(fighter, std::move(b));
+  put(fighter, std::move(p));
 }
-void Builds::toggle(const std::string& fighter, int item) {
-  Build b = of(fighter);
-  if (const int at = placeIn(fighter, item); at >= 0) b.erase(b.begin() + at);
-  else if (b.size() < kMostPlanned) b.push_back(item);
-  set(fighter, std::move(b));
-}
-void Builds::insert(const std::string& fighter, int item, int place) {
-  Build b = of(fighter);
-  if (const int at = placeIn(fighter, item); at >= 0) b.erase(b.begin() + at);
-  else if (b.size() >= kMostPlanned) return;
-  b.insert(b.begin() + std::clamp(place, 0, int(b.size())), item);
-  set(fighter, std::move(b));
+void Builds::toggle(const std::string& fighter, int item, int category) {
+  Plan p = of(fighter);
+  if (p.find(item).there()) p.remove(item);
+  else p.put(item, {std::clamp(category, 0, int(p.categories.size()) - 1), int(kMostPlanned)});
+  set(fighter, std::move(p));
 }
 // First beside it, so that nothing is lost if the game or the PC stops halfway.
 void Builds::save() const {
@@ -201,7 +331,9 @@ void Builds::save() const {
   const fs::path to = pathOf(file_), fresh = pathOf(file_ + ".new");
   {
     std::ofstream out(fresh);
-    out << nlohmann::json(written_).dump(2) << '\n';
+    nlohmann::json all = nlohmann::json::object();
+    for (const auto& [who, what] : written_) all[who] = nlohmann::json::parse(what);
+    out << all.dump(2) << '\n';
     if (!out.flush()) { logLine("could not save the builds"); return; }
   }
   std::error_code ec;

@@ -29,8 +29,11 @@ void ShopPage::choose(const World& w, const Fighter& f, int item) {
   pick_.on = place >= 0 && f.imbued[place] ? int(f.imbued[place]) : w.bestFor(f, item);
 }
 bool ShopPage::back() {
-  if (binding_ < 0) return false;
-  binding_ = -1, sound_ = "back";
+  sound_ = "back";
+  if (sheet_ != Sheet::None) sheet_ = Sheet::None;
+  else if (binding_ >= 0) binding_ = -1;
+  else if (changing()) editing_ = false, letGo(), focus_ = {};
+  else { sound_ = nullptr; return false; }
   return true;
 }
 

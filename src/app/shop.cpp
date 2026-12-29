@@ -125,6 +125,7 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
     binding_ = -1, sound_ = "press";
     return;
   }
+  if (sheet_ != Sheet::None) return updateSheet(in, pointer, ui, builds, dt);
   const int turn = int(in.keyPressed(GLFW_KEY_E) || in.padPressed(Pad::RB)) - int(in.keyPressed(GLFW_KEY_Q) || in.padPressed(Pad::LB));
   if (turn && held_ < 0) tab_ = (tab_ + turn + kTabs) % kTabs, focus_ = {}, sound_ = "move";
   std::vector<Choice> list;
@@ -145,21 +146,18 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   }
   if (did.pressed >= kPlaces && did.pressed < kPlaces + kItems) orders_.push_back(selling(did.pressed - kPlaces)), sound_ = "back";
   else if (did.pressed >= kTab && did.pressed < kTab + kTabs) tab_ = did.pressed - kTab, sound_ = "press";
-  else if (did.pressed >= 0 && tab_ == Mine && in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) && itemAt(did.pressed, w, f, builds) >= 0)      // it may be the start of a drag
+  else if (did.pressed >= 0 && changing() && in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) && itemAt(did.pressed, w, f, builds) >= 0)      // it may be the start of a drag
     held_ = itemAt(did.pressed, w, f, builds), from_ = did.pressed >= kPlanned ? did.pressed - kPlanned : -1, grabbed_ = pointer_;
   else if (did.pressed >= 0 && orders_.empty()) pressed(did.pressed, w, f, builds);
-  // Into the build or out of it, from any page
-  int about = in.keyPressed(GLFW_KEY_F) || in.padPressed(Pad::X) ? focus_.on : -1;
-  if (in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT)) for (const Choice& c : list) if (c.enabled && c.box.has(pointer)) about = c.id;
-  if (const int item = itemAt(about, w, f, builds); item >= 0) {
-    const bool out = builds.placeIn(who, item) >= 0;
-    if (!out && builds.full(who)) say("Your build is full, take something out first."), sound_ = "back";
-    else builds.toggle(who, item), sound_ = out ? "back" : "press";
-  }
-  if (tab_ == Mine && focus_.on >= kPlanned && focus_.on < kPlanned + int(kMostPlanned)) {
-    const int place = focus_.on - kPlanned, by = int(in.keyPressed(GLFW_KEY_X) || in.padPressed(Pad::RT)) - int(in.keyPressed(GLFW_KEY_Z) || in.padPressed(Pad::LT));
-    const Build& b = builds.of(who);
-    if (by && size_t(place) < b.size() && place + by >= 0 && size_t(place + by) < b.size()) builds.insert(who, b[size_t(place)], place + by), focus_.on = kPlanned + place + by, sound_ = "move";
+  if (sheet_ != Sheet::None) return;
+  // Into the build or out of it, from any page, while it is being changed
+  int about = editing_ && (in.keyPressed(GLFW_KEY_F) || in.padPressed(Pad::X)) ? focus_.on : -1;
+  if (editing_ && in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT)) for (const Choice& c : list) if (c.enabled && c.box.has(pointer)) about = c.id;
+  if (const int item = itemAt(about, w, f, builds); item >= 0) change(builds, who, item);
+  if (const int item = itemAt(focus_.on, w, f, builds); changing() && item >= 0 && focus_.on >= kPlanned) {
+    const int by = int(in.keyPressed(GLFW_KEY_X) || in.padPressed(Pad::RT)) - int(in.keyPressed(GLFW_KEY_Z) || in.padPressed(Pad::LT));
+    Plan p = builds.of(who);
+    if (by) p.shift(item, by), focus_.on = kPlanned + p.number(item), sound_ = "move", builds.set(who, std::move(p));
   }
   if (in.keyDown(GLFW_KEY_LEFT_CONTROL) || in.keyDown(GLFW_KEY_RIGHT_CONTROL)) {
     if (in.keyPressed(GLFW_KEY_C)) copyBuild(w, f, builds);
@@ -180,8 +178,15 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   const float x = sheet.pos.x + 20, wide = sheet.size.x - 40;
   float y = sheet.pos.y + 22;
   if (item < 0) {
-    ui.text({x, y + 8}, "Your items", {24, kBone, kNarrow, .04f});
+    ui.text({x, y + 8}, changing() ? "Changing your build" : "Your items", {24, kBone, kNarrow, .04f});
     y += 42;
+    if (changing()) {
+      for (const char* each : {"Choose an item below to put it into the category with the bright plus sign.",
+                               controllerPrompts() ? "LT and RT move the item you are on, also into the next category." : "Drag items to change their order or their category. A right click takes one out.",
+                               "Choose an item in your build to write a note on it.",
+                               "Choose the name of a category to rename, move or delete it, or to make it optional."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
+      return;
+    }
     for (const char* each : {"Choose an item to buy it. You can carry six, and up to three of them active, each with a key of its own.",
                              "Some are built from a cheaper one. Then you only pay the difference, and it takes the place of the old one.",
                              "Choose one of your own to sell it. What you bought just now brings back all of its gold."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
@@ -201,6 +206,14 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   ui.text({x + 92, y + 16 + float(lines.size()) * 26}, "Tier " + std::string(tierName(d.tier)), {17, tier, kNarrow, .05f});
   ui.text({x + 146, y + 16 + float(lines.size()) * 26}, kGroupNames[d.group], {17, kGroupColors[d.group], kNarrow, .05f});
   y += 104;
+  const Plan& mine = builds.of(w.def(f.self).id);
+  if (const std::string& note = mine.note(item); !note.empty()) {
+    const Letters l{16, kGlow, kNarrow, .02f};
+    const float high = float(Ui::wrap(note, wide - 26, l).size()) * 21;
+    ui.rect({{x, y - 14}, {wide, high + 10}}, with(kBrass, .13f), 3), ui.rect({{x, y - 14}, {3, high + 10}}, kBrass);
+    ui.paragraph({x + 14, y + 1}, wide - 26, note, l, 1.3f);
+    y += high + 14;
+  }
   for (const std::string& line : statLines(d.stats)) y += ui.paragraph({x, y}, wide, line, {17, kBone, kNarrow, .02f}, 1.3f) + 3;
   if (d.imbue) {
     const int own = w.placeOf(f, item);
@@ -237,9 +250,10 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     if (w.market() != Market::Open) ui.text({x + wide, foot}, "+" + goldText(f.worth[place]), {24, kGlow, kNarrow, .02f, 2});
     return;
   }
-  const int planned = builds.placeIn(w.def(f.self).id, item);
+  const int planned = mine.number(item);
+  if (changing() && focus_.on >= kPlanned) { ui.text({x, foot}, mine.note(item).empty() ? "Write a note on it" : "Change the note", {19, kGood, kNarrow, .03f}); return; }
   if (plans) { ui.text({x, foot}, planned >= 0 ? "Take out of your build" : "Add to your build", {19, planned >= 0 ? kDim : kGood, kNarrow, .03f}); return; }
-  if (planned >= 0) ui.text({x, foot + 24}, "Number " + std::to_string(planned + 1) + " in your build", {15, kDim, kNarrow, .03f});
+  if (const Plan::Place at = mine.find(item); at.there()) ui.text({x, foot + 24}, mine.categories[size_t(at.category)].optional ? "Optional in your build" : "Number " + std::to_string(planned + 1) + " in your build", {15, kDim, kNarrow, .03f});
   const Deal deal = w.deal(f, item);
   const int price = w.price(f, item);
   const char* why = deal == Deal::Useless ? "Nothing to imbue" : deal == Deal::Owned ? d.imbue ? "Change the ability" : "You have it" : deal == Deal::Keys ? "Only three items with a key" : deal == Deal::Full ? "No room, sell something first" : deal == Deal::Poor ? "Not enough gold" : deal == Deal::Closed ? "The shop is closed" : "Buy";
@@ -273,7 +287,7 @@ void ShopPage::drawTabs(Ui& ui) const {
     else ui.rect(b, {.055f, .057f, .068f, on ? .95f : .70f}, 3);
     ui.frame(b, open ? with(color, .9f) : with(kBone, on ? .45f : .14f), 1, 3);
     if (open) ui.rect({{b.pos.x, b.bottom() - 3}, {b.size.x, 3}}, color);
-    ui.text(b.mid(), t >= Groups ? kGroupNames[t - Groups] : kNames[t], {22, open || on ? kBone : kDim, kNarrow, .06f, 1, 0});
+    ui.text(b.mid(), t >= Groups ? kGroupNames[t - Groups] : t == Mine && editing_ ? "My build, editing" : kNames[t], {22, open || on ? kBone : kDim, kNarrow, .06f, 1, 0});
   }
   const float y = tabBox(0).mid().y, end = tabBox(kTabs - 1).right() + 12;
   if (controllerPrompts()) ui.knob({64 - Ui::knobWidth(Knob::LB, 25), y}, Knob::LB, 25), ui.knob({end, y}, Knob::RB, 25);
@@ -286,11 +300,12 @@ void ShopPage::drawMarks(Ui& ui, const World& w, const Fighter& f, const Builds&
   const glm::vec2 corner(b.right() - 7.5f, b.pos.y + 7.5f);
   const auto disc = [&](float r, glm::vec4 color) { ui.rect({corner - r, glm::vec2(2 * r)}, color, r); };
   if (w.placeOf(f, item) >= 0) disc(12.5f, kInk), disc(10.5f, kGood), ui.sign(Sign::Check, corner, 8, kInk);
-  else if (const int place = builds.placeIn(who, item); place >= 0) {
-    const bool next = nextOf(w, f, builds.of(who)) == place;
+  else if (const Plan::Place at = builds.of(who).find(item); at.there()) {
+    const bool next = nextItem(w, f, builds.of(who)) == item, optional = builds.of(who).categories[size_t(at.category)].optional;
     disc(12.5f, kInk), disc(10.5f, next ? kGlow : kSlate);
     if (!next) ui.frame({corner - 10.5f, glm::vec2(21)}, with(kBrass, .8f), 1, 10.5f);
-    ui.text(corner, std::to_string(place + 1), {14, next ? kInk : kBone, kNarrow, 0, 1, 0});
+    if (optional) ui.rect({corner - 2.5f, glm::vec2(5)}, kBrass, 2.5f);
+    else ui.text(corner, std::to_string(builds.of(who).number(item) + 1), {14, next ? kInk : kBone, kNarrow, 0, 1, 0});
   }
   if (d.power.when == When::Key || d.imbue) ui.rect({{b.pos.x + 3, b.bottom() - 17}, {38, 14}}, with(kInk, .85f), 2), ui.text({b.pos.x + 22, b.bottom() - 10}, d.imbue ? "IMBUE" : "ACTIVE", {11, kGlow, kNarrow, .06f, 1, 0});
   if (d.trick.kind != Trick::None) ui.sign(Sign::Slash, b.pos + glm::vec2(10), 8, kInk), ui.sign(Sign::Slash, b.pos + glm::vec2(10), 6, kGlow);
@@ -354,7 +369,7 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
     ui.paragraph({slot(0).pos.x + 84, 820}, 1000, all, {16, kBone, kNarrow, .02f}, 1.3f);
   }
   drawOthers(ui, content, roster, w, me, names);
-  const bool plans = tab_ == Mine && on >= 0 && on < kPlaces;
+  const bool plans = changing() && on >= 0 && on < kPlaces, notes = changing() && on >= kPlanned && looked >= 0, in = looked >= 0 && builds.of(w.def(f.self).id).find(looked).there();
   details(ui, content, w, f, builds, looked, place, plans);
   if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press B", on == kReady, focus_.lit, time_);
   else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
@@ -362,10 +377,12 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
     ui.text({done().mid().x, 719}, "You can still buy something", {17, kGlow, kNarrow, .04f, 1, 0});
     primary(ui, done(), "Start anyway", promptName("=R") + " again to start", on == kReady, focus_.lit, time_);
   } else primary(ui, done(), "Ready", "", on == kReady, focus_.lit, time_);
-  std::vector<std::pair<std::string, std::string>> ways{{controllerPrompts() ? "Enter" : "LMB", plans ? builds.placeIn(w.def(f.self).id, looked) >= 0 ? "Take out" : "Add" : looked >= 0 ? "Buy or sell" : "Choose"}, {"Esc", free ? "Close" : "Menu"}};
+  std::vector<std::pair<std::string, std::string>> ways{{controllerPrompts() ? "Enter" : "LMB", notes ? "Note" : plans ? in ? "Take out" : "Add" : looked >= 0 ? "Buy or sell" : "Choose"}, {"Esc", changing() ? "Done" : free ? "Close" : "Menu"}};
   if (!free) ways.insert(ways.begin(), {"R", f.done ? "Not ready" : "Ready"});
-  if (looked >= 0 && !plans) ways.insert(ways.begin(), {"RMB", builds.placeIn(w.def(f.self).id, looked) >= 0 ? "Take out of my build" : "Add to my build"});
+  if (looked >= 0 && editing_ && !plans) ways.insert(ways.begin(), {"RMB", notes ? "Take out" : in ? "Take out of my build" : "Add to my build"});
+  if (notes && controllerPrompts()) ways.insert(ways.begin(), {{"Sights", ""}, {"LMB", "Move"}});
   hints(ui, {1540, 852}, ways);
   drawImbue(ui, content, roster, w, f);
+  drawSheet(ui, content, w);
 }
 }

@@ -4,6 +4,7 @@
 #include <vector>
 #include "builds.h"
 #include "roster.h"
+#include "text_field.h"
 #include "ui.h"
 #include "sim/sim.h"
 namespace vor {
@@ -31,7 +32,9 @@ public:
   uint8_t order();                                                     // for the next step of the world, 0 = nothing. Never the same twice in a row
   bool idle() const { return orders_.empty() && last_ == 0; }
   void letGo() { held_ = -1, dragging_ = false; }                       // of what the pointer holds, because something else opens
-  bool back();                                                         // closes what lies over the page. False if there is nothing
+  bool back();                                                         // closes what lies over the page, or ends changing the build. False if there is nothing
+  bool writing() const { return sheet_ != Sheet::None; }                // letters are for a field then
+  void finish(Builds&);                                                // what is being written, because the shop closes
   const char* sound();                                                 // once
   void draw(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const Builds&, const std::vector<std::string>& names) const;       // names: of the fighters
   bool left() const { return left_; }                                  // the player is through with it (only where it is always open)
@@ -49,7 +52,7 @@ private:
   static Box done();
   static Box tabBox(int tab);
   struct Tile { int item; Box box; std::string note; };
-  static constexpr int kPlaces = 1000, kReady = 2000, kTab = 3000, kShelf = 3100, kButton = 3200, kPlanned = 3300;       // ids of choices, besides the items: what one owns, the big button, the tabs, the groups of the shelf, the buttons of a page and the items in the build
+  static constexpr int kPlaces = 1000, kReady = 2000, kTab = 3000, kShelf = 3100, kButton = 3200, kPlanned = 3300, kName = 3400, kInto = 3500;       // ids of choices, besides the items: what one owns, the big button, the tabs, the groups of the shelf, the buttons of a page, the items in the build, the names of its categories and the free places at their ends
   static bool related(const ShopDef&, int item, int looked);           // one is a part of the other
   static int widest(const ShopDef&, int group);                        // how many items the fullest tier of the group has
   static std::vector<Tile> groupTiles(const ShopDef&, int group);
@@ -61,9 +64,19 @@ private:
   // What is recommended, and the player's own build, in build_pages.cpp.
   static std::vector<Tile> adviceTiles(const Advice&);
   static std::vector<Tile> shelfTiles(const ShopDef&, int group);
-  static Box planned(size_t place);
-  int landing(size_t length) const;                                    // where in the build what is held would go, -1 = nowhere
-  Build arranged(const Build&) const;                                  // the build as it would be then
+  struct Laid;                                                         // where everything of a build is on the page
+  Laid laid(const Plan&) const;
+  Plan::Place landing(const Plan&) const;                              // where in the build what is held would go
+  Plan arranged(const Plan&) const;                                    // the build as it would be then
+  bool changing() const { return tab_ == Mine && editing_; }
+  struct Command { int id; const char* what; Box box; bool enabled; };
+  std::vector<Command> commands(const Builds&, const std::string& who) const;      // the buttons of the page
+  void change(Builds&, const std::string& who, int item);              // puts it into the build, or takes it out
+  // What lies over the page to write in: a note on an item, or the name of a category, in build_sheet.cpp.
+  enum class Sheet { None, Note, Category };
+  void open(Sheet, const Builds&, const std::string& who, int about);
+  void updateSheet(const InputLayer&, glm::vec2 pointer, const Ui&, Builds&, float dt);
+  void drawSheet(Ui&, const Content&, const World&) const;
   void listChoices(std::vector<Choice>&, const Ui&, const World&, const Fighter&, const Builds&) const;
   void pressed(int id, const World&, const Fighter&, Builds&);
   void holds(const InputLayer&, const Ui&, const World&, const Fighter&, Builds&);
@@ -74,9 +87,20 @@ private:
   int itemAt(int id, const World&, const Fighter&, const Builds&) const;      // which item a choice stands for, -1 = none
   void drawAdvice(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
   void drawMine(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
+  void drawShelf(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;       // what there is to put into the build
   void drawOwn(Ui&, const Content&, const World&, const Fighter&) const;                       // the row of one's own items
   Focus focus_, pick_;
   int tab_ = -1, shelf_ = 0;                                           // -1: not opened yet; shelf_: the group to choose from for the build
+  bool editing_ = false;                                               // the player may change the build
+  int into_ = 0;                                                       // the category that items go into
+  Sheet sheet_ = Sheet::None;
+  int about_ = 0;                                                      // the item or the category it is about
+  std::string whose_;
+  Plan draft_;                                                         // the build with what was changed on the sheet
+  TextField field_;
+  Focus sheetFocus_;
+  bool byKeys_ = false;                                                // the choice on the sheet was made with the arrow keys or a controller
+  float sheetFor_ = 0, strange_ = 100;                                 // strange_: seconds since somebody wrote a letter that the game doesn't have
   int held_ = -1, from_ = -1;                                          // the item under a button that is down, and its place in the build, -1 = from the shelf
   bool dragging_ = false;
   glm::vec2 pointer_{-1}, grabbed_{0};                                 // in units of the page

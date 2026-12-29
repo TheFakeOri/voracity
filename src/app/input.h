@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <vector>
 #include <glm/glm.hpp>
 namespace vor {
 // What there is to press on a controller, named after where an Xbox controller has it. The first ones are numbered like GLFW_GAMEPAD_BUTTON_*; the triggers count as buttons too.
@@ -16,6 +17,8 @@ struct PadState {                                          // as the controller 
 class InputLayer {
 public:
   void key(int key, bool down);
+  void repeat(int key);                                // it is still held, and counts once more for writing
+  void letter(char32_t);                               // what a key means on this keyboard
   void button(int button, bool down);
   void mouse(glm::vec2 windowPos);
   void wheel(float steps) { wheel_ += steps; padded_ = false; }                       // up is positive
@@ -49,6 +52,11 @@ public:
   PadKind padKind() const { return kind_; }
   bool padLost() const { return padLost_; }            // the controller in use has gone since the last endFrame
 
+  // For fields that somebody writes in: letters, and the keys that were pressed or repeat, in the order in which they came since the last endFrame.
+  struct Stroke { int key = -1; char32_t letter = 0; };
+  const std::vector<Stroke>& strokes() const { return strokes_; }
+  void hush();                                         // somebody is writing: keys with letters and signs, Space and the ones that move the cursor sideways do nothing else
+
   // What the menus understand, from whichever device it comes.
   bool confirmed() const;                              // Enter, Space or A
   bool back() const;                                   // Esc or B
@@ -65,6 +73,7 @@ private:
   std::array<bool, kKeys> keyDown_{}, keyPressed_{};
   std::array<bool, kButtons> buttonDown_{}, buttonPressed_{};
   std::array<bool, kPads> padRaw_{}, padDown_{}, padPressed_{};
+  std::vector<Stroke> strokes_;
   glm::vec2 mouse_{0}, rested_{0}, left_{0}, right_{0};    // rested_: where the mouse was left when the controller took over
   glm::ivec2 pushed_{0}, steps_{0};                    // the way the D-pad or the stick points, and the step it makes in this frame
   float wheel_ = 0, held_ = 0, sincePad_ = 10;         // held_: seconds until the next step

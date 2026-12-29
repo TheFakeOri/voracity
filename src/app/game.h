@@ -84,6 +84,7 @@ public:
   bool shopping() const { return world_->phase() == Phase::Shop || (training() && browsing_); }      // the shop covers the fight
   Builds& builds() { return builds_; }
   void letGo() { page_.letGo(); }
+  bool writing() const { return shopping() && page_.writing(); }           // in a field of the shop
   bool shopBack() { return page_.back(); }                                 // closes only what lies over the shop
   void toggleShop() { if (training() && !world_->shop().items.empty()) browsing_ = !browsing_, page_.reset(); }      // in training it is open whenever you like, and the fight waits
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
