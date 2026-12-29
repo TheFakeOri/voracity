@@ -116,7 +116,8 @@ Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halde
 
 Every file in `sounds/` was cut, cleaned, layered and levelled for this project from the recordings below by `tools/make_sounds.py`.
 The exceptions are the sounds of the menus and the match (`menu_drone`, `menu_back`, `menu_lock`, `drum_far`, `drum_big`, `count`, `rise`, `hunger`): `tools/make_menu_sounds.py` calculates them, no recording is involved.
-The music of a fight (`fight_*`) is composed for this game and calculated by `tools/make_fight_music.py`, no recording is involved.
+The music of the menu and of the fighters (`theme_*`, `triumph_*`) is composed for this game in `tools/music` and played by `tools/make_themes.py`, with the instruments of a sound library that is listed below. Drums, bells, noises and synthesizers are calculated there.
+The music for a fighter who has none of their own (`fight_*`) is composed for this game and calculated by `tools/make_fight_music.py`, no recording is involved.
 The sounds of the edge of the safe area (`hunger_*`) are calculated by `tools/make_hunger_sounds.py`.
 The sounds of Maud and her pieces (`pawn_*`, `piece_*`, `square*`, `tower*`, `tempo_*`, `queen_*`) are calculated by `tools/make_maud_sounds.py`. Her voice (`maud_*`) is made from Orsin's with the same script.
 The sounds of Ismene and her tools (`thread_*`, `taut_*`, `blade_*`, `hole_*`, `beam_*`, `snag_*`, `star_*`, `line_*`, `wasp_*` and the others in `tools/make_ismene_sounds.py`) are calculated by that script, and her voice (`ismene_*`) is made from Orsin's there.
@@ -126,7 +127,7 @@ The sounds of Fulmar (`nose_gun_*`, `rocket_*`, `lance_*`, `roll_*`, `fulmar_*` 
 The songs and sounds of Ambrose Pell (`pell_*`) are composed for this game and calculated by `tools/make_pell_sounds.py`, his voice is made from one of the others there.
 The sounds of Phase, the weapons, clouds and portals are calculated by `tools/make_phase_sounds.py`. The voice (`phase_hurt_*`, `phase_death_*`) is made from Halden's there.
 The sounds of Tack's rift and glider (`rift_*`, `glider_*`) are calculated by `tools/make_rift_sounds.py`.
-Licence for every recording: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
+Licence for every recording in the tables: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
 
 ### Freesound
 
@@ -185,6 +186,12 @@ Licence for every recording: CC0 1.0 (public domain): https://creativecommons.or
 | SSE Library WEAPONS | https://archive.org/details/SSE_Library_WEAPONS | WEAPArmr_metal armor helmet open & close; hinges and<br>WEAPArro_Five arrows whoosh by<br>WEAPArro_Shooting person with arrow<br>WEAPBow_Cross bow load and shot<br>WEAPSwrd_Machete hits door and vibrates<br>WEAPWhip_Whip swishes; several |
 | SSE Library WIND | https://archive.org/details/SSE_Library_WIND | WINDTonl_Spooky singing ghost wind |
 | SSE Library WOOD | https://archive.org/details/SSE_Library_WOOD | WOODImpt_Battering ram hits castle door; big wooden<br>WOODImpt_Gallows trap being sprung 1<br>WOODImpt_Gallows trap being sprung 2<br>WOODImpt_Wooden object falls but does not break |
+
+### Instruments of the music
+
+MuseScore General (the full version), a SoundFont by S. Christian Collins, version for MuseScore (C) 2018-2021. MIT licence: https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/
+Based on Fluid (R3) Mono (C) 2014-2017 Michael Cowgill and Fluid (R3) GM (C) 2000-2002, 2008 Frank Wen, both MIT. Temple Blocks (C) 2002 Ethan Winer, Drumline Cymbals (C) 2016 Michael Schorsch.
+String sections from Versilian Studios Chamber Orchestra 2 Community Edition by Sam Gossner, Simon Dalzell and Elan Hickler (CC0). The library itself is not part of the game, only music that was played with it.
 
 ### Sound code
 

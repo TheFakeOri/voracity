@@ -42,7 +42,11 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
   never decide anything in the fight by a sound. Steps, reloads and loops come from the fighters' state in `Sounds::frame`.
 - **Things can hum.** The cue `lies.ID` plays for as long as a thing with that id lies there and can be seen.
 - **Fog of war counts.** An event of an opponent who can't be seen makes no sound, or it would give the place away.
-- **Music in the fight.** Four loops of the same length play together (`Sounds::score`); only how loud each one is changes, so they never fall out of step. They follow what the player can see and nothing else: music that grew when somebody hidden comes close would tell where they are.
+- **Music.** Each fighter has a piece in four loops of the same length, `theme.ID_calm`, `_pulse`, `_drive` and `_last`. They play together (`Sounds::play`); only how loud each one is changes, so they never fall out of step.
+  In a fight (`Sounds::score`) they follow what the player can see and nothing else: music that grew when somebody hidden comes close would tell where they are. In the menus (`Sounds::menuFrame`, `Front::theme`) the fighter that is looked at is heard, else `theme.menu_*`.
+  A fighter without a piece gets `theme.fight_*`, so to take a piece out again delete its lines in sounds.json and its files. One with `theme.ID_menu` alone is only heard in the menus. `triumph.ID` ends a round that was won.
+  While somebody's own music plays (`Sounds::music`, Ambrose Pell), all of this is silent.
+- **Late sounds.** A sound with `"late": true` in sounds.json is read when it is first asked for (`Audio::ready`, about 0.07 s for 40 s of music) and forgotten a few seconds after its last use. A piece takes 32 MB while it plays. `Clip::users` counts the voices that still have a recording; only at zero may it go.
 - **Loudness.** Files are levelled to -16 dB (gun shots and blasts -13, loops -24) and cue and sound volumes set the mix from there.
   A limiter keeps the sum below -1 dB. It should hardly work: `--sound-out` prints how far it had to go down.
   `Audio::levels` sets the three buses (fight, surroundings, menus) as the player wants them, under the volume of everything.

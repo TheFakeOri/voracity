@@ -11,6 +11,7 @@ Mixer::Mixer() { need_.fill(1); held_.fill(1); }
 bool Mixer::send(const Order& o) {
   const size_t head = head_.load(std::memory_order_relaxed), next = (head + 1) % kRing;
   if (next == tail_.load(std::memory_order_acquire)) return false;
+  if (o.kind == Order::Start) o.clip->users.fetch_add(1, std::memory_order_relaxed);
   ring_[head] = o;
   head_.store(next, std::memory_order_release);
   return true;
@@ -23,7 +24,8 @@ void Mixer::obey(const Order& o) {
       for (Voice& x : voices_) if (!x.clip) { v = &x; break; }
       if (!v) {                                          // full: the quietest one makes room, but never a loop
         for (Voice& x : voices_) if (!x.loop && (!v || x.toL + x.toR < v->toL + v->toR)) v = &x;
-        if (!v || v->toL + v->toR > o.left + o.right) return;
+        if (!v || v->toL + v->toR > o.left + o.right) { o.clip->users.fetch_sub(1, std::memory_order_release); return; }
+        drop(*v);
       }
       *v = {};
       v->id = o.voice; v->clip = o.clip; v->rate = o.rate; v->at = o.from; v->toL = v->l = o.left; v->toR = v->r = o.right; v->dull = o.dull;
@@ -35,13 +37,13 @@ void Mixer::obey(const Order& o) {
     case Order::Stop: case Order::StopOwner:
       for (Voice& v : voices_) {
         if (!v.clip || (o.kind == Order::Stop ? v.id != o.voice : v.owner != o.owner || v.loop || v.bus != Bus::World)) continue;
-        if (v.delay > 0) v.clip = nullptr;               // not heard yet
+        if (v.delay > 0) drop(v);               // not heard yet
         else v.fadeBy = -1 / (std::max(.005f, o.fade) * kSoundRate);
       }
       break;
     case Order::Volume: volume_ = o.left; break;
     case Order::Levels: level_ = {o.left, o.right, o.dull, o.rate}; break;       // in the order of Bus
-    case Order::Pause: paused_ = o.loop; break;
+    case Order::Pause: shut_[size_t(Bus::World)] = o.loop, shut_[size_t(Bus::Music)] = o.music; break;
     case Order::Deafen: deaf_ = std::max(deaf_, o.fade); break;
   }
 }
@@ -71,7 +73,7 @@ void Mixer::add(Voice& v, float* out, int frames) {
   };
   for (int n = first; n < frames; ++n) {
     if (v.at >= double(count)) {
-      if (!v.loop) { v.clip = nullptr; return; }
+      if (!v.loop) { drop(v); return; }
       v.at -= double(count);
     }
     float l = read(0), r = ch > 1 ? read(1) : l;
@@ -79,7 +81,7 @@ void Mixer::add(Voice& v, float* out, int frames) {
     v.l += (v.toL - v.l) * kGlide; v.r += (v.toR - v.r) * kGlide;
     if (v.fadeBy != 0) {
       v.fade += v.fadeBy;
-      if (v.fade <= 0) { v.clip = nullptr; return; }
+      if (v.fade <= 0) { drop(v); return; }
       if (v.fade >= 1) { v.fade = 1; v.fadeBy = 0; }
     }
     out[n * 2] += v.lowL * v.l * v.fade; out[n * 2 + 1] += v.lowR * v.r * v.fade;
@@ -126,16 +128,15 @@ void Mixer::mix(float* out, int frames) {
   for (int done = 0; done < frames; done += kChunk) {
     const int n = std::min(kChunk, frames - done);
     for (auto& bus : part) std::fill(bus, bus + n * 2, 0.f);
-    const bool still = paused_ && world_ <= 0;
     for (Voice& v : voices_) {
       if (!v.clip) continue;
-      if ((v.bus != Bus::World && v.bus != Bus::Music) || !still) add(v, part[size_t(v.bus)], n);
+      if (!shut_[size_t(v.bus)] || gate_[size_t(v.bus)] > 0) add(v, part[size_t(v.bus)], n);
     }
     for (int i = 0; i < n; ++i) {
-      world_ = std::clamp(world_ + (paused_ ? -1.f : 1.f) / (.05f * kSoundRate), 0.f, 1.f);
       for (int b = 0; b < kBuses; ++b) {
         levelNow_[size_t(b)] += (level_[size_t(b)] - levelNow_[size_t(b)]) * kGlide;
-        const float gain = levelNow_[size_t(b)] * (b == int(Bus::World) || b == int(Bus::Music) ? world_ : 1.f);
+        gate_[size_t(b)] = std::clamp(gate_[size_t(b)] + (shut_[size_t(b)] ? -1.f : 1.f) / (.05f * kSoundRate), 0.f, 1.f);
+        const float gain = levelNow_[size_t(b)] * gate_[size_t(b)];
         out[(done + i) * 2] += part[b][i * 2] * gain; out[(done + i) * 2 + 1] += part[b][i * 2 + 1] * gain;
       }
     }
