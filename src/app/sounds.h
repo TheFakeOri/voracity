@@ -19,6 +19,7 @@ public:
   void event(const World&, const Event&, int me, bool heard);           // each event once. heard: false for what the fog of war hides
   void menu(const char* what);                                         // "move", "press", "back", "lock", "victory", "defeat" or null for nothing
   void flat(const char* cue, const char* what);                        // news for the player, from nowhere in particular
+  void cue(const char* cue, const char* what, glm::vec2 pos);          // something that happens there
   void struck(bool head);                                              // the player's own shot has hit somebody
   void refused();                                                      // a key that can do nothing now
   void menuFrame(float dt);                                            // instead of frame() while no fight is on

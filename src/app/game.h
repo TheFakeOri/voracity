@@ -130,6 +130,10 @@ private:
     glm::vec2 tilt{0}, sway{0};               // a blow, a shot or its own swing tips the body over (radians), and a spring rights it again
     FxStyle dashStyle;
     HealthView health;
+    float drowned = 0;                        // 1 when the last of those eyes has just opened
+    float raves = 0, alert = 0;               // of a swarm: 0..1 it is on the hunt; of a fly that waits: 1 when it has just seen an opponent
+    int eyes = 0;                             // how many were open when last looked at
+    int prey = -1;                            // whom that one looks at
     float dread = 0, gaze = 0;                // eyes of a swarm that are open around somebody, and how wide a surprise has torn them open
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
     Actor actor;                              // in charge of the body when the character has a kit
@@ -222,6 +226,8 @@ private:
   void swarm(size_t index, float dt);         // every frame
   void swarm(FrameScene&, size_t index) const;
   void dread(FrameScene&, size_t index, float r) const;
+  void hundredEyes(FrameScene&, size_t index) const;
+  void watches(FrameScene&, size_t index) const;                 // a fly that waits, and whoever it sees
   float hovers(const Fighter&, float dead) const;
   glm::vec3 drifts(const Fighter&, const FighterView&) const;      // nothing with wings ever stands still in the air
   void midges(float dt);
@@ -230,6 +236,8 @@ private:
   void posts(FrameScene&) const;              // where the flies of the player are sent
   void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
   int nextFly_ = -1;                          // the body the player's swarm would change to now
+  float night_ = 0;                           // 0..1, how dark it is because a hundred eyes are open close by
+  std::vector<int> bodies_;                   // the player's flies in the order in which the display shows them: a body keeps its place while its player changes
   float slow_ = 0;                            // 0..1, how much of the look of the slow second the picture has
   // Another time, in clock_view.cpp. Whoever has gone through a window plays in the past: `world_` is then `past_`, that world as it looks from their seat, and the
   // true one goes on beside it. Everybody in a world that isn't the one on the screen moves as well, in a second set of views, and shows as an outline.

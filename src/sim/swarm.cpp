@@ -324,8 +324,13 @@ Input World::Ops::attend(const Fighter& self, const Fighter& owner) {
       // The blast is for when it would die anyway, when it ends the fight and no other blast already does, or when the hunt is nearly over: then every other one goes, one after the other.
       const float blow = blast.effects.front().damage;
       float coming = 0;
-      for (const Fighter& o : w.fighters_) if (o.id != self.id && o.act != Act::Dead && o.castSlot == Slot::Skill && (o.id == owner.id || (o.fly && o.owner == owner.id)) && glm::distance(o.pos, foe->pos) < reach + w.def(foe->def).radius) coming += blow;
-      const bool ends = coming < foe->health && foe->health <= coming + blow, last = self.id % 2 == 0 && owner.frenzy < .6f + .35f * float(self.id / 2 % 3);
+      bool first = true;                         // of those that could do it in this very step
+      for (const Fighter& o : w.fighters_) {
+        if (o.id == self.id || o.act == Act::Dead || !(o.id == owner.id || (o.fly && o.owner == owner.id)) || glm::distance(o.pos, foe->pos) > reach + w.def(foe->def).radius) continue;
+        if (o.castSlot == Slot::Skill) coming += blow;
+        else if (o.fly && o.id < self.id && o.castSlot < 0 && glm::distance(o.pos, foe->pos) - w.def(foe->def).radius < reach * .55f) first = false;
+      }
+      const bool enough = coming >= foe->health, ends = !enough && first && foe->health <= coming + blow, last = !enough && self.id % 2 == 0 && owner.frenzy < .6f + .35f * float(self.id / 2 % 3);
       const bool needed = self.health < w.bodyOf(owner) * .5f || ends || last;
       if (needed && gap < reach * .55f) in.hold[Slot::Skill] = !m.held[Slot::Skill];
       else if (gap < sting.effects.front().range * .9f) in.hold[Slot::Attack] = true;

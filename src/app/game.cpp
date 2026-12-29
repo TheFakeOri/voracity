@@ -1186,6 +1186,7 @@ void Game::handle(const Event& e) {
     }
     case EventKind::Death:
       if (f.brain == Brain::Creature) { leave(e, v.def, false); break; }
+      if (def.swarm.exists()) midges_.scatter(ground(e.pos, 1), 3, 6);
       v.dead = std::max(v.dead, 0.f); v.castSlot = -1; v.hitAnim = 0;     // online the body may have fallen already
       effects_.death(e.pos, styleFor("", EffectKind::AreaBurst, def.color));
       camera_.shake(.6f * nearness(e.pos));
@@ -1417,7 +1418,7 @@ void Game::leave(const Event& e, int def, bool tribute) {
   r.drop = hovers(f, -1);
   remains_.push_back(r);
   if (!inView(e.pos)) return;
-  if (world_->def(def).wings) midges_.scatter(ground(e.pos, 1), 1.6f, 7), effects_.squash(e.pos, .95f, styleFor("vesna", EffectKind::AreaBurst, world_->def(def).color));
+  if (world_->def(def).wings) midges_.scatter(ground(e.pos, 1), 1.6f, 7), effects_.squash(e.pos, .78f, styleFor("vesna", EffectKind::AreaBurst, world_->def(def).color));
   else if (world_->def(def).summon.hover > 0) effects_.unwind(e.pos, styleFor("", EffectKind::Dash, world_->def(def).color), false);
   else effects_.thud(e.pos, world_->def(def).radius + .3f);
 }
@@ -1452,7 +1453,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (world_->def(f.self).swarm.exists() || f.fly) swarm(i, dt);
     const bool visible = !docked(fighters[size_t(me_)]) && (lifted || f.team == fighters[me_].team || world_->canSee(fighters[me_], f));
     v.seen = std::clamp(v.seen + (visible ? dt : -dt) / .12f, 0.f, 1.f);
-    v.dread = f.act == Act::Dead ? 0.f : approach(v.dread, float(world_->dread(f)), dt * (4 + 2 * std::abs(v.dread - float(world_->dread(f))))), v.gaze = std::max(0.f, v.gaze - dt / .5f);
+    v.drowned = std::max(0.f, v.drowned - dt / 1.6f), v.dread = f.act == Act::Dead ? approach(v.dread, 0, dt * 3.2f) : approach(v.dread, float(world_->dread(f)), dt * (4 + 2 * std::abs(v.dread - float(world_->dread(f))))), v.gaze = std::max(0.f, v.gaze - dt / .5f);
     v.off *= std::exp(-13.f * dt), v.offTurn *= std::exp(-13.f * dt);
     v.pos = glm::mix(v.before, f.pos, at) + v.off;
     v.facing = lerpAngle(v.facingBefore, f.facing, at) + v.offTurn;
@@ -1791,7 +1792,7 @@ Instance Game::fighterInstance(size_t index) const {
   i.blink = v.dead >= 0 ? saturate(v.dead / .35f) : blinking(time_, uint32_t(f.id));      // whoever falls shuts their eyes
   float up = risen(index) + hovers(f, v.dead);
   if (v.actor.ready()) up += v.actor.height();
-  const float large = v.coils.exists() ? v.coils.head : 1;
+  const float large = v.coils.exists() ? v.coils.head : int(index) == me_ && world_->swarms(f) && !posing() ? 1.16f : 1;      // its player has to find it among the others
   if (v.coils.exists()) up += v.coils.rise;
   glm::mat4 m = glm::translate(glm::mat4(1), ground(v.pos + v.jolt, up));
   const bool page = world_->def(f.def).flat && onPage(), wings = world_->def(f.def).wings && !world_->def(f.def).flat;
@@ -2345,10 +2346,14 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
   if (!posed) middle(scene);
   scene.env.slow = posed || lens || door ? 0.f : slow_;
-  scene.env.hurt = posed ? 0.f : std::max({hurt_ * .3f, low, bitten_ * (.19f + .06f * std::sin(time_ * 7))});
+  if (night_ > 0 && !posed && !lens) scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(.46f, .30f, .30f), night_), scene.env.iblIntensity *= 1 - .38f * night_, scene.env.vignette += .30f * night_;
+  const float dreads = posed || lens || me().act == Act::Dead ? 0.f : saturate((views_[size_t(me_)].dread - 5) / 5), heart = std::pow(.5f + .5f * std::sin(time_ * 7.8f), 4.f);
+  if (dreads > 0) scene.env.vignette += .30f * dreads;
+  scene.env.hurt = posed ? 0.f : std::max({hurt_ * .3f, low, dreads * (.06f + .12f * heart), bitten_ * (.19f + .06f * std::sin(time_ * 7))});
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
     if (!posed && !lens && !door && world_->swarms(f)) swarm(scene, i);
+    if (f.act == Act::Dead && !posed && views_[i].dread > .01f) dread(scene, i, world_->def(f.def).radius);      // they look on, and close one after the other
     if (soars(f)) scene.instances.push_back(soaring(i)), wing(scene, i);      // everybody sees that, and where it comes down
     if (absent(f)) continue;
     FighterView shown;
@@ -2363,6 +2368,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (f.invulnerable > 0) body.rim = glm::vec3(.22f) + team * .2f;
     if (world_->swarms(f) || f.fly) {              // about to burst, or on the hunt
       if (f.castSlot == Skill && !world_->castEffects(f).empty()) { const float full = saturate(f.castTime / std::max(.05f, world_->castEffects(f).front().at)); body.rim += glm::mix(glm::vec3(.4f, 1.f, .1f), glm::vec3(1.f, .5f, .1f), full) * (1.6f * full * full), body.flash += glm::vec3(.9f, .8f, .3f) * (.25f * full * full); }
+      if (int(i) == me_) body.rim += world_->def(f.def).color * .55f + glm::vec3(.10f);       // the one that is flown
       if (v.taken > 0) body.rim += world_->def(f.def).color * (2.2f * v.taken * v.taken), body.flash += glm::vec3(.5f, .6f, .3f) * (.35f * v.taken * v.taken);
       if (world_->raving(f)) body.rim += glm::vec3(1.f, .16f, .03f) * (.55f + .15f * std::sin(time_ * 19 + float(f.id)));
     }
@@ -2422,8 +2428,10 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
     if (int(i) == me_ && eyes) { telegraphs(scene, f, v); continue; }
     scene.decals.push_back({DecalShape::Disc, v.pos, 0, {r * 1.45f, 0}, glm::vec4(team * .6f, .26f * v.seen), 1});
+    if (world_->def(f.def).wings && !world_->def(f.def).flat) scene.decals.push_back({DecalShape::Disc, v.pos, 0, {.30f, 0}, glm::vec4(0, 0, 0, .62f * v.seen), 1});      // straight below it, so that everybody knows where it is
     if (f.fly && f.owner >= 0) {                       // thinner than the one that is flown; the one its player would change to has corners
-      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.35f, .04f}, glm::vec4(team, .55f * v.seen), 1});
+      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r * 1.35f, .04f}, glm::vec4(team, (f.owner == me_ ? .30f : .55f) * v.seen), 1});
+      if (f.owner == me_ && !lens && !door) watches(scene, i);
       if (nextFly_ == f.id) for (int n = 0; n < 4; ++n) scene.decals.push_back({DecalShape::Line, v.pos + dirOf(float(n) * kPi / 2 + kPi / 4) * (r * 1.35f + .10f), float(n) * kPi / 2 + kPi / 4, {.20f, .09f}, glm::vec4(world_->def(world_->fighters()[size_t(f.owner)].self).color, .95f), 1});
       continue;
     }
@@ -2537,8 +2545,10 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (f.wild() && f.health >= world_->most(f) && f.lasting.empty()) continue;             // as long as nobody bothers them they are part of the place
     if (camera_.wide() > .3f && world_->swarms(me()) && f.team == me().team) continue;      // they have pins there
     if (f.fly && f.lasting.empty() && views_[i].health.chip >= .999f) continue;             // only the one that is flown always shows how it is
-    if (f.act == Act::Dead || f.entering > 0 || Rifts::gone(f) || (eyes && int(i) == me_) || (lens ? !world_->clearSight(lens->pos, views_[i].pos) : views_[i].seen < .5f)) continue;
-    if (!onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f + 2.6f * saturate(f.height)), at)) continue;
+    if (f.act == Act::Dead || f.entering > 0 || Rifts::gone(f) || (world_->swarms(f) && f.bay == Bay::Gone) || (eyes && int(i) == me_) || (lens ? !world_->clearSight(lens->pos, views_[i].pos) : views_[i].seen < .5f)) continue;
+    float over = 0;                                       // a swarm all over somebody: its name goes above theirs
+    if (world_->swarms(f) && int(i) != me_) for (const Fighter& o : fighters) if (o.team != f.team && !o.fly && o.act != Act::Dead && views_[size_t(o.id)].seen > .5f) over = std::max(over, content_.looks[size_t(o.def)].height * .7f * smooth((1.8f - glm::distance(views_[size_t(o.id)].pos, views_[i].pos)) / .7f));
+    if (!onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f + 2.6f * saturate(f.height) + over), at)) continue;
     const glm::vec2 room = Hud::barRoom(screen, f);       // bars of fighters standing together stack instead of covering each other
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
@@ -2559,13 +2569,18 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   }
   for (size_t i = 0; i < fighters.size() && !eyes && !lens && !posed; ++i) {      // only those who can be seen, or the bar would tell where the others are
     glm::vec2 feet, head;
-    if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
+    if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || (fighters[i].fly && fighters[i].owner == me_) || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
     if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * saturate(views_[i].seen * 2 - 1));
   }
   mode.marks = marks();
   mode.songs = songs_, mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack] || eyes) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read
   mode.practice = lesson_.on();
+  if (world_->swarms(fighters[size_t(me_)])) for (int id : bodies_) {
+    const Fighter& f = fighters[size_t(id)];
+    const FighterView& v = views_[size_t(id)];
+    mode.bodies.push_back({id, v.flash, v.alert, id == me_ ? f.body : f.health, id != me_ && !f.along, id == nextFly_, v.pos});
+  }
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
   lesson(scene, screen);
 }

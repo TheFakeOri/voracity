@@ -5,7 +5,7 @@
 namespace vor {
 namespace {
 constexpr size_t kMost = 340;
-constexpr float kAppears = .35f, kGoes = .30f;
+constexpr float kAppears = .35f, kGoes = 1.1f;      // those that nobody wants any more drop out of the air and lie there for a moment
 float hashed(float n) { return glm::fract(std::sin(n * 78.233f) * 43758.5453f); }
 }
 
@@ -55,8 +55,14 @@ void Midges::update(const std::vector<Hive>& hives, float share, float dt) {
     const Hive* h = hive(m.hive);
     m.fade = approach(m.fade, h ? 1.f : 0.f, dt / (h ? kAppears : kGoes));
     m.dazed = std::max(0.f, m.dazed - dt);
-    if (!h || m.dazed > 0) {
-      m.vel *= std::exp(-(m.dazed > 0 ? 2.2f : 3.f) * dt), m.pos += m.vel * dt;
+    if (h) m.bright = approach(m.bright, h->bright, dt * 2);
+    if (!h) {
+      m.vel = m.vel * std::exp(-1.6f * dt) - glm::vec3(0, 9 * dt, 0), m.pos += m.vel * dt;
+      if (m.pos.y < .04f) m.pos.y = .04f, m.vel = {0, 0, 0};
+      continue;
+    }
+    if (m.dazed > 0) {
+      m.vel *= std::exp(-2.2f * dt), m.pos += m.vel * dt;
       continue;
     }
     // Each on a round of its own that never closes, and more of them on the outside when they are angry.
@@ -79,8 +85,8 @@ void Midges::emit(FrameScene& scene, int picture) const {
   for (const One& m : all_) {
     const float size = .062f + .046f * hashed(m.seed + 11);
     scene.particles.push_back({m.pos, size, glm::vec4(1, 1, 1, .92f * m.fade), 0, glm::vec3(0), picture, m.seed * 5 + .6f * std::sin(time_ * 3 + m.seed)});
-    if (hashed(m.seed + 13) < .16f)              // light caught in a wing
-      scene.particles.push_back({m.pos, .020f, glm::vec4(glm::vec3(.55f, .80f, .30f) * (1.1f + .8f * std::sin(time_ * 31 + m.seed * 9)), m.fade * .8f), .016f, m.vel});
+    if (hashed(m.seed + 13) < m.bright)          // light caught in a wing
+      scene.particles.push_back({m.pos, m.bright > .3f ? .027f : .020f, glm::vec4(glm::vec3(.55f, .80f, .30f) * (1.1f + .8f * std::sin(time_ * 31 + m.seed * 9)), m.fade * .8f), .016f, m.vel});
   }
 }
 }

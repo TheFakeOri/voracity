@@ -104,6 +104,17 @@ def fly_falls():                            # it can't hold itself up any more, 
         d = 1.15; t = times(d) / d; stutter = (np.sin(2 * np.pi * np.cumsum(slide(d, 15, 6)) / RATE) > -.2) * 1.; spin = wings(d, slide(d, 230 + 20 * i, 95), .5, .12) * low(stutter, 90)[:n(d)] * (1 - t) ** .8
         out.append(put([(wings(.34, slide(.34, 260, 120), .4, .1) * np.linspace(1, .5, n(.34)), -3, 0), (wood(210, .10, 46, 1.8), -2, .36), (drum(130, 60, 12, .5, .2), -6, .36), (spin, -5, .38), (chitin(8, 1.0), -11, .4)]))
     return out
+@loop
+def dread_hums():                           # what somebody hears who is watched by too many eyes: their own heart, and wings that must be somewhere inside the walls
+    d = 3.45; t = times(d); drone = level(wings(d, 52, .35, .02)) + .6 * level(wings(d, 78, .3, .03)); whisper = level(sum(moving(noise(d), (f, f), (f * 1.3, f * 1.3)) for f in (800, 1900))) * (.5 + .5 * np.sin(2 * np.pi * t / d * 2)) ** 2
+    beats = put([(drum(62, 30, 8, .4, .06), 0, .30 + .8 * k) for k in range(4)] + [(drum(54, 27, 7, .4, .06), -4, .55 + .8 * k) for k in range(4)]).mean(1)[:n(d)]
+    return [woven.around(level(low(drone, 900)) * .55 + .16 * whisper + 1.5 * np.pad(beats, (0, n(d) - len(beats))))]
+@recipe
+def eyes_close():                           # a hundred lids, one after the other, and the wings go down again
+    d = 1.1; t = times(d) / d
+    return [halls(put([(wood(470 * rng.uniform(.75, 1.3), .05, 90, 1.7), -7 - 5 * k / 14, .7 * (k / 14) ** 1.5) for k in range(14)] + [(wings(d, slide(d, 260, 90, .8), .5, .10) * (1 - t) ** 1.4, -6, 0), (metal(131, 1.8, 2.2, .5), -12, .55), (drum(62, 28, 6, .3, .3), -6, .60)]), 1.6, .22)]
+@recipe
+def one_sees_you(): return [halls(put([(wet(.09, 3, 800, 2500), -7, 0), (level(np.sin(2 * np.pi * np.cumsum(slide(.22, 520 + 40 * i, 780 + 40 * i)) / RATE)) * np.exp(-times(.22) * 15), -9, .02), (metal(1960 + 90 * i, .5, 9, .5), -14, .05), (wings(.25, slide(.25, 210, 360)) * np.exp(-times(.25) * 12), -9, .02)]), .8, .14) for i in range(2)]
 @recipe
 def vesna_death():                          # the last of them: a breath that isn't a fly's
     d = 1.9; t = times(d) / d; breath = sum(moving(noise(d), (f * .9, f * .7), (f * 1.15, f * .9)) * g for f, g in ((520, 1), (1150, .6), (2500, .3)))
