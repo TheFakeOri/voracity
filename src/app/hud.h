@@ -32,6 +32,8 @@ struct HudMode {
   std::vector<Mark> marks{};
   std::string replay{};                                // whose side the last seconds are seen from once more
   int songs = 0;                                       // the speed and the notes chosen for the next one, see Game::setSongs
+  struct Body { int id; float struck, alert, left; bool posted, next; glm::vec2 pos; };      // of a swarm: struck and alert run from 1 to 0
+  std::vector<Body> bodies{};                          // always in the same places
   float under = 0;                                     // 0..1, how much of a fighter in view the abilities at the bottom would hide, see Hud::hides
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
   bool practice = false;                               // a panel of its own is where the title would be

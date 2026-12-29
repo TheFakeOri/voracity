@@ -88,7 +88,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through,
        f.bulk, f.trail, f.sprinting, f.spilt, f.grind, f.stung, f.hood, f.storm, f.wind, f.scoured,
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose,
-       f.fly, f.spent, f.told, f.along, f.kept, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled,
+       f.fly, f.spent, f.told, f.along, f.kept, f.charted, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled,
        f.twin, f.split, f.loan, f.planning, f.debt, f.axis, f.door, f.planned, f.recall, f.strayed, f.well, f.tried, f.poise, f.track, f.still, f.stillWide, f.stillAt, f.owed, f.owedTo);
   each(a, f.pulse, f.beat, f.speed, f.touch, f.level, f.carry, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songPart, f.songAt, f.songBeat, f.songDone, f.songSharp, f.songNear, f.songWrong,
        f.songFaults, f.songGood, f.songChord, f.songs, f.sustained, f.jammed, f.hush);

@@ -16,7 +16,7 @@ from make_pell_sounds import older, shipped
 
 rng = calc.rng
 RATE = calc.RATE
-BEAT = 60 / 96                               # of the music of a fight, see make_fight_music.py
+BEAT = 60 / 120                              # of his music, see paradox() in music/themes.py
 recipes = {}
 loops = set()                                # these go round without a seam
 
@@ -131,8 +131,8 @@ def works_race():
 @loop
 def works_burst():                           # almost twelve
     toms = [(drum(150 + 24 * (i % 3), 70, 12, .8, .35), g, i * BEAT / 4) for i, g in enumerate([0, None, None, -5, None, None, -2, None, 0, None, -6, None, -2, None, -5, -3] * 2) if g is not None]
-    strokes = [(wood(720, .10, 48, 1.8), -4, b * BEAT) for b in (1, 3, 5, 7)] + [(bell(294, .5, 6, .7), -10, b * BEAT) for b in (0, 4)]
-    calls = [(before(bell(587, BEAT * 1.4, 3.4, .5)), -8, b * BEAT) for b in (2.6, 6.6)]
+    strokes = [(wood(720, .10, 48, 1.8), -4, b * BEAT) for b in (1, 3, 5, 7)] + [(bell(220, .5, 6, .7), -10, b * BEAT) for b in (0, 4)]
+    calls = [(before(bell(659.3, BEAT * 1.4, 3.4, .5)), -8, b * BEAT) for b in (2.6, 6.6)]
     return [round_and_round(8 * BEAT, toms + strokes + calls)]
 @recipe
 def paradox_hurt(): return [older(shipped(sys.argv[1], f'orsin_hurt_{i}'), 1.02 + .025 * k) for k, i in enumerate((2, 4, 1, 3))]

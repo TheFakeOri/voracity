@@ -182,6 +182,8 @@ struct World::Ops {
   static constexpr float kHatching = .5f;           // seconds until a new body can do anything, or be hurt
   bool hatch(Fighter&, glm::vec2 at, float enter);
   void emerge(Fighter&);
+  void lunge(Fighter&, const AbilityDef&);
+  glm::vec2 darting(const Fighter&) const;          // how fast it moves because of that
   void company(Fighter&);                           // which of the others come along
   glm::vec2 sheltered(glm::vec2) const;
   glm::vec2 around(glm::vec2, const Fighter& body) const;

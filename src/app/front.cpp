@@ -117,6 +117,14 @@ void Front::results(const MatchReport& r, Progress::Gain gain) {
   stage_.shot(Stage::Shot::Results, true, content_.defs[size_t(winner.def)].flat);
 }
 
+std::string Front::theme() const {
+  switch (screen_) {
+    case Screen::Fighter: case Screen::Rival: return die_ ? "" : content_.defs[size_t(shown().def)].id;
+    case Screen::Versus: return content_.defs[size_t(plan.me)].id;
+    case Screen::Results: return report_.sides.empty() ? "" : content_.defs[size_t(report_.best().def)].id;
+    default: return "";
+  }
+}
 void Front::look(int index) {
   die_ = index >= int(roster_.list.size());
   want_ = -1;

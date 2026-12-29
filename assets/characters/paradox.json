@@ -19,7 +19,7 @@
   "abilities": {
     "attack": {
       "id": "borrowed_seconds", "name": "Borrowed Seconds", "clip": "attack", "icon": "ui/paradox/seconds.png",
-      "about": "Each bullet leaves a second with whoever it hits. The more of them your enemies carry, the faster you shoot, dash and recover. Whoever carries twelve is thrown two seconds into the future. They run out quickly.",
+      "about": "Each bullet leaves a second with whoever it hits. The more of them your enemies carry, the faster you shoot, dash and recover. Whoever carries twelve is thrown two seconds into the future, and struck hard on the way back. They run out quickly.",
       "cooldown": 0.3, "castTime": 0.06, "recover": 0.08, "moveScale": 0.92,
       "effects": [{"kind": "projectile", "at": 0.02, "damage": 2.3, "knockback": 0.4, "speed": 21, "range": 4.5, "radius": 0.15, "fx": "paradox_shot", "apply": [{"what": "seconds"}]}]
     },
@@ -57,7 +57,7 @@
     },
     "ult": {
       "id": "five_seconds_ago", "name": "Five Seconds Ago", "clip": "great", "icon": "ui/paradox/window.png",
-      "about": "Opens a window into the fight as it was five seconds ago. It stays for five seconds. Shoot through it, or go in and change what happened. Everything everybody did since then happens once more, exactly as they did it, and what comes of it is the present.",
+      "about": "Opens a window into the fight as it was five seconds ago. It stays for five seconds. Shoot through it, or step in and change what happened. Press the key again to step in, and to go back. Everything everybody did since then happens once more, exactly as they did it, and what comes of it is the present.",
       "cooldown": 75, "warmup": 25, "castTime": 0.4, "recover": 0.1, "moveScale": 0.5,
       "effects": [{"kind": "window", "at": 0.36, "range": 3, "fx": "paradox_window"}]
     }

@@ -140,19 +140,19 @@
     {"event": "flown", "count": 2, "say": "Switch to another fly with {second}, twice.", "why": "It takes the one next to the closest enemy. {wheel} goes through all of them."},
     {"hit": "skill", "say": "Fly up to the dummy and burst with {skill}.", "why": "The fly is gone, your health isn't. You go on in the next one."},
     {"cast": "skill2", "say": "Hatch one more with {skill2}.", "why": "Up to five. If the last one dies, the next hatches by itself."},
-    {"event": "posted", "count": 2, "say": "Press {skill3}, then send the other two flies somewhere with {attack}.", "why": "They wait there, watch for you, and you can switch into them. {skill3} twice puts all of them where you are."},
+    {"event": "posted", "count": 2, "say": "Press {skill3}, then send the other two flies somewhere with {attack}.", "why": "They wait there, watch for you, and you can switch into them. {skill3} again shows the whole map to choose from, and a third time calls the rest to you."},
     {"cast": "dash", "say": "Slow the world down with {dash}, and fly somewhere else.", "why": "Enemies only see a grey cloud until it is over."},
     {"event": "startled", "say": "Take the dummy by surprise: switch to a fly next to it with {second} and strike within a second.", "why": "A fly that was out of sight until just now surprises, too. Every red eye around an enemy makes your flies hurt them 5% more."},
     {"cast": "ult", "say": "Send all of them hunting with {ult}.", "why": "They sting and burst by themselves, and take half the damage."}
   ],
   "paradox": [
     {"hit": "attack", "count": 6, "say": "Hit the dummy six times with {attack}.", "why": "Every bullet leaves a second on it. The more it carries, the faster you shoot, dash and recover."},
-    {"event": "skipped", "say": "Keep shooting until it carries twelve.", "why": "Then it is thrown two seconds into the future, and all of them are gone."},
+    {"event": "skipped", "say": "Keep shooting until it carries twelve.", "why": "Then it is thrown two seconds into the future, and the lost seconds strike it as it returns."},
     {"event": "chosen", "say": "Split in two with {skill}, shoot, and press it again next to the one you want to be.", "why": "What the other one suffered never happened. What it hit stays hit."},
     {"event": "enacted", "say": "Press {skill2} and plan three seconds: walk, shoot, dash.", "why": "Then a second you does exactly that, while you are free to do something else."},
     {"event": "repaid", "say": "Turn {wheel} for Loan from Tomorrow and press {skill2}. Then go back to its window and do what it did.", "why": "You are shown each step a moment ahead. What you get wrong costs health."},
-    {"cast": "skill3", "say": "Go close to the dummy, stop a minute around you with {skill3}, and keep the key down.", "why": "The bubble goes where you go, and widens as long as you hold the key. Shots stop in it, and enemies move at half their speed."},
+    {"cast": "skill3", "say": "Go close to the dummy, stop a minute around you with {skill3}, and keep the key down.", "why": "The bubble goes where you go, and widens as long as you hold the key. Enemy shots stop in it and fly back when it ends, and enemies move at half their speed."},
     {"cast": "dash", "say": "Skip a step with {dash}."},
-    {"cast": "ult", "say": "Open a window into the past with {ult}, and walk through it.", "why": "For five seconds you are where the arena was five seconds ago. Everything since then is played again with what you changed."}
+    {"cast": "ult", "say": "Open a window into the past with {ult}, and press it again to go through.", "why": "For five seconds you are where the arena was five seconds ago. Everything since then is played again with what you changed."}
   ]
 }

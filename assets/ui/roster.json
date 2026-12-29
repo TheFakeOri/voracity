@@ -241,12 +241,12 @@
       "about": "They buried her in Knellwater the spring before the water came, and nobody stayed to watch over the grave. Something hatched there instead. Every fly that crawled out carries a little of her: a face made of dust, a scrap of her veil, a nail of the coffin. Together they remember who left first.",
       "weight": 2, "reach": 3, "speed": 4, "trick": 5,
       "moves": {
-        "vesna_sting": "A quick stab with the nail she was buried with. Little damage, always ready. By surprise: two Dread.",
+        "vesna_sting": "She darts at an enemy, stabs with the nail she was buried with, and is gone again. Flies next to you stab along. By surprise: two Dread.",
         "vesna_burst": "This fly swells and bursts. Heavy damage close by. You go on in the next one. By surprise: four Dread.",
         "vesna_slip": "The world runs five times slower for half a second, and you can only fly. Enemies see a grey cloud and not where you are in it.",
         "vesna_hatch": "One more fly, up to five. If the last one dies, the next hatches by itself once this is ready.",
-        "vesna_post": "Send the other flies to the pointer, one with each {attack}. Pressed again: all the rest come to where you are and stay there.",
-        "vesna_frenzy": "Every fly hunts, stings and bursts by itself, and takes half the damage.",
+        "vesna_post": "Send the other flies to the pointer, one with each {attack}. Pressed again: choose the places on the whole map. Once more: all the rest come to where you are and stay there.",
+        "vesna_frenzy": "A hundred eyes open. Until they close, every fly hunts, stings and bursts by itself, and takes half the damage.",
         "grow": "Into the fly next to the closest enemy."
       },
       "note": "Every fly can be hit, and what hurts a fly hurts her. A fly that bursts costs no health, so spend them before they are shot. Red eyes open around an enemy for each Dread: strike by surprise or surround them, and your flies hurt them more."
@@ -257,12 +257,12 @@
       "about": "He kept the clock of Knellwater. The night the water came he held its hands back, to give everybody one more hour, and the hour tore. Half of him walked through it in a minute, the other half waited forty years on the far side. He wears what is left of the dial, and he still owes that hour to somebody.",
       "weight": 2, "reach": 3, "speed": 2, "trick": 5,
       "moves": {
-        "borrowed_seconds": "Every bullet leaves a second on whoever it hits, and he gets faster for each. Twelve of them throw that enemy two seconds ahead.",
+        "borrowed_seconds": "Every bullet leaves a second on whoever it hits, and he gets faster for each. Twelve throw that enemy two seconds ahead, and strike as it returns.",
         "crossroads": "Two of him, one the mirror image of the other, for three seconds. Then choose which one was real.",
         "skipped_beat": "He leaves out the moment in which he would have crossed the ground.",
         "loan_from_tomorrow": "Tomorrow's Paradox comes and fights beside him. Afterwards he has to do everything it did.",
         "dress_rehearsal": "He is gone for three seconds and shows what he will do. Then a second one does it while he fights on.",
-        "stopped_minute": "A bubble around him in which shots stand still and enemies move at half speed. Hold the key to widen it.",
+        "stopped_minute": "A bubble around him that stops enemy shots and slows enemies. When it ends, the shots fly back. Hold the key to widen it.",
         "five_seconds_ago": "A window into the arena as it was five seconds ago. What he changes there is changed here."
       },
       "keys": {
