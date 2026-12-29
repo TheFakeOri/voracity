@@ -1452,13 +1452,15 @@ void World::Ops::applyHits() {
     }
     if (later > 0) t.wound += later, m.woundRate = t.wound / grit.time;
     float lost = taken - later;
-    if (w.swarms(t)) lost = std::min(lost, t.body), t.body -= lost, lost = share(h.attacker, t.id, lost);      // what is more than this body had left does nothing
+    float real = damage;                         // the number that is shown: of a small body only what it had
+    if (w.swarms(t)) lost = std::min(lost, t.body), real = std::min(real, t.body), t.body -= lost, lost = share(h.attacker, t.id, lost);      // what is more than this body had left does nothing
     t.health = std::max(0.f, t.health - lost);
     float ends = e.execute;
     if (e.mate > 0) for (const Status& s : t.lasting) if (w.lasting(s.kind).frail > 0) ends += e.mate * float(s.stacks);
     const bool finished = ends > 0 && t.health > 0 && t.health <= ends * w.most(t) && saved(t) < 0;
     if (finished) t.health = 0;
     if (t.fly) {
+      real = std::min(real, before);
       Fighter& all = w.fighters_[size_t(t.owner)];
       all.health = std::max(0.f, all.health - share(h.attacker, all.id, before - t.health));
       w.memory_[size_t(all.id)].lastHitBy = h.attacker, w.memory_[size_t(all.id)].peace = 0;
@@ -1474,7 +1476,7 @@ void World::Ops::applyHits() {
     m.lastHitBy = h.attacker;
     m.peace = w.memory_[size_t(gains.id)].peace = 0;
     Event& ev = emit(EventKind::Hit, t, h.dir, h.slot);
-    ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : damage, ev.fx = e.fx, ev.type = e.type, ev.pick = h.head;
+    ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : real, ev.fx = e.fx, ev.type = e.type, ev.pick = h.head;
     if (Fighter& own = w.fighters_[size_t(h.attacker)]; own.castSlot >= 0 && own.castSlot == h.slot && !h.bite && !h.ground && w.casting(own).struck < 1 && !w.memory_[size_t(own.id)].repaid) {
       w.memory_[size_t(own.id)].repaid = true;
       own.cooldown[h.slot] = std::max(0.f, own.cooldown[h.slot] - (1 - w.casting(own).struck) * w.cooldown(own, h.slot, own.castPick));

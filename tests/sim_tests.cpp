@@ -6260,8 +6260,32 @@ TEST(swarm, all_of_them_hunt_during_the_ultimate) {
   NEAR(r.w.resist(r.fly(0), DamageType::Magical), .5, 1e-5);
   r.step(390);
   CHECK(r.hits >= 4 && lost(r) > 30);
-  CHECK(r.w.bodies(r.me()) == 1);                        // both have burst
+  CHECK(r.w.bodies(r.me()) == 2);                        // every other one bursts at the end
   NEAR(r.w.resist(r.me(), DamageType::Physical), 0, 1e-5);
+}
+TEST(swarm, one_blast_is_enough_for_somebody_who_is_nearly_dead) {
+  Swarm r({3, 0});
+  for (int i = 0; i < 2; ++i) r.own().cooldown[Skill2] = 0, r.tap(Skill2), r.step(40);
+  r.in.move = {-1, 0};
+  const_cast<Fighter&>(r.foe()).health = 5;
+  r.tap(Ult);
+  for (int i = 0; i < 300 && r.told(EventKind::Death) == 0; ++i) r.step();
+  r.step(25);
+  CHECK(r.told(EventKind::Death) == 1 && r.w.bodies(r.me()) >= 4);
+}
+TEST(swarm, a_held_sting_goes_on_in_the_next_fly_that_hatches) {
+  Swarm r({6, 0});
+  r.w.playTo(0);
+  r.keep(0, {-9, 0}), r.keep(1, {-9, 4}), r.fly(0).health = r.fly(1).health = 0, r.step(3);
+  r.in.hold[Attack] = true, r.step(5);
+  r.own().body = 0, r.own().cooldown[Skill2] = 2, r.step(2);
+  CHECK(r.me().bay == Bay::Gone);
+  const float said = r.w.hatchesIn(r.me());
+  int steps = 0;
+  while (r.me().bay == Bay::Gone && steps < 900) r.step(), ++steps;
+  NEAR(float(steps) * World::kStep, said, .05);
+  r.seen.clear(), r.step(60);
+  CHECK(r.told(EventKind::CastStart) >= 1);              // without letting go of the key
 }
 TEST(swarm, dies_with_all_its_flies_and_starts_the_next_round_whole) {
   Swarm r({9, 0});

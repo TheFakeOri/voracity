@@ -41,6 +41,7 @@ const Fighter* World::toPost(const Fighter& f, glm::vec2 aim) const {
   for (const Fighter& o : fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && !o.told && (!best || glm::distance(o.pos, aim) + .3f < glm::distance(best->pos, aim))) best = &o;
   return best;
 }
+float World::hatchesIn(const Fighter& f) const { return f.bay != Bay::Gone || f.act == Act::Dead ? 0.f : std::max(f.cooldown[Slot::Skill2] / (1 + kUrgent), kNowhere - f.bayTime); }
 bool World::swarmSees(const Fighter& f, glm::vec2 p, float radius) const {
   const float far = def(f.self).swarm.sight + radius;
   return std::any_of(fighters_.begin(), fighters_.end(), [&](const Fighter& o) { return o.fly && o.owner == f.id && o.act != Act::Dead && glm::distance(o.pos, p) < far && clearSight(o.pos, p); });
@@ -116,7 +117,7 @@ glm::vec2 World::Ops::sheltered(glm::vec2 p) const {
 // Nothing is left of it but the wish to go on: the next one hatches by itself, close to where the last one fell and where the pointer is.
 void World::Ops::unhatched(Fighter& f, const Input& in) {
   Memory& m = w.memory_[size_t(f.id)];
-  for (int s = 0; s < kInputSlots; ++s) m.held[s] = m.spent[s] = in.hold[s], m.buffer[s] = m.queue[s] = 0;
+  for (int s = 0; s < kInputSlots; ++s) m.held[s] = in.hold[s], m.spent[s] = s != Slot::Attack && in.hold[s], m.buffer[s] = m.queue[s] = 0;
   items(f, in, false);
   f.vel = f.knock = {0, 0}, f.perch = 0, f.air = kStep, f.lift = 1;
   f.invulnerable = std::max(f.invulnerable, 2 * kStep);
@@ -237,7 +238,7 @@ void World::Ops::lunge(Fighter& f, const AbilityDef& a) {
   f.castPoint = f.pos + f.castDir * far;
 }
 glm::vec2 World::Ops::darting(const Fighter& f) const {
-  if (f.castSlot < 0 || w.casting(f).lunge <= 0) return {0, 0};
+  if (f.castSlot < 0 || w.casting(f).lunge <= 0 || w.anchored(f) > 0) return {0, 0};
   const float in = std::max(kStep, w.casting(f).effects.front().at), far = w.memory_[size_t(f.id)].castReach;
   if (f.castTime < in) return f.castDir * (far / in);
   const float t = (f.castTime - in) / kBack;     // fast at first
@@ -320,8 +321,12 @@ Input World::Ops::attend(const Fighter& self, const Fighter& owner) {
       in.aim = foe->pos + foe->vel * .1f;
       if (gap > sting.effects.front().range * .55f) head(foe->pos + dirOf(round) * .35f);
       if (self.castSlot >= 0 || !sees(self.pos, foe->pos)) return in;
-      // The blast is for when it would die anyway, when it ends the fight, or when the hunt is nearly over. Not all of them at once.
-      const bool needed = self.health < w.bodyOf(owner) * .5f || foe->health <= blast.effects.front().damage || owner.frenzy < 1.1f + .35f * float(self.id % 4);
+      // The blast is for when it would die anyway, when it ends the fight and no other blast already does, or when the hunt is nearly over: then every other one goes, one after the other.
+      const float blow = blast.effects.front().damage;
+      float coming = 0;
+      for (const Fighter& o : w.fighters_) if (o.id != self.id && o.act != Act::Dead && o.castSlot == Slot::Skill && (o.id == owner.id || (o.fly && o.owner == owner.id)) && glm::distance(o.pos, foe->pos) < reach + w.def(foe->def).radius) coming += blow;
+      const bool ends = coming < foe->health && foe->health <= coming + blow, last = self.id % 2 == 0 && owner.frenzy < .6f + .35f * float(self.id / 2 % 3);
+      const bool needed = self.health < w.bodyOf(owner) * .5f || ends || last;
       if (needed && gap < reach * .55f) in.hold[Slot::Skill] = !m.held[Slot::Skill];
       else if (gap < sting.effects.front().range * .9f) in.hold[Slot::Attack] = true;
       return in;

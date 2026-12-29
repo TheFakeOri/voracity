@@ -926,6 +926,7 @@ public:
   float bodyOf(const Fighter& f) const { return std::max(1.f, most(f) * def(f.self).swarm.body); }       // the full health of each body of this swarm
   int bodies(const Fighter& f) const;                        // how many there are, with the one that is flown
   float slipTime(const Fighter& f) const { const SwarmDef& s = def(f.self).swarm; return s.slow * (1 + 1 / s.slows); }
+  float hatchesIn(const Fighter& f) const;                   // seconds until a swarm without any body has one again
   float slipReach(const Fighter& f) const;                   // how far it can be by now from where its slip began
   bool raving(const Fighter& f) const { return (f.fly ? fighters_[size_t(f.owner)] : f).frenzy > 0; }
   const Fighter* nextBody(const Fighter& f, glm::vec2 aim, uint64_t but = 0) const;    // the one it would fly next: close to the opponent who is closest just now, or else to the aim. but: not those, a bit for each. Null if there is none
