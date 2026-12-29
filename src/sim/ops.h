@@ -101,6 +101,7 @@ struct World::Ops {
   void chord(Fighter&, glm::vec2 aim);              // the last one
   void closeSong(Fighter&, bool ended);             // and not cut short
   void falter(Fighter&);                            // a mistake
+  void leak(Fighter&, float wind);                  // and what it lets out of the organ. The song may be over after it
   void inTime(Fighter&, uint8_t verdict, int slot);
   void accompany(const Fighter&, Input&);           // a bot's part in that
   bool idles(const Fighter&) const;

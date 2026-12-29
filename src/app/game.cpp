@@ -384,10 +384,14 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   auto slot = [&](int s, bool held, bool pressed) { if (pressed) latched_[s] = World::kStep, refuse(s); input_.hold[s] = held; };
   auto keys = [&](int s, std::initializer_list<int> list, std::initializer_list<Pad> pads, int button = -1) {
     bool held = button >= 0 && in.buttonDown(button), pressed = button >= 0 && in.buttonPressed(button);
-    for (Pad p : pads) held |= in.padDown(p), pressed |= in.padPressed(p);
+    for (Pad p : pads) if (!(p == Pad::RB && stale_[0]) && !(p == Pad::LT && stale_[1])) held |= in.padDown(p), pressed |= in.padPressed(p);
     for (int k : list) held |= in.keyDown(k), pressed |= in.keyPressed(k);
     slot(s, held, pressed);
   };
+  // While a song is on, its three notes lie on the shoulder buttons from left to right, and for that two of them change places. Whoever holds one of them just then has to let it go first.
+  const bool plays = me.playing();
+  if (std::exchange(plays_, plays) != plays) stale_[0] = in.padDown(Pad::RB), stale_[1] = in.padDown(Pad::LT);
+  stale_[0] &= in.padDown(Pad::RB), stale_[1] &= in.padDown(Pad::LT);
   keys(Attack, {}, {Pad::RT}, GLFW_MOUSE_BUTTON_LEFT);
   input_.refit = 0;
   if (me.bay == Bay::Choosing && !padded_) {                      // a card is taken by pressing on it, and only there
@@ -405,13 +409,14 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   if (eyes) {}
   else if (grows) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB});
   else if (world_->def(me.def).flat) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB}, GLFW_MOUSE_BUTTON_RIGHT);        // X turns it
+  else if (plays) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::LT}, GLFW_MOUSE_BUTTON_RIGHT);
   else keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB, Pad::X}, GLFW_MOUSE_BUTTON_RIGHT);
   const bool orders = !eyes && !world_->def(me.def).grow.exists() && world_->commands(me.def);       // a controller has its own way for those
   input_.grow = eyes ? in.keyDown(GLFW_KEY_R) || in.padDown(Pad::B) : grows && (in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padDown(Pad::X)));
   if (eyes ? in.keyPressed(GLFW_KEY_R) || in.padPressed(Pad::B) : grows && (in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padPressed(Pad::X)))) grow_ = World::kStep, sent_ = false;
   input_.draft = me.offered() && (in.keyDown(GLFW_KEY_G) || in.padDown(Pad::B));
   if (me.offered() && (in.keyPressed(GLFW_KEY_G) || in.padPressed(Pad::B))) draft_ = World::kStep;
-  if (!eyes) keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E}, {Pad::LB}), keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F}, {Pad::LT}), keys(Ult, {GLFW_KEY_4, GLFW_KEY_R}, {Pad::Y});
+  if (!eyes) keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E}, {Pad::LB}), keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F}, {plays ? Pad::RB : Pad::LT}), keys(Ult, {GLFW_KEY_4, GLFW_KEY_R}, {Pad::Y});
   keys(Dash, {GLFW_KEY_SPACE, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT}, {Pad::A, Pad::LeftStick});
   constexpr int kItemKeyCodes[kItemKeys] = {GLFW_KEY_Z, GLFW_KEY_X, GLFW_KEY_C};
   constexpr Pad kItemPads[kItemKeys] = {Pad::Up, Pad::Down, Pad::RightStick};

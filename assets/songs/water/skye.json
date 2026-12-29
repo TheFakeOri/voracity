@@ -1,0 +1,28 @@
+{
+  "name": "Skye Boat Song",
+  "by": "Traditional, Scotland",
+  "band": "water",
+  "parts": "A B C D A B C B",
+  "verses": {
+    "A": {
+      "chords": "G . Am D Em C G .",
+      "easy": "d4 g4 a4 d5 b4 e4 d4 -",
+      "hard": "d4,e4,d4 g4,-,g4 a4,b4,a4 d5 b4,a4,b4 e4,-,e4 d4 d4"
+    },
+    "B": {
+      "chords": "G . Am D Em C D G",
+      "easy": "d4 g4 a4 d5 b4 e4 d4 g4",
+      "hard": "d4,e4,d4 g4,-,g4 a4,b4,a4 d5 b4,a4,b4 e4,f#4,e4 d4 g4"
+    },
+    "C": {
+      "chords": "Em . Am . Em . B .",
+      "easy": "b4 ~ a4 ~ g4 ~ e4 b3",
+      "hard": "b4,g4,b4 b4 a4,e4,a4 a4 g4,e4,g4 g4 e4 b3"
+    },
+    "D": {
+      "chords": "Em . Am . Em . D .",
+      "easy": "b4 ~ a4 ~ g4 b4 a4 d4",
+      "hard": "b4,g4,b4 b4 a4,e4,a4 a4 g4,e4,g4 b4 a4,g4,e4 d4"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "Swan Lake",
+  "by": "Pyotr Tchaikovsky, 1876",
+  "band": "water",
+  "parts": "A B A B C D A B",
+  "verses": {
+    "A": {
+      "chords": "Dm . . . . . F .",
+      "easy": "a4 ~ d4 f4 a4 ~ a4 f4",
+      "hard": "a4 ~ d4,e4 f4,g4 a4 -,f4 a4 f4"
+    },
+    "B": {
+      "chords": "Dm . Bb . Gm . A .",
+      "easy": "a4 d4 f4 d4 bb3 ~ g4 e4",
+      "hard": "a4 -,d4 f4,d4 bb3,d4 d4 ~ g4,f4 e4"
+    },
+    "C": {
+      "chords": "A . Dm . Gm . A .",
+      "easy": "e4 f4 g4 f4 bb4 g4 a4 e4",
+      "hard": "e4,f4 g4 g4,f4 d4 g4,a4 bb4 bb4,a4 e4"
+    },
+    "D": {
+      "chords": "Bb . F . Gm A Dm .",
+      "easy": "d5 ~ c5 a4 bb4 a4 f4 d4",
+      "hard": "d5 ~ c5,bb4 a4,c5 bb4,a4 g4,e4 f4,a4 d5"
+    }
+  }
+}

@@ -311,8 +311,7 @@ void Hud::music(Ui& ui, Box b, const World& world, const Fighter& f, const HudMo
   const auto percent = [](float more) { return "+" + whole(std::max(0.f, more) * 100) + "%"; };
   ui.rect(b, with(kInk, .80f), 3);
   if (f.playing()) {
-    const SongDef& song = world.song(f);
-    const int parts = int(song.parts.size());
+    const int parts = int(world.piece(f).parts.size());
     const float earned = world.earned(f), wide = 156 / float(parts);
     for (int i = 0; i < parts; ++i) {
       const Box part{{b.pos.x + 10 + wide * float(i), y - 4}, {wide - 5, 8}};
@@ -484,7 +483,7 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   const float clear = hb.pos.y - 12;
   for (const auto& [slot, usual] : kOrder) {
     if (!shows(def, slot)) continue;
-    const char* key = def.eyes.exists() && slot != kGrowing ? keyOf(def, slot) : usual;
+    const char* key = def.eyes.exists() && slot != kGrowing ? keyOf(def, slot) : f.playing() && controllerPrompts() && (slot == Skill || slot == Skill3) ? keyOf(def, Skill + Skill3 - slot) : usual;      // two buttons change places during a song
     if (slot == kGrowing && commands(def)) {
       // The piece that is ready first, and how long it still has to wait.
       const Box b{{x, base - kBox}, glm::vec2(kBox)};

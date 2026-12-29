@@ -11,6 +11,7 @@
 #include <vector>
 #include <json.hpp>
 #include "audio/audio.h"
+#include "band.h"
 #include "sim/sim.h"
 using namespace vor;
 namespace {
@@ -87,16 +88,14 @@ TEST(cues, every_character_is_covered) {
     for (const char* kind : {c.flat ? "engine" : "step", "hurt", "death"}) need(kind, c.id);
     if (c.hangar.exists()) for (const char* kind : {"refitting", "fitted", "inbound", "arrived"}) need(kind, c.id);
     if (c.abilities[Attack].heat.exists()) for (const char* kind : {"seized", "cooled"}) need(kind, c.id);
-    for (size_t beat = 0; beat < c.music.tempos.size(); ++beat) {
-      const std::string pace = "_" + std::to_string(c.music.tempos[beat]);
-      for (size_t n = 0; n <= c.music.stages.size(); ++n) need("pulse", c.id + "_" + std::to_string(n) + pace);
-      for (const AbilityDef& ability : c.abilities)
-        for (size_t v = 0; v < ability.song.verses.size(); ++v) {
-          need("song", ability.id + "_" + std::to_string(v + 1) + pace);
-          for (const SongDef::Sheet& sheet : ability.song.verses[v].sheets)
-            if (beat == 0) for (const SongDef::Note& n : sheet.notes) { need("note", ability.id + "_" + n.tone), need("sharp", ability.id + "_" + n.tone); if (n.held > 0) need("sustain", ability.id + "_" + n.tone); }
-        }
-    }
+    if (c.music.exists()) for (const char* kind : {"sour", "missed", "flawless", "collapse", "encore", "leak"}) need(kind, c.id);
+    for (const AbilityDef& ability : c.abilities)            // every tone of a song has a recording close by
+      for (const SongDef::Piece& piece : ability.song.pieces)
+        for (const SongDef::Verse& v : piece.verses) for (const SongDef::Note& n : v.sheets.back().notes)
+          for (const char* kind : {"note", "sharp", "sustain"}) {
+            const auto [name, bend] = Band::closest(a, kind, ability.id, n.tone);
+            need(kind, name); CHECK(bend > .83f && bend < 1.2f);
+          }
     if (c.clock.exists()) for (const char* kind : {"skipped", "rejoined"}) need(kind, "");
     if (c.rage.full > 0) for (const char* kind : {"rage", "raging", "calm"}) need(kind, c.id);
     for (const AbilityDef& ability : c.abilities) {
@@ -205,18 +204,63 @@ TEST(mix, loops_end_when_nobody_holds_them) {
   listen(a, .5f);
   CHECK(listen(a, .5f).peak < 1e-4f);
 }
+CharacterDef musician() { CharacterDef c; std::string err; CHECK(loadCharacter(VOR_ASSETS "/characters/pell.json", c, err)); return c; }
+// The game puts the music of a song together by itself. It has to fill the verse, never be cut off, and grow with the song.
+TEST(cues, every_song_has_its_music) {
+  Audio& a = shipped();
+  Band band;
+  band.init(VOR_ASSETS, a);
+  const CharacterDef c = musician();
+  const auto measure = [&](const std::string& name, const Score& s, float& peak) {
+    CHECK(!s.strokes.empty() && s.seconds > 1);
+    for (const Score::Stroke& k : s.strokes) if (!a.has("band", k.sound)) { ++failures; std::printf("  no sound for %s\n", k.sound.c_str()); }
+    a.compose(name, s);
+    double all = 0; int n = 0;
+    double now = 0;
+    std::vector<float> out(size_t(kStep) * 2);
+    peak = 0;
+    Play p; p.placed = false;
+    for (; now < s.seconds; now += 1 / 60., ++n) {
+      a.follow(77, "score", name, p, now), a.update(1 / 60.f), a.render(out.data(), kStep);
+      for (const float x : out) all += double(x) * double(x), peak = std::max(peak, std::abs(x));
+    }
+    for (int i = 0; i < 40; ++i) a.update(1 / 60.f), a.render(out.data(), kStep);
+    return 10 * std::log10(all / double(n * kStep * 2) + 1e-12);
+  };
+  int nth = 0;
+  for (const AbilityDef& ability : c.abilities) for (const SongDef::Piece& p : ability.song.pieces) {
+    CHECK(band.plays(p.band));
+    const int verse = nth++ % int(p.verses.size()), most = std::min(band.levels(p.band), c.music.top());
+    float quiet = 0, loud = 0;
+    const double first = measure(p.id + "-a", band.score(p, verse, c.music.speeds[1].beats.front(), 0, 1), quiet), last = measure(p.id + "-b", band.score(p, verse, c.music.speeds[1].beats[size_t(c.music.top())], most, 1), loud);
+    const size_t easy = band.score(p, verse, 30, 0, 0).strokes.size(), hard = band.score(p, verse, 30, 0, 1).strokes.size();
+    std::printf("  %-15s %.1f dB at first, %.1f dB at last, peaks %.2f and %.2f, %d notes for the band on Easy\n", p.id.c_str(), first, last, double(quiet), double(loud), int(easy - hard));
+    CHECK(first > -34 && last < -11 && last > first + 1 && loud < .99f);
+  }
+  float peak = 0, before = -99;
+  for (int stage = 0; stage < 4; ++stage) {
+    const double now = measure("theme-" + std::to_string(stage), band.score(band.between(), 0, 34, stage, -1), peak);
+    std::printf("  between the songs, %d: %.1f dB, peak %.2f\n", stage, now, double(peak));
+    CHECK(now > double(before) + .1 && now > -32 && now < -11);
+    before = float(now);
+  }
+}
 // Music has to be where the beat is, also after the game has jumped.
 TEST(mix, music_stays_with_the_clock) {
   constexpr double step = 1 / 60.;
+  const CharacterDef pell = musician();
   const auto record = [&](double from, int jumpAt, double jump) {
     Audio a;
     a.init(VOR_ASSETS, false), a.finishLoading();
+    Band band;
+    band.init(VOR_ASSETS, a);
+    a.compose("song", band.score(pell.abilities[Skill].song.pieces[0], 0, 28, 2, 1));
     a.ear({0, 0});
     std::vector<float> out(size_t(kStep) * 2 * 120);
     double now = from;
     for (int i = 0; i < 120; ++i) {
       if (i == jumpAt) now += jump;
-      a.follow(5, "song", "drowned_march_1_28", flat(), now), now += step;
+      a.follow(5, "score", "song", flat(), now), now += step;
       a.update(float(step)), a.render(out.data() + size_t(i) * kStep * 2, kStep);
     }
     return out;

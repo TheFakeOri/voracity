@@ -347,6 +347,7 @@ private:
   int beat_ = 0;
   int songs_ = MusicDef::kHands;              // see setSongs()
   float end_ = 0;                             // seconds that a press to end the song is remembered
+  bool plays_ = false, stale_[2]{};           // a song was on in the last frame; RB and LT were held when that changed
   void chooseSongs(const InputLayer&, int by);
   ShopPage page_;
   Builds builds_;

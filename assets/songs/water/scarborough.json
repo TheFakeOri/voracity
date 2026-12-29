@@ -1,0 +1,28 @@
+{
+  "name": "Scarborough Fair",
+  "by": "Traditional",
+  "band": "water",
+  "parts": "A B C D D",
+  "verses": {
+    "A": {
+      "chords": "Dm . . Am . . C . . Dm . .",
+      "easy": "d4 ~ d4 a4 ~ a4 e4 f4 e4 d4 ~ -",
+      "hard": "d4 ~ d4 a4 ~ a4 e4 -,f4 e4 d4 a3 d4"
+    },
+    "B": {
+      "chords": "F . . Dm . . G . . Am . .",
+      "easy": "a4 ~ c5 d5 ~ c5 a4 b4 g4 a4 ~ -",
+      "hard": "a4 a4 c5 d5 ~ c5 a4 b4 g4 a4 e4 a4"
+    },
+    "C": {
+      "chords": "Dm . . F . . C . . . . .",
+      "easy": "d5 ~ d5 c5 a4 a4 g4 f4 e4 c4 ~ -",
+      "hard": "d5 ~ d5 d5,c5 a4 a4 g4,f4 e4 g4 c4 e4 c4"
+    },
+    "D": {
+      "chords": "Dm . . G . . Am . C Dm . .",
+      "easy": "d4 ~ a4 g4 ~ f4 e4 d4 c4 d4 ~ -",
+      "hard": "d4 ~ a4 g4 ~ f4 e4 d4 c4 d4 f4,a4 d5"
+    }
+  }
+}

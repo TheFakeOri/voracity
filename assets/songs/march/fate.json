@@ -1,0 +1,33 @@
+{
+  "name": "Fate at the Door",
+  "by": "Ludwig van Beethoven, Symphony No. 5, 1808",
+  "band": "march",
+  "parts": "A B C A E D C B",
+  "verses": {
+    "A": {
+      "chords": "Cm . . . G . . .",
+      "easy": "g4 g4 eb4 - f4 f4 d4 -",
+      "hard": "-,g4 g4,g4 eb4 ~ -,f4 f4,f4 d4 -"
+    },
+    "B": {
+      "chords": "Cm . Ab . Cm . G .",
+      "easy": "g4 eb4 ab4 g4 eb5 c5 b4 g4",
+      "hard": "-,g4 g4,g4 eb4,ab4 ab4,ab4 g4,eb5 eb5,eb5 c5 g4"
+    },
+    "C": {
+      "chords": "Eb . . . Bb . Eb .",
+      "easy": "bb4 bb4 eb5 - f5 - bb4 -",
+      "hard": "-,bb4 bb4,bb4 eb5 ~ f5 ~ bb4 bb4"
+    },
+    "D": {
+      "chords": "Fm . Cm . G . Cm .",
+      "easy": "ab4 f4 g4 eb4 f4 d4 eb4 c4",
+      "hard": "ab4,g4 f4,ab4 g4,f4 eb4,g4 f4,eb4 d4,f4 eb4,d4 c4+c5"
+    },
+    "E": {
+      "chords": "Eb . Bb . Cm . G .",
+      "easy": "eb5 bb4 d5 bb4 c5 g4 b4 g4",
+      "hard": "eb5,d5 eb5,bb4 d5,c5 d5,bb4 c5,b4 c5,g4 b4,c5 d5"
+    }
+  }
+}

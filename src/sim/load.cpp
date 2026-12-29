@@ -1,5 +1,6 @@
 #include "collide.h"
 #include "json_reader.h"
+#include "notation.h"
 #include "sim.h"
 #include <cctype>
 namespace vor {
@@ -242,57 +243,25 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
 }
 
 // Notes are written as [beat, key 1 to 3, tone] or [beat, key, tone, beats it is held].
-void readSong(const Node& n, SongDef& s, const MusicDef& music, DamageType type) {
-  n.object().known({"lead", "verses", "parts", "keys", "sustain", "finale", "encore", "spread"});
+thread_local std::string folder;                 // of the file that is being read
+
+void readSong(const Node& n, SongDef& s, const CharacterDef& c, DamageType type) {
+  n.object().known({"lead", "pieces", "notes", "keys", "sustain", "finale", "flawless", "spread"});
   const auto read = [&](const Node& list, std::vector<Effect>& to) {
     for (size_t i = 0; i < list.array(); ++i) to.push_back(readEffect(list.at(i), 0, type));
   };
+  if (!c.music.exists()) n.fail("needs a character with \"music\"");
   s.lead = int(n.at("lead").number(1, 16));
-  n.get("encore", s.encore, 0, 1);
+  n.get("flawless", s.flawless, 0, 1);
   n.get("spread", s.spread, 0, 10);
-  const Node keys = n.at("keys"), verses = n.at("verses"), parts = n.at("parts");
+  s.notes = n.at("notes").number(1, 1000);
+  const Node keys = n.at("keys");
   if (keys.array() != 3) keys.fail("must hold a list of effects for each of the three keys");
   for (size_t i = 0; i < 3; ++i) read(keys.at(i), s.keys[i]);
   if (n.has("sustain")) read(n.at("sustain"), s.sustain);
   if (n.has("finale")) read(n.at("finale"), s.finale);
-  if (verses.array() == 0 || verses.array() > 32) verses.fail("must hold between one and 32 verses");
-  if (parts.array() == 0 || parts.array() > 32) parts.fail("must hold between one and 32 parts");
-  for (size_t i = 0; i < parts.array(); ++i) s.parts.push_back(uint8_t(int(parts.at(i).number(1, float(verses.array()))) - 1));
-  for (size_t i = 0; i < verses.array(); ++i) {
-    const Node one = verses.at(i).object();
-    one.known({"beats", "easy", "hard"});
-    SongDef::Verse v;
-    v.beats = int(one.at("beats").number(1, 64));
-    const Node hands[MusicDef::kHands] = {one.at("easy"), one.at("hard")};
-    for (int h = 0; h < MusicDef::kHands; ++h) {
-      const Node& notes = hands[h];
-      const MusicDef::Hand& hand = music.hands[h];
-      if (notes.array() == 0 || notes.array() > 64) notes.fail("must hold between one and 64 notes");
-      for (const int beat : music.tempos) {                // the same notes, at every pace
-        const auto steps = [&](const Node& beats, float lo, float hi) { return int(std::lround(beats.number(lo, hi) * float(beat))); };
-        SongDef::Sheet sheet;
-        sheet.length = v.beats * beat;
-        int free[3] = {-1000, -1000, -1000}, alone = -1000;
-        for (size_t k = 0; k < notes.array(); ++k) {
-          const Node note = notes.at(k);
-          if (note.array() != 3 && note.array() != 4) note.fail("must be [beat, key, tone] or [beat, key, tone, beats held]");
-          SongDef::Note to;
-          to.at = steps(note.at(size_t(0)), 0, 64), to.key = uint8_t(int(note.at(1).number(1, 3)) - 1), to.tone = note.at(2).string();
-          if (note.array() == 4) to.held = steps(note.at(3), .25f, 16);
-          if (!sheet.notes.empty() && to.at < sheet.notes.back().at) note.fail("comes before the one it is listed after");
-          if (to.at < free[to.key]) note.fail("comes too soon after the last one on this key");
-          if (h == 0 && to.at <= alone) note.fail("must not sound together with another one, as this is the easy version");
-          free[to.key] = to.at + to.held + hand.near + 2, alone = to.at + to.held;
-          if (to.at + std::max(to.held, hand.near + hand.late) >= sheet.length - hand.near - 1) note.fail("doesn't end before the verse does");
-          sheet.notes.push_back(std::move(to));
-        }
-        v.sheets.push_back(std::move(sheet));
-      }
-    }
-    const size_t half = music.tempos.size();
-    for (size_t t = 0; t < half; ++t) v.sheets[t].worth = float(v.sheets[half + t].notes.size()) / float(v.sheets[t].notes.size());
-    s.verses.push_back(std::move(v));
-  }
+  s.pieces = readPieces(folder + n.at("pieces").string(), c.music, s.notes, s.files);
+  if (s.pieces.empty() || s.pieces.size() > SongDef::kPieces) n.at("pieces").fail("must be a folder with between one and " + std::to_string(SongDef::kPieces) + " songs");
 }
 
 AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
@@ -388,7 +357,7 @@ AbilityDef readAbility(const Node& n, const CharacterDef& c, DamageType type) {
   if (n.has("sharp")) read(n.at("sharp"), a.sharp);
   if (n.has("near")) read(n.at("near"), a.near);
   if (a.sharp.empty() != a.near.empty()) n.at(a.near.empty() ? "sharp" : "near").fail("needs both sharp and near");
-  if (n.has("song")) readSong(n.at("song"), a.song, c.music, type);
+  if (n.has("song")) readSong(n.at("song"), a.song, c, type);
   if (n.has("sights")) {
     const Node h = n.at("sights").object();
     h.known({"zoom", "time", "steady", "move", "scope"});
@@ -641,7 +610,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("music")) {
     const Node m = n.at("music").object();
-    m.known({"speeds", "hands", "levels", "good", "poor", "carry", "cut", "jam", "calm", "stages"});
+    m.known({"speeds", "hands", "levels", "good", "poor", "carry", "cut", "jam", "calm", "stages", "encores", "ovation", "breath"});
     each(m, "levels", [&](const Node& one) { c.music.levels.push_back(one.number(.1f, 5)); });
     if (c.music.levels.empty() || c.music.levels.size() > 16) m.at("levels").fail("must hold between one and 16 strengths");
     each(m, "speeds", [&](const Node& one) {
@@ -658,16 +627,20 @@ void readCharacter(const Node& n, CharacterDef& c) {
     if (hands.array() != size_t(MusicDef::kHands)) hands.fail("must hold an easy and a hard one");
     for (size_t i = 0; i < size_t(MusicDef::kHands); ++i) {
       const Node one = hands.at(i).object();
-      one.known({"name", "power", "sharp", "near", "late"});
+      one.known({"name", "power", "sharp", "near", "late", "miss", "stray", "mend"});
       MusicDef::Hand& h = c.music.hands[i];
       h.name = one.at("name").string(), h.power = one.at("power").number(.1f, 5);
       h.sharp = int(one.at("sharp").number(1, 20));
       h.near = int(one.at("near").number(float(h.sharp), float(quickest / 2 - 1)));
       h.late = int(one.at("late").number(0, 6));
+      h.miss = one.at("miss").number(0, 1), h.stray = one.at("stray").number(0, 1), h.mend = one.at("mend").number(0, 1);
     }
     m.get("good", c.music.good, 0, 1);
     m.get("poor", c.music.poor, 0, c.music.good);
     m.get("carry", c.music.carry, 0, 60);
+    if (m.has("encores")) c.music.encores = int(m.at("encores").number(0, float(c.music.levels.size() - 1)));
+    m.get("ovation", c.music.ovation, 0, 1);
+    m.get("breath", c.music.breath, 0, 60);
     m.get("cut", c.music.cut, 0, 1);
     if (m.has("jam")) c.music.jam = int(m.at("jam").number(0, 120));
     m.get("calm", c.music.calm, 1.5f, 60);
@@ -1128,7 +1101,7 @@ void readShop(const Node& n, ShopDef& s) {
 }
 }  // namespace
 
-bool loadCharacter(const std::string& path, CharacterDef& out, std::string& error) { return load(path, out, error, readCharacter); }
+bool loadCharacter(const std::string& path, CharacterDef& out, std::string& error) { folder = path.substr(0, path.find_last_of("/\\") + 1); return load(path, out, error, readCharacter); }
 bool loadShop(const std::string& path, ShopDef& out, std::string& error) { return load(path, out, error, readShop); }
 bool loadArena(const std::string& path, ArenaDef& out, std::string& error) { return load(path, out, error, readArena); }
 }  // namespace vor

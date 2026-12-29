@@ -1,11 +1,13 @@
 #include "audio.h"
 #include <algorithm>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <deque>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <thread>
 #include <unordered_map>
 #include <utility>
@@ -44,6 +46,29 @@ struct Audio::Impl {
   std::vector<std::thread> loaders; std::atomic<size_t> nextClip{0}; std::atomic<bool> quit{false}; std::atomic<int> broken{0};
   std::unordered_map<uint64_t, std::vector<Held>> held;
   glm::vec2 ear{0}, right{1, 0}; double now = 0, moved = -1; bool shifted = false; uint32_t nextVoice = 1, rng = 2463534242u;
+
+  // Music that is put together here, see compose().
+  struct Job { Clip* clip = nullptr; std::vector<Take> takes; Score score; };
+  std::deque<Clip> made; std::deque<Job> jobs; std::mutex desk; std::condition_variable bell; std::thread composer;
+
+  static void make(Job& j) {
+    j.clip->pcm = mixDown(j.takes, j.score.seconds, j.score.hall, j.score.tail, j.score.dark, j.score.volume);
+    j.clip->channels = 2;
+    j.clip->ready.store(true, std::memory_order_release);
+  }
+  void compose() {
+    for (;;) {
+      std::unique_lock lock(desk);
+      bell.wait(lock, [&] { return quit || !jobs.empty(); });
+      if (quit) return;
+      Job j = std::move(jobs.front());
+      jobs.pop_front();
+      lock.unlock();
+      for (const Take& t : j.takes) for (int i = 0; i < 2000 && !quit && !t.clip->ready.load(std::memory_order_acquire); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(2));      // right after the start they are still being read
+      std::erase_if(j.takes, [](const Take& t) { return !t.clip->ready.load(std::memory_order_acquire); });
+      make(j);
+    }
+  }
 
   float random() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return float(rng >> 8) * (1 / 16777216.f); }
 
@@ -177,7 +202,9 @@ struct Audio::Impl {
 
 Audio::Audio() : impl_(std::make_unique<Impl>()) {}
 Audio::~Audio() {
-  impl_->quit = true;
+  { std::lock_guard lock(impl_->desk); impl_->quit = true; }
+  impl_->bell.notify_all();
+  if (impl_->composer.joinable()) impl_->composer.join();
   if (impl_->open) ma_device_uninit(&impl_->device);      // the callback has returned for good after this
   for (std::thread& t : impl_->loaders) t.join();
 }
@@ -197,8 +224,31 @@ void Audio::init(const std::string& assetDir, bool device, bool log) {
   }
   a.silent = false;
   for (size_t i = 0; i < kLoaders; ++i) a.loaders.emplace_back([&a] { a.load(); });
+  if (a.open) a.composer = std::thread([&a] { a.compose(); });
 }
 void Audio::finishLoading() { for (std::thread& t : impl_->loaders) t.join(); impl_->loaders.clear(); }
+
+bool Audio::composed(const std::string& name) const { return impl_->silent || impl_->cues.contains("score." + name); }
+void Audio::compose(const std::string& name, const Score& score, float reach) {
+  Impl& a = *impl_;
+  if (composed(name) || score.seconds <= 0) return;
+  Impl::Job j;
+  j.clip = &a.made.emplace_back(), j.score = score;
+  for (const Score::Stroke& s : score.strokes) {
+    const std::vector<Part>* parts = a.find("band", s.sound);
+    if (!parts) continue;
+    for (const Part& part : *parts) {
+      if (part.sound->clips.empty()) continue;
+      const float volume = s.volume * part.sound->volume * part.volume, side = std::clamp(s.pan, 0.f, 1.f) * 1.5707963f;
+      j.takes.push_back({part.sound->clips.front(), part.sound->loop, s.at, s.length, double(s.pitch * part.pitch), volume * 1.4142f * std::cos(side), volume * 1.4142f * std::sin(side), s.attack, s.release});
+    }
+  }
+  Sound& sound = a.sounds["score." + name];
+  sound.name = "score." + name, sound.clips = {j.clip}, sound.reach = reach, sound.loop = true;
+  a.cues["score." + name] = {Part{&sound}};
+  if (a.open) { std::lock_guard lock(a.desk); a.jobs.push_back(std::move(j)); a.bell.notify_one(); }
+  else std::erase_if(j.takes, [](const Take& t) { return !t.clip->ready.load(std::memory_order_acquire); }), Impl::make(j);
+}
 
 bool Audio::has(std::string_view kind, std::string_view what) const { return impl_->find(kind, what) != nullptr; }
 bool Audio::cue(std::string_view kind, std::string_view what, const Play& p) {

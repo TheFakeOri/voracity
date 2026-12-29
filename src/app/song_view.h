@@ -30,5 +30,9 @@ private:
   struct Lane { int verdict = -1; float age = 9; bool missed = false; } lanes_[3], blow_;       // blow_: an attack or a step in time
   float stageAge_ = 9, endAge_ = 9, levelAge_ = 9, open_ = 0, run_ = 0, seen_ = 0;        // open_: 0..1, how far the lanes have come up for a song; seen_: steps from the top of a lane to its line; run_: since the last note of the run
   int stage_ = 0, shown_ = 0, level_ = 0; float well_ = 0; bool flawless_ = false;
+  float hurtAge_ = 9, chokeAge_ = 9, againAge_ = 9, beginAge_ = 9;       // since a wrong key, the end of the wind, an encore, and the beginning of the song
+  float bellows_ = 1, lost_ = 1, heat_ = 0, pace_ = 0;                    // the wind as it is shown, and what ran out just now; 0..1, how hot the board glows; steps to the beat
+  int song_ = -1; bool was_ = false; std::string name_, by_;             // the piece
+  float shake() const;
 };
 }

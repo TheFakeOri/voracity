@@ -337,7 +337,7 @@ void World::Ops::toHome(Fighter& f) {
   if (f.wild()) fresh.respawn = .8f + .15f * float(f.id % 7);      // one after the other, once the fight is on
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth), std::copy(std::begin(f.imbued), std::end(f.imbued), fresh.imbued);
   fresh.gold = f.gold, fresh.vivid = f.vivid;
-  fresh.speed = f.speed, fresh.touch = f.touch, fresh.songs = f.songs;
+  fresh.speed = f.speed, fresh.touch = f.touch, fresh.songs = f.songs, std::copy(std::begin(f.heard), std::end(f.heard), fresh.heard);
   std::copy(std::begin(f.boons), std::end(f.boons), fresh.boons);
   const HangarDef& hangar = w.def(f.self).hangar;
   if (hangar.keeps) std::copy(std::begin(f.fitted), std::end(f.fitted), fresh.fitted);

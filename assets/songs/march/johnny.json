@@ -1,0 +1,28 @@
+{
+  "name": "When Johnny Comes Marching Home",
+  "by": "Patrick Gilmore, 1863",
+  "band": "march",
+  "parts": "A B C D A B C D",
+  "verses": {
+    "A": {
+      "chords": "Dm . . . F . . A",
+      "easy": "d4 d4 f4 f4 c4 - a3 -",
+      "hard": "d4,-,d4 d4,-,e4 f4,-,e4 f4,-,d4 c4 c4 a3 a3"
+    },
+    "B": {
+      "chords": "Dm . . . F . . A",
+      "easy": "d4 d4 f4 g4 a4 f4 a4 -",
+      "hard": "d4,-,d4 d4,-,e4 f4,-,e4 f4,-,g4 a4 f4 a4 a4"
+    },
+    "C": {
+      "chords": "F . C . Dm . A .",
+      "easy": "a4 a4 g4 g4 f4 f4 e4 a4",
+      "hard": "a4,-,a4 a4,-,g4 g4,-,g4 g4,-,f4 f4,-,f4 f4,-,e4 e4 a4"
+    },
+    "D": {
+      "chords": "Dm . C . Bb . A Dm",
+      "easy": "a4 f4 g4 e4 f4 d4 c#4 d4",
+      "hard": "a4 a4,g4,f4 g4 g4,f4,e4 f4,-,e4 d4,-,f4 e4,-,c#4 d4+d5"
+    }
+  }
+}

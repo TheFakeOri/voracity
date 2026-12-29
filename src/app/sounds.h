@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "band.h"
 #include "sim/sim.h"
 namespace vor {
 class Audio;
@@ -10,11 +11,13 @@ class Audio;
 //  step.<character id>, hurt.<character id>, death.<character id>, rage.<character id>, calm.<character id>,
 //  charging.<ability id>, charged.<ability id>, rays.<fx>, returned.<character id>, swallowed.<thing id>, reflected.<character id>,
 //  rift.<character id>, rifted.<character id> (out of it, up there), alighted.<character id>,
-//  note.<song>_<tone> and sharp.<song>_<tone> for the notes of a song, sour.<character id> for a wrong one, missed.<character id>, flawless.<character id>, stage.<character id>_<n> for a run of notes,
-//  and loops: sustain.<song>_<tone> while a note is held, song.<song>_<verse> and pulse.<character id>_<n>, which keep exactly to the beat, gliding.<character id>, holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
+//  note.<song>_<tone> and sharp.<song>_<tone> for the notes of a song (the closest one there is gets bent), sour.<character id> for a wrong one, missed.<character id>, flawless.<character id>,
+//  collapse.<character id>, encore.<character id>, stage.<character id>_<n> for a run of notes, band.<name> for what the music is put together from, see band.h,
+//  and loops: sustain.<song>_<tone> while a note is held, leak.<character id> for an organ that loses its wind, gliding.<character id>, holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
 class Sounds {
 public:
   explicit Sounds(Audio& audio) : audio_(audio) {}
+  void load(const std::string& assetDir) { band_.init(assetDir, audio_); }      // once the audio library knows its sounds
   void newMatch(const World&);
   void event(const World&, const Event&, int me, bool heard);           // each event once. heard: false for what the fog of war hides
   void menu(const char* what);                                         // "move", "press", "back", "lock", "victory", "defeat" or null for nothing
@@ -45,10 +48,12 @@ private:
   void lying(const World&, const Thing&);
   void fighter(const World&, const Fighter&);
   void music(const World&, const Fighter&);
+  bool compose(const std::string& name, const SongDef::Piece&, int verse, int beat, int level, int hand);      // its name among the scores
+  float bent(int fighter) const;                 // how much his own chords have to be bent to fit the music
   void meets(const World&, const Fighter&);      // an opponent the player can see
   void score(const World&, float dt);       // the music behind the fight
   void end(const World&, float dt);
-  Audio& audio_;
+  Audio& audio_; Band band_;
   // The music is one piece in four layers that run side by side all the time, and only grow louder or softer. It never tells more than the player can see or feel.
   double score_ = 0;                        // where in it we are, seconds
   float layers_[4]{}, met_ = 0, struck_ = 0;      // how loud each layer is; what is left of the last meeting and of the last blow, 1 -> 0
@@ -57,7 +62,8 @@ private:
   bool opening_ = false; int count_ = -1;   // what the clock last showed
   float ahead_ = 0; int me_ = 0;
   float gnawed_ = 0;                        // time until the next bite outside the safe area is heard
-  std::vector<int> stage_, level_;          // per fighter: of its run of notes and of its songs, see MusicDef
+  std::vector<int> stage_, level_, root_;   // per fighter: of its run of notes and of its songs, see MusicDef; the chord that is heard, 0 = C
+  std::map<int, std::string> heard_;        // the music of the song of each fighter
   std::vector<float> pain_;                 // per fighter: damage since the last cry
 };
 }

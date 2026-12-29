@@ -1,0 +1,28 @@
+{
+  "name": "The Nave Fills",
+  "by": "Ambrose Pell",
+  "band": "organ",
+  "parts": "A B A C D B",
+  "verses": {
+    "A": {
+      "chords": "Cm . Ab . Fm . G .",
+      "easy": "c5 g4 ab4 eb5 f5 c5 b4 d5",
+      "hard": "c4+c5 g4,c5 ab4,c5 eb5 f5,eb5 c5,ab4 b4,c5 d5"
+    },
+    "B": {
+      "chords": "Cm . Bb . Ab . G Cm",
+      "easy": "eb5 c5 d5 bb4 c5 ab4 b4 c5",
+      "hard": "eb5,d5,c5 g4,c5 d5,c5,bb4 f4,bb4 c5,bb4,ab4 eb4,ab4 g4+b4 c4+c5"
+    },
+    "C": {
+      "chords": "Fm . Cm . D . G .",
+      "easy": "ab4 c5 g4 eb5 f#4 a4 g4 b4",
+      "hard": "ab4,c5 f5,c5 g4,c5 eb5,c5 f#4,a4 c5,a4 b4,d5 g4+g5"
+    },
+    "D": {
+      "chords": "Ab . Eb . Fm . G .",
+      "easy": "eb5 c5 bb4 g4 ab4 f4 g4 b4",
+      "hard": "c4+eb5 ab4,c5 bb4+eb5 g4,bb4 ab4,g4,f4 c5,ab4 g4,b4,d5 g5"
+    }
+  }
+}

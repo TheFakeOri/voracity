@@ -1,0 +1,28 @@
+{
+  "name": "Funeral March",
+  "by": "Frédéric Chopin, 1839",
+  "band": "march",
+  "parts": "A B A C A D C B",
+  "verses": {
+    "A": {
+      "chords": "Dm Bb Dm Bb Dm Bb Dm Bb",
+      "easy": "d4 d4 d4 f4 e4 d4 c#4 d4",
+      "hard": "d4 d4,-,-,d4 d4 f4,-,-,e4 e4,-,-,d4 d4,-,-,c#4 d4 d4"
+    },
+    "B": {
+      "chords": "Dm Bb Dm Bb F Bb A Dm",
+      "easy": "f4 f4 f4 a4 g4 f4 e4 f4",
+      "hard": "f4 f4,-,-,f4 f4 a4,-,-,g4 g4,-,-,f4 f4,-,-,e4 e4,-,-,c#4 d4+f4"
+    },
+    "C": {
+      "chords": "F . C F Bb . C F",
+      "easy": "c5 ~ bb4 a4 d5 ~ g4 a4",
+      "hard": "c5 ~ bb4,a4 a4,c5 d5 ~ g4,bb4 a4"
+    },
+    "D": {
+      "chords": "Dm Bb Dm Bb Gm . A Dm",
+      "easy": "d5 d5 d5 f5 e5 d5 c#5 d5",
+      "hard": "d5 d5,-,-,d5 d5 f5,-,-,e5 e5,-,-,d5 d5,-,-,bb4 c#5,-,-,e5 d4+d5"
+    }
+  }
+}

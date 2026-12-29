@@ -440,7 +440,10 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   for (fs::directory_iterator it(assets / "characters", ec), end; !ec && it != end; it.increment(ec)) {
     if (it->path().extension() != ".json") continue;
     Found f{it->path(), {}, rulesIn(it->path())};
-    if (loadCharacter(narrow(f.file), f.def, problem)) found.push_back(std::move(f));
+    if (loadCharacter(narrow(f.file), f.def, problem)) {
+      for (const AbilityDef& a : f.def.abilities) for (const std::string& song : a.song.files) f.text += rulesIn(fs::path(std::u8string(song.begin(), song.end())));
+      found.push_back(std::move(f));
+    }
     else logLine("skipping " + narrow(f.file) + ": " + problem);
   }
   const auto rank = [](const Found& f) { return f.def.hidden ? 3 : f.file.stem() == "hero" ? 0 : f.file.stem() == "rival" ? 1 : 2; };

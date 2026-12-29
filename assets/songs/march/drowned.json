@@ -1,0 +1,28 @@
+{
+  "name": "March of the Drowned",
+  "by": "Ambrose Pell",
+  "band": "march",
+  "parts": "A B A C A B C D",
+  "verses": {
+    "A": {
+      "chords": "Dm . . . Gm . A .",
+      "easy": "d4 f4 a4 d4 bb4 g4 f4 a4",
+      "hard": "d4 f4,a4 a4 d4 bb4,a4 g4 f4,e4 a4"
+    },
+    "B": {
+      "chords": "Dm . . . Gm . A Dm",
+      "easy": "d4 f4 a4 f4 g4 bb4 a4 d5",
+      "hard": "d4,d4 f4 a4,g4 f4 g4,a4 bb4,g4 a4,c#5 d4+d5"
+    },
+    "C": {
+      "chords": "Dm . Bb F Gm A . Dm",
+      "easy": "d5 a4 bb4 f4 g4 a4 c#5 d5",
+      "hard": "d5,-,-,c5 a4 bb4,-,-,a4 f4 g4,bb4 d5,c#5 e5,c#5 d4+d5"
+    },
+    "D": {
+      "chords": "Bb . C . Dm . A Dm",
+      "easy": "d5 bb4 c5 g4 a4 f4 e4 d4",
+      "hard": "d5,c5 bb4,d5 e5,d5 c5,e5 f5,e5 d5,a4 c#5,e5 d4+d5"
+    }
+  }
+}

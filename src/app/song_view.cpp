@@ -36,7 +36,10 @@ std::vector<Coming> coming(const World& w, const Fighter& f, float ahead, float 
   };
   add(w.sheet(f), -now, true);
   const MusicDef& m = w.def(f.def).music;
-  if (size_t(f.songPart) + 1 < w.song(f).parts.size()) add(m.sheet(w.song(f), f.songPart + 1, f.touch, m.speeds[f.speed].beats[std::min(size_t(f.level) + 1, m.levels.size() - 1)]), float(w.sheet(f).length) - now, false);
+  if (size_t(f.songPart) + 1 < w.piece(f).parts.size() || w.again(f)) {
+    const bool more = !w.again(f) || w.applauded(f);
+    if (more) add(m.sheet(w.piece(f), f.songPart + 1, f.touch, m.speeds[f.speed].beats[size_t(std::min(int(f.level) + 1, w.again(f) ? int(m.levels.size()) - 1 : std::max(int(f.level), m.top())))]), float(w.sheet(f).length) - now + (w.again(f) ? float(World::kOvation * w.beat(f)) : 0.f), false);
+  }
   std::reverse(all.begin(), all.end());
   return all;
 }
@@ -51,20 +54,31 @@ void SongView::event(const World& w, const Event& e) {
     if (e.def >= 0 && e.pick < 3) lanes_[e.pick] = {int(e.amount), 0, false};
     else if (e.def < 0) blow_ = {int(e.amount), 0, false};
     if (int(e.amount) >= Near) run_ = 0;
-  } else if (e.kind == EventKind::Missed && e.pick < 3) lanes_[e.pick] = {Off, 0, true};
-  else if (e.kind == EventKind::Sung && e.amount > 0) endAge_ = 0, levelAge_ = 9, well_ = e.amount, flawless_ = e.note == 0;
+    else if (e.def >= 0) hurtAge_ = 0;
+  } else if (e.kind == EventKind::Missed && e.pick < 3) lanes_[e.pick] = {Off, 0, true}, hurtAge_ = std::min(hurtAge_, .12f);
+  else if (e.kind == EventKind::Sung && e.note == -2) chokeAge_ = 0, levelAge_ = againAge_ = 9;
+  else if (e.kind == EventKind::Sung && e.amount > 0) endAge_ = 0, levelAge_ = againAge_ = 9, well_ = e.amount, flawless_ = e.note == 0;
   (void)w;
 }
 void SongView::update(float dt, const World& w, const Fighter& f) {
   for (Lane& l : lanes_) l.age += dt;
-  blow_.age += dt, stageAge_ += dt, levelAge_ += dt, endAge_ += dt, run_ += dt;
-  const int stage = w.def(f.def).music.stage(f.run);
+  blow_.age += dt, stageAge_ += dt, levelAge_ += dt, endAge_ += dt, run_ += dt, hurtAge_ += dt, chokeAge_ += dt, againAge_ += dt, beginAge_ += dt;
+  const MusicDef& m = w.def(f.def).music;
+  const int stage = m.stage(f.run);
   if (stage > stage_) stageAge_ = 0;
-  if (int(f.level) > level_) levelAge_ = 0;
+  if (int(f.level) > level_) { levelAge_ = 0; if (w.again(f)) againAge_ = 0; }
   stage_ = stage, level_ = f.level, shown_ = f.run;
+  if (f.playing() && (!was_ || int(f.songs) != song_)) beginAge_ = 0, name_ = w.piece(f).name, by_ = w.piece(f).by, bellows_ = lost_ = 1;
+  was_ = f.playing(), song_ = f.songs;
+  if (f.playing()) bellows_ = approach(bellows_, f.bellows, dt * 1.6f), lost_ = bellows_ > lost_ ? bellows_ : approach(lost_, f.bellows, dt * .28f);
+  else bellows_ = approach(bellows_, f.bellows, dt * 3);
+  heat_ = approach(heat_, f.playing() ? std::min(1.f, float(f.level) / float(std::max(1, m.top()))) : 0.f, dt * .8f);
+  pace_ = approach(pace_ <= 0 ? float(w.beat(f)) : pace_, float(w.beat(f)), dt * 6);
   seen_ = seen_ <= 0 || open_ <= 0 ? notice(w, f) : approach(seen_, notice(w, f), dt * 14);      // when the pace changes, nothing jumps
-  open_ = approach(open_, f.playing() ? 1.f : 0.f, dt / (f.playing() ? .14f : .30f));
+  open_ = approach(open_, f.playing() ? 1.f : 0.f, dt / (f.playing() ? .14f : chokeAge_ < 1 ? .55f : .30f));
 }
+
+float SongView::shake() const { return 9 * saturate(1 - hurtAge_ / .28f) * std::sin(hurtAge_ * 70); }
 
 void SongView::ground(FrameScene& s, const World& w, const Fighter& f, glm::vec2 pos, float ahead) const {
   const float beat = float(w.beat(f)), left = until(w, f, ahead), off = std::min(left, beat - left);
@@ -101,11 +115,19 @@ void SongView::beat(FrameScene& s, const World& w, const Fighter& f, glm::vec2 p
 // The lanes stand over the lower middle of the screen: close to the fighter, and right above the keys.
 void SongView::lanes(Ui& ui, const World& w, const Fighter& f, float ahead) const {
   using namespace tone;
-  const float wide = kLane * 3, left = (ui.room.x - wide) / 2, line = ui.room.y - kFoot, top = line - kHigh, beat = float(w.beat(f));
+  const float wide = kLane * 3, left = (ui.room.x - wide) / 2 + shake(), line = ui.room.y - kFoot, top = line - kHigh, beat = float(w.beat(f));
   const auto high = [&](float steps) { return line - kHigh * steps / seen_; };
   const auto seen = [&](float y) { return saturate((y - top) / (kHigh * .30f)); };           // comes out of nothing at the top
   const float hit = saturate(1 - std::min(until(w, f, ahead), beat - until(w, f, ahead)) / 7);
-  ui.shade({{left, top}, {wide, kHigh}}, with(kInk, 0), with(kInk, .74f), {0, 1});
+  const bool again = w.again(f), weak = f.bellows < .35f;
+  const float throb = .5f + .5f * std::sin(ahead * .0f + float(f.pulse) * .28f), sour = saturate(1 - hurtAge_ / .35f);
+  ui.soft({{left - 8, top + kHigh * .35f}, {wide + 16, kHigh * .65f + 40}}, with(kInk, .55f), 34, 10);
+  ui.shade({{left, top}, {wide, kHigh}}, with(kInk, 0), with(kInk, .80f), {0, 1});
+  // The better the song goes, the hotter the board glows from below. Out of wind it goes red.
+  const glm::vec4 fire = glm::mix(kBrass, kGlow, heat_);
+  if (heat_ > 0) ui.shade({{left, line - kHigh * (.25f + .55f * heat_)}, {wide, kHigh * (.25f + .55f * heat_)}}, with(fire, 0), with(fire, (.06f + .16f * heat_) * (.6f + .4f * hit)), {0, 1});
+  if (again) for (const float x : {left - 5, left + wide + 1}) ui.shade({{x, top}, {4, kHigh}}, with(kGlow, 0), with(kGlow, .55f + .45f * hit), {0, 1});
+  if (weak || sour > 0) ui.shade({{left, line - kHigh * .5f}, {wide, kHigh * .5f}}, with(kBad, 0), with(kBad, std::max(.34f * sour, weak ? .10f + .14f * throb : 0.f)), {0, 1});
   ui.rect({{left, line}, {wide, 44}}, with(kInk, .80f), 4);
   for (int k = 0; k < 3; ++k) {
     const float x = left + kLane * float(k), held = f.sustained[k] > 0 ? 1.f : 0.f, fresh = lanes_[k].verdict >= Near ? saturate(1 - lanes_[k].age / .30f) : 0.f;
@@ -136,16 +158,45 @@ void SongView::lanes(Ui& ui, const World& w, const Fighter& f, float ahead) cons
     ui.shade(note, glm::mix(with(kInks[k], a), with(kBone, a), .35f), with(kInks[k], a), {0, 1}, 7);
     ui.rect({{note.pos.x + 8, note.pos.y + 4}, {note.size.x - 16, 2}}, with(kBone, .65f * a), 1);
   }
+  constexpr const char* kPads[3] = {"3", "2", "1"};             // on a controller the outer two change places, see Game::play
+  const char* const* keys = controllerPrompts() ? kPads : kKeys;
   for (int k = 0; k < 3; ++k) {
     const Lane& l = lanes_[k];
-    const float stuck = f.jammed[k] > 0 ? 1.f : 0.f, name = Ui::keyWidth(kKeys[k], 28), fresh = l.verdict >= Near ? saturate(1 - l.age / .28f) : 0.f;
+    const float stuck = f.jammed[k] > 0 ? 1.f : 0.f, name = Ui::keyWidth(keys[k], 28), fresh = l.verdict >= Near ? saturate(1 - l.age / .28f) : 0.f;
     const glm::vec2 cap(left + kLane * (float(k) + .5f) + stuck * std::sin(ahead * 2.4f + float(f.jammed[k]) * 2.4f) * 3, line + 23);
     if (fresh > 0) ui.soft({{left + kLane * float(k) + 6, line - 10}, {kLane - 12, 20}}, with(l.verdict == Sharp ? kInks[k] : kBone, (l.verdict == Sharp ? 1.f : .5f) * fresh), 16 + 14 * (1 - fresh), 10);
-    ui.key({cap.x - name / 2, cap.y}, kKeys[k], 28, stuck > 0 ? .35f : 1.f);
+    ui.key({cap.x - name / 2, cap.y}, keys[k], 28, stuck > 0 ? .35f : 1.f);
     if (l.verdict < 0 || l.age > .7f) continue;
     const char* word = l.missed ? "Missed" : l.verdict == Sharp ? "Perfect" : l.verdict == Near ? "Good" : "Wrong";
     const glm::vec4 c = l.verdict == Sharp ? kGlow : l.verdict == Near ? kBone : kBad;
     ui.text({cap.x, line - 30 - ease(saturate(l.age / .4f)) * 14}, word, {l.verdict == Sharp ? 22.f + 5 * saturate(1 - l.age / .1f) : 18.f, with(c, saturate((.7f - l.age) / .3f)), kNarrow, .05f, 1});
+  }
+  // The bellows, to the left: what mistakes have let out runs away in red.
+  const float tall = kHigh * .62f, gx = left - 30, gy = line + 6;
+  const glm::vec4 air = glm::mix(kBad, kBone, saturate((bellows_ - .2f) / .4f));
+  ui.rect({{gx - 3, gy - tall - 3}, {16, tall + 6}}, with(kInk, .82f), 4);
+  if (lost_ > bellows_) ui.rect({{gx, gy - tall * lost_}, {10, tall * (lost_ - bellows_)}}, with(kBad, .85f), 2);
+  if (bellows_ > .004f) ui.shade({{gx, gy - tall * bellows_}, {10, tall * bellows_}}, with(air, 1), with(glm::mix(air, kBrass, .45f), 1), {0, 1}, 2);
+  if (weak) ui.frame({{gx - 4, gy - tall - 4}, {18, tall + 8}}, with(kBad, .4f + .6f * throb), 2, 5);
+  ui.text({gx + 5, gy + 17}, "Wind", {15, weak ? kBad : kDim, kNarrow, .05f, 1});
+  // The pace, to the right: a rung for each part that went well, and the last ones for the encores.
+  const MusicDef& m = w.def(f.def).music;
+  const float rx = left + wide + 20, up = saturate(1 - levelAge_ / .7f);
+  const int rungs = again ? int(m.levels.size()) : m.top() + 1;
+  for (int i = 0; i < rungs; ++i) {
+    const bool on = i <= int(f.level), extra = i > m.top();
+    const float y = gy - 6 - (tall - 6) * float(i) / float(rungs - 1), long_ = 14 + 16 * float(i) / float(rungs - 1);
+    if (i == int(f.level) && up > 0) ui.soft({{rx - 2, y - 4}, {long_ + 4, 10}}, with(kGlow, up), 12, 4);
+    ui.rect({{rx, y - 1.5f}, {long_, 4}}, on ? with(extra ? kGlow : glm::mix(kBrass, kGlow, float(i) / float(rungs)), 1) : with(kBone, .18f), 1.5f);
+  }
+  ui.text({rx, gy + 17}, std::to_string(int(std::lround(3600 / pace_))) + " a minute", {15.f + 5 * up, glm::mix(kDim, kGlow, up), kNarrow, .03f});
+  // What is being played, and by whom.
+  if (beginAge_ < 3.4f) {
+    const float in = ease(saturate(beginAge_ / .35f)), a = in * saturate((3.4f - beginAge_) / .8f);
+    ui.soft({{ui.room.x / 2 - 170, top - 40}, {340, 34}}, with(kInk, .55f * a), 40, 16);
+    ui.text({ui.room.x / 2, top - 26 + 8 * (1 - in)}, name_, {31, with(kBone, a), kTitle, .03f + .05f * (1 - in), 1});
+    ui.rect({{ui.room.x / 2 - 60 * in, top - 7}, {120 * in, 1.5f}}, with(kBrass, .8f * a));
+    ui.text({ui.room.x / 2, top + 9}, by_, {16, with(kDim, a), kNarrow, .05f, 1});
   }
 }
 
@@ -180,8 +231,18 @@ void SongView::draw(Ui& ui, const World& w, const Fighter& f, float ahead, const
   if (levelAge_ < 1.6f && level_ > 0) {                       // the part went well
     const float in = saturate(levelAge_ / .12f), a = in * saturate((1.6f - levelAge_) / .5f);
     char word[32];
-    std::snprintf(word, sizeof word, "FASTER  +%d%%", int(std::lround((m.levels[size_t(level_)] / m.levels[0] - 1) * 100)));
-    ui.text(units(spots[2]) - glm::vec2(0, 10 * ease(saturate(levelAge_ / .8f))), word, {25.f + 8 * (1 - in), with(kGlow, a), kNarrow, .12f, 1});
+    const bool again = againAge_ < 9;
+    if (again) std::snprintf(word, sizeof word, "ENCORE"); else std::snprintf(word, sizeof word, "FASTER  +%d%%", int(std::lround((m.levels[size_t(level_)] / m.levels[0] - 1) * 100)));
+    const glm::vec2 at = units(spots[2]) - glm::vec2(0, 10 * ease(saturate(levelAge_ / .8f)));
+    if (again) ui.soft({at - glm::vec2(120, 22), {240, 44}}, with(kGlow, .30f * a), 44, 20);
+    ui.text(at, word, {(again ? 44.f : 25.f) + 8 * (1 - in), with(kGlow, a), again ? int(kTitle) : int(kNarrow), .12f, 1});
+  }
+  if (chokeAge_ < 1.9f) {                                     // no wind left
+    const float in = saturate(chokeAge_ / .10f), a = in * saturate((1.9f - chokeAge_) / .5f);
+    const glm::vec2 at = units(spots[2]) + glm::vec2(6 * std::sin(chokeAge_ * 60) * saturate(1 - chokeAge_ / .3f), 12 * ease(saturate(chokeAge_ / 1.6f)));
+    ui.soft({at - glm::vec2(150, 20), {300, 58}}, with(kInk, .5f * a), 40, 20);
+    ui.text(at, "OUT OF WIND", {34.f + 10 * (1 - in), with(kBad, a), kTitle, .12f, 1});
+    ui.text(at + glm::vec2(0, 27), "Too many mistakes. The song is lost", {17, with(kBone, .9f * a), kNarrow, .03f, 1});
   }
   if (endAge_ < 1.5f) {
     const float in = saturate(endAge_ / .12f), a = in * saturate((1.5f - endAge_) / .4f);
