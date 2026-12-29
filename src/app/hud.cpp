@@ -57,20 +57,20 @@ void Hud::swarm(Ui& ui, const World& w, const Fighter& f) const {
   if (w.phase() != Phase::Fighting) return;
   const bool gone = f.bay == Bay::Gone;
   if (!gone && f.posting <= 0) return;
-  const glm::vec2 at(ui.room.x / 2, ui.room.y * (gone ? .36f : .15f));
+  const glm::vec2 at(ui.room.x / 2, ui.room.y * (gone ? .13f : .15f));
   const auto band = [&](float tall) { ui.shade({{at.x - 330, at.y - 30}, {330, tall}}, with(kInk, 0), with(kInk, .80f), {1, 0}), ui.shade({{at.x, at.y - 30}, {330, tall}}, with(kInk, .80f), with(kInk, 0), {1, 0}); };
   float left = 0;
   if (gone) {
-    const float whole = std::max(.1f, w.cooldown(f, Skill2, 0));
-    band(74), left = 1 - saturate(f.cooldown[Skill2] / whole);
+    const float wait = w.hatchesIn(f);
+    band(74), left = 1 - saturate(wait / std::max(wait, w.cooldown(f, Skill2, 0) / 1.6f));
     ui.text(at, "No fly is left", {30, kBone, kTitle, .05f, 1});
-    ui.text({at.x, at.y + 29}, f.cooldown[Skill2] > .05f ? "The next one hatches in " + amountText(std::max(.1f, f.cooldown[Skill2])) + " s, where you point" : "Hatching", {18, kDim, kPlain, .01f, 1});
+    ui.text({at.x, at.y + 29}, wait > .3f ? "The next one hatches in " + amountText(wait) + " s, where you point" : "Hatching", {18, kDim, kPlain, .01f, 1});
   } else {
     int nth = 1, all = 0;
     for (const Fighter& o : w.fighters()) if (o.act != Act::Dead && o.fly && o.owner == f.id) ++all, nth += o.told;
-    band(96), left = saturate(f.posting / 8);
+    band(96), left = saturate(f.posting / std::max(.1f, w.ability(f, Skill3).effects.front().duration));
     ui.text(at, all == 1 ? "A place for the other fly" : "A place for fly " + std::to_string(std::min(nth, all)) + " of " + std::to_string(all), {30, kBone, kTitle, .05f, 1});
-    const std::string place = "Send it there", here = nth > 1 ? "The rest to me" : all == 1 ? "To me" : "All to me", back = "Enough";
+    const std::string place = "Send it there", here = !f.charted ? "Whole map" : nth > 1 ? "The rest to me" : all == 1 ? "To me" : "All to me", back = "Enough";
     const float gap = 10, wide = Ui::keyWidth("LMB", 22) + gap + Ui::width(place, {18, kDim, kPlain}) + 28 + Ui::keyWidth("3", 22) + gap + Ui::width(here, {18, kDim, kPlain}) + 28 + Ui::keyWidth("RMB", 22) + gap + Ui::width(back, {18, kDim, kPlain});
     float x = at.x - wide / 2;
     for (const auto& [key, text] : {std::pair<const char*, const std::string&>{"LMB", place}, {"3", here}, {"RMB", back}}) {
@@ -440,18 +440,23 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
   if (def.swarm.exists()) {                        // its bodies: the one that is flown first, then the others, each with what is left of it
     const float w = hb.size.x / float(def.swarm.most), full = world.bodyOf(f);
     int n = 0;
-    const auto cell = [&](float left, bool own) {
+    const auto cell = [&](float left, bool own, const HudMode::Body* body) {
       const Box b{{hb.pos.x + w * float(n) + 2, over - 14}, {w - 4, 9}};
-      const glm::vec4 color = own ? kGlow : glm::vec4(glm::mix(def.color, glm::vec3(1), .12f) * .82f, 1);
+      const bool away = body && body->posted;      // it waits somewhere, so it is paler
+      const glm::vec4 color = own ? kGlow : glm::vec4(glm::mix(def.color, glm::vec3(1), .12f) * (away ? .55f : .82f), 1);
+      if (body && body->alert > 0) ui.soft(b, with(kBad, .7f * body->alert), 12, 3);
       if (own) ui.soft(b, with(kGlow, .28f), 10, 3);
       ui.rect(b.grown(2), with(kInk, .88f), 3);
       if (left > 0) ui.shade({b.pos, {b.size.x * saturate(left / full), b.size.y}}, glm::mix(color, kInk, .35f), color, {1, 0}, 1);
       if (own) ui.frame(b.grown(2), with(kGlow, .85f), 1.5f, 3);
+      else if (body && body->next) for (float side : {0.f, 1.f}) ui.rect({{side > 0 ? b.right() : b.pos.x - 2, b.pos.y - 2}, {2, b.size.y + 4}}, with(kBone, .85f));      // the one that comes next, as around it in the world
+      if (body && body->struck > 0) ui.rect(b, with(kBad, .8f * body->struck), 2);
       ++n;
     };
-    if (f.bay == Bay::Out && f.act != Act::Dead) cell(f.body, true);
-    for (const Fighter& o : world.fighters()) if (o.fly && o.owner == f.id && o.act != Act::Dead && n < def.swarm.most) cell(o.health, false);
-    while (n < def.swarm.most) cell(0, false);
+    if (!mode.bodies.empty()) for (const HudMode::Body& b : mode.bodies) if (n < def.swarm.most) cell(b.left, b.id == f.id, &b);
+    if (mode.bodies.empty() && f.bay == Bay::Out && f.act != Act::Dead) cell(f.body, true, nullptr);
+    if (mode.bodies.empty()) for (const Fighter& o : world.fighters()) if (o.fly && o.owner == f.id && o.act != Act::Dead && n < def.swarm.most) cell(o.health, false, nullptr);
+    while (n < def.swarm.most) cell(0, false, nullptr);
     over -= 27;
   }
   if (def.coil.exists()) {                         // how large it has grown
@@ -561,9 +566,11 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const int icon = look.iconOf(i, pick);
     if (casting || special) ui.soft(b, with(kBrass, .35f), 12, 3);
     ui.rect(b.grown(2), with(kInk, .92f), 4);
-    const float tone = f.act == Act::Dead ? .30f : locked || empty || lacking || barred || untimely ? .32f : cooling && (slot != Attack || missed || f.seized) ? .42f : 1.f;
+    const bool hunts = i == Ult && f.frenzy > 0;
+    const float tone = f.act == Act::Dead || f.bay == Bay::Gone ? .30f : hunts ? 1.f : locked || empty || lacking || barred || untimely ? .32f : cooling && (slot != Attack || missed || f.seized) ? .42f : 1.f;
     ui.picture(icon, b, icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(glm::mix(def.color, glm::vec3(1), .5f) * tone, 1), 3);
-    if (cooling) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick), missed ? a.missed : 0.f, i == Attack && f.seized ? a.heat.seize : 0.f}), 3);
+    if (hunts) ui.soft(b, with(kBad, .40f + .15f * std::sin(time_ * 9)), 14, 3);
+    if (cooling && !hunts) ui.wedge(b, {0, 0, 0, .60f}, left / std::max({.01f, world.cooldown(f, i, pick), world.rest(f, i, pick), missed ? a.missed : 0.f, i == Attack && f.seized ? a.heat.seize : 0.f}), 3);
     ui.frame(b, casting ? kGlow : special ? kGlow : slot == Ult && !locked && !cooling && !empty && !untimely ? kBrass : rarity > 0 ? glm::vec4(rarityColor(rarity), 1) : cooling || locked || empty || lacking || untimely ? with(kBone, .14f) : with(kBone, .42f), casting || slot == Ult ? 2.f : 1.f, 3);
     if (f.def == f.self && f.owner < 0) {            // the items that are bound to it, small in the corner
       float at = b.right() - 13;
@@ -575,7 +582,8 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       if (!why_[i].empty()) ui.text({b.mid().x, b.pos.y - (named ? 29.f : 11.f)}, why_[i], {17, with(kBad, saturate(vain * 3)), kNarrow, .04f, 1});
     }
     if (ready_[i] > 0 && !locked) ui.rect(b, with(kGlow, .45f * ready_[i]), 3), ui.soft(b, with(kGlow, .30f * ready_[i]), 14, 3);
-    if (cooling && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f || missed || (i == Attack && f.seized))) {
+    if (hunts) ui.text(b.mid(), amountText(f.frenzy), {size * .42f, kGlow, kNarrow, 0, 1});      // how long it lasts
+    if (cooling && !hunts && left > .05f && (std::max(a.cooldown, a.rest) >= 1.5f || left > 1.5f || missed || (i == Attack && f.seized))) {
       char text[16];
       const float pace = i == Ult ? world.charging(f) : 1.f;
       if (i == Ult && def.beam.charge > 0) std::snprintf(text, sizeof text, "%d%%", int(100 * (1 - saturate(left / std::max(.01f, world.cooldown(f, i, pick))))));      // light charges it, so seconds would mean nothing
@@ -935,6 +943,14 @@ void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighte
   for (const Fighter* f : people(world)) {
     if (f->act == Act::Dead || f->id == me.id || f->team != me.team) continue;
     dot(place(f->pos), 4, kMate);
+  }
+  for (const HudMode::Body& f : mode.bodies) {     // its own flies, what each of them can see, and whether one has just seen somebody
+    if (f.id == me.id) continue;
+    const glm::vec2 at = place(f.pos);
+    const float sight = world.def(me.self).swarm.sight / half.x * .5f * b.size.x;
+    if (f.posted) ui.frame({at - sight, glm::vec2(2 * sight)}, with(glm::vec4(me.act == Act::Dead ? glm::vec3(.5f) : world.def(me.self).color, 1), .30f), 1, sight);
+    if (f.alert > 0) { const float r = 3 + 9 * (1 - f.alert); ui.frame({at - r, glm::vec2(2 * r)}, with(kBad, f.alert), 2, r); }
+    dot(at, 2.6f, f.alert > 0 ? kBad : glm::vec4(world.def(me.self).color, 1));
   }
   for (const HudMode::Mark& m : mode.marks) {
     const glm::vec2 at = place(m.pos);
