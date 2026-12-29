@@ -239,7 +239,10 @@ private:
   std::vector<Gate> gates_;
   struct Mark { int tick; glm::vec2 pos, way; bool there, strikes; };      // where somebody was at that step, and whether a blow of theirs began just then
   std::vector<std::deque<Mark>> annals_;      // by fighter, the last seconds of the true world
-  float pastness_ = 0, syrup_[64]{};          // how far the look of the past has spread over the picture; until each fighter in a bubble leaves its next shadow
+  float pastness_ = 0;                        // how far the look of the past has spread over the picture
+  float syrup_[64]{}, fleet_[64]{};           // until each fighter that is slow in a bubble, or fast by its counters, leaves its next shadow
+  float altered_[64]{};                       // how much health each fighter has won or lost by the window that is open
+  bool strayed_ = false;                      // the player has been told so once on this way
   void annal(const World&);
   void fates(FrameScene&) const;              // what comes in the past, for whoever has a window into it
   const char* secondOf(const Fighter&) const; // null: nothing to tell

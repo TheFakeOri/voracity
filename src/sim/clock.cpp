@@ -13,7 +13,7 @@ constexpr float kStep = World::kStep, kPi = 3.14159265f;
 constexpr int kCatchUp = 16;                     // steps of a replay for each step of the present
 constexpr float kStride = 1.5f;                  // metres: nobody walks farther in one step, so whoever is that far away was put there
 constexpr float kTouch = .45f, kClear = .8f;    // metres from the foot of a window: goes through it, is away from it
-constexpr float kApart = .55f;                   // metres between the two at first
+constexpr float kApart = 1.1f;                    // metres between the two at first
 constexpr float kBeside = 1.3f;                  // and to the one from the future
 void count(float& t) { t = t > kStep * 1.001f ? t - kStep : 0; }
 // Whether the way from a to b goes through it.
@@ -113,7 +113,10 @@ float World::hurry(const Fighter& f) const {
   const ClockDef& c = def(f.self).clock;
   if (!c.exists()) return 0;
   int all = 0;
-  for (const Fighter& o : fighters_) if (o.team != f.team && o.act != Act::Dead && !o.lasting.empty()) all += stacks(o, c.index);
+  for (const Fighter& o : fighters_) if (o.team != f.team && o.act != Act::Dead) {
+    if (o.bay == Bay::Later && o.owed > 0 && o.owedTo == f.id) return c.most;      // somebody is gone because of it: that is when to find the best place to wait
+    if (!o.lasting.empty()) all += stacks(o, c.index);
+  }
   return std::min(c.most, c.faster * float(all));
 }
 float World::worn(const Fighter& f) const {
@@ -482,6 +485,7 @@ void World::Ops::decide(Fighter& f, bool second) {
   f.split = 0;
   if (!o || o->act == Act::Dead) return;
   const glm::vec2 gone = second ? f.pos : o->pos;
+  const float spared = second ? o->health - f.health : f.health - o->health;
   if (second) {
     f.pos = o->pos, f.vel = o->vel, f.knock = o->knock, f.facing = o->facing, f.health = o->health, f.shield = o->shield, f.shielded = o->shielded, f.wound = o->wound;
     f.lasting = o->lasting, f.castSlot = -1, f.castTime = 0;
@@ -491,7 +495,7 @@ void World::Ops::decide(Fighter& f, bool second) {
   Memory& m = w.memory_[size_t(f.id)];
   m.held[Slot::Skill] = m.spent[Slot::Skill] = true, m.buffer[Slot::Skill] = m.queue[Slot::Skill] = 0;      // that press was for this
   Event& e = emit(EventKind::Chosen, f, dirOf(f.facing), Slot::Skill);
-  e.other = o->id, e.pos = gone, e.pick = second;
+  e.other = o->id, e.pos = gone, e.pick = second, e.amount = spared;
 }
 bool World::Ops::spared(Fighter& f) {
   if (!f.twin) {

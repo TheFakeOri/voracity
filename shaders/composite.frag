@@ -223,7 +223,8 @@ void main() {
     old += (grain(cell, floor(F.eyeTime.w * 14.0)) - 0.5) * 0.045;
     old *= 1.0 - 0.50 * smoothstep(0.30, 1.15, r2);
     old += vec3(0.022, 0.016, 0.008);
-    c = mix(c, old, then) + vec3(0.62, 0.74, 1.0) * wave * 0.55;
+    float own = F.mirror.w > 0.0 ? 1.0 - smoothstep(0.62, 1.0, length((uv - F.mirror.yz) * vec2(F.screen.x * F.screen.w, 0.82)) / F.mirror.w) : 0.0;      // whoever came here has brought the colours along
+    c = mix(c, mix(old, c * vec3(1.06, 1.04, 1.0), own), then) + vec3(0.62, 0.74, 1.0) * wave * 0.55;
   }
   float hurt = saturate(F.params.w);
   if (hurt > 0.0) {

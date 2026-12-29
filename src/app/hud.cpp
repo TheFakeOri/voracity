@@ -548,16 +548,17 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
     const bool other = slot == Attack && f.swapped, armed = slot == def.swap.slot && f.swapped;      // the attack box shows the weapon in hand
     const int i = other ? int(AltAttack) : slot, pick = world.choice(f, i);
     const AbilityDef& a = def.ability(i, pick);
-    const float left = world.wait(f, i), size = slot == Ult ? kUlt : kBox;
+    const bool calls = (i == Skill && f.split > 0) || (i == Ult && world.window().open && world.window().owner == f.id);      // it cools down, and still the key does something now
+    const float left = calls ? 0.f : world.wait(f, i), size = slot == Ult ? kUlt : kBox;
     const float vain = i < SlotCount ? refused_[i] : 0.f, shake = saturate(vain * 2 - 1);
     const Box b{{x + std::sin(shake * 19) * 5 * shake, base - size}, glm::vec2(size)};
     if (world.owns(f, i, pick)) spots.push_back({{{x, base - size}, glm::vec2(size)}, i, pick, key, clear});
     const bool locked = a.needsRage && !f.enraged && !armed, empty = !world.owns(f, i, pick), sooner = left > 0 && !empty && world.sooner(f, i), lacking = !empty && (!world.affords(f, i, pick) || (a.wields && world.away(f)));
-    const bool barred = !armed && !empty && !locked && f.act != Act::Dead && world.barred(f, i, pick), untimely = !world.timely(f, i, pick) || (f.split > 0 && i != Attack && i != Skill);
+    const bool barred = !armed && !empty && !locked && f.act != Act::Dead && world.barred(f, i, pick), untimely = !calls && !world.timely(f, i, pick) || (f.split > 0 && i != Attack && i != Skill);
     const int have = a.found > 0 && i < kInputSlots && pick < kCarried ? f.bag[i][pick] : 0, rarity = i == Attack ? have : 0;
     const bool missed = world.missed(f, i, pick) > 0, cooling = left > 0 && !armed && !empty, casting = (f.castSlot == i && f.act != Act::Dead) || armed || mode.held == i || (f.songSlot == i && f.act != Act::Dead), next = slot < kInputSlots && mode.queued[slot] && !casting;
     const bool on = f.vivid && std::any_of(a.effects.begin(), a.effects.end(), [&](const Effect& e) { return e.kind == EffectKind::Trigger && def.things[size_t(e.index)].glare.exists(); });      // a switch
-    const bool special = (a.needsRage && !locked && !cooling) || sooner || on;
+    const bool special = (a.needsRage && !locked && !cooling) || sooner || on || calls;
     const int icon = look.iconOf(i, pick);
     if (casting || special) ui.soft(b, with(kBrass, .35f), 12, 3);
     ui.rect(b.grown(2), with(kInk, .92f), 4);

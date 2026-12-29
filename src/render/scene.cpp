@@ -469,6 +469,11 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
   fd.detail = {effort.shadowEffort, effort.airSteps, effort.aoDirections, effort.aoSteps};
   // With one sample a pixel the scene is lit right into the picture that would have to be read.
   fd.mirror = {rt.last && samples != VK_SAMPLE_COUNT_1_BIT ? float(effort.looks) : 0.f, 0, 0, 0};
+  if (s.env.past > 0 && s.env.present) {
+    const auto seen = [&](glm::vec3 p) { const glm::vec4 c = fd.vp[0] * glm::vec4(p, 1); return glm::vec2(c) / std::max(c.w, .01f) * .5f + .5f; };
+    const glm::vec2 at = seen(*s.env.present), top = seen(*s.env.present + glm::vec3(0, 1.2f, 0));
+    fd.mirror.y = at.x, fd.mirror.z = at.y, fd.mirror.w = std::abs(top.y - at.y) * 1.25f;
+  }
   fd.lastVp = rt.lastVp;
   buildShadow(s);
   // Has anything about the shadows of still things changed since they were drawn?

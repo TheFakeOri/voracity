@@ -6742,7 +6742,7 @@ TEST(clock, crossroads_leaves_one_of_two) {
   r.in.move = {0, 1}, r.step(40), r.in.move = {0, 0};
   const Fighter other = *r.w.other(r.me());
   CHECK(r.me().pos.y > 2 && other.pos.y < -2);
-  NEAR(r.me().pos.y + other.pos.y, 0, .8);
+  NEAR(r.me().pos.y + other.pos.y, -1.1, .3);       // they began this far apart
   r.tap(Skill2), r.tap(Dash), r.step(5);
   CHECK(r.me().loan == 0 && r.told(EventKind::DashStart) == 0);      // nothing else while there are two
   // both shoot, and what they hit stays hit

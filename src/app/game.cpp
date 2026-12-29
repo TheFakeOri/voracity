@@ -1546,7 +1546,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   }
   for (const Projectile& p : world_->projectiles()) {
     const glm::vec3 color = world_->def(p.def >= 0 ? p.def : fighters[size_t(p.owner)].def).color;
-    if (p.owner != me_ && !inView(p.pos)) continue;
+    if ((p.owner != me_ && !inView(p.pos)) || p.caught) continue;      // what hangs has a picture of its own
     const FxStyle style = styleFor(p.effect.fx, EffectKind::Projectile, color);
     const ShotLook shot = shotOf(p);
     if (shot && shot.kit->edged == shot.model) {
@@ -2334,6 +2334,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (!posed) middle(scene);
   scene.env.slow = posed || lens || door ? 0.f : slow_;
   scene.env.past = posed || lens || door ? 0.f : pastness_;
+  if (past_ || pastness_ > 0) scene.env.present = ground(views_[size_t(me_)].pos, .85f);
   scene.env.hurt = posed ? 0.f : std::max({hurt_ * .3f, low, bitten_ * (.19f + .06f * std::sin(time_ * 7))});
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
@@ -2536,7 +2537,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
       glm::vec2 at;
       if (int(i) == me_ || other_.bodies[i].empty() || f.act == Act::Dead || f.fly || f.wild() || !onScreen(ground(other_.views[i].pos, content_.looks[size_t(f.def)].height + .35f), at)) continue;
       Ui ui(scene, screen, uiScale(screen));
-      ui.text(at / ui.k, past_ ? "now" : "5 seconds ago", {15, tone::with(tone::kBone, .75f), kNarrow, .05f, 1});
+      ui.text(at / ui.k, past_ ? "now" : "5 seconds ago", {17, tone::with(tone::kBone, .92f), kNarrow, .05f, 1, 2});
     }
   if (const Fighter& own = me(); showsMusic(own) && !eyes && !lens)
     if (Ui ui(scene, screen, uiScale(screen)); true) song_.over(ui, *world_, own, views_[size_t(me_)].pos, ahead(), [&](glm::vec2 at, glm::vec2& out) { return projected(scene.camera, ground(at), screen, out); });

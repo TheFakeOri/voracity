@@ -10,7 +10,7 @@
   },
   "clock": {
     "counter": "seconds", "faster": 0.08, "most": 0.96, "heavier": 0.08,
-    "back": 5, "wide": 2.8, "then": 0.7,
+    "back": 5, "wide": 2.8, "then": 1.0,
     "doubled": 0.6,
     "share": 0.7, "due": 6, "door": 0.9, "wait": 1.5, "leash": 1.5, "lapse": 0.045, "price": 0.3,
     "worn": 0.4, "rehearsed": 0.8,
