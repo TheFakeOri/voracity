@@ -118,7 +118,7 @@ void Hud::update(float dt, const World& world, int player) {
   banner_ += dt;
   if (world.phase() != Phase::RoundOver) bannerKind_ = 0;
   fight_ = std::max(0.f, fight_ - dt);
-  knell_ += dt, closes_ += dt;
+  knell_ += dt, closes_ += dt, report_.age += dt;
   hunger_ = !world.hunger() ? -1 : hunger_ < 0 ? 0 : hunger_ + dt;
   for (Number& n : numbers_) n.age += dt;
   std::erase_if(numbers_, [](const Number& n) { return n.age >= kNumberLife; });
@@ -1391,8 +1391,9 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     ui.alpha = 1 - .66f * mode.under;                        // so that nobody can hide behind it
     abilities(ui, content, world, me, mode, spots);
     if (world.swarms(me) && me.act != Act::Dead) swarm(ui, world, me);
-    if (own.clock.exists() || me.bay == Bay::Later) time(ui, world, me);
     ui.alpha = 1;
+    const bool says = (own.clock.exists() || me.bay == Bay::Later) && time(ui, world, me);
+    if (!says) report(ui, content, roster, world, player);
   }
   if (!mode.replay.empty()) { replay(ui, mode); return; }
   if (!world.matchOver() && !mode.through && mode.versus) haven(ui, world, me);

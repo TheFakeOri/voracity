@@ -56,6 +56,10 @@ public:
   void closes() { if (!closing_) closes_ = 0; closing_ = true; }      // the safe area begins to shrink. Once a round is enough, even if somebody goes back to before it did
   void knell();                                        // the bell shows where everybody is, see ArenaDef::knell
   void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
+  // A window into the past: whose it is, what each round of the replay has changed for somebody (fate: 1 it never fell, 2 it fell), and that all of it is over.
+  void reports(int owner);
+  void changes(int fighter, float amount, int fate);
+  void told();
   void update(float dt, const World&, int player);
 
   static glm::vec2 barRoom(glm::vec2 screen, const Fighter&);    // pixels a bar needs
@@ -68,7 +72,8 @@ private:
   struct Spot { Box box; int slot, pick; const char* key; float over; };      // an ability on the screen, for the pointer; over: where a sheet about it may end. slot kSpecial: the right button
   static constexpr int kSpecial = -1;
   void swarm(Ui&, const World&, const Fighter&) const;
-  void time(Ui&, const World&, const Fighter&) const;        // what somebody who plays with it has to know just now, in clock_view.cpp
+  bool time(Ui&, const World&, const Fighter&) const;        // what somebody who plays with it has to know just now, in clock_view.cpp. False if that is nothing
+  void report(Ui&, const Content&, const Roster&, const World&, int player) const;      // what the last window into the past has changed, in past_view.cpp
   void abilities(Ui&, const Content&, const World&, const Fighter&, const HudMode&, std::vector<Spot>&) const;
   void hovered(Ui&, const Content&, const Roster&, const World&, const Fighter&, const std::vector<Spot>&, glm::vec2 pointer) const;
   void items(Ui&, const Content&, const World&, const Fighter&, glm::vec2 corner) const;      // corner: the lower right one
@@ -119,6 +124,7 @@ private:
   struct Fallen { std::string by, who; glm::vec4 byColor, whoColor; float age = 0; };
   std::vector<Fallen> fallen_;
   int bannerKind_ = 0, bannerFor_ = -1;                // 1 won, 2 lost, 3 draw; whoever was left
+  struct Report { struct Line { int fighter; float amount; int fate; }; int owner = -1; bool open = false; float age = 100; std::vector<Line> lines; } report_;
   float clock_ = 0;                                    // what is left of the round, or was when it ended
   int spread_ = 0;
   mutable struct { int what = -1; float since = 0; } over_;      // the ability under the pointer, and since when: what crosses it on the way to an opponent shows nothing

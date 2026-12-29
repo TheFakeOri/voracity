@@ -72,7 +72,7 @@ void Game::arrive(const std::vector<Event>& events) {
   if (lag_.on()) { take(events); return; }
   settle();
   tidings(events);
-  if (!lag_.on()) glimpse();
+  if (!lag_.on()) annal(truth()), glimpse();
 }
 
 // ---- those who are in another time
@@ -143,6 +143,13 @@ void Game::glimpse() {
 // It is where its owner is drawn, or it would lag behind.
 glm::vec2 Game::middleOf(const Fighter& f) const { return f.still > 0 && f.bay == Bay::Out && f.act != Act::Dead ? views_[size_t(f.id)].pos : f.stillAt; }
 
+// The name of a second self that isn't a riddle: of one that could be the real one nobody is told.
+const char* Game::secondOf(const Fighter& f) const {
+  if (f.twin != 1 || f.owner < 0) return nullptr;
+  const Fighter& o = world_->fighters()[size_t(f.owner)];
+  return o.loan <= 0 ? nullptr : o.planned ? "Second self" : "From tomorrow";
+}
+
 // ---- what has happened
 void Game::clockwork(const Event& e, bool shown) {
   const auto& fighters = world_->fighters();
@@ -165,9 +172,11 @@ void Game::clockwork(const Event& e, bool shown) {
       break;
     case EventKind::Rejoined:
       emerge(v, f);
-      if (mine || inView(f.pos)) effects_.made(f.pos, kIvory);
+      if (!mine && !inView(f.pos)) break;
+      effects_.made(f.pos, kIvory);
+      if (e.amount > 0) effects_.strikes(f.pos, kIvory), camera_.shake((mine ? .6f : .4f) * nearness(f.pos)), hud_.word(above(f.pos), "The hour strikes", !mine);
       break;
-    case EventKind::Opened: opened_ = std::max(opened_, .02f); effects_.made(e.pos, kPale); camera_.shake(.22f * nearness(e.pos)); break;
+    case EventKind::Opened: hud_.reports(e.fighter), opened_ = std::max(opened_, .02f); effects_.made(e.pos, kPale); camera_.shake(.22f * nearness(e.pos)); break;
     case EventKind::Shut: if (shown || inView(e.pos)) effects_.unmade(e.pos, kPale, false); break;
     case EventKind::Crossed: {
       const float to = angleOf(e.dir);
@@ -183,7 +192,9 @@ void Game::clockwork(const Event& e, bool shown) {
         v.appear = 0, v.dead = -1, v.health.chip = 0;
         hud_.word(above(f.pos), "That never happened", true);
         if (mine) down_ = 0, eye_ = me_, killer_ = -1;
-      } else if (f.act == Act::Dead) break;       // a Death follows
+        hud_.changes(e.fighter, 0, 1);
+      } else if (f.act == Act::Dead) { hud_.changes(e.fighter, 0, 2); break; }       // a Death follows
+      else hud_.changes(e.fighter, e.amount, 0);
       const glm::vec2 way = e.pos - f.pos;
       if (inView(f.pos) || inView(e.pos) || mine) {
         if (e.pick != 1 && glm::length(way) > .35f && ghosts_.size() < 24) {       // where it was in what isn't true any more
@@ -238,7 +249,8 @@ void Game::clockwork(const Event& e, bool shown) {
     case EventKind::Repaid: if (mine) effects_.aura(f.pos, kGold), hud_.word(above(f.pos), e.amount > .99f ? "Exactly so" : "Paid back", true); break;
     case EventKind::Rehearsing: if (shown) effects_.unmade(e.pos, kGold, false); if (mine) hud_.note("Move and shoot. Your other self will do the same", {1.f, .84f, .55f}); break;
     case EventKind::Stilled: if (shown || inView(e.pos)) effects_.stops(e.pos, f.stillWide, kPale); camera_.shake(.16f * nearness(e.pos)); break;
-    case EventKind::Stirred: if (shown || inView(e.pos)) effects_.stirs(e.pos, f.stillWide, kPale); break;
+    case EventKind::Caught: if (shown || inView(e.pos)) effects_.sticks(ground(e.pos, 1.1f), ground(e.dir), kPale); break;
+    case EventKind::Stirred: if (shown || inView(e.pos)) effects_.stirs(e.pos, f.stillWide, kPale); if (e.amount > 0) camera_.shake(std::min(.5f, .1f + .04f * e.amount) * nearness(e.pos)); if (e.amount > 0 && mine) hud_.word(above(f.pos), "Back where you came from", true); break;
     default: break;
   }
 }
@@ -246,6 +258,8 @@ void Game::clockwork(float dt) {
   const World::Window& w = world_->window();
   opened_ = approach(opened_, w.open ? 1.f : 0.f, dt / (w.open ? .35f : .20f));
   pose(other_, dt), pose(lent_, dt);
+  pastness_ = approach(pastness_, past_ ? 1.f : 0.f, dt / (past_ ? .70f : .45f));
+  if (truth().window().owner < 0) hud_.told();
   if (w.open && opened_ > .3f) effects_.pane(ground(w.pos), {w.half, kTall}, faced(w.angle), kPale, opened_, dt);
   for (Gate& g : gates_) g.age += dt;
   std::erase_if(gates_, [](const Gate& g) { return g.age >= g.life; });
@@ -254,6 +268,14 @@ void Game::clockwork(float dt) {
     float& wide = bubbled_[f.id];
     const bool on = f.still > 0 && f.act != Act::Dead;
     wide = on ? wide + (f.stillWide - wide) * damp(16, dt) : std::max(0.f, wide - dt * 9);
+    if (float& wait = syrup_[f.id]; world_->drag(f) < 1 && f.act != Act::Dead && glm::length(f.vel) > .5f && views_[size_t(f.id)].seen > .5f) {      // it drags its own past behind it
+      if ((wait -= dt) <= 0 && ghosts_.size() < 24) {
+        Ghost g;
+        g.instance = fighterInstance(size_t(f.id)), g.life = .55f;
+        g.instance.throughWalls = true, g.instance.castShadow = false, g.instance.rim = glm::vec3(.38f, .56f, .95f) * .8f;
+        ghosts_.push_back(g), wait = .16f;
+      }
+    } else wait = 0;
     if (on && inView(middleOf(f))) effects_.hanging(middleOf(f), wide, kPale, dt);
     if (f.id == me_ && f.planning > 0) effects_.hanging(views_[size_t(f.id)].pos, .8f, kGold, dt);
   }
@@ -327,6 +349,18 @@ void Game::clockwork(FrameScene& scene) const {
     const Energy e = windowLook();
     scene.energies.push_back(e);
     scene.lights.push_back({e.pos + ground(dirOf(e.angle) * .7f, 1.2f), 4.5f, kPale * (3.f * opened_)});
+    // Its foot on the ground is what has to be touched, from either side.
+    const World::Window& v = w.window();
+    const glm::vec2 out = dirOf(v.angle), along{out.y, -out.x};
+    const float beat = .5f + .5f * std::sin(time_ * 5), wide = v.half * opened_;
+    if (v.open) {
+      line(v.pos - along * wide, v.pos + along * wide, .16f, glm::vec4(kPale * 1.5f, .95f));
+      if (v.owner == me_ && v.ready)
+        for (const float side : {-1.f, 1.f}) for (int n = 0; n < 2; ++n) {
+          const float run = glm::fract(time_ * .9f + float(n) * .5f);
+          scene.decals.push_back({DecalShape::Cone, v.pos + out * side * (.35f + 1.1f * (1 - run)), angleOf(out * side), {.42f, .75f}, glm::vec4(kIvory, (.45f + .4f * beat) * std::sin(run * kPi) * opened_), 1});
+        }
+    }
   }
   for (const Gate& g : gates_) {
     Energy e;
@@ -373,6 +407,8 @@ void Game::clockwork(FrameScene& scene) const {
       }
   }
   if (onPage()) return;
+  caught(scene);
+  fates(scene);
   // Another time, in white.
   if (other_.on())
     for (size_t i = 0; i < other_.bodies.size(); ++i) {
@@ -455,10 +491,41 @@ void Game::clockwork(FrameScene& scene) const {
   }
 }
 
+// Whatever hangs in a bubble: a needle in a drop of glass, over a dial that runs out with it, and where it will go then.
+void Game::caught(FrameScene& scene) const {
+  const auto& fighters = world_->fighters();
+  const auto each = [&](uint8_t by, int team, glm::vec2 pos, glm::vec2 way, float high, float size, bool flies) {
+    if (!by || !inView(pos)) return;
+    const Fighter& owner = fighters[size_t(by - 1)];
+    const bool back = world_->def(owner.self).clock.returned > 0;      // then it is theirs, and goes the other way
+    const glm::vec3 color = teamColor(back ? owner.team : team);
+    if (back) way = -way;
+    const float left = saturate(owner.still / 5.f), soon = 1 - saturate(owner.still), beat = soon > 0 ? .6f + .4f * std::sin(time_ * 22) : 1.f, r = .30f + size;
+    scene.decals.push_back({DecalShape::Disc, pos, 0, {r, 0}, glm::vec4(kPale * .35f, .55f), 1});
+    scene.decals.push_back({DecalShape::Ring, pos, 0, {r, .05f}, glm::vec4(glm::mix(kPale, color, soon) * beat, .95f), left});
+    if (flies) {
+      scene.decals.push_back({DecalShape::Arrow, pos + way * (r + .08f), angleOf(way), {.9f + 1.6f * soon, .30f}, glm::vec4(color * (.8f + .9f * soon * beat), .55f + .4f * soon), 1});
+      const glm::vec3 at = ground(pos, high), along = ground(way);
+      for (int n = 0; n < 5; ++n) scene.particles.push_back({at - along * (.13f * float(n)), (.11f + size * .4f) * (1 - .15f * float(n)), glm::vec4(glm::mix(glm::vec3(1), color, .25f + .15f * float(n)) * (3.2f - .5f * float(n)), 1)});
+    }
+    scene.particles.push_back({ground(pos, high), .30f + size, glm::vec4(kPale * .45f, 1)});
+  };
+  for (const Projectile& p : world_->projectiles()) each(p.caught, p.team, p.pos, safeDir(p.vel, {0, 1}), 1.1f, p.radius, true);
+  for (const Lob& l : world_->lobs()) each(l.caught, l.team, l.pos(), safeDir(l.to - l.from, {0, 1}), 1.1f, .1f, false);
+  // Whoever wades through it: a hand goes round far too slowly.
+  for (const Fighter& f : fighters) {
+    const FighterView& v = views_[size_t(f.id)];
+    if (f.act == Act::Dead || absent(f) || v.seen < .1f || world_->drag(f) >= 1) continue;
+    const float r = world_->def(f.def).radius * 1.5f + .20f, a = kPi - time_ * .9f;
+    scene.decals.push_back({DecalShape::Ring, v.pos, 0, {r, .10f}, glm::vec4(.34f, .52f, .95f, .75f * v.seen), 1});
+    scene.decals.push_back({DecalShape::Line, v.pos, a, {r, .05f}, glm::vec4(kPale, .9f * v.seen), 1});
+  }
+}
+
 // ---- what the player has to know
-void Hud::time(Ui& ui, const World& w, const Fighter& f) const {
+bool Hud::time(Ui& ui, const World& w, const Fighter& f) const {
   using namespace tone;
-  if (w.phase() != Phase::Fighting || f.act == Act::Dead) return;
+  if (w.phase() != Phase::Fighting || f.act == Act::Dead) return false;
   const ClockDef& c = w.def(f.self).clock;
   const World::Window& v = w.window();
   std::string what, line, key;
@@ -468,9 +535,9 @@ void Hud::time(Ui& ui, const World& w, const Fighter& f) const {
   else if (f.split > 0) what = "Which one is real?", line = "The one your pointer is closer to", key = "1", left = f.split / 3;
   else if (v.open && v.owner == f.id) {
     const float whole = std::max(1.f, float(v.until - v.since)) * World::kStep;
-    left = w.windowLeft() / whole, alarm = left < .25f ? 1.f : 0.f;
-    what = v.inside ? "Five seconds ago" : "The window is open";
-    line = v.inside ? (alarm > 0 ? "It closes, and you are taken back" : "White outlines are the present. Go back whenever you like") : "Go through it, or shoot through it";
+    left = w.windowLeft() / whole, alarm = left < .25f ? 1.f : 0.f, key = "R";
+    what = v.inside ? "You are five seconds in the past" : "A window into the past";
+    line = v.inside ? (alarm > 0 ? "It closes, and you are taken back" : "Go back. Whoever you hit here is hurt in the present") : "Step into it, or shoot through it. What you change there changes now";
   } else if (f.loan > 0 && !f.planned) what = "From tomorrow", line = "Watch where it goes and when it shoots. You will have to do the same", left = f.loan / 4;
   else if (f.debt > 0 && f.recall < 0 && f.loan <= 0) what = "Pay it back", line = "Go to the window it came from", left = f.debt / std::max(.1f, c.due), alarm = f.debt < 2 ? 1.f : 0.f;
   else if (f.recall >= 0 && f.poise > 0) what = "Get ready", line = "Stay here, it moves in a moment. Follow the line and shoot at the arrows", left = 1 - f.poise / std::max(.1f, c.wait);
@@ -480,7 +547,15 @@ void Hud::time(Ui& ui, const World& w, const Fighter& f) const {
     alarm = glm::distance(f.pos, f.track[size_t(std::min(f.recall, size - 1))].pos) > c.leash ? 1.f : 0.f;
     if (alarm > 0) line = "You are off the track";
   }
-  if (what.empty()) return;
+  else if (f.still > 0) {
+    const auto hangs = [&](const auto& s) { return s.caught == f.id + 1; };
+    const auto n = std::count_if(w.projectiles().begin(), w.projectiles().end(), hangs) + std::count_if(w.lobs().begin(), w.lobs().end(), hangs);
+    what = "Stopped minute", left = f.still / 5, alarm = f.still < 1 ? 1.f : 0.f;
+    if (f.stillWide < c.widest - .01f && alarm <= 0) key = "3", line = "Hold it to make the bubble wider";
+    else line = n > 0 ? std::string() : "Enemy shots hang until it is over";
+    if (n > 0) line += (line.empty() ? "" : ".  ") + std::to_string(n) + (n == 1 ? " shot" : " shots") + (c.returned > 0 ? " will fly back" : n == 1 ? " has stopped" : " have stopped");
+  }
+  if (what.empty()) return false;
   const bool news = hunger_ < 0 && (closes_ < 4 || (knells_ > 0 && knells_ <= 2 && knell_ < World::kKnell) || (herald_.age < 4 && !herald_.what.empty()));      // these stand in the same place
   const glm::vec2 at(ui.room.x / 2, news ? 246.f : ui.room.y * .155f);
   const float beat = .5f + .5f * std::sin(time_ * 14);
@@ -496,6 +571,7 @@ void Hud::time(Ui& ui, const World& w, const Fighter& f) const {
   }
   const Box bar{{at.x - 150, at.y + 52}, {300, 4}};
   ui.rect(bar.grown(1), with(kInk, .8f)), ui.rect({bar.pos, {bar.size.x * saturate(left), bar.size.y}}, alarm > 0 ? glm::mix(kGlow, kBad, beat) : kGlow);
+  return true;
 }
 
 // ---- effects
@@ -555,10 +631,27 @@ void Effects::hanging(glm::vec2 pos, float radius, glm::vec3 color, float dt) {
     spark(ground(at, rng_.range(.1f, 1.f) * std::min(2.2f, radius * .6f)), glm::vec3(0), color * rng_.range(.35f, 1.2f), .028f, .028f, rng_.range(.7f, 1.4f), 0, 0);
   }
 }
+// A shot runs into it and is stuck.
+void Effects::sticks(glm::vec3 pos, glm::vec3 way, glm::vec3 color) {
+  for (int i = 0; i < 9; ++i) spark(pos, -way * rng_.range(.5f, 3.f) + glm::vec3(rng_.range(-1.5f, 1.5f), rng_.range(-.6f, 1.4f), rng_.range(-1.5f, 1.5f)), color * rng_.range(1.f, 2.6f), .04f, .01f, rng_.range(.14f, .34f), 0, 5.f, .04f);
+  mark(DecalShape::Ring, {pos.x, pos.z}, 0, {.12f, .10f}, {.75f, .02f}, glm::vec4(color * 1.3f, .9f), .22f);
+  glow(pos, color * 5.f, 1.6f, .12f);
+}
 void Effects::stops(glm::vec2 pos, float radius, glm::vec3 color) {
   for (int n = 0; n < 60; ++n) mark(DecalShape::Line, pos + dirOf(float(n) * kPi / 30) * radius * .2f, float(n) * kPi / 30, {radius * .15f, .04f}, {radius * .8f, .015f}, glm::vec4(color * .8f, .5f), .30f);
   mark(DecalShape::Ring, pos, 0, {.3f, .22f}, {radius, .05f}, glm::vec4(color * 1.5f, 1), .28f);
   glow(ground(pos, 1.2f), color * 12.f, radius * 2.4f, .35f);
+}
+// Twelve strokes fall inwards on whoever comes back, and the last one is heard far away.
+void Effects::strikes(glm::vec2 pos, glm::vec3 color) {
+  for (int n = 0; n < 12; ++n) {
+    const float a = float(n) * kPi / 6;
+    mark(DecalShape::Line, pos + dirOf(a) * .55f, a, {1.7f, .13f}, {.25f, .03f}, glm::vec4(color * 1.6f, 1), .34f + .012f * float(n));
+    for (int i = 0; i < 5; ++i) spark(ground(pos + dirOf(a) * .3f, rng_.range(.2f, 1.6f)), ground(dirOf(a + rng_.range(-.2f, .2f)) * rng_.range(3.f, 9.f), rng_.range(.2f, 2.6f)), color * rng_.range(1.5f, 3.4f), .06f, .012f, rng_.range(.25f, .6f), -5, 3.f, .05f);
+  }
+  mark(DecalShape::Ring, pos, 0, {.3f, .30f}, {3.4f, .02f}, glm::vec4(color * 1.5f, 1), .42f);
+  mark(DecalShape::Ring, pos, 0, {2.6f, .04f}, {.6f, .12f}, glm::vec4(color * 1.3f, .9f), .20f);
+  glow(ground(pos, 1.3f), color * 22.f, 7.f, .30f);
 }
 // No burst: it only thins out, and what hung in it falls.
 void Effects::stirs(glm::vec2 pos, float radius, glm::vec3 color) {

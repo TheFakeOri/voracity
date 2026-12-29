@@ -219,7 +219,7 @@ struct Teller {
         case EffectKind::Rehearse: note(seconds(e.duration) + " to show it"), note("Your other self deals " + percent(1 - defs[size_t(def)].clock.rehearsed) + " less damage and takes " + percent(1 - defs[size_t(def)].clock.worn) + " less"); break;
         case EffectKind::Still: {
           const ClockDef& c = defs[size_t(def)].clock;
-          note("Lasts " + seconds(e.duration) + ". " + metres(e.radius) + " wide at first, up to " + metres(c.widest)), note("Enemies in it move " + percent(1 - c.drag) + " slower"), note("Your shots that were stopped in it deal " + percent(1 - c.stale) + " less damage");
+          note("Lasts " + seconds(e.duration) + ". " + metres(e.radius) + " wide at first, up to " + metres(c.widest)), note("Enemies in it move " + percent(1 - c.drag) + " slower"), note(c.returned > 0 ? "Enemy shots stop, then fly back with " + percent(c.returned) + " of their damage" : "Enemy shots stop until it is over");
           break;
         }
         case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;

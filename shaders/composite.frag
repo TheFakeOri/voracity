@@ -175,7 +175,13 @@ vec3 facet(vec2 p) {
 }
 void main() {
   vec2 uv = vUv;
-  float slow = F.envInfo.w, rim = 0.0, far = 0.0;
+  float slow = max(F.envInfo.w, 0.0), past = max(-F.envInfo.w, 0.0), rim = 0.0, far = 0.0, then = 0.0, wave = 0.0;
+  if (past > 0.0) {                                       // a wave runs outwards, and behind it lies another time
+    vec2 aspect = vec2(F.screen.x * F.screen.w, 1.0), e = (uv * 2.0 - 1.0) * aspect;
+    float r = length(e), front = past * past * 2.5 - 0.05;
+    then = smoothstep(front, front - 0.10, r), wave = exp(-pow((r - front) / 0.085, 2.0)) * smoothstep(1.0, 0.85, past);
+    uv = clamp(uv - e / max(r, 1e-3) / aspect * wave * 0.035, 0.0, 1.0);
+  }
   if (slow > 0.0) {
     vec2 aspect = vec2(F.screen.x * F.screen.w, 1.0), e = uv * 2.0 - 1.0;
     far = smoothstep(0.62, 1.25, length(e * vec2(0.92, 1.0))) * slow;
@@ -208,6 +214,16 @@ void main() {
     c = mix(c, mix(c, pale, 0.74) * 1.04, slow);
     c *= 1.0 - 0.55 * rim - 0.42 * far;
     c += vec3(0.10, 0.16, 0.13) * rim * (1.0 - rim) * 1.6 * (0.4 + g);
+  }
+  if (past > 0.0) {                                       // silver and sepia, but red stays red and blue stays blue, or nobody would know who is who
+    float g = luma(c), much = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
+    vec3 plate = pow(vec3(g), vec3(0.86, 0.93, 1.10)) * vec3(1.05, 0.985, 0.86);
+    vec3 old = mix(plate, c, 0.12 + 0.62 * smoothstep(0.22, 0.55, much));
+    vec2 cell = floor(vUv * F.screen.xy / max(1.0, F.screen.y / 540.0));
+    old += (grain(cell, floor(F.eyeTime.w * 14.0)) - 0.5) * 0.045;
+    old *= 1.0 - 0.50 * smoothstep(0.30, 1.15, r2);
+    old += vec3(0.022, 0.016, 0.008);
+    c = mix(c, old, then) + vec3(0.62, 0.74, 1.0) * wave * 0.55;
   }
   float hurt = saturate(F.params.w);
   if (hurt > 0.0) {
