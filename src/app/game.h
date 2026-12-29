@@ -370,7 +370,7 @@ private:
   ViewCamera camera_;
   float aspect_ = 16.f / 9.f; glm::vec2 pointed_{9, 9};      // pointed_: where the pointer was, for the hangar
   Hud hud_;
-  SongView song_;
+  SongView song_; bool rang_ = false;           // rang_: the last chord of the player's song has sounded
   Choir choir_;
   float playing_ = 0;                                           // 0..1, how far the view has made way for the notes
   int beat_ = 0;

@@ -68,7 +68,7 @@
     ],
     "pell": [
       {"id": "beat", "event": "noted", "least": 3, "count": 300, "text": "Press 300 times right on the beat", "title": "Metronome"},
-      {"id": "songs", "event": "sung", "least": 0.5, "count": 10, "text": "Play 10 songs well for at least half of their length", "title": "Perfect Pitch"},
+      {"id": "songs", "event": "sung", "least": 0.35, "count": 8, "text": "End 8 songs with a last chord of at least 35%", "title": "Perfect Pitch"},
       {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "The Last Chord"}
     ],
     "phase": [

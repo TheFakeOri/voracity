@@ -103,6 +103,9 @@ public:
   void windfall(glm::vec2 pos);                                                         // the big orb is there
   void scrape(glm::vec2 pos, glm::vec2 dir, float strength);                            // scales tear past somebody
   void deflect(glm::vec2 pos, glm::vec2 dir, glm::vec3 color);                          // a shot meets them
+  // The place plays along with a song: all lamps of the arena beat with it, and at its height the floor does as well. In song_effects.cpp.
+  void sway(float pulse, float strength) { swayPulse_ = pulse, sway_ = strength; }      // every frame. pulse: 1 on the beat, then down to 0; strength 0..1
+  void tremor(glm::vec2 pos, float strength);                                           // one beat of a loud song, through the floor
   // A ship, in wing.cpp. Those with `dt` are for every frame.
   void fold(glm::vec2 pos, glm::vec3 color, bool away);                                 // it folds up like paper and is gone, or unfolds
   void exhaust(int key, glm::vec3 at, glm::vec3 dir, float power, float dt);            // power 0 idles, 1 flies, above burns
@@ -192,7 +195,7 @@ private:
   std::vector<PointLight> fires_;
   std::vector<LightDef> lights_; std::vector<float> flameDebt_; std::vector<bool> out_;
   glm::vec2 half_{14, 10};
-  float time_ = 0, side_ = 1;
+  float time_ = 0, side_ = 1, sway_ = 0, swayPulse_ = 0;
   Random rng_{0x51ed27u};
 };
 }

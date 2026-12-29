@@ -92,7 +92,7 @@ void World::Ops::keepTime(Fighter& f, const Input& in) {
   if (f.calm > music.calm && f.run > 0) falter(f), f.calm = music.calm - kFades;
   if (f.playing() && in.tune == kEndSong && f.stunned <= 0) {
     chord(f, in.aim);
-    closeSong(f, true);
+    closeSong(f);
   }
   if (!f.playing()) {
     if (in.tune > 0 && int(in.tune) <= music.choices()) f.speed = uint8_t((in.tune - 1) / MusicDef::kHands), f.touch = uint8_t((in.tune - 1) % MusicDef::kHands);
@@ -121,7 +121,7 @@ void World::Ops::keepTime(Fighter& f, const Input& in) {
   const float well = w.melody(f);
   if (last || (well < music.poor && w.phase_ == Phase::Fighting)) {
     chord(f, in.aim);
-    return closeSong(f, true);
+    return closeSong(f, w.earned(f) <= 0 || !last);
   }
   f.songGood += well, f.songFaults += f.songWrong;
   if (++f.songPart; w.again(f)) f.level = uint8_t(std::min(size_t(f.level) + 1, music.levels.size() - 1));
@@ -132,9 +132,9 @@ void World::Ops::keepTime(Fighter& f, const Input& in) {
 }
 
 void World::Ops::openSong(Fighter& f, int slot, int pick) {
-  if (f.playing()) chord(f, f.castPoint), closeSong(f, true);
+  if (f.playing()) chord(f, f.castPoint), closeSong(f);
   const MusicDef& music = w.def(f.def).music;
-  const int beat = w.beat(f), first = f.pulse + w.def(f.def).ability(slot, pick).song.lead * beat;
+  const int beat = w.beat(f), first = f.pulse + (w.def(f.def).ability(slot, pick).song.lead + w.hand(f).lead) * beat;
   f.songSlot = int8_t(slot), f.songPick = uint8_t(pick), f.songPart = 0, f.bellows = 1, ++f.songs;
   // Any piece but those that came since all of them did, and never the same twice in a row.
   const uint32_t all = uint32_t((uint64_t(1) << w.song(f).pieces.size()) - 1);
@@ -156,13 +156,13 @@ void World::Ops::openSong(Fighter& f, int slot, int pick) {
 void World::Ops::silence(const Fighter& f) {
   if (f.songSlot == Slot::Ult) for (Thing& t : w.things_) if (t.owner == f.id && t.slot == Slot::Ult) t.age = std::max(t.age, w.kind(t).life * t.longer);
 }
-void World::Ops::closeSong(Fighter& f, bool ended) {
+void World::Ops::closeSong(Fighter& f, bool apart) {
   if (!f.playing()) return;
   const MusicDef& music = w.def(f.def).music;
   const float far = w.played(f);
   const int faults = f.songFaults + f.songWrong;
   Event& e = emit(EventKind::Sung, f, dirOf(f.facing), f.songSlot);
-  e.def = f.def, e.pick = f.songPick, e.amount = ended ? w.earned(f) : 0, e.note = far >= 1 ? faults : -1;
+  e.def = f.def, e.pick = f.songPick, e.amount = w.earned(f), e.note = apart ? -3 : far >= 1 ? faults : -1;
   f.cooldown[f.songSlot] *= (music.cut + (1 - music.cut) * far) * (far >= 1 && faults == 0 ? 1 - w.song(f).flawless : 1.f);
   silence(f);
   f.level = uint8_t((std::min(int(f.level), music.top()) + 1) / 2);      // half of the way is kept for the next song, if it begins soon enough
@@ -255,8 +255,8 @@ void World::Ops::accompany(const Fighter& self, Input& in) {
   in.hold[Slot::Ult] = false;
   for (const int s : kLastSkill) in.hold[s] = false;
   if (habit.strikes) strike(); else in.hold[Slot::Attack] = false;
-  // A song is long. Between two parts it is given up for the great organ, or for the lullaby by whoever is badly hurt.
-  const bool greater = self.songSlot != Slot::Ult && self.cooldown[Slot::Ult] <= 0, hurt = self.songSlot != Slot::Ult && self.songSlot != Slot::Skill2 && self.cooldown[Slot::Skill2] <= 0 && self.health < w.most(self) * .4f;
+  // A song is long. Between two parts it is given up for the great organ, though not before it has come far enough for a chord that counts, or for the lullaby by whoever is badly hurt.
+  const bool greater = self.songSlot != Slot::Ult && self.cooldown[Slot::Ult] <= 0 && w.earned(self) >= .5f, hurt = self.songSlot != Slot::Ult && self.songSlot != Slot::Skill2 && self.cooldown[Slot::Skill2] <= 0 && self.health < w.most(self) * .4f;
   if (self.songPart > 0 && self.songAt == 0 && (greater || hurt || idles(self) || int(self.songPart) >= int(w.piece(self).parts.size()) + habit.encores)) in.tune = kEndSong;
   const SongDef::Sheet& v = w.sheet(self);
   const uint32_t which = uint32_t(self.id * 64 + w.round_ * 1024 + self.songs * 7);

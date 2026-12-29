@@ -433,7 +433,7 @@ Between his songs the organ plays music of its own, larger with every step of yo
 
 Every ability has many songs: eight marches, eight lullabies, eight dances and six pieces for the great organ. Which one comes is up to chance, and none comes again before you have heard the others. Some are his own, some are old tunes such as Dies Irae, Drunken Sailor, Swan Lake or Bach's Toccata. [assets/songs/README.md](assets/songs/README.md) says how to add one: it is a single file.
 
-A song begins on the next beat. Its notes fall from top to bottom in three lanes, one for each skill key: 1, 2 and 3 (on a controller, from left to right, LT, LB and RB; RB and LT change places while a song plays). Press the key as the note reaches the line. A note with a tail has to be held. The attack, the step, items and the ultimate work during a song as well; the ultimate ends it with its chord.
+A song begins one or two beats after the key, with Easy a beat later still, so that there is time to find the keys. Its notes fall from top to bottom in three lanes, one for each skill key: 1, 2 and 3 (on a controller, from left to right, LT, LB and RB; RB and LT change places while a song plays). Press the key as the note reaches the line. The lanes get lighter when an opponent stands behind them. A note with a tail has to be held. The attack, the step, items and the ultimate work during a song as well; the ultimate ends it with its chord.
 
 An organ needs wind, and mistakes let it out. The gauge to the left of the lanes shows how much is left. A wrong key costs 12 to 13% of it and jams for a moment, a note that goes by 6 to 7%, and every note right on time brings a little back. When it is empty, the song breaks down: no chord, the whole wait, your run is gone, and no song for three seconds. So pressing all the keys at once loses the song within a few notes.
 
@@ -442,11 +442,11 @@ You choose how you play, above your health bar. The choice is kept for the next 
 | Choice | Key | What it changes |
 |---|---|---|
 | Slow, Medium or Fast | Mouse wheel or V (D-pad left and right) | A song starts with 90, 106 or 120 beats to the minute and ends with 116, 144 or 164. Medium does 5% more than Slow, Fast 12% more, and faster songs also hit more often. |
-| Easy or Hard | G (B) | Easy never asks for two notes at once and forgives more: right on time is within 80 thousandths of a second, close within 130. Its notes are fewer, and each one does more. The band plays the others softly. Hard has all the notes, forgives 65 and 115, and does 10% more. |
+| Easy or Hard | G (B) | Easy never asks for two notes at once and forgives more: right on time is within 80 thousandths of a second, close within 130. Its notes are fewer, and each one does more. The band plays the others softly. Hard has all the notes, forgives 65 and 115, and does 6% more. |
 
-A song has eight parts of eight beats, the ultimate six. Each part that you play at least half of makes the next one faster and everything Pell does stronger, 7% each time and half as much again at the end, and another pipe rises behind him, for everybody to see. A weaker part changes nothing, and a song of which hardly anything is played falls apart. For two and a half seconds after a song half of that lasts, so that the next one can go on from there.
+A song has eight parts of eight beats, the ultimate six. Each part that you play at least half of makes the next one faster and everything Pell does stronger, 7% each time and half as much again at the end, and another pipe rises behind him, for everybody to see. The lanterns and fires of the place beat with a song as well, more and more the louder it is. A weaker part changes nothing, and a song of which hardly anything is played falls apart. For two and a half seconds after a song half of that lasts, so that the next one can go on from there.
 
-Whoever has played at least four fifths of a song well gets an encore: the song goes on, faster than ever, and its last chord goes on growing. There are up to two of them. End it with G before it breaks down, or lose the chord.
+Whoever has played at least four fifths of a song well gets an encore: the song goes on, faster than ever, and its last chord goes on growing. There are up to two of them, each after four beats of rest that are counted down. End it with G before it breaks down, or lose the chord.
 
 G (B) during a song ends it right away with its last chord. The chord is as strong as what you have played so far, and the wait for the key is shorter too: a third after a moment, all of it after the whole song. It only begins when the song is over. A whole song without any mistake shortens it by a third.
 

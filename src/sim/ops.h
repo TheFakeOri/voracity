@@ -100,7 +100,7 @@ struct World::Ops {
   void sing(Fighter&, const std::vector<Effect>&, float strength, glm::vec2 aim);
   void chord(Fighter&, glm::vec2 aim);              // the last one
   void silence(const Fighter&);
-  void closeSong(Fighter&, bool ended);             // and not cut short
+  void closeSong(Fighter&, bool apart = false);     // apart: hardly a note of it was hit
   void falter(Fighter&);                            // a mistake
   void leak(Fighter&, float wind);                  // and what it lets out of the organ. The song may be over after it
   void inTime(Fighter&, uint8_t verdict, int slot);

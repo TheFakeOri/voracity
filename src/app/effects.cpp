@@ -895,7 +895,9 @@ void Effects::emit(FrameScene& scene) const {
     const LightDef& l = lights_[i];
     if (out_[i]) continue;
     float f = l.flicker ? 1 + .16f * wobble(time_ * 7, float(i) * 5.3f) : 1.f;
-    scene.lights.push_back({l.pos, l.radius * (l.flicker ? .97f + .03f * f : 1.f), l.color * f});
+    const float grey = (l.color.r + l.color.g + l.color.b) / 3;
+    f *= 1 + sway_ * (1.5f * swayPulse_ - .5f);              // darker between the beats of a song, and much brighter on them
+    scene.lights.push_back({l.pos, l.radius * (l.flicker ? .97f + .03f * std::min(f, 1.2f) : 1.f) * (1 + .22f * sway_ * swayPulse_), glm::mix(l.color, glm::vec3(1.9f, .86f, .24f) * grey, .55f * sway_) * f});
   }
 }
 }

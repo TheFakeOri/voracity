@@ -630,13 +630,14 @@ void readCharacter(const Node& n, CharacterDef& c) {
     if (hands.array() != size_t(MusicDef::kHands)) hands.fail("must hold an easy and a hard one");
     for (size_t i = 0; i < size_t(MusicDef::kHands); ++i) {
       const Node one = hands.at(i).object();
-      one.known({"name", "power", "sharp", "near", "late", "miss", "stray", "mend"});
+      one.known({"name", "power", "sharp", "near", "late", "miss", "stray", "mend", "lead"});
       MusicDef::Hand& h = c.music.hands[i];
       h.name = one.at("name").string(), h.power = one.at("power").number(.1f, 5);
       h.sharp = int(one.at("sharp").number(1, 20));
       h.near = int(one.at("near").number(float(h.sharp), float(quickest / 2 - 1)));
       h.late = int(one.at("late").number(0, 6));
       h.miss = one.at("miss").number(0, 1), h.stray = one.at("stray").number(0, 1), h.mend = one.at("mend").number(0, 1);
+      if (one.has("lead")) h.lead = int(one.at("lead").number(0, 8));
     }
     m.get("good", c.music.good, 0, 1);
     m.get("poor", c.music.poor, 0, c.music.good);

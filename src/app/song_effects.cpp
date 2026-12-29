@@ -70,6 +70,15 @@ void Effects::toll(glm::vec2 pos, float radius, const FxStyle& s) {
   glow(ground(pos, 1.f), s.color * 14.f, radius * 2.6f, .2f);
 }
 
+void Effects::tremor(glm::vec2 pos, float strength) {
+  mark(DecalShape::Ring, pos, 0, {1.2f, .10f + .10f * strength}, {4.5f + 5 * strength, .02f}, glm::vec4(glm::vec3(1.f, .55f, .16f) * (1.f + strength), .16f + .30f * strength), .50f);
+  for (int i = 0, n = int(3 + 9 * strength); i < n; ++i) {               // sparks and dust jump off the ground all around
+    const glm::vec2 at = pos + dirOf(rng_.range(0, 2 * kPi)) * rng_.range(1.6f, 4.f + 4 * strength);
+    spark(ground(at, .05f), glm::vec3(rng_.range(-.3f, .3f), rng_.range(1.2f, 2.4f + 1.6f * strength), rng_.range(-.3f, .3f)), glm::vec3(1.f, .58f, .20f) * 2.2f, .035f, .008f, rng_.range(.3f, .6f), -5, 1, .03f);
+    if (i % 3 == 0) dust(at, dirOf(rng_.range(0, 2 * kPi)) * .5f, rng_.range(.3f, .6f), .22f * strength);
+  }
+}
+
 void Effects::pipes(glm::vec2 pos, float radius, const FxStyle& s) {
   mark(DecalShape::Ring, pos, 0, {radius * .5f, radius * .4f}, {radius * 1.2f, .06f}, glm::vec4(s.color * 1.5f, .8f), .8f);
   for (int i = 0; i < 34; ++i) {

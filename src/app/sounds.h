@@ -77,6 +77,7 @@ private:
   bool opening_ = false; int count_ = -1;   // what the clock last showed
   float ahead_ = 0; int me_ = 0;
   float gnawed_ = 0;                        // time until the next bite outside the safe area is heard
+  std::vector<uint8_t> rang_;                // per fighter: the last chord of its song has sounded
   std::vector<int> stage_, level_, root_;   // per fighter: of its run of notes and of its songs, see MusicDef; the chord that is heard, 0 = C
   std::map<int, std::string> heard_;        // the music of the song of each fighter
   std::vector<float> pain_;                 // per fighter: damage since the last cry

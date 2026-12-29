@@ -2,7 +2,7 @@
   "id": "pell",
   "name": "Ambrose Pell",
   "model": "models/pell/pell.glb",
-  "health": 110,
+  "health": 113,
   "speed": 5.0,
   "radius": 0.45,
   "color": [0.95, 0.72, 0.34],
@@ -13,8 +13,8 @@
       {"name": "Fast", "power": 1.12, "beats": [30, 28, 27, 26, 25, 24, 23, 22, 21, 20]}
     ],
     "hands": [
-      {"name": "Easy", "power": 1, "sharp": 5, "near": 8, "late": 2, "miss": 0.06, "stray": 0.12, "mend": 0.04},
-      {"name": "Hard", "power": 1.1, "sharp": 4, "near": 7, "late": 1, "miss": 0.07, "stray": 0.13, "mend": 0.035}
+      {"name": "Easy", "power": 1.06, "sharp": 5, "near": 8, "late": 2, "miss": 0.06, "stray": 0.12, "mend": 0.04, "lead": 1},
+      {"name": "Hard", "power": 1.12, "sharp": 4, "near": 7, "late": 1, "miss": 0.07, "stray": 0.13, "mend": 0.035}
     ],
     "levels": [1, 1.12, 1.23, 1.32, 1.4, 1.47, 1.53, 1.6, 1.75, 1.9],
     "encores": 2,

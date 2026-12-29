@@ -3784,7 +3784,8 @@ TEST(music, every_song_can_be_played_without_a_mistake) {
         const SongDef song = s.w.def(0).abilities[slot].song;
         const int notes = s.notes(slot);
         s.open(slot);
-        CHECK(s.me().songPart == 0 && s.me().songAt <= -song.lead * s.w.beat(s.me()) + 1 && s.me().songAt > -(song.lead + 1) * s.w.beat(s.me()));
+        const int lead = song.lead + s.w.hand(s.me()).lead;
+        CHECK(s.me().songPart == 0 && s.me().songAt <= -lead * s.w.beat(s.me()) + 1 && s.me().songAt > -(lead + 1) * s.w.beat(s.me()));
         CHECK((s.me().pulse - s.me().songAt) % s.w.beat(s.me()) == 0);                   // the song begins on a beat
         s.perform((choice + int(piece)) % 3 * 3 - 3);
         CHECK(s.verdicts[Sharp] == notes && s.verdicts[Near] == 0 && s.verdicts[Off] == 0 && s.missed == 0 && s.wrong == 0);
@@ -3980,7 +3981,7 @@ TEST(music, a_bad_part_keeps_the_pace_and_a_silent_one_ends_the_song) {
   silent.open(Skill3);
   const int notes = int(silent.w.sheet(silent.me()).notes.size());
   while (silent.me().playing()) silent.go();
-  CHECK(silent.missed == notes && silent.sung == 0 && silent.wrong == -1 && silent.dealt.empty());         // that is no breakdown, only the end
+  CHECK(silent.missed == notes && silent.sung == 0 && silent.wrong == -3 && silent.dealt.empty());         // that is no breakdown, only the end
 }
 TEST(music, a_song_can_be_ended_with_what_it_is_worth) {
   const auto cut = [](int parts) {

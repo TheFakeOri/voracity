@@ -1535,12 +1535,23 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
         effects_.charge(v.pos, styleFor(a.effects.front().fx, a.effects.front().kind, world_->def(f.def).color), dt * (f.castSlot == Skill ? 1.f : .4f));
     }
   }
-  if (const Fighter& own = fighters[size_t(me_)]; world_->def(own.def).music.exists()) song_.update(dt, *world_, own);
+  if (const Fighter& own = fighters[size_t(me_)]; world_->def(own.def).music.exists()) {
+    const bool rang = own.playing() && own.songChord;
+    if (rang && !rang_) camera_.shake(.25f + .6f * world_->earned(own));        // the last chord
+    rang_ = rang;
+    song_.update(dt, *world_, own);
+  }
+  float swing = 0, pulse = 0;                             // of the loudest song around
   for (const Fighter& f : fighters) if (world_->def(f.def).music.exists()) {
     const FighterView& v = views_[size_t(f.id)];
     const float beat = float(world_->beat(f));
-    choir_.update(dt, *world_, f.id, v.pos, risen(size_t(f.id)), std::fmod(float(f.pulse) + ahead(), beat) / beat, v.seen, effects_);
+    const float since = std::fmod(float(f.pulse) + ahead(), beat) / beat;
+    std::vector<glm::vec2> others;
+    for (const Fighter& o : fighters) if (o.id != f.id && o.act != Act::Dead && views_[size_t(o.id)].seen > .5f) others.push_back(views_[size_t(o.id)].pos);
+    choir_.update(dt, *world_, f.id, v.pos, risen(size_t(f.id)), since, v.seen, others, effects_);
+    if (const float s = choir_.swing(f.id) * (.3f + .7f * nearness(v.pos)); s > swing) swing = s, pulse = (1 - since) * (1 - since);
   }
+  effects_.sway(pulse, swing);
   midges(real);
   clockwork(dt);
   carried(dt);
@@ -2555,6 +2566,12 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     UiRect ring; ring.pos = at - r, ring.size = glm::vec2(2 * r), ring.radius = r, ring.border = std::max(1.5f, r * .2f), ring.color = {.92f, .86f, .72f, .62f * scene.vision.dark};
     scene.rects.push_back(ring);
   }
+  if (const Fighter& own = me(); showsMusic(own) && !eyes && !lens) {      // below the bars of the others
+    std::vector<glm::vec2> foes;
+    for (size_t i = 0; i < fighters.size(); ++i) if (const Fighter& f = fighters[i]; f.team != own.team && !f.wild() && f.act != Act::Dead && views_[i].seen > .5f) if (glm::vec2 at; onScreen(ground(views_[i].pos, .8f), at) && at.x > 0 && at.y > 0 && at.x < screen.x && at.y < screen.y) foes.push_back(views_[i].pos);
+    if (Ui ui(scene, screen, uiScale(screen)); true) song_.over(ui, *world_, own, views_[size_t(me_)].pos, ahead(), foes, [&](glm::vec2 at, glm::vec2& out) { return projected(scene.camera, ground(at), screen, out); });
+    scene.layer();
+  }
   std::vector<glm::vec3> placed;                          // z: how far it reaches up
   for (size_t i = 0; i < fighters.size() && !posed; ++i) {
     const Fighter& f = fighters[i];
@@ -2581,8 +2598,6 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
       ui.text(at / ui.k, past_ ? "now" : "5 seconds ago", {17, tone::with(tone::kBone, .92f), kNarrow, .05f, 1, 2});
     }
   if (!posed && !lens) pins(scene, screen);
-  if (const Fighter& own = me(); showsMusic(own) && !eyes && !lens)
-    if (Ui ui(scene, screen, uiScale(screen)); true) song_.over(ui, *world_, own, views_[size_t(me_)].pos, ahead(), [&](glm::vec2 at, glm::vec2& out) { return projected(scene.camera, ground(at), screen, out); });
   HudMode mode = mode_;
   if (nextCharacter_ >= 0) mode.loading = content_.defs[size_t(nextCharacter_ != character_ ? nextCharacter_ : nextOpponent_)].name;
   for (int s = 0; s < kInputSlots; ++s) if (input_.hold[s] && s != Attack && s != Dash && world_->chosen(fighters[size_t(me_)].def, s) > 1) mode.held = s;

@@ -15,12 +15,12 @@
     {"play": "great", "tone": "bass", "low": 41, "on": [0.5], "length": 0.2, "volume": -13, "from": 3},
     {"play": "anvil", "on": [1], "of": 2, "volume": -21, "pan": 0.3, "from": 3},
     {"play": "bell", "of": 8, "volume": -14, "pan": 0.45, "from": 4},
-    {"play": "reed", "tone": "arp", "low": 65, "on": [0, 0.25, 0.5, 0.75], "length": 0.14, "volume": -20, "wide": 0.6, "from": 5},
-    {"play": "boom", "of": 4, "volume": -5, "from": 6},
-    {"play": "choir", "tone": "chord", "low": 65, "length": "chord", "attack": 0.06, "release": 0.3, "volume": -13, "wide": 0.8, "from": 6},
-    {"play": "great", "tone": "chord", "low": 53, "length": 0.5, "volume": -12, "wide": 0.5, "from": 7},
-    {"play": "snare", "on": [0, 0.5], "of": 1, "volume": -13, "pan": 0.6, "from": 8},
-    {"play": "gong", "of": 8, "volume": -7, "from": 8}
+    {"play": "reed", "tone": "arp", "low": 65, "on": [0, 0.25, 0.5, 0.75], "length": 0.14, "volume": -17, "wide": 0.6, "from": 5},
+    {"play": "boom", "of": 4, "volume": -2, "from": 6},
+    {"play": "choir", "tone": "chord", "low": 65, "length": "chord", "attack": 0.06, "release": 0.3, "volume": -10, "wide": 0.8, "from": 6},
+    {"play": "great", "tone": "chord", "low": 53, "length": 0.5, "volume": -9, "wide": 0.5, "from": 7},
+    {"play": "snare", "on": [0, 0.5], "of": 1, "volume": -10, "pan": 0.6, "from": 8},
+    {"play": "gong", "of": 8, "volume": -4, "from": 8}
   ]},
   "water": {"hall": 0.75, "tail": 3.2, "dark": 0.65, "volume": 1, "layers": [
     {"play": "flute", "tone": "chord", "low": 53, "length": "chord", "attack": 0.12, "release": 0.5, "volume": -13, "wide": 0.5},
@@ -33,9 +33,9 @@
     {"play": "drum", "of": 4, "volume": -14, "from": 2},
     {"play": "flute", "tone": "arp", "low": 72, "on": [0.25, 0.75], "length": 0.1, "attack": 0.004, "release": 0.3, "volume": -24, "wide": 0.8, "from": 3},
     {"play": "bell", "of": 8, "volume": -19, "pan": 0.6, "from": 4},
-    {"play": "choir", "tone": "chord", "low": 65, "length": "chord", "attack": 0.25, "release": 0.6, "volume": -14, "wide": 0.9, "from": 5},
-    {"play": "drum", "on": [2], "of": 4, "volume": -16, "from": 5},
-    {"play": "great", "tone": "chord", "low": 53, "length": "chord", "attack": 0.15, "release": 0.4, "volume": -18, "wide": 0.6, "from": 7}
+    {"play": "choir", "tone": "chord", "low": 65, "length": "chord", "attack": 0.25, "release": 0.6, "volume": -11, "wide": 0.9, "from": 5},
+    {"play": "drum", "on": [2], "of": 4, "volume": -13, "from": 5},
+    {"play": "great", "tone": "chord", "low": 53, "length": "chord", "attack": 0.15, "release": 0.4, "volume": -15, "wide": 0.6, "from": 7}
   ]},
   "bones": {"hall": 0.3, "tail": 0.9, "dark": 0.3, "volume": 2, "layers": [
     {"play": "great", "tone": "bass", "low": 36, "length": 0.22, "release": 0.05, "volume": -8},
@@ -50,10 +50,10 @@
     {"play": "great", "tone": "bass", "low": 43, "on": [0.5], "length": 0.15, "release": 0.05, "volume": -14, "from": 3},
     {"play": "reed", "tone": "arp", "low": 65, "on": [0, 0.25, 0.5, 0.75], "length": 0.1, "release": 0.05, "volume": -21, "wide": 0.7, "from": 4},
     {"play": "tick", "on": [3.5, 3.625, 3.75, 3.875], "of": 4, "volume": -17, "pan": 0.25, "from": 4},
-    {"play": "choir", "tone": "chord", "low": 60, "length": 0.3, "volume": -14, "wide": 0.7, "from": 5},
-    {"play": "boom", "of": 4, "volume": -7, "from": 6},
-    {"play": "drum", "on": [0.75, 1.5], "of": 2, "volume": -12, "from": 7},
-    {"play": "bell", "of": 4, "volume": -18, "from": 8}
+    {"play": "choir", "tone": "chord", "low": 60, "length": 0.3, "volume": -11, "wide": 0.7, "from": 5},
+    {"play": "boom", "of": 4, "volume": -4, "from": 6},
+    {"play": "drum", "on": [0.75, 1.5], "of": 2, "volume": -9, "from": 7},
+    {"play": "bell", "of": 4, "volume": -15, "from": 8}
   ]},
   "organ": {"hall": 0.6, "tail": 2.7, "dark": 0.5, "volume": -8, "layers": [
     {"play": "great", "tone": "bass", "low": 29, "length": 0.8, "volume": -4},
@@ -67,16 +67,16 @@
     {"play": "reed", "tone": "arp", "low": 65, "on": [0, 0.25, 0.5, 0.75], "length": 0.14, "volume": -19, "wide": 0.7, "from": 1},
     {"play": "snare", "on": [7, 7.125, 7.25, 7.375, 7.5, 7.625, 7.75, 7.875], "of": 8, "volume": -17, "pan": 0.6, "from": 1},
     {"play": "drum", "on": [1.5, 3, 3.5], "of": 4, "volume": -9, "from": 2},
-    {"play": "choir", "tone": "chord", "low": 65, "length": "chord", "attack": 0.08, "release": 0.4, "volume": -10, "wide": 0.9, "from": 3},
-    {"play": "bell", "of": 4, "volume": -13, "from": 4},
-    {"play": "anvil", "on": [1], "of": 2, "volume": -18, "from": 5},
-    {"play": "boom", "on": [2], "of": 4, "volume": -6, "from": 6}
+    {"play": "choir", "tone": "chord", "low": 65, "length": "chord", "attack": 0.08, "release": 0.4, "volume": -7, "wide": 0.9, "from": 3},
+    {"play": "bell", "of": 4, "volume": -10, "from": 4},
+    {"play": "anvil", "on": [1], "of": 2, "volume": -15, "from": 5},
+    {"play": "boom", "on": [2], "of": 4, "volume": -3, "from": 6}
   ]},
   "theme": {"hall": 0.45, "tail": 2.0, "dark": 0.6, "volume": -4, "layers": [
     {"play": "boom", "volume": -7},
     {"play": "great", "tone": "bass", "low": 29, "length": 0.3, "release": 0.1, "volume": -6},
-    {"play": "anvil", "volume": -23, "pan": 0.4},
-    {"play": "wood", "on": [0.5], "volume": -25, "pan": 0.65},
+    {"play": "anvil", "volume": -16, "pan": 0.4},
+    {"play": "wood", "on": [0.5], "volume": -19, "pan": 0.65},
     {"play": "choir", "tone": "chord", "low": 53, "length": "chord", "attack": 0.4, "release": 0.6, "volume": -17, "wide": 0.8},
     {"play": "swell", "on": [7.1], "of": 8, "volume": -24, "length": 0.9},
     {"play": "reed", "tone": "tune", "volume": -17, "length": 1.4, "attack": 0.03, "release": 0.2, "pan": 0.45},

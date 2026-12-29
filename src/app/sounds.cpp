@@ -20,7 +20,7 @@ void Sounds::newMatch(const World& w) {
   met_ = struck_ = peak_ = rest_ = 0;
   for (float& l : works_) l = 0;
   stage_.assign(w.fighters().size(), 0);
-  level_.assign(w.fighters().size(), 0);
+  level_.assign(w.fighters().size(), 0), rang_.assign(w.fighters().size(), 0);
   root_.assign(w.fighters().size(), 2), heard_.clear();
   opening_ = w.phase() == Phase::Countdown && w.phaseTime() < 0 && w.round() == 1;
   if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
@@ -146,6 +146,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       if (int(e.amount) < Sharp) p.volume *= .8f;
       if (ability) {
         const auto [stop, bend] = Band::closest(audio_, "note", w.def(e.def).ability(e.slot, 0).id, e.item);
+        p.volume *= 1 + .06f * float(f.level);            // over a band that grows as well
         p.pitch = bend, audio_.cue(int(e.amount) >= Sharp ? "sharp" : "note", stop, p);
       }
       break;
@@ -282,11 +283,13 @@ float Sounds::bent(int fighter) const {
 }
 void Sounds::music(const World& w, const Fighter& f) {
   const CharacterDef& d = w.def(f.def);
-  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0), level_.resize(w.fighters().size(), 0), root_.resize(w.fighters().size(), 2);
+  if (stage_.size() < w.fighters().size()) stage_.resize(w.fighters().size(), 0), level_.resize(w.fighters().size(), 0), rang_.resize(w.fighters().size(), 0), root_.resize(w.fighters().size(), 2);
   const int stage = d.music.stage(f.run), before = std::exchange(stage_[size_t(f.id)], stage), was = std::exchange(level_[size_t(f.id)], int(f.level));
   if (w.phase() != Phase::Fighting) return;
   pulse_ = true;
   Play p; p.pos = f.pos; p.owner = f.id;
+  const bool rings = f.playing() && f.songChord;
+  if (!std::exchange(rang_[size_t(f.id)], uint8_t(rings)) && rings) { Play all = p; all.volume = .35f + .65f * std::min(1.f, w.earned(f)); audio_.cue("chord", d.id, all); }      // under whatever this song ends with
   if (f.level > was && w.again(f)) audio_.cue("encore", d.id, p);
   else if (const int up = std::max(stage > before ? stage : 0, f.level > was ? 1 + int(f.level) / 3 : 0); up > 0) audio_.cue("stage", d.id + "_" + std::to_string(std::min(up, 3)), p);
   if (f.playing() && f.bellows < .95f) {
