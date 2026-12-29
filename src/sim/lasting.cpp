@@ -76,6 +76,7 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
     std::erase_if(f.lasting, [&](const Status& each) { return each.kind == kind; });
     sum(f);
     skip(f, k.skip, by);
+    if (f.bay == Bay::Later) f.owed = k.strike, f.owedTo = by;
   }
 }
 
