@@ -8,7 +8,8 @@ namespace vor {
 // Plays the recordings in assets/sounds. sounds.json there has two lists:
 //  "sounds"  name -> files (one is picked at random, never the same twice in a row), volume in dB, and
 //            vary (random pitch, 0.04 = up to 4% either way), reach (metres at which it is half as loud), voices (most at once),
-//            gap (seconds before it may start again), loop, bus ("world", "air" = ambience, "menu", "music")
+//            gap (seconds before it may start again), loop, bus ("world", "air" = ambience, "menu", "music"),
+//            late (only read when it is asked for, and forgotten again when nobody has wanted it for a while: for long music)
 //  "cues"    what happens in the game -> which sounds to play. A part is a name, or {"play", "at" seconds, "of" share of the time
 //            the game gives for this cue, "volume" dB, "pitch", "chance"}.
 // A cue "hit.bullet_ak" that isn't listed falls back to "hit.bullet" and then to "hit".
@@ -35,10 +36,13 @@ public:
   void update(float dt);                                       // once per frame, after the calls above
   void volume(float);                                          // 0..1
   void levels(float world, float air, float menu, float music = 1);      // 0..1 each, on top of the volume: the fight, the ambience, the menus, the music of a fight
-  void pause(bool);                                            // stops the fight; ambience and menu go on
+  void pause(bool fight, bool music);                          // stops the sounds of the fight, and the music; ambience and menu go on
+  void pause(bool all) { pause(all, all); }
   void deafen(float seconds);                                  // everything dull and far away for a while
   void reset();                                                // ends every sound of the fight
   void render(float* stereo, int frames);                      // only without a device
+  bool ready(std::string_view kind, std::string_view what);    // everything this cue plays is in memory. What is late is fetched if it is not
+  size_t late() const;                                         // bytes that late recordings take up now
   int broken() const;                                          // recordings that could not be read
   float squeezed() const;                                      // lowest gain of the limiter so far, for checks
   int playing() const;

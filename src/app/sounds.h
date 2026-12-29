@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <string>
 #include <vector>
 #include "sim/sim.h"
@@ -11,7 +12,8 @@ class Audio;
 //  charging.<ability id>, charged.<ability id>, rays.<fx>, returned.<character id>, swallowed.<thing id>, reflected.<character id>,
 //  rift.<character id>, rifted.<character id> (out of it, up there), alighted.<character id>,
 //  note.<song>_<tone> and sharp.<song>_<tone> for the notes of a song, sour.<character id> for a wrong one, missed.<character id>, flawless.<character id>, stage.<character id>_<n> for a run of notes,
-//  and loops: sustain.<song>_<tone> while a note is held, song.<song>_<verse> and pulse.<character id>_<n>, which keep exactly to the beat, gliding.<character id>, holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
+//  triumph.<character id> for a round that this character has won,
+//  and loops: theme.<character id>_<calm, pulse, drive or last>, the music of a fight, or theme.<character id>_menu if there is only one for the menus, sustain.<song>_<tone> while a note is held, song.<song>_<verse> and pulse.<character id>_<n>, which keep exactly to the beat, gliding.<character id>, holding.<ability id>, beam.<fx>, pull.<thing id>, fly.<fx> while a shot or throw is in the air, zone.<fx> for burning ground, raging.<character id>
 class Sounds {
 public:
   explicit Sounds(Audio& audio) : audio_(audio) {}
@@ -21,7 +23,9 @@ public:
   void flat(const char* cue, const char* what);                        // news for the player, from nowhere in particular
   void struck(bool head);                                              // the player's own shot has hit somebody
   void refused();                                                      // a key that can do nothing now
-  void menuFrame(float dt);                                            // instead of frame() while no fight is on
+  // Instead of frame() while no fight is on. whose: the fighter whose music is played, or nothing for that of the menu; grand: all of it, instead of only its quiet part.
+  // audible: the player hasn't turned the music off.
+  void menuFrame(float dt, const std::string& whose, bool grand, bool audible);
   void step(const World&, int fighter, glm::vec2 pos, bool heard);      // a foot touches the ground
   // Once per frame: loops and the listener. right: which way its right ear points; inView: whether the player can see a place.
   // ahead: steps that the picture is ahead of the last step, for music.
@@ -49,9 +53,16 @@ private:
   void score(const World&, float dt);       // the music behind the fight
   void end(const World&, float dt);
   Audio& audio_;
-  // The music is one piece in four layers that run side by side all the time, and only grow louder or softer. It never tells more than the player can see or feel.
-  double score_ = 0;                        // where in it we are, seconds
-  float layers_[4]{}, met_ = 0, struck_ = 0;      // how loud each layer is; what is left of the last meeting and of the last blow, 1 -> 0
+  // Music is one piece in up to four layers that run side by side all the time, and only grow louder or softer. Each fighter has a piece, and so has the menu.
+  // In a fight it never tells more than the player can see or feel.
+  struct Tune { std::string name; uint64_t key = 0; std::array<std::string, 4> cues{}; double at = 0; std::array<float, 4> loud{}; float gain = 0;      // at: where in it we are, seconds; gain: 0 in a fight, 1 in the menus, where nothing else is going on
+    bool sounds() const { for (float l : loud) if (l > 0) return true; return false; } };
+  void play(const std::string& name, std::array<float, 4> want, float dt, float grows, float fades, bool menu = false);      // once per frame. Whatever else is playing makes room
+  std::string pieceOf(const std::string& id) const;
+  std::vector<Tune> pieces_; uint32_t nextPiece_ = 0;
+  std::string chosen_, wants_ = "menu"; float dwelt_ = 0, drone_ = 0;      // whose music the menu wants, and for how long already
+  float met_ = 0, struck_ = 0;              // what is left of the last meeting and of the last blow, 1 -> 0
+  float peak_ = 0, rest_ = 0;               // seconds: all of it after the player's ultimate; nothing after a round that was won, because a last chord plays
   bool pulse_ = false;                      // somebody's own music can be heard in this frame, and two at once are noise
   int rays_ = -1;                           // the thing whose rays were heard last in this frame
   bool opening_ = false; int count_ = -1;   // what the clock last showed
