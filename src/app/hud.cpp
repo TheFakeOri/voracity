@@ -68,9 +68,9 @@ void Hud::swarm(Ui& ui, const World& w, const Fighter& f) const {
   } else {
     int nth = 1, all = 0;
     for (const Fighter& o : w.fighters()) if (o.act != Act::Dead && o.fly && o.owner == f.id) ++all, nth += o.told;
-    band(96), left = saturate(f.posting / 8);
+    band(96), left = saturate(f.posting / std::max(.1f, w.ability(f, Skill3).effects.front().duration));
     ui.text(at, all == 1 ? "A place for the other fly" : "A place for fly " + std::to_string(std::min(nth, all)) + " of " + std::to_string(all), {30, kBone, kTitle, .05f, 1});
-    const std::string place = "Send it there", here = nth > 1 ? "The rest to me" : all == 1 ? "To me" : "All to me", back = "Enough";
+    const std::string place = "Send it there", here = !f.charted ? "Whole map" : nth > 1 ? "The rest to me" : all == 1 ? "To me" : "All to me", back = "Enough";
     const float gap = 10, wide = Ui::keyWidth("LMB", 22) + gap + Ui::width(place, {18, kDim, kPlain}) + 28 + Ui::keyWidth("3", 22) + gap + Ui::width(here, {18, kDim, kPlain}) + 28 + Ui::keyWidth("RMB", 22) + gap + Ui::width(back, {18, kDim, kPlain});
     float x = at.x - wide / 2;
     for (const auto& [key, text] : {std::pair<const char*, const std::string&>{"LMB", place}, {"3", here}, {"RMB", back}}) {

@@ -7,6 +7,7 @@
 #include "animator.h"
 #include "content.h"
 #include "effects.h"
+#include "midges.h"
 #include "wreckage.h"
 #include "eyes.h"
 #include "hud.h"
@@ -140,11 +141,13 @@ private:
     struct Jump { bool on = false; float from = 0, to = 0, high = 0, length = .3f; } jump;   // onto such a thing or down from it: heights, and how far it rises above the straight line
     float airFor = 0;                         // length of the jump it is in
     Coils coils;                              // of somebody with a long body
+    glm::vec2 flew{0}, thrust{0};             // wings: the speed when last looked at, and how hard they work to change it
+    float taken = 0;                          // of a swarm: 1 when its player has just come over to it
     float castAt = 0;                         // of one that only shows another time: how far its cast was when last looked at
     float sky = -1; glm::vec2 left{0}; float leftFor = 0;     // of a ship in its hangar: seconds up there, or -1; where it left from, and which way it looked
   };
   // What is left of a creature. Its seat in the world may be somebody else's by then.
-  struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; };
+  struct Remains { Instance instance; glm::vec2 pos; int team; float length, age = 0; float drop = 0; glm::mat4 place{1}; };      // drop: metres it falls first, down to `place`
   struct Ghost { Instance instance; float age = 0, life = 0; };      // life: of one that shows where somebody was before the past was changed; 0 = the usual
   struct ShotBefore { int id; glm::vec2 pos; };
   std::vector<Rifts::Body> riders() const;    // everybody, for the rifts
@@ -220,6 +223,10 @@ private:
   void swarm(FrameScene&, size_t index) const;
   void dread(FrameScene&, size_t index, float r) const;
   float hovers(const Fighter&, float dead) const;
+  glm::vec3 drifts(const Fighter&, const FighterView&) const;      // nothing with wings ever stands still in the air
+  void midges(float dt);
+  void pins(FrameScene&, glm::vec2 screen) const;
+  glm::vec2 banks(FighterView&, const Fighter&, float dt) const;
   void posts(FrameScene&) const;              // where the flies of the player are sent
   void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
   int nextFly_ = -1;                          // the body the player's swarm would change to now
@@ -335,7 +342,7 @@ private:
   std::vector<Ghost> ghosts_;
   std::vector<Remains> remains_;
   std::vector<Actor::Cue> cues_;
-  Effects effects_; Wreckage wreckage_;
+  Effects effects_; Midges midges_; Wreckage wreckage_;
   Props props_;
   Rifts rifts_;
   glm::vec2 goal_{0}, goalAt_{9};              // where the glider is sent, and where the pointer was on the screen by then

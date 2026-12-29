@@ -1690,7 +1690,7 @@
     "respawn.paradox": [{"play": "back_in_time", "volume": -2}],
     // Vesna Cull
     "engine.vesna": ["fly_wings"],
-    "fire.vesna_sting": ["nail_stabs"],
+    "cast.vesna_sting": ["nail_stabs"],
     "hit.vesna_sting": ["nail_hits"],
     "cast.vesna_burst": ["fly_swells"],
     "fire.vesna_burst": ["fly_bursts"],
@@ -1699,7 +1699,8 @@
     "slipover.vesna": ["in_step"],
     "emerged.vesna": ["fly_hatches"],
     "flown.vesna": ["other_eyes"],
-    "cast.vesna_post": ["map_unrolled"],
+    "cast.vesna_post": [{"play": "come_back", "pitch": 1.25}],
+    "unrolled.vesna": ["map_unrolled"],
     "posted.vesna": ["place_given"],
     "recalled.vesna": ["come_back"],
     "cast.vesna_frenzy": ["all_awake"],

@@ -158,6 +158,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       p.pitch = .84f + .045f * e.amount, audio_.cue("dread", def.id, p);
       break;
     case EventKind::Posted: if (e.fighter == me) flat.pitch = 1 + .06f * float(e.pick), audio_.cue("posted", def.id, flat); break;
+    case EventKind::Unrolled: if (e.fighter == me) audio_.cue("unrolled", def.id, flat); break;
     case EventKind::Recalled: if (e.fighter == me) audio_.cue("recalled", def.id, flat); break;
     // Time. Whoever is thrown ahead can be anybody, the rest is what somebody with a clock does.
     case EventKind::Skipped: p.owner = -1; p.seconds = 0; audio_.cue("skipped", {}, p); break;
@@ -223,7 +224,7 @@ void Sounds::fighter(const World& w, const Fighter& f) {
     audio_.hold(EngineKey | uint32_t(f.id), "engine", w.def(f.def).id, hum);
   }
   if (w.def(f.self).wings && !w.def(f.self).flat && f.bay == Bay::Out) {          // wings: each has a voice of its own, and all of them get higher in the frenzy
-    Play buzz = p; buzz.volume = (f.fly ? .5f : .7f) + .3f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed)), buzz.pitch = (.90f + .05f * float(f.id % 5)) * (w.raving(f) ? 1.22f : 1);
+    Play buzz = p; buzz.volume = (f.fly ? .5f : .7f) + .3f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed)), buzz.pitch = (.84f + .05f * float(f.id % 5) + .13f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed))) * (w.raving(f) ? 1.22f : 1);
     audio_.hold(EngineKey | uint32_t(f.id), "engine", w.def(f.fly && f.owner >= 0 ? w.fighters()[size_t(f.owner)].self : f.self).id, buzz);
   }
   if (f.gliding()) audio_.hold(GlideKey | uint32_t(f.id), "gliding", w.def(f.def).id, p);

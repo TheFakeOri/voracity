@@ -765,6 +765,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
     if (over || !sweepCircle(w.ground(), f.pos, spot, w.def(f.def).width() - .02f, false).hit) f.castPoint = spot;   // a line stays clear of tall walls; endDash() finds the room then
     m.castReach = glm::distance(f.castPoint, f.pos), f.castDir = norm(f.castPoint - f.pos, f.castDir);
   }
+  if (a.lunge > 0) lunge(f, a);
   Event& e = emit(EventKind::CastStart, f, f.castDir, slot);
   e.fx = a.fx;
   e.def = f.def, e.pick = pick;
@@ -893,7 +894,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       if (e.kind == EffectKind::Hatch) hatch(f, f.pos - f.castDir * (radius * 2), kHatching);
       else if (e.kind == EffectKind::Frenzy) f.frenzy = e.duration;
       else {
-        f.posting = e.duration;
+        f.posting = e.duration, f.charted = false;
         for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id) o.told = false;
       }
       return;
@@ -1305,6 +1306,7 @@ float World::Ops::gait(Fighter& f) {
   if (f.sights > 0) speed *= 1 - (1 - w.ability(f, Slot::Attack).sights.move) * f.sights;
   speed *= w.drag(f);
   if (f.slip > 0) speed *= d.swarm.quick;
+  if (f.fly && f.along) speed *= 1 + .4f * glm::clamp(glm::distance(f.pos, w.fighters_[size_t(f.owner)].pos) - 1.2f, 0.f, 1.f);      // so that it never falls behind
   if (f.charging > 0 && f.chargeSlot >= 0) speed *= w.ability(f, f.chargeSlot).charge.move;
   return speed;
 }
@@ -1349,7 +1351,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     const bool braking = glm::dot(goal, goal) < glm::dot(f.vel, f.vel);
     f.vel = approach(f.vel, goal, d.speed * (braking ? 14.f : 11.f) * kStep);
     if (d.summon.flies) f.pos = glm::clamp(f.pos + (f.vel + f.knock) * kStep, -w.arena().half + radius, w.arena().half - radius);
-    else slide(w.ground(), f.pos, (f.vel + f.knock) * kStep, d.width(), &f.vel, &f.knock, !d.wings);
+    else slide(w.ground(), f.pos, (f.vel + f.knock + darting(f)) * kStep, d.width(), &f.vel, &f.knock, !d.wings);
   }
   f.knock *= kKnockKeep;
   if (glm::length(f.knock) < .05f) f.knock = {0, 0};

@@ -35,10 +35,11 @@ const Fighter* World::nextBody(const Fighter& f, glm::vec2 aim, uint64_t but) co
   for (const Fighter& o : fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && o.health > 0 && !(but & bit(o.id)) && (!best || cost(o) < cost(*best))) best = &o;
   return best;
 }
-const Fighter* World::toPost(const Fighter& f) const {
+const Fighter* World::toPost(const Fighter& f, glm::vec2 aim) const {
   if (f.posting <= 0) return nullptr;
-  for (const Fighter& o : fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && !o.told) return &o;
-  return nullptr;
+  const Fighter* best = nullptr;
+  for (const Fighter& o : fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && !o.told && (!best || glm::distance(o.pos, aim) + .3f < glm::distance(best->pos, aim))) best = &o;
+  return best;
 }
 bool World::swarmSees(const Fighter& f, glm::vec2 p, float radius) const {
   const float far = def(f.self).swarm.sight + radius;
@@ -72,7 +73,8 @@ void World::Ops::muster(Fighter& f) {
 void World::Ops::fly(Fighter& f, Fighter& to, bool dead) {
   Memory &m = w.memory_[size_t(f.id)], &other = w.memory_[size_t(to.id)];
   const glm::vec2 was = f.pos;
-  std::swap(f.pos, to.pos), std::swap(f.vel, to.vel), std::swap(f.knock, to.knock), std::swap(f.facing, to.facing), std::swap(f.lasting, to.lasting);
+  to.vel = f.vel;                                // the player goes on as they were going, in the other body
+  std::swap(f.pos, to.pos), std::swap(f.knock, to.knock), std::swap(f.facing, to.facing), std::swap(f.lasting, to.lasting);
   std::swap(f.invulnerable, to.invulnerable), std::swap(f.entering, to.entering), std::swap(f.spent, to.spent), std::swap(f.body, to.health), std::swap(f.noticed, to.noticed), std::swap(f.crowd, to.crowd), std::swap(f.startled, to.startled), std::swap(m.flinch, other.flinch);
   f.castSlot = to.castSlot = -1, f.castTime = to.castTime = 0;
   f.castDir = dirOf(f.facing), to.castDir = dirOf(to.facing);
@@ -176,20 +178,23 @@ void World::Ops::swarm(Fighter& f, Input& in) {
   if (f.posting > 0) {
     count(f.posting);
     const auto call = [&](int s) { return in.hold[s] && !m.held[s]; };
-    if (pressed & kPostKey) {                    // the same key again: all that have no new place yet come here
+    if ((pressed & kPostKey) && !f.charted) {    // the same key again: now on the whole map
+      f.charted = true, f.posting = w.ability(f, Slot::Skill3).effects.front().duration, m.spent[Slot::Skill3] = true;
+      emit(EventKind::Unrolled, f, dirOf(f.facing), Slot::Skill3);
+    } else if (pressed & kPostKey) {             // and once more: all that have no new place yet come here
       f.posting = 0, m.spent[Slot::Skill3] = true;
       for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && !o.told) o.told = o.kept = true, o.along = false, o.post = around(f.pos, o);
       emit(EventKind::Recalled, f, dirOf(f.facing), Slot::Skill3);
     } else if ((pressed & kChangeKey) || call(Slot::Skill) || call(Slot::Skill2) || call(Slot::Dash) || call(Slot::Ult)) {
       f.posting = 0;
-    } else if (const Fighter* next = pressed & kAttackKey ? w.toPost(f) : nullptr) {
+    } else if (const Fighter* next = pressed & kAttackKey ? w.toPost(f, in.aim) : nullptr) {
       Fighter& o = w.fighters_[size_t(next->id)];
       int nth = 1;
       for (const Fighter& t : w.fighters_) nth += t.fly && t.owner == f.id && t.act != Act::Dead && t.told;
       o.told = o.kept = true, o.along = false, o.post = freeSpot(w.ground(), glm::clamp(in.aim, -w.arena().half, w.arena().half), w.def(o.def).width() + .02f);
       Event& e = emit(EventKind::Posted, f, norm(o.post - o.pos, dirOf(o.facing)), Slot::Skill3);
       e.other = o.id, e.pos = o.post, e.pick = nth;
-      if (!w.toPost(f)) f.posting = 0;
+      f.posting = w.toPost(f, in.aim) ? w.ability(f, Slot::Skill3).effects.front().duration : 0.f;
       m.clicked = true;
     }
     in.hold[Slot::Attack] = false;
@@ -213,6 +218,30 @@ void World::Ops::swarm(Fighter& f, Input& in) {
     if (to) fly(f, w.fighters_[size_t(to->id)], false), m.flown |= bit(to->id), m.series = kSeries;
   }
   in.turn = 0;
+}
+
+// ---- the sting: in and out again, see AbilityDef::lunge
+constexpr float kHelp = .82f, kBack = .20f, kReturns = .45f;      // cosine of how far beside the pointer an opponent may be to be darted at; seconds of the way back, and how much of the way that is
+void World::Ops::lunge(Fighter& f, const AbilityDef& a) {
+  const float reach = a.effects.front().range;
+  float far = a.lunge * .7f, best = a.lunge + reach;
+  const glm::vec2 aimed = f.castDir;
+  for (const Fighter& t : w.fighters_) {
+    if (!canHit(f.team, t) || t.up()) continue;
+    const glm::vec2 way = t.pos - f.pos;
+    const float gap = glm::length(way) - w.def(t.def).radius;
+    if (gap > best || glm::dot(norm(way, aimed), aimed) < kHelp || !sees(f.pos, t.pos)) continue;
+    best = gap, f.castDir = norm(way, aimed), far = glm::clamp(gap - reach * .4f, 0.f, a.lunge);
+  }
+  w.memory_[size_t(f.id)].castReach = far;
+  f.castPoint = f.pos + f.castDir * far;
+}
+glm::vec2 World::Ops::darting(const Fighter& f) const {
+  if (f.castSlot < 0 || w.casting(f).lunge <= 0) return {0, 0};
+  const float in = std::max(kStep, w.casting(f).effects.front().at), far = w.memory_[size_t(f.id)].castReach;
+  if (f.castTime < in) return f.castDir * (far / in);
+  const float t = (f.castTime - in) / kBack;     // fast at first
+  return t < 1 ? f.castDir * (-far * kReturns * 2 * (1 - t) / kBack) : glm::vec2(0);
 }
 
 // ---- Dread, see SwarmDef
@@ -298,8 +327,24 @@ Input World::Ops::attend(const Fighter& self, const Fighter& owner) {
       return in;
     }
   }
-  head(self.along ? owner.pos + dirOf(round) * s.apart : sheltered(self.post));
-  in.aim = self.pos + (glm::length(in.move) > .3f ? in.move * 3.f : dirOf(self.along ? owner.facing : self.facing + .25f * sinOf(self.actTime * .7f)) * 3.f);
+  head(self.along ? owner.pos + owner.vel * .14f + dirOf(round) * s.apart : sheltered(self.post));
+  if (self.along) {                              // where the player looks, all of them look, and one after the other they sting along
+    in.aim = owner.pos + dirOf(owner.facing) * 6.f;
+    if (!s.helps || owner.castSlot != Slot::Attack || owner.castTime < .03f + .05f * float(self.id % 4) || !w.ready(self, Slot::Attack)) return in;
+    const AbilityDef& sting = me.abilities[Slot::Attack];
+    const Fighter* foe = nullptr;
+    for (const Fighter& t : w.fighters_)
+      if (canHit(self.team, t) && !t.up() && glm::distance(t.pos, owner.castPoint) < 2.2f && (!foe || glm::distance(t.pos, owner.castPoint) < glm::distance(foe->pos, owner.castPoint))) foe = &t;
+    if (foe && glm::distance(foe->pos, self.pos) - w.def(foe->def).radius < sting.lunge + sting.effects.front().range) in.aim = foe->pos, in.hold[Slot::Attack] = !m.held[Slot::Attack];
+    return in;
+  }
+  if ((m.seenAge -= kStep) <= 0) {               // who waits keeps an eye on whoever comes near
+    m.seenAge = .2f;
+    const Fighter* foe = quarry(self, owner);
+    m.target = foe && glm::distance(foe->pos, self.pos) < s.sight ? foe->id : -1;
+  }
+  if (m.target >= 0 && w.fighters_[size_t(m.target)].act != Act::Dead) return in.aim = w.fighters_[size_t(m.target)].pos, in;
+  in.aim = self.pos + (glm::length(in.move) > .3f ? in.move * 3.f : dirOf(self.facing + .25f * sinOf(self.actTime * .7f)) * 3.f);
   return in;
 }
 

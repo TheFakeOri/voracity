@@ -75,6 +75,39 @@ float Game::hovers(const Fighter& f, float dead) const {
   if (!d.wings) return 0;
   return (kFlies - kModel * content_.looks[size_t(f.def)].scale) * (dead < 0 ? 1.f : 1 - smooth(dead / .35f));
 }
+glm::vec3 Game::drifts(const Fighter& f, const FighterView& v) const {
+  if (v.dead >= 0) return {0, 0, 0};
+  const float t = time_ + float(f.id) * 7.31f, calm = 1 - .6f * saturate(glm::length(v.vel) / 4), stings = f.castSlot == Attack ? 1.f - saturate(std::abs(f.castTime - .1f) / .1f) : 0.f;
+  const glm::vec2 aside = glm::vec2(std::sin(t * 1.9f) + .5f * std::sin(t * 4.7f + 1), std::sin(t * 2.3f + 2) + .5f * std::sin(t * 5.3f)) * (.045f * calm);
+  return ground(aside, (.055f * std::sin(t * 2.7f) + .025f * std::sin(t * 6.1f)) * calm + .20f * std::sin(kPi * v.taken) - .10f * stings);
+}
+// Where the tiny ones want to be, as far as this player can see it.
+void Game::midges(float dt) {
+  std::vector<Midges::Hive> hives;
+  const float share = content_.renderer->quality() == Quality::Low ? .4f : 1.f;
+  for (const Fighter& f : world_->fighters()) {
+    const FighterView& v = views_[size_t(f.id)];
+    if (f.act == Act::Dead || absent(f)) continue;
+    if (v.dread > .4f && v.seen > .5f) hives.push_back({1000 + f.id, ground(v.pos, 1.2f), f.vel, .52f, int(3 * v.dread), .15f + .085f * v.dread});      // they crawl all over whoever is afraid of them
+    const bool flown = world_->swarms(f), hidden = f.slip > 0 && f.team != me().team;
+    if (!flown && !(f.fly && f.owner >= 0)) continue;
+    if (hidden) { if (inView(f.slipFrom)) hives.push_back({f.id, ground(f.slipFrom, 1.f), {0, 0}, std::max(.7f, .8f * world_->slipReach(f)), 64, .3f}); continue; }
+    if (v.seen < .5f) continue;
+    const bool raving = world_->raving(f);
+    hives.push_back({f.id, ground(v.pos, kFlies + .05f), f.vel, raving ? .85f : flown ? .55f : .36f, flown ? (raving ? 90 : 46) : (raving ? 26 : 9), raving ? 1.f : f.castSlot >= 0 ? .5f : 0.f});
+  }
+  midges_.update(hives, share, dt);
+}
+// It leans the way it is pulled: far over when it sets off or stops, a little while it flies, and nose first into a sting.
+glm::vec2 Game::banks(FighterView& v, const Fighter& f, float dt) const {
+  if (dt <= 0) return v.lean;
+  v.thrust += ((f.vel - v.flew) / std::max(dt, .004f) - v.thrust) * damp(13, dt), v.flew = f.vel;
+  if (f.act == Act::Dead) return {0, 0};
+  glm::vec2 lean = f.vel * .046f + v.thrust * .0075f;
+  if (f.castSlot == Attack) lean += f.castDir * (f.castTime < .1f ? .42f : -.16f);
+  const float far = glm::length(lean);
+  return far > .55f ? lean * (.55f / far) : lean;
+}
 void Game::leaveSwarm(glm::vec2 pos, float facing, int def, int team) {
   const CharacterLook& look = content_.looks[size_t(def)];
   if (look.model < 0) return;
@@ -83,6 +116,7 @@ void Game::leaveSwarm(glm::vec2 pos, float facing, int def, int team) {
   r.length = look.clips.death >= 0 ? look.info[size_t(look.clips.death)].duration : .1f;
   r.instance.model = look.model, r.instance.clipA = look.clips.death;
   r.instance.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), ground(pos)), facing + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
+  r.drop = kFlies - kModel * look.scale, r.place = r.instance.transform;
   remains_.push_back(r);
 }
 void Game::swarm(const Event& e, const FxStyle& style, bool shown) {
@@ -95,13 +129,14 @@ void Game::swarm(const Event& e, const FxStyle& style, bool shown) {
       std::swap(v.health, to.health), std::swap(v.def, to.def), std::swap(v.castKey, to.castKey), std::swap(v.hitKey, to.hitKey);
       v.castSlot = to.castSlot = -1;
       if (e.fighter != me_) break;               // nobody else needs to know
-      if (glm::distance(e.pos, f.pos) > 13) camera_.snap(f.pos);
-      effects_.settle(f.pos, style);
+      v.taken = 1;
+      camera_.glide(e.amount > 0 ? .13f : 0.f, std::min(.46f, .17f + .014f * glm::distance(e.pos, f.pos)));      // whoever has just burst wants to see it
+      effects_.passOver(e.pos, f.pos, style), effects_.settle(f.pos, style);
       if (e.amount > 0) camera_.shake(.12f);
       break;
     }
     case EventKind::Fallen:
-      if (e.amount <= 0 && shown) leaveSwarm(e.pos, angleOf(e.dir), f.def, f.team), effects_.thud(e.pos, .5f);
+      if (e.amount <= 0 && shown) leaveSwarm(e.pos, angleOf(e.dir), f.def, f.team), effects_.squash(e.pos, kFlies, style), midges_.scatter(ground(e.pos, 1), 2.2f, 8);
       break;
     case EventKind::Emerged:
       v.before = v.pos = f.pos, v.facingBefore = v.facing = f.facing, v.off = {}, v.appear = 0, v.bursts = false, v.castSlot = -1;
@@ -145,6 +180,7 @@ void Game::swarm(size_t index, float dt) {
   if (f.act == Act::Dead || absent(f) || v.seen < .5f) return;
   const FxStyle style = styleFor("vesna_burst", EffectKind::AreaBurst, w.def(f.def).color);
   if (f.castSlot == Skill && !w.castEffects(f).empty()) effects_.fester(ground(v.pos, kFlies), style, saturate(f.castTime / std::max(.05f, w.castEffects(f).front().at)), dt);
+  if (f.castSlot == Attack && f.castTime < .2f) effects_.dart(f.id, ground(v.pos, kFlies - .05f));
   if (w.raving(f)) effects_.raving(f.id, ground(v.pos, kFlies), dt);
 }
 // One eye in the ground for each stack of dread, around whoever has it. All of them look at the one in the middle.
@@ -208,24 +244,62 @@ void Game::posts(FrameScene& scene) const {
   const Fighter& me = world_->fighters()[size_t(me_)];
   if (!world_->swarms(me) || me.act == Act::Dead || me.bay == Bay::Gone) return;
   const glm::vec3 color = glm::mix(colorOf(me), world_->def(me.self).color, .5f);
-  const float strong = me.posting > 0 ? 1.f : .42f;
+  const float strong = me.posting > 0 ? 1.f : .42f, big = 1 + 1.9f * camera_.wide();      // seen from far above
+  const auto route = [&](glm::vec2 from, glm::vec2 to, glm::vec4 color) {      // dashes that move on towards the end
+    const float far = glm::distance(from, to), pace = .8f * big;
+    if (far < .6f) return;
+    const glm::vec2 way = (to - from) / far;
+    for (float at = glm::fract(time_ * 2.2f) * pace; at < far; at += pace) scene.decals.push_back({DecalShape::Line, from + way * at, angleOf(way), {std::min(.36f * big, far - at), .055f * big}, color * glm::vec4(1, 1, 1, saturate(at / .8f)), 1});
+  };
+  if (camera_.wide() > .05f) for (const Fighter& f : world_->fighters())
+    if (f.act != Act::Dead && (f.id == me_ || (f.fly && f.owner == me_))) scene.decals.push_back({DecalShape::Disc, views_[size_t(f.id)].pos, 0, {.34f * big, 0}, glm::vec4(color * (f.id == me_ ? 1.3f : .8f), .85f * camera_.wide()), 1});
   for (const Fighter& f : world_->fighters()) {
     if (f.act == Act::Dead || !f.fly || f.owner != me_) continue;
     const glm::vec2 from = views_[size_t(f.id)].pos, way = f.post - from;
     const float far = glm::length(way);
     if (me.posting > 0 ? !f.told : f.along || far < .6f) continue;
-    scene.decals.push_back({DecalShape::Ring, f.post, 0, {.40f, .05f}, glm::vec4(color, .9f * strong), 1});
-    for (int k = 0; k < 4; ++k) { const float a = float(k) * kPi / 2 + kPi / 4; scene.decals.push_back({DecalShape::Line, f.post + dirOf(a) * .34f, a, {.18f, .05f}, glm::vec4(color, .9f * strong), 1}); }
-    if (far > 1.2f) scene.decals.push_back({DecalShape::Line, from + way / far * .6f, angleOf(way / far), {far - 1.f, .035f}, glm::vec4(color, .45f * strong), 1});
+    scene.decals.push_back({DecalShape::Ring, f.post, 0, {.40f * big, .05f * big}, glm::vec4(color, .9f * strong), 1});
+    for (int k = 0; k < 4; ++k) { const float a = float(k) * kPi / 2 + kPi / 4; scene.decals.push_back({DecalShape::Line, f.post + dirOf(a) * (.34f * big), a, {.18f * big, .05f * big}, glm::vec4(color, .9f * strong), 1}); }
+    if (me.posting > 0) scene.decals.push_back({DecalShape::Ring, f.post, 0, {world_->def(me.self).swarm.sight, .035f * big}, glm::vec4(color, .30f), 1});      // what it will see from there
+    if (far > 1.2f) route(from + way / far * .5f, f.post - way / far * (.42f * big), glm::vec4(color, .75f * strong));
   }
-  if (const Fighter* next = me.posting > 0 ? world_->toPost(me) : nullptr) {
+  if (const Fighter* next = me.posting > 0 ? world_->toPost(me, aim_) : nullptr) {
     const glm::vec2 from = views_[size_t(next->id)].pos, way = aim_ - from;
     const float beat = .5f + .5f * std::sin(time_ * 9), far = glm::length(way);
     const glm::vec3 own = world_->def(me.self).color;
-    scene.decals.push_back({DecalShape::Ring, from, 0, {.62f + .10f * beat, .07f}, glm::vec4(own, 1), 1});
-    scene.decals.push_back({DecalShape::Ring, aim_, 0, {.52f, .07f}, glm::vec4(own, 1), 1});
-    scene.decals.push_back({DecalShape::Disc, aim_, 0, {.52f, 0}, glm::vec4(own * .7f, .5f), 1});
-    if (far > 1.3f) scene.decals.push_back({DecalShape::Line, from + way / far * .7f, angleOf(way / far), {far - 1.2f, .05f}, glm::vec4(own, .7f), 1});
+    scene.decals.push_back({DecalShape::Ring, from, 0, {(.62f + .10f * beat) * big, .07f * big}, glm::vec4(own, 1), 1});
+    scene.decals.push_back({DecalShape::Ring, aim_, 0, {.52f * big, .07f * big}, glm::vec4(own, 1), 1});
+    scene.decals.push_back({DecalShape::Disc, aim_, 0, {.52f * big, 0}, glm::vec4(own * .7f, .5f), 1});
+    scene.decals.push_back({DecalShape::Ring, aim_, 0, {world_->def(me.self).swarm.sight, .045f * big}, glm::vec4(own, .45f), 1});
+    if (far > 1.3f * big) route(from + way / far * (.7f * big), aim_ - way / far * (.55f * big), glm::vec4(own, .9f));
+  }
+}
+
+// From far above a fly is only a speck, so each of them and each of its places gets a sign on the screen.
+void Game::pins(FrameScene& scene, glm::vec2 screen) const {
+  const Fighter& me = world_->fighters()[size_t(me_)];
+  const float shows = smooth((camera_.wide() - .25f) / .5f);
+  if (shows <= 0 || !world_->swarms(me) || me.act == Act::Dead) return;
+  Ui ui(scene, screen, uiScale(screen));
+  const glm::vec4 own(world_->def(me.self).color, shows), ink(.035f, .040f, .036f, .90f * shows), bone(.90f, .87f, .78f, shows);
+  const Fighter* next = world_->toPost(me, aim_);
+  const auto pin = [&](glm::vec2 at, float r, glm::vec4 edge, bool filled) {
+    ui.rect({at - r - 2.f, glm::vec2(2 * r + 4)}, glm::vec4(0, 0, 0, .45f * shows), r + 2);
+    ui.rect({at - r, glm::vec2(2 * r)}, filled ? edge * glm::vec4(.55f, .55f, .55f, 1) : ink, r);
+    UiRect ring; ring.pos = (at - r) * ui.k, ring.size = glm::vec2(2 * r * ui.k), ring.radius = r * ui.k, ring.border = 2.4f * ui.k, ring.color = edge;
+    scene.rects.push_back(ring);
+  };
+  const auto on = [&](glm::vec2 p, float high, glm::vec2& at) { const bool seen = camera_.project(ground(p, high), screen, at); at /= ui.k; return seen; };
+  const int sign = content_.looks[size_t(me.self)].change;
+  for (const Fighter& f : world_->fighters()) {
+    if (f.act == Act::Dead || !(f.id == me_ || (f.fly && f.owner == me_))) continue;
+    glm::vec2 at, to;
+    const bool mine = f.id == me_, turn = next && next->id == f.id;
+    if (f.fly && f.told && glm::distance(f.pos, f.post) > 1.5f && on(f.post, .1f, to)) pin(to, 6, own * glm::vec4(1, 1, 1, .9f), true);
+    if (!on(views_[size_t(f.id)].pos, .8f, at)) continue;
+    const float r = mine ? 17 : turn ? 15 + 1.5f * std::sin(time_ * 9) : 12;
+    pin(at, r, mine ? bone : turn ? own : own * glm::vec4(.75f, .75f, .75f, .8f), false);
+    if (sign >= 0) { UiRect icon; icon.pos = (at - r * .72f) * ui.k, icon.size = glm::vec2(1.44f * r * ui.k), icon.icon = sign, icon.color = glm::vec4(1, 1, 1, shows); scene.rects.push_back(icon); }
   }
 }
 
@@ -278,6 +352,41 @@ void Effects::settle(glm::vec2 pos, const FxStyle& s) {
   mark(DecalShape::Ring, pos, 0, {1.8f, .04f}, {.62f, .12f}, glm::vec4(s.color * 1.7f, .95f), .22f);
   for (int i = 0; i < 16; ++i) { const glm::vec2 d = dirOf(float(i) / 16 * 2 * kPi); spark(ground(pos + d * 1.5f, .1f), ground(-d * 5.f, .4f), s.core * 1.6f, .045f, .01f, .22f, 0, 1, .06f); }
   glow(ground(pos, 1.f), s.color * 5.f, 3, .2f);
+}
+// Sparks that all start now and get there one after the other, along a low arc.
+void Effects::passOver(glm::vec2 from, glm::vec2 to, const FxStyle& s) {
+  const glm::vec2 way = to - from;
+  const float far = glm::length(way), seconds = .10f + .007f * far;
+  if (far < .4f) return;
+  const int count = std::min(56, 14 + int(far * 4));
+  for (int i = 0; i < count; ++i) {
+    const float at = float(i) / float(count), left = 1 - at, high = kFlies + .9f * 4 * at * left * saturate(far / 10);
+    spark(ground(from + way * at, high) + rng_.inSphere() * .10f, ground(way * (.22f / seconds), 0), glm::mix(s.color, s.core, at) * (1.2f + 1.8f * at), .055f + .035f * at, .01f, .07f + .17f * at + rng_.range(0, .05f), 0, 2.4f, .05f);
+  }
+  mark(DecalShape::Ring, from, 0, {.55f, .06f}, {.12f, .02f}, glm::vec4(s.color * 1.2f, .7f), .18f);
+}
+void Effects::dart(int key, glm::vec3 at) {
+  if (Ribbon* r = ribbon(key * 8 + 4, glm::vec3(.62f, .80f, .34f) * .5f, .040f, .10f)) addPoint(*r, at);
+}
+void Effects::prick(glm::vec2 pos, glm::vec2 dir, float reach, float high, const FxStyle& s) {
+  const glm::vec3 tip = ground(pos + dir * reach * .75f, high);
+  if (strands_.size() < 48) strands_.push_back({ground(pos + dir * .15f, high), tip, s.color * 1.8f, .045f, 0, 1.f, .10f, 0, true, true});
+  spark(tip, ground(dir * 2.f, 0), s.tint * 2.2f, .16f, .03f, .07f, 0, 0, .06f);
+  for (int i = 0; i < 7; ++i) spark(tip, ground(dirOf(angleOf(dir) + rng_.range(-.5f, .5f)) * rng_.range(3.f, 8.f), rng_.range(-.6f, 1.2f)), glm::mix(s.core, s.tint, rng_.unit()) * 2.2f, .03f, .006f, rng_.range(.08f, .18f), -6, 3, .04f);
+  glow(tip, s.color * 3.5f, 2.f, .10f);
+}
+// What was in it is green, and its wings come down last.
+void Effects::squash(glm::vec2 pos, float high, const FxStyle& s) {
+  const glm::vec3 at = ground(pos, high);
+  for (int i = 0; i < 34; ++i) {
+    const glm::vec3 d = glm::normalize(rng_.inSphere() + glm::vec3(0, .15f, 0));
+    spark(at + d * .08f, d * rng_.range(1.5f, 6.f), (i % 3 ? s.color * .8f : s.core) * rng_.range(.5f, 1.5f), .06f, .015f, rng_.range(.2f, .5f), -12, 1.6f, .04f);
+  }
+  for (int i = 0; i < 9; ++i) spark(at, ground(dirOf(rng_.range(0, 2 * kPi)) * rng_.range(1.f, 3.5f), rng_.range(1.f, 3.5f)), glm::vec3(.03f, .06f, .045f), rng_.range(.03f, .06f), .02f, rng_.range(.4f, .7f), -13, .9f, .01f);
+  for (int i = 0; i < 6; ++i) { const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi)); puff(at + ground(d * .1f), ground(d * rng_.range(.5f, 1.8f), rng_.range(.2f, .9f)), glm::vec3(.24f, .30f, .13f) * rng_.range(.7f, 1.2f), .6f, .15f, rng_.range(.4f, .7f), rng_.range(.3f, .6f), .2f, 2.6f); }
+  spark(at, {}, s.core * 1.5f, .30f, .08f, .06f);
+  stain(art_.smoke, pos + dirOf(rng_.range(0, 2 * kPi)) * .15f, .5f, s.color * .5f, glm::vec3(.035f, .05f, .015f), .75f, .7f, 7);
+  glow(at, s.color * 6.f, 2.6f, .16f);
 }
 // Something wet comes apart, and a fly is in it.
 void Effects::hatch(glm::vec2 pos, const FxStyle& s) {
