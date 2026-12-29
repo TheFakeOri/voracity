@@ -90,6 +90,16 @@
     {"play": "choir", "tone": "chord", "low": 65, "length": "chord", "attack": 0.1, "release": 0.4, "volume": -7, "wide": 0.9, "from": 3},
     {"play": "bell", "of": 4, "volume": -15, "from": 3},
     {"play": "gong", "of": 8, "volume": -9, "from": 3},
-    {"play": "great", "tone": "tune", "volume": -16, "length": 1.4, "from": 3}
+    {"play": "great", "tone": "tune", "volume": -16, "length": 1.4, "from": 3},
+    {"play": "snare", "when": "swells", "on": [2, 2.5, 3, 3.25, 3.5, 3.75], "of": 8, "volume": -15, "pan": 0.55},
+    {"play": "swell", "when": "swells", "on": [2.1], "of": 8, "volume": -13, "length": 1.9},
+    {"play": "gong", "when": "swells", "on": [4], "of": 8, "volume": -7},
+    {"play": "bell", "when": "swells", "on": [4], "of": 8, "volume": -13},
+    {"play": "drum", "when": "swells", "on": [4, 5, 6, 7], "of": 8, "volume": -6},
+    {"play": "anvil", "when": "swells", "on": [4, 5, 6, 7], "of": 8, "volume": -15, "pan": 0.45},
+    {"play": "drum", "when": "swells", "on": [4.5, 5.5, 6.5, 7.5, 7.75], "of": 8, "volume": -13},
+    {"play": "great", "tone": "chord", "when": "swells", "low": 50, "on": [4, 5, 6, 7], "of": 8, "length": 0.45, "release": 0.12, "volume": -4, "wide": 0.5},
+    {"play": "great", "tone": "bass", "when": "swells", "low": 29, "on": [4, 5, 6, 7], "of": 8, "length": 0.6, "release": 0.12, "volume": -4},
+    {"play": "choir", "tone": "chord", "when": "swells", "low": 65, "on": [4, 6], "of": 8, "length": 1.9, "attack": 0.08, "release": 0.4, "volume": -7, "wide": 0.9}
   ]}
 }

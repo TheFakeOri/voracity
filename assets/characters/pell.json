@@ -2,7 +2,7 @@
   "id": "pell",
   "name": "Ambrose Pell",
   "model": "models/pell/pell.glb",
-  "health": 104,
+  "health": 110,
   "speed": 5.0,
   "radius": 0.45,
   "color": [0.95, 0.72, 0.34],
@@ -16,12 +16,13 @@
       {"name": "Easy", "power": 1, "sharp": 5, "near": 8, "late": 2, "miss": 0.06, "stray": 0.12, "mend": 0.04},
       {"name": "Hard", "power": 1.1, "sharp": 4, "near": 7, "late": 1, "miss": 0.07, "stray": 0.13, "mend": 0.035}
     ],
-    "levels": [1, 1.07, 1.14, 1.21, 1.28, 1.35, 1.42, 1.5, 1.65, 1.8],
+    "levels": [1, 1.12, 1.23, 1.32, 1.4, 1.47, 1.53, 1.6, 1.75, 1.9],
     "encores": 2,
     "ovation": 0.8,
     "good": 0.5,
     "poor": 0.25,
     "breath": 3,
+    "swell": {"every": 16, "beats": 4, "boost": 0.35},
     "carry": 2.5,
     "cut": 0.3,
     "jam": 14,
@@ -59,7 +60,7 @@
       "song": {
         "lead": 1,
         "pieces": "../songs/march",
-        "notes": 90,
+        "notes": 114,
         "flawless": 0.35,
         "keys": [
           [{"kind": "projectile", "damage": 3.5, "knockback": 0.8, "speed": 27, "range": 10, "radius": 0.2, "pierce": true, "fx": "march_lance"}],
@@ -83,7 +84,7 @@
       "song": {
         "lead": 1,
         "pieces": "../songs/water",
-        "notes": 46,
+        "notes": 62,
         "flawless": 0.35,
         "keys": [
           [{"kind": "area_burst", "damage": 2.4, "radius": 3.2, "slow": 0.28, "slowTime": 0.9, "heal": 1.4, "fx": "water_ring"}],
@@ -108,7 +109,7 @@
       "song": {
         "lead": 1,
         "pieces": "../songs/bones",
-        "notes": 100,
+        "notes": 134,
         "flawless": 0.35,
         "spread": 1.5,
         "keys": [
@@ -151,7 +152,7 @@
       "song": {
         "lead": 1,
         "pieces": "../songs/organ",
-        "notes": 84,
+        "notes": 100,
         "keys": [
           [
             {"kind": "projectile", "damage": 2.7, "knockback": 3, "speed": 19, "range": 7, "radius": 0.26, "count": 4, "fan": 135, "pierce": true, "fx": "great_ring"},

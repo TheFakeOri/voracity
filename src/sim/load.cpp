@@ -610,7 +610,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("music")) {
     const Node m = n.at("music").object();
-    m.known({"speeds", "hands", "levels", "good", "poor", "carry", "cut", "jam", "calm", "stages", "encores", "ovation", "breath"});
+    m.known({"speeds", "hands", "levels", "good", "poor", "carry", "cut", "jam", "calm", "stages", "encores", "ovation", "breath", "swell"});
     each(m, "levels", [&](const Node& one) { c.music.levels.push_back(one.number(.1f, 5)); });
     if (c.music.levels.empty() || c.music.levels.size() > 16) m.at("levels").fail("must hold between one and 16 strengths");
     each(m, "speeds", [&](const Node& one) {
@@ -642,6 +642,11 @@ void readCharacter(const Node& n, CharacterDef& c) {
     m.get("ovation", c.music.ovation, 0, 1);
     m.get("breath", c.music.breath, 0, 60);
     m.get("cut", c.music.cut, 0, 1);
+    if (m.has("swell")) {
+      const Node one = m.at("swell").object();
+      one.known({"every", "beats", "boost"});
+      c.music.swell.every = int(one.at("every").number(2, 64)), c.music.swell.beats = int(one.at("beats").number(1, float(c.music.swell.every - 1))), c.music.swell.boost = one.at("boost").number(0, 5);
+    }
     if (m.has("jam")) c.music.jam = int(m.at("jam").number(0, 120));
     m.get("calm", c.music.calm, 1.5f, 60);
     each(m, "stages", [&](const Node& one) {

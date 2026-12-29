@@ -13,7 +13,8 @@ constexpr const char* kKeys[3] = {"1", "2", "3"};
 constexpr float kWay[3] = {-kPi / 2, 0, kPi / 2};         // left, below and right on the screen
 constexpr glm::vec3 kColor[3] = {{1.f, .40f, .035f}, {.04f, .62f, .56f}, {.95f, .085f, .06f}};
 constexpr glm::vec4 kInks[3] = {{1.f, .73f, .27f, 1}, {.36f, .87f, .82f, 1}, {1.f, .42f, .35f, 1}};      // the same for the display
-constexpr glm::vec3 kGold{1.f, .62f, .20f};
+constexpr glm::vec3 kGold{1.f, .62f, .20f}, kSwell{1.f, .30f, .07f};
+constexpr float kWarns = 4;                               // beats before a swell from which on it is announced
 void arc(FrameScene& s, glm::vec2 pos, int key, float radius, float thick, glm::vec3 color, float a, float share = kShare) {
   if (a > .004f) s.decals.push_back({DecalShape::Arc, pos, kWay[key], {radius, thick}, glm::vec4(color, a), share});
 }
@@ -93,6 +94,15 @@ void SongView::ground(FrameScene& s, const World& w, const Fighter& f, glm::vec2
     s.decals.push_back({DecalShape::Ring, pos, 0, {r + ease(k) * (blow_.verdict == Sharp ? 1.1f : .35f), .10f * (1 - k) + .02f}, glm::vec4(c, a), 1});
     if (blow_.verdict == Sharp) s.decals.push_back({DecalShape::Disc, pos, 0, {r, 0}, glm::vec4(kGold, a * .35f), 1});
   }
+  // The swell of his own music: a second ring comes closer during the beats before it, and burns while blows in time are at their strongest.
+  if (const float in = w.untilSwell(f); in >= 0 && in <= kWarns) {
+    const float near = 1 - in / kWarns, slow = (1 - t) * (1 - t);
+    if (in > 0) s.decals.push_back({DecalShape::Ring, pos, 0, {r + .22f + 1.9f * in / kWarns, .05f + .05f * near}, glm::vec4(kSwell, quiet * near * .75f), 1});
+    else {
+      s.decals.push_back({DecalShape::Ring, pos, 0, {r + .22f, .10f + .10f * slow}, glm::vec4(kSwell * 1.4f, quiet * (.55f + .45f * slow)), 1});
+      s.decals.push_back({DecalShape::Disc, pos, 0, {r + .22f, 0}, glm::vec4(kSwell, quiet * (.10f + .30f * slow)), 1});
+    }
+  }
   if (open_ <= 0) return;
   // Each note that is hit flares up around the feet, in the colour of its lane.
   for (int k = 0; k < 3; ++k) {
@@ -166,10 +176,10 @@ void SongView::lanes(Ui& ui, const World& w, const Fighter& f, float ahead) cons
     const glm::vec2 cap(left + kLane * (float(k) + .5f) + stuck * std::sin(ahead * 2.4f + float(f.jammed[k]) * 2.4f) * 3, line + 23);
     if (fresh > 0) ui.soft({{left + kLane * float(k) + 6, line - 10}, {kLane - 12, 20}}, with(l.verdict == Sharp ? kInks[k] : kBone, (l.verdict == Sharp ? 1.f : .5f) * fresh), 16 + 14 * (1 - fresh), 10);
     ui.key({cap.x - name / 2, cap.y}, keys[k], 28, stuck > 0 ? .35f : 1.f);
-    if (l.verdict < 0 || l.age > .7f) continue;
+    if (l.verdict < 0 || l.age > .5f) continue;
     const char* word = l.missed ? "Missed" : l.verdict == Sharp ? "Perfect" : l.verdict == Near ? "Good" : "Wrong";
     const glm::vec4 c = l.verdict == Sharp ? kGlow : l.verdict == Near ? kBone : kBad;
-    ui.text({cap.x, line - 30 - ease(saturate(l.age / .4f)) * 14}, word, {l.verdict == Sharp ? 22.f + 5 * saturate(1 - l.age / .1f) : 18.f, with(c, saturate((.7f - l.age) / .3f)), kNarrow, .05f, 1});
+    ui.text({cap.x, line - 30 - ease(saturate(l.age / .4f)) * 14}, word, {l.verdict == Sharp ? 22.f + 5 * saturate(1 - l.age / .1f) : 18.f, with(c, saturate((.5f - l.age) / .25f)), kNarrow, .05f, 1});
   }
   // The bellows, to the left: what mistakes have let out runs away in red.
   const float tall = kHigh * .62f, gx = left - 30, gy = line + 6;
@@ -178,7 +188,7 @@ void SongView::lanes(Ui& ui, const World& w, const Fighter& f, float ahead) cons
   if (lost_ > bellows_) ui.rect({{gx, gy - tall * lost_}, {10, tall * (lost_ - bellows_)}}, with(kBad, .85f), 2);
   if (bellows_ > .004f) ui.shade({{gx, gy - tall * bellows_}, {10, tall * bellows_}}, with(air, 1), with(glm::mix(air, kBrass, .45f), 1), {0, 1}, 2);
   if (weak) ui.frame({{gx - 4, gy - tall - 4}, {18, tall + 8}}, with(kBad, .4f + .6f * throb), 2, 5);
-  ui.text({gx + 5, gy + 17}, "Wind", {15, weak ? kBad : kDim, kNarrow, .05f, 1});
+  ui.text({gx + 5, gy + 17}, "Wind", {16, weak ? kBad : kBone, kNarrow, .05f, 1});
   // The pace, to the right: a rung for each part that went well, and the last ones for the encores.
   const MusicDef& m = w.def(f.def).music;
   const float rx = left + wide + 20, up = saturate(1 - levelAge_ / .7f);
@@ -189,14 +199,19 @@ void SongView::lanes(Ui& ui, const World& w, const Fighter& f, float ahead) cons
     if (i == int(f.level) && up > 0) ui.soft({{rx - 2, y - 4}, {long_ + 4, 10}}, with(kGlow, up), 12, 4);
     ui.rect({{rx, y - 1.5f}, {long_, 4}}, on ? with(extra ? kGlow : glm::mix(kBrass, kGlow, float(i) / float(rungs)), 1) : with(kBone, .18f), 1.5f);
   }
-  ui.text({rx, gy + 17}, std::to_string(int(std::lround(3600 / pace_))) + " a minute", {15.f + 5 * up, glm::mix(kDim, kGlow, up), kNarrow, .03f});
+  ui.text({rx, gy + 17}, std::to_string(int(std::lround(3600 / pace_))) + " a minute", {15.f + 5 * up, glm::mix(kBone, kGlow, up), kNarrow, .03f});
+  if (levelAge_ < 1.6f && level_ > 0) {                       // the part went well
+    const float in = ease(saturate(levelAge_ / .15f)), a = in * saturate((1.6f - levelAge_) / .5f);
+    ui.text({rx + 40 + 10 * in, gy - 6 - (tall - 6) * float(f.level) / float(rungs - 1)}, "Faster  +" + std::to_string(int(std::lround((m.levels[size_t(level_)] / m.levels[0] - 1) * 100))) + "%", {24, with(kGlow, a), kNarrow, .05f});
+  }
   // What is being played, and by whom.
   if (beginAge_ < 3.4f) {
     const float in = ease(saturate(beginAge_ / .35f)), a = in * saturate((3.4f - beginAge_) / .8f);
-    ui.soft({{ui.room.x / 2 - 170, top - 40}, {340, 34}}, with(kInk, .55f * a), 40, 16);
-    ui.text({ui.room.x / 2, top - 26 + 8 * (1 - in)}, name_, {31, with(kBone, a), kTitle, .03f + .05f * (1 - in), 1});
-    ui.rect({{ui.room.x / 2 - 60 * in, top - 7}, {120 * in, 1.5f}}, with(kBrass, .8f * a));
-    ui.text({ui.room.x / 2, top + 9}, by_, {16, with(kDim, a), kNarrow, .05f, 1});
+    const glm::vec2 at(46 - 22 * (1 - in), ui.room.y - 390);      // above the map, where nothing of the fight is hidden
+    ui.soft({at - glm::vec2(60, 40), {470, 96}}, with(kInk, .62f * a), 60, 30);
+    ui.rect({{at.x - 16, at.y - 24}, {3, 64 * in}}, with(kBrass, a));
+    ui.text(at, name_, {42, with(kBone, a), kTitle, .02f + .05f * (1 - in)});
+    ui.text(at + glm::vec2(1, 30), by_, {19, with(kBrass, a), kNarrow, .08f});
   }
 }
 
@@ -214,6 +229,23 @@ void SongView::draw(Ui& ui, const World& w, const Fighter& f, float ahead, const
     const float a = saturate((.45f - blow_.age) / .25f);
     ui.text(units(spots[0]) + glm::vec2(0, 14), blow_.verdict == Sharp ? "On the beat" : "Close", {blow_.verdict == Sharp ? 18.f : 15.f, with(blow_.verdict == Sharp ? kGlow : kDim, a), kNarrow, .05f, 1});
   }
+  // Four marks above him fill up before the swell and burn down while it lasts.
+  if (const float in = w.untilSwell(f); in >= 0 && in <= kWarns && open_ <= 0) {
+    const bool on = in == 0;
+    const int every = m.swell.every * w.beat(f), at = (f.pulse + w.beat(f) / 2) % every, burnt = on ? (at - (m.swell.every - m.swell.beats) * w.beat(f)) / w.beat(f) : 0;
+    const float hit = saturate(1 - std::min(until(w, f, ahead), float(w.beat(f)) - until(w, f, ahead)) / 8);
+    const glm::vec2 mid = units(spots[2]) + glm::vec2(0, 6);
+    const int marks = on ? m.swell.beats : int(kWarns);
+    for (int i = 0; i < marks; ++i) {
+      const bool lit = on ? i >= burnt : float(i) < kWarns - in;
+      const glm::vec2 c = mid + glm::vec2((float(i) - float(marks - 1) / 2) * 17, 0);
+      const float size = lit && on ? 10.f + 3 * hit : 8.f;
+      if (lit) ui.soft({c - glm::vec2(size), glm::vec2(2 * size)}, with(on ? kBad : kBrass, on ? .35f + .45f * hit : .25f), 8, size);
+      ui.rect({c - glm::vec2(size / 2), glm::vec2(size)}, lit ? with(on ? glm::mix(kGlow, kBone, hit) : kBrass, 1) : with(kInk, .7f), size / 2);
+      if (!lit) ui.frame({c - glm::vec2(size / 2), glm::vec2(size)}, with(kBone, .35f), 1, size / 2);
+    }
+    if (on) ui.text(mid - glm::vec2(0, 20), "STRIKE  +" + std::to_string(int(std::lround(m.swell.boost * 100))) + "%", {21.f + 4 * hit, with(kGlow, 1), kNarrow, .10f, 1});
+  }
   // The run: how many in a row, and how far the next stage is.
   if (shown_ >= 2) {
     const glm::vec2 at = units(spots[1]);
@@ -228,18 +260,15 @@ void SongView::draw(Ui& ui, const World& w, const Fighter& f, float ahead, const
       ui.rect(b.grown(1), with(kInk, .7f * a)), ui.rect({b.pos, {b.size.x * part, b.size.y}}, with(kBrass, a));
     }
   }
-  if (levelAge_ < 1.6f && level_ > 0) {                       // the part went well
+  if (levelAge_ < 1.6f && level_ > 0 && againAge_ < 9) {      // the song goes on after its end
     const float in = saturate(levelAge_ / .12f), a = in * saturate((1.6f - levelAge_) / .5f);
-    char word[32];
-    const bool again = againAge_ < 9;
-    if (again) std::snprintf(word, sizeof word, "ENCORE"); else std::snprintf(word, sizeof word, "FASTER  +%d%%", int(std::lround((m.levels[size_t(level_)] / m.levels[0] - 1) * 100)));
     const glm::vec2 at = units(spots[2]) - glm::vec2(0, 10 * ease(saturate(levelAge_ / .8f)));
-    if (again) ui.soft({at - glm::vec2(120, 22), {240, 44}}, with(kGlow, .30f * a), 44, 20);
-    ui.text(at, word, {(again ? 44.f : 25.f) + 8 * (1 - in), with(kGlow, a), again ? int(kTitle) : int(kNarrow), .12f, 1});
+    ui.soft({at - glm::vec2(120, 22), {240, 44}}, with(kGlow, .30f * a), 44, 20);
+    ui.text(at, "ENCORE", {44.f + 8 * (1 - in), with(kGlow, a), int(kTitle), .12f, 1});
   }
   if (chokeAge_ < 1.9f) {                                     // no wind left
     const float in = saturate(chokeAge_ / .10f), a = in * saturate((1.9f - chokeAge_) / .5f);
-    const glm::vec2 at = units(spots[2]) + glm::vec2(6 * std::sin(chokeAge_ * 60) * saturate(1 - chokeAge_ / .3f), 12 * ease(saturate(chokeAge_ / 1.6f)));
+    const glm::vec2 at = glm::vec2(ui.room.x / 2, ui.room.y - kFoot - kHigh * .55f) + glm::vec2(6 * std::sin(chokeAge_ * 60) * saturate(1 - chokeAge_ / .3f), 12 * ease(saturate(chokeAge_ / 1.6f)));
     ui.soft({at - glm::vec2(150, 20), {300, 58}}, with(kInk, .5f * a), 40, 20);
     ui.text(at, "OUT OF WIND", {34.f + 10 * (1 - in), with(kBad, a), kTitle, .12f, 1});
     ui.text(at + glm::vec2(0, 27), "Too many mistakes. The song is lost", {17, with(kBone, .9f * a), kNarrow, .03f, 1});

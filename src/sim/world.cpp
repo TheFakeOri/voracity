@@ -793,6 +793,7 @@ void World::Ops::fireEffects(Fighter& f) {
   const bool weapon = f.castSlot == Slot::Attack || f.castSlot == Slot::AltAttack;
   if (const MusicDef& music = w.def(f.def).music; music.exists()) {
     strength *= w.flair(f);
+    if (weapon && f.castBeat == Sharp && w.swells(f)) strength *= 1 + music.swell.boost;
     if (weapon && f.castBeat >= Near) strength *= 1 + std::max(0.f, w.stats(f).rate);      // the beat can't come sooner, so quicker hands hit harder
   }
   const Extent extent = w.extent(f, f.castSlot);

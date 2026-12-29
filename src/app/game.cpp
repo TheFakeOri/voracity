@@ -178,7 +178,7 @@ void Game::endOnline() {
 }
 void Game::begin() {
   views_.assign(world_->fighters().size(), {});
-  song_.reset();
+  song_.reset(), choir_.reset();
   lag_ = {}, slow_ = 0;
   other_ = lent_ = {}, past_.reset(), tomorrow_.clear(), gates_.clear(), opened_ = 0;
   for (float& b : bubbled_) b = 0;
@@ -770,6 +770,7 @@ void Game::handle(const Event& e) {
   };
   if (sounds_ && !(replaying() && e.kind == EventKind::RoundWon)) sounds_->event(*world_, e, me_, e.fighter == me_ || (e.other == me_ && e.kind != EventKind::Battered && e.kind != EventKind::Crumbled) || audible(e.pos));   // what the fog hides is not heard either
   if (e.fighter == me_) song_.event(*world_, e);
+  if (e.kind == EventKind::Noted || e.kind == EventKind::Missed || e.kind == EventKind::Sung) choir_.event(*world_, e, effects_);
   if (e.kind == EventKind::RoundWon) {
     if (!replaying()) hud_.roundWon(int(e.amount), fighters[me_].team, e.fighter);
     for (size_t i = 0; i < fighters.size(); ++i)
@@ -1528,6 +1529,11 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     }
   }
   if (const Fighter& own = fighters[size_t(me_)]; world_->def(own.def).music.exists()) song_.update(dt, *world_, own);
+  for (const Fighter& f : fighters) if (world_->def(f.def).music.exists()) {
+    const FighterView& v = views_[size_t(f.id)];
+    const float beat = float(world_->beat(f));
+    choir_.update(dt, *world_, f.id, v.pos, risen(size_t(f.id)), std::fmod(float(f.pulse) + ahead(), beat) / beat, v.seen, effects_);
+  }
   clockwork(dt);
   carried(dt);
   std::vector<glm::vec2> places;
@@ -1615,6 +1621,9 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     posed_ = true;
     if (const Kit* k = kit(size_t(v))) views_[size_t(v)].actor.begin(k->enter, views_[size_t(v)].facing);
   }
+  // While a song is played the lanes of its notes stand in the lower middle of the screen, so the view moves down for whoever plays to be seen above them.
+  playing_ = approach(playing_, me().playing() && eye_ == me_ && !world_->matchOver() ? 1.f : 0.f, real * 1.8f);
+  if (constexpr float kAbove = 1.35f, kWider = .07f; !world_->matchOver()) lean += glm::vec2(0, kAbove * smooth(playing_)), camera_.setZoom(zoom_ * (1 - kWider * smooth(playing_)));
   const Fighter& followed = fighters[size_t(eye_)];
   const float top = world_->def(followed.def).glide.height, high = followed.rift > 0 ? top : followed.gliding() ? views_[size_t(eye_)].up : 0.f;
   camera_.flatten(onPage());
@@ -2378,6 +2387,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (f.act == Act::Dead) continue;
     if (posed) continue;
     if (world_->def(f.def).hangar.exists() && !soars(f)) wing(scene, i);
+    if (const Kit* k = kit(i); k && k->choir >= 0) choir_.emit(scene, k->choir, int(i));
     if (showsMusic(f)) int(i) == me_ && !lens ? song_.ground(scene, *world_, f, v.pos, ahead()) : SongView::beat(scene, *world_, f, v.pos, ahead(), team, v.seen);
     const float r = world_->def(f.def).radius;
     scene.occluders.push_back({v.pos, glm::vec2(r * .75f), 0, 1.7f, true, false});   // soft shadows from fires and spells

@@ -78,7 +78,7 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 
 A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. The arena does not stay whole: the hunger closes in from the edge and never stops, and only the circle inside is safe. Whoever stands outside loses health, more the longer the round lasts. The clock at the top counts down to the end of the safe area, the small map shows what is left of it, and outside a line under the clock points the way back. The place where it closes is another one each round. After two and a half minutes nothing is safe any more, so a round always ends. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
-While you fight there is music that grows with the danger: calm on your own, more once somebody is close, and all of it when the round is about to be decided. It is silent while Ambrose Pell plays, because he needs his own beat. Music in the settings makes it softer or turns it off.
+While you fight there is music that grows with the danger: calm on your own, more once somebody is close, and all of it when the round is about to be decided. Whoever plays Ambrose Pell hears his own music instead, because he needs his beat. Music in the settings makes it softer or turns it off.
 
 If somebody else struck the last blow of a round, you see it once more from their side. Any key goes on, and Replays in the settings turns it off. The last blow of a match is always shown again.
 
@@ -420,6 +420,8 @@ His bullets have no maximum range: they fly until something stops them and only 
 
 A beat runs through the whole round. You hear it, and a ring closes on the circle around Pell with every one of them. Press the attack as the ring meets the circle. Right on the beat it does three times as much as off the beat, close to it twice as much. Holding the key or hammering on it never finds the beat.
 
+Between his songs the organ plays music of its own, larger with every step of your run of notes. After every twelve beats it swells for four. A second ring comes closer before that, three pipes rise behind him, and while the ring burns, attacks right on the beat do 35% more: that is the moment to strike.
+
 | Ability | What it does |
 |---|---|
 | Downbeat (left click) | A blast from the pipes. Right on the beat it is large, fast and goes through everybody. |
@@ -427,18 +429,24 @@ A beat runs through the whole round. You hear it, and a ring closes on the circl
 | Low Water Lullaby (2) | A gentle song. Every note heals him and hurts and slows whoever is close. Hold the long notes. The last chord gives a shield and pushes everybody away. |
 | Loose Bones (3) | A quick song that makes him faster. Bones drop left of the pointer, on it and right of it. The last chord stuns. |
 | Upbeat (Space) | A quick step, also in the middle of a song. On or close to the beat nothing can hit him on the way, and right on it the air bursts where he stood. |
-| The Unresolved (R) | The great organ rises around him for two halves of sixteen beats, with a last chord that breaks over everybody nearby. |
+| The Unresolved (R) | The great organ rises around him for the greatest pieces, with a last chord that breaks over everybody nearby. |
 
-A song begins on the next beat. Its notes fall from top to bottom in three lanes, one for each skill key: 1, 2 and 3 (on a controller RB, LB and LT). Press the key as the note reaches the line. A note with a tail has to be held. A wrong key jams for a moment, and a note that goes by is lost. The attack, the step, items and the ultimate work during a song as well; the ultimate ends it with its chord.
+Every ability has many songs: eight marches, eight lullabies, eight dances and six pieces for the great organ. Which one comes is up to chance, and none comes again before you have heard the others. Some are his own, some are old tunes such as Dies Irae, Drunken Sailor, Swan Lake or Bach's Toccata. [assets/songs/README.md](assets/songs/README.md) says how to add one: it is a single file.
+
+A song begins on the next beat. Its notes fall from top to bottom in three lanes, one for each skill key: 1, 2 and 3 (on a controller, from left to right, LT, LB and RB; RB and LT change places while a song plays). Press the key as the note reaches the line. A note with a tail has to be held. The attack, the step, items and the ultimate work during a song as well; the ultimate ends it with its chord.
+
+An organ needs wind, and mistakes let it out. The gauge to the left of the lanes shows how much is left. A wrong key costs 12 to 13% of it and jams for a moment, a note that goes by 6 to 7%, and every note right on time brings a little back. When it is empty, the song breaks down: no chord, the whole wait, your run is gone, and no song for three seconds. So pressing all the keys at once loses the song within a few notes.
 
 You choose how you play, above your health bar. The choice is kept for the next time, and counts from the next song on.
 
 | Choice | Key | What it changes |
 |---|---|---|
-| Slow, Medium or Fast | Mouse wheel or V (D-pad left and right) | A song starts with 95, 113 or 129 beats to the minute. Medium does 5% more than Slow, Fast 12% more, and faster songs also hit more often. |
-| Easy or Hard | G (B) | Easy never asks for two notes at once, keeps to whole beats and forgives more: right on time is within 80 thousandths of a second, close within 150. Its notes are fewer, and each one does more. Hard has all the notes, forgives 65 and 115, and does 10% more. |
+| Slow, Medium or Fast | Mouse wheel or V (D-pad left and right) | A song starts with 90, 106 or 120 beats to the minute and ends with 116, 144 or 164. Medium does 5% more than Slow, Fast 12% more, and faster songs also hit more often. |
+| Easy or Hard | G (B) | Easy never asks for two notes at once and forgives more: right on time is within 80 thousandths of a second, close within 130. Its notes are fewer, and each one does more. The band plays the others softly. Hard has all the notes, forgives 65 and 115, and does 10% more. |
 
-A song has four parts of eight beats, the ultimate two of sixteen. Each part that you play at least half of makes the next one faster and everything Pell does stronger, by 15%, 30% and 50%. A weaker part changes nothing, and a song of which hardly anything is played falls apart. For two and a half seconds after a song the pace lasts, so that the next one can go on from there.
+A song has eight parts of eight beats, the ultimate six. Each part that you play at least half of makes the next one faster and everything Pell does stronger, 7% each time and half as much again at the end, and another pipe rises behind him, for everybody to see. A weaker part changes nothing, and a song of which hardly anything is played falls apart. For two and a half seconds after a song half of that lasts, so that the next one can go on from there.
+
+Whoever has played at least four fifths of a song well gets an encore: the song goes on, faster than ever, and its last chord goes on growing. There are up to two of them. End it with G before it breaks down, or lose the chord.
 
 G (B) during a song ends it right away with its last chord. The chord is as strong as what you have played so far, and the wait for the key is shorter too: a third after a moment, all of it after the whole song. It only begins when the song is over. A whole song without any mistake shortens it by a third.
 
@@ -785,7 +793,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene, Vorago, Fulmar and Vesna by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py`, `tools/make_vorago_sounds.py`, `tools/make_fulmar_sounds.py` and `tools/make_vesna_sounds.py`. `tools/make_fight_music.py` composes the music of a fight. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the songs of Ambrose Pell from the notes in `assets/characters/pell.json`: run it again after changing one of them. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene, Vorago, Fulmar and Vesna by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py`, `tools/make_vorago_sounds.py`, `tools/make_fulmar_sounds.py` and `tools/make_vesna_sounds.py`. `tools/make_fight_music.py` composes the music of a fight. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the stops, drums and bells of Ambrose Pell's band. The game itself puts his music together from them, so nothing has to be run again after changing a song. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
 
 ## Guesses to confirm
 
@@ -812,7 +820,7 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings, and a dark drone behind the menus. The music in the fight is calculated by `tools/make_fight_music.py`. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase, Fulmar, Vesna Cull and Paradox were made for this game. Pell's songs are new too. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase, Fulmar, Vesna Cull and Paradox were made for this game. Pell's songs are new or old enough to belong to nobody (their files say which), and all of them are played by the game itself. |
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
 | Fulmar | The numbers, the dash, the name, look and story, the upgrades and that they stay for the whole match. |
 | Vesna Cull | The numbers, the name, look and story, that a burst costs no health, that one blow on several flies counts once, and all about Dread but that it grows with surprises and with many flies close by. |

@@ -3748,6 +3748,32 @@ TEST(music, hammering_is_worth_less_than_the_beat) {
   std::printf("  %.0f in time, %.0f without\n", a, b);
   CHECK(a > b * 1.5f);
 }
+TEST(music, his_music_swells_and_says_when_to_strike) {
+  Stage s({3, 0}, 0);
+  const MusicDef::Swell& swell = s.music().swell;
+  CHECK(swell.every == 16 && swell.beats == 4 && swell.boost > 0);
+  const int beat = s.w.beat(s.me());
+  std::vector<float> each;                                            // the damage of one blow on every beat
+  for (int n = 1; n <= swell.every * 2; ++n) {
+    const size_t before = s.dealt.size();
+    CHECK(s.w.swells(s.me()) == ((s.me().pulse + beat / 2) / beat % swell.every >= swell.every - swell.beats));
+    s.tapAt(Attack, 0), s.go(beat - 5);
+    each.push_back(s.dealt.size() > before ? s.dealt.back() : 0);
+  }
+  const float usual = *std::min_element(each.begin(), each.end()), most = *std::max_element(each.begin(), each.end());
+  CHECK(usual > 0);
+  NEAR(most, usual * (1 + swell.boost), .01);
+  CHECK(std::count_if(each.begin(), each.end(), [&](float d) { return d > usual * 1.1f; }) == 2 * swell.beats);
+  s.open(Skill);
+  CHECK(!s.w.swells(s.me()) && s.w.untilSwell(s.me()) < 0);           // a song is its own swell
+}
+TEST(music, a_great_organ_goes_down_with_its_song) {
+  Stage s;
+  s.open(Ult), s.go(90);
+  CHECK(s.w.things().size() == 1);
+  s.end(), s.go(120);
+  CHECK(!s.me().playing() && s.w.things().empty());
+}
 TEST(music, every_song_can_be_played_without_a_mistake) {
   int songs = 0;
   for (int slot : {Skill, Skill2, Skill3, Ult})
@@ -3933,10 +3959,10 @@ TEST(music, each_good_part_makes_the_song_faster_and_stronger) {
   CHECK(!s.me().playing());
   // The next song goes on from there, if it begins soon enough.
   s.go(10), s.open(Skill3);
-  CHECK(int(s.me().level) == parts - 1 && s.me().songBeat == beats[size_t(parts) - 1]);
+  CHECK(int(s.me().level) == parts / 2 && s.me().songBeat == beats[size_t(parts) / 2]);          // from half of the way
   Stage late;
   late.open(Skill), late.perform(0, -1, 2), late.end();
-  CHECK(late.me().level == 2);
+  CHECK(late.me().level == 1);
   late.go(int(60 * late.music().carry) + 45);
   CHECK(late.me().level == 0 && late.w.beat(late.me()) == beats[0]);
 }

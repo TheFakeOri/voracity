@@ -242,8 +242,8 @@ void Sounds::fighter(const World& w, const Fighter& f) {
 }
 // His music goes on for as long as the round does: a theme of his own between the songs, with a blow of the whole band on every beat, which is when he
 // should strike, and the music of the song while he plays one. Both are heard where the picture shows them.
-bool Sounds::compose(const std::string& name, const SongDef::Piece& piece, int verse, int beat, int level, int hand) {
-  if (!audio_.composed(name)) audio_.compose(name, band_.score(piece, verse, beat, level, hand));
+bool Sounds::compose(const std::string& name, const SongDef::Piece& piece, int verse, int beat, int level, int hand, bool swells) {
+  if (!audio_.composed(name)) audio_.compose(name, band_.score(piece, verse, beat, level, hand, swells));
   return true;
 }
 float Sounds::bent(int fighter) const {
@@ -301,9 +301,11 @@ void Sounds::music(const World& w, const Fighter& f) {
   const int beat = w.beat(f), length = theme.verses.front().beats * beat;
   const float now = float(f.pulse) + ahead_;
   const int section = int(now / float(length)), verse = theme.part(section % int(theme.parts.size())), shown = f.playing() ? 0 : stage;
-  const auto play = [&](int n) { return "theme" + name("", theme.part(n % int(theme.parts.size())), beat, shown, -1); };
-  compose(play(section), theme, verse, beat, shown, -1);
-  if (now - float(section * length) > float(length) / 2) compose(play(section + 1), theme, theme.part((section + 1) % int(theme.parts.size())), beat, shown, -1);
+  const int every = d.music.swell.every;
+  const auto swells = [&](int n) { return every > 0 && (n + 1) * theme.verses.front().beats % every == 0; };      // its last beats are those in which he should strike
+  const auto play = [&](int n) { return "theme" + name("", theme.part(n % int(theme.parts.size())), beat, shown, -1) + (swells(n) ? "+" : ""); };
+  compose(play(section), theme, verse, beat, shown, -1, swells(section));
+  if (now - float(section * length) > float(length) / 2) compose(play(section + 1), theme, theme.part((section + 1) % int(theme.parts.size())), beat, shown, -1, swells(section + 1));
   if (const size_t b = size_t((now - float(section * length)) / float(beat)); b < theme.verses[size_t(verse)].chords.size()) root_[size_t(f.id)] = theme.verses[size_t(verse)].chords[b].root;
   audio_.follow(PulseKey | uint64_t(who) | uint32_t(section & 255) << 12 | uint32_t(shown) << 8 | uint32_t(beat), "score", play(section), p, double(now - float(section * length)) * World::kStep);
 }

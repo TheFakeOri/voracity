@@ -48,7 +48,7 @@ private:
   void lying(const World&, const Thing&);
   void fighter(const World&, const Fighter&);
   void music(const World&, const Fighter&);
-  bool compose(const std::string& name, const SongDef::Piece&, int verse, int beat, int level, int hand);      // its name among the scores
+  bool compose(const std::string& name, const SongDef::Piece&, int verse, int beat, int level, int hand, bool swells = false);      // its name among the scores
   float bent(int fighter) const;                 // how much his own chords have to be bent to fit the music
   void meets(const World&, const Fighter&);      // an opponent the player can see
   void score(const World&, float dt);       // the music behind the fight

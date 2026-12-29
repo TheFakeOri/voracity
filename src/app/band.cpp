@@ -27,7 +27,7 @@ void Band::init(const std::string& assetDir, const Audio& audio) {
       b.get("hall", one.hall, 0, 2), b.get("tail", one.tail, .2f, 8), b.get("dark", one.dark, 0, 1);
       one.volume = loud(b.at("volume").number(-60, 20));
       each(b, "layers", [&](const Node& n) {
-        n.object().known({"play", "tone", "on", "of", "length", "low", "from", "to", "step", "volume", "pan", "wide", "attack", "release"});
+        n.object().known({"play", "tone", "when", "on", "of", "length", "low", "from", "to", "step", "volume", "pan", "wide", "attack", "release"});
         Layer l;
         l.play = n.at("play").string();
         if (n.has("tone")) {
@@ -36,6 +36,11 @@ void Band::init(const std::string& assetDir, const Audio& audio) {
           if (l.tone == Layer::None) n.at("tone").fail("must be bass, chord, arp or tune");
           for (int at = 0; at < 128; ++at) if (audio.has("band", l.play + "_" + std::to_string(at))) if (std::vector<int>& known = tones_[l.play]; std::find(known.begin(), known.end(), at) == known.end()) known.push_back(at);
           if (tones_[l.play].empty()) n.at("play").fail("is no stop that has tones");
+        }
+        if (n.has("when")) {
+          const std::string t = n.at("when").string();
+          l.when = t == "swells" ? Layer::Swells : t == "calm" ? Layer::Calm : Layer::Always;
+          if (l.when == Layer::Always) n.at("when").fail("must be swells or calm");
         }
         each(n, "on", [&](const Node& at) { l.on.push_back(double(at.number(0, 64))); });
         if (l.on.empty()) l.on = {0};
@@ -65,7 +70,7 @@ int Band::levels(const std::string& band) const {
   return most;
 }
 
-Score Band::score(const SongDef::Piece& piece, int verse, int beat, int level, int hand) const {
+Score Band::score(const SongDef::Piece& piece, int verse, int beat, int level, int hand, bool swells) const {
   Score s;
   const auto found = bands_.find(piece.band);
   if (found == bands_.end()) return s;
@@ -85,7 +90,7 @@ Score Band::score(const SongDef::Piece& piece, int verse, int beat, int level, i
     s.strokes.push_back(std::move(k));
   };
   for (const Layer& l : band.layers) {
-    if (level < l.from || level > l.to) continue;
+    if (level < l.from || level > l.to || l.when == (swells ? Layer::Calm : Layer::Swells)) continue;
     if (l.tone == Layer::Tune) {                                 // the first and the last half of the sheets are those of the two hands, see SongDef::Verse
       const size_t half = v.sheets.size() / 2;
       size_t pace = half;

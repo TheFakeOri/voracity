@@ -11,8 +11,8 @@ class Band {
 public:
   void init(const std::string& assetDir, const Audio&);
   // One verse, `beat` steps from one beat to the next. level: how far the song has come, 0 = only the first of the band. tune: the notes that nobody
-  // plays, softly: those the easy version leaves out, or all of them (hand -1).
-  Score score(const SongDef::Piece&, int verse, int beat, int level, int hand) const;
+  // plays, softly: those the easy version leaves out, or all of them (hand -1). swells: the strong end of the music between the songs belongs to this verse, see MusicDef::Swell.
+  Score score(const SongDef::Piece&, int verse, int beat, int level, int hand, bool swells = false) const;
   int levels(const std::string& band) const;                   // from which one on nothing more is added
   // The recording of a stop that is closest to a tone, and how much it has to be bent.
   static std::pair<std::string, float> closest(const Audio&, const char* kind, const std::string& stop, int tone);
@@ -22,6 +22,7 @@ private:
   struct Layer {
     enum Tone : uint8_t { None, Bass, Chord, Arp, Tune } tone = None;
     std::string play; std::vector<double> on; double of = 1, length = 0;      // beats: when, in a pattern that comes again after `of`; how long
+    enum When : uint8_t { Always, Swells, Calm } when = Always;   // only in verses with a swell, or only in the others
     bool held = false;                                          // for as long as the chord stays the same
     int low = 48, from = 0, to = 99, step = 0;                   // low: the tones lie in the octave from here on; from, to: levels; step: half tones, on top
     float volume = 1, pan = .5f, wide = 0, attack = .006f, release = .08f;  // wide: how far apart the tones of a chord are

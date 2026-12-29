@@ -135,6 +135,9 @@ public:
   void toll(glm::vec2 pos, float radius, const FxStyle&);                               // a wave that starts where a note hits
   void chord(glm::vec2 pos, float radius, const FxStyle&);                              // everything an organ has
   void pipes(glm::vec2 pos, float radius, const FxStyle&);                              // one rises out of the floor
+  void speak(glm::vec3 mouth, glm::vec3 color, float strength);                         // a pipe of the choir behind him sounds, see choir.h
+  void rises(glm::vec2 pos, glm::vec3 color, float strength);                           // one of them comes up out of the ground
+  void choke(glm::vec2 pos);                                                            // the organ is out of wind
   // Phase's doorways and radiation, in warp_effects.cpp. Those with `dt` are for every frame.
   void orb(int id, glm::vec3 at, glm::vec2 vel, float radius, const FxStyle&, glm::vec3 other, float wild, float dt);      // other: the colour it takes on from a doorway, wild 0..1
   void canister(int id, glm::vec3 at, glm::vec2 vel, const FxStyle&, float dt);

@@ -93,6 +93,7 @@ struct Kit {
   Move order;                          // sends one of its pieces somewhere
   // A musician: what the body does while it plays (`grand`: the ultimate), for each of the three keys, for a wrong note, at the end of a song, and for a blow right on the beat.
   Move play, grand, keys[3], falter, finish, sharp;
+  ModelId choir = -1;                  // a pipe that stands up behind it with every part of a song, see choir.h
   Move draw, draft;                    // a card is drawn from the deck, a new one goes into it
   std::vector<ModelId> cards;          // by the number of a card, see DeckDef. With them the carried things are places for the cards in the hand
   CoilLook coil;

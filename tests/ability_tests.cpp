@@ -156,11 +156,13 @@ void the_songs_are_told() {
     Trial n("pell", 3);
     n.in[0].tune = uint8_t(1 + 2 * MusicDef::kHands + hand), n.step(), n.in[0].tune = 0;
     for (int i = 0; i < 60 * 16; ++i) n.step();
-    const AbilityInfo info = n.info(Skill);
     n.in[0].hold[Skill] = true, n.step(), n.in[0].hold[Skill] = false;
-    while (!n.me().playing() || n.me().songAt < -1) n.step();
+    while (!n.me().playing()) n.step();
+    const AbilityInfo info = n.info(Skill);
+    const SongDef::Note& first = n.w.sheet(n.me()).notes[0];
+    while (n.me().songAt < first.at - 1) n.step();
     float done = 0;
-    n.in[0].hold[Skill] = true;                       // it begins with the first key
+    n.in[0].hold[first.key == 0 ? Skill : first.key == 1 ? Skill2 : Skill3] = true;
     for (int i = 0; i < 12; ++i) { n.step(); for (const Event& e : n.w.events()) if (e.kind == EventKind::Hit && e.fighter == 0) done += e.amount; }
     CHECK(n.me().touch == hand && n.me().speed == 2 && std::abs(done - info.lines[0].amount) < .02f);
   }

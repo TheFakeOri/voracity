@@ -45,6 +45,12 @@ float World::played(const Fighter& f) const {
   if (!f.playing()) return 0;
   return std::clamp((float(f.songPart) + float(f.songAt) / float(sheet(f).length)) / float(piece(f).parts.size()), 0.f, 1.f);
 }
+float World::untilSwell(const Fighter& f) const {
+  const MusicDef::Swell& s = def(f.def).music.swell;
+  if (s.every <= 0 || f.playing()) return -1;
+  const int half = beat(f) / 2, round = s.every * beat(f), at = (f.pulse + half) % round, begins = (s.every - s.beats) * beat(f);
+  return at >= begins ? 0.f : float(begins - at) / float(beat(f));
+}
 float World::flair(const Fighter& f) const {
   const MusicDef& m = def(f.def).music;
   return m.power(f.speed, f.touch) * m.levels[f.level] * (1 + m.boost(f.run));
@@ -69,6 +75,7 @@ void World::Ops::leak(Fighter& f, float wind) {
   const MusicDef& music = w.def(f.def).music;
   Event& e = emit(EventKind::Sung, f, dirOf(f.facing), f.songSlot);
   e.def = f.def, e.pick = f.songPick, e.note = -2;
+  silence(f);
   f.songSlot = -1, f.hush = kHush, f.bellows = 0, f.run = f.level = 0, f.carry = 0;
   for (uint8_t& s : f.sustained) s = 0;
   for (int s = 0; s < kInputSlots; ++s) if (w.def(f.def).abilities[s].song.exists()) f.cooldown[s] = std::max(f.cooldown[s], music.breath);
@@ -145,6 +152,10 @@ void World::Ops::openSong(Fighter& f, int slot, int pick) {
   for (int k = 0; k < kKeys; ++k) f.sustained[k] = f.jammed[k] = 0;
 }
 
+// What the song has brought up goes down again with it.
+void World::Ops::silence(const Fighter& f) {
+  if (f.songSlot == Slot::Ult) for (Thing& t : w.things_) if (t.owner == f.id && t.slot == Slot::Ult) t.age = std::max(t.age, w.kind(t).life * t.longer);
+}
 void World::Ops::closeSong(Fighter& f, bool ended) {
   if (!f.playing()) return;
   const MusicDef& music = w.def(f.def).music;
@@ -153,6 +164,8 @@ void World::Ops::closeSong(Fighter& f, bool ended) {
   Event& e = emit(EventKind::Sung, f, dirOf(f.facing), f.songSlot);
   e.def = f.def, e.pick = f.songPick, e.amount = ended ? w.earned(f) : 0, e.note = far >= 1 ? faults : -1;
   f.cooldown[f.songSlot] *= (music.cut + (1 - music.cut) * far) * (far >= 1 && faults == 0 ? 1 - w.song(f).flawless : 1.f);
+  silence(f);
+  f.level = uint8_t((std::min(int(f.level), music.top()) + 1) / 2);      // half of the way is kept for the next song, if it begins soon enough
   f.songSlot = -1, f.hush = kHush, f.carry = music.carry;
   for (uint8_t& s : f.sustained) s = 0;
 }
@@ -242,7 +255,9 @@ void World::Ops::accompany(const Fighter& self, Input& in) {
   in.hold[Slot::Ult] = false;
   for (const int s : kLastSkill) in.hold[s] = false;
   if (habit.strikes) strike(); else in.hold[Slot::Attack] = false;
-  if (self.songPart > 0 && self.songAt == 0 && (idles(self) || int(self.songPart) >= int(w.piece(self).parts.size()) + habit.encores)) in.tune = kEndSong;
+  // A song is long. Between two parts it is given up for the great organ, or for the lullaby by whoever is badly hurt.
+  const bool greater = self.songSlot != Slot::Ult && self.cooldown[Slot::Ult] <= 0, hurt = self.songSlot != Slot::Ult && self.songSlot != Slot::Skill2 && self.cooldown[Slot::Skill2] <= 0 && self.health < w.most(self) * .4f;
+  if (self.songPart > 0 && self.songAt == 0 && (greater || hurt || idles(self) || int(self.songPart) >= int(w.piece(self).parts.size()) + habit.encores)) in.tune = kEndSong;
   const SongDef::Sheet& v = w.sheet(self);
   const uint32_t which = uint32_t(self.id * 64 + w.round_ * 1024 + self.songs * 7);
   const int near = w.hand(self).near;

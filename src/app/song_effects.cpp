@@ -81,6 +81,30 @@ void Effects::pipes(glm::vec2 pos, float radius, const FxStyle& s) {
 }
 
 // The last chord. Every pipe speaks: columns of light all around, wave after wave along the ground, and the dust of the whole place in the air.
+void Effects::speak(glm::vec3 at, glm::vec3 color, float k) {
+  spark(at, {0, .4f, 0}, whiter(color, .35f) * (2.4f * k), .22f * k + .06f, .05f, .16f, 0, 1);
+  for (int i = 0, n = int(5 * k); i < n; ++i) spark(at + rng_.inSphere() * .05f, ground(dirOf(rng_.range(0, 2 * kPi)) * rng_.range(.1f, .7f), rng_.range(1.4f, 3.6f) * k), whiter(color, i % 3 ? .1f : .7f) * 2.6f, .045f, .01f, rng_.range(.25f, .55f), .8f, 2.2f, .04f);
+  puff(at, {rng_.range(-.2f, .2f), rng_.range(.7f, 1.2f), -.1f}, glm::mix(glm::vec3(.50f, .46f, .40f), color, .25f), .16f * k, .08f, .42f, .6f, .3f, 1.6f);
+}
+void Effects::rises(glm::vec2 pos, glm::vec3 color, float k) {
+  mark(DecalShape::Ring, pos, 0, {.08f, .10f}, {.55f, .02f}, glm::vec4(color * 1.6f, .8f * k), .35f);
+  for (int i = 0, n = int(9 * k); i < n; ++i) {
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    spark(ground(pos + d * .1f, .08f), ground(d * rng_.range(.3f, 1.2f), rng_.range(1.5f, 4.f)), glm::mix(glm::vec3(.42f, .37f, .30f), color * 2.f, rng_.unit()), rng_.range(.03f, .06f), .015f, rng_.range(.3f, .6f), -10, 1, .03f);
+  }
+  dust(pos, dirOf(rng_.range(0, 2 * kPi)) * .5f, .5f, .35f * k);
+}
+// Steam out of every seam, soot, and a sour red light that goes out.
+void Effects::choke(glm::vec2 pos) {
+  for (int i = 0; i < 26; ++i) {
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    puff(ground(pos + d * .2f, rng_.range(.8f, 1.7f)), ground(d * rng_.range(.8f, 3.4f), rng_.range(.2f, 1.8f)), i % 3 ? glm::vec3(.62f, .62f, .62f) : glm::vec3(.10f, .09f, .09f), .42f, .16f, rng_.range(.7f, 1.3f), rng_.range(.6f, 1.3f), .5f, 2.4f);
+    spark(ground(pos, 1.4f), ground(d * rng_.range(1.f, 4.f), rng_.range(.5f, 4.f)), glm::vec3(1.f, .22f, .08f) * 1.8f, .05f, .01f, rng_.range(.25f, .6f), -9, 1.5f, .04f);
+  }
+  mark(DecalShape::Ring, pos, 0, {.4f, .3f}, {2.6f, .04f}, glm::vec4(.75f, .08f, .04f, .7f), .4f);
+  glow(ground(pos, 1.3f), glm::vec3(1.f, .14f, .06f) * 9.f, 4.f, .35f);
+}
+
 void Effects::chord(glm::vec2 pos, float radius, const FxStyle& s) {
   for (int i = 0; i < 5; ++i) mark(DecalShape::Ring, pos, 0, {.4f + .3f * float(i), .7f}, {radius * (1 - .13f * float(i)), .08f}, glm::vec4(whiter(s.color, .25f) * (2.8f - .35f * float(i)), .95f), .42f + .11f * float(i));
   mark(DecalShape::Disc, pos, 0, {radius * .4f, 0}, {radius, 0}, glm::vec4(s.color * 1.5f, .7f), .6f);

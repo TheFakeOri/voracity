@@ -238,6 +238,9 @@ TEST(cues, every_song_has_its_music) {
     CHECK(first > -34 && last < -11 && last > first + 1 && loud < .99f);
   }
   float peak = 0, before = -99;
+  const double calm = measure("calm", band.score(band.between(), 1, 34, 1, -1), peak), swell = measure("swell", band.score(band.between(), 1, 34, 1, -1, true), peak);
+  std::printf("  the swell: %.1f dB instead of %.1f, peak %.2f\n", swell, calm, double(peak));
+  CHECK(swell > calm + 2 && swell < -11);
   for (int stage = 0; stage < 4; ++stage) {
     const double now = measure("theme-" + std::to_string(stage), band.score(band.between(), 0, 34, stage, -1), peak);
     std::printf("  between the songs, %d: %.1f dB, peak %.2f\n", stage, now, double(peak));

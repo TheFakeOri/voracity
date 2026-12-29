@@ -266,6 +266,8 @@ struct MusicDef {
   int jam = 14;                                // steps for which a key is stuck after a wrong note
   float calm = 4;                              // seconds without a note until the run begins to fade
   struct Stage { int run = 0; float boost = 0; }; std::vector<Stage> stages;   // from so many notes in a row on: a fraction more damage. A mistake costs one stage
+  // Between the songs his own music swells: in the last `beats` of every `every` beats, blows in time do a fraction `boost` more damage.
+  struct Swell { int every = 0, beats = 0; float boost = 0; } swell;
   bool exists() const { return !speeds.empty(); }
   int choices() const { return int(speeds.size()) * kHands; }
   float power(int speed, int hand) const { return speeds[size_t(speed)].power * hands[hand].power; }
@@ -998,6 +1000,9 @@ public:
   const SongDef& song(const Fighter& f) const { return def(f.def).ability(f.songSlot, f.songPick).song; }                     // the one being played
   const SongDef::Piece& piece(const Fighter& f) const { return song(f).pieces[f.songPiece]; }
   const SongDef::Sheet& sheet(const Fighter& f) const { return def(f.def).music.sheet(piece(f), f.songPart, f.touch, f.songBeat); }    // the part of it that is on
+  // Beats until the music swells, 0 while it does, and -1 if it never will as things are. A blow that comes a little early belongs to the beat it was meant for.
+  float untilSwell(const Fighter&) const;
+  bool swells(const Fighter& f) const { return untilSwell(f) == 0; }
   bool again(const Fighter& f) const { return f.playing() && size_t(f.songPart) >= piece(f).parts.size(); }     // an encore
   int beat(const Fighter& f) const { const MusicDef& m = def(f.def).music; return f.beat > 0 ? f.beat : m.speeds[f.speed].beats[f.level]; }
   const MusicDef::Hand& hand(const Fighter& f) const { return def(f.def).music.hands[f.touch]; }
