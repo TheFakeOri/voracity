@@ -16,6 +16,8 @@ public:
   void setZoom(float zoom) { distance_ = 19.5f / zoom; }         // above 1 looks closer; for inspecting characters
   void snap(glm::vec2 player);
   void carry(glm::vec2 by, glm::vec2 player);                    // it went through a doorway: the view goes along without a cut
+  void glide(float wait, float seconds);                         // what it follows is somewhere else now: it stays for a moment and then gets there in that time
+  float wide() const { return wide_; }                           // 0 close, 1 the whole arena
   void update(float dt, glm::vec2 player, glm::vec2 lean, glm::vec2 pointerNdc);  // pointer -1..1, y up
   void use(const Camera& c) { eyes_ = c, used_ = true; }         // looks out of somebody's eyes instead, until release()
   void release() { used_ = false; }
@@ -35,5 +37,7 @@ private:
   glm::vec2 keepInView(glm::vec2 focus, glm::vec2 player) const;
   glm::vec2 focus_{0}, half_{14, 10}, at_{0};
   float aspect_ = 16.f / 9.f, distance_ = 19.5f, trauma_ = 0, time_ = 0, strength_ = 1, climb_ = 0, high_ = 0, open_ = 0, wide_ = 0;
+  glm::vec2 left_{0};
+  float gliding_ = 0, glides_ = 0;                                // seconds of the way that are over, below 0 while it waits; of all of it, 0 = isn't on one
 };
 }

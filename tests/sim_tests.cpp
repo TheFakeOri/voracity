@@ -6165,13 +6165,42 @@ TEST(swarm, everybody_gets_a_place) {
   CHECK(glm::distance(r.fly(0).pos, at[0]) < .4f && glm::distance(r.fly(1).pos, at[1]) < .4f && glm::distance(r.me().pos, was) < .1f);
   r.in.move = {1, 0}, r.step(40), r.in.move = {0, 0};
   const vec2 here = r.me().pos;
-  r.step(60), r.tap(Skill3), r.step(8), r.tap(Skill3);   // twice: all of them to where it is now
+  r.step(60), r.tap(Skill3), r.step(8), r.tap(Skill3);   // twice: on the whole map
+  CHECK(r.told(EventKind::Unrolled) == 1 && r.told(EventKind::Recalled) == 0 && r.me().posting > 7 && r.me().charted);
+  r.step(8), r.tap(Skill3);                              // and once more: all of them to where it is now
   CHECK(r.told(EventKind::Recalled) == 1 && r.me().posting <= 0);
   r.in.move = {0, -1}, r.step(60), r.in.move = {0, 0}, r.step(200);
   CHECK(glm::distance(r.me().pos, here) > 4 && glm::distance(r.fly(0).pos, here) < 1.5f && glm::distance(r.fly(1).pos, here) < 1.5f);      // and there they stay
   // One gets a place, the rest comes here.
-  r.tap(Skill3), r.step(8), r.in.aim = {-7, 0}, r.step(5), r.tap(Attack), r.step(8), r.tap(Skill3), r.step(250);
+  r.tap(Skill3), r.step(8), r.in.aim = {-7, 0}, r.step(5), r.tap(Attack), r.step(8), r.tap(Skill3), r.step(8), r.tap(Skill3), r.step(250);
   CHECK(glm::distance(r.fly(0).pos, at[0]) < .4f && glm::distance(r.fly(1).pos, r.me().pos) < 1.5f);
+}
+TEST(swarm, the_closest_one_goes_to_the_place) {
+  Swarm r({9, 9});
+  r.keep(0, {-5, 0}), r.keep(1, {5, 0}), r.step(30);
+  r.tap(Skill3), r.step(8), r.in.aim = {7, -3};
+  CHECK(r.w.toPost(r.me(), r.in.aim) == &r.fly(1) && r.w.toPost(r.me(), {-7, 2}) == &r.fly(0));
+  r.step(5), r.tap(Attack), r.step(100);
+  CHECK(glm::distance(r.fly(1).pos, vec2(7, -3)) < .4f && glm::distance(r.fly(0).pos, vec2(-5, 0)) < .3f);
+}
+TEST(swarm, a_sting_darts_at_whoever_is_nearly_pointed_at) {
+  Swarm r({2.3f, 0});
+  r.keep(0, {-9, 0}), r.keep(1, {-9, 4}), r.step(5);
+  const vec2 was = r.me().pos;
+  r.in.aim = {3, 1};                                     // a little beside
+  r.in.hold[Attack] = true, r.step(), r.in.hold[Attack] = false;
+  float farthest = 0;
+  for (int i = 0; i < 30; ++i) r.step(), farthest = std::max(farthest, r.me().pos.x - was.x);
+  CHECK(r.hits == 1 && farthest > .5f && farthest < 1.2f);
+  CHECK(r.me().pos.x - was.x < farthest * .75f && r.me().pos.x < r.foe().pos.x - 1);      // and back
+  r.in.aim = {-3, 0}, r.step(30), r.tap(Attack), r.step(20);
+  CHECK(r.hits == 1);                                    // but never behind its back
+}
+TEST(swarm, going_on_in_another_fly_keeps_the_speed) {
+  Swarm r({9, 9});
+  r.keep(0, {-6, 0}), r.keep(1, {-6, 6}), r.in.move = {1, 0}, r.in.aim = {-6, 0}, r.step(30);
+  r.in.grow = true, r.step();
+  CHECK(r.told(EventKind::Flown) == 1 && r.me().vel.x > 4);
 }
 TEST(swarm, only_those_really_close_come_along) {
   Swarm r({9, 9});
@@ -6231,8 +6260,32 @@ TEST(swarm, all_of_them_hunt_during_the_ultimate) {
   NEAR(r.w.resist(r.fly(0), DamageType::Magical), .5, 1e-5);
   r.step(390);
   CHECK(r.hits >= 4 && lost(r) > 30);
-  CHECK(r.w.bodies(r.me()) == 1);                        // both have burst
+  CHECK(r.w.bodies(r.me()) == 2);                        // every other one bursts at the end
   NEAR(r.w.resist(r.me(), DamageType::Physical), 0, 1e-5);
+}
+TEST(swarm, one_blast_is_enough_for_somebody_who_is_nearly_dead) {
+  Swarm r({3, 0});
+  for (int i = 0; i < 2; ++i) r.own().cooldown[Skill2] = 0, r.tap(Skill2), r.step(40);
+  r.in.move = {-1, 0};
+  const_cast<Fighter&>(r.foe()).health = 5;
+  r.tap(Ult);
+  for (int i = 0; i < 300 && r.told(EventKind::Death) == 0; ++i) r.step();
+  r.step(25);
+  CHECK(r.told(EventKind::Death) == 1 && r.w.bodies(r.me()) >= 4);
+}
+TEST(swarm, a_held_sting_goes_on_in_the_next_fly_that_hatches) {
+  Swarm r({6, 0});
+  r.w.playTo(0);
+  r.keep(0, {-9, 0}), r.keep(1, {-9, 4}), r.fly(0).health = r.fly(1).health = 0, r.step(3);
+  r.in.hold[Attack] = true, r.step(5);
+  r.own().body = 0, r.own().cooldown[Skill2] = 2, r.step(2);
+  CHECK(r.me().bay == Bay::Gone);
+  const float said = r.w.hatchesIn(r.me());
+  int steps = 0;
+  while (r.me().bay == Bay::Gone && steps < 900) r.step(), ++steps;
+  NEAR(float(steps) * World::kStep, said, .05);
+  r.seen.clear(), r.step(60);
+  CHECK(r.told(EventKind::CastStart) >= 1);              // without letting go of the key
 }
 TEST(swarm, dies_with_all_its_flies_and_starts_the_next_round_whole) {
   Swarm r({9, 0});

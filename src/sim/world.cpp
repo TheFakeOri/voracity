@@ -765,6 +765,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
     if (over || !sweepCircle(w.ground(), f.pos, spot, w.def(f.def).width() - .02f, false).hit) f.castPoint = spot;   // a line stays clear of tall walls; endDash() finds the room then
     m.castReach = glm::distance(f.castPoint, f.pos), f.castDir = norm(f.castPoint - f.pos, f.castDir);
   }
+  if (a.lunge > 0) lunge(f, a);
   Event& e = emit(EventKind::CastStart, f, f.castDir, slot);
   e.fx = a.fx;
   e.def = f.def, e.pick = pick;
@@ -893,7 +894,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       if (e.kind == EffectKind::Hatch) hatch(f, f.pos - f.castDir * (radius * 2), kHatching);
       else if (e.kind == EffectKind::Frenzy) f.frenzy = e.duration;
       else {
-        f.posting = e.duration;
+        f.posting = e.duration, f.charted = false;
         for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id) o.told = false;
       }
       return;
@@ -1305,6 +1306,7 @@ float World::Ops::gait(Fighter& f) {
   if (f.sights > 0) speed *= 1 - (1 - w.ability(f, Slot::Attack).sights.move) * f.sights;
   speed *= w.drag(f);
   if (f.slip > 0) speed *= d.swarm.quick;
+  if (f.fly && f.along) speed *= 1 + .4f * glm::clamp(glm::distance(f.pos, w.fighters_[size_t(f.owner)].pos) - 1.2f, 0.f, 1.f);      // so that it never falls behind
   if (f.charging > 0 && f.chargeSlot >= 0) speed *= w.ability(f, f.chargeSlot).charge.move;
   return speed;
 }
@@ -1349,7 +1351,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     const bool braking = glm::dot(goal, goal) < glm::dot(f.vel, f.vel);
     f.vel = approach(f.vel, goal, d.speed * (braking ? 14.f : 11.f) * kStep);
     if (d.summon.flies) f.pos = glm::clamp(f.pos + (f.vel + f.knock) * kStep, -w.arena().half + radius, w.arena().half - radius);
-    else slide(w.ground(), f.pos, (f.vel + f.knock) * kStep, d.width(), &f.vel, &f.knock, !d.wings);
+    else slide(w.ground(), f.pos, (f.vel + f.knock + darting(f)) * kStep, d.width(), &f.vel, &f.knock, !d.wings);
   }
   f.knock *= kKnockKeep;
   if (glm::length(f.knock) < .05f) f.knock = {0, 0};
@@ -1450,13 +1452,15 @@ void World::Ops::applyHits() {
     }
     if (later > 0) t.wound += later, m.woundRate = t.wound / grit.time;
     float lost = taken - later;
-    if (w.swarms(t)) lost = std::min(lost, t.body), t.body -= lost, lost = share(h.attacker, t.id, lost);      // what is more than this body had left does nothing
+    float real = damage;                         // the number that is shown: of a small body only what it had
+    if (w.swarms(t)) lost = std::min(lost, t.body), real = std::min(real, t.body), t.body -= lost, lost = share(h.attacker, t.id, lost);      // what is more than this body had left does nothing
     t.health = std::max(0.f, t.health - lost);
     float ends = e.execute;
     if (e.mate > 0) for (const Status& s : t.lasting) if (w.lasting(s.kind).frail > 0) ends += e.mate * float(s.stacks);
     const bool finished = ends > 0 && t.health > 0 && t.health <= ends * w.most(t) && saved(t) < 0;
     if (finished) t.health = 0;
     if (t.fly) {
+      real = std::min(real, before);
       Fighter& all = w.fighters_[size_t(t.owner)];
       all.health = std::max(0.f, all.health - share(h.attacker, all.id, before - t.health));
       w.memory_[size_t(all.id)].lastHitBy = h.attacker, w.memory_[size_t(all.id)].peace = 0;
@@ -1472,7 +1476,7 @@ void World::Ops::applyHits() {
     m.lastHitBy = h.attacker;
     m.peace = w.memory_[size_t(gains.id)].peace = 0;
     Event& ev = emit(EventKind::Hit, t, h.dir, h.slot);
-    ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : damage, ev.fx = e.fx, ev.type = e.type, ev.pick = h.head;
+    ev.fighter = h.attacker, ev.other = h.victim, ev.amount = finished ? std::max(before, damage) : real, ev.fx = e.fx, ev.type = e.type, ev.pick = h.head;
     if (Fighter& own = w.fighters_[size_t(h.attacker)]; own.castSlot >= 0 && own.castSlot == h.slot && !h.bite && !h.ground && w.casting(own).struck < 1 && !w.memory_[size_t(own.id)].repaid) {
       w.memory_[size_t(own.id)].repaid = true;
       own.cooldown[h.slot] = std::max(0.f, own.cooldown[h.slot] - (1 - w.casting(own).struck) * w.cooldown(own, h.slot, own.castPick));

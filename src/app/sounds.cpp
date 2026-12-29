@@ -4,7 +4,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32, ScoreKey = 19ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32, ScoreKey = 19ull << 32, DreadKey = 20ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr const char* kLayers[] = {"_calm", "_pulse", "_drive", "_last"};      // of the music
@@ -167,6 +167,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       p.pitch = .84f + .045f * e.amount, audio_.cue("dread", def.id, p);
       break;
     case EventKind::Posted: if (e.fighter == me) flat.pitch = 1 + .06f * float(e.pick), audio_.cue("posted", def.id, flat); break;
+    case EventKind::Unrolled: if (e.fighter == me) audio_.cue("unrolled", def.id, flat); break;
     case EventKind::Recalled: if (e.fighter == me) audio_.cue("recalled", def.id, flat); break;
     // Time. Whoever is thrown ahead can be anybody, the rest is what somebody with a clock does.
     case EventKind::Skipped: p.owner = -1; p.seconds = 0; audio_.cue("skipped", {}, p); break;
@@ -192,6 +193,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
 }
 
 void Sounds::menu(const char* what) { Play flat; flat.placed = false; if (what) audio_.cue("menu", what, flat); }
+void Sounds::cue(const char* cue, const char* what, glm::vec2 pos) { Play p; p.pos = pos; audio_.cue(cue, what, p); }
 void Sounds::struck(bool head) { Play flat; flat.placed = false; audio_.cue("marker", head ? "head" : "body", flat); }
 void Sounds::refused() { Play flat; flat.placed = false; audio_.cue("refused", {}, flat); }
 void Sounds::menuFrame(float dt, const std::string& whose, bool grand, bool audible) {
@@ -238,8 +240,12 @@ void Sounds::fighter(const World& w, const Fighter& f) {
     audio_.hold(EngineKey | uint32_t(f.id), "engine", w.def(f.def).id, hum);
   }
   if (w.def(f.self).wings && !w.def(f.self).flat && f.bay == Bay::Out) {          // wings: each has a voice of its own, and all of them get higher in the frenzy
-    Play buzz = p; buzz.volume = (f.fly ? .5f : .7f) + .3f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed)), buzz.pitch = (.90f + .05f * float(f.id % 5)) * (w.raving(f) ? 1.22f : 1);
+    Play buzz = p; buzz.volume = (f.fly ? .5f : .7f) + .3f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed)), buzz.pitch = (.84f + .05f * float(f.id % 5) + .13f * std::min(1.f, glm::length(f.vel) / std::max(.1f, w.def(f.def).speed))) * (w.raving(f) ? 1.22f : 1);
     audio_.hold(EngineKey | uint32_t(f.id), "engine", w.def(f.fly && f.owner >= 0 ? w.fighters()[size_t(f.owner)].self : f.self).id, buzz);
+  }
+  if (const int eyes = f.id == me_ ? w.dread(f) : 0; eyes > 2) {      // its own heart, louder and faster the more eyes there are
+    Play heart; heart.placed = false, heart.volume = .25f + .075f * float(eyes), heart.pitch = .86f + .034f * float(eyes);
+    for (const Status& s : f.lasting) if (s.by >= 0 && w.def(w.fighters()[size_t(s.by)].self).swarm.dreadIndex == s.kind) { audio_.hold(DreadKey | uint32_t(f.id), "dreading", w.def(w.fighters()[size_t(s.by)].self).id, heart); break; }
   }
   if (f.gliding()) audio_.hold(GlideKey | uint32_t(f.id), "gliding", w.def(f.def).id, p);
   if (f.storm > 0) audio_.hold(StormKey | uint32_t(f.id), "storming", w.def(f.def).id, p);
