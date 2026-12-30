@@ -65,6 +65,7 @@ private:
   std::string steamProblem_, word_;
   double now_ = 0, searchedAt_ = -100;
   int counted_ = -1;                          // the last number of the countdown
+  size_t company_ = 0, ready_ = 0;            // how many there were, and how many of them were ready
   std::map<uint64_t, double> invited_;        // friend, when
   size_t firstFriend_ = 0;
 };

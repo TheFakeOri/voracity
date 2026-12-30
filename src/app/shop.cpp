@@ -103,7 +103,7 @@ void ShopPage::buy(const World& w, const Fighter& f, int item) {
   const Deal deal = w.deal(f, item);
   if (w.shop().items[size_t(item)].imbue && (deal == Deal::Fine || deal == Deal::Owned)) choose(w, f, item), sound_ = "press";
   else if (deal == Deal::Fine) orders_.push_back(buying(item)), sound_ = "press";
-  else denied_ = 0, refused_ = item, sound_ = "back";
+  else denied_ = 0, refused_ = item, sound_ = "deny";
 }
 void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, const World& w, int me, Builds& builds, float dt) {
   if (w.market() == Market::Draft) return updateDraft(in, pointer, screen, w, me, dt);
@@ -127,7 +127,7 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   }
   if (sheet_ != Sheet::None) return updateSheet(in, pointer, ui, builds, dt);
   const int turn = int(in.keyPressed(GLFW_KEY_E) || in.padPressed(Pad::RB)) - int(in.keyPressed(GLFW_KEY_Q) || in.padPressed(Pad::LB));
-  if (turn && held_ < 0) tab_ = (tab_ + turn + kTabs) % kTabs, focus_ = {}, sound_ = "move";
+  if (turn && held_ < 0) tab_ = (tab_ + turn + kTabs) % kTabs, focus_ = {}, sound_ = "page";
   std::vector<Choice> list;
   listChoices(list, ui, w, f, builds);
   for (int i = 0; i < kItems; ++i) list.push_back({kPlaces + i, pixels(ui, slot(i).grown(4)), f.items[i] > 0});
@@ -139,13 +139,13 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   if (did.moved) sound_ = "move";
   if (did.pressed == kReady || (in.readied() && time_ > kArrive)) {
     if (w.market() == Market::Open) left_ = true;
-    else if (!f.done && !warned_ && affords(w, f)) { warned_ = true, sound_ = "back"; return; }      // once, so that nobody goes without items by mistake
+    else if (!f.done && !warned_ && affords(w, f)) { warned_ = true, sound_ = "deny"; return; }      // once, so that nobody goes without items by mistake
     else orders_.push_back(f.done ? kNotDone : kDone);
     sound_ = "lock";
     return;
   }
   if (did.pressed >= kPlaces && did.pressed < kPlaces + kItems) orders_.push_back(selling(did.pressed - kPlaces)), sound_ = "back";
-  else if (did.pressed >= kTab && did.pressed < kTab + kTabs) tab_ = did.pressed - kTab, sound_ = "press";
+  else if (did.pressed >= kTab && did.pressed < kTab + kTabs) tab_ = did.pressed - kTab, sound_ = "page";
   else if (did.pressed >= 0 && changing() && in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) && itemAt(did.pressed, w, f, builds) >= 0)      // it may be the start of a drag
     held_ = itemAt(did.pressed, w, f, builds), from_ = did.pressed >= kPlanned ? did.pressed - kPlanned : -1, grabbed_ = pointer_;
   else if (did.pressed >= 0 && orders_.empty()) pressed(did.pressed, w, f, builds);
@@ -157,7 +157,7 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   if (const int item = itemAt(focus_.on, w, f, builds); changing() && item >= 0 && focus_.on >= kPlanned) {
     const int by = int(in.keyPressed(GLFW_KEY_X) || in.padPressed(Pad::RT)) - int(in.keyPressed(GLFW_KEY_Z) || in.padPressed(Pad::LT));
     Plan p = builds.of(who);
-    if (by) p.shift(item, by), focus_.on = kPlanned + p.number(item), sound_ = "move", builds.set(who, std::move(p));
+    if (by) p.shift(item, by), focus_.on = kPlanned + p.number(item), sound_ = "place", builds.set(who, std::move(p));
   }
   if (in.keyDown(GLFW_KEY_LEFT_CONTROL) || in.keyDown(GLFW_KEY_RIGHT_CONTROL)) {
     if (in.keyPressed(GLFW_KEY_C)) copyBuild(w, f, builds);

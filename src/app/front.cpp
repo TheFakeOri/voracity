@@ -242,8 +242,8 @@ Front::Ask Front::press(int id) {
       plan.rounds = kRounds[(at + 1) % n];
       break;
     }
-    case IdItems: plan.draft = !plan.draft, settings_.draft = plan.draft, settings_.changed = true; break;
-    case IdCamps: plan.camps = !plan.camps, settings_.camps = plan.camps, settings_.changed = true; break;
+    case IdItems: plan.draft = !plan.draft, settings_.draft = plan.draft, settings_.changed = true, sound_ = "slide"; break;
+    case IdCamps: plan.camps = !plan.camps, settings_.camps = plan.camps, settings_.changed = true, sound_ = plan.camps ? "on" : "off"; break;
     case IdMode: setMode(plan.kind + 1); break;
     case IdMap: plan.map = (plan.map + 1) % int(content_.arenas.size()), settings_.map = plan.map, settings_.changed = true; break;
     case IdForward: return confirm();
@@ -252,7 +252,7 @@ Front::Ask Front::press(int id) {
     case IdRematch: rematch(); sound_ = "lock"; break;
     case IdChange: choose(); break;
     case IdMenu: menu(); break;
-    case IdMastery: mastery_ = !mastery_; break;
+    case IdMastery: mastery_ = !mastery_, sound_ = "page"; break;
     case IdPractice:
       plan.me = shown().def, settings_.fighter = content_.defs[size_t(plan.me)].id, settings_.changed = true;
       progress_.met(plan.me);
@@ -265,7 +265,7 @@ Front::Ask Front::press(int id) {
       else if (id >= IdDye && id < IdMove) {
         const int def = shown().def;
         Look l = progress_.look(def);
-        if (id < IdTitle ? !progress_.dyed(def, id - IdDye) : !progress_.owns(def, id - IdTitle)) { sound_ = "back"; break; }
+        if (id < IdTitle ? !progress_.dyed(def, id - IdDye) : !progress_.owns(def, id - IdTitle)) { sound_ = "deny"; break; }
         (id < IdTitle ? l.dye : l.title) = uint8_t(id - (id < IdTitle ? IdDye : IdTitle));
         progress_.wear(def, l);
       }
@@ -283,7 +283,7 @@ Front::Ask Front::confirm() {
   sound_ = "lock";
   if (screen_ == Screen::Fighter) {
     plan.me = shown().def;
-    settings_.fighter = content_.defs[size_t(plan.me)].id, settings_.changed = true;
+    settings_.fighter = chose_ = content_.defs[size_t(plan.me)].id, settings_.changed = true;
     go(Screen::Rival);
     fill(1);
     focus_.on = die_ ? int(roster_.list.size()) : shown_;
@@ -296,7 +296,7 @@ Front::Ask Front::confirm() {
 }
 
 Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, float dt, bool lobbyWaits) {
-  sound_ = nullptr;
+  sound_ = nullptr, chose_.clear();
   if (!open()) return Ask::None;
   lobbyWaits_ = lobbyWaits;
   age_ += dt, time_ += dt;
@@ -313,7 +313,9 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     sound_ = settingsPage_.sound();
     return Ask::None;
   }
+  if (screen_ == Screen::Results) tally(age_ - dt);
   if (screen_ == Screen::Versus) {
+    if (constexpr float kMeet = .12f; age_ >= kMeet && age_ - dt < kMeet) sound_ = "versus";
     stage_.one.dye(mine(plan.me)), stage_.two.dye(glm::vec3(0));
     const bool ready = late() < 0 && content_.near(plan.place());
     if (plan.crowd()) for (const auto& [seat, x] : row(ui)) {
@@ -386,7 +388,7 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     if (did.pressed >= 0 && did.pressed <= n) {
       const bool click = in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT);
       if (did.pressed == n && several()) { if (die_ && !click) return next(), Ask::None; look(n); }
-      else if (did.pressed == n) random(), focus_.on = shown_;
+      else if (did.pressed == n) { random(), focus_.on = shown_, sound_ = "dice"; return Ask::None; }
       else if (did.pressed != shown_ || die_ || content_.state(shown().def) == Content::Ready::Failed) look(did.pressed);
       else if (several()) next();
       else if (!click) return confirm();         // Enter on the one that already stands there
@@ -554,6 +556,12 @@ void Front::drawOffer(Ui& ui) const {
   for (const Button& x : buttons(ui)) button(ui, x.box, x.text, focus_.on == x.id, true, focus_.lit);
 }
 // What the match has brought, in the upper right corner of the results.
+void Front::tally(float before) {                  // in step with drawGain
+  if (gain_.def < 0) return;
+  constexpr float kFrom = 1.1f, kTo = 1.95f, kEach = .075f, kDone = 2.05f;
+  if (gain_.points > 0 && age_ > kFrom && age_ < kTo && int(age_ / kEach) != int(before / kEach)) sound_ = "counts";
+  if (age_ >= kDone && before < kDone) sound_ = Mastery::levelOf(gain_.before + gain_.points) > Mastery::levelOf(gain_.before) ? "level" : !gain_.news.empty() ? "challenge" : sound_;
+}
 void Front::drawGain(Ui& ui) const {
   if (gain_.def < 0) return;
   const float right = ui.room.x - kEdge, wide = 330, x = right - wide;

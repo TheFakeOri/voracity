@@ -126,6 +126,7 @@ The sounds of Vorago (`orb_*`, `scale_*`, `glowrun_*`, `vorago_*`, `slither_*`, 
 The sounds of Fulmar (`nose_gun_*`, `rocket_*`, `lance_*`, `roll_*`, `fulmar_*` and the others in `tools/make_fulmar_sounds.py`) are calculated by that script, no recording is involved.
 The songs and sounds of Ambrose Pell (`pell_*`) are composed for this game and calculated by `tools/make_pell_sounds.py`, his voice is made from one of the others there.
 The sounds of Phase, the weapons, clouds and portals are calculated by `tools/make_phase_sounds.py`. The voice (`phase_hurt_*`, `phase_death_*`) is made from Halden's there.
+The sounds of what can happen to any fighter, of the water and the night around the arenas, and of the smaller things in the menus are calculated by `tools/make_moment_sounds.py`, no recording is involved.
 The sounds of Tack's rift and glider (`rift_*`, `glider_*`) are calculated by `tools/make_rift_sounds.py`.
 Licence for every recording in the tables: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
 
