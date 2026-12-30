@@ -65,7 +65,7 @@ void Life::stir(glm::vec2 pos, glm::vec2 vel, float strength) {
     drop(lift(pos + dirOf(random_.range(-kPi, kPi)) * random_.range(.1f, .4f), .06f), lift(vel * random_.range(.15f, .45f) + dirOf(random_.range(-kPi, kPi)) * random_.range(.5f, 1.4f), random_.range(1.1f, 2.4f)));
 }
 
-void Life::update(const Content& c, const World& w, glm::vec2 around, const std::vector<Walker>& walkers, float share, float dt) {
+void Life::update(const Content& c, const World& w, glm::vec2 around, const std::vector<Walker>& walkers, const Sees& sees, float share, float dt) {
   if (dt <= 0) return;
   dt = std::min(dt, .1f);
   time_ += dt, around_ = around, share_ = share;
@@ -138,9 +138,12 @@ void Life::update(const Content& c, const World& w, glm::vec2 around, const std:
     l.pos += l.vel * dt, l.turn += l.spin * dt;
     if (l.pos.y < .03f && l.vel.y < 0) l.pos.y = .03f, l.lies = true, l.life = std::min(l.life, l.age + 2.5f);
   }
+  // These shine by themselves, so in the fog they would stand out. Each is asked about every eighth time.
+  ++turn_;
+  const auto look = [&](auto& each) { for (size_t i = 0; i < each.size(); ++i) { auto& o = each[i]; if ((int(i) + turn_) % 8 == 0 || o.age <= dt * 1.5f) o.open = sees(flat(o.pos)); o.shown = approach(o.shown, o.open ? 1.f : 0.f, dt / .25f); } };
+  look(leaves_), look(worms_);
   std::erase_if(leaves_, [&](const Leaf& l) { return l.age >= l.life; });
-  const float coverless = c.covered ? 0.f : 1.f;
-  if (coverless > 0) return;
+  if (!c.covered) return;
   const glm::vec2 half = w.arena().look.coverHalf;
   if ((glows_ -= dt * share) <= 0 && worms_.size() < kWorms) {
     glows_ = .22f;
@@ -157,7 +160,7 @@ void Life::update(const Content& c, const World& w, glm::vec2 around, const std:
   if ((rings_ -= dt * share) <= 0) {
     rings_ = .16f;
     const glm::vec2 at = around + dirOf(random_.range(-kPi, kPi)) * random_.range(1, 15);
-    if (c.renderer->coverAt(at, half).y > .6f) drops_.push_back({at, 0, random_.range(1.1f, 1.8f), random_.range(.22f, .6f)});
+    if (c.renderer->coverAt(at, half).y > .6f && sees(at)) drops_.push_back({at, 0, random_.range(1.1f, 1.8f), random_.range(.22f, .6f)});
   }
   for (Drop& d : drops_) d.age += dt;
   std::erase_if(drops_, [](const Drop& d) { return d.age >= d.life; });
@@ -192,11 +195,11 @@ void Life::emit(FrameScene& s, const Content& c) const {
     const float flutter = l.lies ? 0.f : std::abs(std::sin(l.age * (4 + 2 * hashed(l.seed)) + l.seed));
     Particle p;
     p.pos = l.pos, p.size = l.size, p.angle = l.turn, p.picture = c.leaves[l.lies || flutter < .45f ? 0 : flutter < .85f ? 1 : 2];
-    p.color = glm::vec4(glm::mix(glm::vec3(.34f, .25f, .13f), glm::vec3(.30f, .30f, .14f), hashed(l.seed + 2)) * (.75f + .4f * hashed(l.seed + 4)), saturate(l.age / kAppears) * saturate((l.life - l.age) / .8f));
+    p.color = glm::vec4(glm::mix(glm::vec3(.80f, .30f, .14f), glm::vec3(.78f, .46f, .16f), hashed(l.seed + 2)) * (.75f + .4f * hashed(l.seed + 4)), l.shown * saturate(l.age / kAppears) * saturate((l.life - l.age) / .8f));
     if (p.picture >= 0) s.particles.push_back(p);
   }
   for (const Worm& g : worms_) {
-    const float on = saturate(g.age / .8f) * saturate((g.life - g.age) / .8f) * std::pow(.5f + .5f * std::sin(time_ * 1.8f + g.seed), 2.f);
+    const float on = g.shown * saturate(g.age / .8f) * saturate((g.life - g.age) / .8f) * std::pow(.5f + .5f * std::sin(time_ * 1.8f + g.seed), 2.f);
     s.particles.push_back({g.pos, .13f, glm::vec4(glm::vec3(.42f, .62f, .16f) * .5f, on * .6f)});
     s.particles.push_back({g.pos, .034f, glm::vec4(glm::vec3(.80f, 1.f, .38f) * 2.2f, on)});
   }

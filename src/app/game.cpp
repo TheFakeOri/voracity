@@ -1581,7 +1581,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   waited_ = waits;
   std::vector<Life::Walker> walkers;                      // only who is in sight
   for (size_t i = 0; i < fighters.size(); ++i) if (views_[i].seen > .5f && fighters[i].act != Act::Dead && !absent(fighters[i]) && !docked(fighters[i])) walkers.push_back({views_[i].pos, fighters[i].vel});
-  life_.update(content_, *world_, views_[size_t(eye_)].pos, walkers, content_.renderer->quality() == Quality::Low ? .6f : 1.f, dt);
+  life_.update(content_, *world_, views_[size_t(eye_)].pos, walkers, [&](glm::vec2 p) { return inView(p); }, content_.renderer->quality() == Quality::Low ? .6f : 1.f, dt);
   clockwork(dt);
   carried(dt);
   std::vector<glm::vec2> places;
