@@ -24,10 +24,12 @@ void Life::reset(const Content& c, const World& w) {
   for (const LightDef& l : a.lights) if (l.flicker) flames_.push_back(l.pos);
   if (c.crow < 0) return;
   // Two or three together, all over the place.
-  for (int tries = 0; tries < 200 && crows_.size() < kCrows; ++tries) {
+  const size_t most = std::clamp(size_t(half_.x * half_.y * 4 / 80), size_t(5), kCrows);
+  const glm::vec2 from = w.fighters().empty() ? glm::vec2(0) : w.fighters()[0].pos;
+  for (int tries = 0; tries < 200 && crows_.size() < most; ++tries) {
     glm::vec2 at;
-    if (!perch(c, w, {random_.range(-half_.x, half_.x), random_.range(-half_.y, half_.y)}, 0, 3, at)) continue;
-    for (int n = random_.unit() < .35f ? 1 : random_.unit() < .6f ? 2 : 3; n > 0 && crows_.size() < kCrows; --n) {
+    if (!perch(c, w, from, 5, 42, at)) continue;
+    for (int n = random_.unit() < .35f ? 1 : random_.unit() < .6f ? 2 : 3; n > 0 && crows_.size() < most; --n) {
       Crow crow;
       glm::vec2 by = at + dirOf(random_.range(-kPi, kPi)) * random_.range(.5f, 1.4f);
       if (!free(w, at, by)) by = at;
@@ -50,6 +52,7 @@ bool Life::perch(const Content& c, const World& w, glm::vec2 around, float near,
 void Life::leave(Crow& c, glm::vec2 threat) {
   c.does = Crow::Does::Leaves, c.time = c.clip = 0, c.from = c.pos;
   const glm::vec2 away = safeDir(flat(c.pos) - threat, dirOf(c.facing));
+  if (glm::distance(flat(c.pos), around_) < kSight) flewAt_ = flat(c.pos), ++flew_;
   c.way = dirOf(angleOf(away) + random_.range(-.6f, .6f)), c.gone = random_.range(7, 16);
 }
 void Life::startle(glm::vec2 pos, float radius) {
@@ -66,6 +69,7 @@ void Life::stir(glm::vec2 pos, glm::vec2 vel, float strength) {
 }
 
 void Life::update(const Content& c, const World& w, glm::vec2 around, const std::vector<Walker>& walkers, const Sees& sees, float share, float dt) {
+  flew_ = 0;
   if (dt <= 0) return;
   dt = std::min(dt, .1f);
   time_ += dt, around_ = around, share_ = share;

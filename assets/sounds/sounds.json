@@ -872,6 +872,7 @@
     "item.nest_egg": [{"play": "branches", "volume": -9, "pitch": 1.4}],
     "hatched": [{"play": "bones", "volume": -6, "pitch": 1.5}, {"play": "relief", "at": 0.05, "volume": -4}, {"play": "clink", "at": 0.12, "pitch": 1.4}],
     "item.crooked_coin": [{"play": "clink", "pitch": 1.45}, {"play": "clink", "at": 0.1, "volume": -3, "pitch": 1.6}],
+    "scared.crow": [{"play": "moth_wings", "volume": -9, "pitch": 1.2}, {"play": "moth_wings", "at": 0.14, "volume": -11, "pitch": 1.3}, {"play": "crow", "at": 0.2, "volume": 7}],
     "fire.bone_moth": [{"play": "moth_wings", "volume": -8, "pitch": 1.6}],
     "hit.bone_moth": [{"play": "hit_bullet", "volume": -6}],
     "item.slowing_hex": [{"play": "chain_drop", "volume": 1, "pitch": 0.75}, {"play": "mirror_ring", "at": 0.05, "volume": -10, "pitch": 0.6}],

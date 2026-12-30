@@ -16,6 +16,7 @@ public:
   void stir(glm::vec2 pos, glm::vec2 vel, float strength);       // somebody goes through the leaves, if there are any
   using Sees = std::function<bool(glm::vec2)>;
   void update(const Content&, const World&, glm::vec2 around, const std::vector<Walker>&, const Sees&, float share, float dt);      // around: where the player looks; sees: whether the fog leaves that place open; share: how much of it a weak machine can show
+  const glm::vec2* scared() const { return flew_ > 0 ? &flewAt_ : nullptr; }      // where crows have just been frightened, if any since the last update
   void emit(FrameScene&, const Content&) const;
   static constexpr float kSight = 24;                            // metres from there, beyond which nothing goes on
 private:
@@ -38,7 +39,8 @@ private:
   std::vector<glm::vec2> litter_;                                // where fallen leaves lie
   std::vector<glm::vec3> crowns_;                                // of the trees; y: how high
   std::vector<glm::vec3> flames_;
-  glm::vec2 around_{0}, half_{0};
+  glm::vec2 around_{0}, half_{0}, flewAt_{0};
+  int flew_ = 0;
   int turn_ = 0;
   float time_ = 0, share_ = 1, falls_ = 0, glows_ = 0, rings_ = 0;
   Random random_{911};
