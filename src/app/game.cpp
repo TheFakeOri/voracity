@@ -253,6 +253,10 @@ void Game::choose(int character, int opponent) {
     return;
   }
   nextCharacter_ = nextOpponent_ = -1;
+  if (character != character_) {                 // everybody wears their own colour
+    worn_.clear();
+    if (progress_) { const Look look = progress_->look(character); worn_.push_back({progress_->mastery.color(look.dye), progress_->mastery.title(character, look.title)}); }
+  }
   character_ = character, opponent_ = opponent;
   newMatch();
 }
@@ -415,7 +419,12 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   if (padded_ && m == glm::vec2(0)) input_.move = in.leftStick();
   // A press between two steps reaches the next one. How long it waits for its turn is up to the simulation, which tells both players the same.
   const Fighter& me = world_->fighters()[size_t(me_)];
-  auto slot = [&](int s, bool held, bool pressed) { if (pressed) latched_[s] = World::kStep, refuse(s); input_.hold[s] = held; };
+  auto slot = [&](int s, bool held, bool pressed) {
+    const bool chooses = world_->ability(me, s).onRelease && world_->def(me.def).choices(s) > 1;      // the press only opens the list, and another one may be ready
+    if (pressed) latched_[s] = World::kStep;
+    if (chooses ? !held && !pressed && input_.hold[s] : pressed) refuse(s);
+    input_.hold[s] = held;
+  };
   auto keys = [&](int s, std::initializer_list<int> list, std::initializer_list<Pad> pads, int button = -1) {
     bool held = button >= 0 && in.buttonDown(button), hit = button >= 0 && in.buttonPressed(button);
     for (Pad p : pads) held |= down(p), hit |= pressed(p);
@@ -2095,6 +2104,7 @@ void Game::telegraphs(FrameScene& scene, const Fighter& f, const FighterView& v)
   const float strength = f.id == me_ ? .5f : 1.f, now = f.castTime - (1 - alpha_) * World::kStep;
   const glm::vec2 dir = f.castDir;
   bool leaps = false, cone = false;
+  glm::vec2 lands = v.pos;                       // where a dash straight ahead will have brought it
   const Extent by = world_->extent(f, f.castSlot);
   for (const Effect& usual : world_->castEffects(f)) {
     const Effect e = scaled(usual, by);
@@ -2111,12 +2121,18 @@ void Game::telegraphs(FrameScene& scene, const Fighter& f, const FighterView& v)
         d.shape = DecalShape::Line;
         for (int n = 0; n < e.count; ++n) {
           d.angle = angleOf(dir) + (e.count > 1 ? e.fan * (float(n) / float(e.count - 1) - .5f) : 0.f);
-          d.size = {clearDistance(v.pos, dirOf(d.angle), e.range, e.radius) + e.radius, e.radius * 2};
+          if (e.apart > 0 && e.count > 1) {             // side by side, as they are fired
+            const float off = (float(n) - float(e.count - 1) * .5f) * e.apart;
+            const glm::vec2 side = glm::vec2(dir.y, -dir.x) * (off < 0 ? -1.f : 1.f);
+            d.pos = v.pos + side * clearDistance(v.pos, side, std::abs(off), e.radius);
+          }
+          d.size = {clearDistance(d.pos, dirOf(d.angle), e.range, e.radius) + e.radius, e.radius * 2};
           scene.decals.push_back(d);
         }
         continue;
       case EffectKind::Dash:
         if (e.toAim) continue;                          // where it comes down says more
+        lands = v.pos + dir * clearDistance(v.pos, dir, e.range, def.width());
         d.shape = DecalShape::Arrow; d.size = {e.range, def.radius * 1.6f}; break;
       case EffectKind::Beam: d.shape = DecalShape::Line; d.size = {world_->ray(v.pos, dir, e.range, e.radius, f.team), .10f}; break;
       case EffectKind::Place: case EffectKind::Summon:
@@ -2133,7 +2149,7 @@ void Game::telegraphs(FrameScene& scene, const Fighter& f, const FighterView& v)
         d.shape = DecalShape::Ring; d.pos = f.castPoint; d.size = {e.blind > 0 ? .7f : e.radius, .05f};
         break;
       case EffectKind::AreaBurst: {
-        if (e.range > 0 || leaps) d.pos = f.castPoint;
+        if (e.range > 0 || leaps) d.pos = f.castPoint; else d.pos = lands;
         Decal edge = d;
         edge.shape = DecalShape::Ring; edge.size = {e.radius, .07f}; edge.fill = 1;
         edge.color = glm::vec4(team, .95f * strength * v.seen);

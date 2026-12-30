@@ -57,6 +57,7 @@ struct World::Ops {
   void drawCard(Fighter&);
   void discard(Fighter&, uint8_t code, bool used);
   void cards(Fighter&, const Input&);
+  void foothold(Fighter&, const Input&);
   void grow(Fighter&, const Input&);                // shots that stay in the air
   Thing* hanging(const Fighter&, int id) const;
   void play(const Fighter&, Input&);                // a bot's part in all of this
@@ -178,6 +179,7 @@ struct World::Ops {
   void choose(const Fighter&, Input&);              // a bot in the hangar
   void pilot(const Fighter& self, const Fighter& foe, Input&, bool sight);     // and a bot that only shoots to the left and to the right
   // A swarm (swarm.cpp)
+  void tougher(Fighter&, float before, bool well);
   void muster(Fighter&);                            // the bodies it starts with
   void swarm(Fighter&, Input&);                     // its own keys, before control()
   void unhatched(Fighter&, const Input&);           // takes the place of control() while it has no body

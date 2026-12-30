@@ -4,7 +4,7 @@
 // Items: what they add up to, the shop between the rounds, and their powers.
 namespace vor {
 namespace {
-constexpr float kEps = 1e-4f, kMostCut = .5f;      // waits never get shorter than this share
+constexpr float kEps = 1e-4f, kMostCut = .5f, kSpent = 1000;      // kSpent: for the rest of the round. Waits never get shorter than this share
 float cut(float wait, float by) { return wait * (1 - std::clamp(by, -1.f, kMostCut)); }
 
 void add(Stats& to, const Stats& s, float times = 1) {
@@ -338,8 +338,16 @@ void World::Ops::trade(Fighter& f, uint8_t order) {
   }
   if (w.stats(f).ammo != held) fill(f);
   if (f.act == Act::Dead) return;
-  const float now = w.most(f);
-  f.health = w.phase_ == Phase::Shop ? now : std::clamp(f.health + std::max(0.f, now - before), 1.f, now);
+  tougher(f, before, w.phase_ == Phase::Shop);
+}
+// After its full health has changed. What is gained is there at once, and in the shop everybody is well anyway. A swarm carries it in its bodies.
+void World::Ops::tougher(Fighter& f, float before, bool well) {
+  const float now = w.most(f), more = well ? now : std::max(0.f, now - before);
+  f.health = std::clamp(f.health + more, 1.f, now);
+  if (!w.swarms(f)) return;
+  const float body = w.bodyOf(f), each = more * w.def(f.self).swarm.body;
+  if (f.body > 0) f.body = std::min(f.body + each, body);
+  for (Fighter& o : w.fighters_) if (o.fly && o.owner == f.id && o.act != Act::Dead && o.health > 0) o.health = std::min(o.health + each, body);
 }
 
 void World::Ops::openShop() {
@@ -381,7 +389,7 @@ void World::resume(int rounds, int fighter, const uint8_t (&items)[kItems], cons
       std::fill(std::begin(f.choices), std::end(f.choices), uint8_t(0));
     }
   phase_ = before;
-  for (Fighter& f : fighters_) if (f.brain == Brain::Bot || f.id == fighter) f.health = most(f), ops.fill(f);
+  for (Fighter& f : fighters_) if (f.brain == Brain::Bot || f.id == fighter) ops.tougher(f, 0, true), ops.fill(f);
   events_.clear();
 }
 void World::Ops::closeShop() {
@@ -509,7 +517,7 @@ void World::Ops::release(Fighter& f, int place, glm::vec2 aim, int other) {
   const int before = item;
   item = f.items[place] - 1;
   const PowerDef& p = w.shop().items[size_t(item)].power;
-  f.itemWait[place] = f.itemFor[place] = cut(p.cooldown, w.stats(f).items);
+  f.itemWait[place] = f.itemFor[place] = p.when == When::Fatal ? kSpent : cut(p.cooldown, w.stats(f).items);
   Event& e = emit(p.when == When::Key ? EventKind::ItemUsed : EventKind::ItemSprung, f, norm(aim - f.pos, dirOf(f.facing)));
   e.other = other, e.amount = f.itemWait[place], e.fx = w.shop().items[size_t(item)].id;
   if (w.item(f, place)->trick.kind == Trick::Arsenal) f.itemTime[place] = w.item(f, place)->trick.time;
@@ -682,7 +690,7 @@ void World::Ops::hatch(Fighter& f, int place) {
     Event& e = emit(EventKind::Hatched, f, dirOf(f.facing));
     e.item = item, e.pick = which, e.other = n, e.amount = float(strength) / 4, e.fx = w.shop().items[size_t(item)].id;
   }
-  if (f.act != Act::Dead && f.health > 0) f.health = std::clamp(f.health + std::max(0.f, w.most(f) - before), 1.f, w.most(f));
+  if (f.act != Act::Dead && f.health > 0) tougher(f, before, false);
 }
 
 void World::Ops::again(const Fighter& f, const Effect& e) {
@@ -723,6 +731,7 @@ void World::Ops::late() {
       perform(f, a.effect, f.pos + way * std::max(.1f, a.pos.x), a.slot, a.pick);
       continue;
     }
+    if (a.effect.index >= 0 && f.def != f.self) continue;      // it has other things now
     const glm::vec2 here = f.pos;
     f.pos = a.pos, item = a.item;
     perform(f, a.effect, a.aim);

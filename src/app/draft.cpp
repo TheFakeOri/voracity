@@ -144,7 +144,9 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
     if (!d.about.empty()) {
       y += 6;
       ui.text({x, y}, powerLine(d, d.power.cooldown * (1 - std::min(.5f, w.stats(f).items))), {17, kGlow, kNarrow, .04f});
-      ui.paragraph({x, y + 26}, wide, d.about, {16, with(kBone, .92f)}, 1.4f);
+      Letters about{16, with(kBone, .92f)};     // smaller if it wouldn't end above what stands at the foot
+      while (about.size > 12 && y + 26 + float(Ui::wrap(d.about, wide, about).size()) * about.size * 1.4f > b.bottom() - 62) about.size -= .5f;
+      ui.paragraph({x, y + 26}, wide, d.about, about, 1.4f);
     }
     // At the foot, what would have to go for it
     const int place = w.placeFor(f, id);

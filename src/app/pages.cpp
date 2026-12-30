@@ -37,6 +37,7 @@ bool slides(int row) { return row >= RowVolume && row <= RowMenus; }
 bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, glm::vec2 at, Settings& set, float dt) {
   sound_ = nullptr;
   if (catching_ >= 0) {                        // the next key is the one
+    asks_ = true;
     if (const int code = in.newest(); code == GLFW_KEY_ESCAPE || in.padded() || in.focusLost()) catching_ = -1, sound_ = "back";
     else if (code >= 0 && !Bindings::allowed(code)) sound_ = "deny";
     else if (code >= 0) set.keys.set(catching_, code), set.changed = true, catching_ = -1, sound_ = "press";
@@ -385,13 +386,12 @@ void drawMoveDetails(Ui& ui, const Content& content, const RosterEntry& r, const
   }
 }
 
-void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
+void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own, float pitch) {
   const auto has = [&](bool there) { return !own || there; };
   const auto changes = [&] { for (int s = 0; s < kInputSlots; ++s) if (own->choices(s) > 1) return true; return false; };
   const bool night = has(own && std::any_of(own->things.begin(), own->things.end(), [](const ThingDef& t) { return t.glare.exists(); })), deck = has(own && own->deck.exists()), eyes = has(own && own->eyes.exists()),
              turns = has(own && own->flat), songs = has(own && own->music.exists()), orders = has(own && std::any_of(own->things.begin(), own->things.end(), [](const ThingDef& t) { return t.orders.exists(); }));
   const auto only = [&](const char* name, const char* what) { return own ? std::string(1, char(std::toupper(static_cast<unsigned char>(what[0])))) + (what + 1) : std::string(name) + " only: " + what; };
-  const float pitch = 45;
   const auto line = [&](float used, const std::string& what) {      // two lines rather than one that leaves the screen
     const float from = std::max(150.f, used + 12);
     const Letters large{19, kDim, kNarrow, .03f, 0, .5f}, small{17, kDim, kNarrow, .03f, 0, .5f};
@@ -400,7 +400,7 @@ void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
       const std::vector<std::string> lines = Ui::wrap(what, width - from, small);
       for (size_t i = 0; i < lines.size(); ++i) ui.text({at.x + from, at.y + (float(i) - float(lines.size() - 1) / 2) * 19}, lines[i], small);
     }
-    ui.rect({{at.x, at.y + 22}, {width, 1}}, with(kBone, .06f));
+    ui.rect({{at.x, at.y + pitch / 2}, {width, 1}}, with(kBone, .06f));
     at.y += pitch;
   };
   if (controllerPrompts()) {

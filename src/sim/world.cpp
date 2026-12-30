@@ -210,6 +210,7 @@ void World::step(const Input* byFighter, size_t count) {
 void World::play(const Input* byFighter, size_t count) {
   ++tick_;
   if (script_ && script_->before) rng_ = script_->before;
+  said_.bars = bars(), stepping_ = true;
   said_.before = rng_, said_.in.clear();
   bool everybody = false;                        // all players and bots have made up their minds
   const auto agreed = [&] {
@@ -293,6 +294,7 @@ void World::play(const Input* byFighter, size_t count) {
   ops.rounds();
   for (Fighter& f : fighters_) ops.animate(f, kStep);
   ops.listen();
+  stepping_ = false;
 }
 
 float World::Ops::random() {
@@ -309,7 +311,7 @@ Event& World::Ops::emit(EventKind kind, const Fighter& f, glm::vec2 dir, int slo
 }
 
 bool World::Ops::canHit(int team, const Fighter& t) const {
-  return w.phase_ == Phase::Fighting && t.team != team && t.act != Act::Dead && t.health > 0 && t.invulnerable <= 0;
+  return w.phase_ == Phase::Fighting && t.team != team && t.act != Act::Dead && t.health > 0 && t.invulnerable <= 0 && t.bay != Bay::Then;      // whoever has gone through a window is not here
 }
 
 void World::Ops::face(Fighter& f, glm::vec2 dir, float rate) {
@@ -497,6 +499,7 @@ void World::Ops::control(Fighter& f, const Input& given) {
   const bool hindered = f.castSlot >= 0 || f.stunned > 0 || f.slip > 0;
   const bool leapPressed = in.hold[Slot::Dash] && !m.held[Slot::Dash];
   for (int s = 0; s < kInputSlots; ++s) {
+    const bool old = m.spent[s];                 // the key was down for something else, and coming up it means nothing either
     if (!in.hold[s]) m.spent[s] = false;
     const bool pressed = in.hold[s] && !m.held[s];
     if (d.music.exists()) {
@@ -511,7 +514,7 @@ void World::Ops::control(Fighter& f, const Input& given) {
         continue;
       }
     }
-    const bool lets = w.ability(f, s).onRelease, wanted = lets ? m.held[s] && !in.hold[s] : in.hold[s] && !m.spent[s];
+    const bool lets = w.ability(f, s).onRelease, wanted = lets ? m.held[s] && !in.hold[s] && !old : in.hold[s] && !m.spent[s];
     countDown(m.queue[s]);
     if (wanted) {
       m.buffer[s] = kBuffer;
@@ -565,7 +568,7 @@ void World::Ops::control(Fighter& f, const Input& given) {
       }
       if (!(s == Slot::Dash && w.beam(f)) && !gives(f, s)) continue;        // a dash cuts a beam short
       m.buffer[pressed] = m.queue[pressed] = 0;
-      m.spent[pressed] = pressed != Slot::Attack;
+      m.spent[pressed] = pressed != Slot::Attack && !a.onRelease;      // that key may be down again already, for the next one
       Input to = in;
       if (a.onRelease) to.aim = m.wish[pressed];
       if (d.coil.exists() && s != Slot::Ult) to.aim = f.pos + dirOf(f.facing) * 4.f;      // the pointer only steers, and says where a storm goes

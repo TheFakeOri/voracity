@@ -1424,6 +1424,58 @@ TEST(cards, storeys_make_it_higher_and_blows_bring_it_down) {
   in[1].hold[Attack] = false, w.step(in, 2);
   CHECK(!w.fighters()[0].up() && w.fighters()[0].perch == 0);
 }
+// With the numbers of the game: once a card was always gone before the next one could grow.
+TEST(cards, the_real_orsin_can_stack_them) {
+  std::vector<CharacterDef> defs = shipped();
+  std::rotate(defs.begin(), std::find_if(defs.begin(), defs.end(), [](const CharacterDef& d) { return d.id == "orsin"; }), defs.end());
+  std::string err;
+  CHECK(link(defs, err) && defs[0].id == "orsin");
+  Rig r(flat(), defs, 1, {-4, 0}, Brain::Dummy, {8, 7});
+  r.in.aim = {-1, 0};
+  int most = 0;
+  std::vector<int> grown;
+  for (int i = 0; i < 400; ++i) {
+    r.in.hold[Attack] = i % 40 == 0, r.in.grow = i % 40 > 11 && i % 40 < 30;
+    r.step();
+    if (count(r.w, EventKind::Grown)) grown.push_back(i);
+    for (const Thing& t : r.w.things()) most = std::max(most, int(t.level));
+  }
+  CHECK(most == 3 && grown.size() == 3 && grown[1] - grown[0] >= 150);
+}
+// Whatever goes off a second time can be saved in between. Once a world in which the ultimate of the first fighter did wasn't accepted.
+TEST(items, what_is_still_to_come_can_be_saved) {
+  std::vector<CharacterDef> defs = shipped();
+  ShopDef shop;
+  std::string err;
+  CHECK(link(defs, err) && loadShop(VOR_ASSETS "/items.json", shop, err));
+  int again = 0;
+  for (int who = 0; who < int(defs.size()); ++who) {
+    if (defs[size_t(who)].summon.life > 0) continue;
+    for (const char* id : {"car_battery", "borrowed_hour"}) for (int slot = Skill; slot < kInputSlots; ++slot) {
+      World w(flat(), defs, 5, shop);
+      w.addFighter(who, 0, Brain::Human, {-2, 0}), w.addFighter(0, 1, Brain::Human, {1, 0});
+      w.market(Market::Open), w.seat();
+      Input in[2];
+      in[0].aim = {1, 0}, in[1].aim = {-2, 0};
+      while (w.phase() == Phase::Countdown) w.step(in, 2);
+      const int item = shop.find(id);
+      if (item < 0) break;
+      in[0].order = buying(item), w.step(in, 2), in[0].order = 0, w.step(in, 2);
+      if (shop.items[size_t(item)].imbue) in[0].order = imbuing(0, slot), w.step(in, 2), in[0].order = 0, w.step(in, 2);
+      Fighter& me = const_cast<Fighter&>(w.fighters()[0]);
+      std::fill(std::begin(me.cooldown), std::end(me.cooldown), 0.f), me.rage = 100, me.health = 1;
+      for (int i = 0; i < 130; ++i) {
+        in[0].hold[slot] = i < 8;
+        w.step(in, 2);
+        again += count(w, EventKind::ItemSprung);
+        if (i % 3) continue;
+        World copy = w;
+        if (!copy.load(w.save()) || copy.checksum() != w.checksum()) { std::printf("  %s, %s, key %d\n", defs[size_t(who)].id.c_str(), id, slot); CHECK(false); break; }
+      }
+    }
+  }
+  CHECK(again > 20);
+}
 TEST(cards, sacrifices_go_by_kind) {
   auto cast = table();
   cast[2].summon.kind = "beast", cast[3].summon.kind = "warden", cast[4].summon.kind = "beast";
@@ -6322,6 +6374,24 @@ TEST(swarm, starts_with_three_and_hatches_up_to_five) {
   CHECK(r.w.bodies(r.me()) == 5);
   for (int i = 0; i < 4; ++i) CHECK(glm::distance(r.fly(i).pos, r.me().pos) < 2);
 }
+TEST(swarm, what_is_bought_reaches_every_body) {
+  Swarm r;
+  std::string err;
+  ShopDef shop;
+  CHECK(loadShop(VOR_ASSETS "/items.json", shop, err));
+  World w(flat(), Swarm::who(), 1, shop);
+  w.addFighter(0, 0, Brain::Human, {0, 0}), w.addFighter(1, 1, Brain::Human, {6, 0});
+  w.playTo(1, 100), w.market(Market::Rounds);
+  Input in[2];
+  for (int i = 0; i < 600 && w.phase() != Phase::Shop; ++i) w.step(in, 2);
+  CHECK(w.phase() == Phase::Shop);
+  const float before = w.fighters()[0].body;
+  const auto whole = [&] { for (const Fighter& f : w.fighters()) if (f.id == 0 || (f.fly && f.act != Act::Dead)) if (std::abs((f.fly ? f.health : f.body) - w.bodyOf(w.fighters()[0])) > .01f) return false; return true; };
+  in[0].order = buying(shop.find("thick_hide")), w.step(in, 2), in[0].order = 0, w.step(in, 2);
+  CHECK(w.fighters()[0].items[0] && w.fighters()[0].body > before && whole());
+  in[0].order = selling(0), w.step(in, 2);
+  CHECK(!w.fighters()[0].items[0] && std::abs(w.fighters()[0].body - before) < .01f && whole());
+}
 TEST(swarm, what_hurts_one_hurts_all_but_no_more_than_it_had) {
   Swarm r({1.6f, 0}, Brain::Dummy);
   const float full = r.me().health, one = r.w.bodyOf(r.me());
@@ -6943,6 +7013,37 @@ TEST(clock, the_key_goes_through_as_well) {
   CHECK(r.w.window().inside && glm::distance(r.traveller().pos, at) < 1.2f);      // unless who he was still stands there
   r.step(30), r.tap(Ult);
   CHECK(r.w.window().open && !r.w.window().inside && r.me().bay == Bay::Out);
+}
+// The replay once let everything happen that had been refused while the window was open.
+TEST(clock, what_was_refused_does_not_happen_after_all) {
+  for (const int slot : {int(Skill), int(Skill2), int(Ult)}) {
+    Clock r;
+    r.step(320), r.open(), r.enter();
+    r.step(20), r.tap(Ult);
+    CHECK(r.w.window().open && !r.w.window().inside);
+    r.step(40);
+    if (slot != Ult) CHECK(!r.w.ready(r.me(), slot));
+    const int before = r.casts;
+    if (slot != Ult) r.tap(slot);
+    r.step(320);
+    CHECK(!r.w.window().open && r.casts == before);
+    CHECK(r.told(EventKind::Parted) == 0 && r.told(EventKind::Lent) == 0 && r.me().split == 0 && r.me().loan == 0 && r.me().bay == Bay::Out);
+  }
+  Clock r;                                       // too early for a window, and then it is opened behind that press
+  r.step(280), r.own().cooldown[Ult] = 0, r.tap(Ult);
+  CHECK(!r.w.window().open);
+  r.step(60), r.open(), r.enter(), r.shootThere(60);
+  const float left = r.me().cooldown[Ult];
+  r.step(320);
+  CHECK(r.me().cooldown[Ult] <= left && r.told(EventKind::Opened) == 1);
+}
+TEST(clock, whoever_is_in_the_past_is_not_here) {
+  Clock r({3, 0});
+  r.step(320), r.open(), r.enter();
+  r.own().health = 5, r.own().invulnerable = 0;
+  r.foes.aim = r.me().pos, r.theirs().pos = r.me().pos + vec2(1, 0), r.foes.hold[Attack] = true;
+  r.step(150);
+  CHECK(r.w.window().inside && r.me().health == 5 && r.me().bay == Bay::Then);
 }
 TEST(clock, whoever_dies_there_is_dead) {
   Clock r;

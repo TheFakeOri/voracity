@@ -159,7 +159,7 @@ private:
   std::vector<CharacterDef> defs_;
   ShopDef shop_;
   bool playable(int c) const { return c >= 0 && size_t(c) < defs_.size() && !defs_[size_t(c)].hidden; }
-  std::string version_, status_;
+  std::string version_, status_, passing_;                  // passing_: a status that is old news after passes_
   std::vector<std::string> told_;
   Stage stage_ = Stage::Off;
   bool hosting_ = false, local_ = false, called_ = false, running_ = false;
@@ -173,7 +173,7 @@ private:
   double turnAt_ = 0;                               // when this turn began, for the host
   uint8_t edition_ = 0;                             // of the rules: being ready counts for one edition only
   uint8_t wish_ = 0;                                // counts what a guest asked for, so that older news don't undo it
-  double now_ = 0, since_ = 0, toldAt_ = 0, startsAt_ = -1;    // since_: when the stage began
+  double now_ = 0, since_ = 0, toldAt_ = 0, startsAt_ = -1, passes_ = 0;    // since_: when the stage began
   std::optional<Invitation> invitation_;
 
   std::unique_ptr<Transport> wire_;

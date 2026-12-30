@@ -249,7 +249,7 @@ void OnlineMenu::press(const Button& b) {
     case Do::Invite: if (steam::invite(b.who)) invited_[b.who] = now_; break;
     case Do::OtherFriends: firstFriend_ += kFriends; if (firstFriend_ >= steam::friendsOnline().size()) firstFriend_ = 0; break;
     case Do::SteamWindow: steam::openInviteWindow(); break;
-    case Do::Leave: session_.leave(); friendsOpen_ = false; focus_.on = idOf({{}, Do::Quick, "", ""}); sound_ = "back"; break;
+    case Do::Leave: session_.leave(); if (!steam::running()) steam::start(steamProblem_); friendsOpen_ = false; focus_.on = idOf({{}, Do::Quick, "", ""}); sound_ = "back"; break;
     default: break;
   }
 }
@@ -287,7 +287,7 @@ OnlineMenu::Went OnlineMenu::update(const InputLayer& in, glm::vec2 pointer, glm
   } else turn_ = 0, marked_ = -1;
   if (in.back()) {       // never leaves a lobby by accident
     sound_ = "back";
-    if (waiting()) session_.leave();
+    if (waiting()) { session_.leave(); if (!steam::running()) steam::start(steamProblem_); }
     else if (friendsOpen()) friendsOpen_ = false;
     else if (!inLobby() || !session_.me().ready) return Went::Back;
     else session_.ready(false);
@@ -482,7 +482,7 @@ void OnlineMenu::drawButton(Ui& ui, const Button& b) const {
       if (on) {
         const Letters l{16, kBone, kNarrow, .04f, 1, 0};
         const std::string& name = content_.defs[size_t(r.def)].name;
-        const Box tag{{b.box.mid().x - Ui::width(name, l) / 2 - 10, b.box.pos.y - 28}, {Ui::width(name, l) + 20, 24}};
+        const Box tag{{b.box.mid().x - Ui::width(name, l) / 2 - 10, b.box.bottom() - 27}, {Ui::width(name, l) + 20, 24}};      // above it there is the line about how things stand
         ui.rect(tag, with(kInk, .95f), 2), ui.frame(tag, with(kBrass, .6f), 1, 2), ui.text(tag.mid(), name, l);
       }
       return;
@@ -579,7 +579,7 @@ void OnlineMenu::drawNotice(FrameScene& s, glm::vec2 screen) const {
   s.layer();
   Ui ui(s, screen, uiScale(screen));
   if (!i) {
-    const std::string line = session_.matchIsOn() ? "The others are still fighting. You are in the next match" : session_.company() ? std::to_string(session_.people()) + " players in the lobby. They wait for you" : "Your lobby is open. Nobody has joined yet";
+    const std::string line = session_.matchIsOn() ? "The others are still fighting. You are in the next match" : session_.company() ? (session_.people() == 2 ? std::string("Another player waits") : std::to_string(session_.people() - 1) + " other players wait") + " for you in the lobby" : "Your lobby is open. Nobody else is in it";
     const Letters l{17, kDim, kNarrow, .04f, 0, 0};
     const Box b{{ui.room.x - Ui::width(line, l) - 66, 18}, {Ui::width(line, l) + 48, 36}};
     ui.rect(b, with(kInk, .82f), 2);
