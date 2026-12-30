@@ -25,6 +25,7 @@ void Performer::perform(const Content& c) {
   const Cue cue = cue_;
   cue_ = Cue::None;
   fell_ = cue == Cue::Fall;
+  if (cue != Cue::None) won_ = cue == Cue::Win, cheers_ = .5f;
   const auto named = [&](const std::string& name) { for (size_t i = 0; i < look.info.size(); ++i) if (look.info[i].name == name) return int(i); return -1; };
   const auto clip = [&](int i, bool stay = false) {
     if (i < 0) return;
@@ -67,6 +68,7 @@ void Performer::update(const Content& c, float dt, float facing) {
       actor_.reset(c.kits[size_t(def)].get(), facing);
       static uint32_t came = 0;
       eyes_ = ++came;
+      manner_.reset(&c.looks[size_t(def)].rig, came);
     }
   } else if (def_ >= 0) shown_ = std::min(1.f, shown_ + dt / .45f);
   if (def_ < 0) return;
@@ -76,11 +78,19 @@ void Performer::update(const Content& c, float dt, float facing) {
   if (actor_.ready()) {
     std::vector<Actor::Cue> ignored;
     actor_.update({{0, 0}, facing, false}, 0, dt, ignored);
-    return;
+  } else {
+    left_ -= dt;
+    if (left_ <= 0) anim_.play(look.clips.idle, 0, look.clips.idle >= 0 ? look.info[size_t(look.clips.idle)].duration : 0, true);
+    anim_.advance(dt, 1);
   }
-  left_ -= dt;
-  if (left_ <= 0) anim_.play(look.clips.idle, 0, look.clips.idle >= 0 ? look.info[size_t(look.clips.idle)].duration : 0, true);
-  anim_.advance(dt, 1);
+  const Kit* kit = c.kits[size_t(def_)].get();
+  const int idle = actor_.ready() ? actor_.idles() : look.clips.idle;
+  Manner::Now now;                               // it breathes, shifts its weight and sets its feet when it is turned round, as in a fight
+  now.scale = look.scale, now.facing = (actor_.ready() ? actor_.facing() : facing) + look.yaw, now.chest = facing, now.down = fell_;
+  now.lefty = kit && !kit->carried.empty(), now.joined = now.lefty || (size_t(idle) < look.rig.apart.size() && look.rig.apart[size_t(idle)] < .36f * look.rig.tall / 1.68f);
+  now.still = !fell_ && (actor_.ready() ? !actor_.whole() : left_ <= 0), now.free = !fell_ && (actor_.ready() ? !actor_.busy() : left_ <= 0);
+  if (won_ && now.free && !manner_.doing() && (cheers_ -= dt) <= 0) manner_.begin((key_ + int(idle_)) % 3 ? Gesture::Cheer : Gesture::Raise), cheers_ = 3.2f + 1.5f * std::fmod(idle_, 1.f);
+  manner_.update(now, dt);
 }
 void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at, glm::vec3 rim) const {
   if (def_ < 0 || shown_ <= 0) return;
@@ -92,6 +102,7 @@ void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at,
   i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), at + glm::vec3(0, up, 0)), facing + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(c.defs[size_t(def_)].swarm.exists() ? 1.f : look.scale));      // one of a swarm is shown large, or nobody could see what it looks like
   if (actor_.ready()) actor_.pose(i);
   else anim_.apply(i);
+  manner_.apply(i);
   if (c.defs[size_t(def_)].rage.exists()) i.glow = .25f;
   if (const Kit* kit = c.kits[size_t(def_)].get(); kit && !kit->coil.pieces.empty()) {      // reared up over its own coils
     const CoilLook& look = kit->coil;

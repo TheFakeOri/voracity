@@ -685,10 +685,81 @@ bool poseBody(const ModelData& m, const Instance& in, PoseScratch& s) {
   evaluatePose(m, in.clipA, in.timeA, in.clipB, in.timeB, in.blend, s, {in.clipLegs, in.timeLegs, in.legs, in.twist}, {in.clipOld, in.timeOld, in.old});
   return true;
 }
+// Turns a node and what hangs on it about a place, and moves it.
+void turnTree(const ModelData& m, int node, const glm::quat& q, glm::vec3 about, glm::vec3 by, PoseScratch& s) {
+  const glm::mat3 r(q);
+  const auto place = [&](glm::mat4& g) {
+    for (int c = 0; c < 3; ++c) g[c] = glm::vec4(r * glm::vec3(g[c]), g[c].w);
+    g[3] = glm::vec4(r * (glm::vec3(g[3]) - about) + about + by, g[3].w);
+  };
+  s.masked.assign(m.nodes.size(), 0);
+  s.masked[size_t(node)] = 1;
+  place(s.globals[size_t(node)]);
+  for (size_t i = size_t(node) + 1; i < m.nodes.size(); ++i)            // parents come first
+    if (const int p = m.nodes[i].parent; p >= 0 && s.masked[size_t(p)]) s.masked[i] = 1, place(s.globals[i]);
+}
+glm::quat turnOf(const glm::mat4& g) {
+  const glm::vec3 x(g[0]), y(g[1]), z(g[2]);
+  const float a = glm::length(x), b = glm::length(y), c = glm::length(z);
+  return a > 1e-9f && b > 1e-9f && c > 1e-9f ? glm::normalize(glm::quat_cast(glm::mat3(x / a, y / b, z / c))) : glm::quat(1, 0, 0, 0);
+}
+glm::quat between(glm::vec3 a, glm::vec3 b) {
+  const float la = glm::length(a), lb = glm::length(b);
+  if (la < 1e-6f || lb < 1e-6f) return {1, 0, 0, 0};
+  a /= la, b /= lb;
+  const float d = glm::dot(a, b);
+  if (d < -.9999f) return glm::angleAxis(3.14159265f, glm::normalize(std::abs(a.x) < .9f ? glm::cross(a, glm::vec3(1, 0, 0)) : glm::cross(a, glm::vec3(0, 1, 0))));
+  const glm::vec3 c = glm::cross(a, b);
+  return glm::normalize(glm::quat(1 + d, c.x, c.y, c.z));
+}
+void reach(const ModelData& m, const Reach& r, glm::vec3 goal, PoseScratch& s) {
+  const auto at = [&](int n) { return glm::vec3(s.globals[size_t(n)][3]); };
+  const glm::vec3 root = at(r.upper), joint = at(r.lower), end = at(r.end);
+  const float a = glm::distance(root, joint), b = glm::distance(joint, end), w = glm::clamp(r.weight, 0.f, 1.f);
+  if (a < 1e-5f || b < 1e-5f) return;
+  glm::vec3 out(0);                                                    // where the joint goes out
+  if (r.from >= 0) {
+    const glm::quat turned = turnOf(s.globals[size_t(r.from)]) * glm::inverse(turnOf(m.restGlobals[size_t(r.from)]));
+    goal = at(r.from) + turned * r.to, out = turned * r.elbow;
+  }
+  goal = glm::mix(end, goal, w);
+  glm::vec3 way = goal - root;
+  float far = glm::length(way);
+  if (far < 1e-5f) return;
+  way /= far;
+  far = glm::clamp(far, std::abs(a - b) * 1.001f + 1e-4f, (a + b) * .9995f);
+  const auto beside = [&](glm::vec3 v) { v -= way * glm::dot(v, way); const float l = glm::length(v); return l > 1e-5f ? v / l : glm::vec3(0); };
+  glm::vec3 side = beside(joint - root);
+  if (out != glm::vec3(0)) side = beside(glm::mix(side, beside(out), w));
+  if (side == glm::vec3(0)) side = beside({0, 0, 1});
+  const float along = (a * a - b * b + far * far) / (2 * far), off = std::sqrt(std::max(0.f, a * a - along * along));
+  const glm::vec3 bent = root + way * along + side * off;
+  const glm::quat first = between(joint - root, bent - root);
+  turnTree(m, r.upper, first, root, {}, s);
+  const glm::quat second = between(at(r.end) - at(r.lower), root + way * far - at(r.lower));
+  turnTree(m, r.lower, second, at(r.lower), {}, s);
+  if (r.from < 0) turnTree(m, r.end, glm::angleAxis(r.turn * w, glm::vec3(0, 1, 0)) * glm::inverse(second * first), at(r.end), {}, s);
+  else if (r.keep > 0) turnTree(m, r.end, glm::slerp(glm::quat(1, 0, 0, 0), glm::inverse(second * first), r.keep * w), at(r.end), {}, s);
+}
+void giveWay(const ModelData& m, const Instance& in, PoseScratch& s) {
+  const auto valid = [&](int n) { return n >= 0 && size_t(n) < m.nodes.size(); };
+  std::vector<glm::vec3>& goals = s.goals;                             // of the feet: the ground doesn't move with the hips
+  goals.clear();
+  for (const Reach& r : in.reaches) goals.push_back(r.from < 0 && valid(r.end) ? glm::vec3(s.globals[size_t(r.end)][3]) + r.to : glm::vec3(0));
+  if (valid(in.hips) && in.shift != glm::vec3(0)) turnTree(m, in.hips, {1, 0, 0, 0}, {}, in.shift, s);
+  for (const Bend& b : in.bends) if (valid(b.node)) turnTree(m, b.node, b.turn, glm::vec3(s.globals[size_t(b.node)][3]), {}, s);
+  for (size_t i = 0; i < in.reaches.size(); ++i)
+    if (const Reach& r = in.reaches[i]; valid(r.upper) && valid(r.lower) && valid(r.end) && r.weight > 0 && r.from < int(m.nodes.size())) reach(m, r, goals[i], s);
+}
 }  // namespace
 
 bool poseInstance(const ModelData& m, const Instance& in, PoseScratch& s) {
-  const bool posed = poseBody(m, in, s);
+  bool posed = poseBody(m, in, s);
+  if (!in.bends.empty() || !in.reaches.empty() || in.hips >= 0) {
+    if (!posed) s.globals = m.restGlobals;
+    giveWay(m, in, s);
+    posed = true;
+  }
   if (m.blink.channels.empty() || !(in.blink > 0)) return posed;
   if (!posed) s.globals = m.restGlobals;
   s.a.resize(m.nodes.size());

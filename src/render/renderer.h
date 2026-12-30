@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 struct GLFWwindow;
 namespace vor {
 using ModelId = int32_t;                       // -1 is invalid
@@ -18,6 +19,15 @@ struct Camera { glm::vec3 eye{0,16,9}, target{0}; float fovY = 0.6f, nearZ = 0.5
 // One more clip on top of the pose below it. `mask` is a node whose subtree the clip moves, -1 = the whole model.
 struct ClipLayer { int clip = -1; float time = 0, weight = 1; int mask = -1; };
 struct NodeTurn { int node = -1; float yaw = 0; };  // turns a node and what hangs on it around the model's up axis, after the clips
+// What a body does that no clip knows about, made after the clips, in the space of the model (x to its left, y up, z ahead) and in this order.
+struct Bend { int node = -1; glm::quat turn{1, 0, 0, 0}; };        // turns a node and what hangs on it about where the node is
+// A hand or a foot goes to a place, and the two bones above it follow.
+struct Reach { int upper = -1, lower = -1, end = -1;
+  glm::vec3 to{0};                             // metres. With `from` a place beside that node, which turns with it. Without: how far from where the clips have it, whatever the hips do
+  int from = -1; float weight = 1;
+  glm::vec3 elbow{0};                          // the side on which the joint in between goes out, seen as `to` is; 0 = where it is
+  float turn = 0;                              // without `from`: radians it turns about the upright line. It keeps its slant
+  float keep = 0; };                           // with `from`: 0..1, how far the hand, and what is in it, keeps its slant too
 struct Instance {
   ModelId model = -1; glm::mat4 transform{1};
   int clipA = -1, clipB = -1;                  // indexes into ModelInfo::clips; -1 is bind pose
@@ -42,6 +52,8 @@ struct Instance {
   float reach = 0;                             // metres from the camera after which it is not drawn any more; 0 = however far
   std::vector<ClipLayer> layers;               // if not empty, these make the pose, bottom first, and clipA and clipB are ignored
   std::vector<NodeTurn> turns;                 // only together with layers
+  int hips = -1; glm::vec3 shift{0};           // this node, with all that hangs on it, is moved by so much before the bends
+  std::vector<Bend> bends; std::vector<Reach> reaches;      // nobody has these without a skeleton
   std::vector<int> hidden;                     // nodes whose meshes are not drawn
   std::vector<glm::mat4> bones;                // where the joints of its skin are, in their order and relative to `transform`, instead of any clip.
                                                // Of a model that can fall apart: how each of its chunks has moved since it was whole
@@ -139,6 +151,7 @@ public:
   bool fetched(const std::string& relPath) const;  // loadModel won't have to wait: it is loaded, read, or was never asked for
   // One picture for the whole ground: red moss, green water, blue mist, alpha how open the sky is there. Optional.
   bool loadCover(const std::string& relPng, std::string& error);
+  glm::vec4 coverAt(glm::vec2 pos, glm::vec2 half) const;        // roughly what that picture says about a place of the ground, 0..1. half: Environment::coverHalf
   bool loadPage(const Page&, std::string& error);       // for FrameScene::page
   void patchPage(glm::ivec2 at, glm::ivec2 size, const std::vector<uint8_t>& walls);      // replaces a piece of Page::walls
   bool loadEnvironment(const std::string& relHdr, std::string& error); // equirect .hdr; optional, has a built-in sky fallback
@@ -149,6 +162,8 @@ public:
   void setBreakable(const std::map<std::string, bool>& relPaths);
   const ModelInfo& info(ModelId) const;
   int node(ModelId, const std::string& name) const;       // -1 when the model has no node of that name
+  struct NodeInfo { std::string name; int parent = -1; glm::vec3 at{0}; };       // at: where it is as long as no clip moves it
+  std::vector<NodeInfo> nodes(ModelId) const;             // parents come before children
   bool nodeTransform(const Instance&, int node, glm::mat4& world) const; // where a node of a posed instance is; ignores Instance::parent
   void resize(int w, int h);                              // framebuffer pixels; 0x0 = minimised, draw() then does nothing
   // The inset is a second, small picture that the interface can show as kInset. It is kept until the next one, so it needs no redrawing every frame.

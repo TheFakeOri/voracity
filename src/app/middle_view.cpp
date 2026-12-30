@@ -43,12 +43,15 @@ bool Game::middle(const Event& e) {
     hud_.note(e.fighter == me_ ? "The prize is yours" : (ours ? nameOf(e.fighter) + " took the prize for you all" : crowd() ? nameOf(e.fighter) + " took the prize" : "Your opponent took the prize"), ours ? prizeColor_ : glm::vec3(.92f, .45f, .36f));
     if (sounds_) sounds_->flat("prize", ours ? "taken" : "lost");
     camera_.shake(.15f * nearness(e.pos));
+    if (const FighterView& taker = views_[size_t(e.fighter)]; taker.seen > .5f) effects_.reward(ground(world_->arena().prize.pos, world_->arena().prize.height), taker.pos, shine(e.pick), e.pick == Prize::Hoard), views_[size_t(e.fighter)].manner.begin(Gesture::Raise);
     return true;
   }
   if (e.kind != EventKind::Pinged) return false;
   if (!ours) return true;
   std::erase_if(pings_, [&](const Ping& p) { return p.by == e.fighter; });
   pings_.push_back({e.pos, e.fighter, e.pick != 0, 0});
+  FighterView& caller = views_[size_t(e.fighter)];
+  if (all[size_t(e.fighter)].castSlot < 0) caller.manner.begin(e.pick ? Gesture::Raise : Gesture::Point, wrapAngle(angleOf(e.pos - caller.pos) - caller.facing));
   if (sounds_) sounds_->flat("ping", e.pick ? "help" : "go");
   if (e.fighter != me_) hud_.note(nameOf(e.fighter) + (e.pick ? " needs help" : " calls you"), e.pick ? glm::vec3(1.f, .55f, .40f) : glm::vec3(.62f, .86f, .78f));
   return true;

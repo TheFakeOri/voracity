@@ -2,6 +2,8 @@
 // and what counts is how much of each one is in the picture from frame to frame.
 #include "app/actor.h"
 #include "app/animator.h"
+#include "app/manner.h"
+#include "render/gltf.h"
 #include "app/mathx.h"
 #include <cmath>
 #include <cstdio>
@@ -163,6 +165,105 @@ void eyes_shut_only_for_a_moment() {
   CHECK(together < most);
 }
 }
+// A real model with its joints, posed as the renderer does it, but without a graphics card.
+struct Figure {
+  ModelData m;
+  Rig rig;
+  Manner manner;
+  PoseScratch s;
+  Figure(const char* file) {
+    std::string error;
+    TextureRules small;
+    small.figures = small.things = 4;
+    CHECK(loadGltf(std::string(VOR_ASSETS) + "/models/" + file, small, [](size_t n, const std::function<void(size_t)>& f) { for (size_t i = 0; i < n; ++i) f(i); }, m, error));
+    std::vector<Renderer::NodeInfo> nodes;
+    for (size_t i = 0; i < m.nodes.size(); ++i) nodes.push_back({m.nodes[i].name, m.nodes[i].parent, glm::vec3(m.restGlobals[i][3])});
+    rig = Rig::of(nodes);
+    manner.reset(&rig, 1);
+  }
+  Instance step(const Manner::Now& n, float dt) { manner.update(n, dt); Instance i; manner.apply(i); poseInstance(m, i, s); return i; }
+  glm::vec2 foot(size_t leg, const Manner::Now& n) const {      // where in the world
+    const glm::vec3 p(s.globals[size_t(rig.legs[leg].end)][3]);
+    return n.pos + (glm::vec2(std::cos(n.facing), -std::sin(n.facing)) * p.x + dirOf(n.facing) * p.z) * n.scale;
+  }
+};
+void feet_stay_where_they_are_while_the_body_turns() {
+  for (const char* file : {"hask/hask.glb", "ismene/ismene.glb"}) {
+    Figure f(file);
+    CHECK(f.rig.legs.size() == (std::string(file).starts_with("ismene") ? 8u : 2u));
+    Manner::Now n;
+    n.still = true, n.idles = 0;
+    for (int i = 0; i < 60; ++i) f.step(n, kDt);
+    std::vector<glm::vec2> was;
+    for (size_t l = 0; l < f.rig.legs.size(); ++l) was.push_back(f.foot(l, n));
+    float slid = 0;
+    int steps = 0, moving = 0;
+    for (int i = 0; i < 180; ++i) {
+      n.facing += 1.6f * kDt;
+      f.step(n, kDt);
+      steps += f.manner.stepped();
+      int now = 0;
+      for (size_t l = 0; l < was.size(); ++l) { const glm::vec2 p = f.foot(l, n); const float d = glm::distance(p, was[l]); if (d > .012f) ++now; else slid = std::max(slid, d); was[l] = p; }
+      moving = std::max(moving, now);
+    }
+    CHECK(steps >= 6 && steps < 40);
+    CHECK(slid < .012f);
+    CHECK(moving <= int(was.size()) / 2);         // the others carry it
+  }
+}
+void a_hand_goes_where_a_gesture_sends_it() {
+  Figure f("maud/maud.glb");
+  CHECK(f.rig.person() && f.rig.coated);
+  Manner::Now n;
+  n.still = n.free = true, n.idles = 0;
+  for (int i = 0; i < 30; ++i) f.step(n, kDt);
+  const auto up = [&](int side) { return f.s.globals[size_t(f.rig.hand[side])][3].y - f.s.globals[size_t(f.rig.head)][3].y; };
+  const float before = up(0);
+  f.manner.begin(Gesture::Raise);
+  for (int i = 0; i < 27; ++i) f.step(n, kDt);
+  CHECK(before < -.3f && up(0) > .1f);
+  n.free = false;                                  // a move of the rules needs the hand
+  for (int i = 0; i < 12; ++i) f.step(n, kDt);
+  CHECK(!f.manner.doing() && up(0) < -.3f);
+}
+void nothing_flies_apart() {
+  for (const char* file : {"orsin/orsin.glb", "hero.glb"}) {
+    Figure f(file);
+    std::mt19937 r(5);
+    const auto unit = [&] { return std::uniform_real_distribution<float>(0, 1)(r); };
+    Manner::Now n;
+    for (int i = 0; i < 4000; ++i) {
+      if (i % 20 == 0) {
+        n.vel = unit() < .4f ? glm::vec2(0) : dirOf(unit() * 6.28f) * unit() * 30.f, n.still = n.vel == glm::vec2(0) && unit() < .8f, n.free = unit() < .7f;
+        n.stunned = unit() < .2f, n.blinded = unit() < .1f, n.held = unit() < .1f, n.cold = unit() < .2f ? unit() : 0, n.health = unit(), n.facing = unit() * 6.28f - 3.14f;
+        if (unit() < .3f) f.manner.blow(dirOf(unit() * 6.28f), 1);
+        if (unit() < .3f) f.manner.begin(Gesture(1 + int(unit() * (float(Gesture::Count) - 1.01f))), unit() * 6 - 3);
+      }
+      n.pos += n.vel * kDt;
+      const Instance in = f.step(n, unit() < .1f ? .2f : kDt);
+      CHECK(glm::length(in.shift) < .4f);
+      for (const Bend& b : in.bends) CHECK(std::isfinite(b.turn.w) && std::abs(glm::length(b.turn) - 1) < .001f);
+      const glm::vec3 head(f.s.globals[size_t(f.rig.head)][3]);
+      CHECK(head.y > f.rig.tall * .55f && head.y < f.rig.tall * 1.1f && std::abs(head.x) < .8f && std::abs(head.z) < .8f);
+      if (failures > 5) return;
+    }
+  }
+}
+void a_slow_machine_sees_the_same() {
+  glm::vec3 at[2];
+  for (int k = 0; k < 2; ++k) {
+    Figure f("orsin/orsin.glb");
+    Manner::Now n;
+    n.vel = {0, 5}, n.idles = 0;
+    const int each = k ? 1 : 4;
+    for (int i = 0; i < 240; ++i) {
+      if (i == 200) n.vel = {0, 0}, f.manner.blow({1, 0}, .5f);
+      if (i % each == each - 1 || i < 0) f.step(n, float(each) / 120);
+    }
+    at[k] = glm::vec3(f.s.globals[size_t(f.rig.head)][3]);
+  }
+  CHECK(glm::distance(at[0], at[1]) < .03f);
+}
 int main() {
   eyes_shut_only_for_a_moment();
   a_move_ends_in_the_upper_body_while_the_legs_run();
@@ -171,6 +272,10 @@ int main() {
   nothing_jumps_however_fast_the_moves_follow();
   a_late_move_catches_up();
   other_bodies_do_not_jump_either();
-  std::printf("7 tests, %d failures\n", failures);
+  feet_stay_where_they_are_while_the_body_turns();
+  a_hand_goes_where_a_gesture_sends_it();
+  nothing_flies_apart();
+  a_slow_machine_sees_the_same();
+  std::printf("11 tests, %d failures\n", failures);
   return failures ? 1 : 0;
 }

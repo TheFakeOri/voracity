@@ -47,7 +47,7 @@ void Eyes::hurt(glm::vec2 towards, float strength) {
 }
 
 void Eyes::update(const World& world, const Fighter& f, glm::vec2 pos, float up, float dt) {
-  time_ += dt;
+  time_ += dt, cheer_ += dt;
   const AbilityDef& gun = world.ability(f, Attack);
   const CharacterDef& def = world.def(f.def);
   sights_ += (f.sights - sights_) * damp(45, dt);
@@ -109,6 +109,10 @@ glm::mat4 Eyes::place() const {
   m = glm::rotate(m, lag_.x * calm - (back_ * .9f + kick_.x * .35f) * (1 - .8f * sights_), glm::vec3(1, 0, 0));
   m = glm::rotate(m, -lag_.y * calm, glm::vec3(0, 1, 0));
   m = glm::rotate(m, lag_.y * .7f * calm + low_ * .32f + std::sin(stride) * .008f * walk_ * calm, glm::vec3(0, 0, 1));
+  if (cheer_ < 1.9f) {                                            // up and tilted, two short thrusts, and down again
+    const float up = smooth(cheer_ / .28f) * (1 - smooth((cheer_ - 1.4f) / .5f)), thrust = std::pow(std::max(0.f, std::sin((cheer_ - .2f) * 9.5f)), 2.f) * smooth((1.0f - cheer_) / .2f);
+    m = glm::translate(m, glm::vec3(.03f, .035f + .03f * thrust, .02f) * up), m = glm::rotate(m, -(.62f + .10f * thrust) * up, glm::vec3(1, 0, 0)), m = glm::rotate(m, .30f * up, glm::vec3(0, 0, 1));
+  }
   m = glm::translate(m, -grip);
   const float same = std::tan(camera_.fovY / 2) / std::tan(kFov / 2);           // looks as large as without the zoom
   return glm::scale(m, glm::vec3(same, same, 1));

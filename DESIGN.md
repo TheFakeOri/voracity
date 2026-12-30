@@ -324,6 +324,18 @@ Rendering for them: an instance can play any number of masked clip layers, ride 
 While he listens, an echo sweeps over the outlines. `Game::inView` is false everywhere for a blind player, so anything that would give an opponent away has to ask it first.
 
 
+## How bodies carry themselves
+All of this is only a picture: the simulation knows nothing of it, and it needs no new clips, so every fighter whose model has the usual joints gets it.
+
+- **`manner.h`** works out once a frame what a body does on top of its clips: it breathes, turns its head to an opponent it can see, gives way to blows, recoils, bends its knees when it lands, reels when stunned, shields its eyes when blinded, hunches when slowed, pulls when rooted, holds its side when badly hurt and is out of breath after rolls. On the spot its feet stay where they are and step one after the other when it turns. Coats, hair, tails and ribbons hang on springs. `Rig::of` finds the joints by their names; what a model lacks is left out.
+- **Gestures** (`Gesture`) are short tables of poses in `manner.cpp`: drinking, throwing, raising a hand, pointing at a ping, cheering, getting ready before a round and, for whoever stands about, a few out of boredom. A move of the rules always takes the hands back at once.
+- **`Instance::shift`, `bends` and `reaches`** carry it to the renderer. `giveWay` in `gltf.cpp` moves the hips, bends the joints and lets hands and feet reach their places with two bones, after the clips.
+- **`bearing.cpp`** tells `Manner` about a fighter and picks the gesture of an item. In a kit, `"upright": true` is for a long weapon that shouldn't tip over when the arm goes up.
+- **`ailments.cpp`** shows what ails or helps somebody: circling lights for a stun, cold mist for a slow, flames after standing in fire, drops of blood, streaks behind whoever is hurried, embers for more damage, a shimmer for a shield. It also has water, leaves and dust under the feet.
+- **`life.h`** has what lives in the arena: crows, moths around the fires, leaves, glow-worms, rings on the water. `tools/make_life.py` makes the crow and the leaves.
+
+Rule for all of it: only fighters in sight count. A head never turns to somebody the player can't see, and no crow flies up because of one.
+
 ## Items
 
 `ShopDef` is `assets/items.json`, and the world gets it when it is made. `items.cpp` holds the rules, `src/app/shop.cpp` the page. The version check of online matches covers the file.

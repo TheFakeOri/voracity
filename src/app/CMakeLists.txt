@@ -1,6 +1,6 @@
 add_executable(voracity
   main.cpp options.cpp platform.cpp input.cpp gamepad.cpp pad_reader.cpp pad_aim.cpp script.cpp view_camera.cpp flat_view.cpp maw_view.cpp content.cpp
-  animator.cpp kit.cpp actor.cpp props.cpp rift.cpp serpent.cpp middle_view.cpp replay.cpp lesson.cpp lesson_view.cpp progress.cpp effects.cpp wreckage.cpp tool_effects.cpp warp_effects.cpp eyes.cpp game.cpp hud.cpp song_view.cpp song_effects.cpp choir.cpp band.cpp menu.cpp online_menu.cpp sounds.cpp moments.cpp speed.cpp settings.cpp bindings.cpp
+  animator.cpp kit.cpp actor.cpp manner.cpp bearing.cpp ailments.cpp life.cpp props.cpp rift.cpp serpent.cpp middle_view.cpp replay.cpp lesson.cpp lesson_view.cpp progress.cpp effects.cpp wreckage.cpp tool_effects.cpp warp_effects.cpp eyes.cpp game.cpp hud.cpp song_view.cpp song_effects.cpp choir.cpp band.cpp menu.cpp online_menu.cpp sounds.cpp moments.cpp speed.cpp settings.cpp bindings.cpp
   ui.cpp roster.cpp stage.cpp ability_info.cpp pages.cpp front.cpp shop.cpp build_pages.cpp build_sheet.cpp builds.cpp text_field.cpp draft.cpp hangar_view.cpp wing.cpp swarm_view.cpp midges.cpp clock_view.cpp past_view.cpp imbue.cpp match_stats.cpp)
 target_link_libraries(voracity PRIVATE vor_net vor_sim vor_render vor_audio vor_deps glfw)
 target_compile_definitions(voracity PRIVATE GLFW_INCLUDE_NONE VOR_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets")

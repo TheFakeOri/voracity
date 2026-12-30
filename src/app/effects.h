@@ -160,6 +160,21 @@ public:
   void gathered(glm::vec2 pos, float radius, const FxStyle&);
   void meltdown(glm::vec2 pos, float radius, const FxStyle&, glm::vec3 other, float wild);
   void parted(int id);                                                                  // a shot is somewhere else at once: its trail ends here and a new one begins
+  // What ails somebody or does them good, and what feet do to the ground, in ailments.cpp. Those with `dt` are for every frame.
+  void dazed(int key, glm::vec3 head, float dt);
+  void chill(glm::vec2 pos, float strength, float dt);                                  // slowed
+  void aflame(glm::vec2 pos, float strength, float dt);
+  void drip(glm::vec2 pos, bool pool);                                                  // of blood
+  void hurry(int key, glm::vec3 at, glm::vec2 side, glm::vec3 color, float dt);         // runs faster than usual; at: between the shoulders
+  void vigour(glm::vec2 pos, float dt);                                                 // hits harder
+  void marked(glm::vec3 chest, glm::vec3 color, float dt);                              // is hurt more
+  void mend(glm::vec2 pos, int motes);                                                  // health comes back little by little
+  void shell(glm::vec2 pos, bool breaks, glm::vec2 dir);                                // a shield closes, or breaks
+  void token(int picture, glm::vec3 pos);                                               // the picture of an item rises from whoever used it
+  void splash(glm::vec2 pos, glm::vec2 vel, float strength);                            // a foot, or more, in the water
+  void rustle(glm::vec2 pos, glm::vec2 vel, float strength);                            // or among leaves and moss
+  void reward(glm::vec3 from, glm::vec2 to, glm::vec3 color, bool gold);                // the prize goes over to whoever took it
+  void skid(glm::vec2 pos, glm::vec2 way);
   void emit(FrameScene&) const;
 private:
   struct Ball { Energy body; float from, to, life, age = 0; };
@@ -169,6 +184,10 @@ private:
   std::vector<Strand> strands_;
   std::vector<Trail> wires_;                       // burning edges, only for this frame
   struct Spark { glm::vec3 pos, vel, color; float size0, size1, life, lift, drag, stretch, age = 0; };
+  struct Token { int picture; glm::vec3 pos; float life, age = 0; };
+  std::vector<Token> tokens_;
+  struct Tongue { glm::vec3 pos; float size, strength, seed; };
+  std::vector<Tongue> tongues_;                 // flames on somebody, as `fires_` for one frame
   struct Glow { glm::vec3 pos, color; float radius, life, age = 0; };
   struct Mark { DecalShape shape; glm::vec2 pos; float angle; glm::vec2 from, to; glm::vec4 color; float life, age = 0; };
   void crescent(glm::vec3 middle, glm::vec2 dir, float half, float bend, glm::vec3 color, float width);      // the front of a wave, only for this frame

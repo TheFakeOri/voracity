@@ -129,6 +129,7 @@ struct Renderer::Impl {
   // scene.cpp
   void buildScene(const FrameScene&); void buildShadow(const FrameScene&); void addInstance(const Instance&, const glm::mat4& transform); void addBroken(const Instance&, const glm::mat4& transform); void addShade(const Box&);
   std::vector<Prop> props; std::vector<Square> squares; uint32_t sceneryNumber = 0; void setScenery(const std::vector<Instance>&); void addScenery(const FrameScene&);
+  std::vector<glm::u8vec4> coarse; glm::ivec2 coarseSize{0};      // the picture of the ground once more, an eighth as large, see Renderer::coverAt
   struct Views { glm::vec4 camera[6], sun[4]; glm::vec3 eye; float perPixel = 0; } views;     // perPixel: metres a pixel covers at a distance of one
   Blinds blinds; std::vector<Blinds::Piece> pieces; std::vector<uint32_t> hiding; void drawBlinds(const FrameScene&); bool inTheWay(const Box&) const;      // hiding: the props that can hide others
   void put(DrawItem&, const Box&, float scale, bool inView, bool inSun, bool still);

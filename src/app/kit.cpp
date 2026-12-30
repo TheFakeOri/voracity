@@ -12,7 +12,7 @@ class Reader {
 public:
   Reader(Renderer& r, ModelId body, const CharacterDef& def, Kit& kit) : r_(r), body_(body), def_(def), kit_(kit) {}
   void read(const Node& n) {
-    n.known({"folder", "coil", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider", "play", "grand", "keys", "falter", "finish", "sharp", "choir"});
+    n.known({"folder", "coil", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider", "play", "grand", "keys", "falter", "finish", "sharp", "choir", "upright"});
     n.get("folder", folder_);
     n.get("strafe", kit_.strafe);
     kit_.upperNode = node(n, "upper");
@@ -32,6 +32,7 @@ public:
     for (auto [key, m] : {std::pair{"swap", &kit_.swap}, std::pair{"enter", &kit_.enter}, std::pair{"arrive", &kit_.arrive}, std::pair{"win", &kit_.win}, std::pair{"jump", &kit_.jump}, std::pair{"glide", &kit_.glide}, std::pair{"land", &kit_.land}, std::pair{"draw", &kit_.draw}, std::pair{"play", &kit_.play}, std::pair{"grand", &kit_.grand}, std::pair{"falter", &kit_.falter}, std::pair{"finish", &kit_.finish}, std::pair{"sharp", &kit_.sharp}, std::pair{"draft", &kit_.draft}, std::pair{"order", &kit_.order}, std::pair{"charge", &kit_.charge}})
       if (n.has(key)) *m = move(n.at(key));
     if (n.has("keys")) { const Node& keys = n.at("keys"); if (keys.array() != 3) keys.fail("must hold three moves, one for each key of a song"); for (size_t i = 0; i < 3; ++i) kit_.keys[i] = move(keys.at(i)); }
+    n.get("upright", kit_.upright);
     jsonio::each(n, "carried", [&](const Node& h) { readHeld(h, kit_.carried); });
     if (n.has("cards")) {                       // the model of each card is named after its ability
       kit_.cards.assign(size_t(kInputSlots) * kCarried, -1);

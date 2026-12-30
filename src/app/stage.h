@@ -31,9 +31,11 @@ private:
   std::string clip_;
   glm::vec3 dye_{0};
   Actor actor_;
+  Manner manner_;
   Animator anim_;
   float facing_ = 0, shown_ = 0, idle_ = 0, left_ = 0, glow_ = 0;
-  bool stay_ = false, fell_ = false;
+  float cheers_ = 0;                             // seconds until it celebrates once more, after it has won
+  bool stay_ = false, fell_ = false, won_ = false;
   uint32_t eyes_ = 0;                            // for blinking(): another one every time somebody comes in
 };
 

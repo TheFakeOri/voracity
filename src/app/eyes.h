@@ -23,6 +23,7 @@ public:
   bool ready() const { return own_ != nullptr; }
   void shot(int weapon);                                       // the weapon goes off
   void struck(bool head, bool killed);                         // and hits somebody
+  void cheer() { cheer_ = 0; }                                 // the round is won: the weapon goes up
   void hurt(glm::vec2 towards, float strength);                // towards: where it came from
   void update(const World&, const Fighter&, glm::vec2 pos, float up, float dt);
   const Camera& camera() const { return camera_; }
@@ -41,6 +42,7 @@ private:
   glm::vec2 kick_{0}, kicked_{0}, lag_{0};                     // kick: up, to the left; kicked: where it is heading; lag: how far the weapon hangs behind a turn
   float back_ = 0, backed_ = 0, jolt_ = 0;                     // the weapon, thrown back
   float sights_ = 0, zoom_ = 1, step_ = 0, walk_ = 0, low_ = 0, spread_ = 0, bloom_ = 0, time_ = 0;     // step: metres walked; low: how far it is down in a slide
+  float cheer_ = 9;                                            // seconds since then
   bool scope_ = false;
   int held_ = 0;
   ClipRef own_clip_; float own_time_ = 0;                      // what the weapon itself is doing after a shot
