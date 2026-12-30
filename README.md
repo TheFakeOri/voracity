@@ -20,6 +20,7 @@ Otherwise run `voracity.exe` in this folder. If you downloaded the project from 
 | Mouse wheel or V | Next weapon (Tack). Turns the nose of Fulmar by a quarter. While you hold a skill with several choices, the wheel goes through them; let go to use it. Next camera (Hask). Slower or faster songs (Ambrose Pell). Next fly (Vesna Cull). Changes between the two second selves (Paradox) |
 | T or press the wheel | Hask: a camera's picture on the whole screen, and back |
 | Z, X, C | Use the active items |
+| Tab | Hold it for the scores: rounds, damage and items of everybody |
 | H | Show what the abilities do |
 | Point at an ability | Its damage type, how much damage it does right now, and what it does. Works on the abilities at the bottom of the screen, on Orsin's cards, in the list under H, in the menu and where you choose your fighter |
 | Esc / F11 / F3 | Menu / fullscreen / how fast the game runs (F4 copies it) |
@@ -28,7 +29,7 @@ Otherwise run `voracity.exe` in this folder. If you downloaded the project from 
 | Halden Roe | He plays in first person, with keys of his own: see [Halden](#halden-roe-in-first-person) |
 | Ambrose Pell | The three skill keys are also his note keys: see [Ambrose Pell](#ambrose-pell-and-his-songs) |
 | Any ability during another move | Waits for its turn and starts as soon as the move is over. Its box glows meanwhile. Abilities start right after the blow of an attack |
-| Tab | In training: switch between the dummy and the bot |
+| Tab, in training | Switch between the dummy and the bot |
 | Backspace | In training: restart |
 | B, N | Tell your team: "go there", at the pointer, or "help me". Bots in your team follow it. With a controller: hold View and press A or B |
 | M | Sound on or off. The volume is in the settings, with one more each for the fight, the surroundings and the menus |
@@ -50,7 +51,7 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), change to another fly (Vesna Cull), for everybody else with a gun, cards or shells: reload. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
 | D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask). Next or previous fly (Vesna Cull). Changes between the two second selves (Paradox) |
 | B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back. Ambrose Pell: easy or hard notes, or end a song. |
-| View / Menu | What the abilities do / menu |
+| View / Menu | What the abilities do, held down the scores / menu |
 | D-pad up, D-pad down, press the right stick | Use the active items |
 | Y in menus | Ready in the shop and in an online lobby, next and start fight when choosing fighters. R does the same on the keyboard |
 | View / Menu on an invitation | Join / not now |
@@ -68,10 +69,12 @@ On the first start the game measures the graphics card and picks a quality level
 The title screen leads to the main menu. The menus work with the mouse, or with WASD or the arrow keys and Enter; Esc goes back.
 
 - **Play** against bots: choose your fighter and press Next, then choose the opponent, the bot's level, the map and how many rounds win the match, and press Start fight. The levels are Easy, Normal, Hard and Brutal. They change how fast the bot reacts, how well it aims, dodges, sees traps and uses its abilities, never its health or damage.
-- **Online**: up to six players, see below.
   Match says how many come: a duel, everybody against everybody with three to six, or two teams of two or three with bots on your side. Every place can be chosen or left to chance.
+- **Gauntlet**: eight opponents one after another, one round each. Before every fight you draft one more item, and it stays with you to the end. The level you choose is that of the bots in fights 4 to 6; the first three are one easier, the last two one harder. You have three lives. A lost fight costs one and is fought again. "Later" leads back to the menu, and the gauntlet waits until you close the game.
+- **Online**: up to six players, see below.
 - **Practice**, on the screen where you choose your fighter: five to nine short steps against a dummy that show what each ability is for. The game offers it the first time you take somebody new, and Enter skips a step.
 - **Mastery**, on the same screen: every match with a fighter brings points, more against better bots and people. Levels bring colours for their clothes and titles, and each fighter has three challenges with a title of their own. Others see both online. None of it makes anybody stronger. It is kept in `progress.json` next to the settings.
+- **Career**: your matches and wins, your record with each fighter, the longest row of wins, how far each came in the gauntlet, and the last matches.
 - **Training**: no rounds and no clock, against a dummy that stands still or the bot. Another character's models load while the game goes on; the switch happens as soon as they are there.
 
 ## A match
@@ -79,6 +82,10 @@ The title screen leads to the main menu. The menus work with the mouse, or with 
 A match is first to 3 rounds; the menu offers 1, 2, 3, 5 and 7. Before each round there is a shop, or a draft if you turn Items from Shop to Draft where you choose the fighters (see Items). The camera shows both fighters before the first round (Space skips it). A round ends when only one side is left standing. The arena does not stay whole: the hunger closes in from the edge and never stops, and only the circle inside is safe. Whoever stands outside loses health, more the longer the round lasts. The clock at the top counts down to the end of the safe area, the small map shows what is left of it, and outside a line under the clock points the way back. The place where it closes is another one each round. After two and a half minutes nothing is safe any more, so a round always ends. If both fall at once, nobody gets the round. Then the results show who dealt what, and you can go straight into a rematch.
 
 Every fighter has music of their own, and so has the menu. In a fight it grows with the danger: calm on your own, drums and basses once somebody is close, the whole tune when blows land, and choir and brass on top after your ultimate, when you are about to fall and when the round may decide the match. A round you win ends with your fighter's last words. You also hear a fighter's music while you look at them in the menu. Ambrose Pell makes his own, because he needs his beat. Music in the settings makes it softer or turns it off.
+
+Whoever falls sees what did it: every ability, item and creature that hit them in the last eight seconds, the worst first. Arcs around your fighter show where a blow came from. Where everybody is alone, each opponent has a colour of their own on the bars, the ground and in the table. At the end, "What did it" shows the damage by ability, and what both sides carried.
+
+Under Display, the settings have the size of the display, other colours for the two sides for those who can't tell red from green or blue, damage numbers, camera shake, and calmer flashes.
 
 If somebody else struck the last blow of a round, you see it once more from their side. Any key goes on, and Replays in the settings turns it off. The last blow of a match is always shown again.
 
@@ -109,7 +116,7 @@ Every 45 seconds (40 in the courtyard) something worth fighting for appears in t
 
 ### Finding each other
 
-The map is large. The small map in the lower left corner shows you, your team, the places where creatures live and, for Tack, the chests. It never shows where opponents are; you have to find them.
+Knellwater is large. A small map in the lower left corner, which the courtyard doesn't need, shows you, your team, the places where creatures live and, for Tack, the chests. It never shows where opponents are; you have to find them.
 
 Whoever has not fought for a moment and has no opponent close by runs up to a third faster.
 

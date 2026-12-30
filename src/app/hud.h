@@ -39,6 +39,7 @@ struct HudMode {
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
   std::vector<glm::vec4> tones{};                      // by fighter: whose side they are on, or which opponent
   glm::vec4 tone(int fighter) const { return size_t(fighter) < tones.size() ? tones[size_t(fighter)] : tone::kFoe; }
+  int stage = 0;                                       // which fight of a gauntlet this is, 0 = none
   const MatchReport* report = nullptr;                 // for the scores
   const Recap* recap = nullptr;                        // how the player has fallen, while that is news
   bool scores = false;                                 // the key for them is held
@@ -106,7 +107,7 @@ private:
   std::string price(const World&, const std::vector<std::string>& asked) const;
   void rage(Ui&, glm::vec2 bottom, const Fighter&, const CharacterLook&) const;
   void score(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
-  void clock(Ui&, const World&) const;
+  void clock(Ui&, const World&, int stage = 0) const;
   void crowd(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;      // instead of score() with more than two
   void standings(Ui&, glm::vec2 centre, const Content&, const Roster&, const World&, int player, const HudMode&) const;          // rounds won
   void scores(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;      // everybody in a table

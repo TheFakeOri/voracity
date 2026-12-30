@@ -415,6 +415,8 @@ private:
   int rounds_ = 0, level_ = 1;
   std::vector<std::pair<int, int>> others_;  // in a larger offline match: character and team of everybody after the player
   bool hurry_ = false;                       // the player has fallen and doesn't want to watch the rest
+  int stage_ = 0;                             // of a gauntlet, 0 = none
+  std::array<uint8_t, kItems> bag_{}, imbued_{};      // what the player brings to it
   bool draftMode_ = false, camps_ = true;    // see MatchPlan
   bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
   float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner

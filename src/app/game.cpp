@@ -122,10 +122,16 @@ void Game::newMatch() {
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, offline_->arena().limit);
   if (!content_.shop.items.empty()) offline_->market(rounds_ == 0 ? Market::Open : draftMode_ ? Market::Draft : Market::Rounds);
+  if (stage_ > 0) {
+    uint8_t items[kItems], imbued[kItems];
+    std::copy(bag_.begin(), bag_.end(), items), std::copy(imbued_.begin(), imbued_.end(), imbued);
+    offline_->resume(stage_ - 1, 0, items, imbued);
+  }
   if (opens_) offline_->opening(World::kOpening);
   world_ = offline_.get();
   me_ = 0;
   mode_ = {versusBot_, false, {"You", versusBot_ ? std::string(kLevels[level_].name) + " bot" : "Dummy"}};
+  mode_.stage = stage_;
   if (all.size() > 2) for (size_t i = 1; i < all.size(); ++i) {
     const auto same = [&](size_t end) { return std::count_if(all.begin() + 1, all.begin() + std::ptrdiff_t(end), [&](const auto& o) { return o.first == all[i].first; }); };
     mode_.names.resize(all.size());
@@ -149,7 +155,7 @@ void Game::start(const MatchPlan& plan, bool opening) {
   content_.enter(plan.place());
   lessons_ = nullptr, worn_.clear();
   versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
-  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps;
+  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps, stage_ = plan.run ? plan.stage : 0, bag_ = plan.items, imbued_ = plan.imbued;
   opens_ = opening && !plan.training;
   newMatch();
   opens_ = false;
@@ -190,7 +196,7 @@ void Game::startOnline(net::Rollback& match, const std::vector<std::string>& nam
 void Game::endOnline() {
   lessons_ = nullptr;
   match_ = nullptr;
-  rounds_ = 0, others_.clear();
+  rounds_ = 0, stage_ = 0, others_.clear();
   newMatch();
 }
 void Game::begin() {
@@ -2652,12 +2658,13 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || (fighters[i].fly && fighters[i].owner == me_) || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
     if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) {
       const float there = saturate(views_[i].seen * 2 - 1);
-      mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * there), mode.over = std::max(mode.over, Hud::covers(screen, feet, head) * there), mode.beside = std::max(mode.beside, Hud::coversPicture(screen, feet, head, !left_) * there);
+      mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * there), mode.beside = std::max(mode.beside, Hud::coversPicture(screen, feet, head, !left_) * there);
+      if (!fighters[i].wild()) mode.over = std::max(mode.over, Hud::covers(screen, feet, head) * there);
     }
   }
   if (glm::vec2 feet, head; !eyes && !lens && !posed && me().act != Act::Dead && onScreen(ground(views_[size_t(me_)].pos), feet) && onScreen(ground(views_[size_t(me_)].pos, 1.8f), head)) mode.over = std::max(mode.over, Hud::covers(screen, feet, head)), mode.beside = std::max(mode.beside, Hud::coversPicture(screen, feet, head, !left_));
   mode.left = left_, mode.scores = scores_, mode.again = seenAgain_, mode.report = &stats_.report();
-  if (!replaying() && rounds_ + int(match_ != nullptr) > 0 && (!crowd() || world_->phase() == Phase::RoundOver || down_ < 9)) mode.recap = &stats_.recap();
+  if (!replaying() && rounds_ + int(match_ != nullptr) > 0 && me().act == Act::Dead && (!crowd() || world_->phase() == Phase::RoundOver || down_ < 9)) mode.recap = &stats_.recap();
   for (const Fighter& f : fighters) mode.tones.push_back(toneOf(f.id));
   mode.marks = marks();
   mode.songs = songs_, mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;

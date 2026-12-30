@@ -2,14 +2,17 @@
 #include <algorithm>
 #include <chrono>
 #include <GLFW/glfw3.h>
+#include "shop.h"
 namespace vor {
 using namespace tone;
 namespace {
-enum Id { IdFight = 1000, IdOnline, IdTraining, IdSettings, IdQuit, IdRounds, IdForward, IdBot, IdRematch, IdChange, IdMenu, IdLobby, IdItems, IdCamps, IdMode, IdMap, IdPractice, IdMastery, IdStraight, IdLevel = 1100, IdSeat = 1200, IdDye = 1300, IdTitle = 1320, IdMove = 2000 };
+enum Id { IdFight = 1000, IdOnline, IdTraining, IdSettings, IdQuit, IdRounds, IdForward, IdBot, IdRematch, IdChange, IdMenu, IdLobby, IdItems, IdCamps, IdMode, IdMap, IdPractice, IdMastery, IdStraight, IdDetails, IdRun, IdCareer, IdOn, IdGiveUp, IdBack, IdLevel = 1100, IdSeat = 1200, IdDye = 1300, IdTitle = 1320, IdMove = 2000 };
+constexpr float kLine = 57;                      // between two lines of the main menu
 constexpr float kEdge = 88;                      // from the sides of the screen
 constexpr float kSide = 456, kColumn = 418;     // how wide the cards and the words about a fighter are
 const Letters kWords{16.5f, with(kBone, .86f), kPlain};
-constexpr float kVersus = 3.1f;                  // seconds the two are shown at least
+constexpr float kVersus = 3.8f;                  // seconds the two are shown at least
+std::string nth(int n) { return std::to_string(n) + (n % 100 / 10 == 1 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th"); }
 std::string clock(float seconds) { char t[24]; const int s = int(seconds + .5f); std::snprintf(t, sizeof t, "%d:%02d", s / 60, s % 60); return t; }
 }
 
@@ -38,7 +41,7 @@ void Front::go(Screen s) {
   age_ = 0, leaving_ = -1;
   focus_ = {};
   dragging_ = false;
-  mastery_ = offer_ = false;
+  mastery_ = offer_ = details_ = false;
 }
 void Front::title() {
   go(Screen::Title);
@@ -47,6 +50,7 @@ void Front::title() {
   look(shown_);
 }
 void Front::menu() {
+  plan.run = false;
   const bool fresh = screen_ == Screen::Closed;
   go(Screen::Main);
   if (fresh) veil_ = 1;
@@ -62,7 +66,7 @@ void Front::choose() {
   look(focus_.on = roster_.at(plan.me));
 }
 void Front::against() {
-  plan.training = plan.practice = false;
+  plan.training = plan.practice = plan.run = false;
   choose();
   go(Screen::Rival);
   fill(1);
@@ -108,7 +112,7 @@ std::string Front::whose(int seat) const {
   return seat <= m.each ? "Opponent " + std::to_string(seat) : m.each == 2 ? "Teammate" : "Teammate " + std::to_string(seat - m.each);
 }
 void Front::results(const MatchReport& r, Progress::Gain gain) {
-  report_ = r, gain_ = std::move(gain);
+  report_ = r, gain_ = std::move(gain), fought_ = plan.level;
   go(Screen::Results);
   veil_ = 1;
   const RosterEntry& winner = roster_.of(r.best().def);
@@ -117,10 +121,29 @@ void Front::results(const MatchReport& r, Progress::Gain gain) {
   stage_.shot(Stage::Shot::Results, true, content_.defs[size_t(winner.def)].flat);
 }
 
+MatchPlan Front::fight() const {
+  MatchPlan p = plan;
+  if (p.run) p.rounds = 1, p.draft = true, p.training = p.practice = false, p.level = run_.levelOf(run_.stage), p.stage = run_.stage, p.items = run_.items, p.imbued = run_.imbued;
+  return p;
+}
+void Front::fought(bool won, Progress::Gain gain, const Fighter& f) {
+  gain_ = std::move(gain);
+  for (size_t i = 0; i < run_.items.size(); ++i) run_.items[i] = f.items[i], run_.imbued[i] = f.imbued[i];
+  run_.last = won ? Gauntlet::Last::Won : Gauntlet::Last::Lost;
+  if (won) ++run_.stage; else --run_.lives;
+  if (run_.done() || run_.lives <= 0) run_.on = false, run_.best = progress_.ran(run_.me, run_.beaten());
+  go(Screen::Run);
+  veil_ = 1;
+  stage_.shot(Stage::Shot::Menu, true);
+  look(roster_.at(run_.on ? run_.foes[size_t(run_.stage - 1)] : run_.me));
+  if (run_.done()) stage_.one.win(roster_.of(run_.me).win);
+}
+
 std::string Front::theme() const {
   switch (screen_) {
     case Screen::Fighter: case Screen::Rival: return die_ ? "" : content_.defs[size_t(shown().def)].id;
     case Screen::Versus: return content_.defs[size_t(plan.me)].id;
+    case Screen::Run: return content_.defs[size_t(run_.me)].id;
     case Screen::Results: return report_.sides.empty() ? "" : content_.defs[size_t(report_.best().def)].id;
     default: return "";
   }
@@ -149,6 +172,7 @@ void Front::random() {
 
 Box Front::forward(const Ui& ui) const {
   if (screen_ == Screen::Main) return {{kEdge, 282}, {430, 104}};
+  if (screen_ == Screen::Run) return {{kEdge, ui.room.y - 158}, {330, 96}};
   return {{ui.room.x / 2 - 165, ui.room.y - 152}, {330, 104}};
 }
 // The fighters in rows of four, or more once there are too many for that, and the die in what is left of the last row.
@@ -184,14 +208,16 @@ std::vector<Front::Button> Front::buttons(const Ui& ui) const {
     return {{IdPractice, {{c.x - 300, c.y + 50}, {290, 58}}, "Practise first", {}}, {IdStraight, {{c.x + 10, c.y + 50}, {290, 58}}, "Straight to the match", {}}};
   }
   if (screen_ == Screen::Main) {
-    const std::tuple<int, const char*, std::string> kItems[] = {{IdOnline, "Online", lobbyWaits_ ? "Your lobby is still open" : "Up to six players, everyone alone or in teams, through Steam"},
-                                                                {IdTraining, "Training", "A dummy that doesn't hit back, and no clock"}, {IdSettings, "Settings", "Sound, picture and controls"}, {IdQuit, "Quit", "Leave the arena"}};
-    out.push_back({IdFight, forward(ui), "Play", "Fight the bot"});
+    const std::string far = "Fight " + std::to_string(run_.stage) + " of " + std::to_string(Gauntlet::kFights) + ", " + std::to_string(run_.lives) + (run_.lives == 1 ? " life left" : " lives left");
+    const std::tuple<int, const char*, std::string> kLines[] = {{IdRun, run_.on ? "Go on with the gauntlet" : "Gauntlet", run_.on ? far : "Eight opponents one after another, three lives, and every item you draft stays"},
+                                                                {IdOnline, "Online", lobbyWaits_ ? "Your lobby is still open" : "Up to six players, everyone alone or in teams, through Steam"},
+                                                                {IdTraining, "Training", "A dummy that doesn't hit back, and no clock"}, {IdCareer, "Career", "Your matches, your fighters and how far you have come"}, {IdSettings, "Settings", "Sound, picture and controls"}, {IdQuit, "Quit", "Leave the arena"}};
+    out.push_back({IdFight, forward(ui), "Play", "Against bots"});
     float y = 420;
-    for (const auto& [id, text, note] : kItems) out.push_back({id, {{kEdge, y}, {430, 58}}, text, note}), y += 66;
+    for (const auto& [id, text, note] : kLines) out.push_back({id, {{kEdge, y}, {430, 52}}, text, note}), y += kLine;
   }
   if (screen_ == Screen::Fighter) {
-    out.push_back({IdForward, forward(ui), "Next", "Choose your opponent"});
+    out.push_back({IdForward, forward(ui), plan.run ? "Begin" : "Next", plan.run ? "The gauntlet" : "Choose your opponent"});
     if (const Box b = forward(ui); !die_) {
       out.push_back({IdPractice, {{b.pos.x, b.pos.y - 54}, {161, 44}}, "Practice", {}});
       out.push_back({IdMastery, {{b.pos.x + 169, b.pos.y - 54}, {161, 44}}, mastery_ ? "Abilities" : "Mastery", mastery_ ? "" : std::to_string(progress_.level(shown().def))});
@@ -207,6 +233,8 @@ std::vector<Front::Button> Front::buttons(const Ui& ui) const {
     constexpr float kGap = 8;
     const float level = (kSide - 3 * kGap) / 4, y = ui.room.y - 240;
     for (int i = 0; i < 4; ++i) out.push_back({IdLevel + i, {{kEdge + (level + kGap) * float(i), y}, {level, 42}}, kLevels[i].name, {}});
+    if (plan.run && content_.arenas.size() > 1) out.push_back({IdMap, {{kEdge, y + 42 + kGap}, {(kSide - kGap) / 2, 58}}, content_.arenas[size_t(plan.map)].name, "Map"});
+    if (plan.run) return out;
     std::vector<Button> rules{{IdRounds, {}, "First to " + std::to_string(plan.rounds), "Rounds"}};
     if (!content_.shop.items.empty()) rules.push_back({IdItems, {}, plan.draft ? "Draft" : "Shop", "Items"});
     if (!content_.arenas[size_t(plan.map)].camps.empty()) rules.push_back({IdCamps, {}, plan.camps ? "On" : "Off", "Creatures"});
@@ -223,16 +251,34 @@ std::vector<Front::Button> Front::buttons(const Ui& ui) const {
   if (screen_ == Screen::Results) {
     float y = ui.room.y - 128;
     auto add = [&, x = kEdge](int id, const char* text, float w) mutable { out.push_back({id, {{x, y}, {w, 54}}, text, {}}); x += w + 14; };
-    if (report_.online) add(IdLobby, "Back to the lobby", 250), add(IdMenu, "Leave", 150);
-    else add(IdRematch, "Rematch", 170), add(IdBot, (std::string("Bot: ") + kLevels[plan.level].name).c_str(), 170), add(IdChange, "Change fighters", 200), add(IdMenu, "Main menu", 150);
+    if (report_.online) add(IdLobby, "Back to the lobby", 230), add(IdDetails, details_ ? "Numbers" : "What did it", 150), add(IdMenu, "Leave", 130);
+    else add(IdRematch, "Rematch", 140), add(IdBot, (std::string("Bot: ") + kLevels[plan.level].name).c_str(), 150), add(IdChange, "Change fighters", 180), add(IdDetails, details_ ? "Numbers" : "What did it", 150), add(IdMenu, "Main menu", 140);
   }
+  if (screen_ == Screen::Run) {
+    const float y = ui.room.y - 112;
+    if (run_.on) out.push_back({IdOn, forward(ui), run_.last == Gauntlet::Last::Lost ? "Once more" : "Fight", "Fight " + std::to_string(run_.stage) + " of " + std::to_string(Gauntlet::kFights)});
+    else out.push_back({IdRun, forward(ui), "Again", "From the first one"});
+    if (run_.on) out.push_back({IdMenu, {{kEdge + 350, y}, {190, 50}}, "Later", {}}), out.push_back({IdGiveUp, {{kEdge + 554, y}, {170, 50}}, "Give up", {}});
+    else out.push_back({IdMenu, {{kEdge + 350, y}, {190, 50}}, "Main menu", {}});
+  }
+  if (screen_ == Screen::Career) out.push_back({IdBack, {{kEdge, ui.room.y - 92}, {150, 46}}, "Back", {}});
   return out;
 }
 
 Front::Ask Front::press(int id) {
   sound_ = "press";
   switch (id) {
-    case IdFight: case IdTraining: plan.training = id == IdTraining; choose(); break;
+    case IdFight: case IdTraining: plan.training = id == IdTraining, plan.run = false; choose(); break;
+    case IdRun:
+      plan.training = false, plan.run = true;
+      if (!run_.on) { choose(); break; }
+      go(Screen::Run), look(roster_.at(run_.foes[size_t(run_.stage - 1)]));
+      break;
+    case IdOn: plan.me = run_.me, plan.rival = run_.foes[size_t(run_.stage - 1)], rematch(), sound_ = "lock"; break;
+    case IdGiveUp: run_.on = false, progress_.ran(run_.me, run_.beaten()); menu(); break;
+    case IdCareer: go(Screen::Career); break;
+    case IdDetails: details_ = !details_; break;
+    case IdBack: menu(), focus_.on = IdCareer, sound_ = "back"; break;
     case IdOnline: return Ask::Online;
     case IdLobby: return Ask::Lobby;
     case IdSettings: go(Screen::Settings); settingsPage_.reset(); break;
@@ -256,7 +302,7 @@ Front::Ask Front::press(int id) {
     case IdPractice:
       plan.me = shown().def, settings_.fighter = content_.defs[size_t(plan.me)].id, settings_.changed = true;
       progress_.met(plan.me);
-      plan.training = plan.practice = true;
+      plan.training = plan.practice = true, plan.run = false;
       rematch(), sound_ = "lock";
       break;
     case IdStraight: progress_.met(shown().def), offer_ = false; return confirm();
@@ -284,6 +330,17 @@ Front::Ask Front::confirm() {
   if (screen_ == Screen::Fighter) {
     plan.me = shown().def;
     settings_.fighter = content_.defs[size_t(plan.me)].id, settings_.changed = true;
+    if (plan.run) {
+      std::vector<int> all;
+      for (const RosterEntry& r : roster_.list) if (r.def != plan.me) all.push_back(r.def);
+      for (size_t i = all.size(); i > 1; --i) std::swap(all[i - 1], all[size_t(random_.unit() * float(i)) % i]);
+      run_ = {}, run_.on = true, run_.me = plan.me, run_.level = plan.level;
+      for (size_t i = 0; i < run_.foes.size(); ++i) run_.foes[i] = all.empty() ? plan.me : all[i % all.size()];
+      go(Screen::Run);
+      stage_.shot(Stage::Shot::Menu);
+      look(roster_.at(run_.foes[0]));
+      return Ask::None;
+    }
     go(Screen::Rival);
     fill(1);
     focus_.on = die_ ? int(roster_.list.size()) : shown_;
@@ -324,11 +381,11 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     }
     if (failed() >= 0) {                         // say so instead of waiting for ever
       if (enter || in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT)) content_.begin(failed(), true), sound_ = "press";
-      if (escape) { sound_ = "back"; choose(); }
+      if (escape) { sound_ = "back"; if (plan.run) press(IdRun); else choose(); }
       return Ask::None;
     }
     if (leaving_ < 0 && ready && (age_ > kVersus || (age_ > .8f && (enter || in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))))) leaving_ = 0;
-    if (escape && leaving_ < 0) { sound_ = "back"; choose(); return Ask::None; }
+    if (escape && leaving_ < 0) { if (plan.run) press(IdRun), stage_.shot(Stage::Shot::Menu); else choose(); sound_ = "back"; return Ask::None; }
     if (leaving_ >= 0 && (leaving_ += dt / .45f) >= 1) { close(); return Ask::Fight; }
     return Ask::None;
   }
@@ -351,6 +408,8 @@ Front::Ask Front::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scre
     else if (screen_ == Screen::Rival) { sound_ = "back"; choose(); }
     else if (screen_ == Screen::Fighter) { sound_ = "back"; menu(); }
     else if (screen_ == Screen::Results) { sound_ = "back"; if (report_.online) return Ask::Lobby; menu(); }
+    else if (screen_ == Screen::Run) { sound_ = "back"; menu(); focus_.on = IdRun; }
+    else if (screen_ == Screen::Career) press(IdBack);
     return Ask::None;
   }
   if (choosing) {
@@ -428,7 +487,7 @@ void Front::drawMain(Ui& ui) const {
     box.pos.x -= 26 * (1 - t);
     if (b.id == IdFight) { primary(ui, box, b.text, b.note, focus_.on == b.id, focus_.lit, time_); ui.alpha = 1; continue; }
     item(ui, box, b.text, focus_.on == b.id, focus_.lit);
-    if (focus_.on == b.id) ui.alpha = t * ease(focus_.lit), ui.text({kEdge, 420 + 4 * 66 + 40}, b.note, {19, kDim, kPlain});
+    if (focus_.on == b.id) ui.alpha = t * ease(focus_.lit), ui.text({kEdge, 420 + 6 * kLine + 20}, b.note, {19, kDim, kPlain});
     ui.alpha = 1;
   }
   // Whoever stands there
@@ -632,7 +691,7 @@ void Front::drawChoice(Ui& ui) const {
     ui.shade({{other ? ui.room.x - wide - fade : wide, 0}, {fade, ui.room.y}}, other ? kNone : kDark, other ? kDark : kNone, {1, 0});
   }
   ui.shade({{0, ui.room.y - 230}, {ui.room.x, 230}}, {0, 0, 0, 0}, {.004f, .004f, .006f, .85f}, {0, 1});
-  std::string step = rival ? "2 of 2   You are " + content_.defs[size_t(plan.me)].name : "1 of 2";
+  std::string step = plan.run ? "The gauntlet" : rival ? "2 of 2   You are " + content_.defs[size_t(plan.me)].name : "1 of 2";
   if (plan.training) step += "   Training";
   ui.text({kEdge, 50}, upper(step), {17, kBrass, kNarrow, .22f});
   Letters what{40, kBone, kTitle, .03f, 0, .8f, .2f};
@@ -658,7 +717,7 @@ void Front::drawChoice(Ui& ui) const {
     if (b.id == IdPractice || b.id == IdMastery) { button(ui, b.box, b.text, on, b.enabled, focus_.lit, b.note); continue; }
     if (b.id == IdForward) { primary(ui, b.box, b.text, b.note, on, focus_.lit, time_); continue; }
     if (b.id >= IdLevel && b.id < IdLevel + 4) {
-      if (b.id == IdLevel) ui.text({kEdge, b.box.pos.y - 14}, "BOT LEVEL", {15, kBrass, kNarrow, .20f});
+      if (b.id == IdLevel) ui.text({kEdge, b.box.pos.y - 14}, plan.run ? "BOTS IN FIGHTS 4 TO 6, EASIER BEFORE, HARDER AFTER" : "BOT LEVEL", {15, kBrass, kNarrow, .20f});
       const bool chosen = b.id - IdLevel == plan.level;
       button(ui, b.box, b.text, chosen || on, b.enabled, chosen ? 1.f : focus_.lit * .5f);
       continue;
@@ -671,7 +730,7 @@ void Front::drawChoice(Ui& ui) const {
     ui.sign(Sign::Left, {b.box.pos.x + 17, b.box.pos.y + 38}, 7, on ? kGlow : kDim);
     ui.sign(Sign::Right, {b.box.right() - 17, b.box.pos.y + 38}, 7, on ? kGlow : kDim);
   }
-  hints(ui, {ui.room.x - kEdge, ui.room.y - 30}, {{"R", rival ? "Start" : "Next"}, {"Enter", "Select"}, {"Esc", "Back"}});
+  hints(ui, {ui.room.x - kEdge, ui.room.y - 30}, offer_ ? std::vector<std::pair<std::string, std::string>>{{"Enter", "Select"}, {"Esc", "Back"}} : std::vector<std::pair<std::string, std::string>>{{"R", rival ? "Start" : plan.run ? "Begin" : "Next"}, {"Enter", "Select"}, {"Esc", "Back"}});
   const bool level = focus_.on >= IdLevel && focus_.on < IdLevel + 4;
   std::string line = controllerPrompts() ? "Turn the fighter with the right stick" : "Drag the fighter to turn them";
   if (focus_.on == IdItems) line = plan.draft ? "Draft: before each round you choose one of four items" : "Shop: before each round you get gold to buy items with";
@@ -768,11 +827,15 @@ void Front::drawVersus(Ui& ui) const {
     ui.line({x, y + 54}, (side ? -1.f : 1.f) * (cx - kEdge - 80), color, 2);
     const std::string worn = side ? "" : progress_.mastery.title(plan.me, progress_.look(plan.me).title);
     ui.text({x, y + 80}, upper(worn.empty() ? r.title : worn), {21, color, kNarrow, .20f, side ? 2 : 0});
-    ui.text({x, 62}, side ? (plan.training ? "PRACTICE DUMMY" : upper(std::string(kLevels[plan.level].name) + " bot")) : "YOU", {21, color, kNarrow, .30f, side ? 2 : 0});
+    if (const Letters small{17, with(kBone, .8f), kPlain, 0, side ? 2 : 0, .8f}; side && !plan.training && !r.against.empty()) {
+      float down = y + 108;
+      for (const std::string& line : Ui::wrap(r.against, 600, small)) ui.text({x, down}, line, small), down += 23;
+    } else if (!side && progress_.kept() && progress_.of(plan.me).matches > 0) ui.text({x, y + 108}, "Level " + std::to_string(progress_.level(plan.me)) + ", " + std::to_string(progress_.of(plan.me).wins) + " of " + std::to_string(progress_.of(plan.me).matches) + " matches won", {17, kDim, kNarrow, .06f, 0});
+    ui.text({x, 62}, side ? (plan.training ? "PRACTICE DUMMY" : upper(botName())) : "YOU", {21, color, kNarrow, .30f, side ? 2 : 0});
   }
   ui.alpha = in(.6f, .5f);
   if (!plan.crowd()) ui.sign(Sign::Fang, {cx, y - 4}, 34, kBrass), ui.sign(Sign::Fang, {cx, y - 14}, 20, {.05f, .045f, .04f, 1});
-  if (!plan.training && !plan.crowd()) ui.text({cx, y + 80}, "First to " + std::to_string(plan.rounds) + (plan.draft ? ", draft" : ""), {21, kBone, kNarrow, .10f, 1});
+  if (!plan.training && !plan.crowd()) ui.text({cx, y + 80}, plan.run ? "Fight " + std::to_string(run_.stage) + " of " + std::to_string(Gauntlet::kFights) : "First to " + std::to_string(plan.rounds) + (plan.draft ? ", draft" : ""), {21, kBone, kNarrow, .10f, 1});
   ui.text({cx, 62}, upper(content_.arenas[size_t(plan.place())].title), {21, kDim, kNarrow, .30f, 1});
   ui.alpha = 1;
   if (const int lost = failed(); lost >= 0) {
@@ -794,20 +857,67 @@ void Front::drawResults(Ui& ui) const {
   const glm::vec4 color = won ? kBrass : kFoe;
   const float t = in(.15f, .7f);
   ui.alpha = t;
-  ui.text({kEdge, 96}, upper(won ? "The match is yours" : "The match is over"), {20, color, kNarrow, .28f});
+  ui.text({kEdge, 96}, upper(won ? "The match is yours" : report_.crowd() && !report_.teams() ? "You came " + nth(report_.place(report_.sides[0])) + " of " + std::to_string(report_.sides.size()) : "The match is over"), {20, color, kNarrow, .28f});
   ui.text({kEdge - 6 - 30 * (1 - t), 168}, won ? "VICTORY" : "DEVOURED", {124, won ? kGlow : glm::vec4(.90f, .52f, .44f, 1), kTitle, .03f, 0, .8f, .38f});
   ui.line({kEdge, 238}, 620 * in(.3f, .8f), color, 2);
-  if (report_.crowd()) drawTable(ui); else drawDuel(ui);
+  if (details_) drawDetails(ui); else if (report_.crowd()) drawTable(ui); else drawDuel(ui);
   drawGain(ui);
   ui.alpha = 1;
   for (const Button& x : buttons(ui)) button(ui, x.box, x.text, focus_.on == x.id, x.enabled, focus_.lit);
   const MatchReport::Side& best = report_.best();
   const RosterEntry& w = roster_.of(best.def);
   const float right = ui.room.x - kEdge;
-  if (report_.crowd()) ui.text({right, ui.room.y - 168}, Ui::fit(best.name, 420, {24, color, kNarrow, .08f}), {24, color, kNarrow, .08f, 2});
+  if (report_.crowd() && best.name.compare(0, content_.defs[size_t(w.def)].name.size(), content_.defs[size_t(w.def)].name) != 0) ui.text({right, ui.room.y - 168}, Ui::fit(best.name, 420, {24, color, kNarrow, .08f}), {24, color, kNarrow, .08f, 2});
   ui.text({right, ui.room.y - 128}, upper(content_.defs[size_t(w.def)].name), {40, kBone, kTitle, .06f, 2, 1, .2f});
   ui.text({right, ui.room.y - 90}, upper(w.title), {18, color, kNarrow, .22f, 2});
   ui.alpha = 1;
+}
+namespace {
+glm::vec4 toneIn(const MatchReport& r, const MatchReport::Side& s) {      // the same as in the fight
+  if (&s == &r.sides[0]) return kOwn;
+  if (r.own(s.team)) return kMate;
+  if (!r.crowd() || r.teams()) return kFoe;
+  int n = 0;
+  for (const MatchReport::Side& o : r.sides) n += !r.own(o.team) && o.team < s.team;
+  return foeTone(n);
+}
+}
+// The player next to the opponent, or in a larger match next to whoever did best of the others.
+void Front::drawDetails(Ui& ui) const {
+  const MatchReport::Side* other = nullptr;
+  for (const MatchReport::Side& s : report_.sides) if (!report_.own(s.team) && (!other || s.score > other->score || (s.score == other->score && s.dealt > other->dealt))) other = &s;
+  const auto whole = [](float v) { return std::to_string(int(v + .5f)); };
+  constexpr float kWide = 356;
+  const float bottom = ui.room.y - 158;
+  int column = 0;
+  for (const MatchReport::Side* s : {static_cast<const MatchReport::Side*>(&report_.sides[0]), other}) {
+    if (!s) continue;
+    const float x = kEdge + (kWide + 44) * float(column), right = x + kWide;
+    const glm::vec4 color = toneIn(report_, *s);
+    ui.alpha = in(.05f + .1f * float(column++), .4f);
+    const std::string& who = content_.defs[size_t(s->def)].name;
+    drawPortrait(ui, content_, roster_.of(s->def), {{x, 262}, {48, 48}}), ui.frame({{x, 262}, {48, 48}}, color, 2, 2);
+    const Letters l{21, color, kNarrow, .05f, 0, 0};
+    ui.text({x + 62, 276}, Ui::fit(s->name == who ? who : s->name + ", " + who, kWide - 62, l), l);
+    ui.text({x + 62, 299}, whole(s->dealt) + " damage", {17, kDim, kNarrow, .04f, 0, 0});
+    float y = 344;
+    const float most = s->sources.empty() ? 1.f : std::max(1.f, s->sources.front().amount);
+    const size_t fits = size_t(std::clamp((bottom - 78 - y) / 44, 1.f, 7.f));
+    for (size_t i = 0; i < s->sources.size() && i < fits; ++i, y += 44) {
+      const Source& from = s->sources[i];
+      drawSource(ui, content_, roster_, from, {{x, y - 17}, {34, 34}});
+      const Letters t{18, kBone, kNarrow, .03f, 0, 0};
+      ui.text({x + 46, y - 7}, Ui::fit(sourceName(content_, roster_, from), kWide - 180, t), t);
+      ui.text({right - 58, y - 7}, std::to_string(from.hits) + (from.hits == 1 ? " hit" : " hits"), {15, kDim, kNarrow, .03f, 2, 0});
+      ui.text({right, y - 7}, whole(from.amount), {20, i ? kBone : kGlow, kNarrow, .02f, 2, 0});
+      meter(ui, {{x + 46, y + 9}, {kWide - 46, 4}}, from.amount / most, with(color, .9f));
+    }
+    if (s->sources.empty()) ui.text({x, y}, "No damage at all", {18, kFaint, kNarrow, .03f});
+    if (content_.shop.items.empty()) continue;
+    ui.text({x, bottom - 52}, "CARRIED AT THE END", {14, kBrass, kNarrow, .18f});
+    for (size_t i = 0; i < s->items.size(); ++i) drawItem(ui, content_, s->items[i], {{x + 50 * float(i), bottom - 36}, {40, 40}}, 1);
+    if (s->items.empty()) ui.text({x, bottom - 22}, "Nothing", {17, kFaint, kNarrow, .03f});
+  }
 }
 void Front::drawTable(Ui& ui) const {
   // By score, the player's team first when there are two.
@@ -827,7 +937,7 @@ void Front::drawTable(Ui& ui) const {
   for (size_t i = 0; i < list.size(); ++i) {
     const MatchReport::Side& s = *list[i];
     const bool me = &s == &report_.sides[0], own = report_.own(s.team);
-    const glm::vec4 color = me ? kOwn : own ? kMate : kFoe;
+    const glm::vec4 color = toneIn(report_, s);
     const float grow = in(.55f + .08f * float(i), .5f);
     if (report_.teams() && !own && !parted) parted = true, y += 14;
     ui.alpha = grow;
@@ -837,7 +947,8 @@ void Front::drawTable(Ui& ui) const {
     const RosterEntry& r = roster_.of(s.def);
     drawPortrait(ui, content_, r, {row.pos + glm::vec2(10, 4), glm::vec2(row.size.y - 8)});
     ui.text({row.pos.x + 60, y - 9}, Ui::fit(s.name, 210, {20, color, kNarrow, .04f}), {20, color, kNarrow, .04f, 0, 0});
-    ui.text({row.pos.x + 60, y + 12}, content_.defs[size_t(r.def)].name, {15, kDim, kNarrow, .05f, 0, 0});
+    const std::string& called = content_.defs[size_t(r.def)].name;      // a bot is named after its fighter
+    ui.text({row.pos.x + 60, y + 12}, me || s.name.compare(0, called.size(), called) != 0 ? called : report_.online ? "Bot" : std::string(kLevels[fought_].name) + " bot", {15, kDim, kNarrow, .05f, 0, 0});
     const std::string cells[] = {std::to_string(s.score), std::to_string(s.kills), std::to_string(s.falls), whole(s.dealt), whole(s.hardest), whole(s.mended)};
     for (size_t c = 0; c < std::size(cells); ++c)
       ui.text({row.pos.x + kColumns[c].second, y}, cells[c], {c ? 20.f : 26.f, c == 0 ? (s.score == report_.best().score ? kGlow : kBone) : c == 3 && s.dealt >= most ? kGlow : kBone, kNarrow, .02f, 2, 0});
@@ -900,6 +1011,138 @@ void Front::drawDuel(Ui& ui) const {
   ui.text({pa.pos.x, y + 14}, "Time in the fight " + clock(report_.seconds), {17, kFaint, kNarrow, .05f});
 }
 
+void Front::drawRun(Ui& ui) const {
+  ui.shade({{0, 0}, {ui.room.x * .74f, ui.room.y}}, {.008f, .009f, .012f, .96f}, {.008f, .009f, .012f, 0}, {1, 0});
+  ui.shade({{0, ui.room.y - 260}, {ui.room.x, 260}}, {0, 0, 0, 0}, {0, 0, 0, .55f}, {0, 1});
+  const bool on = run_.on, done = run_.done(), lost = run_.last == Gauntlet::Last::Lost;
+  const glm::vec4 color = !on && !done ? kFoe : kBrass;
+  const float t = in(.10f, .6f);
+  ui.alpha = t;
+  const std::string over = on ? run_.last == Gauntlet::Last::None ? "The gauntlet" : lost ? "That one cost you a life" : "One more is behind you" : done ? "Nobody is left" : "Your last life is gone";
+  ui.text({kEdge, 82}, upper(over), {20, color, kNarrow, .28f});
+  Letters big{96, on || done ? kBone : glm::vec4(.90f, .52f, .44f, 1), kTitle, .03f, 0, .8f, .34f};
+  const std::string head = on ? "FIGHT " + std::to_string(run_.stage) + " OF " + std::to_string(Gauntlet::kFights) : done ? "UNBEATEN" : "DEVOURED";
+  ui.text({kEdge - 4 - 30 * (1 - t), 150}, head, big);
+  ui.line({kEdge, 212}, 790 * in(.2f, .8f), color, 2);
+  // Whoever is behind the player and whoever still waits
+  constexpr float kFace = 88, kGap = 100;
+  for (int i = 0; i < Gauntlet::kFights; ++i) {
+    const bool beaten = i + 1 < run_.stage, now = on && i + 1 == run_.stage;
+    const float rise = in(.2f + .05f * float(i));
+    ui.alpha = rise;
+    const Box b = Box{{kEdge + kGap * float(i), 246 + 20 * (1 - rise)}, {kFace, kFace}}.grown(now ? 3.f : 0.f);
+    if (now) ui.soft(b, with(kBrass, .34f + .10f * std::sin(time_ * 3)), 14, 3);
+    drawPortrait(ui, content_, roster_.of(run_.foes[size_t(i)]), b, beaten ? .30f : now ? 1.f : .62f, 3);
+    ui.frame(b, now ? kGlow : with(kBone, .18f), now ? 2.f : 1.f, 3);
+    if (beaten) ui.sign(Sign::Check, b.mid(), 20, kGlow);
+    ui.text({b.mid().x, 352}, upper(kLevels[run_.levelOf(i + 1)].name), {14, now ? kGlow : kDim, kNarrow, .12f, 1});
+  }
+  ui.alpha = in(.45f);
+  ui.text({kEdge, 398}, "LIVES", {15, kBrass, kNarrow, .22f});
+  for (int i = 0; i < Gauntlet::kLives; ++i) ui.sign(Sign::Fang, {kEdge + 14 + 38 * float(i), 432}, 18, i < run_.lives ? kGlow : with(kBone, .16f));
+  ui.text({kEdge + 150, 398}, "WHAT YOU CARRY", {15, kBrass, kNarrow, .22f});
+  float x = kEdge + 150;
+  for (const uint8_t i : run_.items) if (i) drawItem(ui, content_, i - 1, {{x, 412}, {46, 46}}, 1), x += 58;
+  if (x < kEdge + 151) ui.text({x, 430}, "Nothing yet. Before each fight you choose one of four items, and it stays with you.", {17, kDim, kPlain});
+  ui.alpha = in(.6f);
+  const int record = progress_.run(run_.me);
+  if (on) {
+    const RosterEntry& r = roster_.of(run_.foes[size_t(run_.stage - 1)]);
+    ui.text({kEdge, 510}, "NEXT", {15, kBrass, kNarrow, .22f});
+    ui.text({kEdge - 1, 545}, upper(content_.defs[size_t(r.def)].name), {42, kBone, kTitle, .03f, 0, .8f, .2f});
+    ui.text({kEdge, 580}, upper(r.title) + "   " + upper(botName()), {17, kDim, kNarrow, .16f});
+    ui.paragraph({kEdge, 612}, 620, r.against, {18, with(kBone, .86f), kPlain});
+  } else {
+    ui.text({kEdge, 524}, std::to_string(run_.beaten()) + " of " + std::to_string(Gauntlet::kFights) + " beaten with " + content_.defs[size_t(run_.me)].name, {28, kBone, kNarrow, .03f});
+    ui.text({kEdge, 562}, run_.best ? "Your best with this fighter so far" : "Your best: " + std::to_string(record), {19, run_.best ? kGlow : kDim, kNarrow, .05f});
+  }
+  ui.alpha = 1;
+  if (run_.last != Gauntlet::Last::None) drawGain(ui);
+  for (const Button& b : buttons(ui)) {
+    if (b.id == IdOn || b.id == IdRun) primary(ui, b.box, b.text, b.note, focus_.on == b.id, focus_.lit, time_);
+    else button(ui, b.box, b.text, focus_.on == b.id, b.enabled, focus_.lit);
+  }
+  if (focus_.on == IdMenu && on) ui.text({kEdge + 350, ui.room.y - 40}, "It waits for you until you close the game", {16, kDim, kPlain});
+  hints(ui, {ui.room.x - kEdge, ui.room.y - 32}, {{"Enter", "Select"}, {"Esc", "Main menu"}});
+}
+void Front::drawCareer(Ui& ui) const {
+  ui.rect({{0, 0}, ui.room}, {.008f, .009f, .012f, .93f});
+  heading(ui, {kEdge, 92}, "CAREER");
+  int matches = 0, wins = 0, record = 0, champion = -1;
+  const RosterEntry *most = nullptr, *best = nullptr;
+  const auto share = [](const Progress::One& o) { return o.matches ? float(o.wins) / float(o.matches) : 0.f; };
+  std::vector<const RosterEntry*> all;
+  for (const RosterEntry& r : roster_.list) {
+    const Progress::One& o = progress_.of(r.def);
+    all.push_back(&r), matches += o.matches, wins += o.wins;
+    if (o.matches > (most ? progress_.of(most->def).matches : 0)) most = &r;
+    if (o.matches >= 3 && o.wins > 0 && (!best || share(o) > share(progress_.of(best->def)))) best = &r;
+    if (o.run > record) record = o.run, champion = r.def;
+  }
+  const auto percent = [](float s) { return std::to_string(int(s * 100 + .5f)) + "%"; };
+  const auto over = [&](float x, float y, const char* what) { ui.text({x, y}, what, {16, kBrass, kNarrow, .22f}); };
+  // All of it together
+  ui.alpha = in(.05f);
+  const std::pair<const char*, std::string> kFigures[] = {{"Matches", std::to_string(matches)}, {"Won", matches ? std::to_string(wins) + ", " + percent(float(wins) / float(matches)) : "0"},
+                                                          {"Won in a row", std::to_string(progress_.streak()) + (progress_.longest() > progress_.streak() ? ", at most " + std::to_string(progress_.longest()) : "")},
+                                                          {"Played most", most ? content_.defs[size_t(most->def)].name : "Nobody yet"}, {"Wins most", best ? content_.defs[size_t(best->def)].name + ", " + percent(share(progress_.of(best->def))) : "Nobody yet"},
+                                                          {"Gauntlet", record ? std::to_string(record) + " of " + std::to_string(Gauntlet::kFights) + ", " + content_.defs[size_t(champion)].name : "Not tried yet"}};
+  float y = 190;
+  over(kEdge, 158, "ALTOGETHER");
+  for (const auto& [what, figure] : kFigures) {
+    ui.text({kEdge, y}, what, {17, kDim, kNarrow, .04f});
+    Letters l{27, kBone, kNarrow, .02f};
+    l.size *= std::min(1.f, 290 / Ui::width(figure, l));
+    ui.text({kEdge, y + 28}, figure, l);
+    y += 76;
+  }
+  // Fighter by fighter, whoever has been played most first
+  std::stable_sort(all.begin(), all.end(), [&](const auto* a, const auto* b) { return progress_.of(a->def).matches > progress_.of(b->def).matches; });
+  ui.alpha = in(.15f);
+  const float left = kEdge + 340, wide = 560;
+  over(left, 158, "FIGHTERS");
+  constexpr std::pair<const char*, float> kColumns[] = {{"LEVEL", 262}, {"MATCHES", 336}, {"WON", 398}, {"SHARE", 470}, {"GAUNTLET", 552}};
+  for (const auto& [what, x] : kColumns) ui.text({left + x, 160}, what, {13, kDim, kNarrow, .08f, 2});
+  const float each = std::min(42.f, (ui.room.y - 180 - 40) / float(std::max<size_t>(1, all.size())));
+  y = 178 + each / 2;
+  for (const RosterEntry* r : all) {
+    const Progress::One& o = progress_.of(r->def);
+    const Box row{{left, y - each / 2 + 2}, {wide, each - 4}};
+    const glm::vec4 text = o.matches ? kBone : kFaint;
+    ui.rect(row, with(kCoal, .75f), 3);
+    drawPortrait(ui, content_, *r, {row.pos + glm::vec2(4, 2), glm::vec2(row.size.y - 4)}, o.matches ? 1.f : .4f);
+    ui.text({left + 48, y}, content_.defs[size_t(r->def)].name, {19, text, kNarrow, .03f, 0, 0});
+    const std::string cells[] = {std::to_string(progress_.level(r->def)), std::to_string(o.matches), std::to_string(o.wins), o.matches ? percent(share(o)) : "", o.run ? std::to_string(o.run) : ""};
+    for (size_t c = 0; c < std::size(cells); ++c) ui.text({left + kColumns[c].second, y}, cells[c], {19, c == 4 && o.run == Gauntlet::kFights ? kGlow : text, kNarrow, .02f, 2, 0});
+    y += each;
+  }
+  // The last matches, the newest first
+  ui.alpha = in(.25f);
+  const float from = left + wide + 44, to = ui.room.x - kEdge;
+  over(from, 158, "LAST MATCHES");
+  const std::vector<Progress::Past>& past = progress_.past();
+  if (past.empty()) ui.paragraph({from, 194}, to - from, "Nothing yet. Every match that you play to its end is noted here.", {17, kDim, kPlain});
+  y = 204;
+  const long long today = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+  for (size_t i = past.size(); i-- > 0 && y < ui.room.y - 70; y += 56) {
+    const Progress::Past& p = past[i];
+    const Box row{{from, y - 24}, {to - from, 50}};
+    const glm::vec4 color = p.won ? kGlow : kFoe;
+    ui.rect(row, with(kCoal, .75f), 3), ui.rect({row.pos, {3, row.size.y}}, color);
+    if (!content_.playable(p.me)) continue;
+    drawPortrait(ui, content_, roster_.of(p.me), {row.pos + glm::vec2(10, 6), {38, 38}});
+    const std::string foe = p.rival >= 0 && content_.playable(p.rival) ? "against " + content_.defs[size_t(p.rival)].name : p.teams ? std::to_string(p.fighters / 2) + " against " + std::to_string(p.fighters / 2) : "against " + std::to_string(p.fighters - 1) + " others";
+    const Letters l{18, kBone, kNarrow, .03f, 0, 0};
+    ui.text({from + 58, y - 8}, Ui::fit(foe, to - from - 130, l), l);
+    const long long ago = std::max(0ll, today - p.at);
+    const std::string when = ago < 3600 ? std::to_string(ago / 60) + " min ago" : ago < 86400 ? std::to_string(ago / 3600) + " h ago" : ago < 172800 ? "yesterday" : std::to_string(ago / 86400) + " days ago";
+    ui.text({from + 58, y + 13}, (p.run ? "Gauntlet, " : "") + (p.online ? std::string("Online") : std::string(kLevels[p.level].name) + (p.fighters > 2 ? " bots" : " bot")) + ", " + when, {15, kDim, kNarrow, .03f, 0, 0});
+    ui.text({to - 12, y}, p.fighters > 2 && !p.teams ? nth(p.place) : std::to_string(p.mine) + " : " + std::to_string(p.theirs), {23, color, kNarrow, .02f, 2, 0});
+  }
+  ui.alpha = 1;
+  for (const Button& b : buttons(ui)) button(ui, b.box, b.text, focus_.on == b.id, b.enabled, focus_.lit);
+}
+
 void Front::draw(FrameScene& s, glm::vec2 screen) const {
   if (!open()) return;
   Ui ui(s, screen, menuScale(screen));
@@ -909,6 +1152,8 @@ void Front::draw(FrameScene& s, glm::vec2 screen) const {
     case Screen::Fighter: case Screen::Rival: drawChoice(ui); break;
     case Screen::Versus: drawVersus(ui); break;
     case Screen::Results: drawResults(ui); break;
+    case Screen::Run: drawRun(ui); break;
+    case Screen::Career: drawCareer(ui); break;
     case Screen::Settings: {
       ui.shade({{0, 0}, ui.room}, {.008f, .009f, .012f, .90f}, {.008f, .009f, .012f, .45f}, {1, 0});
       heading(ui, {kEdge, 118}, "SETTINGS");

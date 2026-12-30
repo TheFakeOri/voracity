@@ -7,7 +7,7 @@ namespace vor {
 struct RosterMove { int slot = 0; std::string key, name, text; int icon = 0; glm::vec3 color{1}; bool special = false; };      // special: the right button, see describeSpecial()
 struct RosterEntry {
   int def = 0;
-  std::string title, role, about, note, win;    // win: a clip to celebrate with, for characters without a kit
+  std::string title, role, about, note, against, win;    // against: a tip for whoever fights them; win: a clip to celebrate with, for characters without a kit
   int weight = 3, reach = 3, speed = 3, trick = 3;    // 1 to 5
   glm::vec3 face{0, 0, 0};                      // see Stage::face; 0 = guess
   float turn = 0;                               // for the portrait: how far the fighter turns for it

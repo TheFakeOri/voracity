@@ -201,7 +201,7 @@ void Hud::blows(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const Fighte
   if (struck_.empty() || !camera.project({me.pos.x, .5f, me.pos.y}, screen, at)) return;
   at /= ui.k;
   for (const Struck& s : struck_) {
-    const float a = 1 - smooth(s.age / kStruck), out = 84 + 10 * (1 - ease(s.age / .16f)), half = .34f + .22f * s.strength, thick = 5 + 5 * s.strength;
+    const float a = 1 - smooth(s.age / kStruck), out = 84 + 10 * (1 - ease(s.age / .16f)), half = .34f + .22f * s.strength, thick = 6 + 6 * s.strength;
     const float mid = std::atan2(s.from.y, s.from.x);
     for (const bool shadow : {true, false}) for (int n = -14; n <= 14; ++n) {
       const float t = float(n) / 14, turn = mid + half * t, size = (thick * (1 - .72f * t * t)) + (shadow ? 3.f : 0.f);
@@ -1112,7 +1112,7 @@ void Hud::numbers(Ui& ui, const ViewCamera& camera, glm::vec2 screen, const HudM
 }
 
 // The seconds until nothing is left of the safe area, the round, and what there is to say about it.
-void Hud::clock(Ui& ui, const World& world) const {
+void Hud::clock(Ui& ui, const World& world, int stage) const {
   const float cx = ui.room.x / 2;
   ui.soft({{cx - 34, 16}, {68, 58}}, with(kInk, .72f), 12, 6);       // names and numbers of the fight may pass below
   if (world.roundLimit() > 0) {
@@ -1132,7 +1132,7 @@ void Hud::clock(Ui& ui, const World& world) const {
     ui.soft({{cx - w / 2, 120}, {w, 26}}, with(kInk, .62f * a), 8, 4);
     ui.text({cx, 133}, what, l);
   };
-  if (closes_ < 4 && hunger_ < 0 && world.round() > 1) brief("THE HUNGER CLOSES IN", kBad, closes_);
+  if (closes_ < 4 && hunger_ < 0 && (world.round() > 1 || stage > 1)) brief("THE HUNGER CLOSES IN", kBad, closes_);
   else if (closes_ < 4 && hunger_ < 0) {
     const float in = ease(closes_ / .4f), out = 1 - smooth((closes_ - 3.2f) / .8f), y = 156;
     ui.soft({{cx - 210, y - 20}, {420, 54}}, with(kInk, .55f * in * out), 26, 8);
@@ -1153,7 +1153,7 @@ void Hud::clock(Ui& ui, const World& world) const {
     ui.text({cx, y}, herald_.what, {30, with(herald_.color, in * out), kTitle, .08f, 1, 1, .2f});
     ui.text({cx, y + 26}, herald_.line, {17, with(kBone, in * out), kNarrow, .05f, 1});
   }
-  if (world.roundsToWin() > 0) ui.text({cx, 71}, "ROUND " + std::to_string(world.round()), {16, glm::mix(kDim, kBone, .5f), kNarrow, .16f, 1});
+  if (world.roundsToWin() > 0) ui.text({cx, 71}, stage ? "FIGHT " + std::to_string(stage) + " OF 8" : "ROUND " + std::to_string(world.round()), {16, glm::mix(kDim, kBone, .5f), kNarrow, .16f, 1});
   if (hunger_ >= 0) {
     const float in = ease(hunger_ / .4f), out = 1 - smooth((hunger_ - 3.f) / .8f), y = 156;
     ui.rule({cx, y - 26}, 420 * in, with(kBad, .9f * out)), ui.rule({cx, y + 42}, 420 * in, with(kBad, .9f * out));
@@ -1210,7 +1210,7 @@ void Hud::score(Ui& ui, const Content& content, const Roster& roster, const Worl
     else ui.text({from + way * 4, 53}, std::to_string(world.score(f.team)), {30, kBone, kNarrow, 0, side ? 0 : 2});
   }
   ui.alpha = 1;
-  clock(ui, world);
+  clock(ui, world, mode.stage);
 }
 
 // The same for more than two: a small portrait each, the player's team on the left when there are two teams.
@@ -1251,7 +1251,7 @@ void Hud::crowd(Ui& ui, const Content& content, const Roster& roster, const Worl
     }
   }
   ui.alpha = 1;
-  clock(ui, world);
+  clock(ui, world, mode.stage);
 }
 
 // The rounds that were won: a row of teeth for each of two sides, or a portrait and a number for everybody.
@@ -1482,7 +1482,7 @@ void Hud::scores(Ui& ui, const Content& content, const Roster& roster, const Wor
   ui.rect({{0, 0}, ui.room}, with(kInk, .45f));
   const Box all{{left, top}, {kWide, tall}};
   ui.rect(all, with(kInk, .95f), 4), ui.frame(all, with(kBone, .14f), 1, 4), ui.rule({all.mid().x, top}, kWide * .8f, kBrass);
-  ui.text({left + 22, top + 30}, "Round " + std::to_string(world.round()) + ", first to " + std::to_string(world.roundsToWin()), {22, kBone, kNarrow, .04f, 0, 0});
+  ui.text({left + 22, top + 30}, mode.stage ? "Fight " + std::to_string(mode.stage) + " of the gauntlet" : "Round " + std::to_string(world.round()) + ", first to " + std::to_string(world.roundsToWin()), {22, kBone, kNarrow, .04f, 0, 0});
   for (const auto& [what, x] : kColumns) ui.text({left + x, top + 68}, what, {14.5f, kDim, kNarrow, .10f, 2, 0});
   ui.text({left + 662, top + 68}, "ITEMS", {14.5f, kDim, kNarrow, .10f, 0, 0});
   float y = top + 84 + kRow / 2;
@@ -1497,7 +1497,8 @@ void Hud::scores(Ui& ui, const Content& content, const Roster& roster, const Wor
     if (dead) ui.sign(Sign::Cross, face.mid(), 14, with(kBad, .9f));
     const Letters who{20, glm::mix(mode.tone(s->id), kBone, .45f), kNarrow, .03f, 0, 0};
     ui.text({face.right() + 14, y - 9}, Ui::fit(me ? "You" : s->name, 220, who), who);
-    ui.text({face.right() + 14, y + 13}, content.defs[size_t(s->def)].name, {16, kDim, kNarrow, .04f, 0, 0});
+    const std::string& called = content.defs[size_t(s->def)].name;      // a bot in a crowd is named after its fighter
+    ui.text({face.right() + 14, y + 13}, me || s->name.compare(0, called.size(), called) != 0 ? called : "Bot", {16, kDim, kNarrow, .04f, 0, 0});
     const std::string cells[] = {std::to_string(world.score(s->team)), std::to_string(s->kills), std::to_string(s->falls), whole(s->dealt)};
     for (size_t c = 0; c < std::size(cells); ++c) ui.text({left + kColumns[c].second, y}, cells[c], {c ? 21.f : 27.f, kBone, kNarrow, .02f, 2, 0});
     float x = left + 662;
@@ -1570,7 +1571,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   const Fighter& other = world.fighters()[size_t(more ? player : 1 - player)];       // in a duel their items are up there
   if (mode.cameras > 0 && !mode.moves) monitor(ui, mode, more ? 122.f : mode.versus && std::any_of(std::begin(other.items), std::end(other.items), [](uint8_t i) { return i > 0; }) ? 126.f : 98.f);
   std::vector<Spot> spots;
-  if (Bay bay = me.bay; bay == Bay::Choosing || bay == Bay::Placing) { hangar_view::draw(ui, content, world, me, time_); if (mode.versus) clock(ui, world); return; }
+  if (Bay bay = me.bay; bay == Bay::Choosing || bay == Bay::Placing) { hangar_view::draw(ui, content, world, me, time_); if (mode.versus) clock(ui, world, mode.stage); return; }
   if (mode.watching >= 0 && !world.matchOver()) watching(ui, content, roster, world, player, mode);
   else if (!world.matchOver()) {
     ui.alpha = 1 - .66f * mode.under;                        // so that nobody can hide behind it
