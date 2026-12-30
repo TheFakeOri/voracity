@@ -430,7 +430,6 @@ struct SwarmDef { std::string fly; int index = -1;
   float hunts = 14;                            // and that far each of them goes for somebody during a Frenzy
   float reach = 8;                             // metres from where the last one fell to where a new one can hatch
   float apart = 1.7f;                          // this far around the player they start, fly along, and gather when they are called
-  bool helps = false;                          // those that come along sting whoever the player stings
   float joins = 1.4f, loses = 4;               // one that is this close to the player comes along, until it is so far away
   // A Slip: for `slow` seconds the player sees the world `slows` times slower than it is while its body moves on as usual, and then so much faster until the two are
   // together again. That is only a picture. In the world it moves for World::slipTime(), can neither be hurt nor do anything else, and opponents see no more than a cloud
