@@ -131,7 +131,7 @@ void Game::midges(float dt) {
     if (v.dread > .4f && v.seen > .5f) hives.push_back({1000 + f.id, ground(v.pos, 1.2f), f.vel, .52f, int(3 * v.dread), .15f + .085f * v.dread});      // they crawl all over whoever is afraid of them
     const bool flown = world_->swarms(f), hidden = f.slip > 0 && f.team != me().team;
     if (!flown && !(f.fly && f.owner >= 0)) continue;
-    if (hidden) { if (inView(f.slipFrom)) hives.push_back({f.id, ground(f.slipFrom, 1.f), {0, 0}, std::max(.7f, .8f * world_->slipReach(f)), 64, .3f}); continue; }
+    if (hidden) { if (inView(f.slipFrom)) hives.push_back({f.id, ground(f.slipFrom, 1.f), {0, 0}, std::max(.7f, .85f * world_->slipReach(f)), 120, .8f, .35f}); continue; }
     if (v.seen < .5f) continue;
     const bool raving = world_->raving(f);
     hives.push_back({f.id, ground(v.pos, kFlies + .05f), f.vel, raving ? .85f : flown ? .55f : .36f, flown ? (raving ? 90 : 46) : (raving ? 26 : 9), raving ? 1.f : f.castSlot >= 0 ? .5f : 0.f, f.id == me_ ? .42f : .12f});
@@ -215,7 +215,8 @@ void Game::swarm(size_t index, float dt) {
   if (f.slip > 0 && w.swarms(f)) {
     const float since = f.slipFor - f.slip;
     if (!friendly && (inView(f.slipFrom) || inView(glm::mix(f.slipFrom, me().pos, .3f))))
-      effects_.shroud(f.id, f.slipFrom, std::max(1.f, w.slipReach(f)), saturate(since / .12f) * saturate(f.slip / .10f + .25f), dt);
+      effects_.shroud(f.id, f.slipFrom, std::max(1.f, w.slipReach(f)), saturate(since / .07f) * saturate(f.slip / .10f + .25f), false, dt);
+    else if (friendly) effects_.shroud(f.id, f.slipFrom, std::max(1.f, w.slipReach(f)), saturate(since / .07f) * saturate(f.slip / .10f), true, dt);
     if (mine || friendly) effects_.flit(f.id, ground(v.pos, kFlies), safeDir(f.vel, dirOf(f.facing)), glm::length(f.vel) / std::max(1.f, w.def(f.def).speed), dt);
   }
   if (f.act == Act::Dead || absent(f) || v.seen < .5f) return;
@@ -278,7 +279,8 @@ void Game::swarm(FrameScene& scene, size_t index) const {
     return;
   }
   if (f.slip > 0) {
-    if (f.team == me().team) {                   // what is left of the slow second, around the one who has it
+    if (f.team == me().team) {                   // what is left of the slow second, around the one who has it, and how far the others see its cloud
+      scene.decals.push_back({DecalShape::Ring, f.slipFrom, 0, {std::max(.6f, w.slipReach(f)), .06f}, glm::vec4(.80f, .86f, .92f, .75f), 1});
       const float whole = std::max(.1f, f.slipFor), left = f.slip / whole;
       scene.decals.push_back({DecalShape::Ring, v.pos, 0, {1.02f, .05f}, glm::vec4(.70f, .78f, .84f, .95f), left});
       scene.decals.push_back({DecalShape::Disc, v.pos, 0, {1.02f, 0}, glm::vec4(.42f, .50f, .56f, .30f), 1});
@@ -288,8 +290,9 @@ void Game::swarm(FrameScene& scene, size_t index) const {
       }
     } else if (inView(f.slipFrom) || inView(v.pos)) {
       const float reach = std::max(.6f, w.slipReach(f));
-      scene.decals.push_back({DecalShape::Ring, f.slipFrom, 0, {reach, .09f}, glm::vec4(glm::mix(team, kGrey * 1.6f, .55f), .85f), 1});
-      scene.decals.push_back({DecalShape::Disc, f.slipFrom, 0, {reach, 0}, glm::vec4(kGrey * .8f, .34f), 1});
+      scene.decals.push_back({DecalShape::Ring, f.slipFrom, 0, {reach, .17f}, glm::vec4(glm::mix(team * 1.5f, glm::vec3(1.1f), .25f), 1.f), 1});      // nobody has to guess how far it reaches
+      scene.decals.push_back({DecalShape::Ring, f.slipFrom, 0, {reach + .30f, .05f}, glm::vec4(team, .55f + .35f * std::sin(time_ * 26)), 1});
+      scene.decals.push_back({DecalShape::Disc, f.slipFrom, 0, {reach, 0}, glm::vec4(.055f, .062f, .072f, .72f), 1});
     }
   }
   if (mine && f.frenzy > 0) scene.decals.push_back({DecalShape::Ring, v.pos, 0, {.98f, .07f}, glm::vec4(glm::vec3(.95f, .36f, .08f) * (.9f + .1f * std::sin(time_ * 17)), .95f), saturate(f.frenzy / 6)});
@@ -404,17 +407,21 @@ void Game::pins(FrameScene& scene, glm::vec2 screen) const {
 
 // ---- effects
 // Where a fly may be: a bank of grey, faintly glowing vapour that grows as fast as it can move.
-void Effects::shroud(int key, glm::vec2 pos, float reach, float strength, float dt) {
-  Energy e;
-  e.kind = Energy::Vapour, e.amount = .85f * strength, e.special = 0;
-  e.color = glm::vec4(.40f, .43f, .47f, .92f), e.core = {.86f, .92f, .98f};
-  e.pos = ground(pos, .5f), e.half = {reach * 1.10f, 1.5f}, e.seed = float(key % 23) * 1.7f;
-  energies_.push_back(e);
+void Effects::shroud(int key, glm::vec2 pos, float reach, float strength, bool own, float dt) {
+  // The vapour is thin in its middle, so there are three banks of it, one inside the other.
+  for (int k = 0; k < (own ? 1 : 3); ++k) {
+    Energy e;
+    e.kind = Energy::Vapour, e.amount = (own ? .35f : 1.f) * strength, e.special = 0;
+    e.color = glm::vec4(glm::mix(glm::vec3(.46f, .50f, .56f), glm::vec3(.24f, .27f, .32f), float(k) * .5f), .97f), e.core = {.95f, 1.02f, 1.12f};
+    e.pos = ground(pos, .5f), e.half = glm::vec2(reach * (1.10f - .36f * float(k)), 1.5f + .15f * float(k)), e.seed = float(key % 23) * 1.7f + 3.1f * float(k);
+    energies_.push_back(e);
+  }
   const auto each = [&](float rate, auto&& make) { for (float n = dt * rate * strength; n > 0; n -= 1) if (n >= 1 || rng_.unit() < n) make(); };
   const auto anywhere = [&](float from) { return pos + dirOf(rng_.range(0, 2 * kPi)) * reach * std::sqrt(rng_.range(from, 1.f)); };
-  each(16 + 9 * reach * reach * .5f, [&] { puff(ground(anywhere(0), rng_.range(.2f, 1.4f)), rng_.inSphere() * .5f, glm::vec3(.60f, .63f, .67f) * rng_.range(.7f, 1.15f), .34f, .5f, rng_.range(1.1f, 1.9f), rng_.range(.45f, .8f), .1f, 1.5f); });
-  each(26 * reach, [&] { puff(ground(anywhere(.82f), rng_.range(.1f, .7f)), rng_.inSphere() * .4f, glm::vec3(.70f, .73f, .77f) * rng_.range(.8f, 1.1f), .42f, .35f, rng_.range(.7f, 1.2f), rng_.range(.3f, .55f), .1f, 2.f); });
-  each(12 * reach, [&] { spark(ground(anywhere(0), rng_.range(.3f, 1.6f)), rng_.inSphere() * 2.6f, glm::vec3(.80f, .88f, .95f) * rng_.range(.8f, 2.4f), .035f, .012f, rng_.range(.2f, .5f), .3f, 1.2f, .05f); });
+  if (own) { each(9 * reach, [&] { puff(ground(anywhere(.8f), rng_.range(.1f, .5f)), rng_.inSphere() * .3f, glm::vec3(.62f, .68f, .74f), .16f, .3f, rng_.range(.5f, .9f), rng_.range(.3f, .5f), .1f, 2.f); }); return; }
+  each(40 + 13 * reach * reach, [&] { puff(ground(anywhere(0), rng_.range(.2f, 1.4f)), rng_.inSphere() * .5f, glm::mix(glm::vec3(.26f, .29f, .34f), glm::vec3(.74f, .79f, .86f), std::pow(rng_.unit(), 1.8f)), .55f, .5f, rng_.range(1.1f, 2.0f), rng_.range(.40f, .7f), .1f, 1.5f); });
+  each(34 * reach, [&] { puff(ground(anywhere(.82f), rng_.range(.1f, .7f)), rng_.inSphere() * .4f, glm::vec3(.70f, .73f, .77f) * rng_.range(.8f, 1.1f), .42f, .35f, rng_.range(.7f, 1.2f), rng_.range(.3f, .55f), .1f, 2.f); });
+  each(26 * reach, [&] { spark(ground(anywhere(0), rng_.range(.3f, 1.6f)), rng_.inSphere() * 2.6f, glm::vec3(.80f, .88f, .95f) * rng_.range(.8f, 2.4f), .035f, .012f, rng_.range(.2f, .5f), .3f, 1.2f, .05f); });
   fires_.push_back({ground(pos, 1.5f), reach * 1.5f + 2, glm::vec3(.62f, .70f, .80f) * 3.2f * strength});
 }
 // The other side of it: what a fly leaves in air that hardly moves.

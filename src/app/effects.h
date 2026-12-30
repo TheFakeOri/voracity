@@ -112,7 +112,7 @@ public:
   void fumes(glm::vec3 at, glm::vec3 back, float strength, bool seized, float dt);
   void gale(int key, glm::vec2 pos, float reach, glm::vec2 wind, float age, float strength, float dt);
   // A swarm, in swarm_view.cpp. Those with `dt` are for every frame.
-  void shroud(int key, glm::vec2 pos, float reach, float strength, float dt);           // the cloud somebody is hidden in
+  void shroud(int key, glm::vec2 pos, float reach, float strength, bool own, float dt);           // the cloud somebody is hidden in; own: as its owner sees it
   void flit(int key, glm::vec3 at, glm::vec2 way, float speed, float dt);               // and what that somebody sees of its own way
   void vanish(glm::vec2 pos, glm::vec3 color, bool own);
   void revealed(glm::vec2 pos, glm::vec3 color);

@@ -270,7 +270,7 @@ void Game::clockwork(const Event& e, bool shown) {
     case EventKind::Rehearsing: if (shown) effects_.unmade(e.pos, kGold, false); break;
     case EventKind::Stilled: if (shown || inView(e.pos)) effects_.stops(e.pos, f.stillWide, kPale); camera_.shake(.16f * nearness(e.pos)); break;
     case EventKind::Caught: if (shown || inView(e.pos)) effects_.sticks(ground(e.pos, 1.1f), ground(e.dir), kPale); break;
-    case EventKind::Stirred: if (shown || inView(e.pos)) effects_.stirs(e.pos, f.stillWide, kPale); if (e.amount > 0) camera_.shake(std::min(.5f, .1f + .04f * e.amount) * nearness(e.pos)); if (e.amount > 0 && mine) hud_.word(above(f.pos), "Back to them", true); break;
+    case EventKind::Stirred: if (shown || inView(e.pos)) effects_.stirs(e.pos, f.stillWide, kPale); break;
     default: break;
   }
 }
@@ -553,6 +553,15 @@ void Game::clockwork(FrameScene& scene) const {
 }
 
 // Whatever hangs in a bubble. Shots that hang close together are one heap, with one arrow that shows where all of them will go then.
+// The edge draws back in steps, and a shot that follows it is free for a moment now and then: that still looks like hanging.
+template <class Shot> uint8_t Game::hangs(const Shot& s) const {
+  if (s.caught || !s.met) return s.caught;
+  const Fighter& f = world_->fighters()[size_t(s.met - 1)];
+  glm::vec2 at;
+  if constexpr (requires { s.vel; }) at = s.pos; else at = s.pos();
+  return f.still > 0 && f.act != Act::Dead && glm::distance(at, f.stillAt) < f.stillWide + .4f ? s.met : uint8_t(0);
+}
+uint8_t Game::hanging(const Projectile& p) const { return hangs(p); }
 void Game::caught(FrameScene& scene) const {
   const auto& fighters = world_->fighters();
   struct Heap { glm::vec2 pos, way; float left, still; glm::vec3 color; int many; };
@@ -560,9 +569,7 @@ void Game::caught(FrameScene& scene) const {
   const auto each = [&](int id, uint8_t by, int team, glm::vec2 pos, glm::vec2 way, float high, float size, bool flies) {
     if (!by || !inView(pos)) return;
     const Fighter& owner = fighters[size_t(by - 1)];
-    const bool back = world_->def(owner.self).clock.returned > 0;      // then it is theirs, and goes the other way
-    const glm::vec3 color = teamColor(back ? owner.team : team);
-    if (back) way = -way;
+    const glm::vec3 color = teamColor(team);
     const float soon = 1 - saturate(owner.still);
     glm::vec3 at = ground(pos, high);
     if (soon > 0) at += glm::vec3(std::sin(time_ * 90 + float(id)), 0, std::cos(time_ * 77 + float(id) * 2)) * .035f * soon;      // it wants to go
@@ -576,8 +583,8 @@ void Game::caught(FrameScene& scene) const {
     }
     heaps.push_back({pos, way, saturate(owner.still / 5.f), owner.still, color, 1});
   };
-  for (const Projectile& p : world_->projectiles()) each(p.id, p.caught, p.team, p.pos, safeDir(p.vel, {0, 1}), 1.1f, p.radius, true);
-  for (const Lob& l : world_->lobs()) each(l.id, l.caught, l.team, l.pos(), safeDir(l.to - l.from, {0, 1}), 1.1f, .1f, false);
+  for (const Projectile& p : world_->projectiles()) each(p.id, hangs(p), p.team, p.pos, safeDir(p.vel, {0, 1}), 1.1f, p.radius, true);
+  for (const Lob& l : world_->lobs()) each(l.id, hangs(l), l.team, l.pos(), safeDir(l.to - l.from, {0, 1}), 1.1f, .1f, false);
   for (const Heap& h : heaps) {
     const float soon = 1 - saturate(h.still), beat = soon > 0 ? .6f + .4f * std::sin(time_ * 22) : 1.f, much = std::min(1.f, float(h.many - 1) / 7), r = .28f + .22f * much;
     scene.decals.push_back({DecalShape::Ring, h.pos, 0, {r, .05f}, glm::vec4(glm::mix(kPale, h.color, soon) * beat, .95f), h.left});
@@ -624,7 +631,7 @@ bool Hud::time(Ui& ui, const World& w, const Fighter& f) const {
     what = "Stopped minute", left = f.still / 5, alarm = f.still < 1 ? 1.f : 0.f;
     if (f.stillWide < c.widest - .01f && alarm <= 0) key = "3", line = "Hold to widen";
     else line = n > 0 ? std::string() : "Enemy shots hang";
-    if (n > 0) line += (line.empty() ? "" : ".  ") + std::to_string(n) + (n == 1 ? " shot" : " shots") + (c.returned > 0 ? " will fly back" : n == 1 ? " has stopped" : " have stopped");
+    if (n > 0) line += (line.empty() ? "" : ".  ") + std::to_string(n) + (n == 1 ? " shot" : " shots") + (alarm > 0 ? n == 1 ? " flies on" : " fly on" : " stopped");
   }
   if (what.empty()) return false;
   const bool news = hunger_ < 0 && (closes_ < 4 || (knells_ > 0 && knells_ <= 2 && knell_ < World::kKnell) || (herald_.age < 4 && !herald_.what.empty()));      // these stand in the same place

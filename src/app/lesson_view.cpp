@@ -12,7 +12,7 @@ namespace {
 struct Piece { std::string text; bool key = false, joined = false; };      // joined: right after the one before, without a space
 std::vector<std::string> keysFor(const std::string& name, const CharacterDef& d) {
   const bool eyes = d.eyes.exists();
-  if (name == "go") return {"=Enter"};
+  if (name == "go") return {controllerPrompts() ? "N" : "=Enter"};      // the menu, whose first choices are the next step and a real match
   if (name == "move") return {"WASD"};
   if (name == "attack") return {"LMB"};
   if (name == "skill") return {keyOf(d, Skill)};

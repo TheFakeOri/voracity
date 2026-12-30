@@ -14,7 +14,7 @@
     "doubled": 0.6,
     "share": 0.7, "due": 6, "door": 0.9, "wait": 1.5, "leash": 1.5, "lapse": 0.045, "price": 0.3,
     "worn": 0.4, "rehearsed": 0.8,
-    "grows": 2.1, "widest": 7.5, "returned": 0.5
+    "grows": 2.1, "widest": 7.5
   },
   "abilities": {
     "attack": {
@@ -51,7 +51,7 @@
     ],
     "skill3": {
       "id": "stopped_minute", "name": "Stopped Minute", "clip": "still", "icon": "ui/paradox/stopped.png",
-      "about": "Time stops in a bubble around you for five seconds, wherever you go. Enemy shots that touch it hang in the air until it is over. Then they fly back the way they came. Enemies move at half their speed in it, and your own shots fly as ever. Hold the key and it grows.",
+      "about": "Time stops in a bubble around you for five seconds, wherever you go. Enemy shots hang in the air inside it. Once it is over, or has moved off them, they fly on as before. Enemies move at half their speed in it, and your own shots fly as ever. Hold the key and it grows.",
       "cooldown": 22, "castTime": 0.45, "recover": 0.1, "moveScale": 0.6,
       "effects": [{"kind": "still", "at": 0.42, "radius": 2.2, "duration": 5, "fx": "paradox_still"}]
     },
