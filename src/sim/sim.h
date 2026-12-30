@@ -96,6 +96,7 @@ struct Effect {
   float splash = 0;                            // Projectile: bursts where it ends and hurts everybody this close
   // For whoever does it. Things give it to whoever sets them off, creatures to their owner as well.
   float heal = 0, shield = 0, shieldTime = 6, haste = 0, hasteTime = 0;   // haste is a fraction (0.3 = 30% faster)
+  float healUpTo = 1;                          // the heal stops at this share of the full health
   float hear = 0;                              // seconds of hearing opponents through walls
   int light = 0;                               // stacks of Lit for the victim, see BeamDef
   float boost = 0, boostTime = 0;              // a fraction more damage dealt

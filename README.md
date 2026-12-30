@@ -578,15 +578,15 @@ Forty regular items:
 | I | Weapon | Whetstone | Passive | +10% physical damage. |
 | I | Weapon | Quick Strap | Passive | +10% attack speed. |
 | I | Weapon | Spare Pouch | Passive | +5% physical damage, +30% max ammo. |
-| I | Weapon | Barbed Edge | Passive, 6 s | Your next weapon hit makes them bleed for 8 damage over 4 seconds. |
 | I | Body | Thick Hide | Passive | +22 health. Best early on, against everybody. |
 | I | Body | Worn Boots | Passive | +12% run speed, -10% dash cooldown. Best if you keep your distance. |
-| I | Body | Field Dressing | Passive | +1 health per second, +30% healing received. Best in long fights, and if you heal yourself. |
+| I | Body | Field Dressing | Passive | +1 health per second, +20% healing received. Best in long fights, and if you heal yourself. |
 | I | Abilities | Chipped Focus | Passive | +10% magical damage. |
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
 | I | Abilities | Spilled Ink | Passive | +15% ability size. |
 | I | Abilities | Brass Spyglass | Passive | +20% ability range. |
+| II | Weapon | Barbed Edge | Passive, 6 s | Your next weapon hit makes them bleed for 10 damage over 4 seconds. |
 | II | Weapon | Drum Magazine (from Spare Pouch) | Passive | +8% attack speed, +60% max ammo. |
 | II | Weapon | Monster Rounds | Passive | +45% damage to monsters, wild ones and those that opponents call. |
 | II | Weapon | Butcher's Hone (from Whetstone) | Passive | +20% physical damage, 6% of physical damage dealt back as health. |
@@ -658,7 +658,7 @@ Nine imbue items. Each is bound to one ability of yours, and changes only that o
 
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
-| I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 9. Best on an ability you use all the time. |
+| I | Body | Moss Seal | Imbue, 5 s | Using the imbued ability heals you for 9, but never above 60% of your health. Best on an ability you use all the time. |
 | I | Abilities | Ember Seal | Imbue | The imbued ability: +20% damage. |
 | II | Abilities | Hollow Seal (from Clockwork Charm) | Imbue | The imbued ability: -40% cooldown. -8% ability cooldowns. |
 | II | Abilities | Vast Seal (from Spilled Ink) | Imbue | The imbued ability: +60% size, +40% range. |

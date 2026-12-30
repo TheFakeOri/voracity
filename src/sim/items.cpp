@@ -504,6 +504,8 @@ void World::Ops::trigger(Fighter& f, When when, int other, int slot) {
     if (!d || d->power.when != when || f.itemWait[i] > 0) continue;
     if (d->imbue ? f.def != f.self || slot != int(f.imbued[i]) : when == When::Cast && slot == Slot::Dash) continue;      // a dash is no skill, but it can be bound to
     if (when == When::Low && f.health >= d->power.share * w.most(f)) continue;
+    // One that only heals up to a point waits, ready, until there is something to heal.
+    if (const std::vector<Effect>& all = d->power.effects; !all.empty() && !d->power.strikes && std::all_of(all.begin(), all.end(), [&](const Effect& e) { return e.healUpTo < 1 && f.health >= w.most(f) * e.healUpTo - .5f; })) continue;
     release(f, i, other >= 0 ? w.fighters_[size_t(other)].pos : f.pos + dirOf(f.facing), other);
   }
 }

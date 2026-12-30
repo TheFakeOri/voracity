@@ -252,7 +252,7 @@ void World::Ops::aid(Fighter& f, const Effect& e, int def, int rarity) {
   if (e.kind == EffectKind::Aid && e.index >= 0 && own) return find(f, e, rarity);
   const auto tell = [&](const char* what, float amount) { Event& ev = emit(EventKind::Aided, f, dirOf(f.facing)); ev.fx = what, ev.amount = amount; };
   if (e.cleanse) cleanse(f);
-  if (e.heal > 0) if (const float given = std::min(e.heal * (1 + w.stats(f).mend), w.most(f) - f.health); given > .5f) f.health += given, tell("heal", given);
+  if (e.heal > 0) if (const float given = std::min(e.heal * (1 + w.stats(f).mend), w.most(f) * e.healUpTo - f.health); given > .5f) f.health += given, tell("heal", given);
   if (e.shield > 0) f.shield = std::max(f.shield, e.shield), f.shielded = e.shieldTime, tell("shield", e.shield);
   if (e.haste > 0) inflict(f, Haste, 1, e.hasteTime, e.haste, f.id, f.castSlot), tell("haste", e.haste);
   if (e.boost > 0) inflict(f, Boost, 1, e.boostTime, e.boost, f.id, f.castSlot), tell("boost", e.boost);
@@ -497,7 +497,7 @@ bool World::Ops::useful(const Thing& t, const Fighter& f) const {
       if (slot == Slot::Attack ? have < std::max(int(Common), int(t.rarity)) : have < w.def(f.def).ability(slot, pick).found) return true;
       continue;
     }
-    if (e.heal > 0 && f.health < w.most(f) - 1) return true;
+    if (e.heal > 0 && f.health < w.most(f) * e.healUpTo - 1) return true;
     if (e.shield > 0 || e.loads > 0) return true;
     if (e.supply > 0 && f.def == t.def && (e.material > f.material || (e.material == f.material && f.supply < e.supply))) return true;
   }

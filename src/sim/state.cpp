@@ -70,7 +70,7 @@ template <class A> void fields(A& a, Drop& d) { each(a, d.from, d.to, d.least); 
 template <class A> void fields(A& a, Effect& e) {
   each(a, e.kind, e.at, e.damage, e.type, e.knockback, e.stun, e.slow, e.slowTime, e.range, e.radius, e.halfAngle, e.speed, e.duration, e.pierce, e.invulnerable, e.hitOnPass,
        e.fx, e.spread, e.moveSpread, e.fuse, e.blind, e.burn, e.burnDamage, e.shots, e.model, e.count, e.fan, e.bleed, e.bleedTime, e.apply, e.execute, e.toAim, e.echo, e.purge,
-       e.angle, e.splash, e.heal, e.shield, e.shieldTime, e.haste, e.hasteTime, e.hear, e.light, e.boost, e.boostTime, e.supply, e.material,
+       e.angle, e.splash, e.heal, e.healUpTo, e.shield, e.shieldTime, e.haste, e.hasteTime, e.hear, e.light, e.boost, e.boostTime, e.supply, e.material,
        e.what, e.index, e.amount, e.anywhere, e.lasts, e.tribute, e.over, e.cards, e.pack, e.wounded,
        e.lines, e.reach, e.size, e.step, e.open, e.once, e.apart, e.bounces, e.cleanse, e.mate, e.tempo,
        e.guard, e.guardReach, e.guardAngle, e.web, e.wielded, e.heavy, e.turn, e.blade, e.answer, e.bats, e.brittle, e.ring, e.carry, e.slam, e.slamStun,

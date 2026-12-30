@@ -78,7 +78,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.object().known({"kind", "at", "damage", "type", "knockback", "stun", "slow", "slowTime", "range", "radius", "halfAngle", "speed", "duration",
                     "pierce", "invulnerable", "hitOnPass", "fx", "spread", "moveSpread", "fuse", "blind", "burn", "burnDamage", "shots", "model",
                     "count", "fan", "bleed", "bleedTime", "apply", "execute", "toAim", "echo", "purge",
-                    "angle", "splash", "heal", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
+                    "angle", "splash", "heal", "healUpTo", "shield", "shieldTime", "haste", "hasteTime", "hear", "light", "boost", "boostTime", "supply", "material",
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
                     "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
                     "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "drop", "loads", "bore", "boreLeft",
@@ -124,6 +124,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.get("angle", e.angle, -180, 180, kDeg);
   n.get("splash", e.splash, 0, 20);
   n.get("heal", e.heal, 0, 10000);
+  n.get("healUpTo", e.healUpTo, .01f, 1);
   n.get("shield", e.shield, 0, 10000);
   n.get("shieldTime", e.shieldTime, .1f, 600);
   n.get("haste", e.haste, 0, 3);

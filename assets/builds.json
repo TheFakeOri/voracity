@@ -16,15 +16,15 @@
   },
   "strafe": {
     "tip": "The rifle does the work: hits that bleed, stun and heal, until one of them finishes the job.",
-    "start": ["whetstone", "barbed_edge"],
-    "core": ["butchers_hone", "thunder_nail"],
+    "start": ["whetstone", "seventh_toll"],
+    "core": ["butchers_hone", "barbed_edge", "thunder_nail"],
     "late": ["gallows_edge", "giant_killer", "iron_storm"],
     "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "endless_belt", "when": "For long sprays"}, {"item": "magical_arsenal", "when": "If you throw a lot"}, {"item": "frost_phial", "when": "To slow them"}, {"item": "runners_greaves", "when": "To keep away"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
   "grudge": {
     "tip": "Everything here wants to be close. Kettle pays back what you take, and the shotgun does the rest.",
-    "start": ["barbed_edge", "thick_hide"],
-    "core": ["butchers_hone", "bitter_kettle", "thunder_nail"],
+    "start": ["whetstone", "thick_hide"],
+    "core": ["butchers_hone", "bitter_kettle", "barbed_edge", "thunder_nail"],
     "late": ["gallows_edge", "iron_storm"],
     "other": [{"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "giant_killer", "when": "Against big health"}, {"item": "endless_belt", "when": "For more shells"}, {"item": "seeing_double", "when": "For many knives"}, {"item": "last_flask", "when": "To last longer"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
@@ -37,8 +37,8 @@
   },
   "hask": {
     "tip": "Bleeding and healing carry the pistol through the dark until the Hush can end it.",
-    "start": ["whetstone", "barbed_edge"],
-    "core": ["butchers_hone", "thunder_nail"],
+    "start": ["whetstone", "field_dressing"],
+    "core": ["butchers_hone", "barbed_edge", "thunder_nail"],
     "late": ["gallows_edge", "last_flask", "iron_storm"],
     "other": [{"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "endless_wick", "when": "For a longer Hush"}, {"item": "frost_phial", "when": "To hold them in light"}, {"item": "crown_seal", "when": "For a stronger claw"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
@@ -58,8 +58,8 @@
   },
   "ismene": {
     "tip": "Her blade is slow, so every hit has to matter. Bleeding, a stun and healing on each of them.",
-    "start": ["whetstone", "barbed_edge"],
-    "core": ["butchers_hone", "thunder_nail"],
+    "start": ["whetstone", "field_dressing"],
+    "core": ["butchers_hone", "barbed_edge", "thunder_nail"],
     "late": ["gallows_edge", "last_flask"],
     "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "monster_rounds", "when": "Against Orsin"}, {"item": "hair_trigger", "when": "For more swings"}, {"item": "black_sun", "when": "For wasps and tools"}, {"item": "way_lantern", "when": "To dare more"}]
   },
@@ -86,15 +86,15 @@
   },
   "phase": {
     "tip": "Fallout goes through walls. Larger, farther and stronger is all it needs.",
-    "start": ["chipped_focus", "barbed_edge"],
-    "core": ["grim_primer", "thunder_nail"],
+    "start": ["chipped_focus", "brass_spyglass"],
+    "core": ["grim_primer", "barbed_edge", "thunder_nail"],
     "late": ["black_sun", "last_flask", "drowned_compass", "boundless_eye"],
     "other": [{"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "iron_storm", "when": "If you shoot a lot"}, {"item": "frost_phial", "when": "To hold them in clouds"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },
   "fulmar": {
     "tip": "The guns do most of the work: hits that bleed and stun. Then plates, because you are made of cloth.",
-    "start": ["whetstone", "barbed_edge"],
-    "core": ["butchers_hone", "thunder_nail"],
+    "start": ["whetstone", "seventh_toll"],
+    "core": ["butchers_hone", "barbed_edge", "thunder_nail"],
     "late": ["gallows_edge", "iron_storm", "giant_killer"],
     "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "endless_belt", "when": "For more rockets"}, {"item": "grim_primer", "when": "For stronger rockets"}, {"item": "frost_phial", "when": "To slow them"}, {"item": "slowing_hex", "when": "Against dashing"}]
   },

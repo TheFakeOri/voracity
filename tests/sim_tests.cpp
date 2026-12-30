@@ -2203,7 +2203,7 @@ TEST(items, the_shipped_ones) {
   }
   CHECK(s.items.size() == 69 && tricks == 21 && kinds.size() == 21);
   CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 29);
-  CHECK(tiers[0] == 18 && tiers[1] == 21 && tiers[2] == 18 && tiers[3] == 12);
+  CHECK(tiers[0] == 17 && tiers[1] == 22 && tiers[2] == 18 && tiers[3] == 12);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 9);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
@@ -2657,7 +2657,10 @@ TEST(items, bound_to_one_ability) {
     b.order(0, imbuing(i, Skill3)), b.order(0, imbuing(i, Attack + 5)), b.order(0, imbuing(i + 1, Skill2)); CHECK(b.at(0).imbued[i] == Skill && b.at(0).imbued[i + 1] == 0);
     b.order(0, selling(i)); CHECK(b.at(0).imbued[i] == 0); NEAR(b.blow(0, Skill), 10, .01); }
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "hollow_seal"); b.order(0, imbuing(i, Skill3)); NEAR(b.w.cooldown(b.at(0), Skill3, 0), 5 * .92f * .6f, 1e-3); NEAR(b.w.cooldown(b.at(0), Skill2, 0), 6 * .92f, 1e-3); b.order(0, imbuing(i, Dash)); NEAR(b.w.cooldown(b.at(0), Dash, 0), .6f, 1e-3); }
-  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "moss_seal"); b.order(0, imbuing(i, Dash)); b.blow(1, Attack), b.blow(1, Attack); const float hurt = b.at(0).health; b.tap(0, Skill, 5); b.tap(0, Attack, 60); CHECK(b.at(0).health == hurt); b.tap(0, Dash, 20); NEAR(b.at(0).health - hurt, 9, .01); }
+  { Bench b({-3.5f, 0}, c); const int i = b.give(0, "moss_seal"); b.order(0, imbuing(i, Dash)); float& health = const_cast<Fighter&>(b.at(0)).health; const float most = b.w.most(b.at(0)); health = most * .5f; const float hurt = health;
+    b.tap(0, Skill, 5); b.tap(0, Attack, 60); CHECK(health == hurt); b.tap(0, Dash, 20); NEAR(health - hurt, 9, .01);
+    b.step(400); health = most * .6f - 4; b.tap(0, Dash, 20); NEAR(health, most * .6f, .01); CHECK(b.at(0).itemWait[i] > 0);          // no higher than that
+    b.step(400); health = most * .8f; b.tap(0, Dash, 20); NEAR(health, most * .8f, .01); CHECK(b.at(0).itemWait[i] <= 0); }             // and it isn't spent for nothing
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "winter_seal"); b.order(0, imbuing(i, Skill)); b.tap(0, Skill2, 30); CHECK(b.at(1).slowed <= 0); b.step(60); b.tap(0, Skill, 30); CHECK(b.at(1).slowed > 0); }
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "crown_seal"); b.order(0, imbuing(i, Skill)); b.blow(1, Attack), b.blow(1, Attack); const float hurt = b.at(0).health; NEAR(b.blow(0, Skill), 16, .01); NEAR(b.at(0).health - hurt, 5.6f, .02); }
   // The battery: twice in a row, for longer, and only where that is of use

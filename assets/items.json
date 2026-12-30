@@ -24,8 +24,8 @@
     {"id": "whetstone", "name": "Whetstone", "tier": 1, "group": "weapon", "stats": {"damage": {"physical": 0.1}}},
     {"id": "quick_strap", "name": "Quick Strap", "tier": 1, "group": "weapon", "stats": {"rate": 0.1}},
     {"id": "spare_pouch", "name": "Spare Pouch", "tier": 1, "group": "weapon", "stats": {"ammo": 0.3, "damage": {"physical": 0.05}}},
-    {"id": "barbed_edge", "name": "Barbed Edge", "tier": 1, "group": "weapon", "about": "Your next weapon hit makes them bleed for 8 damage over 4 seconds.",
-     "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"bleed": 2, "bleedTime": 4, "type": "physical", "fx": "bleed"}}},
+    {"id": "barbed_edge", "name": "Barbed Edge", "tier": 2, "group": "weapon", "about": "Your next weapon hit makes them bleed for 10 damage over 4 seconds.",
+     "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"bleed": 2.5, "bleedTime": 4, "type": "physical", "fx": "bleed"}}},
 
     {"id": "drum_magazine", "name": "Drum Magazine", "tier": 2, "group": "weapon", "from": "spare_pouch", "stats": {"ammo": 0.6, "rate": 0.08}},
     {"id": "monster_rounds", "name": "Monster Rounds", "tier": 2, "group": "weapon", "stats": {"monsters": 0.45}},
@@ -53,7 +53,7 @@
     // ---- body
     {"id": "thick_hide", "name": "Thick Hide", "tier": 1, "group": "body", "best": "early on, against everybody", "stats": {"health": 22}},
     {"id": "worn_boots", "name": "Worn Boots", "tier": 1, "group": "body", "best": "if you keep your distance", "stats": {"speed": 0.12, "dash": 0.1}},
-    {"id": "field_dressing", "name": "Field Dressing", "tier": 1, "group": "body", "best": "in long fights, and if you heal yourself", "stats": {"regen": 1, "mend": 0.3}},
+    {"id": "field_dressing", "name": "Field Dressing", "tier": 1, "group": "body", "best": "in long fights, and if you heal yourself", "stats": {"regen": 1, "mend": 0.2}},
 
     {"id": "iron_ribs", "name": "Iron Ribs", "tier": 2, "group": "body", "best": "against guns and blades", "from": "thick_hide", "stats": {"health": 10, "resist": {"physical": 0.3}}},
     {"id": "warded_cloak", "name": "Warded Cloak", "tier": 2, "group": "body", "best": "against magic", "stats": {"resist": {"magical": 0.38}, "tough": 0.15}},
@@ -159,8 +159,8 @@
 
     // ---- Items that are bound to one ability of their owner ("imbue")
     {"id": "ember_seal", "name": "Ember Seal", "tier": 1, "group": "abilities", "imbue": {"damage": {"physical": 0.2, "magical": 0.2}}},
-    {"id": "moss_seal", "name": "Moss Seal", "tier": 1, "group": "body", "best": "on an ability you use all the time", "about": "Using the imbued ability heals you for 9.",
-     "imbue": {}, "power": {"when": "cast", "cooldown": 5, "effects": [{"kind": "aid", "heal": 9, "fx": "moss_seal"}]}},
+    {"id": "moss_seal", "name": "Moss Seal", "tier": 1, "group": "body", "best": "on an ability you use all the time", "about": "Using the imbued ability heals you for 9, but never above 60% of your health.",
+     "imbue": {}, "power": {"when": "cast", "cooldown": 5, "effects": [{"kind": "aid", "heal": 9, "healUpTo": 0.6, "fx": "moss_seal"}]}},
     {"id": "hollow_seal", "name": "Hollow Seal", "tier": 2, "group": "abilities", "from": "clockwork_charm", "stats": {"cooldown": 0.08}, "imbue": {"cooldown": 0.4}},
     {"id": "vast_seal", "name": "Vast Seal", "tier": 2, "group": "abilities", "from": "spilled_ink", "imbue": {"size": 0.6, "range": 0.4}},
     {"id": "warding_seal", "name": "Warding Seal", "tier": 3, "group": "body", "best": "to rush in with an ability", "from": "moss_seal", "about": "Using the imbued ability gives you a shield of 30 for 3 seconds, and you run 25% faster for 2 seconds.",
