@@ -1,6 +1,7 @@
 #include "ops.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 // Somebody who plays with time, see ClockDef. Three things here rest on the same fact, that the same presses in the same world always lead to the same end:
 //  - A window leads into the world as it was some seconds ago. That world (`then_`) runs on beside the present, step by step, from the presses that are known,
 //    and whoever goes through is really in it.
@@ -184,7 +185,7 @@ void World::tide(const Input* byFighter, size_t players, const std::vector<glm::
   chapters_.back() = std::make_shared<const Chapter>(std::move(now));
 
   const auto enters = [&](Projectile p, World& to, int owner) {
-    rename(p), p.caught = 0;
+    rename(p), p.caught = p.met = 0;
     if (owner >= 0) p.owner = owner;
     to.projectiles_.push_back(std::move(p));
   };
@@ -622,48 +623,17 @@ void World::Ops::still(Fighter& f, const Effect& e) {
   ev.pos = f.stillAt, ev.amount = e.duration, ev.fx = e.fx;
 }
 // Whatever has been stopped hangs there until that bubble is over, even if the bubble has moved off it. So one look tells what still comes, and all of it comes at once.
-bool World::Ops::holds(uint8_t& caught, int owner, int team, int slot, glm::vec2 pos, glm::vec2 way) {
-  if (caught) {
-    const Fighter& by = w.fighters_[size_t(caught - 1)];
-    if (by.still > 0 && by.act != Act::Dead && w.phase_ == Phase::Fighting) return true;
-    caught = 0;
-  }
+bool World::Ops::holds(uint8_t& caught, uint8_t& met, int owner, int team, int slot, glm::vec2 pos, glm::vec2 way) {
   const int by = w.halted(pos, team);
-  if (!by) return false;
   caught = uint8_t(by);
+  if (!by) return false;
+  if (std::exchange(met, uint8_t(by)) == by) return true;      // the edge draws back and it follows: that is no news
   Event& e = emit(EventKind::Caught, w.fighters_[size_t(owner)], way, slot);
   e.pos = pos, e.other = by - 1;
   return true;
 }
-bool World::Ops::stops(Projectile& p) {
-  const int by = p.caught;
-  if (p.home) return false;
-  if (holds(p.caught, p.owner, p.team, p.slot, p.pos, norm(p.vel, {0, 1}))) return true;
-  if (const Fighter* f = unwinds(by); f && !p.effect.wielded) {
-    p.vel = -p.vel, p.climb = -p.climb, p.effect.range = p.travelled + 2.5f, p.travelled = 0, p.hitMask = 0, p.side = 0, p.shot = 0;
-    p.effect.damage *= w.def(f->self).clock.returned, p.effect.execute = p.effect.mate = 0;
-    p.owner = f->id, p.team = f->team, p.slot = Slot::Skill3, p.id = w.newId(f->id), p.sent = uint8_t(std::min(250, p.sent + 1));
-  }
-  return false;
-}
-bool World::Ops::stops(Lob& l) {
-  const int by = l.caught;
-  const glm::vec2 at = l.pos();
-  if (holds(l.caught, l.owner, l.team, l.slot, at, norm(l.to - l.from, {0, 1}))) return true;
-  if (const Fighter* f = unwinds(by)) {
-    const float share = w.def(f->self).clock.returned;
-    l.to = l.from, l.from = at, l.time = 0, l.flight = std::max(.3f, glm::distance(l.from, l.to) / l.effect.speed);
-    l.effect.damage *= share, l.effect.burnDamage *= share;
-    l.owner = f->id, l.team = f->team, l.slot = Slot::Skill3, l.id = w.newId(f->id), l.sent = uint8_t(std::min(250, l.sent + 1));
-  }
-  return false;
-}
-// Whose bubble it was, if that has run its course: then everything in it goes back the way it came, and is theirs.
-const Fighter* World::Ops::unwinds(int caught) const {
-  if (!caught || w.phase_ != Phase::Fighting) return nullptr;
-  const Fighter& by = w.fighters_[size_t(caught - 1)];
-  return by.act != Act::Dead && w.def(by.self).clock.returned > 0 ? &by : nullptr;
-}
+bool World::Ops::stops(Projectile& p) { return !p.home && holds(p.caught, p.met, p.owner, p.team, p.slot, p.pos, norm(p.vel, {0, 1})); }
+bool World::Ops::stops(Lob& l) { return holds(l.caught, l.met, l.owner, l.team, l.slot, l.pos(), norm(l.to - l.from, {0, 1})); }
 
 // What a second self does by itself: what was planned, or else what a bot does that plays its fighter.
 Input World::Ops::lent(const Fighter& self, const Fighter& owner) {
