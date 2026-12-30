@@ -7086,28 +7086,37 @@ TEST(clock, a_bubble_without_time) {
   while (r.me().still > 0) r.step();
   CHECK(r.told(EventKind::Stirred) == 1);
 }
-TEST(clock, what_was_stopped_stays_stopped) {
-  Clock r({6, 0}, Brain::Human, flat(), "halden");
-  r.foes.aim = {0, 0};
-  r.tap(Skill3), r.step(30);
-  const float before = r.me().health;
-  r.foes.hold[Attack] = true, r.step(40), r.foes.hold[Attack] = false;
-  const auto hanging = [&] { return std::count_if(r.w.projectiles().begin(), r.w.projectiles().end(), [](const Projectile& p) { return p.caught == 1; }); };
-  const auto many = hanging();
-  CHECK(many > 1 && many == r.told(EventKind::Caught) && r.me().health == before);
-  const std::vector<Projectile> then = r.w.projectiles();
-  // wider: all of them are where they were
-  r.in.hold[Skill3] = true, r.step(50), r.in.hold[Skill3] = false;
-  // and he goes away from them
-  r.in.move = {-1, 0}, r.step(80), r.in.move = {0, 0};
-  CHECK(hanging() == many);
-  for (const Projectile& p : then) CHECK(!p.caught || std::any_of(r.w.projectiles().begin(), r.w.projectiles().end(), [&](const Projectile& q) { return q.id == p.id && q.pos == p.pos; }));
-  const float theirs = r.foe().health;
-  while (r.me().still > 0) r.step();
-  r.step(5);
-  CHECK(hanging() == 0);                         // then all of them fly back to whoever sent them
-  r.step(60);
-  CHECK(r.me().health == before && r.foe().health < theirs);
+TEST(clock, what_was_stopped_goes_on) {
+  const auto flying = [](Clock& r, bool leaves) {
+    r.foes.aim = {0, 0};
+    r.tap(Skill3), r.step(30);
+    const float before = r.me().health;
+    r.foes.hold[Attack] = true, r.step(40), r.foes.hold[Attack] = false;
+    const auto hanging = [&] { return std::count_if(r.w.projectiles().begin(), r.w.projectiles().end(), [](const Projectile& p) { return p.caught == 1; }); };
+    const auto many = hanging();
+    CHECK(many > 1 && many == r.told(EventKind::Caught) && r.me().health == before);
+    const std::vector<Projectile> then = r.w.projectiles();
+    const auto now = [&](const Projectile& p) { return std::find_if(r.w.projectiles().begin(), r.w.projectiles().end(), [&](const Projectile& q) { return q.id == p.id; }); };
+    // wider: all of them are where they were
+    r.in.hold[Skill3] = true, r.step(50), r.in.hold[Skill3] = false;
+    CHECK(hanging() == many);
+    for (const Projectile& p : then) CHECK(!p.caught || (now(p) != r.w.projectiles().end() && now(p)->pos == p.pos));
+    if (leaves) {                                // he walks past them, and they are free as soon as the bubble has left them behind
+      const float theirs = r.foe().health;
+      r.in.move = {0, 1};
+      for (int i = 0; i < 200 && hanging() == many && r.me().still > 0; ++i) r.step();
+      CHECK(r.me().still > 0 && hanging() < many && r.foe().health == theirs);
+      return;
+    }
+    while (r.me().still > 0) r.step();
+    r.step();
+    CHECK(hanging() == 0);
+    for (const Projectile& p : then) if (const auto q = now(p); p.caught && q != r.w.projectiles().end()) CHECK(q->vel == p.vel && q->owner == p.owner && q->effect.damage == p.effect.damage);
+    r.step(60);
+    CHECK(r.me().health < before && r.told(EventKind::Caught) == many);      // the same way, with all of its force
+  };
+  Clock stays({6, 0}, Brain::Human, flat(), "halden"), goes({6, 0}, Brain::Human, flat(), "halden");
+  flying(stays, false), flying(goes, true);
 }
 TEST(clock, half_as_fast_in_a_bubble) {
   Clock r({1.6f, 0});
