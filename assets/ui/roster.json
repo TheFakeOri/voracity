@@ -241,7 +241,7 @@
       "about": "They buried her in Knellwater the spring before the water came, and nobody stayed to watch over the grave. Something hatched there instead. Every fly that crawled out carries a little of her: a face made of dust, a scrap of her veil, a nail of the coffin. Together they remember who left first.",
       "weight": 2, "reach": 3, "speed": 4, "trick": 5,
       "moves": {
-        "vesna_sting": "She darts at an enemy, stabs with the nail she was buried with, and is gone again. Flies next to you stab along. By surprise: two Dread.",
+        "vesna_sting": "She darts at an enemy, stabs with the nail she was buried with, and is gone again. By surprise: two Dread.",
         "vesna_burst": "This fly swells and bursts. Heavy damage close by. You go on in the next one. By surprise: four Dread.",
         "vesna_slip": "The world runs five times slower for half a second, and you can only fly. Enemies see a grey cloud and not where you are in it.",
         "vesna_hatch": "One more fly, up to five. If the last one dies, the next hatches by itself once this is ready.",
@@ -262,7 +262,7 @@
         "skipped_beat": "He leaves out the moment in which he would have crossed the ground.",
         "loan_from_tomorrow": "Tomorrow's Paradox comes and fights beside him. Afterwards he has to do everything it did.",
         "dress_rehearsal": "He is gone for three seconds and shows what he will do. Then a second one does it while he fights on.",
-        "stopped_minute": "A bubble around him that stops enemy shots and slows enemies. When it ends, the shots fly back. Hold the key to widen it.",
+        "stopped_minute": "A bubble around him that stops enemy shots and slows enemies. When it ends, the shots fly on. Hold the key to widen it.",
         "five_seconds_ago": "A window into the arena as it was five seconds ago. What he changes there is changed here."
       },
       "keys": {

@@ -267,6 +267,8 @@ private:
   void annal(const World&);
   void fates(FrameScene&) const;              // what comes in the past, for whoever has a window into it
   const char* secondOf(const Fighter&) const; // null: nothing to tell
+  template <class Shot> uint8_t hangs(const Shot&) const;      // in whose bubble, as Projectile::caught
+  uint8_t hanging(const Projectile&) const;
   void caught(FrameScene&) const;             // what hangs in a bubble, and who is slow in it
   float opened_ = 0, bubbled_[64]{};          // how far the window is open; and each fighter's bubble
   bool shading_ = false;                      // the views in use are those of shades, which leave no trace in this world
@@ -382,7 +384,8 @@ private:
   int beat_ = 0;
   int songs_ = MusicDef::kHands;              // see setSongs()
   float end_ = 0;                             // seconds that a press to end the song is remembered
-  bool plays_ = false, stale_[2]{};           // a song was on in the last frame; RB and LT were held when that changed
+  bool plays_ = false, shopped_ = false, asks_ = false;                    // in the last frame a song was on, the shop was open; View is down and has made no call yet
+  std::array<bool, size_t(Pad::Count)> stale_{};                           // buttons of the controller that have to be let go before they count here
   void chooseSongs(const InputLayer&, int by);
   ShopPage page_;
   Builds builds_;

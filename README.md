@@ -47,7 +47,7 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | RB, LB, LT | First, second and third skill |
 | Y | Ultimate. If it is put down somewhere, such as Maud's queen, a tap puts it at the opponent; hold Y and use the left stick to choose the spot |
 | A, or press the left stick | Dash or leap |
-| X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), change to another fly (Vesna Cull), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
+| X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), change to another fly (Vesna Cull), for everybody else with a gun, cards or shells: reload. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
 | D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask). Next or previous fly (Vesna Cull). Changes between the two second selves (Paradox) |
 | B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back. Ambrose Pell: easy or hard notes, or end a song. |
 | View / Menu | What the abilities do / menu |
@@ -166,7 +166,7 @@ Three items raise max ammo: Spare Pouch (30%), Drum Magazine (60%) and Endless B
 | Phase | Portal fighter. A launcher shoots straight through walls and leaves radiation clouds behind. Phase moves everybody who stands together to another place, sets up two portals that anybody can look, walk and shoot through, and changes places with whoever the pistol hits. |
 | Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice close by. |
 | Vesna Cull | A swarm of up to five carrion flies, of which you fly one and change to another at any time. Each fly can be hit and has a health of its own. She stings a little, and does her real harm by letting a fly burst among her enemies. For half a second the world runs five times slower for her, and nobody else can tell where she is. |
-| Paradox | A keeper of clocks who plays with time. His bullets take seconds from his enemies and make him faster, and whoever has lost twelve is thrown two seconds ahead. He splits in two and chooses which one was real, borrows himself from tomorrow, stops enemy shots in a bubble that throws them back, and opens a window into the fight as it was five seconds ago: what he changes there changes the present. |
+| Paradox | A keeper of clocks who plays with time. His bullets take seconds from his enemies and make him faster, and whoever has lost twelve is thrown two seconds ahead. He splits in two and chooses which one was real, borrows himself from tomorrow, stops enemy shots in a bubble, and opens a window into the fight as it was five seconds ago: what he changes there changes the present. |
 
 Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, Vesna Cull and Paradox, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
@@ -400,7 +400,7 @@ Whoever plays Halden stands in the arena instead of looking down on it. Nobody e
 | Space or Shift | Slide |
 | T | Way Out |
 
-With a controller: right stick to look, RT to fire, LT for the sights, RB, LB and X for the three skills, Y for Way Out, B to reload, A to slide and the D-pad left and right for the guns.
+With a controller: right stick to look, RT to fire, LT for the sights, RB, LB and B for the three skills, Y for Way Out, X to reload, A to slide and the D-pad left and right for the guns.
 
 | Ability | What it does |
 |---|---|
@@ -491,9 +491,9 @@ Off the Page is ready for the first time after 30 seconds of a round, and again 
 
 ### Vesna Cull and her flies
 
-A round starts with three flies, and there can be up to five. You fly one of them. Those really close to it come along (within 1.4 metres, and until they are 4 metres behind). All others stay where they are and let you see what is around them. A fly you have sent somewhere stays there too, until you have been away from it and come back. Those that are with you sting along when you sting; all others only fight during the ultimate. The row of cells above the health bar shows every fly and how much is left of it: gold is the one you fly, pale edges mark the one a right click takes, darker ones wait somewhere. The small map shows where they are and what they see, and an eye opens under a fly that waits. It turns red when an enemy comes near.
+A round starts with three flies, and there can be up to five. You fly one of them. Those really close to it come along (within 1.4 metres, and until they are 4 metres behind). All others stay where they are and let you see what is around them. A fly you have sent somewhere stays there too, until you have been away from it and come back. None but the one you fly fights, except during the ultimate. The row of cells above the health bar shows every fly and how much is left of it: gold is the one you fly, pale edges mark the one a right click takes, darker ones wait somewhere. The small map shows where they are and what they see, and an eye opens under a fly that waits. It turns red when an enemy comes near.
 
-Each fly has a health of its own, about a sixteenth of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
+Each fly has a health of its own, about a fifteenth of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
 
 **Dread.** Red eyes open around an enemy whom the flies frighten, up to ten of them, and each one makes everything the flies do to that enemy 5% stronger. The number also stands above their health bar. There are two ways to open them:
 
@@ -504,12 +504,12 @@ When the swarm is gone they close again, one every 1.6 seconds.
 
 | Ability | What it does |
 |---|---|
-| Coffin Nail (left click) | A sting: the fly darts at the enemy you point at, up to 1.1 metres, and back again. Flies that are with you sting right after you. |
+| Coffin Nail (left click) | A sting: the fly darts at the enemy you point at, up to 1.1 metres, and back again. |
 | Switch (right click, wheel or V) | Right click changes to the fly closest to the nearest opponent; a mark on the ground shows which one that is. Pressed again right away it goes to the next closest. The wheel and V go through all of them in turn. |
 | Last Rites (1) | The fly swells for half a second and bursts, with heavy damage to everybody within 2.5 metres. The fly is gone and you go on in the next one. It costs no health. Ready again after 5 seconds, whichever fly you are in. |
 | One More (2) | One more fly hatches. Ready every 4.5 seconds. |
 | A Place for Each (3) | Each click sends one of the other flies to the pointer, while you go on flying. The closest one goes. Pressed again, it shows the whole map, so you can send them anywhere, and a third time it calls all that have no new place yet to where you are now. Right click ends it early. |
-| Between Two Ticks (Space) | For half a second you see the world five times slower, and fly at your normal speed. The next tenth of a second it runs five times faster, and then you are level with everybody else. You can only move meanwhile, and this fly can't be hurt. Enemies see a glowing grey cloud, as wide as you can have come, and your real place after 0.6 seconds. |
+| Between Two Ticks (Space) | For half a second you see the world five times slower, and fly at your normal speed. The next tenth of a second it runs five times faster, and then you are level with everybody else. You can only move meanwhile, and this fly can't be hurt. Enemies see a thick grey cloud with a bright edge, as wide as you can have come, and your real place after 0.6 seconds. You see its edge, too. |
 | The Hundred Eyes (R) | For six seconds every fly hunts the enemies near it, stings them, and bursts when it is badly hurt, when that finishes somebody off, but then no more flies than it takes. Every other one also bursts when the hunt is nearly over. All flies take half the damage. It gets dark, and eyes open in the ground around her that close one after the other as the time runs out. |
 
 ### Paradox and his time
@@ -524,7 +524,7 @@ When the swarm is gone they close again, one every 1.6 seconds.
 | Crossroads (1) | For three seconds there are two of you, one the mirror image of the other. Both walk and shoot, for 60% of the damage each, and can do nothing else. Press again, or wait, and the one closer to the pointer is real. What the other one suffered never happened, what it hit stays hit. If one of them falls, the other is the real one. |
 | Dress Rehearsal (2) | You are out of the world for three seconds and show what you are going to do. Then you are back where you began, and a second self does exactly that, with 80% of your damage, while you play on beside it. It takes only 40% of the damage. |
 | Loan from Tomorrow (2, after the wheel or V) | Your self from tomorrow steps out of a window, fights beside you for four seconds the way a Normal bot does, and leaves through another. It takes only 40% of the damage. Then you have six seconds to go back to the first window. There everything waits for a second and a half, so that you see what is coming. Then you repeat what it did: white outlines show you where to be and when to shoot, a moment ahead. Each half second that you get wrong costs 4.5% of your health, at most 30% in all, and never the last of it. Not going at all costs those 30% as well. If your other self falls, you owe nothing. |
-| Stopped Minute (3) | Time stops in a bubble around you for five seconds, and it goes where you go. Enemy shots hang in it until it is over, wherever the bubble goes meanwhile. Then they fly back the way they came, with half their damage. Your own shots fly as ever. Enemies move at half their speed there; they can still fight, dash and be hurt. While you hold the key it grows, from 2.2 up to 7.5 metres. At 7.5 metres it stays that wide until its time is over. |
+| Stopped Minute (3) | Time stops in a bubble around you for five seconds, and it goes where you go. Enemy shots hang in it. Once it is over, or its edge has moved off them, they go on along the same way at the same speed. Arrows show where each will go. Your own shots fly as ever. Enemies move at half their speed there; they can still fight, dash and be hurt. While you hold the key it grows, from 2.2 up to 7.5 metres. At 7.5 metres it stays that wide until its time is over. |
 | Skipped Beat (Space) | A short dash. Nothing can hit you in it. |
 | Five Seconds Ago (R) | Opens the window. |
 
@@ -824,7 +824,7 @@ Nobody has decided these yet. Each one is a guess.
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
 | Fulmar | The numbers, the dash, the name, look and story, the upgrades and that they stay for the whole match. |
 | Vesna Cull | The numbers, the name, look and story, that a burst costs no health, that one blow on several flies counts once, and all about Dread but that it grows with surprises and with many flies close by. |
-| Paradox | The numbers, the look and the story, that nothing but walking and shooting works while he is two, that the debt is paid in the present with the other world laid over it, that enemies can fight and be hurt in his bubble, that stopped shots fly back, and the strike on whoever returns. Of the two second selves probably only one will stay. |
+| Paradox | The numbers, the look and the story, that nothing but walking and shooting works while he is two, that the debt is paid in the present with the other world laid over it, that enemies can fight and be hurt in his bubble, and the strike on whoever returns. Of the two second selves probably only one will stay. |
 | Build tools | CMake, with all libraries kept in the project. |
 
 ## Credits

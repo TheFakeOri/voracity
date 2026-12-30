@@ -400,15 +400,17 @@ void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
     };
     row({Knob::LeftStick}, "Move"), row({Knob::RightStick}, "Aim. Tilt it less to aim closer"), row({Knob::RT}, "Attack");
     if (!own || !eyes) row({Knob::RB, Knob::LB, Knob::LT}, "Skills");
-    else row({Knob::RB, Knob::LB, Knob::X}, "Skills");
+    else row({Knob::RB, Knob::LB, Knob::B}, "Skills");
     row({Knob::Y}, "Ultimate. In menus: ready, next, start"), row({Knob::A, Knob::LeftPress}, "Dash or leap");
-    if (!own) row({Knob::X}, "Grow a card, order a piece, turn the plane, or skill 1");
+    if (!own) row({Knob::X}, "Reload. Or grow a card, order a piece, turn the plane, change fly");
     else if (deck || orders || turns) row({Knob::X}, deck ? "Grow a card" : orders ? "Order a piece" : "Turn the plane");
+    else if (own->swarm.exists()) row({Knob::X}, "Change to another fly");
+    else if (own->loads() && own->rockets() < 0) row({Knob::X}, "Reload");
     if (!own || changes()) row({Knob::Sideways}, "Change weapon, or choose for a held skill");
     row({Knob::Up, Knob::Down, Knob::RightPress}, "Use items");
     if (!own) row({Knob::B}, "Orsin Vale: pick a new card. Hask: camera view");
     else if (deck || night) row({Knob::B}, deck ? "Hold to pick a new card" : "A camera's picture on the whole screen");
-    if (eyes) row({Knob::LT, Knob::B}, only("Halden Roe", "look down the sights, reload"));
+    if (eyes) row({Knob::LT, Knob::B}, only("Halden Roe", "look down the sights, third skill"));
     row({Knob::View}, "Show the abilities during a fight"), row({Knob::Menu}, "Menu");
     return;
   }
