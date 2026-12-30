@@ -262,6 +262,8 @@ private:
   void annal(const World&);
   void fates(FrameScene&) const;              // what comes in the past, for whoever has a window into it
   const char* secondOf(const Fighter&) const; // null: nothing to tell
+  template <class Shot> uint8_t hangs(const Shot&) const;      // in whose bubble, as Projectile::caught
+  uint8_t hanging(const Projectile&) const;
   void caught(FrameScene&) const;             // what hangs in a bubble, and who is slow in it
   float opened_ = 0, bubbled_[64]{};          // how far the window is open; and each fighter's bubble
   bool shading_ = false;                      // the views in use are those of shades, which leave no trace in this world

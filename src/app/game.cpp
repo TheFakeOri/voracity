@@ -1587,7 +1587,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   }
   for (const Projectile& p : world_->projectiles()) {
     const glm::vec3 color = world_->def(p.def >= 0 ? p.def : fighters[size_t(p.owner)].def).color;
-    if ((p.owner != me_ && !inView(p.pos)) || p.caught) continue;      // what hangs has a picture of its own
+    if ((p.owner != me_ && !inView(p.pos)) || hanging(p)) continue;      // what hangs has a picture of its own
     const FxStyle style = styleFor(p.effect.fx, EffectKind::Projectile, color);
     const ShotLook shot = shotOf(p);
     if (shot && shot.kit->edged == shot.model) {
