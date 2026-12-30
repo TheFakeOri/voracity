@@ -143,7 +143,7 @@ int run(const Options& options) {
   config.window = window.handle;
   glfwGetFramebufferSize(window.handle, &config.width, &config.height);
   config.shadowSize = 4096;
-  config.adaptive = !scripted && !measured, config.vsync = config.adaptive && settings.vsync;
+  config.adaptive = !scripted && !measured, config.vsync = config.adaptive && settings.vsync, config.pictures = scripted || !options.portraits.empty();
   config.validation = options.validation;
   config.assetDir = assets;
   if (!renderer.init(config, error)) { showError(error); return 1; }

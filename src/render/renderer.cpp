@@ -71,7 +71,7 @@ bool Renderer::Impl::init(const RendererConfig& c, std::string& error) {
   VkFormatProperties fp;
   vkGetPhysicalDeviceFormatProperties(gpu.physical, kDepth, &fp);
   constexpr auto edge = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, border = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, repeat = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-  if (!makeSampler(VK_FILTER_LINEAR, edge, edge, false, linearClamp) || !makeSampler(VK_FILTER_LINEAR, repeat, edge, false, linearRepeat) || !makeSampler(VK_FILTER_NEAREST, edge, edge, false, nearest)
+  if (!makeSampler(VK_FILTER_LINEAR, edge, edge, false, linearClamp) || !makeSampler(VK_FILTER_LINEAR, repeat, edge, false, linearRepeat) || !makeSampler(VK_FILTER_LINEAR, repeat, repeat, false, linearTile) || !makeSampler(VK_FILTER_NEAREST, edge, edge, false, nearest)
       || !makeSampler(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT ? VK_FILTER_LINEAR : VK_FILTER_NEAREST, border, border, true, shadowSampler)) return false;
 
   if (!createLayouts()) return false;
@@ -79,6 +79,11 @@ bool Renderer::Impl::init(const RendererConfig& c, std::string& error) {
   if (!createShadowMaps()) return false;
   const uint8_t w[4] = {255, 255, 255, 255}, n[4] = {128, 128, 255, 255};
   if (!uploadImage(w, 1, 1, VK_FORMAT_R8G8B8A8_UNORM, 4, false, white) || !uploadImage(n, 1, 1, VK_FORMAT_R8G8B8A8_UNORM, 4, false, flatNormal)) return false;
+  std::vector<uint8_t> dice(256 * 256 * 2);         // see valueNoise in common.glsl
+  uint32_t throw_ = 2463534242u;
+  for (size_t i = 0; i < dice.size(); i += 2) throw_ ^= throw_ << 13, throw_ ^= throw_ >> 17, throw_ ^= throw_ << 5, dice[i] = uint8_t(throw_ >> 11);
+  for (size_t y = 0; y < 256; ++y) for (size_t x = 0; x < 256; ++x) dice[(y * 256 + x) * 2 + 1] = dice[((y + 17) % 256 * 256 + (x + 37) % 256) * 2];
+  if (!uploadImage(dice.data(), 256, 256, VK_FORMAT_R8G8_UNORM, 2, false, noise)) return false;
   if (!createFont() || !createBrdf() || !defaultEnvironment()) return false;
 
   for (Frame& f : frames) {
@@ -129,8 +134,8 @@ void Renderer::Impl::destroy() {
     for (auto& s : shared) gpu.destroyImage(s.second);
     shared.clear();
     forgetShared();
-    for (Image* im : {&shadowMap, &stillShadow, &glassMap, &brdfLut, &font, &icons, &white, &flatNormal, &cover, &moss, &mossNormal, &ripple, &walls, &bays, &rubble, &env.cube}) gpu.destroyImage(*im);
-    for (VkSampler s : {linearClamp, linearRepeat, nearest, shadowSampler}) vkDestroySampler(gpu.device, s, nullptr);
+    for (Image* im : {&shadowMap, &stillShadow, &glassMap, &brdfLut, &font, &icons, &white, &flatNormal, &cover, &moss, &mossNormal, &ripple, &noise, &walls, &bays, &rubble, &env.cube}) gpu.destroyImage(*im);
+    for (VkSampler s : {linearClamp, linearRepeat, linearTile, nearest, shadowSampler}) vkDestroySampler(gpu.device, s, nullptr);
     destroyPipelines();
   }
   gpu.destroy();
@@ -138,7 +143,7 @@ void Renderer::Impl::destroy() {
 
 const Level& Renderer::Impl::level() const {
   static constexpr Level levels[] = {
-    {"low", 1, 1536, 1.0f, .3f, 0, 0, 0, 0, 512, 512, 2.2f, 3, .7f, 0},
+    {"low", 1, 1536, 1.0f, .3f, 0, 0, 0, 0, 512, 1024, 1.5f, 3, .7f, 0},
     {"medium", 2, 3072, 2.1f, .5f, 1, 9, 2, 4, 1024, 1024, 1.3f, 1.5f, .3f, 10},
     {"high", 4, 4096, 3.7f, .6f, 2, 14, 3, 5, 2048, 2048, .8f, 1, 0, 18}};
   return levels[std::clamp(int(quality), 0, 2)];
@@ -251,7 +256,7 @@ float Renderer::Impl::probe() {
 }
 
 void Renderer::Impl::destroyTargets(Targets& rt) {
-  for (Image* im : {&rt.ms, &rt.depthMs, &rt.hdr, &rt.depth, &rt.aoRaw, &rt.ao, &rt.air, &rt.ldr}) gpu.destroyImage(*im);
+  for (Image* im : {&rt.ms, &rt.depthMs, &rt.hdr, &rt.depth, &rt.aoRaw, &rt.ao, &rt.air, &rt.ldr, &rt.veil}) gpu.destroyImage(*im);
   for (Image& im : rt.bloom) gpu.destroyImage(im);
   const auto drop = [&](VkDescriptorSet s) { if (s) vkFreeDescriptorSets(gpu.device, gpu.descriptors, 1, &s); };
   for (VkDescriptorSet s : {rt.resolveSet, rt.depthSet, rt.aoSet, rt.airSet, rt.compositeSet, rt.presentSet}) drop(s);
@@ -274,7 +279,7 @@ bool Renderer::Impl::createTargets(VkExtent2D window, VkExtent2D scene) {
   constexpr auto one = VK_SAMPLE_COUNT_1_BIT;
   const uint32_t hw = std::max(1u, (w + 1) / 2), hh = std::max(1u, (h + 1) / 2);
   bool ok = gpu.createImage({sceneFormat(), w, h, 1, 1, one, color}, rt.hdr) && gpu.createImage({kDepth, w, h, 1, 1, one, depth}, rt.depth)
-    && gpu.createImage({kHdr, hw, hh, 1, 1, one, color}, rt.air) && gpu.createImage({kAoFar, hw, hh, 1, 1, one, color}, rt.aoRaw) && gpu.createImage({kAo, w, h, 1, 1, one, color}, rt.ao)
+    && gpu.createImage({kHdr, hw, hh, 1, 1, one, color}, rt.air) && gpu.createImage({kAoFar, hw, hh, 1, 1, one, color}, rt.aoRaw) && gpu.createImage({kAo, w, h, 1, 1, one, color}, rt.ao) && gpu.createImage({kAo, kVeil, kVeil, 1, 1, one, color}, rt.veil)
     && gpu.createImage({kLdr, window.width, window.height, 1, 1, one, color | VK_IMAGE_USAGE_TRANSFER_SRC_BIT}, rt.ldr);
   if (samples != one) ok = ok && gpu.createImage({sceneFormat(), w, h, 1, 1, samples, color}, rt.ms) && gpu.createImage({kDepth, w, h, 1, 1, samples, depth}, rt.depthMs);
   uint32_t bw = hw, bh = hh;
@@ -349,6 +354,8 @@ void Renderer::Impl::writeFrameSet(Frame& f) {
   img(BEnv, linearClamp, env.cube.view, kReadLayout);
   img(BBrdf, linearClamp, brdfLut.view, kReadLayout);
   img(BAo, nearest, level().aoDirections > 0 ? rt.ao.view : white.view, kReadLayout);
+  img(BNoise, linearTile, noise.view, kReadLayout);
+  img(BVeil, nearest, fd.veil.z > 0 ? rt.veil.view : white.view, kReadLayout);
   img(BDepth, nearest, rt.depth.view, kDepthReadLayout);
   img(BFont, linearClamp, font.view, kReadLayout);
   img(BIcons, linearClamp, icons.view ? icons.view : white.view, kReadLayout);
@@ -497,8 +504,19 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   }
   mark(MDepth);
 
-  // Ambient occlusion.
+  // Where the fog of war is settled.
   VkRenderingAttachmentInfo ca{};
+  if (fd.veil.z > 0) {
+    constexpr Sync anyShader{sync::sampled.stage | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT, sync::sampled.access};      // sparks ask it once a corner
+    barrier(cmd, rt.veil.image, kColor, kUndefined, kColorLayout, {anyShader.stage, 0}, sync::color);
+    ca = attach(rt.veil.view, kColorLayout, fresh, store);
+    beginPass(cmd, rt.veil.extent, &ca, nullptr);
+    full(pipes.veil, VK_NULL_HANDLE);
+    vkCmdEndRendering(cmd);
+    barrier(cmd, rt.veil.image, kColor, kColorLayout, kReadLayout, sync::color, anyShader);
+  }
+
+  // Ambient occlusion.
   if (level().aoDirections > 0) {
   toColor(rt.aoRaw);
   ca = attach(rt.aoRaw.view, kColorLayout, fresh, store);
@@ -595,14 +613,19 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   mark(MBloom);
 
   // Tonemap, then the interface on top.
-  barrier(cmd, rt.ldr.image, kColor, kUndefined, kColorLayout, {sync::sampled.stage | sync::color.stage | VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT}, sync::color);
-  ca = attach(rt.ldr.view, kColorLayout, fresh, store);
+  const bool direct = gpu.swapchain && !insetNow && pipes.uiThere;
+  if (direct) barrier(cmd, gpu.swapImages[swapImage], kColor, kUndefined, kColorLayout, {sync::color.stage, 0}, sync::color);
+  else barrier(cmd, rt.ldr.image, kColor, kUndefined, kColorLayout, {sync::sampled.stage | sync::color.stage | VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT}, sync::color);
+  ca = attach(direct ? gpu.swapViews[swapImage] : rt.ldr.view, kColorLayout, fresh, store);
   beginPass(cmd, rt.window, &ca, nullptr);
-  full(pipes.composite, rt.compositeSet);
-  if (!ui.empty()) { vkCmdBindPipeline(cmd, G, pipes.ui); vkCmdDraw(cmd, 4, uint32_t(ui.size()), 0, 0); }
+  const bool special = fd.envInfo.w != 0 || fd.lens.x > 0 || fd.page.x > 0 || fd.dark.x > 0 || fd.dark.z > 0 || fd.maw.w > 0 || fd.hearing.x > 0;
+  full(direct ? pipes.composites[!special] : special ? pipes.composite : pipes.compositePlain, rt.compositeSet);
+  if (!ui.empty()) { vkCmdBindPipeline(cmd, G, direct ? pipes.uiThere : pipes.ui); vkCmdDraw(cmd, 4, uint32_t(ui.size()), 0, 0); }
   vkCmdEndRendering(cmd);
-  toRead(rt.ldr);
+  if (direct) barrier(cmd, gpu.swapImages[swapImage], kColor, kColorLayout, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, sync::color, {sync::color.stage, 0});
+  else toRead(rt.ldr);
   mark(MEnd);
+  if (direct) return;
   if (!gpu.swapchain || insetNow) return;
 
   const VkImage out = gpu.swapImages[swapImage];
@@ -745,7 +768,7 @@ bool Renderer::Impl::draw(const FrameScene& s, std::string& error, const FrameSc
 }
 
 bool Renderer::Impl::screenshot(const std::string& path) {
-  if (!drawn) return false;
+  if (!drawn || pipes.uiThere) return false;
   vkDeviceWaitIdle(gpu.device);
   const uint32_t w = rt.window.width, h = rt.window.height;
   Buffer back;

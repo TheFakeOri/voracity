@@ -50,6 +50,7 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 maw;            // the safe area: xy middle, z radius; w how much of its edge is there
   mat4 lastVp;         // the camera of the picture in uLast
   vec4 mirror;         // x how many looks a reflection may take, 0 = there is no last picture to find it in; yzw where in the picture and how far around the present is still seen, see Environment::present
+  vec4 veil;           // the square that uVeil shows: xy its middle, z half its side, 0 = it isn't there, w half the diagonal of one of its texels
 } F;
 
 struct InstanceRec {
@@ -80,6 +81,9 @@ layout(set = 0, binding = 16) uniform sampler2D uMossNormal;
 layout(set = 0, binding = 17) uniform sampler2D uRipple;     // slope of small waves, b their height
 layout(set = 0, binding = 18) uniform sampler2D uGlass;      // coloured panes seen from the sun: tint, and a their depth
 
+layout(set = 0, binding = 25) uniform sampler2D uVeil;       // where the fog of war is settled, see veil.frag
+layout(set = 0, binding = 26) uniform sampler2D uNoise;      // chance numbers, see valueNoise
+
 layout(push_constant) uniform Push { vec4 pcA; vec4 pcB; uvec4 pcU; } PC;
 
 // A picture out of uPictures: `at` runs 0..1 across it, `rect` is its place there and `size` how many screen pixels it covers.
@@ -99,11 +103,13 @@ float hash31(vec3 p) {
   p += dot(p, p.zyx + 31.32);
   return fract((p.x + p.y) * p.z);
 }
+// Soft noise with a value at every whole place. One look at a picture does it: every layer lies elsewhere in it, and its green holds the layer above
+// (after Inigo Quilez). Working out the eight corners by hand took a weak graphics card about a hundred steps.
 float valueNoise(vec3 p) {
-  vec3 i = floor(p), f = fract(p);
+  vec3 i = floor(p), f = p - i;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash31(i), hash31(i + vec3(1,0,0)), f.x), mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x), mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y), f.z);
+  vec2 two = textureLod(uNoise, (mod(i.xy + vec2(37.0, 17.0) * i.z, 256.0) + f.xy + 0.5) / 256.0, 0.0).rg;
+  return mix(two.x, two.y, f.z);
 }
 // 0..1 pattern the dissolve threshold sweeps through.
 float dissolveNoise(vec3 p) {
@@ -189,10 +195,17 @@ float hiddenFromPlayer(vec3 p, float own, uvec2 near, out float edge) {
   edge = 0.0;
   if (F.vision.z <= 0.0) return 0.0;
   if (near == uvec2(0)) return 0.0;
+  float settled = 0.5;
+  if (F.veil.z > 0.0) {
+    vec2 at = (p.xz - F.veil.xy) / F.veil.z * 0.5 + 0.5;
+    if (all(greaterThan(at, vec2(0.0))) && all(lessThan(at, vec2(1.0)))) settled = textureLod(uVeil, at, 0.0).r;
+    if (settled < 0.25) return 0.0;
+  }
   // Nobody can walk outside the arena, so there is nothing to hide there.
   float inside = F.stage.x > 0.0 ? 1.0 - smoothstep(0.2, p.y > 0.08 ? 0.6 : 1.6, length(max(abs(p.xz) - F.stage.xy, vec2(0)))) : 1.0;
   if (inside <= 0.0) return 0.0;
   bool sure = inside >= 1.0 && F.dark.z < 0.5;      // then one wall that hides it all is enough
+  if (sure && settled > 0.75 && p.y <= 0.08) return F.vision.z;
   vec2 d = p.xz - F.vision.xy;
   float len = max(length(d), 1e-3);
   vec2 u = d / len;

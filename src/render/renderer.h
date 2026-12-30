@@ -137,7 +137,7 @@ struct FrameScene {
 enum class Quality { Low, Medium, High };
 struct RendererConfig { GLFWwindow* window = nullptr; int width = 1600, height = 900; // window null = offscreen
   bool vsync = true, validation = false; int msaa = 4; int shadowSize = 4096; std::string assetDir;   // msaa and shadowSize: no more than this, whatever the quality
-  Quality quality = Quality::High; bool adaptive = false; };    // adaptive: draws the scene, not the interface, at a lower resolution while the graphics card can't keep up
+  Quality quality = Quality::High; bool adaptive = false, pictures = true; };    // pictures: screenshot() may be called; without it the finished picture goes straight to the window, which saves a copy of it. adaptive: draws the scene, not the interface, at a lower resolution while the graphics card can't keep up
 class Renderer {
 public:
   Renderer(); ~Renderer();
