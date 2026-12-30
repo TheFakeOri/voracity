@@ -377,6 +377,7 @@ int run(const Options& options) {
     } else if (front.open()) {
       const Front::Ask ask = front.update(input, pointer, screen, dt, session.stage() != Stage::Off);
       sounds.menu(front.sound());
+      if (!front.chose().empty()) sounds.flat("lockin", front.chose().c_str());
       switch (ask) {
         case Front::Ask::Fight:
           game.start(front.plan, true);
@@ -432,7 +433,7 @@ int run(const Options& options) {
     } else if (game.training() && game.shopping() && (input.back() || settings.keys.translate(input, game.eyed()).keyPressed(GLFW_KEY_B))) {
       game.toggleShop(), sounds.menu("back"), input.releaseAll();
     } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (game.shopping() && input.back()) || (!online && (input.focusLost() || input.padLost() || minimised))) {
-      menu.show(), game.letGo();
+      menu.show(), game.letGo(), sounds.menu("opens");
       input.releaseAll();
     } else if (game.shopping()) {
       game.shop(input, pointer, screen, dt);
@@ -475,7 +476,7 @@ int run(const Options& options) {
     if (gone != away) { away = gone; setVolume(); }
 
     game.setAspect(screen.x / screen.y);
-    if (!paused && !showing && (scripted ? options.replays : settings.replays) && game.rerun()) showing = again.replay(game);
+    if (!paused && !showing && (scripted ? options.replays : settings.replays) && game.rerun()) { showing = again.replay(game); if (showing) sounds.flat("replay", "begins"); }
     if (showing && (staged || game.shopping() || !game.rerunning())) showing = false;      // online the match does not wait
     game.quiet(showing);
     again.setAspect(screen.x / screen.y), again.setTaste(float(settings.shake) / 100, settings.numbers, false);

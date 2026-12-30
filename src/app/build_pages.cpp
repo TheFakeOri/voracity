@@ -141,8 +141,8 @@ int ShopPage::itemAt(int id, const World& w, const Fighter& f, const Builds& bui
 void ShopPage::change(Builds& builds, const std::string& who, int item) {
   const Plan& p = builds.of(who);
   const bool out = p.find(item).there();
-  if (!out && p.full()) { say("Your build is full, take something out first."), sound_ = "back"; return; }
-  builds.toggle(who, item, into_), saidFor_ = 100, sound_ = out ? "back" : "press";
+  if (!out && p.full()) { say("Your build is full, take something out first."), sound_ = "deny"; return; }
+  builds.toggle(who, item, into_), saidFor_ = 100, sound_ = out ? "lift" : "place";
 }
 // A choice of the open page.
 void ShopPage::pressed(int id, const World& w, const Fighter& f, Builds& builds) {
@@ -213,7 +213,7 @@ Plan ShopPage::arranged(const Plan& p) const {
 // The left button is down on an item. If it moves, it takes the item along; otherwise it was a click.
 void ShopPage::holds(const InputLayer& in, const Ui& ui, const World& w, const Fighter& f, Builds& builds) {
   if (in.focusLost()) return letGo();
-  dragging_ |= glm::distance(pointer_, grabbed_) * ui.k > 8 * std::max(1.f, ui.k);
+  if (!dragging_ && glm::distance(pointer_, grabbed_) * ui.k > 8 * std::max(1.f, ui.k)) dragging_ = true, sound_ = "lift";
   if (in.buttonDown(GLFW_MOUSE_BUTTON_LEFT)) return;
   const std::string& who = w.def(f.self).id;
   const Plan& before = builds.of(who);
@@ -222,8 +222,8 @@ void ShopPage::holds(const InputLayer& in, const Ui& ui, const World& w, const F
   const Plan::Place to = landing(before);
   const bool dragged = dragging_, full = to.there() && !before.find(item).there() && before.full();
   letGo();
-  if (full) say("Your build is full, take something out first."), sound_ = "back";
-  else if (dragged) { if (to.there()) into_ = to.category; if (now != before) builds.set(who, now), sound_ = "press"; }
+  if (full) say("Your build is full, take something out first."), sound_ = "deny";
+  else if (dragged) { if (to.there()) into_ = to.category; if (now != before) builds.set(who, now), sound_ = "place"; }
   else if (orders_.empty()) pressed(from >= 0 ? kPlanned + from : item, w, f, builds);
 }
 

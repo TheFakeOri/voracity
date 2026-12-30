@@ -210,7 +210,7 @@ void OnlineMenu::press(const Button& b) {
     }
     case Do::HostPublic: host(steam::Reach::Everyone); break;
     case Do::HostFriends: host(steam::Reach::Friends); break;
-    case Do::Refresh: steam::search(); searchedAt_ = now_; break;
+    case Do::Refresh: steam::search(); searchedAt_ = now_; sound_ = "page"; break;
     case Do::StartSteam: if (steam::start(steamProblem_)) focus_.on = idOf({{}, Do::Quick, "", ""}); break;
     case Do::Join: session_.joinSteam(b.who); focus_.on = idOf({{}, Do::Leave, "", ""}); break;
     case Do::Fighter: {
@@ -269,10 +269,18 @@ OnlineMenu::Went OnlineMenu::update(const InputLayer& in, glm::vec2 pointer, glm
   const float left = inLobby() ? session_.startsIn() : -1;
   if (const float mine = session_.myTurn() ? session_.draft().left : 100.f; mine < 5.f && std::ceil(mine) != std::ceil(mine + dt)) sound_ = "move";       // the last seconds
   if (const int n = left < 0 ? -1 : int(std::ceil(left)); n != counted_) counted_ = n, sound_ = n > 0 ? "move" : nullptr;
+  if (inLobby()) {
+    const auto& all = session_.seats();
+    const size_t here = all.size(), ready = size_t(std::count_if(all.begin(), all.end(), [&](const Seat& s) { return s.ready && s.id != session_.me().id; }));
+    if (company_ && here != company_) sound_ = here > company_ ? "joined" : "left";
+    else if (company_ && ready != ready_) sound_ = ready > ready_ ? "on" : "off";
+    company_ = here, ready_ = ready;
+  } else company_ = ready_ = 0;
   if (const net::Session::Draft& d = session_.draft(); d.on()) {
     if (turn_ != d.at + 1) {                     // somebody else's turn, or ours
+      if (turn_) sound_ = "struck";              // somebody has decided
       turn_ = d.at + 1, marked_ = -1;
-      if (session_.myTurn()) sound_ = "press", focus_.on = -1;
+      if (session_.myTurn()) sound_ = "turn", focus_.on = -1;
     }
     if (marked_ >= 0 && session_.myTurn() && d.left < .4f && session_.unclaimed(marked_)) session_.pick(marked_), marked_ = -1;       // before the time runs out over it
     if (in.back()) return Went::Nowhere;

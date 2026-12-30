@@ -37,14 +37,14 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
   sound_ = nullptr;
   if (catching_ >= 0) {                        // the next key is the one
     if (const int code = in.newest(); code == GLFW_KEY_ESCAPE || in.padded() || in.focusLost()) catching_ = -1, sound_ = "back";
-    else if (code >= 0 && !Bindings::allowed(code)) sound_ = "lock";
+    else if (code >= 0 && !Bindings::allowed(code)) sound_ = "deny";
     else if (code >= 0) set.keys.set(catching_, code), set.changed = true, catching_ = -1, sound_ = "press";
     return true;
   }
   if (in.back()) { sound_ = "back"; return false; }
   const float k = menuScale(screen);
   const glm::vec2 p = pointer / k;
-  const auto open = [&](int tab) { tab_ = tab, focus_ = {}, sliding_ = false, sound_ = "move"; };
+  const auto open = [&](int tab) { tab_ = tab, focus_ = {}, sliding_ = false, sound_ = "page"; };
   if (const int turn = int(in.keyPressed(GLFW_KEY_E) || in.padPressed(Pad::RB)) - int(in.keyPressed(GLFW_KEY_Q) || in.padPressed(Pad::LB))) { open((tab_ + turn + kTabs) % kTabs); return true; }
   std::vector<Choice> list;
   const std::vector<Row>& rows = rowsOf(tab_);
@@ -75,7 +75,7 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
     const int want = int(std::lround(saturate((p.x - c.pos.x) / (c.size.x - 62)) * 10)) * 10;
     if (want == levelOf(focus_.on, std::as_const(set))) return true;
     if (int* level = levelOf(focus_.on, set)) *level = want; else set.volume = want, set.muted = false;
-    set.changed = true, sound_ = "move";
+    set.changed = true, sound_ = "slide";
     return true;
   }
   if (did.pressed == RowBack) { sound_ = "back"; return false; }
@@ -109,7 +109,17 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
     default: return true;
   }
   set.changed = true;
-  sound_ = "press";
+  const auto turned = [&](bool on) { return on ? "on" : "off"; };
+  switch (focus_.on) {
+    case RowSync: sound_ = turned(set.vsync); break;
+    case RowNumbers: sound_ = turned(set.numbers); break;
+    case RowReplay: sound_ = turned(set.replays); break;
+    case RowPicks: sound_ = turned(set.picks); break;
+    case RowFullscreen: sound_ = turned(set.fullscreen); break;
+    case RowFrames: sound_ = turned(set.frames); break;
+    case RowHelp: sound_ = turned(set.aimHelp); break;
+    default: sound_ = "slide";
+  }
   return true;
 }
 

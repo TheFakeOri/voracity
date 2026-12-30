@@ -153,6 +153,16 @@ TEST(cues, every_item_is_covered) {
   }
   for (const char* what : {"opened", "bought", "sold"}) need("shop", what);
 }
+// What can happen to anybody (moments.cpp), and the words that the menus use.
+TEST(cues, every_moment_is_covered) {
+  Audio& a = shipped();
+  const auto need = [&](const char* kind, std::initializer_list<const char*> whats) { for (const char* what : whats) if (!a.has(kind, what)) { ++failures; std::printf("  no sound for %s.%s\n", kind, what); } };
+  need("state", {"stunned", "rooted", "slowed", "hasted", "boosted", "weakened", "shielded", "unshielded", "mended"});
+  need("ready", {"ability", "ult", "item"}), need("danger", {"begins", "heart"}), need("fallen", {"mate", "foe", "alone"});
+  need("guarded", {""}), need("interrupted", {""}), need("respawn", {""}), need("dashend", {""}), need("refused", {"", "empty"});
+  need("ground", {"planks", "bridge", "brush"}), need("prize", {"waits", "held"}), need("shop", {"closing", "closed"}), need("replay", {"begins"});
+  need("menu", {"move", "press", "back", "lock", "victory", "defeat", "slide", "on", "off", "page", "deny", "type", "lift", "place", "dice", "opens", "closes", "versus", "level", "challenge", "counts", "joined", "left", "turn", "struck"});
+}
 TEST(cues, longer_names_fall_back_to_shorter_ones) {
   Audio& a = shipped();
   CHECK(a.has("hit", "bullet_ak"));
@@ -254,8 +264,9 @@ TEST(cues, every_fighter_has_music) {
   Audio& a = shipped();
   for (const auto& id : j["order"]) {
     const std::string who = id.get<std::string>();
-    if (who == "pell") continue;               // he plays himself, see song.cpp
+    if (who == "pell") { CHECK(a.has("lockin", who)); continue; }               // he plays himself, see song.cpp
     for (const char* layer : {"_calm", "_pulse", "_drive", "_last"}) if (!a.has("theme", who + layer)) { ++failures; std::printf("  %s has no music%s\n", who.c_str(), layer); }
+    if (!a.has("lockin", who)) { ++failures; std::printf("  %s makes no sound when it is chosen\n", who.c_str()); }
     if (!a.has("triumph", who)) { ++failures; std::printf("  %s has no music for a round that was won\n", who.c_str()); }
   }
   CHECK(a.has("theme", "menu_calm") && a.has("theme", "menu_pulse"));

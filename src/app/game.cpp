@@ -557,6 +557,7 @@ void Game::refuse(int slot) {
   if (f.split > 0 && slot == Skill) return;      // chooses
   if (slot == Ult && truth().window().open && truth().window().owner == me_) return;      // goes through the window
   if (slot != Dash && (f.playing() || (f.hush > 0 && slot != Ult))) return;      // the keys belong to the song
+  if (slot == Attack && a.shells > 0 && f.shells <= 0 && f.reload > 0 && !f.swapped && sounds_) sounds_->refused("empty");
   if (slot == Attack && !f.seized && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
   if (!a.exists() || (f.again[slot] > 0) || (slot == world_->def(f.def).swap.slot && f.swapped)) return;
   if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing

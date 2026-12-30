@@ -50,7 +50,8 @@ void ShopPage::updateSheet(const InputLayer& in, glm::vec2 pointer, const Ui& ui
   const bool note = sheet_ == Sheet::Note;
   sheetFor_ += dt, strange_ += dt;
   const TextField::Did wrote = field_.update(in, builds.paste);
-  if (wrote == TextField::Did::Refused) strange_ = 0;
+  if (wrote == TextField::Did::Refused) strange_ = 0, sound_ = "deny";
+  else if (wrote == TextField::Did::Changed) sound_ = "type";
   // Enter ends it, wherever the pointer rests. Only somebody who goes from button to button with the keys presses those with it.
   if (in.way() != glm::ivec2(0)) byKeys_ = true;
   else if (in.mouseMoved() || wrote != TextField::Did::Nothing) byKeys_ = false;
