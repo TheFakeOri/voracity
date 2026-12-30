@@ -378,7 +378,8 @@ private:
   int beat_ = 0;
   int songs_ = MusicDef::kHands;              // see setSongs()
   float end_ = 0;                             // seconds that a press to end the song is remembered
-  bool plays_ = false, stale_[2]{};           // a song was on in the last frame; RB and LT were held when that changed
+  bool plays_ = false, shopped_ = false, asks_ = false;                    // in the last frame a song was on, the shop was open; View is down and has made no call yet
+  std::array<bool, size_t(Pad::Count)> stale_{};                           // buttons of the controller that have to be let go before they count here
   void chooseSongs(const InputLayer&, int by);
   ShopPage page_;
   Builds builds_;

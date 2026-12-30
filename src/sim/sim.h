@@ -943,6 +943,7 @@ public:
   // Swarms, see SwarmDef
   int dread(const Fighter& f) const { int most = 0; for (const Status& s : f.lasting) if (s.by >= 0 && def(fighters_[size_t(s.by)].self).swarm.dreadIndex == s.kind) most = std::max(most, s.stacks); return most; }   // how much a swarm frightens it
   bool startles(const Fighter& body, const Fighter& victim) const;       // a blow of this body of a swarm would come as a surprise now
+  bool loadsByHand(const Fighter& f) const { const CharacterDef& d = def(f.def); return ability(f, Slot::Attack).shells > 0 && !d.grow.exists() && !d.swarm.exists() && !commands(f.def); }      // Input::grow loads the weapon, unless it has another meaning
   bool swarms(const Fighter& f) const { return !f.fly && def(f.self).swarm.exists(); }
   float bodyOf(const Fighter& f) const { return std::max(1.f, most(f) * def(f.self).swarm.body); }       // the full health of each body of this swarm
   int bodies(const Fighter& f) const;                        // how many there are, with the one that is flown

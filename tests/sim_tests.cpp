@@ -4779,6 +4779,26 @@ TEST(kit, a_burst_ends_where_the_magazine_does) {
   r.step(62);
   CHECK(r.me().shells >= 6);
 }
+TEST(kit, a_weapon_is_loaded_when_the_player_asks) {
+  CharacterDef c = brawler();
+  AbilityDef& gun = c.abilities[Attack];
+  gun = once("gun", effect(EffectKind::Projectile), .5f);
+  gun.castTime = .2f, gun.shells = 5, gun.reload = 1;
+  Rig r(flat(), c, {0, 0}, Brain::Dummy, {5, 0});
+  r.in.grow = true;
+  r.step(3);
+  CHECK(r.me().reload == 0);                                // nothing to load
+  r.in.grow = false;
+  r.step();
+  r.in.hold[Attack] = true;
+  r.step(2);
+  r.in.hold[Attack] = false, r.in.grow = true;              // in the middle of the shot: it comes right after
+  int casts = r.casts, waited = 0;
+  while (r.me().reload <= 0 && waited < 60) r.step(), ++waited;
+  CHECK(waited < 40 && r.me().shells == 4);
+  r.step(62);
+  CHECK(r.me().shells == 5 && r.me().reload == 0 && r.casts == casts);       // and no ability went off
+}
 TEST(kit, nobody_reloads_with_another_weapon_in_hand) {
   CharacterDef c = shooter();
   c.abilities[Attack].shells = 6, c.abilities[Attack].reload = 1, c.abilities[Attack].perShot = true;
