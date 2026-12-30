@@ -756,9 +756,10 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("grow")) {
     const Node g = n.at("grow").object();
-    g.known({"thing", "cooldown", "stack", "most", "reach", "near", "stronger", "farther"});
+    g.known({"thing", "cooldown", "sooner", "stack", "most", "reach", "near", "stronger", "farther"});
     c.grow.thing = g.at("thing").string();
     g.get("cooldown", c.grow.cooldown, .1f, 600);
+    g.get("sooner", c.grow.sooner, .1f, 600);
     g.get("stack", c.grow.stack, 0, 10);
     if (g.has("most")) c.grow.most = int(g.at("most").number(1, 9));
     g.get("reach", c.grow.reach, .5f, 20);

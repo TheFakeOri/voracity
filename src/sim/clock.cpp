@@ -94,10 +94,17 @@ std::shared_ptr<World> World::recall(int tick) const {
   return w;
 }
 const Input* World::pressed(int fighter) const { return fighter >= 0 && size_t(fighter) < said_.in.size() ? &said_.in[size_t(fighter)] : nullptr; }
+// The same for everybody throughout a step. What was refused the first time has to be refused in a replay as well, although nothing is open there.
+World::Bars World::bars() const {
+  if (script_) return script_->bars;
+  if (stepping_) return said_.bars;
+  return {window_.open ? window_.owner : -1, again_ || wanted_, chapters_.empty() ? -1 : chapters_.front()->first};
+}
 float World::untold(const Fighter& f) const {
-  if (course_ != Course::Live) return 0;
+  if (course_ != Course::Live && !script_) return 0;
   const float back = def(f.self).clock.back;
-  return chapters_.empty() ? back : std::max(0.f, back - float(tick_ - chapters_.front()->first) * kStep);
+  const int first = bars().first;
+  return first < 0 ? back : std::max(0.f, back - float(int64_t(tick_) - first) * kStep);
 }
 
 // ---- asking
@@ -128,10 +135,10 @@ float World::worn(const Fighter& f) const {
 bool World::timely(const Fighter& f, int slot, int pick) const {
   if (!def(f.self).clock.exists()) return true;
   const std::vector<Effect>& effects = def(f.def).ability(slot, pick).effects;
-  const bool one = !f.twin && !other(f) && f.debt <= 0 && !(window_.open && window_.owner == f.id);      // its second seat is free, and it won't leave the world just now
+  const Bars now = bars();
+  const bool one = !f.twin && !other(f) && f.debt <= 0 && now.owner != f.id;      // its second seat is free, and it won't leave the world just now
   for (const Effect& e : effects) {
-    if (e.kind == EffectKind::Window && f.twin) return false;
-    if (e.kind == EffectKind::Window && course_ == Course::Live && (window_.open || again_ || wanted_ || !one || untold(f) > 0)) return false;
+    if (e.kind == EffectKind::Window && (now.owner >= 0 || now.busy || !one || untold(f) > 0)) return false;
     if ((e.kind == EffectKind::Split || e.kind == EffectKind::Borrow || e.kind == EffectKind::Rehearse) && !one) return false;
     if (e.kind == EffectKind::Still && f.still > 0) return false;
   }
@@ -610,7 +617,9 @@ void World::Ops::enact(Fighter& f) {
   o->bay = Bay::Out, o->bayTime = 0, o->invulnerable = .2f;
   endDash(f), breakOff(f);
   f.pos = o->pos, f.vel = f.knock = {0, 0}, f.facing = o->facing, f.invulnerable = .2f, f.act = Act::Idle;
-  std::copy(std::begin(o->cooldown), std::end(o->cooldown), f.cooldown), std::copy(std::begin(o->stock), std::end(o->stock), f.stock);
+  const float gone = float(f.track.size()) * kStep;          // what was spent on the plan is there again, and yet the time has passed
+  for (int s = 0; s < SlotCount; ++s) f.cooldown[s] = std::min(f.cooldown[s], std::max(0.f, o->cooldown[s] - gone));
+  std::copy(std::begin(o->stock), std::end(o->stock), f.stock);
   std::fill(std::begin(m.buffer), std::end(m.buffer), 0.f), std::fill(std::begin(m.queue), std::end(m.queue), 0.f);
   f.loan = float(f.track.size()) * kStep;
   emit(EventKind::Enacted, f, dirOf(f.facing), Slot::Skill2).other = o->id;

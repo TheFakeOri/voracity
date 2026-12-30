@@ -1190,7 +1190,7 @@ void Front::draw(FrameScene& s, glm::vec2 screen) const {
       settingsPage_.draw(ui, {kEdge, 220}, settings_);
       const float x = kEdge + SettingsPage::kSize.x + 110;
       ui.text({x, 228}, "CONTROLS", {17, kBrass, kNarrow, .28f});
-      drawControls(ui, {x, 274}, 560);
+      drawControls(ui, {x, 268}, 560, nullptr, 40);      // all of them, for every fighter
       hints(ui, {ui.room.x - kEdge, ui.room.y - 32}, {{"Esc", "Back"}});
       break;
     }

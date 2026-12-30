@@ -181,6 +181,10 @@ Thing* World::Ops::hanging(const Fighter& f, int id) const {
   if (id > 0 && g.exists()) for (Thing& t : w.things_) if (t.id == id && !t.gone && t.owner == f.id && t.def == f.def && t.kind == g.kind) return &t;
   return nullptr;
 }
+bool World::piles(const Fighter& f) const {
+  const GrowDef& g = def(f.def).grow;
+  return f.growing <= g.cooldown - g.sooner && std::any_of(things_.begin(), things_.end(), [&](const Thing& t) { return t.owner == f.id && t.def == f.def && t.kind == g.kind && !t.gone && t.level < g.most; });
+}
 void World::Ops::grow(Fighter& f, const Input& in) {
   const GrowDef& g = w.def(f.def).grow;
   Memory& m = w.memory_[size_t(f.id)];
@@ -188,13 +192,14 @@ void World::Ops::grow(Fighter& f, const Input& in) {
   f.growing = std::max(0.f, f.growing - kStep);
   if (in.grow && !m.grew) m.grow = kGrowPress; else m.grow = std::max(0.f, m.grow - kStep);
   m.grew = in.grow;
-  if (m.grow > 0 && f.growing <= 0 && w.phase_ == Phase::Fighting && f.stunned <= 0) {
+  if (m.grow > 0 && (f.growing <= 0 || w.piles(f)) && w.phase_ == Phase::Fighting && f.stunned <= 0) {
     Projectile* last = nullptr;                  // the newest that has left the hand
     for (Projectile& p : w.projectiles_) if (p.owner == f.id && p.slot == Slot::Attack && p.travelled > .9f) last = &p;
     if (last) {
       Thing* under = nullptr;
       for (Thing& t : w.things_)
         if (hanging(f, t.id) == &t && t.level < g.most && glm::distance(t.pos, last->pos) <= g.stack && (!under || glm::distance(t.pos, last->pos) < glm::distance(under->pos, last->pos))) under = &t;
+      if (!under && f.growing > 0) return foothold(f, in);      // so soon only onto another one
       if (under) {
         ++under->level;
         under->health = w.kind(*under).health, under->age = w.kind(*under).arm, under->uses = 0;
@@ -208,7 +213,11 @@ void World::Ops::grow(Fighter& f, const Input& in) {
       ev.other = under->id, ev.pos = under->pos, ev.amount = float(under->level);
     }
   }
-  // Where a jump would lead.
+  foothold(f, in);
+}
+// Where a jump would lead.
+void World::Ops::foothold(Fighter& f, const Input& in) {
+  const GrowDef& g = w.def(f.def).grow;
   f.foothold = 0;
   float best = 1e9f;
   for (const Thing& t : w.things_) {

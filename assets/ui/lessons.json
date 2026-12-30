@@ -33,7 +33,7 @@
   "grudge": [
     {"walk": 8, "say": "Walk with {move}."},
     {"hit": "attack", "count": 6, "say": "Get close and fire: {attack}.", "why": "Six pellets in a fan. Two shells, then he reloads."},
-    {"hit": "skill", "count": 2, "say": "Throw the Barbed Knife twice: {skill}.", "why": "The wounds bleed, and up to six add up."},
+    {"hit": "skill", "count": 2, "say": "Throw the Barbed Knife twice: {skill}.", "why": "The wounds bleed, and each new one adds up with the others."},
     {"hit": "dash", "say": "Cut through the dummy with {dash}."},
     {"cast": "skill2", "say": "Shake it off with {skill2}.", "why": "A third of the damage he takes arrives late. Grit wipes most of it away."},
     {"event": "rage", "say": "Keep hurting it until his rage is full.", "why": "The meter over his abilities. At full rage every one of them is stronger."},

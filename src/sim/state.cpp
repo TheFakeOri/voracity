@@ -155,7 +155,7 @@ template <class A> bool World::all(A& a, World& w) {
       }
       list(c.moments, 64);
       for (Moment& m : c.moments) {
-        each(a, m.before, m.after);
+        each(a, m.before, m.after, m.bars.owner, m.bars.busy, m.bars.first);
         list(m.in, 64);
         for (Input& in : m.in) each(a, in.move, in.aim, in.hold, in.turn, in.grow, in.draft, in.use, in.order, in.rise, in.sights, in.refit, in.tune);
       }
@@ -279,8 +279,11 @@ bool World::sane() const {
     return true;
   };
   if (!thrown(projectiles_) || !thrown(lobs_)) return false;
-  // What an attack that will happen once more leaves behind has to be there.
-  for (const Again& l : late_) if (!someone(l.owner) || l.effect.index >= (l.effect.kind == EffectKind::Summon ? characters : int(def(fighters_[size_t(l.owner)].self).things.size()))) return false;
+  // What an attack that will happen once more leaves behind, calls or looks for has to be there.
+  const auto most = [&](EffectKind k, const CharacterDef& d) {
+    return k == EffectKind::Summon || k == EffectKind::Become ? characters : k == EffectKind::Reap ? int(fixed_->lasting.size()) : k == EffectKind::Aid ? kInputSlots * kCarried : int(d.things.size());
+  };
+  for (const Again& l : late_) if (!someone(l.owner) || l.effect.index >= most(l.effect.kind, def(fighters_[size_t(l.owner)].self))) return false;
   return things(projectiles_) && things(lobs_) && things(zones_) && things(echoes_) && things(boards_);
 }
 }  // namespace vor

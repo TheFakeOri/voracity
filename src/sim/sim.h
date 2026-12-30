@@ -382,7 +382,7 @@ constexpr int kOffered = 3;
 constexpr uint8_t kNoCard = 255;
 // The attack's shots can be stopped in mid-air, where they grow into a thing to stand on. Another one that grows close to it makes it a storey higher.
 struct GrowDef { std::string thing; int kind = -1;
-  float cooldown = 6, stack = 1.8f; int most = 3;      // stack: this close; most: storeys
+  float cooldown = 6, sooner = 2.5f, stack = 1.8f; int most = 3;      // sooner: seconds after which another one can grow onto one that hangs; stack: this close; most: storeys
   float reach = 5, near = 1.5f;                        // jumped onto from this far away, with the mouse this close to it or running towards it
   float stronger = .3f, farther = 1;                   // for each storey more the leap down from it hits harder (a fraction) and goes farther (metres)
   bool exists() const { return !thing.empty(); } };
@@ -928,6 +928,7 @@ public:
   const Fighter* other(const Fighter& f) const;              // its second self, or the one from the future; null if there is none
   float hurry(const Fighter& f) const;                       // a fraction that the counters on its opponents make it faster
   float worn(const Fighter& f) const;                        // the share of any damage that gets through to it, see ClockDef::worn
+  bool piles(const Fighter& f) const;                       // a card can grow already, but only onto one that hangs
   float untold(const Fighter& f) const;                      // seconds until enough of the past is known for a window, 0 = there is
   bool timely(const Fighter& f, int slot, int pick) const;    // nothing about time is in the way of this ability just now
   int halted(glm::vec2 p, int team) const;                   // for what this team has sent there no time passes, see EffectKind::Still: the id of whoever made the bubble + 1, 0 = it does
@@ -1159,7 +1160,8 @@ private:
   };
   std::vector<Memory> memory_; std::vector<Event> pending_;
   // Time. Only while somebody with a clock is in the fight, and only during a round. Steps are counted in tick_.
-  struct Moment { std::vector<Input> in; uint32_t before = 0, after = 0; };      // what the players and bots pressed in a step; the random numbers at its start, and once all had made up their minds
+  struct Bars { int owner = -1; bool busy = false; int first = -1; };            // what stands in the way of windows and seconds, see timely(): whose window is open, whether another one can't be, the first step that is known of
+  struct Moment { std::vector<Input> in; uint32_t before = 0, after = 0; Bars bars; };      // what the players and bots pressed in a step; the random numbers at its start, and once all had made up their minds
   struct Chapter { int first = 0; std::shared_ptr<const World> at; std::vector<Moment> moments; };        // some steps, and the world before the first of them. Null = it has to be worked out from the chapter before
   struct Passage { int tick = 0; int seat = -1; Fighter body; Memory mind; std::vector<Projectile> shot; };      // from outside of time: after this step somebody is as it says here, whatever has happened, or a shot is there
   // Live: the usual. Then: behind a window. Again: the same presses once more, from a changed past up to the present.
@@ -1172,6 +1174,8 @@ private:
   std::shared_ptr<World> then_, again_;
   Moment said_;                                         // of the last step
   const Moment* script_ = nullptr;                      // of a step that is played again
+  bool stepping_ = false;                               // in the middle of play()
+  Bars bars() const;
   bool clocked() const;
   const Moment* moment(int tick) const;
   static World& own(std::shared_ptr<World>&);           // to write to: a copy if somebody else has it as well

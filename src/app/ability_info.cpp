@@ -494,7 +494,9 @@ AbilityInfo describeSpecial(const std::vector<CharacterDef>& defs, const std::ve
   if (d.grow.exists()) {
     t.out.name = "Grow card";
     t.effects(d.things[size_t(d.grow.kind)].effects, 1, false);
+    t.out.facts.push_back("Stays " + seconds(d.things[size_t(d.grow.kind)].lingers));
     t.out.facts.push_back("Cooldown " + seconds(d.grow.cooldown));
+    t.out.facts.push_back("Onto another one after " + seconds(d.grow.sooner));
     return t.done();
   }
   if (d.flat) { t.out.name = "Turn"; return t.done(); }

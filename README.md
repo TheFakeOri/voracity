@@ -269,7 +269,7 @@ Orsin plays with a deck. It is put together at random when the match starts: six
 | Ability | What it does |
 |---|---|
 | Card throw (left click) | A spinning card. One in three leaves a paper cut, which bleeds and stacks up to three times. After ten he shuffles for 1.4 seconds. This never uses up cards from his hand. |
-| Grow (right click) | The card in flight grows and stays in the air for as long as nobody breaks it. It shoves everybody away. Grow another one over it to stack them, up to three high. |
+| Grow (right click) | The card in flight grows and stays in the air for about six seconds, less while you stand on it, if nobody breaks it before. It shoves everybody away. Grow another one over it to stack them, up to three high: that works again after 2.5 seconds, and the stack stays for another six. |
 | Monster (1) | Calls a monster from his hand, up to three at a time. |
 | Trap (2) | Lays a trap from his hand on the ground. |
 | Spell (3) | Uses a spell from his hand. |
@@ -451,7 +451,7 @@ You choose how you play, above your health bar. The choice is kept for the next 
 | Slow, Medium or Fast | Mouse wheel or V (D-pad left and right) | A song starts with 90, 106 or 120 beats to the minute and ends with 116, 144 or 164. Medium does 5% more than Slow, Fast 12% more, and faster songs also hit more often. |
 | Easy or Hard | G (B) | Easy never asks for two notes at once and forgives more: right on time is within 80 thousandths of a second, close within 130. Its notes are fewer, and each one does more. The band plays the others softly. Hard has all the notes, forgives 65 and 115, and does 6% more. |
 
-A song has eight parts of eight beats, the ultimate six. Each part that you play at least half of makes the next one faster and everything Pell does stronger, 7% each time and half as much again at the end, and another pipe rises behind him, for everybody to see. The lanterns and fires of the place beat with a song as well, more and more the louder it is. A weaker part changes nothing, and a song of which hardly anything is played falls apart. For two and a half seconds after a song half of that lasts, so that the next one can go on from there.
+A song has eight parts of eight beats, the ultimate six. Each part that you play at least half of makes the next one faster and everything Pell does stronger, 12% the first time and a little less with each further one, half as much again at the end, and another pipe rises behind him, for everybody to see. The lanterns and fires of the place beat with a song as well, more and more the louder it is. A weaker part changes nothing, and a song of which hardly anything is played falls apart. For two and a half seconds after a song half of that lasts, so that the next one can go on from there.
 
 Whoever has played at least four fifths of a song well gets an encore: the song goes on, faster than ever, and its last chord goes on growing. There are up to two of them, each after four beats of rest that are counted down. End it with G before it breaks down, or lose the chord.
 
@@ -610,7 +610,7 @@ Forty regular items:
 | III | Abilities | Rift Stone | Active, 15 s | -10% ability cooldowns, -10% dash cooldown. Slip up to 5.5 metres towards your aim. Nothing hits you on the way. |
 | IV | Weapon | Gallows Edge (from Butcher's Hone) | Passive, 3 s | +25 health, +45% physical damage, 15% of physical damage dealt back as health. A weapon hit that leaves them below 15% health kills them. |
 | IV | Weapon | Iron Storm (from Hair Trigger) | Passive, 3.5 s | +12% physical damage, +32% attack speed, +6% run speed. Your next weapon hit tears at everybody around them for 13 damage. |
-| IV | Body | Grave Refusal (from Last Flask) | Passive, once a round | +1.5 health per second, +25% healing received. A blow that would kill you leaves you with 35% health and shoves everybody away. Best if one mistake is enough to kill you. |
+| IV | Body | Grave Refusal (from Last Flask) | Passive, once a round | +1.5 health per second, +25% healing received. A blow that would kill you leaves you with 35% health and a shield of 25 for 2 seconds. It deals 8 damage to everybody around and shoves them away. Best if one mistake is enough to kill you. |
 | IV | Body | Colossus Plate (from Iron Ribs) | Passive, 6 s | +10 health, -40% physical damage taken. Whoever hits you takes 10 damage and is slowed by 35% for 1.5 seconds. Best against guns and blades. |
 | IV | Abilities | Black Sun (from Grim Primer) | Passive, 8 s | +35% magical damage, 18% of magical damage dealt back as health. Your next ability hit bursts around them for 22 damage and brands everybody it reaches: 18% more magical damage taken for 5 seconds. |
 | IV | Abilities | Still Hour (from Tide Glass) | Active, 35 s | +15 health, -30% ability cooldowns, -18% dash cooldown, -20% item cooldowns, effects you cause last 20% longer. Stop the hour around you: 20 damage and a stun of 1.2 seconds for everybody within 5 metres. |
@@ -634,12 +634,12 @@ Twenty items with a rule of their own, marked with a small golden claw in the sh
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1% more magical damage. All stacks go once they have not been hit for 8 seconds. |
 | III | Weapon | Giant Killer | Passive | +10% physical damage. Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most. |
 | III | Body | Way Lantern | Active, 22 s | +15 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 75% of the health you lost since. Best to rush in and get out again. |
-| III | Abilities | Escalating Exposure | Passive | +10% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, with no limit. For each one they take 1% more magical damage. All stacks go once no new one came for 20 seconds. |
-| III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 9 metres away. They are slowed by 40% for 1.5 seconds. |
+| III | Abilities | Escalating Exposure | Passive | +10% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, one every 0.9 seconds at most and with no limit. For each one they take 1% more magical damage. All stacks go once no new one came for 20 seconds. |
+| III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 9 metres away. They take 8 damage and are slowed by 40% for 1.5 seconds. |
 | IV | Weapon | Edge of Ruin | Passive | +15% damage, 8% of damage dealt back as health. The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed. |
 | IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. Best if you turn it at the right moment. |
 | IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +25% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. Best against magic. |
-| IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Tie an opponent within 9 metres to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
+| IV | Abilities | Red Thread | Active, 20 s | +30 health, +20% magical damage, -12% ability cooldowns. Deals 10 damage to an opponent within 9 metres and ties them to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
 
 Three that depend on numbers:
 

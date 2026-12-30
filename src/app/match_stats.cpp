@@ -85,6 +85,8 @@ void add(std::vector<Recap::By>& to, const Recap::By& b) {
 }
 }
 void MatchStats::event(const World& w, const Event& e) {
+  // Behind a window the last seconds happen once more. Only what the one who went through does there is new, and falls count once it is back in the present.
+  if (e.then && (e.kind == EventKind::Death || (e.fighter != w.window().owner && e.other != w.window().owner))) return;
   if (e.kind == EventKind::RoundStart) recap_ = {}, blows_.clear(), held_ = 0, std::fill(felledBy_.begin(), felledBy_.end(), -2);
   if (e.kind == EventKind::Hit && e.fighter >= 0 && e.other >= 0) {
     const Fighter& victim = w.fighters()[size_t(e.other)];

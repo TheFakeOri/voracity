@@ -4,7 +4,7 @@
 // Pieces that take orders, the squares they leave on the ground, and shots that come back off walls.
 namespace vor {
 namespace {
-constexpr float kEps = 1e-4f, kPress = .25f;          // kPress: seconds an order is remembered until a piece is ready for it
+constexpr float kEps = 1e-4f, kPress = .25f, kMoves = .3f;      // kMoves: metres an order has to be good for. kPress: seconds an order is remembered until a piece is ready for it
 uint64_t bit(int n) { return uint64_t(1) << unsigned(n); }
 }  // namespace
 
@@ -18,6 +18,7 @@ const Thing* World::piece(const Fighter& f, glm::vec2 aim) const {
   for (const Thing& t : things_) {
     const ThingDef& k = kind(t);
     if (t.owner != f.id || t.gone || !k.orders.exists() || t.age < k.arm || t.ride > 0 || t.rest > 0 || (k.orders.most > 0 && t.orders >= k.orders.most)) continue;
+    if (glm::distance(bound(t, aim), t.pos) < kMoves) continue;      // it stands there already, or can't get any closer
     const int rank = best ? kind(*best).orders.rank : 0;
     if (!best || k.orders.rank > rank || (k.orders.rank == rank && glm::distance(t.pos, aim) < glm::distance(best->pos, aim))) best = &t;
   }
@@ -43,7 +44,7 @@ void World::Ops::command(Fighter& f, const Input& in) {
   if (!next) return;
   Thing& t = w.things_[size_t(next - w.things_.data())];
   const glm::vec2 to = w.bound(t, in.aim);
-  if (glm::distance(to, t.pos) < .3f) return;
+  if (glm::distance(to, t.pos) < kMoves) return;
   m.grow = 0;
   t.goal = to, t.angle = angleOf(to - t.pos), t.hitMask = 0;
   t.ride = std::max(.12f, glm::distance(to, t.pos) / w.kind(t).orders.speed);

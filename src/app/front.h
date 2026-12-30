@@ -58,6 +58,7 @@ public:
   MatchPlan fight() const;                      // what Ask::Fight is about
   void fought(const MatchReport&, bool won, Progress::Gain, const Fighter&);      // a fight of the gauntlet is over; with whatever the player carries
   void settle();                                // finds somebody for every place in a larger match that was left to chance
+  void invite(int def) { wanted_[0] = def; }                       // the first of several opponents, too
   void repeat(uint32_t seed) { random_ = Random(seed); }        // the same ones every time
   void close() { screen_ = Screen::Closed; }
   Ask update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt, bool lobbyWaits);

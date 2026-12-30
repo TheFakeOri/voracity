@@ -371,7 +371,7 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   drawOthers(ui, content, roster, w, me, names);
   const bool plans = changing() && on >= 0 && on < kPlaces, notes = changing() && on >= kPlanned && looked >= 0, in = looked >= 0 && builds.of(w.def(f.self).id).find(looked).there();
   details(ui, content, w, f, builds, looked, place, plans);
-  if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press B", on == kReady, focus_.lit, time_);
+  if (free) primary(ui, done(), "Close", controllerPrompts() ? "" : "or press " + promptName("B"), on == kReady, focus_.lit, time_);
   else if (f.done) button(ui, done(), Ui::fit("Waiting for " + waitsFor(w, me, names), done().size.x - 24, {23, kBone, kNarrow, .06f}), on == kReady, true, focus_.lit);
   else if (warned_ && affords(w, f)) {
     ui.text({done().mid().x, 719}, "You can still buy something", {17, kGlow, kNarrow, .04f, 1, 0});

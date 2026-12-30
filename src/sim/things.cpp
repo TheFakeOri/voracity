@@ -133,7 +133,7 @@ bool World::opens(const Fighter& f, const Thing& t) const {
 float World::wait(const Fighter& f, int slot, int pick) const {
   const AbilityDef& a = def(f.def).ability(slot, pick);
   if (a.free()) return 0;
-  if (!a.effects.empty() && a.effects.front().kind == EffectKind::Window && course_ == Course::Live) return std::max(f.cooldown[slot], untold(f));
+  if (!a.effects.empty() && a.effects.front().kind == EffectKind::Window) return std::max(f.cooldown[slot], untold(f));
   const float key = slot < kInputSlots && a.charges > 1 && f.stock[slot] >= 1 ? 0.f : f.cooldown[slot];
   if (slot == Slot::Attack && f.seized) return std::max(key, f.heat * a.heat.seize);
   return slot < kInputSlots && pick < kCarried ? std::max(key, f.rack[slot][pick]) : key;
@@ -596,7 +596,7 @@ bool World::Ops::strike(Thing& t, const Fighter& by, float damage, glm::vec2 at,
 
 // Sends an opponent's shot back to where it came from.
 void World::Ops::mirror(Projectile& p) {
-  if (p.home) return;
+  if (p.home || p.effect.heavy) return;
   for (Thing& t : w.things_) {
     const ThingDef& k = w.kind(t);
     if (k.mirror <= 0 || t.gone || t.team == p.team || !armed(t, k)) continue;

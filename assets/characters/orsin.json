@@ -251,7 +251,7 @@
     }
   },
   "pack": 3,
-  "grow": { "thing": "raised_card", "cooldown": 8, "stack": 1.8, "most": 3, "reach": 5, "near": 1.5, "stronger": 0.3, "farther": 1 },
+  "grow": { "thing": "raised_card", "cooldown": 8, "sooner": 2.5, "stack": 1.8, "most": 3, "reach": 5, "near": 1.5, "stronger": 0.3, "farther": 1 },
   "lasting": {
     "paper_cut": { "name": "Paper cut", "icon": "ui/lasting/paper_cut.png", "stacks": 3, "time": 3, "damage": 1 },
     "widows_mark": { "name": "Widow's mark", "icon": "ui/lasting/widows_mark.png", "time": 4, "frail": 0.25 }

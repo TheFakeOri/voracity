@@ -24,15 +24,15 @@ int failures = 0;
 std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
-  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "pell", "phase", "fulmar", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp", "vesna", "vesna_fly", "paradox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
+  for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "pell", "phase", "fulmar", "vorago", "vesna", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp", "vesna_fly", "paradox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
   c.back().abilities[Ult].cooldown = 9, c.back().abilities[Ult].warmup = 6;      // Paradox: as much of the past as possible in a short fight
   if (!link(c, err)) ++failures;
   return c;
 }
 ShopDef goods() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
-constexpr int kParadox = 28;                       // its place in shipped()
-constexpr int kFighters = 11;                      // the first ones can be chosen, the rest are called or turned into
+constexpr int kParadox = 29;                       // its place in shipped()
+constexpr int kFighters = 15;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
 ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
 World fight(int a, int b, uint32_t seed, Brain brain, int rounds = 0, Market market = Market::Rounds) {

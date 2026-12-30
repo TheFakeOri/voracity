@@ -98,9 +98,12 @@ private:
   void guns(Ui&, const World&, const Fighter&, const CharacterLook&, glm::vec2 corner) const;      // corner: the lower right one
   void choices(Ui&, glm::vec2 bottom, const World&, const Fighter&, const CharacterLook&, int slot, float alpha) const;
   void music(Ui&, Box, const World&, const Fighter&, const HudMode&) const;
-  void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&) const;
+  void state(Ui&, glm::vec2 centre, const Content&, const World&, const Fighter&, bool ends) const;        // ends: at that place, instead of its middle
+  static float handLeft(const Ui&, int cards);                 // where the table with a hand of so many cards begins
   void finds(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const Kit*, const Box& taken) const;   // names of weapons on the ground, and the way to chests; taken: a place to keep clear of
   void chart(Ui&, const Content&, const World&, const Fighter&, const HudMode&) const;                       // the whole map in the lower left corner
+  glm::vec2 beside(const Ui&, glm::vec2 at, glm::vec2 half) const;      // where a mark of that size at the edge finds room
+  mutable std::vector<Box> edge_;                      // the marks that are there in this frame
   bool aside(const Ui&, const ViewCamera&, glm::vec2 screen, glm::vec2 pos, glm::vec2 from, glm::vec2& at) const;     // whether that place is off the screen. at: where it is on it, or where a mark for it goes at the edge
   void cards(Ui&, const World&, const Fighter&, const CharacterLook&, const HudMode&, std::vector<Spot>&) const;
   void card(Ui&, glm::vec2 pos, float width, int picture, float tone, glm::vec4 edge, float border) const;

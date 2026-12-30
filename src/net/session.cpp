@@ -5,7 +5,7 @@
 #include <random>
 namespace vor::net {
 namespace {
-constexpr int kProtocol = 52;                       // raise it when messages change, or rules that no fight between two bots shows
+constexpr int kProtocol = 53;                       // raise it when messages change, or rules that no fight between two bots shows
 constexpr double kPatience = 15, kSilence = 10, kInvitation = 30;
 constexpr double kSilenceOfMany = 5;               // in a match of three or more, who all have to wait for the one who is silent
 constexpr double kCount = 3, kPings = 1;           // seconds before a match once everybody is ready; between two reports of the pings
@@ -161,7 +161,7 @@ void Session::drop(const Address& who, const std::string& why) {
   if (wire_) wire_->close(who);
   std::erase_if(links_, [&](const auto& each) { return each.get() == l; });
   std::erase_if(seats_, [&](const Seat& s) { return s.id == id; });
-  if (!why.empty()) status_ = why;
+  if (!why.empty()) status_ = passing_ = why, passes_ = now_ + 6;
   if (match_ && fighter >= 0) {
     if (std::none_of(links_.begin(), links_.end(), [](const auto& each) { return each->fighter >= 0; })) {      // nobody is left to play against
       finish();
@@ -379,6 +379,7 @@ void Session::update(double now) {
   steam::poll();
   events();
   if (invitation_ && now_ > invitation_->until) dismiss();
+  if (!passing_.empty() && now_ > passes_) { if (status_ == passing_) status_.clear(); passing_.clear(); }
   if (stage_ == Stage::Off) return;
   pump();
   if (stage_ == Stage::Opening && now_ - since_ > kPatience) { leave("Steam didn't answer."); return; }

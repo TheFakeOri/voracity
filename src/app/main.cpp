@@ -218,6 +218,7 @@ int run(const Options& options) {
   if (begins && options.character.empty()) chosen[0] = front.plan.me;
   if (begins && options.versus.empty()) chosen[1] = front.plan.rival;
   front.plan.me = chosen[0], front.plan.rival = chosen[1];
+  if (!options.versus.empty()) front.invite(chosen[1]);
   if (scripted) front.repeat(options.seed);
   for (int i : chosen) if (!content.prepare(i, error)) { showError(error); return 1; }
   if (options.map.empty() && begins) map = front.plan.map; else front.plan.map = map;
@@ -248,7 +249,10 @@ int run(const Options& options) {
   session.update(glfwGetTime());
   session.choose(chosen[0]);
   session.beginWithPicks(settings.picks);
-  if (options.host) session.hostLocal(options.host);
+  if (options.host) {
+    session.hostLocal(options.host);
+    if (!options.map.empty()) { net::Session::Rules r = session.rules(); r.map = map; session.setRules(r); }
+  }
   else if (!options.join.empty()) session.joinLocal(options.join);
   else if (options.lobby) session.joinSteam(options.lobby);
   if (options.host || !options.join.empty() || options.lobby) lobby.show(chosen[0]);
@@ -320,15 +324,16 @@ int run(const Options& options) {
     const glm::vec2 ndc(pointer01.x * 2 - 1, 1 - pointer01.y * 2);
 
     if (!front.open() && !lobby.open() && !menu.open() && game.writing()) input.hush();
-    if (input.keyPressed(GLFW_KEY_F11)) settings.fullscreen = !settings.fullscreen, settings.changed = true;
+    const bool caught = SettingsPage::caught();
+    if (!caught && input.keyPressed(GLFW_KEY_F11)) settings.fullscreen = !settings.fullscreen, settings.changed = true;
     if (window.live && settings.fullscreen != window.fullscreen) { window.toggleFullscreen(); settings.fullscreen = window.fullscreen; }
     if (quality != settings.quality) setQuality(), speed.clear();
     setPicture();
     // Automatic quality goes down for good when even its lowest resolution is too slow. That stops the picture for a moment, so not in the middle of a fight.
     if (quality < 0 && settings.suits > 0 && renderer.struggling() && (front.open() || lobby.open() || menu.open() || game.shopping() || game.opening())) --settings.suits, settings.changed = true, setQuality(), speed.clear();
     if (settings.frames && input.keyPressed(GLFW_KEY_F4)) glfwSetClipboardString(window.handle, speedWords().c_str()), copied = now;
-    if (input.keyPressed(GLFW_KEY_F3)) settings.frames = !settings.frames, settings.changed = true;
-    if (input.keyPressed(GLFW_KEY_M)) { settings.muted = !settings.muted; settings.changed = true; setVolume(); }
+    if (!caught && input.keyPressed(GLFW_KEY_F3)) settings.frames = !settings.frames, settings.changed = true;
+    if (!caught && input.keyPressed(GLFW_KEY_M)) { settings.muted = !settings.muted; settings.changed = true; setVolume(); }
 
     // What the other players and Steam have to say. A match opens and closes by itself.
     using Stage = net::Session::Stage;
@@ -394,7 +399,7 @@ int run(const Options& options) {
       }
     } else if (menu.open()) {
       using Item = PauseMenu::Item;
-      const std::string pair = content.defs[size_t(game.character())].name + " against " + (online ? game.fighting() == 2 ? session.names()[size_t(1 - session.match()->me())] : std::to_string(game.fighting() - 1) + " others" : content.defs[size_t(game.opponent())].name);
+      const std::string pair = content.defs[size_t(game.character())].name + " against " + (online && game.fighting() == 2 ? session.names()[size_t(1 - session.match()->me())] : game.fighting() > 2 ? std::to_string(game.fighting() - 1) + " others" : content.defs[size_t(game.opponent())].name);
       std::vector<Item> items{{MenuAction::Resume, "Resume"}};
       if (online) {
         items.push_back({MenuAction::Settings, "Settings"});
