@@ -44,15 +44,6 @@ def _():
     group(quill, rot=(-34, 42, 0), at=(1.02, .05, .10), size=1.05)
 item.pose(tilt=34, turn=8)
 
-@item("brass_spyglass")
-def _():
-    s = [(1.35, .46, .95), (.55, .37, .95), (-.22, .29, .90)]; o = []
-    for i, (z, r, h) in enumerate(s): o += [lathe([(0, z - h), (r * .92, z - h), (r, z - h + .04), (r, z), (0, z)], LEATHER if i == 0 else BRASS), ring(r * 1.02, .06, GOLD, at=(0, 0, z - .03), rot=(90, 0, 0), flat=1.3), ring(r * 1.02, .05, GOLD, at=(0, 0, z - h + .05), rot=(90, 0, 0), flat=1.3)]
-    o += [lathe([(.36, 1.30), (.44, 1.42), (.52, 1.55), (.54, 1.66), (.46, 1.66), (.42, 1.50)], BRASS), ball(.44, mat(rgb("284c78"), 0, .02, dark=.3, vary=.8, scale=1, bump=0, coat=1, grime=0, glow=rgb("60a0e0"), power=.18), at=(0, 0, 1.45), size=(1, 1, .30)), lathe([(.18, -1.1), (.24, -1.16), (.30, -1.28), (.26, -1.36), (.12, -1.36), (.10, -1.2)], DARKWOOD, curve=False)]
-    o += [tube([(.468 * math.cos(a), .468 * math.sin(a), z) for a in np.linspace(0, 6.283, 30)], .012, ROPE, exact=True) for z in (.62, .72, 1.12, 1.22)]
-    group(o, rot=(56, 0, 52))
-item.pose(tilt=16, turn=0)
-
 @item("grim_primer")
 def _():
     skin = mat(rgb("3c2230"), 0, .42, dark=.45, vary=.9, scale=2.5, bump=.22, fine=.18, coat=.3, wear=rgb("8a5a68"), wide=.04); page = mat(rgb("d8c494"), 0, .8, dark=.7, bump=.05, stretch=(1, 1, 30), wave=(3, 0, .4), grime=.6, grimy=rgb("5a3a1c"))

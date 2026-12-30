@@ -256,7 +256,7 @@ void abilities_reach_farther() {
       if (!c.abilities[slot].exists()) continue;
       const auto far = [&](bool larger) {
         float most = 0;
-        for (float away = 1.5f; away < 17; away += .5f) {
+        for (float away = 1.5f; away < 20; away += .5f) {
           Trial t(c.id, away, all);
           if (larger) t.give("boundless_eye");
           t.in[0].aim = {away, 0};
@@ -267,7 +267,7 @@ void abilities_reach_farther() {
       };
       const float usual = far(false), more = far(true);
       grown += more > usual + .4f;
-      if (more < usual || (usual > 3 && usual < 11 && std::abs(more - usual * 1.5f) > 1)) ++failures, std::printf("  %s, %s: %g m, and larger only %g m\n", c.id.c_str(), c.abilities[slot].name.c_str(), double(usual), double(more));
+      if (more < usual || (usual > 3 && usual < 11 && std::abs(more - usual * 1.7f) > 1)) ++failures, std::printf("  %s, %s: %g m, and larger only %g m\n", c.id.c_str(), c.abilities[slot].name.c_str(), double(usual), double(more));
     }
   }
   CHECK(grown >= 16);
@@ -276,7 +276,7 @@ void abilities_reach_farther() {
   t.give("boundless_eye");
   for (int i = 0; i < 1500 && t.w.wait(t.me(), Ult) > 0; ++i) t.step();
   t.in[0].aim = {6, 0}, t.in[0].hold[Ult] = true, t.step(), t.in[0].hold[Ult] = false, t.step(70);
-  CHECK(!t.w.things().empty() && std::all_of(t.w.things().begin(), t.w.things().end(), [](const Thing& x) { return std::abs(x.extent.size - 1.5f) < 1e-4f; }));
+  CHECK(!t.w.things().empty() && std::all_of(t.w.things().begin(), t.w.things().end(), [](const Thing& x) { return std::abs(x.extent.size - 1.7f) < 1e-4f; }));
   World copy(t.w);
   CHECK(copy.load(t.w.save()) && copy.checksum() == t.w.checksum());
   for (int i = 0; i < 120; ++i) copy.step(t.in, 2), t.step();

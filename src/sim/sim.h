@@ -47,6 +47,7 @@ struct LastingDef { std::string id, name, icon;
   float time = 4; Wear wear = Wear::Together;  // seconds, unless the ability says something else
   float damage = 0;                            // per second, dealt every kLastingTick
   float slow = 0, haste = 0;                   // fractions of the run speed
+  float rate = 0;                              // a fraction faster attacks and reloads, on top of the items
   float boost = 0, frail = 0;                  // a fraction more damage dealt, and taken
   float weak[kDamageTypes]{};                  // by DamageType: a fraction more damage of only that type taken
   bool stun = false, blind = false, root = false;   // root: can neither walk nor dash, but do everything else
@@ -55,6 +56,7 @@ struct LastingDef { std::string id, name, icon;
   std::string full; int fullIndex = -1; float fullTime = 0;
   float skip = 0;                              // with all its stacks whoever has it is thrown this many seconds ahead, and all of them are gone
   float strike = 0; };                         // and is hurt this much on coming back, by whoever added the last one
+constexpr float kForever = 1e5f;             // LastingDef::time of what stays until the round is over or something takes it off
 // Louder steps and the hunter's extra damage grow only up to this many stacks of Lit.
 constexpr int kLitTold = 20;
 // Those that every character file can use. Their numbers are 1, so `power` is the slow, the damage per second and so on.

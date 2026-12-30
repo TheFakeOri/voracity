@@ -2201,9 +2201,9 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 69 && tricks == 21 && kinds.size() == 21);
-  CHECK(groups[0] == 22 && groups[1] == 18 && groups[2] == 29);
-  CHECK(tiers[0] == 17 && tiers[1] == 22 && tiers[2] == 18 && tiers[3] == 12);
+  CHECK(s.items.size() == 68 && tricks == 21 && kinds.size() == 21);
+  CHECK(groups[0] == 22 && groups[1] == 19 && groups[2] == 27);
+  CHECK(tiers[0] == 16 && tiers[1] == 23 && tiers[2] == 17 && tiers[3] == 12);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 9);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
@@ -2315,15 +2315,15 @@ TEST(items, max_ammo) {
   const int pouch = b.w.shop().find("spare_pouch");
   CHECK(pouch >= 0 && b.at(0).shells == 10 && b.w.ammo(b.at(0), 0) == 10 && b.w.ammo(b.at(0), 1) == 2 && b.w.suits(b.at(0), pouch));
   b.give(0, "spare_pouch");
-  CHECK(b.w.ammo(b.at(0), 0) == 13 && b.w.ammo(b.at(0), 1) == 3);          // rounded up
-  CHECK(b.at(0).shells == 13 && b.at(0).magazine[1] == 3 && b.at(1).shells == 10);
+  CHECK(b.w.ammo(b.at(0), 0) == 14 && b.w.ammo(b.at(0), 1) == 3);          // rounded up
+  CHECK(b.at(0).shells == 14 && b.at(0).magazine[1] == 3 && b.at(1).shells == 10);
   b.in[0].hold[Attack] = true;
   while (b.at(0).reload <= 0) b.step();
-  CHECK(b.count(EventKind::EffectFired) == 13 && b.at(0).shells == 0);
+  CHECK(b.count(EventKind::EffectFired) == 14 && b.at(0).shells == 0);
   NEAR(b.at(0).reloadFor, b.w.reloadTime(b.at(0), 0), 1e-5);
   b.in[0].hold[Attack] = false;
   b.step(80);
-  CHECK(b.at(0).shells == 13);
+  CHECK(b.at(0).shells == 14);
   b.order(0, selling(0));
   CHECK(b.at(0).shells == 10 && b.at(0).magazine[1] == 2);
   // Whoever fights with a sword has no use for it: a bot doesn't buy it, and no draft offers it.
@@ -2361,6 +2361,7 @@ TEST(items, keys_and_waits) {
   c.in[0].hold[Attack] = true, c.step(3), c.in[0].hold[Attack] = false;
   c.use(0);
   CHECK(c.at(0).castSlot == Attack && c.at(0).boost > 0 && c.at(0).haste > 0);
+  NEAR(c.w.stats(c.at(0)).rate, .12f + .3f, 1e-4); c.step(6 * 60); NEAR(c.w.stats(c.at(0)).rate, .12f, 1e-4);      // faster attacks while the drum beats
   CharacterDef stunner = brawler();
   stunner.abilities[Skill].effects[0].stun = 2;
   Bench s({-3.5f, 0}, stunner);
@@ -2539,8 +2540,9 @@ TEST(items, stacks_scars_and_streaks) {
   const auto stacks = [](const Bench& b, int who, const char* id) { for (const Status& s : b.at(who).lasting) if (b.w.lasting(s.kind).id == id) return s.stacks; return 0; };
   { Bench b({-3.5f, 0}, c); b.give(0, "duality");                            // the weapon leaves them, magic makes use of them
     NEAR(b.blow(0, Attack), 11, .01); NEAR(b.blow(0, Attack), 11, .01); CHECK(stacks(b, 1, "duality") == 2);
-    NEAR(b.blow(0, Skill), 10 * 1.1f * 1.02f, .01); CHECK(stacks(b, 1, "duality") == 2 && stacks(b, 0, "duality") == 0);
-    b.step(8 * 60); CHECK(stacks(b, 1, "duality") == 0); }
+    NEAR(b.blow(0, Skill), 10 * 1.1f * 1.03f, .01); CHECK(stacks(b, 1, "duality") == 2 && stacks(b, 0, "duality") == 0);
+    b.step(100 * 60); CHECK(stacks(b, 1, "duality") == 2);                    // they stay
+    World copy(b.w); CHECK(copy.load(b.w.save()) && stacks(b, 1, "duality") == 2 && copy.checksum() == b.w.checksum()); }
   { CharacterDef m = c; Bench b({-3.5f, 0}, m); b.give(0, "duality"); b.in[0].hold[Attack] = true; for (int i = 0; i < 60 * 60 && stacks(b, 1, "duality") < 50; ++i) b.step(); b.step(120); CHECK(stacks(b, 1, "duality") == 50); }
   { CharacterDef h = brawler(); h.health = 100; Bench b({-3.5f, 0}, h); b.give(0, "escalating_resilience"); NEAR(b.w.most(b.at(0)), 125, .01); NEAR(b.at(0).health, 125, .01);
     b.give(1, "whetstone"); NEAR(b.blow(1, Skill), 10, .01);                   // nothing is missing yet
@@ -2549,7 +2551,7 @@ TEST(items, stacks_scars_and_streaks) {
     CHECK(b.at(0).health > 0 && b.w.resist(b.at(0), DamageType::Magical) > .9f && b.w.resist(b.at(0), DamageType::Magical) <= .99f); }
   { CharacterDef a = c; a.abilities[Skill].effects[0].stun = 3; Bench b({-3.5f, 0}, a); b.give(0, "effect_veiler"), b.give(1, "duality"); NEAR(b.w.most(b.at(0)), 1090, .01);
     b.in[1].hold[Skill] = true; for (int i = 0; i < 60 && b.at(0).stunned <= 0; ++i) b.step(); b.in[1].hold[Skill] = false; b.blow(1, Attack);
-    CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1); b.use(0); CHECK(b.at(0).lasting.empty() && b.at(0).stunned <= 0); NEAR(b.at(0).itemWait[b.w.keyed(b.at(0), 0)], 45, .1); }
+    CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1); b.use(0); CHECK(b.at(0).lasting.empty() && b.at(0).stunned <= 0); NEAR(b.at(0).itemWait[b.w.keyed(b.at(0), 0)], 60, .1); }
   { CharacterDef a = c; a.abilities[Attack].effects[0].bleed = 1, a.abilities[Attack].effects[0].bleedTime = 8; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); const int i = b.w.keyed(b.at(0), 0);
     b.use(0); CHECK(b.at(0).itemWait[i] == 0);                                  // nothing to double, so it stays ready
     const auto quick = [&] { b.tap(0, Attack, 35); };
@@ -2577,10 +2579,10 @@ TEST(items, larger_and_farther) {
   const auto hits = [&](float away, int slot, std::initializer_list<const char*> with) { Bench b({-5 + away, 0}, c); for (const char* id : with) b.give(0, id); return b.blow(0, slot) > 0; };
   const ShopDef shop = shelf();
   const auto of = [&](const char* id) -> const Stats& { return shop.items[size_t(shop.find(id))].stats; };
-  const float body = c.radius, one = of("spilled_ink").size, far = of("brass_spyglass").range;
+  const float body = c.radius, one = of("spilled_ink").size, far = of("drowned_compass").range;
   CHECK(hits(2 + body - .05f, Skill, {}) && !hits(2 + body + .1f, Skill, {}));
-  CHECK(hits(2 * (1 + one) + body - .05f, Skill, {"spilled_ink"}) && !hits(2 * (1 + one) + body + .1f, Skill, {"spilled_ink"}) && !hits(2 + body + .1f, Skill, {"brass_spyglass"}));
-  CHECK(!hits(4 + body + .4f, Skill2, {}) && hits(4 * (1 + far) + body - .1f, Skill2, {"brass_spyglass"}) && !hits(4 * (1 + far) + body + .5f, Skill2, {"brass_spyglass"}));
+  CHECK(hits(2 * (1 + one) + body - .05f, Skill, {"spilled_ink"}) && !hits(2 * (1 + one) + body + .1f, Skill, {"spilled_ink"}) && !hits(4 + body + .4f, Skill2, {"spilled_ink"}));
+  CHECK(!hits(4 + body + .4f, Skill2, {}) && hits(4 * (1 + far) + body - .1f, Skill2, {"drowned_compass"}) && !hits(4 * (1 + far) + body + .5f, Skill2, {"drowned_compass"}));
   { Bench b({-3.5f, 0}, c); const Extent none = b.w.extent(b.at(0), Skill); CHECK(none.usual());                  // several add up, and the weapon and the dash stay as they are
     b.give(0, "spilled_ink"), b.give(0, "drowned_compass");
     const Extent all = b.w.extent(b.at(0), Skill); NEAR(all.size, 1 + of("spilled_ink").size + of("drowned_compass").size, 1e-4); NEAR(all.range, 1 + of("drowned_compass").range, 1e-4);
@@ -2600,12 +2602,12 @@ TEST(items, magic_leaves_them_exposed) {
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "escalating_exposure");
     b.blow(0, Attack); CHECK(stacks(b.w, 1, "exposure") == 0);                 // that was no magic
     NEAR(b.blow(0, Skill), 11, .01); CHECK(stacks(b.w, 1, "exposure") == 1 && stacks(b.w, 0, "exposure") == 0);
-    NEAR(b.blow(0, Skill), 11 * 1.01f, .01); CHECK(stacks(b.w, 1, "exposure") == 2); NEAR(b.at(0).itemFor[i], .9f, 1e-4);
+    NEAR(b.blow(0, Skill), 11 * 1.01f, .01); CHECK(stacks(b.w, 1, "exposure") == 2); NEAR(b.at(0).itemFor[i], .5f, 1e-4);
     b.step(16 * 60); CHECK(stacks(b.w, 1, "exposure") == 2); b.step(2 * 60); CHECK(stacks(b.w, 1, "exposure") == 0); }
-  { CharacterDef a = c; a.abilities[Skill].effects[0].burn = 0, a.abilities[Skill].effects[0].bleed = 1, a.abilities[Skill].effects[0].bleedTime = 60;       // hurts for a long time, and leaves one every 0.9 seconds at most
+  { CharacterDef a = c; a.abilities[Skill].effects[0].burn = 0, a.abilities[Skill].effects[0].bleed = 1, a.abilities[Skill].effects[0].bleedTime = 60;       // hurts for a long time, and leaves one every 0.5 seconds at most
     Bench b({-3.5f, 0}, a); b.give(0, "escalating_exposure"); b.tap(0, Skill, 0); while (!stacks(b.w, 1, "exposure")) b.step();
-    b.step(9 * 60); const int n = stacks(b.w, 1, "exposure"); CHECK(n >= 9 && n <= 11); b.step(45 * 60);
-    const int many = stacks(b.w, 1, "exposure"); CHECK(many >= 55 && many <= 61);                                      // there is no limit
+    b.step(9 * 60); const int n = stacks(b.w, 1, "exposure"); CHECK(n >= 17 && n <= 20); b.step(45 * 60);
+    const int many = stacks(b.w, 1, "exposure"); CHECK(many >= 100 && many <= 112);                                      // there is no limit
     NEAR(b.w.resist(b.at(1), DamageType::Magical), -.01f * float(many), 1e-3); }
   { Bench b({-3.5f, 0}, c); b.give(0, "escalating_exposure"), b.blow(0, Skill);                                       // a great many of them, saved and sent to somebody else
     Status& s = const_cast<Fighter&>(b.at(1)).lasting[0]; CHECK(b.w.lasting(s.kind).id == "exposure" && !b.w.lasting(s.kind).limited());
@@ -2616,7 +2618,7 @@ TEST(items, magic_leaves_them_exposed) {
     Fighter& t = const_cast<Fighter&>(b.at(1));
     const auto kind = [&](const char* id) { for (int k = 0; k < 64; ++k) if (b.w.lasting(k).id == id) return k; return -1; };
     t.lasting = {Status{Lit, 40, 30, 30, 1, 0, -1, .5f}, Status{kind("duality"), 20, 30, 30, 1, 0, -1, .5f}, Status{kind("exposure"), 10, 30, 30, 1, 0, -1, .5f}};
-    NEAR(b.w.resist(t, DamageType::Magical), -(.2f + .2f + .1f), 1e-4); NEAR(b.w.resist(t, DamageType::Physical), 0, 1e-4); }
+    NEAR(b.w.resist(t, DamageType::Magical), -(.2f + .3f + .1f), 1e-4); NEAR(b.w.resist(t, DamageType::Physical), 0, 1e-4); }
   CharacterDef wide = c;
   wide.abilities[Skill] = once("wave", effect(EffectKind::AreaBurst), 1);
   wide.abilities[Skill].effects[0].radius = 5;
@@ -2666,7 +2668,7 @@ TEST(items, bound_to_one_ability) {
   // The battery: twice in a row, for longer, and only where that is of use
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "car_battery"), item = b.w.shop().find("car_battery");
     CHECK(b.w.imbues(b.at(0), item, Skill) && b.w.imbues(b.at(0), item, Dash) && !b.w.imbues(b.at(0), item, Skill3));
-    b.order(0, imbuing(i, Skill)); NEAR(b.w.cooldown(b.at(0), Skill, 0), 3, 1e-3); NEAR(b.w.cooldown(b.at(0), Skill2, 0), 6, 1e-3);
+    b.order(0, imbuing(i, Skill)); NEAR(b.w.cooldown(b.at(0), Skill, 0), 2.5f, 1e-3); NEAR(b.w.cooldown(b.at(0), Skill2, 0), 6, 1e-3);
     const float before = b.at(1).health; b.tap(0, Skill, 20); NEAR(before - b.at(1).health, 11.5f, .01); b.step(30); NEAR(before - b.at(1).health, 23, .01); CHECK(b.count(EventKind::ItemSprung) == 1); b.step(200); NEAR(before - b.at(1).health, 23, .01);
     NEAR(b.blow(0, Skill2), 10, .01); }
   { Bench b({3, 0}, c); const int i = b.give(0, "car_battery"); b.order(0, imbuing(i, Dash)); const vec2 from = b.at(0).pos; Bench d({3, 0}, c); d.tap(0, Dash, 90); b.tap(0, Dash, 90); const float once = glm::distance(d.at(0).pos, from); CHECK(once > 1); NEAR(glm::distance(b.at(0).pos, from), 2 * once, .4); }
@@ -2817,12 +2819,12 @@ TEST(items, twelve_rules_of_their_own) {
   { Bench b; b.give(0, "way_lantern"); const int i = b.w.keyed(b.at(0), 0); b.use(0); b.step(6 * 60 + 5); CHECK(b.at(0).itemWait[i] > 20 && b.at(0).itemTime[i] == 0); }
   { Bench b; b.give(0, "turncoat"); NEAR(b.blow(1, Attack), 6.5f, .01); b.use(0); NEAR(b.blow(1, Attack), 10, .01); NEAR(b.blow(0, Attack), 12.5f, .01); }
   { Bench b({0, 0}); b.give(0, "trading_mirror"); const vec2 a = b.at(0).pos, o = b.at(1).pos; b.use(0); NEAR(glm::distance(b.at(0).pos, o), 0, .1); NEAR(glm::distance(b.at(1).pos, a), 0, .1); CHECK(b.at(1).slowed > 0); }
-  { Bench b({6, 0}); b.give(0, "trading_mirror"); b.use(0); CHECK(b.count(EventKind::ItemUsed) == 0); }      // nobody close enough, so it stays ready
+  { Bench b({8, 0}); b.give(0, "trading_mirror"); b.use(0); CHECK(b.count(EventKind::ItemUsed) == 0); }      // nobody close enough, so it stays ready
   { Bench b; b.give(0, "red_thread"); b.use(0); b.step(60); const float before = b.at(1).health; b.blow(1, Attack); NEAR(before - b.at(1).health, 5, .01);
     b.in[1].move = {1, 0}; float far = 0; b.use(0); Bench c; c.give(0, "red_thread"); c.use(0); c.in[1].move = {1, 0}; for (int i = 0; i < 300; ++i) c.step(), far = std::max(far, glm::distance(c.at(0).pos, c.at(1).pos)); CHECK(far > 5.5f && far < 7.5f); c.step(120); CHECK(glm::distance(c.at(0).pos, c.at(1).pos) > 8); }
   { Bench b({0, 0}); b.give(0, "moth_jar"); const float before = b.at(1).health; b.step(5 * 60 + 90); NEAR(before - b.at(1).health, 12, .01); }
-  { Bench b; b.give(0, "late_shadow"); const float d = b.blow(0, Attack); NEAR(d, 10 * 1.05f * 1.35f, .02); }
-  { Bench b; b.give(0, "late_shadow"); b.in[0].hold[Attack] = true, b.step(), b.in[0].hold[Attack] = false; b.step(15); const float before = b.at(1).health; b.in[0].move = {0, 1}; b.step(60); NEAR(before - b.at(1).health, 3.675f, .02); }      // where it was made, not where its owner is by now
+  { Bench b; b.give(0, "late_shadow"); const float d = b.blow(0, Attack); NEAR(d, 10 * 1.05f * 1.5f, .02); }
+  { Bench b; b.give(0, "late_shadow"); b.in[0].hold[Attack] = true, b.step(), b.in[0].hold[Attack] = false; b.step(15); const float before = b.at(1).health; b.in[0].move = {0, 1}; b.step(60); NEAR(before - b.at(1).health, 5.25f, .02); }      // where it was made, not where its owner is by now
   { Bench b; b.give(0, "edge_of_ruin"); const float whole = b.blow(0, Attack); while (b.at(0).health > 40) b.blow(1, Attack); const float hurt = b.blow(0, Attack); CHECK(whole < 11.6f && hurt > 15); }
   { Bench b({10, 0}); b.give(0, "crooked_coin"); int casts = 0, again = 0; for (int i = 0; i < 200; ++i) { b.tap(0, Skill, 40); ++casts; again += b.at(0).cooldown[Skill] <= .4f; b.step(90); } CHECK(again > casts * .08f && again < casts * .24f); }
   { ShopDef s = shelf(); World w(flat(), {brawler()}, 7, s); w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(0, 1, Brain::Dummy, {.3f, 0}); w.addFighter(0, 1, Brain::Human, {6, 6}); w.market(Market::Open);

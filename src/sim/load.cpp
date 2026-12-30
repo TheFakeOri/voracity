@@ -498,7 +498,7 @@ void byType(const Node& n, const char* key, float (&to)[kDamageTypes], float lo,
 }
 
 LastingDef readLasting(const Node& n, const std::string& id) {
-  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "boost", "frail", "weak", "stun", "blind", "root", "anchor", "full", "skip", "strike"});
+  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "rate", "boost", "frail", "weak", "stun", "blind", "root", "anchor", "full", "skip", "strike"});
   LastingDef k;
   k.id = k.name = id;
   n.get("name", k.name);
@@ -509,7 +509,10 @@ LastingDef readLasting(const Node& n, const std::string& id) {
     if (most.j->is_string() && most.string() != "any") most.fail("must be a number or \"any\"");
     k.most = most.j->is_string() ? kNoLimit : int(most.number(1, 99));
   }
-  n.get("time", k.time, .05f, 600);
+  if (n.has("time") && n.at("time").j->is_string()) {
+    if (n.at("time").string() != "any") n.at("time").fail("must be a number or \"any\"");
+    k.time = kForever;
+  } else n.get("time", k.time, .05f, 600);
   if (n.has("wear")) {
     const std::string wear = n.at("wear").string();
     if (wear != "together" && wear != "one_by_one") n.at("wear").fail("must be \"together\" or \"one_by_one\"");
@@ -518,6 +521,7 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   n.get("damage", k.damage, 0, 10000);
   n.get("slow", k.slow, 0, .95f);
   n.get("haste", k.haste, 0, 3);
+  n.get("rate", k.rate, 0, 2);
   n.get("boost", k.boost, 0, 10);
   n.get("frail", k.frail, 0, 10);
   byType(n, "weak", k.weak, 0, 10);

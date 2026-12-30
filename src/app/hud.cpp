@@ -396,7 +396,8 @@ void Hud::state(Ui& ui, glm::vec2 centre, const Content& content, const World& w
   const auto timed = [](const char* what, float t) { return std::string(what) + "  " + whole(t) + " s"; };
   for (const Status& each : f.lasting) {
     const LastingDef& kind = world.lasting(each.kind);
-    list.push_back({timed((kind.name + (kind.most > 1 ? " x" + std::to_string(each.stacks) : "")).c_str(), each.left), kind.good ? kGood : kBad, content.lasting[size_t(each.kind)]});
+    const std::string what = kind.name + (kind.most > 1 ? " x" + std::to_string(each.stacks) : "");
+    list.push_back({kind.time >= kForever ? what : timed(what.c_str(), each.left), kind.good ? kGood : kBad, content.lasting[size_t(each.kind)]});
   }
   if (f.supply > 0) list.push_back({std::string(f.material == 2 ? "Steel" : "Stone") + " x" + std::to_string(f.supply), kBone});
   if (f.shield > 0) list.push_back({"Shield " + whole(f.shield), kShield});

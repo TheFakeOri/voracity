@@ -128,6 +128,7 @@ Stats World::stats(const Fighter& f) const {
     if (ruined) add(all, ruined->stats, missing);
     if (scarred) all.resist[kMagic] += std::min(missing, scarred->most), all.bound[kMagic] = std::max(all.bound[kMagic], std::min(missing, scarred->most));
   }
+  for (const Status& s : whose.lasting) if (const LastingDef& k = lasting(s.kind); k.rate > 0) all.rate += k.rate * s.power * float(s.stacks);
   all.rate = std::max(all.rate, -.75f);
   if (f.owner < 0 || f.twin) return all;
   Stats passed;

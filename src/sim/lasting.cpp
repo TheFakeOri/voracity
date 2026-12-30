@@ -100,6 +100,7 @@ void World::Ops::wear(Fighter& f) {
       bite.damage = k.damage * s.power * float(s.stacks) * kLastingTick, bite.fx = k.id, bite.type = s.type;
       hits.push_back({s.by, f.id, s.slot, dirOf(f.facing), std::move(bite), true});
     }
+    if (k.time >= kForever) continue;                    // that one stays
     s.left -= kStep;
     if (s.left >= kEps) continue;
     s.left = 0;
