@@ -3,6 +3,7 @@
   "upper": "spine_01",
   "hand": "hand_r",
   "torso": ["spine_01", "spine_02", "spine_03"],
+  "upright": true,
   "stances": {
     "rod": { "idle": "idle", "run": "run", "strides": [2.35, 2.35, 2.35, 2.35] }
   },

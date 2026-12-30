@@ -301,6 +301,7 @@ bool Content::prepareOne(int index, std::string& error) {
   look.clips = resolveClips(def, info.clips);
   look.swapped = def.swap.clipPrefix.empty() ? look.clips : resolveClips(def, info.clips, def.swap.clipPrefix);
   look.raged = def.rage.clipPrefix.empty() ? look.clips : resolveClips(def, info.clips, def.rage.clipPrefix);
+  look.rig = Rig::of(renderer->nodes(look.model));
   look.height = std::clamp(info.boundsMax.y * look.scale, 1.f, def.summon.life > 0 ? 6.f : 3.5f);
   const auto thrownBy = [&](const std::vector<Effect>& list) {
     for (const Effect& e : list)
@@ -309,10 +310,13 @@ bool Content::prepareOne(int index, std::string& error) {
   };
   for (int s = 0; s < SlotCount; ++s) for (int n = 0; n < def.choices(s); ++n) AbilityDef::lists(def.ability(s, n), thrownBy);
   const fs::path file = assets / "kits" / (def.id + ".json");
+  look.rig.measure(*renderer, look.model, look.clips.idle);
   if (!fs::exists(file, ec)) return true;
   auto kit = std::make_shared<Kit>();
   if (!loadKit(*renderer, narrow(file), look.model, def, *kit, problem)) { logLine("playing " + def.name + " without a kit: " + problem); return true; }
   if (int(kit->weapons.size()) != def.choices(Attack) && !kit->weapons.empty() && !(def.abilities[AltAttack].exists() && int(kit->weapons.size()) == def.choices(Attack) + 1)) logLine(def.name + " has a different number of weapons in its kit and in its choices for the attack");
+  look.rig.measure(*renderer, look.model, kit->stances.front().idle.clip);
+  look.rig.upright = kit->upright;
   kits[size_t(index)] = std::move(kit);
   if (def.swarm.index >= 0) kits[size_t(def.swarm.index)] = kits[size_t(index)];
   if (!def.eyes.exists()) return true;

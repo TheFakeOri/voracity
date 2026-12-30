@@ -832,6 +832,13 @@ bool Renderer::loadCover(const std::string& rel, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
   try { return p->loadCover(rel, error); } catch (const std::exception&) { error = "The picture " + rel + " could not be loaded because memory ran out."; return false; }
 }
+glm::vec4 Renderer::coverAt(glm::vec2 pos, glm::vec2 half) const {
+  const glm::ivec2 size = p->coarseSize;
+  if (size.x < 1 || size.y < 1 || !(half.x > 0) || !(half.y > 0)) return {0, 0, 0, 1};
+  const glm::vec2 at = (pos / half * .5f + .5f) * glm::vec2(size);
+  if (!(at.x >= 0) || !(at.y >= 0) || at.x >= float(size.x) || at.y >= float(size.y)) return {0, 0, 0, 1};
+  return glm::vec4(p->coarse[size_t(int(at.y)) * size_t(size.x) + size_t(int(at.x))]) / 255.f;
+}
 bool Renderer::loadPage(const Page& page, std::string& error) {
   if (!p->ready) { error = "The graphics system isn't running."; return false; }
   try { return p->loadPage(page, error); } catch (const std::exception&) { error = "The pictures of the flat world could not be loaded because memory ran out."; return false; }
@@ -863,6 +870,13 @@ int Renderer::node(ModelId id, const std::string& name) const {
   const auto& nodes = p->models[size_t(id)]->data.nodes;
   for (size_t i = 0; i < nodes.size(); ++i) if (nodes[i].name == name) return int(i);
   return -1;
+}
+std::vector<Renderer::NodeInfo> Renderer::nodes(ModelId id) const {
+  std::vector<NodeInfo> all;
+  if (id < 0 || size_t(id) >= p->models.size()) return all;
+  const ModelData& m = p->models[size_t(id)]->data;
+  for (size_t i = 0; i < m.nodes.size(); ++i) all.push_back({m.nodes[i].name, m.nodes[i].parent, glm::vec3(m.restGlobals[i][3])});
+  return all;
 }
 bool Renderer::nodeTransform(const Instance& in, int node, glm::mat4& world) const {
   try { return p->nodeWorld(in, node, p->query, world); } catch (const std::exception&) { return false; }

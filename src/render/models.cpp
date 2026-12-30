@@ -208,6 +208,19 @@ bool Renderer::Impl::loadCover(const std::string& rel, std::string& error) {
     ImageData im;
     if (!loadImageFile(assetPath(file), srgb, im)) { error = "The picture " + file + " could not be read."; return false; }
     if (&to == &mossNormal) im.use = ImageData::Use::Normal;
+    if (&to == &cover) {
+      constexpr int kShare = 8;
+      coarseSize = {im.width / kShare, im.height / kShare};
+      coarse.assign(size_t(coarseSize.x) * size_t(coarseSize.y), {});
+      for (int y = 0; y < coarseSize.y; ++y) for (int x = 0; x < coarseSize.x; ++x) {
+        glm::uvec4 sum(0);
+        for (int v = 1; v < kShare; v += 2) for (int u = 1; u < kShare; u += 2) {
+          const unsigned char* px = im.bytes.data() + (size_t(y * kShare + v) * size_t(im.width) + size_t(x * kShare + u)) * 4;
+          sum += glm::uvec4(px[0], px[1], px[2], px[3]);
+        }
+        coarse[size_t(y) * size_t(coarseSize.x) + size_t(x)] = glm::u8vec4(sum / 16u);
+      }
+    }
     pack(im, gpu.compressed && (&to == &moss || &to == &mossNormal));   // the other two hold numbers, which compressing would blur
     Image fresh;
     if (!uploadTexture(im, fresh)) { error = "The picture " + file + " doesn't fit in the graphics card's memory."; return false; }

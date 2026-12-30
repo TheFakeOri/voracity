@@ -24,6 +24,8 @@ public:
   int nextWeapon() const { return nextWeapon_; }
   float facing() const { return facing_; }
   float looking() const { return facing_ + turn_; }           // where its upper body faces
+  int idles() const { return kit_ && size_t(stance_) < kit_->stances.size() ? kit_->stances[size_t(stance_)].idle.clip : -1; }      // the clip in which it stands
+  bool whole() const { return top_.move && !top_.leaving && !top_.move->upper; }       // a move has all of its body
   bool emptyHanded() const { return top_.move && top_.move->away && !top_.leaving; }      // what it always carries is put away
   bool bare() const { return top_.move && (top_.move->bare || top_.move->away) && !top_.leaving; }      // the weapon is put away
   float sweep() const { return !top_.move || top_.move->clips.empty() ? 0.f : float(top_.move->sweep) * (top_.first.clip == top_.move->clips.front().clip ? 1 : -1); }      // which way the blade goes

@@ -18,7 +18,7 @@ target_compile_definitions(vor_audio_tests PRIVATE VOR_ASSETS="${CMAKE_CURRENT_S
 foreach(group files cues mix)
   add_test(NAME audio_${group} COMMAND vor_audio_tests ${group})
 endforeach()
-add_executable(vor_loading_tests loading_tests.cpp ../src/app/content.cpp ../src/app/kit.cpp ../src/app/flat_view.cpp)
+add_executable(vor_loading_tests loading_tests.cpp ../src/app/content.cpp ../src/app/kit.cpp ../src/app/manner.cpp ../src/app/flat_view.cpp)
 target_include_directories(vor_loading_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(vor_loading_tests PRIVATE vor_render vor_sim vor_deps)
 target_compile_definitions(vor_loading_tests PRIVATE VOR_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../assets")

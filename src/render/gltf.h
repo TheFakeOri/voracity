@@ -62,7 +62,7 @@ void sharedUploaded(const std::string& name);   // from now on nobody needs its 
 void forgetShared();                             // ... until this
 bool loadGltf(const std::filesystem::path&, const TextureRules&, const Each&, ModelData&, std::string& error);
 
-struct PoseScratch { std::vector<Trs> a, b; std::vector<uint8_t> masked; std::vector<glm::mat4> globals, turned; };
+struct PoseScratch { std::vector<Trs> a, b; std::vector<uint8_t> masked; std::vector<glm::mat4> globals, turned; std::vector<glm::vec3> goals; };
 // The part of a pose that sets the legs apart from the upper body.
 struct LowerBody { int clip = -1; float time = 0, weight = 0, twist = 0; };   // twist: radians the upper body turns about the vertical axis
 // Fills scratch.globals with model-space node matrices. Clip -1 is the bind pose.

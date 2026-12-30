@@ -138,6 +138,8 @@ private:
     int prey = -1;                            // whom that one looks at
     float dread = 0, gaze = 0;                // eyes of a swarm that are open around somebody, and how wide a surprise has torn them open
     float seen = 1;                           // 0 hidden in the fog of war, 1 in view
+    Manner manner;                            // what the body does on top of that
+    float puffed = 0, ran = 0, streaming = 0, mended = 0, wasHealth = -1, bled = 0, burns = 0, shell = 0;      // out of breath; how fast it was; how long it has been hurrying; health it got back little by little; metres until its next drop of blood; still on fire; how much of its shield shows
     Actor actor;                              // in charge of the body when the character has a kit
     int def = -1, held = 0;                   // the character and the weapon that are shown
     float highBefore = 0;                     // Fighter::height at the previous step
@@ -194,6 +196,10 @@ private:
   bool blind() const;                         // the player's character is, and the round is on
   bool inView(glm::vec2 pos) const;           // for the player
   bool audible(glm::vec2 pos) const;          // whether a sound made there reaches the player
+  void bear(size_t index, float dt);          // how the body carries itself, in bearing.cpp: every frame
+  void ail(size_t index, float dt);           // and what one sees of the effects on it
+  void gesture(size_t index, const ItemDef&, int other);        // with the item it has just used
+  void step(size_t index, glm::vec2 way, bool heavy);           // a foot comes down
   void animate(size_t index, float dt);
   void animateActor(size_t index, float dt);
   void perform(size_t index, const Actor::Cue&);

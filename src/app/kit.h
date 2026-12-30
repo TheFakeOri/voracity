@@ -80,6 +80,7 @@ struct Kit {
   std::vector<int> torso;              // share the turn towards the aim: all of it, or half of it when it can also strafe
   std::vector<int> hidden;             // meshes that only some moves show
   std::vector<Stance> stances;
+  bool upright = false;                // the weapon is long and stays upright when the arm goes up
   std::vector<HeldThing> carried;      // always in the hands, unless a move puts the weapon away
   ModelId edged = -1;                  // the model of a weapon with a burning edge, wherever it is: in the hand, in the air, in the ground
   std::vector<glm::vec3> edge;         // points along it, in the space of that model

@@ -6,6 +6,7 @@
   "source": "tool",
   "torso": ["spine_01", "spine_02", "spine_03"],
   "edge": { "model": "selvage", "points": [[0, 0.07, 0.17], [0, 0.38, 0.195], [0, 0.70, 0.17], [0, 1.03, 0.093], [0, 1.15, 0.06]] },
+  "upright": true,
   "stances": {
     "blade": { "idle": "idle", "run": ["run", "run_left", "run_back", "run_right"], "strides": [1.5, 1.4, 1.4, 1.4] },
     "bare": { "idle": "idle_bare", "run": ["run", "run_left", "run_back", "run_right"], "strides": [1.5, 1.4, 1.4, 1.4] }

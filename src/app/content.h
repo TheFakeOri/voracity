@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "kit.h"
+#include "manner.h"
 #include "render/renderer.h"
 #include "sim/sim.h"
 namespace vor {
@@ -21,7 +22,7 @@ struct ClipSet {
   bool leaps = false;                                                 // the leap clip lifts the body by itself
 };
 struct MeterArt { int back = -1, fill = -1, frame = -1, glow = -1; };  // layers of the rage meter, for UiRect::icon
-struct CharacterLook { ModelId model = -1; float scale = 1, yaw = 0, height = 1.8f; ClipSet clips, swapped, raged; std::vector<ClipInfo> info;   // swapped: with the other weapon in hand; raged: at full rage
+struct CharacterLook { ModelId model = -1; float scale = 1, yaw = 0, height = 1.8f; ClipSet clips, swapped, raged; std::vector<ClipInfo> info; Rig rig;   // swapped: with the other weapon in hand; raged: at full rage
   int icon[SlotCount]{}; std::vector<int> choices[kInputSlots]; MeterArt meter; std::vector<int> refits, cards; int back = -1, change = -1;   // cards: by slot * kCarried + choice, -1 = no card. change: for taking over another body of a swarm
                         // for UiRect::icon; choices: those of CharacterDef::more; refits: of HangarDef
   int cardOf(int code) const { return size_t(code) < cards.size() ? cards[size_t(code)] : -1; }

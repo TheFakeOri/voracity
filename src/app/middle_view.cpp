@@ -49,6 +49,8 @@ bool Game::middle(const Event& e) {
   if (!ours) return true;
   std::erase_if(pings_, [&](const Ping& p) { return p.by == e.fighter; });
   pings_.push_back({e.pos, e.fighter, e.pick != 0, 0});
+  FighterView& caller = views_[size_t(e.fighter)];
+  if (all[size_t(e.fighter)].castSlot < 0) caller.manner.begin(e.pick ? Gesture::Raise : Gesture::Point, wrapAngle(angleOf(e.pos - caller.pos) - caller.facing));
   if (sounds_) sounds_->flat("ping", e.pick ? "help" : "go");
   if (e.fighter != me_) hud_.note(nameOf(e.fighter) + (e.pick ? " needs help" : " calls you"), e.pick ? glm::vec3(1.f, .55f, .40f) : glm::vec3(.62f, .86f, .78f));
   return true;
