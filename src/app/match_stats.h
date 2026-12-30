@@ -6,9 +6,11 @@ namespace vor {
 // Where damage came from: an ability of a character, an item, a wild creature, or the hunger outside the safe area (nothing of these). What a called creature does counts for the ability that called it.
 struct Source {
   static constexpr int kWild = -2;              // as `slot`: a wild creature, which is `def`
-  int def = -1, slot = -1, item = -1;           // def: whose ability; slot -1 without an item: something else that this character did
+  int def = -1, slot = -1, item = -1, called = -1;      // called: the creature that did it, by character
+  bool lasts = false;                           // a wound that goes on, so the hits are no blows
+           // def: whose ability; slot -1 without an item: something else that this character did
   float amount = 0; int hits = 0;
-  bool same(const Source& o) const { return def == o.def && slot == o.slot && item == o.item; }
+  bool same(const Source& o) const { return def == o.def && slot == o.slot && item == o.item && called == o.called; }
 };
 // Why somebody fell: everything that hit them in the last seconds, the worst first.
 struct Recap {
@@ -25,6 +27,7 @@ struct MatchReport {
   struct Side { std::vector<Source> sources; std::vector<int> items;      // the damage by where it came from, the most first; what they carried at the end, by number in the shop
  int id = 0, def = 0, team = 0, score = 0, hits = 0, casts = 0, kills = 0, falls = 0; std::string name; float dealt = 0, hardest = 0, mended = 0; };    // of one fighter; score: of its team
   struct Round { int team = -1; float seconds = 0; bool hunger = false; float left = 0; };     // left: the share of health of whoever was left
+  std::vector<Recap::By> taken;                 // what hurt the player, the most first
   std::vector<Side> sides;                      // the player comes first, then their team, then the others
   std::vector<Round> rounds;
   int target = 0;                               // rounds to win

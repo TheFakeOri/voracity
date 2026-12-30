@@ -51,6 +51,9 @@ Source MatchStats::sourceOf(const World& w, const Event& e) const {
   const bool called = by.brain == Brain::Creature && by.owner >= 0 && !by.twin;
   s.def = called ? w.fighters()[size_t(by.owner)].self : by.self;
   if (s.item < 0) s.slot = called ? by.called : e.slot;
+  if (called) s.called = by.def;
+  const auto lasts = [&](int def) { const auto& own = w.def(def).lasting; return std::any_of(own.begin(), own.end(), [&](const LastingDef& l) { return l.id == e.fx; }); };
+  s.lasts = !e.fx.empty() && (e.fx == "bleed" || lasts(by.self) || lasts(by.def));
   if (s.slot == AltAttack || s.slot == SwapBack) s.slot = Attack;
   return s;
 }
@@ -63,7 +66,7 @@ void MatchStats::fell(const World& w, int by) {
     if (now_ - b.at > Recap::kBack) continue;
     first = std::min(first, b.at), recap_.total += b.from.source.amount;
     const auto it = std::find_if(recap_.blows.begin(), recap_.blows.end(), [&](const Recap::By& o) { return o.fighter == b.from.fighter && o.source.same(b.from.source); });
-    if (it == recap_.blows.end()) recap_.blows.push_back(b.from); else it->source.amount += b.from.source.amount, ++it->source.hits;
+    if (it == recap_.blows.end()) recap_.blows.push_back(b.from); else it->source.amount += b.from.source.amount, ++it->source.hits, it->source.lasts |= b.from.source.lasts;
   }
   recap_.seconds = now_ - first;
   std::stable_sort(recap_.blows.begin(), recap_.blows.end(), [](const auto& a, const auto& b) { return a.source.amount > b.source.amount; });
@@ -75,6 +78,12 @@ void MatchStats::fell(const World& w, int by) {
     recap_.place = left + 1, recap_.of = int(report_.sides.size());
   }
 }
+namespace {
+void add(std::vector<Recap::By>& to, const Recap::By& b) {
+  const auto it = std::find_if(to.begin(), to.end(), [&](const Recap::By& o) { return o.fighter == b.fighter && o.source.same(b.source); });
+  if (it == to.end()) to.push_back(b); else it->source.amount += b.source.amount, it->source.hits += b.source.hits, it->source.lasts |= b.source.lasts;
+}
+}
 void MatchStats::event(const World& w, const Event& e) {
   if (e.kind == EventKind::RoundStart) recap_ = {}, blows_.clear(), held_ = 0, std::fill(felledBy_.begin(), felledBy_.end(), -2);
   if (e.kind == EventKind::Hit && e.fighter >= 0 && e.other >= 0) {
@@ -84,6 +93,7 @@ void MatchStats::event(const World& w, const Event& e) {
       s.amount = e.amount, s.hits = 1, struck_ += e.amount;
       const MatchReport::Side* by = sideOf(w, e.fighter);
       blows_.push_back({now_, {s, by ? by->id : -1}});
+      add(report_.taken, blows_.back().from);
     }
   }
   MatchReport::Side* s = sideOf(w, e.fighter);
@@ -97,7 +107,7 @@ void MatchStats::event(const World& w, const Event& e) {
         Source from = sourceOf(w, e);
         const auto it = std::find_if(s->sources.begin(), s->sources.end(), [&](const Source& o) { return o.same(from); });
         Source& to = it == s->sources.end() ? s->sources.emplace_back(from) : *it;
-        to.amount += e.amount, ++to.hits;
+        to.amount += e.amount, ++to.hits, to.lasts |= from.lasts;
       }
       blow = since < kBlow ? blow + e.amount : e.amount;
       since = 0;
@@ -132,6 +142,7 @@ void MatchStats::event(const World& w, const Event& e) {
       if (e.fighter >= 0) { const Fighter& f = w.fighters()[size_t(e.fighter)]; r.left = std::clamp(f.health / std::max(1.f, w.most(f)), 0.f, 1.f); }
       report_.rounds.push_back(r);
       hunger_ = false;
+      std::stable_sort(report_.taken.begin(), report_.taken.end(), [](const Recap::By& a, const Recap::By& b) { return a.source.amount > b.source.amount; });
       for (MatchReport::Side& each : report_.sides) {
         each.score = w.score(each.team);
         std::stable_sort(each.sources.begin(), each.sources.end(), [](const Source& a, const Source& b) { return a.amount > b.amount; });
@@ -149,9 +160,12 @@ void MatchStats::step(const World& w) {
   {
     const Fighter& me = w.fighters()[size_t(me_)];
     if (const float lost = had_ - me.health - struck_; w.phase() == Phase::Fighting && lost > 0 && w.bitten(me)) {
+      Source bite;
+      bite.amount = lost, bite.hits = 1, bite.lasts = true;
       const auto it = std::find_if(blows_.rbegin(), blows_.rend(), [](const Blow& b) { return b.from.source.same({}); });
       if (it != blows_.rend() && now_ - it->at < .5f) it->from.source.amount += lost;        // a little every step
-      else blows_.push_back({now_, {Source{-1, -1, -1, lost, 1}, -1}});
+      else blows_.push_back({now_, {bite, -1}});
+      add(report_.taken, {bite, -1});
     }
     had_ = me.health, struck_ = 0;
   }

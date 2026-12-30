@@ -28,7 +28,7 @@
       "face": [-0.105, 1.737, 0.497], "close": [0.43, 0.33, 0.46],
       "title": "The Quarry King", "role": "Bruiser",
       "about": "Forty years under the mountain left him deaf, patient and very hard to move. The axe was his foreman's.",
-      "against": "He is slow. Never stand between him and a boulder or a wall, and don't walk into his blow when his axe is still up.",
+      "against": "He is slow. Never stand between him and a boulder or a wall, and strike right after his axe has come down.",
       "weight": 5, "reach": 3, "speed": 2, "trick": 3,
       "moves": {
         "cleave": "Slow, heavy chops that throw opponents back. Hit a boulder and it rolls to where you point.",
@@ -59,11 +59,11 @@
       "face": [-0.05, 1.575, 0.449], "close": [0.49, 0.4, 0.52],
       "title": "The Slow Burn", "role": "Brawler",
       "about": "Nobody remembers what was done to him. He does, every word of it, and he brought the shotgun.",
-      "against": "His rage grows with the harm he does. Two shells, then he reloads. Below a fifth of your health his leap is death.",
+      "against": "His rage grows with the harm he does. Two shells, then he reloads. At full rage his leap finishes whoever has a third of their health left.",
       "weight": 4, "reach": 2, "speed": 4, "trick": 3,
       "moves": {
         "sawed_off": "Six pellets in a fan, two shells, then he reloads. Get close.",
-        "barbed_knife": "Leaves a bleeding wound. Up to six add up.",
+        "barbed_knife": "Leaves a bleeding wound. Each further knife makes it worse.",
         "grit": "A third of the damage he takes arrives late. Grit wipes most of it away and shoves enemies back.",
         "carve": "Dashes through and cuts whoever he passes.",
         "settle_the_score": "Only at full rage. Leaps and slams down, and finishes anyone left with a fifth of their health."
@@ -92,7 +92,7 @@
       "face": [0.056, 1.592, 0.375], "close": [0.37, 0.58, 0.48],
       "title": "The Night Warden", "role": "Hunter",
       "about": "He kept the forest's gates for thirty winters. Something in there kept him in return.",
-      "against": "Out of his light he can't see you. Break his cameras, and stand still when the wolf hunts: it only hears.",
+      "against": "Out of his light he can't see you. Break his cameras. The wolf only hears: get out of the light, then stand still.",
       "weight": 3, "reach": 3, "speed": 3, "trick": 4,
       "moves": {
         "night_pistol": "A steady pistol. His searchlight lights up whoever stands in it, more and more. The rest of the arena stays dark.",
@@ -127,7 +127,7 @@
       "face": [0.05, 1.575, 0.391], "close": [0.5, 0.47, 0.48],
       "title": "The Last Arbiter", "role": "Siege master",
       "about": "For eleven winters the lords of Calder let a board decide their siege, so that nobody had to die. She kept the pieces and the rules. When the last lord cheated, the pieces stopped waiting for a hand to move them.",
-      "against": "Her pieces hurt on their own squares only. Step off the glowing ones and go for her, she is frail.",
+      "against": "Her pieces hurt whoever stands on their glowing squares, and whoever is in their way when she sends them on. Go for her instead, she is frail.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
         "pawns": "Eight carved pawns that burst. The last one bursts wider and puts enemies in check.",
@@ -146,7 +146,7 @@
       "face": [0.03, 1.57, 0.412], "close": [0.49, 0.46, 0.5],
       "title": "The Unpicked", "role": "Blade weaver",
       "about": "She wove the deaths of a whole city into one tapestry, and found her own in the last row. She cut that thread. The loom she was sitting at kept the half of her it already had.",
-      "against": "The blade comes back the way she calls it, so don't stand between it and her. While it is away she can't send shots back.",
+      "against": "A thrown blade comes back to her, so don't stand between the two. While it is away she can't send shots back.",
       "weight": 3, "reach": 4, "speed": 4, "trick": 5,
       "moves": {
         "selvage": "A bow of bone strung with burning thread. Meet a shot with the blow and it flies back.",
@@ -198,7 +198,7 @@
       "face": [0.01, 1.75, 0.442], "close": [0.5, 0.45, 0.5],
       "title": "The Unresolved", "role": "Rhythm fighter",
       "about": "He was one chord from the end of the piece when the water came into Knellwater's church. He tore out what he could carry and played on. He has been looking for that last chord ever since.",
-      "against": "He is weak out of time. Strike him in the middle of a song: every note he misses costs him wind.",
+      "against": "He needs his rhythm. Strike him in the middle of a song: every note he misses costs him wind.",
       "weight": 3, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
         "downbeat": "A blast from the pipes. Right on the beat it goes through everybody and hits three times as hard.",
@@ -231,7 +231,7 @@
       "face": [0.1, 1.06, 1.195], "close": [0.42, 0.45, 0.92],
       "title": "The Flat Horizon", "role": "Flat flyer",
       "about": "The mail plane went into the weather over Knellwater and came out on the wrong side of height. To the pilot the whole world is a drawing now, and there are still letters to deliver.",
-      "against": "It turns by quarters only. Fly out of its line, not along it. Too many shots, and its guns overheat.",
+      "against": "It turns by quarters only, so step out of line with its nose. Only its rockets go elsewhere. Too many shots, and its guns overheat.",
       "weight": 2, "reach": 4, "speed": 5, "trick": 5,
       "moves": {
         "nose_guns": "Rounds straight ahead, wherever the nose points. Too long without a pause, and they overheat.",
@@ -261,7 +261,7 @@
         "vesna_burst": "This fly swells and bursts. Heavy damage close by. You go on in the next one. By surprise: four Dread.",
         "vesna_slip": "The world runs five times slower for half a second, and you can only fly. Enemies see a grey cloud and not where you are in it.",
         "vesna_hatch": "One more fly, up to five. If the last one dies, the next hatches by itself once this is ready.",
-        "vesna_post": "Send the other flies to the pointer, one with each {attack}. Pressed again: choose the places on the whole map. Once more: all the rest come to where you are and stay there.",
+        "vesna_post": "Send the other flies to the pointer, one with each attack. Pressed again: choose the places on the whole map. Once more: all the rest come to where you are and stay there.",
         "vesna_frenzy": "A hundred eyes open. Until they close, every fly hunts, stings and bursts by itself, and takes half the damage.",
         "grow": "Into the fly next to the closest enemy."
       },

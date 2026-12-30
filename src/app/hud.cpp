@@ -19,7 +19,7 @@ glm::vec4 heatColor(const Fighter& f, float time) {
   if (f.seized) return glm::vec4(red * (.80f + .20f * std::sin(time * 11)), 1);
   return glm::vec4(f.heat < .6f ? glm::mix(cold, warm, f.heat / .6f) : glm::mix(warm, red, (f.heat - .6f) / .4f), 1);
 }
-constexpr float kNumberLife = .85f, kStartWord = .95f, kNoteLife = 2.6f, kNames = 5.5f, kChartWide = 246;     // kNames: metres from which the name of a weapon on the ground can be read
+constexpr float kNumberLife = .85f, kStartWord = .95f, kNoteLife = 2.6f, kNames = 5.5f;     // kNames: metres from which the name of a weapon on the ground can be read
 constexpr float kCardTall = 737.f / 384.f, kPlayed = .3f;      // a card is this much taller than wide; seconds in which a played one goes
 constexpr size_t kMaxNumbers = 24, kMaxNotes = 4, kMaxFallen = 5;
 constexpr float kFallenLife = 6.5f;
@@ -222,6 +222,7 @@ float Hud::hides(glm::vec2 screen, glm::vec2 feet, glm::vec2 head) {
   const float side = std::min(x + kBody - (room.x / 2 - kHalf - kItemsWide), room.x / 2 + kHalf - (x - kBody));
   return std::min(head.y, feet.y) > room.y ? 0.f : smooth(down / kSoft) * smooth(side / kSoft);
 }
+namespace { float chartWide(const Ui& ui) { return std::clamp(ui.room.x / 2 - 236 - 204 - 22, 160.f, 246.f); } }      // it leaves room for the items
 namespace { constexpr float kScoresHigh = 96, kPictureWide = 394, kPictureHigh = 264; }
 float Hud::covers(glm::vec2 screen, glm::vec2 feet, glm::vec2 head) {
   const float k = uiScale(screen), x = std::abs((feet.x + head.x) / 2 / k - screen.x / k / 2), reach = std::min(330.f, screen.x / k / 2 - 160) + 84 + 62;
@@ -974,7 +975,8 @@ bool Hud::aside(const Ui& ui, const ViewCamera& camera, glm::vec2 screen, glm::v
 void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighter& me, const HudMode& mode) const {
   if (content.chart < 0) return;
   const glm::vec2 half = content.arena.half;
-  const Box b{{22, ui.room.y - 22 - kChartWide * half.y / half.x}, {kChartWide, kChartWide * half.y / half.x}};
+  const float wide = chartWide(ui);
+  const Box b{{22, ui.room.y - 22 - wide * half.y / half.x}, {wide, wide * half.y / half.x}};
   const auto place = [&](glm::vec2 p) { return b.pos + glm::clamp(p / half * .5f + .5f, .012f, .988f) * b.size; };
   const auto dot = [&](glm::vec2 at, float r, glm::vec4 color) { ui.rect({at - r - 1.5f, glm::vec2(2 * r + 3)}, with(kInk, .95f * color.a), r + 1.5f), ui.rect({at - r, glm::vec2(2 * r)}, color, r); };
   const float struck = saturate(1 - knell_ / World::kKnell);
@@ -1125,37 +1127,38 @@ void Hud::clock(Ui& ui, const World& world, int stage) const {
     } else ui.sign(Sign::Fang, {cx, 34}, 16, with(kBone, .6f));
   }
   // Only the first time it is explained. From then on one line under the clock is enough.
+  const float lower = says_ ? 92.f : 0.f;            // a fighter with something to say of its own has said it there
   const auto brief = [&](const std::string& what, glm::vec4 color, float age) {
     const float a = ease(age / .3f) * (1 - smooth((age - 3.2f) / .8f));
     const Letters l{19, with(color, a), kNarrow, .10f, 1, .8f};
     const float w = Ui::width(what, l) + 30;
-    ui.soft({{cx - w / 2, 120}, {w, 26}}, with(kInk, .62f * a), 8, 4);
-    ui.text({cx, 133}, what, l);
+    ui.soft({{cx - w / 2, 120 + lower}, {w, 26}}, with(kInk, .62f * a), 8, 4);
+    ui.text({cx, 133 + lower}, what, l);
   };
   if (closes_ < 4 && hunger_ < 0 && (world.round() > 1 || stage > 1)) brief("THE HUNGER CLOSES IN", kBad, closes_);
   else if (closes_ < 4 && hunger_ < 0) {
-    const float in = ease(closes_ / .4f), out = 1 - smooth((closes_ - 3.2f) / .8f), y = 156;
+    const float in = ease(closes_ / .4f), out = 1 - smooth((closes_ - 3.2f) / .8f), y = 156 + lower;
     ui.soft({{cx - 210, y - 20}, {420, 54}}, with(kInk, .55f * in * out), 26, 8);
     ui.rule({cx, y - 26}, 420 * in, with(kBad, .9f * out)), ui.rule({cx, y + 42}, 420 * in, with(kBad, .9f * out));
     ui.text({cx, y}, "THE HUNGER CLOSES IN", {34, with(kBad, in * out), kTitle, .08f, 1, 1, .2f});
     ui.text({cx, y + 27}, "The safe area shrinks and never stops. Outside it eats you alive.", {17, with(kBone, in * out), kNarrow, .05f, 1});
   }
   if (hunger_ < 0 && knells_ > 0 && knells_ <= 2 && knell_ < World::kKnell) {
-    const float in = ease(knell_ / .4f), out = 1 - smooth((knell_ - World::kKnell + .8f) / .8f), y = 156;
+    const float in = ease(knell_ / .4f), out = 1 - smooth((knell_ - World::kKnell + .8f) / .8f), y = 156 + lower;
     ui.rule({cx, y - 24}, 380 * in, with(kBrass, .9f * out)), ui.rule({cx, y + 40}, 380 * in, with(kBrass, .9f * out));
     ui.text({cx, y}, "THE BELL TOLLS", {32, with(kGlow, in * out), kTitle, .10f, 1, 1, .2f});
     ui.text({cx, y + 26}, "For a moment everybody sees where the others are.", {17, with(kBone, in * out), kNarrow, .05f, 1});
   }
   if (herald_.age < 4 && hunger_ < 0 && closes_ >= 4 && herald_.known) brief(herald_.what, herald_.color, herald_.age);
   else if (herald_.age < 4 && hunger_ < 0 && closes_ >= 4 && !herald_.what.empty()) {
-    const float in = ease(herald_.age / .4f), out = 1 - smooth((herald_.age - 3.2f) / .8f), y = 156;
+    const float in = ease(herald_.age / .4f), out = 1 - smooth((herald_.age - 3.2f) / .8f), y = 156 + lower;
     ui.rule({cx, y - 24}, 420 * in, with(herald_.color, .9f * out)), ui.rule({cx, y + 40}, 420 * in, with(herald_.color, .9f * out));
     ui.text({cx, y}, herald_.what, {30, with(herald_.color, in * out), kTitle, .08f, 1, 1, .2f});
     ui.text({cx, y + 26}, herald_.line, {17, with(kBone, in * out), kNarrow, .05f, 1});
   }
   if (world.roundsToWin() > 0) ui.text({cx, 71}, stage ? "FIGHT " + std::to_string(stage) + " OF 8" : "ROUND " + std::to_string(world.round()), {16, glm::mix(kDim, kBone, .5f), kNarrow, .16f, 1});
   if (hunger_ >= 0) {
-    const float in = ease(hunger_ / .4f), out = 1 - smooth((hunger_ - 3.f) / .8f), y = 156;
+    const float in = ease(hunger_ / .4f), out = 1 - smooth((hunger_ - 3.f) / .8f), y = 156 + lower;
     ui.rule({cx, y - 26}, 420 * in, with(kBad, .9f * out)), ui.rule({cx, y + 42}, 420 * in, with(kBad, .9f * out));
     ui.text({cx, y}, "THE HUNGER", {38, with(kBad, in * out), kTitle, .10f, 1, 1, .2f});
     ui.text({cx, y + 27}, "Nothing is safe any more. Finish this.", {17, with(kBone, in * out), kNarrow, .05f, 1});
@@ -1406,7 +1409,7 @@ void Hud::banners(Ui& ui, const Content& content, const Roster& roster, const Wo
     ui.alpha = out;
     if (tells) {
       recap(ui, {cx, y - 60}, content, roster, world, player, mode);
-      if (!mode.online) hints(ui, {cx + hintsWidth({{"=Space", "Go on"}}) / 2, y - 60 + recap(ui, {0, -9999}, content, roster, world, player, mode) + 26}, {{"=Space", "Go on"}});
+      if (const float wide = hintsWidth({{"=Space", "Go on"}}), at = y - 60 + recap(ui, {0, -9999}, content, roster, world, player, mode) + 26; !mode.online) ui.rect({{cx - wide / 2 - 12, at - 17}, {wide + 24, 34}}, with(kInk, .8f), 3), hints(ui, {cx + wide / 2, at}, {{"=Space", "Go on"}});
     }
     ui.alpha = 1;
     return;
@@ -1458,7 +1461,7 @@ float Hud::recap(Ui& ui, glm::vec2 top, const Content& content, const Roster& ro
     drawSource(ui, content, roster, b.source, {{x + 16, y - 15}, {30, 30}});
     const Letters n{18.5f, kBone, kNarrow, .02f, 0, 0};
     float end = x + 56 + ui.text({x + 56, y - 4}, Ui::fit(sourceName(content, roster, b.source), 230, n), n);
-    if (b.source.hits > 1) end += ui.text({end + 8, y - 4}, "x" + std::to_string(b.source.hits), {15, kDim, kNarrow, .02f, 0, 0}) + 8;
+    if (b.source.hits > 1 && !b.source.lasts) end += ui.text({end + 8, y - 4}, "x" + std::to_string(b.source.hits), {15, kDim, kNarrow, .02f, 0, 0}) + 8;
     if (b.fighter >= 0 && r.by != b.fighter) ui.text({end + 10, y - 4}, Ui::fit(b.fighter == player ? "You" : mode.name(b.fighter), all.right() - 66 - end, {15, kDim, kNarrow, .02f}), {15, mode.tone(b.fighter), kNarrow, .02f, 0, 0});
     ui.rect({{x + 56, y + 10}, {kRecapWide - 72, 3}}, with(kBone, .08f)), ui.rect({{x + 56, y + 10}, {(kRecapWide - 72) * b.source.amount / most, 3}}, with(b.fighter >= 0 ? mode.tone(b.fighter) : kBrass, .95f));
     ui.text({all.right() - 16, y - 5}, whole(std::max(1.f, b.source.amount)), {21, kBone, kNarrow, .02f, 2, 0});
@@ -1569,16 +1572,17 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   if (!mode.through && mode.watching < 0 && !world.matchOver() && me.act != Act::Dead) marks(ui, camera, screen, world, me, mode);
   ui.layer();
   const Fighter& other = world.fighters()[size_t(more ? player : 1 - player)];       // in a duel their items are up there
-  if (mode.cameras > 0 && !mode.moves) monitor(ui, mode, more ? 122.f : mode.versus && std::any_of(std::begin(other.items), std::end(other.items), [](uint8_t i) { return i > 0; }) ? 126.f : 98.f);
+  if (mode.cameras > 0 && !mode.moves && mode.replay.empty()) monitor(ui, mode, more ? 122.f : mode.versus && std::any_of(std::begin(other.items), std::end(other.items), [](uint8_t i) { return i > 0; }) ? 126.f : 98.f);
   std::vector<Spot> spots;
   if (Bay bay = me.bay; bay == Bay::Choosing || bay == Bay::Placing) { hangar_view::draw(ui, content, world, me, time_); if (mode.versus) clock(ui, world, mode.stage); return; }
   if (mode.watching >= 0 && !world.matchOver()) watching(ui, content, roster, world, player, mode);
   else if (!world.matchOver()) {
-    ui.alpha = 1 - .66f * mode.under;                        // so that nobody can hide behind it
+    ui.alpha = 1 - (me.health < .35f * world.most(me) ? .22f : .5f) * mode.under;      // so that nobody can hide behind it
     abilities(ui, content, world, me, mode, spots);
     if (world.swarms(me) && me.act != Act::Dead) swarm(ui, world, me);
     ui.alpha = 1;
     const bool says = (own.clock.exists() || me.bay == Bay::Later) && time(ui, world, me);
+    says_ = says || (world.swarms(me) && (me.bay == Bay::Gone || me.posting > 0));
     if (!says) report(ui, content, roster, world, player);
   }
   if (!mode.replay.empty()) { replay(ui, mode); return; }
@@ -1593,7 +1597,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     ui.rule({cx, 52}, 300, kBrass);
   }
   if (mode.online) ui.text({ui.room.x - 14, 18}, std::to_string(mode.ping) + " ms", {16, mode.ping < 90 ? kDim : mode.ping < 170 ? kBrass : kBad, kNarrow, .03f, 2});
-  const float charted = content.chart < 0 ? 0.f : kChartWide * content.arena.half.y / content.arena.half.x + 24;
+  const float charted = content.chart < 0 ? 0.f : chartWide(ui) * content.arena.half.y / content.arena.half.x + 24;
   const auto below = [&](const std::vector<std::pair<std::string, std::string>>& list, float up = 0) {          // in the corner that no hand of cards needs
     const float wide = hintsWidth(list);
     const glm::vec2 right(own.deck.exists() ? 26 + wide : ui.room.x - 26, ui.room.y - 28 - up - (own.deck.exists() ? charted : 0.f));
@@ -1603,14 +1607,14 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
   const float aside = own.eyes.exists() ? 226.f : 0.f;         // its weapons are in that corner
   if (own.eyes.exists() && world.round() <= 1 && !mode.moves) below({{"Sights", "Sights"}, {controllerPrompts() ? "RMB" : "R", "Reload"}}, aside + (!mode.online && world.roundsToWin() == 0 ? 68.f : 34.f));
   if (!mode.online && world.roundsToWin() == 0) below({{"PgUp", "Fighter"}, {"PgDn", "Opponent"}, {"Tab", mode.versus ? "Dummy" : "Bot"}}, 34 + aside), below({{"B", "Items"}, {"H", mode.moves ? "Hide abilities" : "Abilities"}}, aside);
-  else if (!mode.moves && world.round() <= 1) below({{"H", "Abilities"}}, own.eyes.exists() ? 226.f : 0.f);
+  else if (!mode.moves && world.round() <= 1 && !(more && mode.recap && mode.recap->there)) below({{"H", "Abilities"}}, own.eyes.exists() ? 226.f : 0.f);
   if (me.gliding() && mode.watching < 0) {
     const std::vector<std::pair<std::string, std::string>> ways = controllerPrompts() ? std::vector<std::pair<std::string, std::string>>{{"WASD", "Steer"}, {"LMB", "Hold to dive"}} : std::vector<std::pair<std::string, std::string>>{{"W", ""}, {"A", ""}, {"S", ""}, {"D", "Steer"}, {"LMB", "Hold to dive"}};
     const float wide = hintsWidth(ways), y = ui.room.y - 226;
     ui.rect({{cx - wide / 2 - 18, y - 21}, {wide + 36, 42}}, {.03f, .03f, .04f, .62f}, 6);
     hints(ui, {cx + wide / 2, y}, ways);
   }
-  if (mode.moves) {
+  if (mode.moves && !mode.scores) {
     ui.layer();
     MoveList::draw(list, listed, rows, -1, 0, true);
     const std::vector<std::pair<std::string, std::string>> hide{{"H", "Hide"}};
@@ -1628,8 +1632,8 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     if (each.by.empty()) ui.text({right, y}, what, {18, with(kDim, a), kNarrow, .03f, 2, 0}), ui.text({right - mid, y}, each.who, l);
     else ui.text({right, y}, each.who, l), ui.sign(Sign::Fang, {right - who - mid / 2, y}, 7, with(kBad, a)), ui.text({right - who - mid, y}, each.by, b);
   }
-  banners(ui, content, roster, world, player, mode);
-  if (mode.recap && mode.recap->there && !world.matchOver() && more) {      // where the items were
+  if (!mode.scores) banners(ui, content, roster, world, player, mode);
+  if (!mode.scores && mode.recap && mode.recap->there && !world.matchOver() && more) {      // where the items were
     const float tall = recap(ui, {0, -9999}, content, roster, world, player, mode);
     recap(ui, {ui.room.x - 26 - kRecapWide / 2, ui.room.y - 28 - tall}, content, roster, world, player, mode);
   }
@@ -1641,6 +1645,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     ui.rule({cx, y - 21}, w * .8f, kBrass);
     ui.text({cx, y}, line, l);
   };
+  if (mode.scores) return;
   if (mode.moves) drawMoveDetails(list, content, listed, rows, mode.pointer, &world, &me);
   hovered(ui, content, roster, world, me, spots, mode.pointer);
   if (!mode.loading.empty()) note("Loading " + mode.loading, 122);

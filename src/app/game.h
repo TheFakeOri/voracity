@@ -342,6 +342,8 @@ private:
   float clearDistance(glm::vec2 from, glm::vec2 dir, float range, float radius) const;
   FxStyle eventStyle(const Event&) const;
   void logEvent(const Event&) const;
+  int home_ = -1;                             // in a replay: the fighter of the player, whose colours it keeps
+  int side() const { return home_ >= 0 && crowd() && !teamed() ? home_ : me_; }
   int foeOf(const Fighter&) const;            // which opponent it is where everybody is alone, by foeTone(); -1 = none of those
   glm::vec3 teamColor(int team) const;        // your own team is always the blue one
   glm::vec3 colorOf(const Fighter&) const;    // as above, but teammates differ a little from the player

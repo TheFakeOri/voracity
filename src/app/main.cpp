@@ -380,6 +380,7 @@ int run(const Options& options) {
     } else if (front.open()) {
       const Front::Ask ask = front.update(input, pointer, screen, dt, session.stage() != Stage::Off);
       sounds.menu(front.sound());
+      if (!front.chose().empty()) sounds.flat("lockin", front.chose().c_str());
       switch (ask) {
         case Front::Ask::Fight:
           game.start(front.fight(), true);
@@ -406,7 +407,7 @@ int run(const Options& options) {
         if (game.training()) items.push_back({MenuAction::Items, "Items"});
         if (game.practising() && !game.practised()) items.push_back({MenuAction::Skip, "Skip this step"});
         if (game.training()) items.push_back({MenuAction::Match, "Start a real match"});
-        if (run) items.insert(items.end(), {Item{MenuAction::Settings, "Settings"}, Item{MenuAction::GiveUp, "Give up this fight"}});
+        if (run) items.insert(items.end(), {Item{MenuAction::Settings, "Settings"}, Item{MenuAction::GiveUp, "Give up this fight, for a life"}});
         else items.insert(items.end(), {Item{MenuAction::Restart, "Start over"}, Item{MenuAction::Change, "Change fighters"}, Item{MenuAction::Settings, "Settings"}, Item{MenuAction::MainMenu, "Main menu"}});
       }
       menu.setItems(online ? "Menu" : "Paused", pair, std::move(items));
@@ -415,7 +416,7 @@ int run(const Options& options) {
       switch (action) {
         case MenuAction::Resume: menu.hide(); break;
         case MenuAction::Restart: menu.hide(); game.newMatch(); break;
-        case MenuAction::GiveUp: menu.hide(); front.fought(false, {}, game.world().fighters()[0]); break;
+        case MenuAction::GiveUp: menu.hide(); front.fought(game.report(), false, {}, game.world().fighters()[0]); break;
         case MenuAction::Online: openLobby(); break;
         case MenuAction::ToggleOpponent: game.setVersusBot(!game.versusBot()); break;
         case MenuAction::Skip: menu.hide(), game.skipStep(); break;
@@ -438,7 +439,7 @@ int run(const Options& options) {
     } else if (game.training() && game.shopping() && (input.back() || settings.keys.translate(input, game.eyed()).keyPressed(GLFW_KEY_B))) {
       game.toggleShop(), sounds.menu("back"), input.releaseAll();
     } else if (input.keyPressed(GLFW_KEY_ESCAPE) || input.padPressed(Pad::Menu) || (game.shopping() && input.back()) || (!online && (input.focusLost() || input.padLost() || minimised))) {
-      menu.show(), game.letGo();
+      menu.show(), game.letGo(), sounds.menu("opens");
       input.releaseAll();
     } else if (game.shopping()) {
       game.shop(input, pointer, screen, dt);
@@ -467,7 +468,7 @@ int run(const Options& options) {
       if (game.finished()) {
         const MatchPlan now = front.fight();
         Progress::Gain gain = progress.finish(game.report(), now.level, now.map, now.run);
-        if (now.run) front.fought(game.report().won(), std::move(gain), game.world().fighters()[0]); else front.results(game.report(), std::move(gain));
+        if (now.run) front.fought(game.report(), game.report().won(), std::move(gain), game.world().fighters()[0]); else front.results(game.report(), std::move(gain));
         sounds.menu(game.report().won() ? "victory" : "defeat"), input.releaseAll();
       }
     }
@@ -489,7 +490,7 @@ int run(const Options& options) {
     if (gone != away) { away = gone; setVolume(); }
 
     game.setAspect(screen.x / screen.y);
-    if (!paused && !showing && (scripted ? options.replays : settings.replays) && game.rerun()) showing = again.replay(game);
+    if (!paused && !showing && (scripted ? options.replays : settings.replays) && game.rerun()) { showing = again.replay(game); if (showing) sounds.flat("replay", "begins"); }
     if (showing && (staged || game.shopping() || !game.rerunning())) showing = false;      // online the match does not wait
     game.quiet(showing);
     again.setAspect(screen.x / screen.y), again.setTaste(float(settings.shake) / 100, settings.numbers, false);
@@ -523,7 +524,7 @@ int run(const Options& options) {
 
     if (minimised) { glfwWaitEventsTimeout(session.stage() == Stage::Off ? 0.05 : 0.008); continue; }
     if (scripted && !shot && frame % options.drawEvery != 0) continue;
-    scene.scenery = false, scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.energies.clear(); scene.rects.clear(); scene.texts.clear(); scene.layers.clear(); scene.occluders.clear(); scene.hearing.sounds.clear();
+    scene.scenery = scene.page = false, scene.instances.clear(); scene.lights.clear(); scene.particles.clear(); scene.decals.clear(); scene.trails.clear(); scene.energies.clear(); scene.rects.clear(); scene.texts.clear(); scene.layers.clear(); scene.occluders.clear(); scene.hearing.sounds.clear();
     if (staged) {
       scene.hearing.strength = 0;
       stage.build(scene, content, screen);

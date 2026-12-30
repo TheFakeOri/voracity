@@ -41,6 +41,9 @@ the mixer on its own thread; orders reach it through a ring without locks, so th
 - **Only what is shown is heard.** `Game::handle` passes every event on exactly once, online too. Never play a sound from `src/sim`, and
   never decide anything in the fight by a sound. Steps, reloads and loops come from the fighters' state in `Sounds::frame`.
 - **Things can hum.** The cue `lies.ID` plays for as long as a thing with that id lies there and can be seen.
+- **Moments** (`moments.cpp`). What no event tells about is heard by comparing a fighter's state with that of the last frame: stunned, slowed, healed, shielded, an ability of the player's that is ready again after 5 s or more,
+  their heart when little health is left, a wild creature that starts up. The arena's props say where there is water, a bridge or something that rustles, and `night.ARENA 1`, `2` and so on are heard now and then, from anywhere.
+  A new fighter gets all of this for nothing, only `lockin.ID` (being chosen) has to be added. The words for `Sounds::menu` are the cues `menu.*`; the `audio` tests list them all.
 - **Fog of war counts.** An event of an opponent who can't be seen makes no sound, or it would give the place away.
 - **Music.** Each fighter has a piece in four loops of the same length, `theme.ID_calm`, `_pulse`, `_drive` and `_last`. They play together (`Sounds::play`); only how loud each one is changes, so they never fall out of step.
   In a fight (`Sounds::score`) they follow what the player can see and nothing else: music that grew when somebody hidden comes close would tell where they are. In the menus (`Sounds::menuFrame`, `Front::theme`) the fighter that is looked at is heard, else `theme.menu_*`.

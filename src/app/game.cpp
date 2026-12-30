@@ -41,19 +41,19 @@ glm::vec3 Game::teamColor(int team) const {
   return team == kWild ? glm::vec3(.24f, .19f, .12f) : sides() ? lightOf(own ? tone::kOwn : tone::kFoe) : own ? glm::vec3(.13f, .30f, .48f) : glm::vec3(.48f, .11f, .065f);
 }
 int Game::foeOf(const Fighter& f) const {
-  if (!crowd() || teamed() || f.team == world_->fighters()[size_t(me_)].team || f.wild()) return -1;
+  if (!crowd() || teamed() || f.team == world_->fighters()[size_t(side())].team || f.wild()) return -1;
   int n = 0;
-  for (const Fighter& o : world_->fighters()) n += o.brain != Brain::Creature && !o.twin && o.team != world_->fighters()[size_t(me_)].team && o.team < f.team;
+  for (const Fighter& o : world_->fighters()) n += o.brain != Brain::Creature && !o.twin && o.team != world_->fighters()[size_t(side())].team && o.team < f.team;
   return n;
 }
 glm::vec3 Game::colorOf(const Fighter& f) const {
-  const bool mine = f.id == me_ || (f.brain == Brain::Creature && f.owner == me_);
+  const bool mine = f.id == side() || (f.brain == Brain::Creature && f.owner == side());
   if (const int n = foeOf(f); n > 0) return lightOf(foeTone(n));
-  return !mine && f.team == world_->fighters()[size_t(me_)].team ? sides() ? lightOf(tone::kMate) : glm::vec3(.09f, .37f, .29f) : teamColor(f.team);
+  return !mine && f.team == world_->fighters()[size_t(side())].team ? sides() ? lightOf(tone::kMate) : glm::vec3(.09f, .37f, .29f) : teamColor(f.team);
 }
 glm::vec4 Game::toneOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
-  return id == me_ || (f.brain == Brain::Creature && f.owner == me_) ? tone::kOwn : f.team == world_->fighters()[size_t(me_)].team ? tone::kMate : f.wild() ? tone::kBrass : foeTone(std::max(0, foeOf(f)));
+  return id == side() || (f.brain == Brain::Creature && f.owner == side()) ? tone::kOwn : f.team == world_->fighters()[size_t(side())].team ? tone::kMate : f.wild() ? tone::kBrass : foeTone(std::max(0, foeOf(f)));
 }
 std::string Game::nameOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
@@ -590,6 +590,7 @@ void Game::refuse(int slot) {
   if (f.split > 0 && slot == Skill) return;      // chooses
   if (slot == Ult && truth().window().open && truth().window().owner == me_) return;      // goes through the window
   if (slot != Dash && (f.playing() || (f.hush > 0 && slot != Ult))) return;      // the keys belong to the song
+  if (slot == Attack && a.shells > 0 && f.shells <= 0 && f.reload > 0 && !f.swapped && sounds_) sounds_->refused("empty");
   if (slot == Attack && !f.seized && (f.swapped || world_->missed(f, slot, world_->choice(f, slot)) <= World::kBuffer)) return;      // its own rhythm is no reason to complain
   if (!a.exists() || (f.again[slot] > 0) || (slot == world_->def(f.def).swap.slot && f.swapped)) return;
   if (f.castSlot == Dash && slot == Dash && a.hop.window > 0) return;            // that one is about timing
@@ -2595,7 +2596,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   }
   const auto onScreen = [&](glm::vec3 at, glm::vec2& out) { return projected(scene.camera, page ? flat::laid(at) : at, screen, out); };
   if (const Fighter& me = fighters[me_]; me.blinded > 0 && me.act != Act::Dead) {
-    UiRect glare; glare.pos = {0, 0}; glare.size = screen; glare.color = {.93f, .94f, .95f, saturate(me.blinded / .95f)};
+    UiRect glare; glare.pos = {0, 0}; glare.size = screen; glare.color = calm_ ? glm::vec4(.17f, .18f, .20f, .97f * saturate(me.blinded / .95f)) : glm::vec4(.93f, .94f, .95f, saturate(me.blinded / .95f));
     scene.rects.push_back(glare);
   }
   if (!showHud) return;
@@ -2658,8 +2659,8 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || (fighters[i].fly && fighters[i].owner == me_) || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
     if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) {
       const float there = saturate(views_[i].seen * 2 - 1);
-      mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * there), mode.beside = std::max(mode.beside, Hud::coversPicture(screen, feet, head, !left_) * there);
-      if (!fighters[i].wild()) mode.over = std::max(mode.over, Hud::covers(screen, feet, head) * there);
+      mode.beside = std::max(mode.beside, Hud::coversPicture(screen, feet, head, !left_) * there);
+      if (!fighters[i].wild()) mode.over = std::max(mode.over, Hud::covers(screen, feet, head) * there), mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * there);
     }
   }
   if (glm::vec2 feet, head; !eyes && !lens && !posed && me().act != Act::Dead && onScreen(ground(views_[size_t(me_)].pos), feet) && onScreen(ground(views_[size_t(me_)].pos, 1.8f), head)) mode.over = std::max(mode.over, Hud::covers(screen, feet, head)), mode.beside = std::max(mode.beside, Hud::coversPicture(screen, feet, head, !left_));

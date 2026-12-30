@@ -108,6 +108,7 @@ private:
   void rage(Ui&, glm::vec2 bottom, const Fighter&, const CharacterLook&) const;
   void score(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void clock(Ui&, const World&, int stage = 0) const;
+  mutable bool says_ = false;                          // the fighter's own words stand under the clock
   void crowd(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;      // instead of score() with more than two
   void standings(Ui&, glm::vec2 centre, const Content&, const Roster&, const World&, int player, const HudMode&) const;          // rounds won
   void scores(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;      // everybody in a table

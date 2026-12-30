@@ -22,6 +22,7 @@ void Sounds::newMatch(const World& w) {
   stage_.assign(w.fighters().size(), 0);
   level_.assign(w.fighters().size(), 0), rang_.assign(w.fighters().size(), 0);
   root_.assign(w.fighters().size(), 2), heard_.clear();
+  survey(w);
   opening_ = w.phase() == Phase::Countdown && w.phaseTime() < 0 && w.round() == 1;
   if (opening_) { Play p; p.placed = false; p.owner = kStage; audio_.cue("match", "opening", p); }
 }
@@ -42,6 +43,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     return;
   }
   if (e.kind == EventKind::ShopOpened) { audio_.cue("shop", "opened", flat); return; }
+  if (e.kind == EventKind::ShopClosed) { audio_.cue("shop", "closed", flat); return; }
   if (!known(e.fighter)) return;
   if (e.kind == EventKind::Hit && known(e.other) && (e.other == me || e.fighter == me) && !fighters[size_t(e.other == me ? e.fighter : e.other)].wild()) struck_ = met_ = 1;
   pain_.resize(fighters.size(), 0.f);
@@ -51,6 +53,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
   // Which of the choices of that key it was; the fighter may have changed its form since.
   const AbilityDef* ability = e.slot < 0 || e.slot >= SlotCount ? nullptr : e.def >= 0 ? &w.def(e.def).ability(e.slot, e.pick) : &w.ability(f, e.slot);
   if (e.kind == EventKind::Death) { audio_.hush(e.fighter); pain_[size_t(e.fighter)] = 0; }     // a reload or shout ends here, seen or not
+  if (e.kind == EventKind::Death) fell(w, f);
   if (!heard) return;
   Play p; p.pos = e.pos; p.owner = e.fighter; p.seconds = e.amount;
   switch (e.kind) {
@@ -77,6 +80,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       p.owner = -1; p.seconds = 0;
       if (e.other == me) p.volume = 1.12f;                        // what hurts me matters more
       audio_.cue("hit", e.fx, p);
+      if (fighters[size_t(e.other)].shield > 0) audio_.cue("guarded", {}, p);
       if (e.amount >= kWeighs) audio_.cue("weight", {}, p);         // whatever struck, a heavy blow has a body
       float& pain = pain_[size_t(e.other)];
       pain += e.amount;
@@ -86,6 +90,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
       audio_.cue("hurt", w.def(fighters[size_t(e.other)].def).id, p);
       break;
     }
+    case EventKind::Broken: p.seconds = 0; audio_.cue("interrupted", def.id, p); break;
     // Things on the ground go by their own names, creatures by theirs.
     case EventKind::Picked: if (ability) p.seconds = 0, audio_.cue("picked", ability->id, p); break;
     case EventKind::Placed:
@@ -208,7 +213,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
 void Sounds::menu(const char* what) { Play flat; flat.placed = false; if (what) audio_.cue("menu", what, flat); }
 void Sounds::cue(const char* cue, const char* what, glm::vec2 pos) { Play p; p.pos = pos; audio_.cue(cue, what, p); }
 void Sounds::struck(bool head) { Play flat; flat.placed = false; audio_.cue("marker", head ? "head" : "body", flat); }
-void Sounds::refused() { Play flat; flat.placed = false; audio_.cue("refused", {}, flat); }
+void Sounds::refused(const char* why) { Play flat; flat.placed = false; audio_.cue("refused", why, flat); }
 void Sounds::menuFrame(float dt, const std::string& whose, bool grand, bool audible) {
   constexpr float kDwells = .45f;             // seconds that a fighter is looked at before its music is fetched
   dwelt_ = whose == chosen_ ? dwelt_ + dt : 0, chosen_ = whose;
@@ -224,6 +229,7 @@ void Sounds::step(const World& w, int fighter, glm::vec2 pos, bool heard) {
   if (!heard) return;
   Play p; p.pos = pos;
   audio_.cue("step", w.def(w.fighters()[size_t(fighter)].def).id, p);
+  ground(w.fighters()[size_t(fighter)], pos);
 }
 
 void Sounds::begin(glm::vec2 ear, glm::vec2 right) { audio_.ear(ear, right); rays_ = -1; }

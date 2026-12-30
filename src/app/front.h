@@ -35,7 +35,7 @@ struct Gauntlet {
   int me = 0, level = 1, stage = 1, lives = kLives;      // level: of the bots in the middle of it
   std::array<int, kFights> foes{};
   std::array<uint8_t, kItems> items{}, imbued{};
-  enum class Last { None, Won, Lost } last = Last::None;
+  enum class Last { None, Won, Lost, Left } last = Last::None;
   bool best = false;                            // it is over, and nobody came further with this fighter
   int beaten() const { return stage - 1; }
   bool done() const { return stage > kFights; }
@@ -56,13 +56,14 @@ public:
   void against();                               // on to the choice of an opponent, after a practice
   void results(const MatchReport&, Progress::Gain);
   MatchPlan fight() const;                      // what Ask::Fight is about
-  void fought(bool won, Progress::Gain, const Fighter&);      // a fight of the gauntlet is over; with whatever the player carries
+  void fought(const MatchReport&, bool won, Progress::Gain, const Fighter&);      // a fight of the gauntlet is over; with whatever the player carries
   void settle();                                // finds somebody for every place in a larger match that was left to chance
   void repeat(uint32_t seed) { random_ = Random(seed); }        // the same ones every time
   void close() { screen_ = Screen::Closed; }
   Ask update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt, bool lobbyWaits);
   void draw(FrameScene&, glm::vec2 screen) const;
   const char* sound() const { return sound_; }
+  const std::string& chose() const { return chose_; }      // the id of the fighter that the player has just taken, for its sound
   std::string theme() const;                    // whose music fits what is shown: the fighter that is looked at, the winner, or nobody in particular
   bool titled() const { return screen_ == Screen::Title; }
   MatchPlan plan;
@@ -106,6 +107,7 @@ private:
   void drawResults(Ui&) const;
   void drawDetails(Ui&) const;                  // what did the damage, instead of the numbers
   void drawRun(Ui&) const;
+  void runButtons(Ui&) const;
   void drawCareer(Ui&) const;
   std::string botName() const { return std::string(kLevels[plan.run ? run_.levelOf(run_.stage) : plan.level].name) + " bot"; }
   void drawDuel(Ui&) const;                     // the two side by side
@@ -117,7 +119,7 @@ private:
   Stage& stage_;
   Progress& progress_;
   Progress::Gain gain_;
-  bool mastery_ = false, offer_ = false, details_ = false;
+  bool mastery_ = false, offer_ = false, details_ = false, sure_ = false;     // sure_: "Give up" has been pressed once
   Gauntlet run_;
   int fought_ = 1;                              // the level of the bots in the match that the results are about
   Random random_;
@@ -125,7 +127,9 @@ private:
   Focus focus_;
   SettingsPage settingsPage_;
   MatchReport report_;
+  void tally(float before);                     // what is heard while the points are counted
   const char* sound_ = nullptr;
+  std::string chose_;
   int shown_ = 0, want_ = -1;                   // want_: under the pointer, but not for long enough yet
   std::array<int, 5> wanted_{-1, -1, -1, -1, -1};  // who should come when there are several, from seat 1 on; -1 = anybody
   int seat_ = 1;                                // which of them is being chosen

@@ -235,7 +235,7 @@ void Game::clockwork(const Event& e, bool shown) {
       if (e.kind == EventKind::Lent) {
         gates_.push_back({e.pos, faced(std::clamp(std::remainder(angleOf(e.dir), kPi), -.45f, .45f)), kGate});
         twin.appear = .2f;
-        if (shown) effects_.crossed(e.pos, 1.f, angleOf(e.dir), kGold, .8f), hud_.word(above(o.pos), "From tomorrow", true);
+        if (shown) effects_.crossed(e.pos, 1.f, angleOf(e.dir), kGold, .8f);
       } else {
         twin.before = f.pos;                       // out of the same body
         if (shown) effects_.made(e.kind == EventKind::Enacted ? f.pos : o.pos, kIvory), camera_.shake(.14f * nearness(e.pos));
@@ -634,8 +634,7 @@ bool Hud::time(Ui& ui, const World& w, const Fighter& f) const {
     if (n > 0) line += (line.empty() ? "" : ".  ") + std::to_string(n) + (n == 1 ? " shot" : " shots") + (alarm > 0 ? n == 1 ? " flies on" : " fly on" : " stopped");
   }
   if (what.empty()) return false;
-  const bool news = hunger_ < 0 && (closes_ < 4 || (knells_ > 0 && knells_ <= 2 && knell_ < World::kKnell) || (herald_.age < 4 && !herald_.what.empty()));      // these stand in the same place
-  const glm::vec2 at(ui.room.x / 2, news ? 246.f : ui.room.y * .115f);
+  const glm::vec2 at(ui.room.x / 2, ui.room.y * .115f + 26);
   const float beat = .5f + .5f * std::sin(time_ * 14);
   ui.shade({{at.x - 240, at.y - 22}, {240, 76}}, with(kInk, 0), with(kInk, .62f), {1, 0}), ui.shade({{at.x, at.y - 22}, {240, 76}}, with(kInk, .62f), with(kInk, 0), {1, 0});
   ui.text(at, what, {24, kBone, kTitle, .05f, 1});

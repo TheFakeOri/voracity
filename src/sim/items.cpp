@@ -372,12 +372,15 @@ void World::resume(int rounds, int fighter, const uint8_t (&items)[kItems], cons
     const bool known = items[i] > 0 && size_t(items[i]) <= shop().items.size();
     own.items[i] = known ? items[i] : uint8_t(0), own.imbued[i] = known ? imbued[i] : uint8_t(0);
   }
+  const Phase before = phase_;
+  phase_ = Phase::Shop;                          // or nobody would trade with them
   for (ahead_ = 0; ahead_ < std::max(0, rounds); ++ahead_)
     for (Fighter& f : fighters_) {
       if (f.brain != Brain::Bot || f.id == fighter) continue;
       f.done = false, ops.offer(f), ops.trade(f, kDone), f.done = false;
       std::fill(std::begin(f.choices), std::end(f.choices), uint8_t(0));
     }
+  phase_ = before;
   for (Fighter& f : fighters_) if (f.brain == Brain::Bot || f.id == fighter) f.health = most(f), ops.fill(f);
   events_.clear();
 }
