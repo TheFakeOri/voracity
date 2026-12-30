@@ -338,14 +338,8 @@ Input World::Ops::attend(const Fighter& self, const Fighter& owner) {
     }
   }
   head(self.along ? owner.pos + owner.vel * .14f + dirOf(round) * s.apart : sheltered(self.post));
-  if (self.along) {                              // where the player looks, all of them look, and one after the other they sting along
+  if (self.along) {                              // where the player looks, all of them look
     in.aim = owner.pos + dirOf(owner.facing) * 6.f;
-    if (!s.helps || owner.castSlot != Slot::Attack || owner.castTime < .03f + .05f * float(self.id % 4) || !w.ready(self, Slot::Attack)) return in;
-    const AbilityDef& sting = me.abilities[Slot::Attack];
-    const Fighter* foe = nullptr;
-    for (const Fighter& t : w.fighters_)
-      if (canHit(self.team, t) && !t.up() && glm::distance(t.pos, owner.castPoint) < 2.2f && (!foe || glm::distance(t.pos, owner.castPoint) < glm::distance(foe->pos, owner.castPoint))) foe = &t;
-    if (foe && glm::distance(foe->pos, self.pos) - w.def(foe->def).radius < sting.lunge + sting.effects.front().range) in.aim = foe->pos, in.hold[Slot::Attack] = !m.held[Slot::Attack];
     return in;
   }
   if ((m.seenAge -= kStep) <= 0) {               // who waits keeps an eye on whoever comes near
