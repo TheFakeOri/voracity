@@ -491,9 +491,9 @@ Off the Page is ready for the first time after 30 seconds of a round, and again 
 
 ### Vesna Cull and her flies
 
-A round starts with three flies, and there can be up to five. You fly one of them. Those really close to it come along (within 1.4 metres, and until they are 4 metres behind). All others stay where they are and let you see what is around them. A fly you have sent somewhere stays there too, until you have been away from it and come back. Those that are with you sting along when you sting; all others only fight during the ultimate. The row of cells above the health bar shows every fly and how much is left of it: gold is the one you fly, pale edges mark the one a right click takes, darker ones wait somewhere. The small map shows where they are and what they see, and an eye opens under a fly that waits. It turns red when an enemy comes near.
+A round starts with three flies, and there can be up to five. You fly one of them. Those really close to it come along (within 1.4 metres, and until they are 4 metres behind). All others stay where they are and let you see what is around them. A fly you have sent somewhere stays there too, until you have been away from it and come back. None but the one you fly fights, except during the ultimate. The row of cells above the health bar shows every fly and how much is left of it: gold is the one you fly, pale edges mark the one a right click takes, darker ones wait somewhere. The small map shows where they are and what they see, and an eye opens under a fly that waits. It turns red when an enemy comes near.
 
-Each fly has a health of its own, about a sixteenth of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
+Each fly has a health of its own, about a fifteenth of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
 
 **Dread.** Red eyes open around an enemy whom the flies frighten, up to ten of them, and each one makes everything the flies do to that enemy 5% stronger. The number also stands above their health bar. There are two ways to open them:
 
@@ -504,12 +504,12 @@ When the swarm is gone they close again, one every 1.6 seconds.
 
 | Ability | What it does |
 |---|---|
-| Coffin Nail (left click) | A sting: the fly darts at the enemy you point at, up to 1.1 metres, and back again. Flies that are with you sting right after you. |
+| Coffin Nail (left click) | A sting: the fly darts at the enemy you point at, up to 1.1 metres, and back again. |
 | Switch (right click, wheel or V) | Right click changes to the fly closest to the nearest opponent; a mark on the ground shows which one that is. Pressed again right away it goes to the next closest. The wheel and V go through all of them in turn. |
 | Last Rites (1) | The fly swells for half a second and bursts, with heavy damage to everybody within 2.5 metres. The fly is gone and you go on in the next one. It costs no health. Ready again after 5 seconds, whichever fly you are in. |
 | One More (2) | One more fly hatches. Ready every 4.5 seconds. |
 | A Place for Each (3) | Each click sends one of the other flies to the pointer, while you go on flying. The closest one goes. Pressed again, it shows the whole map, so you can send them anywhere, and a third time it calls all that have no new place yet to where you are now. Right click ends it early. |
-| Between Two Ticks (Space) | For half a second you see the world five times slower, and fly at your normal speed. The next tenth of a second it runs five times faster, and then you are level with everybody else. You can only move meanwhile, and this fly can't be hurt. Enemies see a glowing grey cloud, as wide as you can have come, and your real place after 0.6 seconds. |
+| Between Two Ticks (Space) | For half a second you see the world five times slower, and fly at your normal speed. The next tenth of a second it runs five times faster, and then you are level with everybody else. You can only move meanwhile, and this fly can't be hurt. Enemies see a thick grey cloud with a bright edge, as wide as you can have come, and your real place after 0.6 seconds. You see its edge, too. |
 | The Hundred Eyes (R) | For six seconds every fly hunts the enemies near it, stings them, and bursts when it is badly hurt, when that finishes somebody off, but then no more flies than it takes. Every other one also bursts when the hunt is nearly over. All flies take half the damage. It gets dark, and eyes open in the ground around her that close one after the other as the time runs out. |
 
 ### Paradox and his time
