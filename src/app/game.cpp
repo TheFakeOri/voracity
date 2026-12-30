@@ -36,19 +36,36 @@ Game::Game(Content& content, const Roster& roster, bool versusBot, int level, ui
   opponent_ = content.playable(1) ? 1 : 0;
   newMatch();
 }
-glm::vec3 Game::teamColor(int team) const { return team == kWild ? glm::vec3(.24f, .19f, .12f) : team == world_->fighters()[size_t(me_)].team ? glm::vec3(.13f, .30f, .48f) : glm::vec3(.48f, .11f, .065f); }
+glm::vec3 Game::teamColor(int team) const {
+  const bool own = team == world_->fighters()[size_t(me_)].team;
+  return team == kWild ? glm::vec3(.24f, .19f, .12f) : sides() ? lightOf(own ? tone::kOwn : tone::kFoe) : own ? glm::vec3(.13f, .30f, .48f) : glm::vec3(.48f, .11f, .065f);
+}
+int Game::foeOf(const Fighter& f) const {
+  if (!crowd() || teamed() || f.team == world_->fighters()[size_t(me_)].team || f.wild()) return -1;
+  int n = 0;
+  for (const Fighter& o : world_->fighters()) n += o.brain != Brain::Creature && !o.twin && o.team != world_->fighters()[size_t(me_)].team && o.team < f.team;
+  return n;
+}
 glm::vec3 Game::colorOf(const Fighter& f) const {
   const bool mine = f.id == me_ || (f.brain == Brain::Creature && f.owner == me_);
-  return !mine && f.team == world_->fighters()[size_t(me_)].team ? glm::vec3(.09f, .37f, .29f) : teamColor(f.team);
+  if (const int n = foeOf(f); n > 0) return lightOf(foeTone(n));
+  return !mine && f.team == world_->fighters()[size_t(me_)].team ? sides() ? lightOf(tone::kMate) : glm::vec3(.09f, .37f, .29f) : teamColor(f.team);
 }
 glm::vec4 Game::toneOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
-  return id == me_ || (f.brain == Brain::Creature && f.owner == me_) ? tone::kOwn : f.team == world_->fighters()[size_t(me_)].team ? tone::kMate : f.wild() ? tone::kBrass : tone::kFoe;
+  return id == me_ || (f.brain == Brain::Creature && f.owner == me_) ? tone::kOwn : f.team == world_->fighters()[size_t(me_)].team ? tone::kMate : f.wild() ? tone::kBrass : foeTone(std::max(0, foeOf(f)));
 }
 std::string Game::nameOf(int id) const {
   const Fighter& f = world_->fighters()[size_t(id)];
   return f.brain != Brain::Creature && size_t(id) < mode_.names.size() ? mode_.names[size_t(id)] : content_.defs[size_t(f.def)].name;
 }
+// The last blow has been shown again. Whoever won goes on at once, whoever lost can read why for a moment.
+void Game::replayed() {
+  seenAgain_ = true;
+  if (!offline_ || match_ || world_->matchOver() || world_->phase() != Phase::RoundOver) return;
+  offline_->rest(world_->phaseTime() + (stats_.recap().there && !crowd() ? 3.4f : .15f));
+}
+void Game::goOn() { if (seenAgain_ && offline_ && !match_ && !world_->matchOver() && world_->phase() == Phase::RoundOver) offline_->rest(world_->phaseTime() + .1f); }
 int Game::nearestFoe(int fighter) const {
   const auto& all = world_->fighters();
   int best = -1;
@@ -98,8 +115,8 @@ void Game::newMatch() {
   for (const auto& [who, team] : all) teams.push_back(team);
   const std::vector<glm::vec2> at = offline_->places(teams);
   for (size_t i = 0; i < all.size(); ++i) {
-    offline_->addFighter(all[i].first, all[i].second, i == 0 ? Brain::Human : versusBot_ ? Brain::Bot : Brain::Dummy, at[i]);
-    if (i) offline_->setLevel(int(i), BotLevel(level_));
+    offline_->addFighter(all[i].first, all[i].second, i == 0 ? (selfPlay_ ? Brain::Bot : Brain::Human) : versusBot_ ? Brain::Bot : Brain::Dummy, at[i]);
+    if (i || selfPlay_) offline_->setLevel(int(i), BotLevel(level_));
   }
   offline_->camps(camps_ && rounds_ > 0), offline_->prizes(camps_ && rounds_ > 0);
   offline_->seat();
@@ -677,6 +694,11 @@ bool Game::step() {
   lesson_.step(truth(), me_);
   if (lesson_.advanced() && sounds_) sounds_->menu(lesson_.done() ? "victory" : "lock");
   stats_.step(truth());
+  if (offline_ && !match_) {                  // a moment longer for whoever wants to know what felled them
+    const bool tells = stats_.recap().there && !crowd();
+    if (truth().phase() != Phase::RoundOver) offline_->rest(World::kRoundOver);
+    else if (!seenAgain_ && tells) offline_->rest(World::kRoundOver + 1.6f);
+  }
   return true;
 }
 
@@ -778,7 +800,7 @@ void Game::handle(const Event& e) {
       if (const Kit* k = kit(i); k && fighters[i].act != Act::Dead && fighters[i].team == int(e.amount)) views_[i].actor.begin(k->win, views_[i].actor.facing());
     return;
   }
-  if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
+  if (e.kind == EventKind::RoundStart) { hud_.roundStarted(), seenAgain_ = false; return; }
   if (middle(e)) return;
   if (e.kind == EventKind::Hunger) { camera_.shake(.4f); if (e.pick == 0) hud_.closes(); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
@@ -903,6 +925,10 @@ void Game::handle(const Event& e) {
       if (shown || e.other == me_) hud_.damage(ground(e.pos, content_.looks[size_t(fighters[size_t(e.other)].def)].height + .6f), e.amount, e.type, e.other == me_,
                   fighters[size_t(e.other)].pos.x < fighters[size_t(e.fighter)].pos.x ? -1.f : 1.f);   // on the side away from the attacker
       if (const Effect* x = effectOf(e); x && x->brittle) crumble(e, x->index);
+      if (e.other == me_ && valid(e.fighter) && e.fighter != me_ && !bleeding && e.amount >= .5f) {
+        const Fighter& by = fighters[size_t(e.fighter)];       // whoever can't be seen isn't given away: only the way the blow came from is
+        hud_.struck(views_[size_t(e.fighter)].seen > .5f && by.act != Act::Dead ? safeDir(by.pos - fighters[size_t(me_)].pos, -e.dir) : safeDir(-e.dir, {0, 1}), heavy);
+      }
       if (e.amount >= 13) camera_.shake((.22f + .4f * heavy) * nearness(e.pos));
       if (e.other == me_) { lookThrough(false); hurt_ = std::min(1.f, hurt_ + (light ? .12f : .35f) + .5f * heavy); if (!bleeding) camera_.shake(light ? .05f : .18f); }
       break;
@@ -1202,10 +1228,11 @@ void Game::handle(const Event& e) {
       blow_ = valid(e.other) && e.other != e.fighter ? e.other : -1;
       if (int by = e.other; crowd()) {
         if (valid(by) && fighters[size_t(by)].brain == Brain::Creature) by = fighters[size_t(by)].owner;
+        const bool wild = valid(e.other) && fighters[size_t(e.other)].wild();
         if (!valid(by) || by == e.fighter) by = -1;
         if (e.fighter == me_) killer_ = by;
         const auto who = [&](int id) { return id == me_ ? std::string("You") : nameOf(id); };
-        hud_.fell(by < 0 ? "" : who(by), by < 0 ? tone::kDim : toneOf(by), who(e.fighter), toneOf(e.fighter));
+        hud_.fell(wild ? world_->def(fighters[size_t(e.other)].def).name : by < 0 ? "" : who(by), wild ? tone::kBrass : by < 0 ? tone::kDim : toneOf(by), who(e.fighter), toneOf(e.fighter));
       }
       break;
     case EventKind::Noted: case EventKind::Sung: {
@@ -1653,6 +1680,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   camera_.update(real, eye, lean, (padded_ ? padLook() * glm::vec2(1, -1) : pointerNdc) * (eye_ == me_ ? 1.f : .3f));
   see(real);
   hud_.update(real, *world_, me_);
+  if (glm::vec2 at; camera_.project(ground(views_[size_t(me_)].pos), {1, 1}, at)) left_ = at.x < .44f || (left_ && at.x < .56f);
   if (sounds_) sounds_->frame(*world_, me_, eye, out_ < .5f ? eyes_.right() : glm::vec2(1, 0), real, ahead(), [&](glm::vec2 p) { return inView(p); });
 }
 
@@ -2376,7 +2404,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (night_ > 0 && !posed && !lens) scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(.46f, .30f, .30f), night_), scene.env.iblIntensity *= 1 - .38f * night_, scene.env.vignette += .30f * night_;
   const float dreads = posed || lens || me().act == Act::Dead ? 0.f : saturate((views_[size_t(me_)].dread - 5) / 5), heart = std::pow(.5f + .5f * std::sin(time_ * 7.8f), 4.f);
   if (dreads > 0) scene.env.vignette += .30f * dreads;
-  scene.env.hurt = posed ? 0.f : std::max({hurt_ * .3f, low, dreads * (.06f + .12f * heart), bitten_ * (.19f + .06f * std::sin(time_ * 7))});
+  scene.env.hurt = posed ? 0.f : (calm_ ? .45f : 1.f) * std::max({hurt_ * .3f, low, dreads * (.06f + .12f * heart), bitten_ * (.19f + .06f * std::sin(time_ * 7))});
   for (size_t i = 0; i < fighters.size(); ++i) {
     const Fighter& f = fighters[i];
     if (!posed && !lens && !door && world_->swarms(f)) swarm(scene, i);
@@ -2390,7 +2418,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     const glm::vec3 team = colorOf(f);
     Instance body = fighterInstance(i);
     body.rim = glm::vec3(.05f) + team * .12f;
-    body.flash = glm::vec3(1.f, .93f, .85f) * (v.flash * v.flash * .22f);
+    body.flash = glm::vec3(1.f, .93f, .85f) * (v.flash * v.flash * (calm_ ? .07f : .22f));
     if (f.slowed > 0 || world_->drag(f) < 1) body.tint = {.62f, .82f, 1.1f, 1};
     if (f.invulnerable > 0) body.rim = glm::vec3(.22f) + team * .2f;
     if (world_->swarms(f) || f.fly) {              // about to burst, or on the hunt
@@ -2583,11 +2611,12 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     float over = 0;                                       // a swarm all over somebody: its name goes above theirs
     if (world_->swarms(f) && int(i) != me_) for (const Fighter& o : fighters) if (o.team != f.team && !o.fly && o.act != Act::Dead && views_[size_t(o.id)].seen > .5f) over = std::max(over, content_.looks[size_t(o.def)].height * .7f * smooth((1.8f - glm::distance(views_[size_t(o.id)].pos, views_[i].pos)) / .7f));
     if (!onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(f.def)].height + .6f + 2.6f * saturate(f.height) + over), at)) continue;
+    if (mode_.versus && !eyes && at.y > 0) at.y = std::max(at.y, Hud::topOf(screen, at.x));      // clear of the scores
     const glm::vec2 room = Hud::barRoom(screen, f);       // bars of fighters standing together stack instead of covering each other
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
     placed.emplace_back(at, room.y);
-    hud_.bar(scene, at, screen, toneOf(int(i)), *world_, content_, f, views_[i].health, f.stunned > 0 ? "Stunned" : f.blinded > .3f ? "Blinded" : f.fly ? std::string() : secondOf(f) ? secondOf(f) : crowd() ? nameOf(int(i)) : world_->def(f.def).name, f.stunned > 0 || f.blinded > .3f, f.team == fighters[size_t(me_)].team ? 0.f : world_->due(f, fighters[size_t(me_)]));
+    hud_.bar(scene, at, screen, toneOf(int(i)), *world_, content_, f, views_[i].health, f.stunned > 0 ? "Stunned" : f.blinded > .3f ? "Blinded" : f.fly ? std::string() : secondOf(f) ? secondOf(f) : f.wild() ? std::string() : int(i) == me_ && !replaying() ? std::string("You") : crowd() ? nameOf(int(i)) : world_->def(f.def).name, f.stunned > 0 || f.blinded > .3f, f.team == fighters[size_t(me_)].team ? 0.f : world_->due(f, fighters[size_t(me_)]));
   }
   if (truth().window().owner == me_ && other_.on() && opened_ > .5f && !posed && !lens)          // who these outlines are
     for (size_t i = 0; i < other_.bodies.size(); ++i) {
@@ -2610,8 +2639,15 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   for (size_t i = 0; i < fighters.size() && !eyes && !lens && !posed; ++i) {      // only those who can be seen, or the bar would tell where the others are
     glm::vec2 feet, head;
     if (fighters[i].act == Act::Dead || absent(fighters[i]) || int(i) == me_ || (fighters[i].fly && fighters[i].owner == me_) || Rifts::gone(fighters[i]) || views_[i].seen < .5f || (fighters[i].cover && fighters[i].team != me().team)) continue;
-    if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * saturate(views_[i].seen * 2 - 1));
+    if (onScreen(ground(views_[i].pos, views_[i].up), feet) && onScreen(ground(views_[i].pos, views_[i].up + content_.looks[size_t(fighters[i].def)].height), head)) {
+      const float there = saturate(views_[i].seen * 2 - 1);
+      mode.under = std::max(mode.under, Hud::hides(screen, feet, head) * there), mode.over = std::max(mode.over, Hud::covers(screen, feet, head) * there), mode.beside = std::max(mode.beside, Hud::coversPicture(screen, feet, head, !left_) * there);
+    }
   }
+  if (glm::vec2 feet, head; !eyes && !lens && !posed && me().act != Act::Dead && onScreen(ground(views_[size_t(me_)].pos), feet) && onScreen(ground(views_[size_t(me_)].pos, 1.8f), head)) mode.over = std::max(mode.over, Hud::covers(screen, feet, head)), mode.beside = std::max(mode.beside, Hud::coversPicture(screen, feet, head, !left_));
+  mode.left = left_, mode.scores = scores_, mode.again = seenAgain_, mode.report = &stats_.report();
+  if (!replaying() && rounds_ + int(match_ != nullptr) > 0 && (!crowd() || world_->phase() == Phase::RoundOver || down_ < 9)) mode.recap = &stats_.recap();
+  for (const Fighter& f : fighters) mode.tones.push_back(toneOf(f.id));
   mode.marks = marks();
   mode.songs = songs_, mode.moves = moves_, mode.victor = winner, mode.drafting = input_.draft, mode.watching = eye_ == me_ ? -1 : eye_;
   if (input_.hold[Attack] || eyes) mode.pointer = glm::vec2(-1);      // in the middle of a fight nobody wants to read

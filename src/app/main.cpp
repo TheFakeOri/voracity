@@ -223,9 +223,10 @@ int run(const Options& options) {
   if (options.map.empty() && begins) map = front.plan.map; else front.plan.map = map;
   content.enter(map);
   Game game(content, roster, options.versusBot, options.level < 0 ? front.plan.level : options.level, options.seed, options.log, &sounds);
+  game.selfPlay(scripted && options.selfPlay);
   game.keep(&progress);
   Game again(content, roster, &sounds);      // plays the last seconds of a round once more
-  bool showing = false;
+  bool showing = false, wasShowing = false;
   game.setSongs(settings.songs);
   Builds& builds = game.builds();
   if (!content.shop.items.empty() && !loadAdvice(assets + "/builds.json", content.shop, builds.advice, error)) logLine("no items are recommended for anybody: " + error);
@@ -258,6 +259,8 @@ int run(const Options& options) {
   window.showCursor(false, false);
   bool aiming = false, cursorless = false, captured = false, failed = false, hadCompany = false, hadToWait = false;
   int wasStill = 0;                       // 1: the fight stands still, 2: its music as well
+  constexpr float kHeld = .35f;
+  float viewed = 0;                       // how long the button of the controller has been held
   int matchNumber = 0;
   float accumulator = 0, waiting = 0;
   double last = glfwGetTime(), scriptTime = 0;
@@ -441,7 +444,10 @@ int run(const Options& options) {
       const InputLayer keys = settings.keys.translate(input, game.eyed());
       if (keys.keyPressed(GLFW_KEY_H) || input.padPressed(Pad::View)) game.toggleMoves();
       if (!online && game.opening() && (input.confirmed() || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
-      if (input.confirmed()) game.skipEnding();
+      if (input.confirmed()) game.skipEnding(), game.goOn();
+      viewed = input.padDown(Pad::View) ? viewed + dt : 0;
+      if (viewed >= kHeld && viewed - dt < kHeld && !game.training()) game.toggleMoves();       // a tap lists the abilities, holding it shows the scores
+      game.showScores(!game.training() && (keys.keyDown(GLFW_KEY_TAB) || viewed >= kHeld));
       game.hurry(input.keyDown(GLFW_KEY_SPACE) || input.padDown(Pad::A));
       if (game.practised() && !progress.of(game.character()).practised) progress.practised(game.character());
       if (game.practising() && input.keyPressed(GLFW_KEY_ENTER)) {
@@ -461,7 +467,7 @@ int run(const Options& options) {
     const bool staged = front.open() || lobby.open(), anyMenu = menu.open() || staged, paused = anyMenu && !game.online();      // an online match goes on behind the menu
     if (staged) stage.update(content, dt, input.padded() ? glm::vec2(0) : ndc), sounds.menuFrame(dt, front.open() ? front.theme() : "", !front.open() || !front.titled(), settings.music > 0);
     setVolume();
-    game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp), game.setLook(float(settings.look) / 100), game.setBeat(settings.beat);
+    game.setTaste(float(settings.shake) / 100, settings.numbers, settings.aimHelp), game.setLook(float(settings.look) / 100), game.setBeat(settings.beat), game.setCalm(settings.calm), again.setCalm(settings.calm), sides(settings.sides), hudSize(float(settings.hud) / 100);
     if (settings.songs != game.songs()) settings.songs = game.songs(), settings.changed = true;
     const bool pointing = anyMenu || game.shopping();
     const bool capture = !pointing && window.live && game.looking();
@@ -480,6 +486,7 @@ int run(const Options& options) {
     game.quiet(showing);
     again.setAspect(screen.x / screen.y), again.setTaste(float(settings.shake) / 100, settings.numbers, false);
     if (showing && !paused) showing = again.playBack(frameTime);
+    if (std::exchange(wasShowing, showing) && !showing) game.replayed();
     if (!paused && !(showing && !game.online())) {
       if (anyMenu || showing || game.opening() || game.shopping()) game.idle();
       else game.collectInput(settings.keys.translate(input, game.eyed()), ndc, dt);

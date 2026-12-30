@@ -4,6 +4,7 @@
 #include "render/renderer.h"
 #include "roster.h"
 #include "sim/sim.h"
+#include "match_stats.h"
 #include "ui.h"
 #include "view_camera.h"
 namespace vor {
@@ -36,6 +37,15 @@ struct HudMode {
   std::vector<Body> bodies{};                          // always in the same places
   float under = 0;                                     // 0..1, how much of a fighter in view the abilities at the bottom would hide, see Hud::hides
   const std::string& name(int fighter) const { static const std::string none; return size_t(fighter) < names.size() ? names[size_t(fighter)] : none; }
+  std::vector<glm::vec4> tones{};                      // by fighter: whose side they are on, or which opponent
+  glm::vec4 tone(int fighter) const { return size_t(fighter) < tones.size() ? tones[size_t(fighter)] : tone::kFoe; }
+  const MatchReport* report = nullptr;                 // for the scores
+  const Recap* recap = nullptr;                        // how the player has fallen, while that is news
+  bool scores = false;                                 // the key for them is held
+  bool again = false;                                  // the last blow has been shown once more, so the round needs no second banner
+  float over = 0;                                      // as `under`, for the scores at the top
+  float beside = 0;                                    // and for the picture of a camera
+  bool left = false;                                   // the fighter is on the left, so what can move aside is on the right; else the other way round
   bool practice = false;                               // a panel of its own is where the title would be
 };
 struct HealthView { float chip = 1, hold = 0; };       // the pale part of the bar that follows a hit after a moment
@@ -49,12 +59,13 @@ public:
   void word(glm::vec3 pos, const char* text, bool good = false);          // rises like a number
   void earned(glm::vec3 pos, int gold);                // rises too, and the purse lights up
   void note(const std::string& text, glm::vec3 color); // a line above the health for a while: what was found
+  void struck(glm::vec2 from, float strength);         // the player was hit, from this way
   void refuse(int slot, std::string why);              // the key of this ability can do nothing now
   void broken(int slot);                               // its cast was interrupted
   void fell(const std::string& by, glm::vec4 byColor, const std::string& who, glm::vec4 whoColor);      // a line at the side for a while; by: "" = nobody
   void roundWon(int winningTeam, int playerTeam, int fighter);      // -1 = draw; fighter: who was left
   void roundStarted();
-  void herald(const std::string& what, const std::string& line, glm::vec4 color) { herald_ = {what, line, color, 0}; }      // news for everybody, across the top
+  void herald(const std::string& what, const std::string& line, glm::vec4 color);      // news for everybody, across the top
   void closes() { if (!closing_) closes_ = 0; closing_ = true; }      // the safe area begins to shrink. Once a round is enough, even if somebody goes back to before it did
   void knell();                                        // the bell shows where everybody is, see ArenaDef::knell
   void sprung(int place) { if (place >= 0 && place < kItems) itemSprung_[place] = 1; }   // one of the player's items has done something
@@ -65,6 +76,9 @@ public:
   void update(float dt, const World&, int player);
 
   static glm::vec2 barRoom(glm::vec2 screen, const Fighter&);    // pixels a bar needs
+  static float covers(glm::vec2 screen, glm::vec2 feet, glm::vec2 head);      // the same for the scores at the top
+  static float coversPicture(glm::vec2 screen, glm::vec2 feet, glm::vec2 head, bool left);      // and for the picture of a camera
+  static float topOf(glm::vec2 screen, float x);       // pixels: below this, names and bars are clear of the scores
   static float hides(glm::vec2 screen, glm::vec2 feet, glm::vec2 head);       // 0..1, how much of a body between these two pixels stands behind the abilities
   void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World&, const Content&, const Fighter&, const HealthView&, const std::string& name, bool alarm, float due = 0) const;   // over a head; alarm: the name is something that has happened to them; due: the damage that the player could call in from them
   void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, int player, const HudMode&) const;
@@ -94,7 +108,10 @@ private:
   void score(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void clock(Ui&, const World&) const;
   void crowd(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;      // instead of score() with more than two
-  void standings(Ui&, glm::vec2 centre, const Content&, const Roster&, const World&, int player) const;          // rounds won
+  void standings(Ui&, glm::vec2 centre, const Content&, const Roster&, const World&, int player, const HudMode&) const;          // rounds won
+  void scores(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;      // everybody in a table
+  float recap(Ui&, glm::vec2 top, const Content&, const Roster&, const World&, int player, const HudMode&) const;      // what felled the player; top: the middle of its upper edge. Returns the height
+  void blows(Ui&, const ViewCamera&, glm::vec2 screen, const Fighter&) const;
   void watching(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void opening(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
   void ending(Ui&, const Content&, const Roster&, const World&, int player, const HudMode&) const;
@@ -104,7 +121,10 @@ private:
   std::vector<Number> numbers_;
   struct Note { std::string text; glm::vec3 color; float age = 0; };
   std::vector<Note> notes_;
-  struct Herald { std::string what, line; glm::vec4 color{1}; float age = 100; } herald_;
+  struct Herald { std::string what, line; glm::vec4 color{1}; float age = 100; bool known = false; } herald_;
+  std::vector<std::string> heralded_;                    // what has been explained in this match already
+  struct Struck { glm::vec2 from; float strength, age; };
+  std::vector<Struck> struck_;
   void marks(Ui&, const ViewCamera&, glm::vec2 screen, const World&, const Fighter&, const HudMode&) const;
   struct Held { uint8_t code; float age = 0, x = -1; };  // x: its place in the hand, -1 = still in the deck
   std::vector<Held> held_, played_;                      // the hand in order, and cards that have just left it

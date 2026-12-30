@@ -874,6 +874,7 @@ public:
   // Whoever wins this many rounds wins the match, 0 = it never ends. The safe area of a round closes until nothing is left of it after `limit` seconds,
   // 0 = it never does.
   void hasten(int fighter) { for (int s = 0; s < SlotCount; ++s) if (s != Attack && s != AltAttack) fighters_[size_t(fighter)].cooldown[s] = std::min(fighters_[size_t(fighter)].cooldown[s], 1.f); }      // for practice: nobody waits long for anything
+  float pause() const { return rest_; }                  // how long that is
   void rest(float seconds) { rest_ = seconds; }          // between a round and the next one
   void playTo(int rounds, float limit = 0) { toWin_ = rounds, limit_ = limit; }
   void opening(float seconds) { phaseTime_ = -seconds; } // before the first countdown everybody stands still for that long
@@ -963,6 +964,9 @@ public:
   const ItemDef* item(const Fighter& f, int place) const { return place >= 0 && place < kItems && f.items[place] ? &shop().items[size_t(f.items[place] - 1)] : nullptr; }
   int placeOf(const Fighter& f, int item) const { for (int i = 0; i < kItems; ++i) if (int(f.items[i]) == item + 1) return i; return -1; }
   int keyed(const Fighter& f, int key) const { for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->power.when == When::Key && key-- == 0) return i; return -1; }   // the place that this key uses, or -1
+  // A match that goes on where another one ended: it begins with this round of a draft, `fighter` carries what it had, and each bot what it would have drafted
+  // until then. After market() and seat(), before the first step.
+  void resume(int round, int fighter, const uint8_t (&items)[kItems], const uint8_t (&imbued)[kItems]);
   bool betweenRounds() const { return market_ == Market::Rounds || market_ == Market::Draft; }
   int draftTier() const { const std::vector<int>& t = shop().draftTiers; return t.empty() ? 1 : t[std::min(size_t(round_ - 1), t.size() - 1)]; }   // of what is offered before this round
   int placeFor(const Fighter& f, int item) const;            // where it would go, or -1 if there is no room. In a draft the weakest one makes room

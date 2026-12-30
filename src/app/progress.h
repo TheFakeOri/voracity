@@ -29,7 +29,15 @@ private:
 };
 class Progress {
 public:
-  struct One { int points = 0, matches = 0, wins = 0; bool practised = false, met = false; std::map<std::string, float> done; Look look; };      // met: the practice has been offered
+  struct One { int points = 0, matches = 0, wins = 0; bool practised = false, met = false; int run = 0; std::map<std::string, float> done; Look look; };      // met: the practice has been offered
+  // One match that is over, for the career. The newest comes last.
+  struct Past { int me = -1, rival = -1, fighters = 2, map = 0, level = 1, mine = 0, theirs = 0, place = 1; bool won = false, online = false, teams = false, run = false; float seconds = 0, dealt = 0; long long at = 0; };   // rival: in a duel; level: of the bots; run: part of a gauntlet; at: seconds since 1970
+  static constexpr size_t kPast = 60;
+  const std::vector<Past>& past() const { return past_; }
+  int streak() const { return streak_; }         // matches won in a row until now
+  int longest() const { return longest_; }
+  int run(int def) const { return of(def).run; } // the most opponents beaten in one gauntlet
+  bool ran(int def, int beaten);                 // a gauntlet is over. True for a new best
   // What a match has brought.
   struct Gain { int def = -1, points = 0, before = 0; std::vector<std::string> news; };         // before: the points until then
   explicit Progress(const Mastery& m) : mastery(m) {}
@@ -46,11 +54,13 @@ public:
   void practised(int def) { edit(def).practised = edit(def).met = true, save(); }
   void met(int def) { edit(def).met = true, save(); }
   void event(const World&, const Event&, int me);               // of a real match
-  Gain finish(const MatchReport&, int level);                   // level: of the bots
+  Gain finish(const MatchReport&, int level, int map = 0, bool run = false);      // level: of the bots; run: in a gauntlet
   const Mastery& mastery;
 private:
   One& edit(int def) { return all_[def]; }
   std::map<int, One> all_;                       // by character
+  std::vector<Past> past_;
+  int streak_ = 0, longest_ = 0;
   std::vector<std::string> ids_;
   std::string file_;
   std::vector<std::pair<int, std::string>> fresh_;      // challenges done since the last results, by character

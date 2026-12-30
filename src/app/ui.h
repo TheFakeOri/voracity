@@ -8,10 +8,16 @@ namespace vor {
 // The look of everything drawn over the game: ink, bone and brass. Colours are what the screen shows.
 namespace tone {
 inline constexpr glm::vec4 kInk(.018f, .019f, .024f, 1), kCoal(.040f, .042f, .050f, 1), kSlate(.105f, .108f, .122f, 1), kBone(.925f, .895f, .835f, 1), kDim(.655f, .635f, .595f, 1),
-  kFaint(.405f, .395f, .375f, 1), kBrass(.835f, .650f, .365f, 1), kGlow(1.f, .860f, .580f, 1), kGood(.615f, .765f, .520f, 1), kBad(.880f, .385f, .285f, 1), kShield(.74f, .84f, .92f, 1),
-  kOwn(.42f, .61f, .77f, 1), kFoe(.79f, .345f, .275f, 1), kMate(.38f, .70f, .60f, 1);
+  kFaint(.405f, .395f, .375f, 1), kBrass(.835f, .650f, .365f, 1), kGlow(1.f, .860f, .580f, 1), kGood(.615f, .765f, .520f, 1), kBad(.880f, .385f, .285f, 1), kShield(.74f, .84f, .92f, 1);
+extern glm::vec4 kOwn, kFoe, kMate;              // the player, opponents and teammates: the player can choose others, see sides()
 inline glm::vec4 with(glm::vec4 c, float a) { c.a *= a; return c; }
 }
+// Which colours tell the sides apart: 0 the usual ones, 1 and 2 for eyes that see red and green, or blue and yellow, alike.
+void sides(int palette);
+int sides();
+glm::vec4 foeTone(int n);                       // where everybody is alone, each opponent has a colour of its own, counted from 0
+glm::vec3 lightOf(glm::vec4 tone);              // the same colour for things in the world
+void hudSize(float factor);                     // of uiScale, 1 = the usual
 enum Face { kPlain = 0, kNarrow = 1, kTitle = 2, kLogo = 3 };
 struct Box {
   glm::vec2 pos{0}, size{0};
