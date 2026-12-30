@@ -25,6 +25,7 @@ const char* usage() {
          "  --replays              with --script, show the last blow of a round again\n"
          "  --progress FILE        with --script, read and keep levels and challenges here\n"
          "  --real-time            with --script, keep to the clock and use Steam\n"
+         "  --self-play            with --script, a bot plays your fighter\n"
          "  --draw-every N         with --script, draw only every Nth step\n"
          "  --sound-out FILE       with --script, write the sound to this .wav file\n"
          "  --portraits DIR        write pictures of every fighter into this folder and stop, for tools/cut_portraits.py\n"
@@ -43,6 +44,7 @@ bool parseOptions(int argc, char** argv, Options& o, std::string& error) {
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
     if (a == "--log") { o.log = true; continue; }
+    if (a == "--self-play") { o.selfPlay = true; continue; }
     if (a == "--replays") { o.replays = true; continue; }
     if (a == "--real-time") { o.realTime = true; continue; }
     if (a == "--validation") { o.validation = true; continue; }

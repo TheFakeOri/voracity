@@ -9,7 +9,21 @@ namespace vor {
 using namespace tone;
 std::string upper(std::string s) { for (char& c : s) c = char(std::toupper(static_cast<unsigned char>(c))); return s; }
 float menuScale(glm::vec2 screen) { return std::clamp(std::min(screen.x / 1600.f, screen.y / 900.f), .3f, 6.f); }
-float uiScale(glm::vec2 screen) { return std::clamp(std::pow(std::min(screen.x / 1600.f, screen.y / 900.f), .8f), .5f, 4.f); }
+namespace tone { glm::vec4 kOwn(.42f, .61f, .77f, 1), kFoe(.79f, .345f, .275f, 1), kMate(.38f, .70f, .60f, 1); }
+namespace { int palette = 0; float hudFactor = 1; }
+void sides(int to) {
+  constexpr glm::vec4 kSets[][3] = {{{.42f, .61f, .77f, 1}, {.79f, .345f, .275f, 1}, {.38f, .70f, .60f, 1}}, {{.34f, .60f, .98f, 1}, {.98f, .60f, .13f, 1}, {.78f, .88f, .98f, 1}}, {{.22f, .78f, .76f, 1}, {.94f, .28f, .34f, 1}, {.86f, .93f, .90f, 1}}};
+  palette = std::clamp(to, 0, 2);
+  tone::kOwn = kSets[palette][0], tone::kFoe = kSets[palette][1], tone::kMate = kSets[palette][2];
+}
+int sides() { return palette; }
+glm::vec4 foeTone(int n) {
+  constexpr glm::vec4 kMore[] = {{.93f, .62f, .24f, 1}, {.70f, .52f, .90f, 1}, {.72f, .80f, .34f, 1}, {.93f, .55f, .74f, 1}};
+  return n <= 0 ? tone::kFoe : kMore[(n - 1) % 4];
+}
+glm::vec3 lightOf(glm::vec4 t) { return glm::vec3(t * t) * .8f; }
+void hudSize(float f) { hudFactor = std::clamp(f, .5f, 1.5f); }
+float uiScale(glm::vec2 screen) { return hudFactor * std::clamp(std::pow(std::min(screen.x / 1600.f, screen.y / 900.f), .8f), .5f, 4.f); }
 float ease(float t) { t = 1 - saturate(t); return 1 - t * t * t; }
 float smooth(float t) { t = saturate(t); return t * t * (3 - 2 * t); }
 

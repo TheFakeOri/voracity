@@ -872,6 +872,7 @@ public:
   // Whoever wins this many rounds wins the match, 0 = it never ends. The safe area of a round closes until nothing is left of it after `limit` seconds,
   // 0 = it never does.
   void hasten(int fighter) { for (int s = 0; s < SlotCount; ++s) if (s != Attack && s != AltAttack) fighters_[size_t(fighter)].cooldown[s] = std::min(fighters_[size_t(fighter)].cooldown[s], 1.f); }      // for practice: nobody waits long for anything
+  float pause() const { return rest_; }                  // how long that is
   void rest(float seconds) { rest_ = seconds; }          // between a round and the next one
   void playTo(int rounds, float limit = 0) { toWin_ = rounds, limit_ = limit; }
   void opening(float seconds) { phaseTime_ = -seconds; } // before the first countdown everybody stands still for that long
@@ -962,8 +963,11 @@ public:
   const ItemDef* item(const Fighter& f, int place) const { return place >= 0 && place < kItems && f.items[place] ? &shop().items[size_t(f.items[place] - 1)] : nullptr; }
   int placeOf(const Fighter& f, int item) const { for (int i = 0; i < kItems; ++i) if (int(f.items[i]) == item + 1) return i; return -1; }
   int keyed(const Fighter& f, int key) const { for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->power.when == When::Key && key-- == 0) return i; return -1; }   // the place that this key uses, or -1
+  // A match that goes on where others ended: so many rounds of a draft are over already, `fighter` carries what it had, and each bot what it would have
+  // drafted until then. After market() and seat(), before the first step.
+  void resume(int rounds, int fighter, const uint8_t (&items)[kItems], const uint8_t (&imbued)[kItems]);
   bool betweenRounds() const { return market_ == Market::Rounds || market_ == Market::Draft; }
-  int draftTier() const { const std::vector<int>& t = shop().draftTiers; return t.empty() ? 1 : t[std::min(size_t(round_ - 1), t.size() - 1)]; }   // of what is offered before this round
+  int draftTier() const { const std::vector<int>& t = shop().draftTiers; return t.empty() ? 1 : t[std::min(size_t(round_ - 1 + ahead_), t.size() - 1)]; }   // of what is offered before this round
   int placeFor(const Fighter& f, int item) const;            // where it would go, or -1 if there is no room. In a draft the weakest one makes room
   Deal takes(const Fighter& f, int item) const;              // whether it could carry it, whatever it costs
   int price(const Fighter& f, int item) const;               // less what its part is worth, if that is there
@@ -1119,7 +1123,7 @@ private:
   void rebuild();
   void collapse();                                           // works out what follows from damage_
   Ground ground() const, terrain() const;                    // terrain: without what was built
-  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1; float limit_ = 0, rest_ = kRoundOver; uint32_t rng_ = 1;
+  std::vector<Event> events_; Phase phase_ = Phase::Countdown; float phaseTime_ = 0; int score_[kTeams]{}; int toWin_ = 0, round_ = 1, ahead_ = 0; float limit_ = 0, rest_ = kRoundOver; uint32_t rng_ = 1;
   bool prizeFits() const;                                // the middle stays safe long enough for one
   int inPrize(const Fighter&) const;                     // stands where it can take the prize
   bool prizes_ = false; Prize prize_;

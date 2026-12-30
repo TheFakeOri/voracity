@@ -8,9 +8,9 @@ Primary platform Windows 10/11 x64; Linux is also built (used for automated chec
 - `src/render` library `vor_render`. Vulkan only. Knows nothing of gameplay.
 - `src/audio`  library `vor_audio`: the sound device, the mixer, loading and playing cues. Knows nothing of the sim or the app.
 - `src/app`    executable `voracity`: window, input, camera, HUD, turning sim state into a render scene.
-  - `front` title, main menu, choosing fighters, versus, results. `online_menu` the lobby. `menu` the pause menu. `pages` what they share: settings, controls, lists of abilities.
+  - `front` title, main menu, choosing fighters, versus, results, the gauntlet and the career. `online_menu` the lobby. `menu` the pause menu. `pages` what they share: settings, controls, lists of abilities.
   - `stage` the 3D scene behind the menus and the camera shots on it. `hud` everything over the fight. `match_stats` counts for the results. `pad_reader` reads the controllers, on Windows in a process of its own that must start before Steam; `gamepad` chooses among what both processes see.
-  - `Hud::draw` starts with what belongs to places in the world (names, bars, numbers) and puts everything with a place of its own on a layer above. `HudMode::under` fades the abilities while a fighter the player can see stands behind them; it must never react to one who can't be seen.
+  - `Hud::draw` starts with what belongs to places in the world (names, bars, numbers) and puts everything with a place of its own on a layer above. `HudMode::under` fades the abilities while a fighter the player can see stands behind them; it must never react to one who can't be seen. `HudMode::over` and `beside` do the same for the panel at the top and the picture of a camera.
   - `ui` draws and handles all of them: the palette (`tone`), `Ui` for shapes and text in units of its own, `Focus` for choosing with pointer or keys. Menus are laid out on 1600 x 900 and scaled.
   - `lesson` and `lesson_view` the practice of a fighter, `progress` levels, challenges, colours and titles, `replay` the last blow once more, `bindings` the keys the player has chosen, `middle_view` the prize and the calls on the screen.
 - `src/launcher` executable `Play Voracity`, Windows only and on its own: downloads the assets and starts the game. See "The download".
@@ -121,6 +121,14 @@ An arena's optional `look` block sets sun, sky, fog and water (`LookDef` in `sim
 - **The replay is played, not filmed.** `Tape` keeps the world as it was at some moments and all commands since. A second `Game` starts from one of them and runs the same steps again, seen by whoever struck the last blow. It works online too, because by then all commands are known to everybody. The rest between two rounds is longer online (`World::rest`), so that nobody has to wait for the replay.
 - **Colours** are a dye in `Instance::dye`: the shader recolours clothes and metal and leaves what looks like skin or leather. What somebody wears online is in their seat of the lobby and never reaches the world.
 - **The prize and calls between teammates** are part of the simulation (`prize.cpp`), as bots go for them. Calls are two values of `Input::order`.
+
+## What the player is told
+
+- **`MatchStats` listens to events only**, so it works online and in a replay. A `Source` says where damage came from: whose ability, which item, which wild creature, or the hunger. What a called creature does counts for the ability that called it. `Recap` is what hit the player in the last eight seconds. `Rewritten` with `pick` 1 takes a death back, with the kill and the recap.
+- **Colours of the sides** (`tone::kOwn`, `kFoe`, `kMate`) can be changed in the settings, see `sides()`. Never write one of them into a constant. Where everybody is alone, `foeTone(n)` gives each opponent a colour, the same in the fight, in the scores and in the results.
+- **The gauntlet** is a row of ordinary matches of one round (`Gauntlet` in `front.h`). `World::resume` makes the draft begin where the last fight ended (`ahead_`) and lets the bots catch up with items of their own. Nothing else in the simulation knows of it.
+- **The career** (`Progress::past`) keeps the last 60 matches in `progress.json`. Totals come from the numbers by fighter, which were there before.
+- **A new fighter** needs a line `against` in `roster.json`: one tip for whoever fights them. `app_lessons` looks for it.
 
 ## Characters with more to them
 

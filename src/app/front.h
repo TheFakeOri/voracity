@@ -16,16 +16,33 @@ inline constexpr Mode kModes[] = {{"Duel", 1, 2}, {"Free for all, 3", 1, 3}, {"F
 struct MatchPlan { int me = 0, rival = 1, rounds = 3, level = 1; bool training = false, draft = false, camps = true;
   int kind = 0, map = 0;                        // kind: of kModes; map: of Content::arenas
   std::array<int, 4> more{-1, -1, -1, -1};      // who else comes, after the rival. In teams first the opponents, then the player's own
+  bool run = false;                             // a fight of the gauntlet: one round against one bot, with the items of the fights before it
+  int stage = 1;                                // the how manyeth
+  std::array<uint8_t, kItems> items{}, imbued{};      // as in Fighter
   bool practice = false;                        // training with somebody who says what to do
   int yard = 0;                                 // the map for that: a small one, where the dummy stands close by
   int place() const { return practice ? yard : training ? 0 : map; }
-  const Mode& mode() const { return kModes[training ? 0 : kind]; }
+  const Mode& mode() const { return kModes[training || run ? 0 : kind]; }
   bool crowd() const { return mode().fighters() > 2; }
   int seat(int i) const { return i == 0 ? me : i == 1 ? rival : more[size_t(i - 2)]; }
   int team(int i) const { const Mode& m = mode(); return !m.teams() ? i : i > 0 && i <= m.each ? 1 : 0; }
 };      // draft: before each round everybody chooses one of a few items, instead of buying them. camps: with wild creatures
 
-// The screens around the fights: title, main menu, choosing fighters, the two facing each other while their models load, and the results.
+// Eight opponents one after another, each better than the last. Whatever is drafted before a fight is kept for all that follow; a lost one costs a life, and is fought again.
+struct Gauntlet {
+  static constexpr int kFights = 8, kLives = 3;
+  bool on = false;                              // under way; it waits while the player does something else
+  int me = 0, level = 1, stage = 1, lives = kLives;      // level: of the bots in the middle of it
+  std::array<int, kFights> foes{};
+  std::array<uint8_t, kItems> items{}, imbued{};
+  enum class Last { None, Won, Lost, Left } last = Last::None;
+  bool best = false;                            // it is over, and nobody came further with this fighter
+  int beaten() const { return stage - 1; }
+  bool done() const { return stage > kFights; }
+  int levelOf(int fight) const { return std::clamp(level + (fight <= 3 ? -1 : fight <= 6 ? 0 : 1), 0, 3); }
+};
+
+// The screens around the fights: title, main menu, choosing fighters, the two facing each other while their models load, the results, the gauntlet and the career.
 class Front {
 public:
   enum class Ask { None, Fight, Online, Lobby, Quit };        // Fight: with plan()
@@ -38,6 +55,8 @@ public:
   void rematch();
   void against();                               // on to the choice of an opponent, after a practice
   void results(const MatchReport&, Progress::Gain);
+  MatchPlan fight() const;                      // what Ask::Fight is about
+  void fought(const MatchReport&, bool won, Progress::Gain, const Fighter&);      // a fight of the gauntlet is over; with whatever the player carries
   void settle();                                // finds somebody for every place in a larger match that was left to chance
   void repeat(uint32_t seed) { random_ = Random(seed); }        // the same ones every time
   void close() { screen_ = Screen::Closed; }
@@ -49,7 +68,7 @@ public:
   bool titled() const { return screen_ == Screen::Title; }
   MatchPlan plan;
 private:
-  enum class Screen { Closed, Title, Main, Fighter, Rival, Versus, Results, Settings };
+  enum class Screen { Closed, Title, Main, Fighter, Rival, Versus, Results, Settings, Run, Career };
   struct Button { int id; Box box; std::string text, note; bool enabled = true; };
   glm::vec3 mine(int def) const { return progress_.mastery.color(progress_.look(def).dye); }      // the colour the player has chosen for somebody
   void go(Screen);
@@ -86,6 +105,11 @@ private:
   void drawVersus(Ui&) const;
   void drawRow(Ui&) const;
   void drawResults(Ui&) const;
+  void drawDetails(Ui&) const;                  // what did the damage, instead of the numbers
+  void drawRun(Ui&) const;
+  void runButtons(Ui&) const;
+  void drawCareer(Ui&) const;
+  std::string botName() const { return std::string(kLevels[plan.run ? run_.levelOf(run_.stage) : plan.level].name) + " bot"; }
   void drawDuel(Ui&) const;                     // the two side by side
   void drawTable(Ui&) const;                    // everybody, when there were more
 
@@ -95,7 +119,9 @@ private:
   Stage& stage_;
   Progress& progress_;
   Progress::Gain gain_;
-  bool mastery_ = false, offer_ = false;
+  bool mastery_ = false, offer_ = false, details_ = false, sure_ = false;     // sure_: "Give up" has been pressed once
+  Gauntlet run_;
+  int fought_ = 1;                              // the level of the bots in the match that the results are about
   Random random_;
   Screen screen_ = Screen::Closed;
   Focus focus_;

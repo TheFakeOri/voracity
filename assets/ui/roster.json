@@ -1,6 +1,7 @@
 // What the menu says about the fighters. Only words and pictures; everything that decides a fight is in assets/characters.
 // face: what the portrait shows, metres to the side, height and size, then how far the fighter turns for it if at all (see --portraits).
 // close: the middle of the face in the portrait and how much around it is shown where the portrait is small, all as parts of its size.
+// against: one tip for whoever fights them, shown before the fight.
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
   "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar", "vesna", "paradox"],
@@ -9,6 +10,7 @@
       "face": [-0.02, 1.625, 0.559], "close": [0.5, 0.42, 0.56],
       "title": "The Hollow Blade", "role": "Duelist",
       "about": "He sold his heart for a sword that never dulls. Now he walks from fight to fight, looking for anything that fills the gap.",
+      "against": "The marks on you do nothing until he puts the sword away, then all of them hurt at once. Seven seconds out of his reach and they are gone.",
       "weight": 3, "reach": 3, "speed": 5, "trick": 4,
       "moves": {
         "rend": "Quick cuts in a wide arc. Hold to keep swinging. Each one leaves a Hollow Cut.",
@@ -26,6 +28,7 @@
       "face": [-0.105, 1.737, 0.497], "close": [0.43, 0.33, 0.46],
       "title": "The Quarry King", "role": "Bruiser",
       "about": "Forty years under the mountain left him deaf, patient and very hard to move. The axe was his foreman's.",
+      "against": "He is slow. Never stand between him and a boulder or a wall, and strike right after his axe has come down.",
       "weight": 5, "reach": 3, "speed": 2, "trick": 3,
       "moves": {
         "cleave": "Slow, heavy chops that throw opponents back. Hit a boulder and it rolls to where you point.",
@@ -41,6 +44,7 @@
       "face": [-0.088, 1.605, 0.439], "close": [0.51, 0.47, 0.56],
       "title": "The Last Contract", "role": "Gunner",
       "about": "Paid in full and never late. He counts his bullets out loud, and he has never once run out first.",
+      "against": "Look away when the flash flies. Thirty rounds, then he reloads: that is your moment.",
       "weight": 3, "reach": 5, "speed": 4, "trick": 4,
       "moves": {
         "ak47": "Three-round bursts, thirty rounds, then he reloads. Standing still keeps them together.",
@@ -55,10 +59,11 @@
       "face": [-0.05, 1.575, 0.449], "close": [0.49, 0.4, 0.52],
       "title": "The Slow Burn", "role": "Brawler",
       "about": "Nobody remembers what was done to him. He does, every word of it, and he brought the shotgun.",
+      "against": "His rage grows with the harm he does. Two shells, then he reloads. At full rage his leap finishes whoever has a third of their health left.",
       "weight": 4, "reach": 2, "speed": 4, "trick": 3,
       "moves": {
         "sawed_off": "Six pellets in a fan, two shells, then he reloads. Get close.",
-        "barbed_knife": "Leaves a bleeding wound. Up to six add up.",
+        "barbed_knife": "Leaves a bleeding wound. Each further knife makes it worse.",
         "grit": "A third of the damage he takes arrives late. Grit wipes most of it away and shoves enemies back.",
         "carve": "Dashes through and cuts whoever he passes.",
         "settle_the_score": "Only at full rage. Leaps and slams down, and finishes anyone left with a fifth of their health."
@@ -69,6 +74,7 @@
       "face": [-0.035, 1.607, 0.407, -0.6], "close": [0.48, 0.46, 0.5],
       "title": "The Barricade", "role": "Scavenger",
       "about": "He walks in with a maul and walks out with other people's guns. Give him five seconds and there will be a wall.",
+      "against": "He starts with a maul and nothing else. Go for him early, before the chests have armed him.",
       "weight": 3, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
         "nail_bloom": "A grenade packed with nails. He has to find them first.",
@@ -86,6 +92,7 @@
       "face": [0.056, 1.592, 0.375], "close": [0.37, 0.58, 0.48],
       "title": "The Night Warden", "role": "Hunter",
       "about": "He kept the forest's gates for thirty winters. Something in there kept him in return.",
+      "against": "Out of his light he can't see you. Break his cameras. The wolf only hears: get out of the light, then stand still.",
       "weight": 3, "reach": 3, "speed": 3, "trick": 4,
       "moves": {
         "night_pistol": "A steady pistol. His searchlight lights up whoever stands in it, more and more. The rest of the arena stays dark.",
@@ -101,6 +108,7 @@
       "face": [0.046, 1.702, 0.355], "close": [0.51, 0.48, 0.48],
       "title": "The House Always", "role": "Card duelist",
       "about": "He has never lost a game, only the people he played with. The deck keeps them all.",
+      "against": "He draws a card every five seconds, so a long fight is his. Get close, and break what he has called.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
         "card_throw": "A sharp spinning card. One in three leaves a paper cut. After ten he shuffles.",
@@ -119,6 +127,7 @@
       "face": [0.05, 1.575, 0.391], "close": [0.5, 0.47, 0.48],
       "title": "The Last Arbiter", "role": "Siege master",
       "about": "For eleven winters the lords of Calder let a board decide their siege, so that nobody had to die. She kept the pieces and the rules. When the last lord cheated, the pieces stopped waiting for a hand to move them.",
+      "against": "Her pieces hurt whoever stands on their glowing squares, and whoever is in their way when she sends them on. Go for her instead, she is frail.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
         "pawns": "Eight carved pawns that burst. The last one bursts wider and puts enemies in check.",
@@ -137,6 +146,7 @@
       "face": [0.03, 1.57, 0.412], "close": [0.49, 0.46, 0.5],
       "title": "The Unpicked", "role": "Blade weaver",
       "about": "She wove the deaths of a whole city into one tapestry, and found her own in the last row. She cut that thread. The loom she was sitting at kept the half of her it already had.",
+      "against": "A thrown blade comes back to her, so don't stand between the two. While it is away she can't send shots back.",
       "weight": 3, "reach": 4, "speed": 4, "trick": 5,
       "moves": {
         "selvage": "A bow of bone strung with burning thread. Meet a shot with the blow and it flies back.",
@@ -154,6 +164,7 @@
       "face": [0.01, 1.588, 0.383], "close": [0.44, 0.44, 0.5],
       "title": "The Last One Out", "role": "First-person shooter",
       "about": "He made his living in the buildings that everybody else was running from. Forty-one times he was the last one out. He stopped counting when nobody was left to tell.",
+      "against": "He can't see behind him. Break the sensor he drives into the ground, or walls won't hide you.",
       "weight": 3, "reach": 5, "speed": 3, "trick": 4,
       "moves": {
         "sounding_stake": "Drive a sensor into the ground next to a wall. You see everybody near it, straight through the stone.",
@@ -171,6 +182,7 @@
       "face": [0.10, 1.42, 2.75], "close": [0.53, 0.5, 0.94],
       "title": "The Long Hunger", "role": "Serpent",
       "about": "When the river took the abbey, something under it opened its mouth and swallowed the bells, the lamps and everybody who still sang. It has been hungry ever since. On quiet nights you can hear them ring inside it.",
+      "against": "Only the head can be hurt. Strike early, while the serpent is short, and don't let it close a ring around you.",
       "weight": 2, "reach": 4, "speed": 4, "trick": 5,
       "moves": {
         "long_body": "Always on the move. The body hurts whoever touches it and stops shots. Only the head can be hurt, and it is soft.",
@@ -186,6 +198,7 @@
       "face": [0.01, 1.75, 0.442], "close": [0.5, 0.45, 0.5],
       "title": "The Unresolved", "role": "Rhythm fighter",
       "about": "He was one chord from the end of the piece when the water came into Knellwater's church. He tore out what he could carry and played on. He has been looking for that last chord ever since.",
+      "against": "He needs his rhythm. Strike him in the middle of a song: every note he misses costs him wind.",
       "weight": 3, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
         "downbeat": "A blast from the pipes. Right on the beat it goes through everybody and hits three times as hard.",
@@ -201,6 +214,7 @@
       "face": [0.02, 1.62, 0.608], "close": [0.45, 0.46, 0.52],
       "title": "The Wrong Side of the Door", "role": "Portal fighter",
       "about": "The test was meant to send a coin across a room. It sent the whole laboratory, and only Phase came back out. The suit is sealed for everybody else's sake.",
+      "against": "Clouds and canisters go through walls, so cover is no help. His doors carry you as well: use them.",
       "weight": 2, "reach": 4, "speed": 4, "trick": 5,
       "moves": {
         "fallout": "Canisters that fly through walls and people and leave a radiation cloud at the end.",
@@ -217,6 +231,7 @@
       "face": [0.1, 1.06, 1.195], "close": [0.42, 0.45, 0.92],
       "title": "The Flat Horizon", "role": "Flat flyer",
       "about": "The mail plane went into the weather over Knellwater and came out on the wrong side of height. To the pilot the whole world is a drawing now, and there are still letters to deliver.",
+      "against": "It turns by quarters only, so step out of line with its nose. Only its rockets go elsewhere. Too many shots, and its guns overheat.",
       "weight": 2, "reach": 4, "speed": 5, "trick": 5,
       "moves": {
         "nose_guns": "Rounds straight ahead, wherever the nose points. Too long without a pause, and they overheat.",
@@ -239,13 +254,14 @@
       "face": [0.0, 1.12, 1.25], "close": [0.5, 0.45, 0.9],
       "title": "The Hundred Eyes", "role": "Swarm",
       "about": "They buried her in Knellwater the spring before the water came, and nobody stayed to watch over the grave. Something hatched there instead. Every fly that crawled out carries a little of her: a face made of dust, a scrap of her veil, a nail of the coffin. Together they remember who left first.",
+      "against": "What hurts a fly hurts her. Shoot them before they come close, and step away when one swells.",
       "weight": 2, "reach": 3, "speed": 4, "trick": 5,
       "moves": {
         "vesna_sting": "She darts at an enemy, stabs with the nail she was buried with, and is gone again. By surprise: two Dread.",
         "vesna_burst": "This fly swells and bursts. Heavy damage close by. You go on in the next one. By surprise: four Dread.",
         "vesna_slip": "The world runs five times slower for half a second, and you can only fly. Enemies see a grey cloud and not where you are in it.",
         "vesna_hatch": "One more fly, up to five. If the last one dies, the next hatches by itself once this is ready.",
-        "vesna_post": "Send the other flies to the pointer, one with each {attack}. Pressed again: choose the places on the whole map. Once more: all the rest come to where you are and stay there.",
+        "vesna_post": "Send the other flies to the pointer, one with each attack. Pressed again: choose the places on the whole map. Once more: all the rest come to where you are and stay there.",
         "vesna_frenzy": "A hundred eyes open. Until they close, every fly hunts, stings and bursts by itself, and takes half the damage.",
         "grow": "Into the fly next to the closest enemy."
       },
@@ -255,6 +271,7 @@
       "face": [0.0, 1.72, 0.46], "close": [0.5, 0.45, 0.5],
       "title": "The Borrowed Hour", "role": "Time traveller",
       "about": "He kept the clock of Knellwater. The night the water came he held its hands back, to give everybody one more hour, and the hour tore. Half of him walked through it in a minute, the other half waited forty years on the far side. He wears what is left of the dial, and he still owes that hour to somebody.",
+      "against": "His bullets take seconds from you. Break off before the twelfth, and hold your fire while time stands still around him.",
       "weight": 2, "reach": 3, "speed": 2, "trick": 5,
       "moves": {
         "borrowed_seconds": "Every bullet leaves a second on whoever it hits, and he gets faster for each. Twelve throw that enemy two seconds ahead, and strike as it returns.",
