@@ -30,6 +30,7 @@
 #include "spv/trail_vert.h"
 #include "spv/ui_frag.h"
 #include "spv/ui_vert.h"
+#include "spv/veil_frag.h"
 
 namespace vor {
 namespace {
@@ -108,7 +109,7 @@ bool Renderer::Impl::createLayouts() {
     return vkCreateDescriptorSetLayout(gpu.device, &ci, nullptr, &out) == VK_SUCCESS;
   };
   constexpr auto U = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, S = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, T = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T, T, S, T, T, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
+  if (!layout({U, S, S, T, T, T, T, T, S, S, S, S, T, T, T, T, T, T, T, T, S, T, T, T, T, T, T}, frameLayout) || !layout({U, T, T, T, T, T}, materialLayout) || !layout({T, T}, postSetLayout)) return false;
   const VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
   const auto pipeLayout = [&](VkDescriptorSetLayout second, VkPipelineLayout& out) {
     const VkDescriptorSetLayout sets[] = {frameLayout, second};
@@ -145,14 +146,16 @@ bool Renderer::Impl::createPipelines() {
   }
   Desc full;
   full.vs = code(spv_fullscreen_vert); full.layout = postLayout;
-  const auto post = [&](VkPipeline& out, Code fs, VkFormat format, Blend blend = Blend::Off) { Desc d = full; d.fs = fs; d.color = format; d.blend = blend; d.level = uint32_t(quality); make(out, d); };
+  const auto post = [&](VkPipeline& out, Code fs, VkFormat format, Blend blend = Blend::Off, Part part = Part::Any) { Desc d = full; d.part = part; d.fs = fs; d.color = format; d.blend = blend; d.level = uint32_t(quality); make(out, d); };
   post(pipes.ao, code(spv_ao_frag), kAoFar);
+  post(pipes.veil, code(spv_veil_frag), kAo);
   post(pipes.aoBlur, code(spv_ao_blur_frag), kAo);
   post(pipes.air, code(spv_air_frag), kHdr);
   post(pipes.airBlend, code(spv_air_blend_frag), sceneFormat(), Blend::Premultiplied);
   post(pipes.bloomDown, code(spv_bloom_down_frag), glowFormat());
   post(pipes.bloomUp, code(spv_bloom_up_frag), glowFormat(), Blend::Add);
-  post(pipes.composite, code(spv_composite_frag), kLdr);
+  post(pipes.composite, code(spv_composite_frag), kLdr, Blend::Off, Part::Arena);
+  post(pipes.compositePlain, code(spv_composite_frag), kLdr);
   post(pipes.probe, code(spv_probe_frag), kLdr);
   post(pipes.prefilter, code(spv_ibl_prefilter_frag), kHdr);
   post(pipes.brdf, code(spv_ibl_brdf_frag), VK_FORMAT_R16G16_SFLOAT);
@@ -171,15 +174,24 @@ bool Renderer::Impl::createPipelines() {
 
 bool Renderer::Impl::createPresentPipeline() {  // depends on the window's format, which can change with the monitor
   if (pipes.present && presentFormat == gpu.swapFormat.format) return true;
-  if (pipes.present) { vkDeviceWaitIdle(gpu.device); vkDestroyPipeline(gpu.device, pipes.present, nullptr); }
+  if (pipes.present) {
+    vkDeviceWaitIdle(gpu.device);
+    for (VkPipeline* p : {&pipes.present, &pipes.composites[0], &pipes.composites[1], &pipes.uiThere}) vkDestroyPipeline(gpu.device, *p, nullptr), *p = VK_NULL_HANDLE;
+  }
   Desc d;
   d.vs = code(spv_fullscreen_vert); d.fs = code(spv_present_frag); d.layout = postLayout; d.color = presentFormat = gpu.swapFormat.format;
-  return (pipes.present = build(gpu, d)) != VK_NULL_HANDLE;
+  if (!(pipes.present = build(gpu, d))) return false;
+  if (cfg.pictures || (presentFormat != VK_FORMAT_B8G8R8A8_UNORM && presentFormat != VK_FORMAT_R8G8B8A8_UNORM && presentFormat != VK_FORMAT_A8B8G8R8_UNORM_PACK32)) return true;     // see `direct` in record
+  d.fs = code(spv_composite_frag); d.level = uint32_t(quality);
+  for (const Part part : {Part::Arena, Part::Any}) d.part = part, pipes.composites[part == Part::Any] = build(gpu, d);
+  d.vs = code(spv_ui_vert); d.fs = code(spv_ui_frag); d.blend = Blend::Premultiplied; d.strip = true;
+  pipes.uiThere = build(gpu, d);
+  return pipes.composites[0] && pipes.composites[1] && pipes.uiThere;
 }
 
 void Renderer::Impl::destroyPipelinesOnly() {
   for (auto* a : {pipes.shadow, pipes.shadowMasked, pipes.depth, pipes.depthMasked, pipes.solid, pipes.equal, pipes.figure, pipes.figureEqual, pipes.blend, pipes.glass}) for (int i = 0; i < 2; ++i) vkDestroyPipeline(gpu.device, a[i], nullptr);
-  for (VkPipeline p : {pipes.sky, pipes.page, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.present, pipes.particle, pipes.trail, pipes.energy, pipes.ui, pipes.prefilter, pipes.probe, pipes.brdf}) vkDestroyPipeline(gpu.device, p, nullptr);
+  for (VkPipeline p : {pipes.sky, pipes.page, pipes.decal, pipes.ao, pipes.aoBlur, pipes.air, pipes.airBlend, pipes.resolve, pipes.depthResolve, pipes.bloomDown, pipes.bloomUp, pipes.composite, pipes.compositePlain, pipes.composites[0], pipes.composites[1], pipes.uiThere, pipes.present, pipes.particle, pipes.trail, pipes.energy, pipes.ui, pipes.prefilter, pipes.probe, pipes.brdf, pipes.veil}) vkDestroyPipeline(gpu.device, p, nullptr);
   pipes = {};
 }
 void Renderer::Impl::destroyPipelines() {

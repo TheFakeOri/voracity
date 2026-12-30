@@ -104,6 +104,8 @@ bool Renderer::Impl::stageModel(GpuModel& g) {
     o.base = s.base; o.emissive = glm::vec4(s.emissive, s.normalScale); o.mr = {s.metallic, s.roughness, s.occlusion, s.cutoff};
     o.flags = {uint32_t(s.alpha), s.unlit, s.doubleSided, uint32_t(s.kind)};
     for (int t = 0; t < 5; ++t) { o.tex[t].m = s.tex[size_t(t)].m; o.tex[t].o = glm::vec4(s.tex[size_t(t)].offset, float(s.tex[size_t(t)].uvSet), s.tex[size_t(t)].image >= 0 ? 1.f : 0.f); }
+    const TextureRef &metal = s.tex[1], &occlusion = s.tex[3];
+    if (occlusion.image >= 0 && occlusion.image == metal.image && occlusion.m == metal.m && occlusion.offset == metal.offset && occlusion.uvSet == metal.uvSet) o.tex[3].o.w = 2;      // one look at the picture is enough for both
     std::memcpy(at + i * g.materialStride, &o, sizeof o);
   }
   constexpr auto dst = VK_BUFFER_USAGE_TRANSFER_DST_BIT;

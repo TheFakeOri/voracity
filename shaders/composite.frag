@@ -4,6 +4,9 @@
 layout(set = 1, binding = 0) uniform sampler2D uHdr;
 layout(set = 1, binding = 1) uniform sampler2D uBloom;
 layout(constant_id = 1) const uint LEVEL = 2u;   // as in forward.frag
+// Most pictures need none of what blind hunters, lamps, cameras, other times and the closing edge ask for. They get a version without all of it.
+layout(constant_id = 2) const uint SPECIAL = 1u;
+const bool PLAIN = SPECIAL == 0u;
 layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 oColor;
 // ACES fitted by Stephen Hill (MIT licence).
@@ -115,10 +118,12 @@ vec4 jaw(vec2 uv, out vec3 p) {
     }
   }
   light *= 1.0 - 0.4 * F.dark.x;                                                       // or it would outshine everything for somebody in the dark
-  return vec4(light, smoothstep(0.0, 1.6, d + 0.5 * (valueNoise(vec3(p.xz * 1.3, t * 0.4)) - 0.5) - 0.1) * low_) * F.maw.w;
+  float gone = d < -0.15 ? 0.0 : d > 1.95 ? 1.0 : smoothstep(0.0, 1.6, d + 0.5 * (valueNoise(vec3(p.xz * 1.3, t * 0.4)) - 0.5) - 0.1);
+  return vec4(light, gone * low_) * F.maw.w;
 }
 // What lies outside loses its colours to a dull red, but whoever stands there can still be made out.
 vec3 eaten(vec3 c, vec4 j, vec3 p) {
+  if (j.a <= 0.0) return c + j.rgb;
   float rot = valueNoise(vec3(p.xz * 0.5, F.eyeTime.w * 0.12)) * 0.6 + valueNoise(vec3(p.xz * 1.6, 4.0 + F.eyeTime.w * 0.2)) * 0.4;
   return mix(c, (c * 0.30 + luma(c) * vec3(0.52, 0.15, 0.10)) * (0.55 + 0.5 * rot) + vec3(0.018, 0.0025, 0.002) * rot, j.a) + j.rgb;
 }
@@ -150,6 +155,7 @@ vec3 enlarged(vec2 uv) {
   return clamp(s.rgb / s.a, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
 }
 // Smooths the steps along edges when every pixel has a single sample (after Lottes, "FXAA", the console version), and enlarges softly on the way.
+const float SHARP = 1.4;
 vec3 smoothed(vec2 uv) {
   vec2 px = F.screen.zw;
   vec3 m = textureLod(uHdr, uv, 0.0).rgb;
@@ -158,7 +164,8 @@ vec3 smoothed(vec2 uv) {
   float nw = TONE(textureLod(uHdr, uv + vec2(-0.5, -0.5) * px, 0.0).rgb), ne = TONE(textureLod(uHdr, uv + vec2(0.5, -0.5) * px, 0.0).rgb);
   float sw = TONE(textureLod(uHdr, uv + vec2(-0.5, 0.5) * px, 0.0).rgb), se = TONE(textureLod(uHdr, uv + vec2(0.5, 0.5) * px, 0.0).rgb), l = TONE(m);
   float lo = min(l, min(min(nw, ne), min(sw, se))), hi = max(l, max(max(nw, ne), max(sw, se)));
-  if (hi - lo < max(0.03, hi * 0.10)) return m;
+  // Where nothing has to be smoothed the four neighbours sharpen it instead, by as much as the enlarging blurs it; never past what is there, so no halos.
+  if (hi - lo < max(0.03, hi * 0.10)) return m * clamp(1.0 + SHARP * (l - 0.25 * (nw + ne + sw + se)) / max(l, 0.02), 0.8, 1.25);
   vec2 dir = vec2((sw + se) - (nw + ne), (nw + sw) - (ne + se));
   dir /= min(abs(dir.x), abs(dir.y)) + max((nw + ne + sw + se) * 0.03, 0.008);
   dir = clamp(dir, vec2(-4.0), vec2(4.0)) * px;
@@ -176,31 +183,31 @@ vec3 facet(vec2 p) {
 void main() {
   vec2 uv = vUv;
   float slow = max(F.envInfo.w, 0.0), past = max(-F.envInfo.w, 0.0), rim = 0.0, far = 0.0, then = 0.0, wave = 0.0;
-  if (past > 0.0) {                                       // a wave runs outwards, and behind it lies another time
+  if (!PLAIN && past > 0.0) {                             // a wave runs outwards, and behind it lies another time
     vec2 aspect = vec2(F.screen.x * F.screen.w, 1.0), e = (uv * 2.0 - 1.0) * aspect;
     float r = length(e), front = past * past * 2.5 - 0.05;
     then = smoothstep(front, front - 0.10, r), wave = exp(-pow((r - front) / 0.085, 2.0)) * smoothstep(1.0, 0.85, past);
     uv = clamp(uv - e / max(r, 1e-3) / aspect * wave * 0.035, 0.0, 1.0);
   }
-  if (slow > 0.0) {
+  if (!PLAIN && slow > 0.0) {
     vec2 aspect = vec2(F.screen.x * F.screen.w, 1.0), e = uv * 2.0 - 1.0;
     far = smoothstep(0.62, 1.25, length(e * vec2(0.92, 1.0))) * slow;
     vec3 f = facet(uv * aspect * 13.0);
     rim = smoothstep(0.78, 1.0, f.z) * far;
     uv = clamp(uv - f.xy / (aspect * 13.0) * 0.62 * far, 0.0, 1.0);       // every facet shows a little more than its share
   }
-  if (F.lens.x > 0.0) {                                   // a cheap wide lens, whose picture tears when it is disturbed
+  if (!PLAIN && F.lens.x > 0.0) {                                   // a cheap wide lens, whose picture tears when it is disturbed
     vec2 e = uv * 2.0 - 1.0;
     uv = e * (0.93 + 0.055 * dot(e, e) * F.lens.x) / mix(0.93, 1.04, F.lens.x) * 0.5 + 0.5;
     uv.x += F.lens.z * 0.06 * (grain(vec2(floor(uv.y * 40.0), 3.0), floor(F.eyeTime.w * 24.0)) - 0.5);
     uv = clamp(uv, 0.0, 1.0);
   }
   vec3 c = (LEVEL == 0u ? smoothed(uv) : F.window.x > F.screen.x ? enlarged(uv) : textureLod(uHdr, uv, 0.0).rgb) * F.params.y + textureLod(uBloom, uv, 0.0).rgb * 0.05;
-  if (F.page.x > 0.0) c *= 1.0 - 0.80 * smoothstep(0.35, 1.3, bend(uv, max(1.0, F.screen.y / 900.0)));      // on the flat page everybody is drawn with an outline
-  if (F.dark.x > 0.0 || F.dark.z > 0.0) c = underLamps(c, uv);
+  if (!PLAIN && F.page.x > 0.0) c *= 1.0 - 0.80 * smoothstep(0.35, 1.3, bend(uv, max(1.0, F.screen.y / 900.0)));      // on the flat page everybody is drawn with an outline
+  if (!PLAIN && (F.dark.x > 0.0 || F.dark.z > 0.0)) c = underLamps(c, uv);
   vec3 place = vec3(0);
-  vec4 maw = F.maw.w > 0.0 ? jaw(uv, place) : vec4(0);
-  if (F.maw.w > 0.0) c = eaten(c, maw, place);
+  vec4 maw = !PLAIN && F.maw.w > 0.0 ? jaw(uv, place) : vec4(0);
+  if (!PLAIN && F.maw.w > 0.0) c = eaten(c, maw, place);
   vec2 q = vUv * 2.0 - 1.0;
   float r2 = dot(q, q) * 0.5;
   c *= 1.0 - F.params.z * smoothstep(0.15, 1.0, r2) * 1.6 * (1.0 - 0.35 * F.params.z);
@@ -208,14 +215,14 @@ void main() {
   float l = luma(c);
   c = mix(vec3(l), c, 0.98);
   c = saturate(c * mix(vec3(0.97, 1.0, 1.035), vec3(1.02, 1.0, 0.965), smoothstep(0.02, 0.55, l)));   // cool shadows, warm lights
-  if (slow > 0.0) {
+  if (!PLAIN && slow > 0.0) {
     float g = luma(c);
     vec3 pale = pow(vec3(g), vec3(1.10, 1.0, 0.94)) * vec3(0.90, 1.0, 1.05);
     c = mix(c, mix(c, pale, 0.74) * 1.04, slow);
     c *= 1.0 - 0.55 * rim - 0.42 * far;
     c += vec3(0.10, 0.16, 0.13) * rim * (1.0 - rim) * 1.6 * (0.4 + g);
   }
-  if (past > 0.0) {                                       // silver and sepia, but red stays red and blue stays blue, or nobody would know who is who
+  if (!PLAIN && past > 0.0) {                             // silver and sepia, but red stays red and blue stays blue, or nobody would know who is who
     float g = luma(c), much = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
     vec3 plate = pow(vec3(g), vec3(0.86, 0.93, 1.10)) * vec3(1.05, 0.985, 0.86);
     vec3 old = mix(plate, c, 0.12 + 0.62 * smoothstep(0.22, 0.55, much));
@@ -233,11 +240,16 @@ void main() {
     c = mix(c, vec3(0.34, 0.006, 0.005) + c * vec3(0.55, 0.06, 0.05), edge * hurt);
     c = mix(c, vec3(luma(c)) * vec3(1.15, 0.9, 0.9), 0.25 * hurt);
   }
-  if (F.hearing.x > 0.0) c = mix(c, saturate(heard(c) * (1.0 - 0.6 * maw.a) + maw.rgb * 0.16), F.hearing.x);     // it can be heard gnawing
-  if (F.lens.x > 0.0) c = mix(c, saturate(throughLens(c, vUv)), F.lens.x);
+  if (!PLAIN && F.hearing.x > 0.0) c = mix(c, saturate(heard(c) * (1.0 - 0.6 * maw.a) + maw.rgb * 0.16), F.hearing.x);     // it can be heard gnawing
+  if (!PLAIN && F.lens.x > 0.0) c = mix(c, saturate(throughLens(c, vUv)), F.lens.x);
   c = toSrgb(c);
   // Triangular noise of one 8-bit step hides banding in dark gradients.
   vec2 p = gl_FragCoord.xy + fract(F.eyeTime.w) * 61.0;
+  if (LEVEL == 0u) {      // the same for all three colours
+    vec2 two = fract(52.9829189 * fract(vec2(dot(p, vec2(0.06711056, 0.00583715)), dot(p.yx + 7.1, vec2(0.06711056, 0.00583715)))));
+    oColor = vec4(c + (two.x + two.y - 1.0) / 255.0, 1.0);
+    return;
+  }
   vec3 n1 = fract(52.9829189 * fract(vec3(dot(p, vec2(0.06711056, 0.00583715)), dot(p + 17.3, vec2(0.06711056, 0.00583715)), dot(p + 41.7, vec2(0.06711056, 0.00583715)))));
   vec3 n2 = fract(52.9829189 * fract(vec3(dot(p.yx + 7.1, vec2(0.06711056, 0.00583715)), dot(p.yx + 29.9, vec2(0.06711056, 0.00583715)), dot(p.yx + 53.2, vec2(0.06711056, 0.00583715)))));
   oColor = vec4(c + (n1 + n2 - 1.0) / 255.0, 1.0);

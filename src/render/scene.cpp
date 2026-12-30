@@ -528,6 +528,9 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
     if (o.sight) fd.sight[int(i >> 5)] |= 1u << (i & 31);
   }
 
+  // What the picture shows lies about here; farther off the walls are gone through as ever.
+  constexpr float kHalf = 24;
+  fd.veil = glm::vec4(glm::mix(middle, s.vision.eye, .5f), fd.vision.z > 0 && fd.sight != glm::uvec4(0) ? kHalf : 0.f, kHalf / float(kVeil) * std::sqrt(2.f));
   for (size_t n = 0; n < lamps; ++n) {
     const Lamp& l = s.vision.lamps[n];
     glm::uvec4 walls(0);

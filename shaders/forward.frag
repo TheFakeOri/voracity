@@ -77,7 +77,7 @@ float canopyLight(vec3 p) {
   vec2 q = p.xz + F.sunDir.xz / max(F.sunDir.y, 0.2) * (7.0 - p.y);
   float t = F.eyeTime.w;
   if (!RICH) {   // the same patches out of a picture
-    float open = texture(uRipple, q * 0.021 + t * 0.0035).b * 0.45 + texture(uRipple, q * 0.083 + vec2(sin(t * 0.55), cos(t * 0.43)) * 0.012).b * 0.55;
+    float open = textureLod(uRipple, q * 0.021 + t * 0.0035, 0.0).b * 0.45 + textureLod(uRipple, q * 0.083 + vec2(sin(t * 0.55), cos(t * 0.43)) * 0.012, 0.0).b * 0.55;
     return mix(1.0, mix(0.10, 1.12, smoothstep(0.40, 0.56, open)), F.sky.w);
   }
   vec2 sway = vec2(sin(t * 0.55), cos(t * 0.43)) * 0.12;
@@ -103,8 +103,7 @@ vec3 irradiance(vec3 n) {
     + F.sh[6].rgb * (3.0 * n.z * n.z - 1.0) + F.sh[7].rgb * (n.x * n.z) + F.sh[8].rgb * (n.x * n.x - n.y * n.y), vec3(0));
 }
 // Moss, damp and puddles on whatever lies still, from the picture of the ground. Changes the surface in place.
-float settleLean(float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N, inout float rough, inout float metal, float occ) {
-  vec4 c = coverAt(vWorld.xz);
+float settleLean(vec4 c, float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N, inout float rough, inout float metal, float occ) {
   float y = max(vWorld.y, 0.0), noise = texture(uRipple, vWorld.xz * 0.055).b;
   base *= mix(vec3(1.0), mix(vec3(0.50, 0.52, 0.56), vec3(1.06, 0.99, 0.90), smoothstep(0.28, 0.70, noise)), willing);
   float want = 1.2 * c.r * willing * (mix(0.55, 1.0, exp(-y * 0.8)) * smoothstep(0.10, 0.80, N.y) + saturate(1.0 - shade) * 0.55 * smoothstep(-0.2, 0.5, N.y));
@@ -126,8 +125,7 @@ float settleLean(float willing, vec3 Ng, float shade, inout vec3 base, inout vec
   if (pool > 0.5) N = vec3(0, 1, 0), rough = 0.07;
   return pool;
 }
-float settle(float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N, inout float rough, inout float metal, inout float occ) {   // returns how much of a mirror it became
-  vec4 c = coverAt(vWorld.xz);
+float settle(vec4 c, float willing, vec3 Ng, float shade, inout vec3 base, inout vec3 N, inout float rough, inout float metal, inout float occ) {   // returns how much of a mirror it became
   float y = max(vWorld.y, 0.0);
   vec3 green = texture(uMoss, vWorld.xz * 0.62 + vWorld.y * 0.35).rgb;
   float tuft = saturate(luma(green) * 7.0);
@@ -177,7 +175,7 @@ vec3 mirrored(vec3 from, vec3 R, float blur, float open) {
   vec3 sky = mix(F.fog.rgb, textureLod(uEnv, R, blur).rgb * F.sky.rgb * F.params.x, smoothstep(-0.05, 0.25, R.y)) * open;
   sky = sky * (1.0 - air.a) + air.rgb * open;
   int looks = int(F.mirror.x);
-  if (looks == 0) return sky;
+  if (LEAN || looks == 0) return sky;
   const float REACH = 9.0;
   vec4 a = F.vp[0] * vec4(from, 1.0), b = F.vp[0] * vec4(from + R * REACH, 1.0);
   if (b.w < 0.2) return sky;                        // towards the eye: nothing of that side is in the picture
@@ -256,7 +254,7 @@ bool allFour(bool one) {
 // What the fog of war leaves of a colour: grey and flat, unlike a sun shadow.
 vec3 veiled(vec3 color) {
   float t = F.eyeTime.w;
-  float mist = LEAN ? 0.5 : valueNoise(vec3(vWorld.xz * 0.55 + vec2(t * 0.16, t * 0.07), t * 0.10)) * 0.65 + valueNoise(vec3(vWorld.xz * 1.4 - vec2(t * 0.12, -t * 0.09), t * 0.14)) * 0.35;
+  float mist = LEAN ? valueNoise(vec3(vWorld.xz * 0.8 + vec2(t * 0.16, t * 0.07), t * 0.12)) : valueNoise(vec3(vWorld.xz * 0.55 + vec2(t * 0.16, t * 0.07), t * 0.10)) * 0.65 + valueNoise(vec3(vWorld.xz * 1.4 - vec2(t * 0.12, -t * 0.09), t * 0.14)) * 0.35;
   return vec3(min(luma(color), 0.6)) * vec3(0.15, 0.175, 0.205) + vec3(0.015, 0.0185, 0.0235) * (0.25 + 2.2 * mist * mist);
 }
 // The end of every colour that belongs to the arena: the shade outside, the air in between and the fog of war.
@@ -328,15 +326,20 @@ void main() {
       }
     }
     metal = M.mr.x, rough = M.mr.y;
-    if (M.tex[1].o.w > 0.5) { vec4 t = texture(uMetalRough, uvFor(1, vUv)); rough *= t.g; metal *= t.b; }
-    if (!LEAN && M.tex[3].o.w > 0.5) occ = 1.0 + M.mr.z * (texture(uOcclusion, uvFor(3, vUv)).r - 1.0);
+    if (M.tex[1].o.w > 0.5) {
+      vec4 t = texture(uMetalRough, uvFor(1, vUv));
+      rough *= t.g; metal *= t.b;
+      if (M.tex[3].o.w > 1.5) occ = 1.0 + M.mr.z * (t.r - 1.0);       // the creases come along in the same picture
+    }
+    if (!LEAN && M.tex[3].o.w == 1.0) occ = 1.0 + M.mr.z * (texture(uOcclusion, uvFor(3, vUv)).r - 1.0);
     emissive = M.emissive.rgb;
     if (M.flags.w == 2u) emissive *= vColor.rgb;
     if (M.tex[4].o.w > 0.5) emissive *= texture(uEmissive, uvFor(4, vUv)).rgb;
     emissive *= uintBitsToFloat(r.misc.w);
     metal = saturate(metal);
   }
-  if (settles) mirror = !RICH ? settleLean(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ) : settle(vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
+  vec4 ground = F.cover.w > 0.5 && !FIGURE ? coverAt(vWorld.xz) : vec4(0.0, 0.0, 0.0, 1.0);
+  if (settles) mirror = !RICH ? settleLean(ground, vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ) : settle(ground, vColor.a, Ng, saturate(luma(vColor.rgb) * 1.4), base.rgb, N, rough, metal, occ);
   // The sun, looked at in one place for everything it falls on, because this is the longest part of the work.
   vec3 L = F.sunDir.xyz, sun = vec3(0);
   float g = saturate(dot(Ng, L)), ndl = dot(N, L);
@@ -355,7 +358,7 @@ void main() {
 
   vec3 color;
   if (dull) {
-    float open = mix(coverAt(vWorld.xz).a, 1.0, smoothstep(0.05, 1.6, vWorld.y)), ssao = LEAN ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
+    float open = mix(ground.a, 1.0, smoothstep(0.05, 1.6, vWorld.y)), ssao = LEAN ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
     color = base.rgb * (irradiance(N) * F.sky.rgb * (F.params.x * open * ssao) + sun * (saturate(ndl) / PI)) * mix(1.0, ssao, 0.35);
   } else if (wet) { vec4 w = water(V, sun, r.misc.y, r.near.zw); color = w.rgb / max(w.a, 1e-3); alpha = w.a; }
   else if (unlit) color = base.rgb + emissive;
@@ -385,14 +388,14 @@ void main() {
     }
     float ssao = LEAN || M.flags.x == 2u && alpha < 0.98 || IN_HAND(r) ? 1.0 : textureLod(uAo, gl_FragCoord.xy * F.screen.zw, 0.0).r;
     float ao = min(occ, ssao);
-    float so = saturate(pow(ndv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao);
+    float so = LEAN ? ao : saturate(pow(ndv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao);
     // Bounced light keeps bright surfaces from going grey in the creases (Jimenez et al.).
     vec3 ka = 2.0404 * diffuse - 0.3324, kb = -4.7951 * diffuse + 0.6417, kc = 2.7552 * diffuse + 0.6903;
     vec3 aoc = max(vec3(ao), ((ao * ka + kb) * ao + kc) * ao);
     vec3 R = reflect(-V, N);
     vec3 spec = textureLod(uEnv, mix(R, N, a * 0.4), rough * F.envInfo.x).rgb;
     float horizon = saturate(1.0 + dot(R, Ng)); horizon *= horizon;
-    if (F.cover.w > 0.5 && KIND(r) != 1u) { float open = mix(coverAt(vWorld.xz).a, 1.0, smoothstep(0.05, 1.6, vWorld.y)); aoc *= open; so *= open; }
+    if (F.cover.w > 0.5 && KIND(r) != 1u) { float open = mix(ground.a, 1.0, smoothstep(0.05, 1.6, vWorld.y)); aoc *= open; so *= open; }
     vec3 gloss = (f0 * ab.x + ab.y) * energy;
     if (!FIGURE && mirror > 0.5) lit += mirrored(vWorld + Ng * 0.02, R, rough * F.envInfo.x, so * horizon) * gloss, spec = vec3(0);
     lit += (irradiance(N) * diffuse * aoc + spec * gloss * so * horizon) * F.sky.rgb * (F.params.x * (IN_HAND(r) ? 0.85 : KIND(r) == 1u ? 2.0 : 1.0));   // fighters get extra fill so they read against the ground

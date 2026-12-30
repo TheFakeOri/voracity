@@ -25,7 +25,7 @@ struct FrameData {
   glm::vec4 cover, air, window; glm::uvec4 sight; glm::vec4 detail;
   struct { glm::vec4 at, reach; glm::uvec4 walls; } lamps[kMaxLamps];
   glm::vec4 dark, lens, page, maw;
-  glm::mat4 lastVp; glm::vec4 mirror;
+  glm::mat4 lastVp; glm::vec4 mirror, veil;
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };
@@ -55,7 +55,7 @@ struct Batch { const GpuModel* model; uint32_t prim, indices, from, first, count
 // One part of the scenery, ready to be drawn, and the squares it is sorted into.
 struct Prop { DrawItem item; Box box; float scale = 1, reach = 0; bool shadow = false, cutOut = false; uint32_t which = 0; glm::mat4 world{1}; };   // cutOut: masked even where nothing thins out; which: the place in the list it came with
 struct Square { Box box; uint32_t first = 0, count = 0; };
-enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BWalls, BBays, BRubble, BLast, BCount };
+enum SetSlot : uint32_t { BUniform, BInstances, BJoints, BShadow, BEnv, BBrdf, BAo, BDepth, BParticles, BDecals, BTrails, BUi, BFont, BIcons, BCover, BMoss, BMossNormal, BRipple, BGlass, BInset, BEnergies, BWalls, BBays, BRubble, BLast, BVeil, BNoise, BCount };
 
 struct Frame {
   VkCommandPool pool = VK_NULL_HANDLE; VkCommandBuffer cmd = VK_NULL_HANDLE; VkFence done = VK_NULL_HANDLE; VkSemaphore acquired = VK_NULL_HANDLE;
@@ -64,7 +64,7 @@ struct Frame {
 };
 struct Targets {
   glm::mat4 lastVp{1}; bool last = false;      // hdr holds the scene as it was lit for the last picture, seen through lastVp
-  VkExtent2D size{}, window{}; Image ms, depthMs, hdr, depth, aoRaw, ao, air, ldr; std::vector<Image> bloom;
+  VkExtent2D size{}, window{}; Image ms, depthMs, hdr, depth, aoRaw, ao, air, ldr, veil; std::vector<Image> bloom;
   VkDescriptorSet resolveSet{}, depthSet{}, aoSet{}, airSet{}, compositeSet{}, presentSet{}; std::vector<VkDescriptorSet> downSets, upSets;
 };
 // What a quality level is made of.
@@ -77,6 +77,7 @@ struct Renderer::Impl {
   uint32_t width = 0, height = 0, frameIndex = 0;
   Quality quality = Quality::High; const Level& level() const; void setQuality(Quality); bool createShadowMaps(); void applyLevel();
   // Lowers the resolution of the scene when the graphics card needs too long for a frame.
+  static constexpr uint32_t kVeil = 128;        // the squares of veil.frag along a side
   static constexpr float kShares[] = {1.f, .85f, .72f, .6f, .5f};
   float fixedShare = 0;                         // see Renderer::setScale
   VkFormat sceneFormat() const; VkFormat glowFormat() const; float probe(); float strength = -1, waited = 0;      // strength: see probe, -1 = not measured yet; waited: see Renderer::waited
@@ -90,10 +91,11 @@ struct Renderer::Impl {
   struct Pipes {
     // [skinned]
     VkPipeline shadow[2]{}, shadowMasked[2]{}, depth[2]{}, depthMasked[2]{}, solid[2]{}, equal[2]{}, figure[2]{}, figureEqual[2]{}, blend[2]{}, glass[2]{};      // solid and equal are for the arena; blend can draw anything
-    VkPipeline sky{}, page{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, present{}, particle{}, trail{}, energy{}, ui{}, prefilter{}, probe{}, brdf{};
+    VkPipeline sky{}, page{}, decal{}, ao{}, aoBlur{}, air{}, airBlend{}, resolve{}, depthResolve{}, bloomDown{}, bloomUp{}, composite{}, compositePlain{}, present{}, particle{}, trail{}, energy{}, ui{}, prefilter{}, probe{}, brdf{}, veil{};
+    VkPipeline composites[2]{}, uiThere{};      // composite, compositePlain and ui once more, for drawing straight into the window
   } pipes;
   VkFormat presentFormat = VK_FORMAT_UNDEFINED;
-  VkSampler linearClamp{}, linearRepeat{}, nearest{}, shadowSampler{};
+  VkSampler linearClamp{}, linearRepeat{}, linearTile{}, nearest{}, shadowSampler{};
   Frame frames[kFrames]; Targets rt;
   // The inset: targets and buffers of its own, and no shadows from the sun. While it is put together, `rt` are its targets.
   static constexpr VkExtent2D kInsetSize{512, 288}; Frame insets[kFrames]; Targets insetTargets; bool insetThere = false, insetNow = false; bool drawInset(const FrameScene&, Frame& f, Frame& own);
@@ -101,7 +103,7 @@ struct Renderer::Impl {
   struct View { Frame frames[kFrames]; Targets targets; bool there = false; glm::mat4 through{1}; } doors[kViews];
   static constexpr VkExtent2D kDoorSize{448, 448}; bool doorNow = false; bool drawDoor(const FrameScene&, Frame& f, View&);
   struct { glm::mat4 vp{1}, mat{1}; float texel = 0, on = 0; } lastShade;
-  Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple, walls, bays, rubble; Environment3d env;
+  Image shadowMap, glassMap, brdfLut, font, icons, white, flatNormal, cover, moss, mossNormal, ripple, noise, walls, bays, rubble; Environment3d env;
   std::unordered_map<std::string, Image> shared;                            // textures that several models use, by name
   std::vector<std::unique_ptr<GpuModel>> models; std::unordered_map<std::string, ModelId> byPath;
   // Models on their way in, by path. `model` is empty afterwards if the file couldn't be used.
