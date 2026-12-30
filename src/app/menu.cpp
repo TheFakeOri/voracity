@@ -14,7 +14,7 @@ MenuAction PauseMenu::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 
     sound_ = page_.sound();
     return MenuAction::None;
   }
-  if (in.back() || in.padPressed(Pad::Menu) || items_.empty()) { sound_ = "back"; return MenuAction::Resume; }
+  if (in.back() || in.padPressed(Pad::Menu) || items_.empty()) { sound_ = "closes"; return MenuAction::Resume; }
   const float k = menuScale(screen);
   std::vector<Choice> list;
   for (int i = 0; i < int(items_.size()); ++i) { const Box b = row(i); list.push_back({i, {b.pos * k, b.size * k}}); }

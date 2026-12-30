@@ -44,6 +44,7 @@ public:
   Ask update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt, bool lobbyWaits);
   void draw(FrameScene&, glm::vec2 screen) const;
   const char* sound() const { return sound_; }
+  const std::string& chose() const { return chose_; }      // the id of the fighter that the player has just taken, for its sound
   std::string theme() const;                    // whose music fits what is shown: the fighter that is looked at, the winner, or nobody in particular
   bool titled() const { return screen_ == Screen::Title; }
   MatchPlan plan;
@@ -100,7 +101,9 @@ private:
   Focus focus_;
   SettingsPage settingsPage_;
   MatchReport report_;
+  void tally(float before);                     // what is heard while the points are counted
   const char* sound_ = nullptr;
+  std::string chose_;
   int shown_ = 0, want_ = -1;                   // want_: under the pointer, but not for long enough yet
   std::array<int, 5> wanted_{-1, -1, -1, -1, -1};  // who should come when there are several, from seat 1 on; -1 = anybody
   int seat_ = 1;                                // which of them is being chosen
