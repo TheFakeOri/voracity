@@ -12,21 +12,25 @@ using namespace tone;
 namespace {
 constexpr int kBack = 100;                      // id of the button, besides the slots
 constexpr float kWide = 222, kHigh = 296, kGap = 18, kUp = 318;
-std::vector<int> slotsOf(const CharacterDef& d) {
-  std::vector<int> all;
-  for (const int s : {int(Skill), int(Skill2), int(Skill3), int(Dash), int(Ult)}) if (d.abilities[s].exists()) all.push_back(s);
-  return all;
-}
 Box card(size_t i, size_t of) { return {{800 - (float(of) * (kWide + kGap) - kGap) / 2 + float(i) * (kWide + kGap), kUp}, {kWide, kHigh}}; }
 Box back() { return {{800 - 110, 690}, {220, 54}}; }
 std::string wait(float s) { return s > 0 ? amountText(s) + " s" : "None"; }
 }
 
-void ShopPage::choose(const World& w, const Fighter& f, int item) {
-  binding_ = item, bindFor_ = 0;
+std::vector<int> ShopPage::bindable(const CharacterDef& d) {
+  std::vector<int> all;
+  for (const int s : {int(Skill), int(Skill2), int(Skill3), int(Dash), int(Ult)}) if (d.abilities[s].exists()) all.push_back(s);
+  return all;
+}
+const RosterMove* ShopPage::moveOf(const RosterEntry& r, int slot) {
+  const auto it = std::find_if(r.moves.begin(), r.moves.end(), [&](const RosterMove& m) { return m.slot == slot && !m.special; });
+  return it == r.moves.end() ? nullptr : &*it;
+}
+void ShopPage::choose(const World& w, const Fighter& f, const Builds& builds, int item) {
+  binding_ = item, bindFor_ = 0, suggested_ = suggested(w, f, builds.of(w.def(f.self).id), item);
   pick_ = {};
   const int place = w.placeOf(f, item);
-  pick_.on = place >= 0 && f.imbued[place] ? int(f.imbued[place]) : w.bestFor(f, item);
+  pick_.on = place >= 0 && f.imbued[place] ? int(f.imbued[place]) : suggested_ > 0 ? suggested_ : w.bestFor(f, item);
 }
 bool ShopPage::back() {
   sound_ = "back";
@@ -40,7 +44,7 @@ bool ShopPage::back() {
 // The slot that was chosen, or 0 as long as there is none.
 int ShopPage::updateImbue(const InputLayer& in, glm::vec2 pointer, const Ui& ui, const World& w, const Fighter& f, float dt) {
   bindFor_ += dt;
-  const std::vector<int> slots = slotsOf(w.def(f.self));
+  const std::vector<int> slots = bindable(w.def(f.self));
   std::vector<Choice> list;
   for (size_t i = 0; i < slots.size(); ++i) list.push_back({slots[i], pixels(ui, card(i, slots.size())), w.imbues(f, binding_, slots[i])});
   list.push_back({kBack, pixels(ui, vor::back()), true});
@@ -62,7 +66,7 @@ void ShopPage::drawImbue(Ui& ui, const Content& content, const Roster& roster, c
   ui.origin = {0, 0};
   ui.rect({{0, 0}, ui.room}, {.010f, .011f, .014f, .965f});
   ui.origin = origin;
-  const std::vector<int> slots = slotsOf(w.def(f.self));
+  const std::vector<int> slots = bindable(w.def(f.self));
   const float all = std::max(760.f, float(slots.size()) * (kWide + kGap) - kGap), left = 800 - all / 2;
   drawItem(ui, content, binding_, {{left, 170}, {96, 96}}, 1);
   ui.text({left + 118, 184}, "Imbue with " + d.name, {17, glm::vec4(rarityColor(d.tier), 1), kNarrow, .06f});
@@ -80,17 +84,27 @@ void ShopPage::drawImbue(Ui& ui, const Content& content, const Roster& roster, c
   }
   const std::vector<LastingDef> kinds = lastingOf(content.defs, content.shop);
   const RosterEntry& r = roster.of(f.self);
+  const float pulse = .5f + .5f * std::sin(bindFor_ * 3.4f);
+  for (size_t i = 0; i < slots.size(); ++i) if (slots[i] == suggested_) ui.soft(card(i, slots.size()), with(kGlow, .34f + .22f * pulse), 34, 8);      // below all of the cards
   for (size_t i = 0; i < slots.size(); ++i) {
     const int slot = slots[i], pick = w.choice(f, slot);
     const bool fits = w.imbues(f, binding_, slot), on = pick_.on == slot, now = own >= 0 && int(f.imbued[own]) == slot;
-    const auto move = std::find_if(r.moves.begin(), r.moves.end(), [&](const RosterMove& m) { return m.slot == slot && !m.special; });
-    if (move == r.moves.end()) continue;
+    const RosterMove* move = moveOf(r, slot);
+    if (!move) continue;
     const float glow = on ? ease(pick_.lit) : 0.f, tone = fits ? 1.f : .30f;
     Box b = card(i, slots.size());
     b.pos.y -= 6 * glow;
+    const bool advised = slot == suggested_;
     if (glow > 0) ui.soft(b, with(kBrass, .28f * glow), 22, 6);
     ui.shade(b, {.092f, .092f, .104f, .98f}, {.036f, .037f, .044f, .98f}, {0, 1}, 6);
     ui.frame(b, now ? kGood : glm::mix(with(kBone, fits ? .20f : .07f), kBrass, glow), on || now ? 2.f : 1.2f, 6);
+    if (advised) {                                         // the player's own build names this one
+      ui.shade(b, with(kGlow, .20f + .10f * pulse), with(kGlow, .03f), {0, 1}, 6);
+      ui.frame(b.grown(3), with(kGlow, .65f + .35f * pulse), 2.5f, 8);
+      const Box tag{{b.pos.x + 24, b.pos.y - 17}, {b.size.x - 48, 28}};
+      ui.rect(tag.grown(2), kInk, 5), ui.rect(tag, kGlow, 4);
+      ui.text(tag.mid(), "SUGGESTED", {17, kInk, kNarrow, .12f, 1, 0});
+    }
     const float cx = b.mid().x, x = b.pos.x + 18, wide = b.size.x - 36;
     const Box icon{{cx - 38, b.pos.y + 22}, {76, 76}};
     ui.rect(icon.grown(2), with(kInk, .92f), 4);
@@ -121,6 +135,7 @@ void ShopPage::drawImbue(Ui& ui, const Content& content, const Roster& roster, c
     line("Cooldown", rests(without), rests(with_));
     if (now) ui.sign(Sign::Check, {b.right() - 20, b.pos.y + 20}, 8, kGood);
   }
+  if (suggested_ > 0) ui.text({800, kUp + kHigh + 34}, "Your build suggests " + w.def(f.self).abilities[suggested_].name + " for this item", {20, kGlow, kNarrow, .03f, 1, 0});
   button(ui, vor::back(), "Back", pick_.on == kBack, true, pick_.lit);
   hints(ui, {1540, 852}, {{controllerPrompts() ? "Enter" : "LMB", "Imbue"}, {"Esc", "Back"}});
   ui.alpha = 1;

@@ -557,10 +557,11 @@ Press **Edit** to change your build, and "Done" or Esc when you are finished. Un
 - Click an item below to put it into the category with the bright plus sign. The plus sign of another category makes that one the bright one.
 - Drag items to change their order or their category. A right click takes one out. On the other pages a right click adds an item or takes it out, and the number on an item is its place in your build.
 - Click an item in the build to write a note on it, up to 100 letters.
+- For an imbue item you also choose which ability it is for. The game asks when you put it into the build, and a click on the item changes it later. When you buy that item, in the shop or in a draft, the ability glows and says "Suggested". You can still take another one.
 - "Add a category" makes a new one, up to six. Click its name to rename, move or delete it. The items of an optional category are for some matches only, so they are never marked as the next one.
 - "Undo" takes back your last changes, "Clear" and "Paste a build" too.
 
-To share a build, choose "Copy to share" (or press Ctrl+C) and send the line of text to a friend. "Paste a build" (Ctrl+V) finds it in whatever text was copied, also when it was made for another fighter; it takes the place of your own build, so press Edit first if you have one. Categories and notes come along. The builds are in `builds.json` in the folder of the settings, `%APPDATA%\voracity`.
+To share a build, choose "Copy to share" (or press Ctrl+C) and send the line of text to a friend. "Paste a build" (Ctrl+V) finds it in whatever text was copied, also when it was made for another fighter; it takes the place of your own build, so press Edit first if you have one. Categories, notes and the abilities for imbue items come along, the abilities only for the same fighter. The builds are in `builds.json` in the folder of the settings, `%APPDATA%\voracity`.
 
 With a controller, LB and RB change the page. While you edit, X adds an item or takes it out, and LT and RT move the chosen item of the build back or forwards, also into the next category. On the keyboard these are F, Z and X. Categories have a few ready names to choose from, but writing needs a keyboard.
 
@@ -816,7 +817,7 @@ Nobody has decided these yet. Each one is a guess.
 | Mastery | Ten levels, five colours, three titles and three challenges for each fighter, in `assets/ui/mastery.json`. How many points a match brings is in `src/app/progress.cpp`. |
 | Ban and pick | One ban for each, picks in the opposite order, and the seconds for both. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
-| Builds | The recommended items, chosen after bot fights with every item, 24 places and six categories in a build, notes of up to 100 letters, optional categories, one build for each fighter, and sharing as a line of text. |
+| Builds | The recommended items, chosen after bot fights with every item, 24 places and six categories in a build, notes of up to 100 letters, optional categories, the ability an imbue item is for, one build for each fighter, and sharing as a line of text. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
 | Safe area | It shrinks without a break and is gone after `limit` seconds (in the file of the arena, 150 for Knellwater, 90 if it says nothing). Outside, a fighter loses 2% of full health per second at first and 10% in the end, whatever shields it has. The numbers are at the top of `src/sim/maw.cpp`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |

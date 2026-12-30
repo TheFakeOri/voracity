@@ -38,6 +38,18 @@ std::string plainQuotes(std::string s) {
 }
 bool startsWith(const std::string& s, size_t at, const char* word) { for (; *word; ++word, ++at) if (at >= s.size() || std::tolower(static_cast<unsigned char>(s[at])) != *word) return false; return true; }
 constexpr const char* kOptional = "(optional)";
+// What an item is bound to, by the Slot. Not the names of the abilities, which are free to change.
+constexpr const char* kSlotWords[kInputSlots] = {"", "ability 1", "dash", "ability 2", "ability 3", "ultimate"};
+int slotCalled(const std::string& word) { for (int s = 1; s < kInputSlots; ++s) if (bare(word) == bare(kSlotWords[s])) return s; return 0; }
+// Takes "(on ability 2)" out of the name of an item.
+int takeSlot(std::string& word) {
+  const size_t open = word.find('('), shut = word.find(')', open);
+  if (open == std::string::npos || shut == std::string::npos) return 0;
+  const std::string said = trimmed(word.substr(open + 1, shut - open - 1));
+  const int slot = startsWith(said, 0, "on ") ? slotCalled(said.substr(3)) : 0;
+  if (slot > 0) word.erase(open, shut + 1 - open);
+  return slot;
+}
 constexpr const char* kHead = "voracity build";
 constexpr size_t kLongest = 12000;               // of a text that is looked through
 }
@@ -62,7 +74,7 @@ const std::string& Plan::note(int item) const {
 }
 void Plan::remove(int item) {
   if (const Place p = find(item); p.there()) { Build& b = categories[size_t(p.category)].items; b.erase(b.begin() + p.at); }
-  notes.erase(item);
+  notes.erase(item), imbues.erase(item);
 }
 void Plan::put(int item, Place to) {
   const Place from = find(item);
@@ -88,6 +100,7 @@ void Plan::tidy() {
   }
   for (auto& [item, note] : notes) note = plainWords(note, kLongestNote);
   std::erase_if(notes, [&](const auto& n) { return n.second.empty() || !in(seen, n.first); });
+  std::erase_if(imbues, [&](const auto& i) { return i.second <= Slot::Attack || i.second >= kInputSlots || !in(seen, i.first); });
 }
 std::string plainWords(const std::string& raw, size_t most) {
   std::string out;
@@ -111,6 +124,7 @@ std::string shareText(const std::string& fighter, const ShopDef& shop, const Pla
     first = false;
     for (size_t i = 0; i < c.items.size(); ++i) {
       all += (i ? " > " : " ") + shop.items[size_t(c.items[i])].name;
+      if (const int slot = plan.imbue(c.items[i]); slot > 0) all += std::string(" (on ") + kSlotWords[slot] + ")";
       if (const std::string& note = plan.note(c.items[i]); !note.empty()) all += " \"" + note + "\"";
     }
   }
@@ -151,7 +165,8 @@ SharedBuild readShared(const std::string& whole, const ShopDef& shop) {
       quote = end;
       if (shut != std::string::npos) note = list.substr(end + 1, shut - end - 1), end = shut;
     }
-    const std::string word = list.substr(at, std::min(quote, end) - at);
+    std::string word = list.substr(at, std::min(quote, end) - at);
+    const int slot = takeSlot(word);
     at = end;
     if (bare(word).empty()) continue;
     bool exactly = false;
@@ -160,6 +175,7 @@ SharedBuild readShared(const std::string& whole, const ShopDef& shop) {
     if (plan.find(item).there() || plan.full()) continue;
     plan.categories.back().items.push_back(item);
     if (exactly && !note.empty()) plan.notes[item] = note;
+    if (slot > 0 && shop.items[size_t(item)].imbue) plan.imbues[item] = slot;
   }
   if (plan.categories.size() > 1 && plan.categories.back().items.empty()) plan.categories.pop_back();
   plan.tidy();
@@ -180,6 +196,10 @@ int nextItem(const World& w, const Fighter& f, const Plan& p) {
   const Build b = p.needed();
   const int at = nextOf(w, f, b);
   return at < 0 ? -1 : b[size_t(at)];
+}
+int suggested(const World& w, const Fighter& f, const Plan& p, int item) {
+  const int slot = p.imbue(item);
+  return slot > 0 && w.imbues(f, item, slot) ? slot : 0;
 }
 int costOf(const ShopDef& shop, const Build& b) {
   int sum = 0;
@@ -278,6 +298,8 @@ void Builds::open(const std::string& file, const ShopDef& shop) {
         }
       if (const auto all = v.find("notes"); all != v.end() && all->is_object())
         for (const auto& n : all->items()) if (const int item = shop.find(n.key()); item >= 0 && n.value().is_string()) p.notes[item] = n.value().get<std::string>();
+      if (const auto all = v.find("imbues"); all != v.end() && all->is_object())
+        for (const auto& i : all->items()) if (const int item = shop.find(i.key()); item >= 0 && shop.items[size_t(item)].imbue && i.value().is_string()) p.imbues[item] = slotCalled(i.value().get<std::string>());
     } else continue;
     p.tidy();
     all_[entry.key()] = std::move(p);
@@ -291,7 +313,7 @@ const Plan& Builds::of(const std::string& fighter) const {
 void Builds::put(const std::string& fighter, Plan p) {
   const auto words = [&](const Build& b) { nlohmann::json list = nlohmann::json::array(); for (const int i : b) list.push_back(ids_[size_t(i)]); return list; };
   nlohmann::json out;
-  if (p.categories.size() == 1 && p.categories[0].name.empty() && !p.categories[0].optional && p.notes.empty()) out = words(p.categories[0].items);      // as older versions wrote it
+  if (p.categories.size() == 1 && p.categories[0].name.empty() && !p.categories[0].optional && p.notes.empty() && p.imbues.empty()) out = words(p.categories[0].items);      // as older versions wrote it
   else {
     out["categories"] = nlohmann::json::array();
     for (const Plan::Category& c : p.categories) {
@@ -300,6 +322,7 @@ void Builds::put(const std::string& fighter, Plan p) {
       out["categories"].push_back(std::move(one));
     }
     for (const auto& [item, note] : p.notes) out["notes"][ids_[size_t(item)]] = note;
+    for (const auto& [item, slot] : p.imbues) out["imbues"][ids_[size_t(item)]] = kSlotWords[slot];
   }
   written_[fighter] = out.dump(), all_[fighter] = std::move(p);
   save();

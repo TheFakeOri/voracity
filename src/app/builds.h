@@ -9,12 +9,14 @@ namespace vor {
 using Build = std::vector<int>;
 inline constexpr size_t kMostPlanned = 24, kMostCategories = 6, kLongestNote = 100, kLongestName = 24;
 
-// A build as the player puts it together: categories with names, each a row of items to buy in this order, and notes on items.
+// A build as the player puts it together: categories with names, each a row of items to buy in this order, notes on items, and which ability an
+// item with ItemDef::imbue is meant for.
 struct Plan {
   struct Category { std::string name; bool optional = false; Build items; bool operator==(const Category&) const = default; };      // optional: for some matches only, so nothing in it comes next
   struct Place { int category = -1, at = 0; bool there() const { return category >= 0; } };
   std::vector<Category> categories = std::vector<Category>(1);                    // always one at least
   std::map<int, std::string> notes;                                               // by the item
+  std::map<int, int> imbues;                                                      // the Slot, by the item
   bool operator==(const Plan&) const = default;
   size_t size() const;
   bool empty() const { return size() == 0; }
@@ -24,6 +26,7 @@ struct Plan {
   Place find(int item) const;
   int number(int item) const;                                                     // its place in all(), -1 = it isn't in there
   const std::string& note(int item) const;                                        // "" = none
+  int imbue(int item) const { const auto it = imbues.find(item); return it == imbues.end() ? 0 : it->second; }      // 0 = none
   void remove(int item);
   void put(int item, Place);                                                      // or moves it there. Nothing happens if it is new and there is no room
   void shift(int item, int by);                                                   // one place forwards or back, also into the next category
@@ -31,8 +34,8 @@ struct Plan {
 };
 std::string plainWords(const std::string&, size_t most);                          // what a name or a note may hold: letters that the game can draw, and none that share texts need
 
-// As a line of text to send to others: "Voracity build for Grudge: [Early] Whetstone "first of all" > Quick Strap [Against dashing] (optional) Slowing Hex".
-// Without categories and notes it is only the names of the items.
+// As a line of text to send to others: "Voracity build for Grudge: [Early] Whetstone "first of all" > Quick Strap [Against dashing] (optional) Slowing Hex > Ember Seal (on ability 2)".
+// Without categories, notes and abilities it is only the names of the items.
 std::string shareText(const std::string& fighter, const ShopDef&, const Plan&);
 struct SharedBuild { bool found = false; std::string fighter; Plan plan; int unknown = 0; };      // unknown: how many items this shop doesn't have
 SharedBuild readShared(const std::string& text, const ShopDef&);                                 // finds such a line in whatever was copied with it
@@ -41,6 +44,7 @@ SharedBuild readShared(const std::string& text, const ShopDef&);                
 bool had(const World&, const Fighter&, int item);
 int nextOf(const World&, const Fighter&, const Build&);      // the place in the build of what comes next, -1 = nothing is left
 int nextItem(const World&, const Fighter&, const Plan&);     // the item itself
+int suggested(const World&, const Fighter&, const Plan&, int item);      // the Slot that the build says to imbue with it, 0 = none, or none that this fighter could
 int costOf(const ShopDef&, const Build&);                    // of all of it bought in this order, with what the parts take off
 
 // What suits a fighter, from assets/builds.json.

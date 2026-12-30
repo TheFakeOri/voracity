@@ -40,10 +40,12 @@ public:
   bool left() const { return left_; }                                  // the player is through with it (only where it is always open)
 private:
   // The draft, in draft.cpp: a few large cards instead of the shop.
-  void updateDraft(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, const World&, int me, float dt);
+  void updateDraft(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, const World&, int me, const Builds&, float dt);
   void drawDraft(FrameScene&, glm::vec2 screen, const Content&, const Roster&, const World&, int me, const std::vector<std::string>& names) const;
   // Which ability an item is bound to, in imbue.cpp.
-  void choose(const World&, const Fighter&, int item);
+  static std::vector<int> bindable(const CharacterDef&);               // the slots to choose from
+  static const RosterMove* moveOf(const RosterEntry&, int slot);       // how it looks on a page, null = it has none
+  void choose(const World&, const Fighter&, const Builds&, int item);
   int updateImbue(const InputLayer&, glm::vec2 pointer, const Ui&, const World&, const Fighter&, float dt);
   void drawImbue(Ui&, const Content&, const Roster&, const World&, const Fighter&) const;
   static std::string waitsFor(const World&, int me, const std::vector<std::string>& names);        // whoever isn't done, "" = nobody
@@ -56,7 +58,7 @@ private:
   static bool related(const ShopDef&, int item, int looked);           // one is a part of the other
   static int widest(const ShopDef&, int group);                        // how many items the fullest tier of the group has
   static std::vector<Tile> groupTiles(const ShopDef&, int group);
-  void buy(const World&, const Fighter&, int item);
+  void buy(const World&, const Fighter&, const Builds&, int item);
   void details(Ui&, const Content&, const World&, const Fighter&, const Builds&, int item, int place, bool plans) const;       // plans: a click would put it into the build
   void drawTabs(Ui&) const;
   void drawGroup(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
@@ -71,12 +73,13 @@ private:
   bool changing() const { return tab_ == Mine && editing_; }
   struct Command { int id; const char* what; Box box; bool enabled; };
   std::vector<Command> commands(const Builds&, const std::string& who) const;      // the buttons of the page
-  void change(Builds&, const std::string& who, int item);              // puts it into the build, or takes it out
-  // What lies over the page to write in: a note on an item, or the name of a category, in build_sheet.cpp.
+  void change(const World&, const Fighter&, Builds&, int item);        // puts it into the build, or takes it out
+  void ponder(const World&, const Fighter&, const Builds&, int item);  // opens the sheet for an item that was put in, if it has to be said which ability it is for
+  // What lies over the page to write in: a note on an item and which ability it is for, or the name of a category, in build_sheet.cpp.
   enum class Sheet { None, Note, Category };
   void open(Sheet, const Builds&, const std::string& who, int about);
-  void updateSheet(const InputLayer&, glm::vec2 pointer, const Ui&, Builds&, float dt);
-  void drawSheet(Ui&, const Content&, const World&) const;
+  void updateSheet(const InputLayer&, glm::vec2 pointer, const Ui&, const World&, const Fighter&, Builds&, float dt);
+  void drawSheet(Ui&, const Content&, const Roster&, const World&, const Fighter&) const;
   void listChoices(std::vector<Choice>&, const Ui&, const World&, const Fighter&, const Builds&) const;
   void pressed(int id, const World&, const Fighter&, Builds&);
   void holds(const InputLayer&, const Ui&, const World&, const Fighter&, Builds&);
@@ -86,7 +89,7 @@ private:
   void copyBuild(const World&, const Fighter&, const Builds&);
   int itemAt(int id, const World&, const Fighter&, const Builds&) const;      // which item a choice stands for, -1 = none
   void drawAdvice(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
-  void drawMine(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
+  void drawMine(Ui&, const Content&, const Roster&, const World&, const Fighter&, const Builds&, int looked) const;
   void drawShelf(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;       // what there is to put into the build
   void drawOwn(Ui&, const Content&, const World&, const Fighter&) const;                       // the row of one's own items
   Focus focus_, pick_;
@@ -117,6 +120,7 @@ private:
   float takenFor_ = 0;
   bool sent_ = false;
   int binding_ = -1, bindTo_ = 0;                                      // the item whose ability is being chosen, and in the draft what was chosen
+  int suggested_ = 0;                                                  // the ability that the build names for it, 0 = none
   float bindFor_ = 0;
 };
 }

@@ -138,11 +138,17 @@ int ShopPage::itemAt(int id, const World& w, const Fighter& f, const Builds& bui
   const Build b = builds.of(w.def(f.self).id).all();
   return id >= kPlanned && size_t(id - kPlanned) < b.size() ? b[size_t(id - kPlanned)] : -1;
 }
-void ShopPage::change(Builds& builds, const std::string& who, int item) {
+void ShopPage::change(const World& w, const Fighter& f, Builds& builds, int item) {
+  const std::string& who = w.def(f.self).id;
   const Plan& p = builds.of(who);
   const bool out = p.find(item).there();
   if (!out && p.full()) { say("Your build is full, take something out first."), sound_ = "deny"; return; }
   builds.toggle(who, item, into_), saidFor_ = 100, sound_ = out ? "lift" : "place";
+  if (!out) ponder(w, f, builds, item);
+}
+void ShopPage::ponder(const World& w, const Fighter& f, const Builds& builds, int item) {
+  const std::string& who = w.def(f.self).id;
+  if (w.shop().items[size_t(item)].imbue && w.suits(f, item) && builds.of(who).find(item).there()) open(Sheet::Note, builds, who, item);
 }
 // A choice of the open page.
 void ShopPage::pressed(int id, const World& w, const Fighter& f, Builds& builds) {
@@ -166,9 +172,9 @@ void ShopPage::pressed(int id, const World& w, const Fighter& f, Builds& builds)
   }
   const int item = itemAt(id, w, f, builds);
   if (item < 0) return;
-  if (!changing()) return buy(w, f, item);
+  if (!changing()) return buy(w, f, builds, item);
   if (id >= kPlanned) open(Sheet::Note, builds, who, item), sound_ = "press";
-  else change(builds, who, item);
+  else change(w, f, builds, item);
 }
 void ShopPage::copyBuild(const World& w, const Fighter& f, const Builds& builds) {
   const CharacterDef& d = w.def(f.self);
@@ -182,12 +188,14 @@ void ShopPage::pasteBuild(const World& w, const Fighter& f, Builds& builds) {
   const CharacterDef& d = w.def(f.self);
   tab_ = Mine, sound_ = "back";
   if (!editing_ && !builds.of(d.id).empty()) return say("Press Edit first. Pasting takes the place of your build.");
-  const SharedBuild got = builds.paste ? readShared(builds.paste(), w.shop()) : SharedBuild{};
+  SharedBuild got = builds.paste ? readShared(builds.paste(), w.shop()) : SharedBuild{};
   if (!got.found) return say("There is no build to paste. Copy the whole line first.");
+  const bool others = !got.fighter.empty() && got.fighter != d.name, lost = others && !got.plan.imbues.empty();
+  if (others) got.plan.imbues.clear();                     // the abilities of somebody else
   builds.set(d.id, got.plan), sound_ = "lock", focus_ = {}, into_ = 0;
   const size_t n = got.plan.size();
   std::string what = "Pasted " + std::to_string(n) + (n == 1 ? " item." : " items.");
-  if (!got.fighter.empty() && got.fighter != d.name) what += " It was made for " + got.fighter + ".";
+  if (others) what += " It was made for " + got.fighter + (lost ? ", so choose the abilities to imbue yourself." : ".");
   if (got.unknown > 0) what += " " + std::to_string(got.unknown) + (got.unknown == 1 ? " item isn't" : " items aren't") + " in your version.";
   say(what);
 }
@@ -222,8 +230,9 @@ void ShopPage::holds(const InputLayer& in, const Ui& ui, const World& w, const F
   const Plan::Place to = landing(before);
   const bool dragged = dragging_, full = to.there() && !before.find(item).there() && before.full();
   letGo();
+  const bool added = dragged && now != before && !before.find(item).there();      // `before` changes with the build
   if (full) say("Your build is full, take something out first."), sound_ = "deny";
-  else if (dragged) { if (to.there()) into_ = to.category; if (now != before) builds.set(who, now), sound_ = "place"; }
+  else if (dragged) { if (to.there()) into_ = to.category; if (now != before) builds.set(who, now), sound_ = "place"; if (added) ponder(w, f, builds, item); }
   else if (orders_.empty()) pressed(from >= 0 ? kPlanned + from : item, w, f, builds);
 }
 
@@ -257,7 +266,7 @@ void ShopPage::drawAdvice(Ui& ui, const Content& content, const World& w, const 
   }
 }
 
-void ShopPage::drawMine(Ui& ui, const Content& content, const World& w, const Fighter& f, const Builds& builds, int looked) const {
+void ShopPage::drawMine(Ui& ui, const Content& content, const Roster& roster, const World& w, const Fighter& f, const Builds& builds, int looked) const {
   const ShopDef& s = w.shop();
   const std::string& who = w.def(f.self).id;
   const Plan p = arranged(builds.of(who));
@@ -309,6 +318,13 @@ void ShopPage::drawMine(Ui& ui, const Content& content, const World& w, const Fi
       }
       if (item == next) ui.rect({{box.pos.x + 3, box.bottom() - 17}, {34, 14}}, kGlow, 2), ui.text({box.pos.x + 20, box.bottom() - 10}, "NEXT", {11, kInk, kNarrow, .06f, 1, 0});
       if (!p.note(item).empty()) noteMark(ui, box);
+      if (s.items[size_t(item)].imbue && fits && l.icon >= 34) {      // which ability it is for; while the build is changed also that nobody has said so yet
+        const float size = l.icon * .36f;
+        const Box small{box.pos - 5.f, glm::vec2(size)};
+        if (const int slot = suggested(w, f, p, item); slot > 0) {
+          if (const RosterMove* move = moveOf(roster.of(f.self), slot)) ui.rect(small.grown(2), kInk, 4), ui.picture(move->icon, small, move->icon >= 64 ? glm::vec4(1) : glm::vec4(move->color, 1), 3), ui.frame(small, kGlow, 1.2f, 3);
+        } else if (editing_) ui.rect(small.grown(2), kInk, 4), ui.frame(small, with(kGlow, .7f), 1, 3), ui.text(small.mid(), "?", {size * .7f, kGlow, kNarrow, 0, 1, 0});
+      }
       if (!editing_) nameBelow(ui, box, s.items[size_t(item)].name, l.step.x - 6, done ? kDim : fits ? kBone : kBad);
     }
     if (!editing_ || (dragging_ && p.find(held_).category == int(c))) continue;

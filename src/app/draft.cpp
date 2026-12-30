@@ -21,7 +21,7 @@ Box card(int i, int of) { return {{800 - (float(of) * (kWide + kGap) - kGap) / 2
 Box keep() { return {{1236, kFoot}, {304, 70}}; }
 }
 
-void ShopPage::updateDraft(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, const World& w, int me, float dt) {
+void ShopPage::updateDraft(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, const World& w, int me, const Builds& builds, float dt) {
   const Fighter& f = w.fighters()[size_t(me)];
   time_ += dt, denied_ += dt;
   FrameScene none;
@@ -40,7 +40,7 @@ void ShopPage::updateDraft(const InputLayer& in, glm::vec2 pointer, glm::vec2 sc
   if (binding_ >= 0) {
     const int item = binding_;
     int to = updateImbue(in, pointer, ui, w, f, dt);
-    if (to <= 0 && binding_ >= 0 && w.shopTime() > 0 && w.shopTime() - w.phaseTime() < 1) to = w.bestFor(f, item);      // no time left to choose
+    if (to <= 0 && binding_ >= 0 && w.shopTime() > 0 && w.shopTime() - w.phaseTime() < 1) to = suggested_ > 0 ? suggested_ : w.bestFor(f, item);      // no time left to choose
     if (to > 0) binding_ = -1, taken_ = item, bindTo_ = to, takenFor_ = 0, sound_ = "lock";
     return;
   }
@@ -54,7 +54,7 @@ void ShopPage::updateDraft(const InputLayer& in, glm::vec2 pointer, glm::vec2 sc
   if (did.moved) sound_ = "move";
   for (int i = 0; i < n; ++i) if (in.keyPressed(GLFW_KEY_1 + i)) did.pressed = i;
   if (did.pressed < 0) return;
-  if (did.pressed != kKeep && w.shop().items[size_t(f.choices[did.pressed] - 1)].imbue && w.suits(f, f.choices[did.pressed] - 1)) { choose(w, f, f.choices[did.pressed] - 1), sound_ = "press"; return; }
+  if (did.pressed != kKeep && w.shop().items[size_t(f.choices[did.pressed] - 1)].imbue && w.suits(f, f.choices[did.pressed] - 1)) { choose(w, f, builds, f.choices[did.pressed] - 1), sound_ = "press"; return; }
   taken_ = did.pressed == kKeep ? kKeep : f.choices[did.pressed] - 1, takenFor_ = 0;
   sound_ = "lock";
 }

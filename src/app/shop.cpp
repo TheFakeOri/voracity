@@ -99,14 +99,14 @@ bool ShopPage::affords(const World& w, const Fighter& f) {
   for (size_t i = 0; i < w.shop().items.size(); ++i) if (w.deal(f, int(i)) == Deal::Fine && w.suits(f, int(i))) return true;
   return false;
 }
-void ShopPage::buy(const World& w, const Fighter& f, int item) {
+void ShopPage::buy(const World& w, const Fighter& f, const Builds& builds, int item) {
   const Deal deal = w.deal(f, item);
-  if (w.shop().items[size_t(item)].imbue && (deal == Deal::Fine || deal == Deal::Owned)) choose(w, f, item), sound_ = "press";
+  if (w.shop().items[size_t(item)].imbue && (deal == Deal::Fine || deal == Deal::Owned)) choose(w, f, builds, item), sound_ = "press";
   else if (deal == Deal::Fine) orders_.push_back(buying(item)), sound_ = "press";
   else denied_ = 0, refused_ = item, sound_ = "deny";
 }
 void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, const World& w, int me, Builds& builds, float dt) {
-  if (w.market() == Market::Draft) return updateDraft(in, pointer, screen, w, me, dt);
+  if (w.market() == Market::Draft) return updateDraft(in, pointer, screen, w, me, builds, dt);
   const Fighter& f = w.fighters()[size_t(me)];
   const std::string& who = w.def(f.self).id;
   time_ += dt, denied_ += dt, saidFor_ += dt;
@@ -125,7 +125,7 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
     binding_ = -1, sound_ = "press";
     return;
   }
-  if (sheet_ != Sheet::None) return updateSheet(in, pointer, ui, builds, dt);
+  if (sheet_ != Sheet::None) return updateSheet(in, pointer, ui, w, f, builds, dt);
   const int turn = int(in.keyPressed(GLFW_KEY_E) || in.padPressed(Pad::RB)) - int(in.keyPressed(GLFW_KEY_Q) || in.padPressed(Pad::LB));
   if (turn && held_ < 0) tab_ = (tab_ + turn + kTabs) % kTabs, focus_ = {}, sound_ = "page";
   std::vector<Choice> list;
@@ -153,7 +153,8 @@ void ShopPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen,
   // Into the build or out of it, from any page, while it is being changed
   int about = editing_ && (in.keyPressed(GLFW_KEY_F) || in.padPressed(Pad::X)) ? focus_.on : -1;
   if (editing_ && in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT)) for (const Choice& c : list) if (c.enabled && c.box.has(pointer)) about = c.id;
-  if (const int item = itemAt(about, w, f, builds); item >= 0) change(builds, who, item);
+  if (const int item = itemAt(about, w, f, builds); item >= 0) change(w, f, builds, item);
+  if (sheet_ != Sheet::None) return;
   if (const int item = itemAt(focus_.on, w, f, builds); changing() && item >= 0 && focus_.on >= kPlanned) {
     const int by = int(in.keyPressed(GLFW_KEY_X) || in.padPressed(Pad::RT)) - int(in.keyPressed(GLFW_KEY_Z) || in.padPressed(Pad::LT));
     Plan p = builds.of(who);
@@ -183,7 +184,7 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     if (changing()) {
       for (const char* each : {"Choose an item below to put it into the category with the bright plus sign.",
                                controllerPrompts() ? "LT and RT move the item you are on, also into the next category." : "Drag items to change their order or their category. A right click takes one out.",
-                               "Choose an item in your build to write a note on it.",
+                               "Choose an item in your build to write a note on it, and to say which ability an imbue item is for.",
                                "Choose the name of a category to rename, move or delete it, or to make it optional."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
       return;
     }
@@ -219,6 +220,7 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     const int own = w.placeOf(f, item);
     const std::string which = own >= 0 && f.imbued[own] ? w.def(f.self).abilities[f.imbued[own]].name : "One ability of your choice";
     ui.text({x, y + 8}, which, {17, kGlow, kNarrow, .04f}), y += 32;
+    if (const int slot = suggested(w, f, mine, item); slot > 0 && !(own >= 0 && int(f.imbued[own]) == slot)) ui.text({x + 12, y + 3}, Ui::fit("Your build: " + w.def(f.self).abilities[slot].name, wide - 12, {16, kBrass, kNarrow, .03f}), {16, kBrass, kNarrow, .03f}), y += 26;
     for (const std::string& line : giftLines(d)) y += ui.paragraph({x + 12, y}, wide - 12, line, {17, kBone, kNarrow, .02f}, 1.3f) + 3;
   }
   if (!w.suits(f, item)) y += 6 + ui.paragraph({x, y + 6}, wide, w.def(f.self).name + (d.imbue ? " has no ability that gains from it." : d.stats.monsters > 0 ? " has no monsters to hunt here." : " needs no ammo."), {16, kBad, kNarrow, .02f}, 1.3f);
@@ -251,7 +253,7 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     return;
   }
   const int planned = mine.number(item);
-  if (changing() && focus_.on >= kPlanned) { ui.text({x, foot}, mine.note(item).empty() ? "Write a note on it" : "Change the note", {19, kGood, kNarrow, .03f}); return; }
+  if (changing() && focus_.on >= kPlanned) { ui.text({x, foot}, d.imbue && w.suits(f, item) ? "Choose the ability, or write a note" : mine.note(item).empty() ? "Write a note on it" : "Change the note", {19, kGood, kNarrow, .03f}); return; }
   if (plans) { ui.text({x, foot}, planned >= 0 ? "Take out of your build" : "Add to your build", {19, planned >= 0 ? kDim : kGood, kNarrow, .03f}); return; }
   if (const Plan::Place at = mine.find(item); at.there()) ui.text({x, foot + 24}, mine.categories[size_t(at.category)].optional ? "Optional in your build" : "Number " + std::to_string(planned + 1) + " in your build", {15, kDim, kNarrow, .03f});
   const Deal deal = w.deal(f, item);
@@ -357,7 +359,7 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   const int on = focus_.on, place = on >= kPlaces && on < kPlaces + kItems ? on - kPlaces : -1, looked = held_ >= 0 ? held_ : itemAt(on, w, f, builds);
   drawTabs(ui);
   if (tab_ >= Groups) drawGroup(ui, content, w, f, builds, looked);
-  else if (tab_ == Mine) drawMine(ui, content, w, f, builds, looked);
+  else if (tab_ == Mine) drawMine(ui, content, roster, w, f, builds, looked);
   else drawAdvice(ui, content, w, f, builds, looked);
   // One's own
   ui.text({slot(0).pos.x, 716}, "YOURS", {16, kDim, kNarrow, .16f});
@@ -383,6 +385,6 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   if (notes && controllerPrompts()) ways.insert(ways.begin(), {{"Sights", ""}, {"LMB", "Move"}});
   hints(ui, {1540, 852}, ways);
   drawImbue(ui, content, roster, w, f);
-  drawSheet(ui, content, w);
+  drawSheet(ui, content, roster, w, f);
 }
 }

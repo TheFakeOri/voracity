@@ -27,6 +27,15 @@ std::vector<CharacterDef> cast() {
 ShopDef shelf() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err) || !link(s, cast(), err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
 Build items(const ShopDef& s, std::initializer_list<const char*> ids) { Build b; for (const char* id : ids) { const int i = s.find(id); CHECK(i >= 0); b.push_back(i); } return b; }
 
+ArenaDef flat() { ArenaDef a; a.name = "flat"; a.half = {20, 20}; a.spawns = {{-5, 0}, {5, 0}}; return a; }
+struct Counter {                                             // at the counter of a shop where everything is free
+  World w;
+  Input in[2];
+  Counter(const std::vector<CharacterDef>& defs, const ShopDef& s, int who) : w(flat(), defs, 7, s) { w.addFighter(who, 0, Brain::Human, {-5, 0}), w.addFighter(who, 1, Brain::Dummy, {5, 0}); w.market(Market::Open); w.step(in, 2); }
+  const Fighter& me() const { return w.fighters()[0]; }
+  void order(uint8_t o) { in[0].order = o, w.step(in, 2), in[0].order = 0, w.step(in, 2); }
+};
+
 void share() {
   const ShopDef s = shelf();
   const Build b = items(s, {"whetstone", "butchers_hone", "winners_ledger", "crown_seal"});
@@ -92,6 +101,47 @@ void sorted() {                                              // categories and n
   p.remove(b[3]);
   CHECK(!p.find(b[3]).there() && p.note(b[3]).empty());
   CHECK(plainWords("  a\n b\xD7\xA9  \"c\" ", 100) == "a b? 'c'" && plainWords("abcdef", 3) == "abc");
+}
+
+void imbued() {                                             // which ability an item is for
+  const ShopDef s = shelf();
+  const std::vector<CharacterDef> defs = cast();
+  const Build b = items(s, {"whetstone", "ember_seal", "moss_seal", "crown_seal"});
+  Plan p;
+  p.categories = {{"Early", false, {b[0], b[1]}}, {"Late", true, {b[2], b[3]}}};
+  p.imbues = {{b[1], Skill2}, {b[2], Dash}, {b[3], Ult}}, p.notes[b[1]] = "on (this) one";
+  Plan same = p;
+  same.imbues[s.find("thick_hide")] = Skill, same.tidy();    // it isn't in the build
+  CHECK(same == p);
+  const std::string text = shareText("Grudge", s, p);
+  CHECK(text == "Voracity build for Grudge: [Early] Whetstone > Ember Seal (on ability 2) \"on (this) one\" [Late] (optional) Moss Seal (on dash) > Crown Seal (on ultimate)");
+  CHECK(readShared(text, s).plan == p && readShared(text + " see you", s).plan == p);
+  const Plan odd = readShared("Voracity build: whetstone (on dash) > EMBER seal ( On Ability 3 ) > Moss Seal (on ability 9) > Crown Seal (on", s).plan;
+  CHECK(odd.find(b[0]).there() && odd.imbues == (std::map<int, int>{{b[1], Skill3}}));
+  same.remove(b[1]);
+  CHECK(same.imbue(b[1]) == 0 && same.imbue(b[2]) == Dash);
+  const std::string path = VOR_TEST_TMP "/builds_imbued.json";
+  std::filesystem::remove(path);
+  { Builds mine; mine.open(path, s), mine.set("grudge", p); }
+  { Builds mine; mine.open(path, s); CHECK(mine.of("grudge") == p); }
+  std::ofstream(path) << R"({"grudge": {"categories": [{"items": ["whetstone", "ember_seal", "moss_seal"]}], "imbues": {"whetstone": "dash", "ember_seal": "attack", "moss_seal": "ultimate", "item_new": "dash", "crown_seal": 3}}})";
+  { Builds mine; mine.open(path, s); CHECK(mine.of("grudge").imbues == (std::map<int, int>{{b[2], Ult}})); }
+  std::filesystem::remove(path);
+  // Only what the fighter can do is suggested, whoever the build was made for.
+  int none = 0, some = 0;
+  for (size_t i = 0; i < defs.size(); ++i) {
+    if (defs[i].hidden) continue;
+    Counter c(defs, s, int(i));
+    for (const int item : {b[1], b[2], b[3], s.find("car_battery")})
+      for (int slot = 0; slot < kInputSlots; ++slot) {
+        Plan one;
+        one.categories[0].items = {item}, one.imbues[item] = slot;
+        const int says = suggested(c.w, c.me(), one, item);
+        CHECK(says == (c.w.imbues(c.me(), item, slot) ? slot : 0));
+        ++(says ? some : none);
+      }
+  }
+  CHECK(none > 0 && some > 0);
 }
 
 void file() {
@@ -193,14 +243,6 @@ void writing() {
   CHECK(!in.keyPressed(GLFW_KEY_M) && !in.keyPressed(GLFW_KEY_B) && in.way() == glm::ivec2(0, 1) && in.confirmed() && in.back() && in.strokes().size() == 8);
 }
 
-ArenaDef flat() { ArenaDef a; a.name = "flat"; a.half = {20, 20}; a.spawns = {{-5, 0}, {5, 0}}; return a; }
-struct Counter {                                             // at the counter of a shop where everything is free
-  World w;
-  Input in[2];
-  Counter(const std::vector<CharacterDef>& defs, const ShopDef& s, int who) : w(flat(), defs, 7, s) { w.addFighter(who, 0, Brain::Human, {-5, 0}), w.addFighter(who, 1, Brain::Dummy, {5, 0}); w.market(Market::Open); w.step(in, 2); }
-  const Fighter& me() const { return w.fighters()[0]; }
-  void order(uint8_t o) { in[0].order = o, w.step(in, 2), in[0].order = 0, w.step(in, 2); }
-};
 void advice() {
   const std::vector<CharacterDef> defs = cast();
   const ShopDef s = shelf();
@@ -255,7 +297,7 @@ void next() {
   CHECK(costOf(s, b) == 500 + 750 + 500 + 3250);
   CHECK(costOf(s, items(s, {"iron_ribs", "thick_hide"})) == 1250 + 500 && costOf(s, {}) == 0);
 }
-struct { const char* name; void (*run)(); } kTests[] = {{"share", share}, {"sorted", sorted}, {"file", file}, {"writing", writing}, {"advice", advice}, {"next", next}};
+struct { const char* name; void (*run)(); } kTests[] = {{"share", share}, {"sorted", sorted}, {"imbued", imbued}, {"file", file}, {"writing", writing}, {"advice", advice}, {"next", next}};
 }
 int main(int argc, char** argv) {
   bool any = false;

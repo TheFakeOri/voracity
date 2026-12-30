@@ -3,18 +3,22 @@
 #include <cmath>
 #include "content.h"
 #include "input.h"
+#include "mathx.h"
 #include "pages.h"
 #include "shop.h"
-// The sheet to write on, over the page of the player's build: a note on an item, or what a category is called. Nothing counts until it is done.
+// The sheet to write on, over the page of the player's build: a note on an item and, if it is an imbue item, the ability it is for, or what a category is called. Nothing counts until it is done.
 namespace vor {
 using namespace tone;
 namespace {
 constexpr float kX = 460, kWide = 680, kY = 236, kIn = 32;
 constexpr const char* kNames[] = {"Early", "Core", "Late", "Against guns", "Against magic", "Situational"};      // for whoever has no keyboard at hand
-enum { kEnd, kRemove, kTakeOut, kOptional, kEarlier, kLater, kDelete, kReadyNames };
-float high(bool note) { return note ? 330.f : 420.f; }
-Box field(bool note) { return {{kX + kIn, kY + (note ? 104.f : 88.f)}, {kWide - 2 * kIn, note ? 118.f : 50.f}}; }
-Box foot(bool note, int i) { return {{kX + kWide - kIn - 190.f * float(i + 1) - 10.f * float(i), kY + high(note) - 28 - 46}, {190, 46}}; }
+enum { kEnd, kRemove, kTakeOut, kOptional, kEarlier, kLater, kDelete, kReadyNames, kAbility = 20 };      // kAbility: and the slot
+constexpr float kChoose = 164;                                         // how much higher it is with a row of abilities to choose from
+struct Shape { bool note = false, imbue = false; };                    // of the sheet
+float high(Shape s) { return s.note ? 330.f + (s.imbue ? kChoose : 0.f) : 420.f; }
+Box field(Shape s) { return {{kX + kIn, kY + (s.note ? 104.f + (s.imbue ? kChoose : 0.f) : 88.f)}, {kWide - 2 * kIn, s.note ? 118.f : 50.f}}; }
+Box foot(Shape s, int i) { return {{kX + kWide - kIn - 190.f * float(i + 1) - 10.f * float(i), kY + high(s) - 28 - 46}, {190, 46}}; }
+Box ability(int i) { constexpr float wide = (kWide - 2 * kIn - 4 * 9) / 5; return {{kX + kIn + (wide + 9) * float(i), kY + 128}, {wide, 104}}; }
 Box ready(int i) { constexpr float wide = (kWide - 2 * kIn - 5 * 8) / 6; return {{kX + kIn + (wide + 8) * float(i), kY + 152}, {wide, 36}}; }
 Box half(int i, float y) { constexpr float wide = (kWide - 2 * kIn - 10) / 2; return {{kX + kIn + (wide + 10) * float(i), kY + y}, {wide, 44}}; }
 constexpr Letters kWritten{20, kBone, kNarrow, .02f};
@@ -46,8 +50,9 @@ void ShopPage::finish(Builds& builds) {
   builds.set(whose_, draft_);
   sheet_ = Sheet::None;
 }
-void ShopPage::updateSheet(const InputLayer& in, glm::vec2 pointer, const Ui& ui, Builds& builds, float dt) {
+void ShopPage::updateSheet(const InputLayer& in, glm::vec2 pointer, const Ui& ui, const World& w, const Fighter& f, Builds& builds, float dt) {
   const bool note = sheet_ == Sheet::Note;
+  const Shape shape{note, note && w.shop().items[size_t(about_)].imbue && w.suits(f, about_)};
   sheetFor_ += dt, strange_ += dt;
   const TextField::Did wrote = field_.update(in, builds.paste);
   if (wrote == TextField::Did::Refused) strange_ = 0, sound_ = "deny";
@@ -59,22 +64,30 @@ void ShopPage::updateSheet(const InputLayer& in, glm::vec2 pointer, const Ui& ui
   std::vector<Choice> list;
   const auto add = [&](int id, Box b, bool enabled = true) { list.push_back({id, pixels(ui, b), enabled}); };
   const int last = int(draft_.categories.size()) - 1;
-  if (note) add(kRemove, foot(true, 1), !draft_.note(about_).empty() || !field_.text().empty()), add(kTakeOut, foot(true, 2));
+  if (shape.imbue) {
+    const std::vector<int> slots = bindable(w.def(f.self));
+    for (size_t i = 0; i < slots.size(); ++i) add(kAbility + slots[i], ability(int(i)), w.imbues(f, about_, slots[i]));
+  }
+  if (note) add(kRemove, foot(shape, 1), !draft_.note(about_).empty() || !field_.text().empty()), add(kTakeOut, foot(shape, 2));
   else {
     for (int i = 0; i < 6; ++i) add(kReadyNames + i, ready(i));
     add(kOptional, {half(0, 210).pos, {kWide - 2 * kIn, 44}});
-    add(kEarlier, half(0, 264), about_ > 0), add(kLater, half(1, 264), about_ < last), add(kDelete, foot(false, 1), last > 0);
+    add(kEarlier, half(0, 264), about_ > 0), add(kLater, half(1, 264), about_ < last), add(kDelete, foot(shape, 1), last > 0);
   }
-  add(kEnd, foot(note, 0));
+  add(kEnd, foot(shape, 0));
   const Focus::Did did = sheetFocus_.update(in, pointer, list);
   sheetFocus_.tick(dt);
   if (did.moved) sound_ = "move";
-  const bool beside = in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) && !Box(pixels(ui, {{kX, kY}, {kWide, high(note)}})).has(pointer);
+  const bool beside = in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) && !Box(pixels(ui, {{kX, kY}, {kWide, high(shape)}})).has(pointer);
   if (did.pressed == kEnd || beside) { finish(builds), sound_ = "lock"; return; }
   if (did.pressed < 0) return;
   sound_ = "press";
   auto& all = draft_.categories;
-  if (did.pressed == kRemove) field_.set(""), finish(builds);
+  if (did.pressed >= kAbility) {
+    const int slot = did.pressed - kAbility;
+    if (draft_.imbue(about_) == slot) draft_.imbues.erase(about_);      // once more takes it back
+    else draft_.imbues[about_] = slot;
+  } else if (did.pressed == kRemove) field_.set(""), finish(builds);
   else if (did.pressed == kTakeOut) draft_.remove(about_), builds.set(whose_, draft_), sheet_ = Sheet::None, focus_ = {}, sound_ = "back";
   else if (did.pressed == kOptional) all[size_t(about_)].optional = !all[size_t(about_)].optional;
   else if (did.pressed == kEarlier) std::swap(all[size_t(about_)], all[size_t(about_ - 1)]), --about_;
@@ -86,28 +99,51 @@ void ShopPage::updateSheet(const InputLayer& in, glm::vec2 pointer, const Ui& ui
   } else field_.set(kNames[did.pressed - kReadyNames]);
 }
 
-void ShopPage::drawSheet(Ui& ui, const Content& content, const World& w) const {
+void ShopPage::drawSheet(Ui& ui, const Content& content, const Roster& roster, const World& w, const Fighter& f) const {
   if (sheet_ == Sheet::None) return;
   const bool note = sheet_ == Sheet::Note;
+  const Shape shape{note, note && w.shop().items[size_t(about_)].imbue && w.suits(f, about_)};
   const glm::vec2 origin = ui.origin;
   ui.layer();
   ui.alpha = ease(sheetFor_ / .16f);
   ui.origin = {0, 0};
   ui.rect({{0, 0}, ui.room}, {.010f, .011f, .014f, .90f});
   ui.origin = origin;
-  panel(ui, {{kX, kY}, {kWide, high(note)}});
+  panel(ui, {{kX, kY}, {kWide, high(shape)}});
   const float x = kX + kIn, right = kX + kWide - kIn;
   if (note) {
     const ItemDef& d = w.shop().items[size_t(about_)];
     drawItem(ui, content, about_, {{x, kY + 26}, {56, 56}}, 1);
-    ui.text({x + 74, kY + 40}, "Your note on", {16, kDim, kNarrow, .05f});
+    ui.text({x + 74, kY + 40}, shape.imbue ? "In your build" : "Your note on", {16, kDim, kNarrow, .05f});
     ui.text({x + 74, kY + 66}, d.name, {27, kBone, kTitle, .01f});
+    if (shape.imbue) {
+      ui.text({x, kY + 110}, "Which ability is it for? The shop will suggest it when you buy this.", {17, kGlow, kNarrow, .02f});
+      const std::vector<int> slots = bindable(w.def(f.self));
+      for (size_t i = 0; i < slots.size(); ++i) {
+        const RosterMove* move = moveOf(roster.of(f.self), slots[i]);
+        if (!move) continue;
+        const bool fits = w.imbues(f, about_, slots[i]), chosen = fits && draft_.imbue(about_) == slots[i], on = sheetFocus_.on == kAbility + slots[i];
+        const float tone = fits ? 1.f : .3f;
+        const Box b = ability(int(i)), icon{{b.mid().x - 26, b.pos.y + 12}, {52, 52}};
+        if (chosen) ui.soft(b, with(kGlow, .30f), 14, 4);
+        ui.rect(b, chosen ? glm::vec4(.17f, .135f, .07f, 1) : glm::vec4(.055f, .057f, .068f, on ? 1.f : .8f), 4);
+        ui.frame(b, chosen ? kGlow : with(kBone, on && fits ? .55f : .14f), chosen ? 2.f : 1.f, 4);
+        ui.rect(icon.grown(2), with(kInk, .92f), 4);
+        ui.picture(move->icon, icon, move->icon >= 64 ? glm::vec4(tone, tone, tone, 1) : glm::vec4(move->color * tone, 1), 3);
+        ui.key({b.pos.x + 7, b.pos.y + 18}, move->key, 19, fits ? 1.f : .5f);
+        if (chosen) ui.sign(Sign::Check, {b.right() - 15, b.pos.y + 16}, 7, kGood);
+        Letters l{16, chosen ? kGlow : fits ? kBone : kFaint, kNarrow, .01f, 1};
+        l.size *= std::min(1.f, (b.size.x - 12) / Ui::width(move->name, l));
+        ui.text({b.mid().x, b.bottom() - 19}, move->name, l);
+      }
+      ui.text({x, kY + 251}, "Your note", {15, kDim, kNarrow, .05f});
+    }
   } else {
     ui.text({x, kY + 46}, "Category", {30, kBone, kTitle, .01f});
     ui.text({right, kY + 48}, "Number " + std::to_string(about_ + 1) + " of " + std::to_string(draft_.categories.size()), {17, kDim, kNarrow, .04f, 2});
   }
   // What is written
-  const Box box = field(note);
+  const Box box = field(shape);
   ui.rect(box, {.020f, .021f, .027f, 1}, 3), ui.frame(box, with(kBrass, .75f), 1.5f, 3);
   const std::vector<std::string> lines = note ? broken(field_.text(), box.size.x - 32) : std::vector<std::string>{field_.text()};
   const float top = note ? box.pos.y + 24 : box.mid().y, x0 = box.pos.x + 16;
@@ -127,7 +163,7 @@ void ShopPage::drawSheet(Ui& ui, const Content& content, const World& w) const {
     ui.text({right, y}, std::to_string(field_.text().size()) + " of " + std::to_string(field_.most()), {15, field_.text().size() >= field_.most() ? kGlow : kDim, kNarrow, .03f, 2});
     if (strange_ < 4) ui.text({x, y}, "The game only has English letters, numbers and signs.", {15, kBad, kNarrow, .03f});
     else if (controllerPrompts()) ui.text({x, y}, "Writing needs a keyboard.", {15, kDim, kNarrow, .03f});
-    pressable(kRemove, foot(true, 1), "Remove the note", !draft_.note(about_).empty() || !field_.text().empty()), pressable(kTakeOut, foot(true, 2), "Take the item out");
+    pressable(kRemove, foot(shape, 1), "Remove the note", !draft_.note(about_).empty() || !field_.text().empty()), pressable(kTakeOut, foot(shape, 2), "Take the item out");
   } else {
     if (strange_ < 4) ui.text({x + 150, kY + 48}, "Only English letters, please", {15, kBad, kNarrow, .03f});
     for (int i = 0; i < 6; ++i) {
@@ -144,10 +180,10 @@ void ShopPage::drawSheet(Ui& ui, const Content& content, const World& w) const {
     const float wide = ui.text({tick.right() + 12, all.mid().y}, "Optional", {19, kBone, kNarrow, .03f});
     ui.text({tick.right() + wide + 26, all.mid().y}, "Its items are never marked as the next one to buy", {16, kDim, kNarrow, .02f});
     pressable(kEarlier, half(0, 264), "Move earlier", about_ > 0), pressable(kLater, half(1, 264), "Move later", about_ < last);
-    pressable(kDelete, foot(false, 1), "Delete category", last > 0);
+    pressable(kDelete, foot(shape, 1), "Delete category", last > 0);
   }
-  primary(ui, foot(note, 0), "Done", "", sheetFocus_.on == kEnd, sheetFocus_.lit, sheetFor_);
+  primary(ui, foot(shape, 0), "Done", "", sheetFocus_.on == kEnd, sheetFocus_.lit, sheetFor_);
   ui.alpha = 1;
-  hints(ui, {kX + kWide, kY + high(note) + 26}, {{"Enter", "Done"}, {"Esc", "Leave it as it was"}});
+  hints(ui, {kX + kWide, kY + high(shape) + 26}, {{"Enter", "Done"}, {"Esc", "Leave it as it was"}});
 }
 }
