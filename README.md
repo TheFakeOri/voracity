@@ -47,7 +47,7 @@ Xbox, PlayStation, Switch Pro and most other controllers work as soon as they ar
 | RB, LB, LT | First, second and third skill |
 | Y | Ultimate. If it is put down somewhere, such as Maud's queen, a tap puts it at the opponent; hold Y and use the left stick to choose the spot |
 | A, or press the left stick | Dash or leap |
-| X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), change to another fly (Vesna Cull), for everybody else the first skill. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
+| X | Grow a card (Orsin), order a piece (Maud), turn the nose (Fulmar), change to another fly (Vesna Cull), for everybody else with a gun, cards or shells: reload. A tap sends Maud's next piece through the closest opponent; hold X and use the left stick to choose where it goes |
 | D-pad left and right | Next weapon (Tack). Turn the nose to one side or the other (Fulmar). While you hold a skill with several choices, go through them; let go to use it. Next camera (Hask). Next or previous fly (Vesna Cull). Changes between the two second selves (Paradox) |
 | B | Orsin: hold to choose a new card for the deck. Hask: a camera's picture on the whole screen, and back. Ambrose Pell: easy or hard notes, or end a song. |
 | View / Menu | What the abilities do / menu |
@@ -400,7 +400,7 @@ Whoever plays Halden stands in the arena instead of looking down on it. Nobody e
 | Space or Shift | Slide |
 | T | Way Out |
 
-With a controller: right stick to look, RT to fire, LT for the sights, RB, LB and X for the three skills, Y for Way Out, B to reload, A to slide and the D-pad left and right for the guns.
+With a controller: right stick to look, RT to fire, LT for the sights, RB, LB and B for the three skills, Y for Way Out, X to reload, A to slide and the D-pad left and right for the guns.
 
 | Ability | What it does |
 |---|---|
