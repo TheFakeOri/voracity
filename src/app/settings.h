@@ -15,6 +15,9 @@ struct Settings {
   bool vsync = true;                       // pictures wait for the screen
   int limit = 0;                           // most pictures a second, one of kLimits; 0 = as many as there are
   int shake = 100;                         // percent of the camera's shaking: 0, 50 or 100
+  int hud = 100;                           // percent: the size of what lies over the fight, 80 to 120
+  int sides = 0;                           // which colours tell the sides apart, see sides() in ui.h
+  bool calm = false;                       // weaker flashes
   bool numbers = true;                     // damage as numbers
   bool replays = true;                     // the last blow of a round is shown again
   bool picks = false;                      // lobbies that the player opens begin with "Ban and pick" on

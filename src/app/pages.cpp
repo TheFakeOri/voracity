@@ -5,17 +5,18 @@
 #include <utility>
 #include <GLFW/glfw3.h>
 #include "mathx.h"
+#include "shop.h"
 namespace vor {
 using namespace tone;
 namespace {
-enum Row { RowShake, RowNumbers, RowReplay, RowPicks, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMusic, RowMenus, RowBeat, RowBack, RowTab, RowKey = 100, RowKeysUsual = 200, RowKeysEyes, RowKeysReset };      // RowTab and up: the tabs
+enum Row { RowShake, RowHud, RowSides, RowCalm, RowNumbers, RowReplay, RowPicks, RowHelp, RowLook, RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames, RowVolume, RowFight, RowAround, RowMusic, RowMenus, RowBeat, RowBack, RowTab, RowKey = 100, RowKeysUsual = 200, RowKeysEyes, RowKeysReset };      // RowTab and up: the tabs
 const std::vector<Row>& rowsOf(int tab) {
-  static const std::vector<Row> kRows[] = {{RowShake, RowNumbers, RowReplay, RowPicks, RowHelp, RowLook}, {}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowMusic, RowAround, RowMenus, RowBeat}};
+  static const std::vector<Row> kRows[] = {{RowReplay, RowPicks, RowHelp, RowLook}, {RowHud, RowSides, RowNumbers, RowShake, RowCalm}, {}, {RowQuality, RowScale, RowSync, RowLimit, RowFullscreen, RowFrames}, {RowVolume, RowFight, RowMusic, RowAround, RowMenus, RowBeat}};
   return kRows[tab];
 }
-constexpr const char* kTabNames[] = {"Game", "Keys", "Picture", "Sound"};
+constexpr const char* kTabNames[] = {"Game", "Display", "Keys", "Picture", "Sound"};
 constexpr float kRow = 49, kStart = 66;
-Box tabBox(glm::vec2 at, int tab) { return {at + glm::vec2(34 + 139 * float(tab), 0), {132, 42}}; }
+Box tabBox(glm::vec2 at, int tab) { return {at + glm::vec2(34 + 111 * float(tab), 0), {105, 42}}; }
 Box rowBox(glm::vec2 at, int place) { return {at + glm::vec2(0, kStart + kRow * float(place)), {SettingsPage::kSize.x, kRow - 7}}; }
 Box backBox(glm::vec2 at) { return {at + glm::vec2(0, SettingsPage::kSize.y - 48), {200, 48}}; }      // the same place on every page
 // The keys: two columns, and below them whose keys these are.
@@ -98,6 +99,9 @@ bool SettingsPage::update(const InputLayer& in, glm::vec2 pointer, glm::vec2 scr
       break;
     }
     case RowShake: set.shake = turn ? std::clamp(set.shake + 50 * turn, 0, 100) : (set.shake + 50) % 150; break;
+    case RowHud: set.hud = turn ? std::clamp(set.hud + 10 * turn, 80, 120) : set.hud >= 120 ? 80 : set.hud + 10; break;
+    case RowSides: set.sides = (set.sides + (turn ? turn : 1) + 3) % 3; break;
+    case RowCalm: set.calm = !set.calm; break;
     case RowNumbers: set.numbers = !set.numbers; break;
     case RowReplay: set.replays = !set.replays; break;
     case RowPicks: set.picks = !set.picks; break;
@@ -128,6 +132,9 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
   const auto words = [&](Row r) -> Words {
     switch (r) {
       case RowShake: return {"Camera shake", "How hard blows rattle the view"};
+      case RowHud: return {"Display size", "Health, abilities and scores over the fight"};
+      case RowSides: return {"Side colours", set.sides == 0 ? "You, your team and opponents" : set.sides == 1 ? "For eyes that see red and green alike" : "For eyes that see blue and yellow alike"};
+      case RowCalm: return {"Calm flashes", "Dim flashes, and less red when you are hit"};
       case RowNumbers: return {"Damage numbers", "Over whoever is hit"};
       case RowPicks: return {"Ban and pick", "Online, in lobbies you open from now on"};
       case RowReplay: return {"Replays", "The last blow of a round, from the other side"};
@@ -142,7 +149,7 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
       case RowVolume: return {"Volume", "Of everything. M turns it off and on"};
       case RowFight: return {"Fight", "Blows, abilities, steps, songs"};
       case RowAround: return {"Surroundings", "Wind, water and the place itself"};
-      case RowMusic: return {"Music", "Of the menus, and of your fighter: it grows with the fight"};
+      case RowMusic: return {"Music", "Of the menus and the fighters"};
       case RowMenus: return {"Menus", "Buttons and the end of a match"};
       case RowBeat: return {"Beat timing", "Ambrose Pell: raise it if you press late"};
       default: return {"", ""};
@@ -153,11 +160,13 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
     switch (r) {
       case RowShake: return set.shake == 0 ? "Off" : set.shake < 100 ? "Half" : "Full";
       case RowLook: return std::to_string(set.look) + "%";
+      case RowHud: return std::to_string(set.hud) + "%";
+      case RowSides: return set.sides == 0 ? "Usual" : set.sides == 1 ? "Blue, orange" : "Teal, red";
       case RowQuality: return kQuality[set.quality + 1];
       case RowScale: return set.scale ? std::to_string(set.scale) + "%" : "Auto";
       case RowLimit: return set.limit ? std::to_string(set.limit) + " fps" : "None";
       case RowBeat: return (set.beat > 0 ? "+" : "") + std::to_string(set.beat) + " ms";
-      default: return (r == RowNumbers ? set.numbers : r == RowReplay ? set.replays : r == RowPicks ? set.picks : r == RowFullscreen ? set.fullscreen : r == RowFrames ? set.frames : r == RowSync ? set.vsync : set.aimHelp) ? "On" : "Off";
+      default: return (r == RowNumbers ? set.numbers : r == RowCalm ? set.calm : r == RowReplay ? set.replays : r == RowPicks ? set.picks : r == RowFullscreen ? set.fullscreen : r == RowFrames ? set.frames : r == RowSync ? set.vsync : set.aimHelp) ? "On" : "Off";
     }
   };
   for (int t = 0; t < kTabs; ++t) {
@@ -212,9 +221,29 @@ void SettingsPage::draw(Ui& ui, glm::vec2 at, const Settings& set) const {
     const std::string value = word(i);
     ui.sign(Sign::Left, {c.right() - 116, y}, 7, on ? kGlow : kFaint);
     ui.sign(Sign::Right, {c.right() - 4, y}, 7, on ? kGlow : kFaint);
-    ui.text({c.right() - 60, y}, value, {22, value == "Off" || value == "None" ? kDim : kBone, kNarrow, .04f, 1, 0});
+    if (i == RowSides) { const glm::vec4 all[] = {kOwn, kMate, kFoe}; for (int n = 0; n < 3; ++n) ui.rect({{c.right() - 176 + 15 * float(n), y - 6}, {12, 12}}, all[n], 2); }
+    ui.text({c.right() - 60, y}, value, {i == RowSides ? 18.f : 22.f, value == "Off" || value == "None" ? kDim : kBone, kNarrow, .04f, 1, 0});
   }
   button(ui, backBox(at), "Back", focus_.on == RowBack, true, focus_.lit);
+}
+
+std::string sourceName(const Content& content, const Roster& roster, const Source& s) {
+  if (s.item >= 0) return content.shop.items[size_t(s.item)].name;
+  if (s.def < 0) return "The hunger";
+  if (s.slot == Source::kWild) return content.defs[size_t(s.def)].name;
+  if (s.called >= 0) return content.defs[size_t(s.called)].name;
+  if (s.slot < 0) return "Other effects";
+  for (const RosterMove& m : roster.of(s.def).moves) if (m.slot == s.slot && !m.special) return m.name;
+  return content.defs[size_t(s.def)].ability(s.slot, 0).name;
+}
+void drawSource(Ui& ui, const Content& content, const Roster& roster, const Source& s, Box b) {
+  ui.rect(b.grown(1), with(kInk, .9f), 3);
+  if (s.item >= 0) { drawItem(ui, content, s.item, b, 1); return; }
+  const RosterMove* move = nullptr;
+  if (s.def >= 0 && s.slot >= 0) for (const RosterMove& m : roster.of(s.def).moves) if (m.slot == s.slot && !m.special && !move) move = &m;
+  if (move) ui.picture(move->icon, b, move->icon >= 64 ? glm::vec4(1) : glm::vec4(move->color, 1), 3);
+  else ui.rect(b, kSlate, 3), ui.sign(Sign::Fang, b.mid(), b.size.x * .27f, s.def < 0 ? kBad : kBrass);
+  ui.frame(b, with(kBone, .22f), 1, 3);
 }
 
 std::vector<Box> MoveList::layout(const RosterEntry& r, glm::vec2 at, float width) {
@@ -393,7 +422,7 @@ void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
     if (!own) row({Knob::B}, "Orsin Vale: pick a new card. Hask: camera view");
     else if (deck || night) row({Knob::B}, deck ? "Hold to pick a new card" : "A camera's picture on the whole screen");
     if (eyes) row({Knob::LT, Knob::B}, only("Halden Roe", "look down the sights, third skill"));
-    row({Knob::View}, "Show the abilities during a fight"), row({Knob::Menu}, "Menu");
+    row({Knob::View}, "Abilities. Hold it for the scores"), row({Knob::Menu}, "Menu");
     return;
   }
   std::optional<FightKeys> chosen(std::in_place, own && eyes);
@@ -423,6 +452,7 @@ void drawControls(Ui& ui, glm::vec2 at, float width, const CharacterDef* own) {
     chosen.emplace(false);
   }
   row({"B", "N"}, "In a team: go here, help");
+  row({"Tab"}, "Hold it for the scores");
   row({"H"}, "Show the abilities during a fight"), row({"Esc"}, "Menu");
 }
 

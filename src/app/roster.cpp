@@ -35,7 +35,7 @@ Roster loadRoster(Content& c) {
     const jsonio::Json j = part(fighters, d.id.c_str()), moves = part(j, "moves"), keys = part(j, "keys");
     RosterEntry r;
     r.def = i;
-    r.title = text(j, "title"), r.role = text(j, "role"), r.about = text(j, "about"), r.note = text(j, "note"), r.win = text(j, "win");
+    r.title = text(j, "title"), r.role = text(j, "role"), r.about = text(j, "about"), r.note = text(j, "note"), r.against = text(j, "against"), r.win = text(j, "win");
     for (const auto& [key, to] : {std::pair{"weight", &r.weight}, std::pair{"reach", &r.reach}, std::pair{"speed", &r.speed}, std::pair{"trick", &r.trick}})
       if (const auto it = j.find(key); it != j.end() && it->is_number()) *to = std::clamp(it->get<int>(), 1, 5);
     if (const auto it = j.find("face"); it != j.end() && it->is_array() && (it->size() == 3 || it->size() == 4) && (*it)[0].is_number() && (*it)[1].is_number() && (*it)[2].is_number()) r.face = {(*it)[0].get<float>(), (*it)[1].get<float>(), (*it)[2].get<float>()}, r.turn = it->size() == 4 && (*it)[3].is_number() ? (*it)[3].get<float>() : 0;

@@ -33,6 +33,7 @@ const std::vector<Bindings::Action>& Bindings::actions() {
     {"second", "Grow, order", kRight, {}, Usual, "RMB"},              // for everybody else one more key for the first skill
     {"card", "New card, notes", GLFW_KEY_G, {}, Usual, "G"},
     {"camera", "Camera view", GLFW_KEY_T, {kMiddle}, Usual, "T"},
+    {"scores", "Hold for the scores", GLFW_KEY_TAB, {}, Everybody, "Tab"},
     {"go", "Call: go here", GLFW_KEY_B, {}, Everybody, "B"},
     {"help", "Call: help", GLFW_KEY_N, {}, Everybody, "N"},
     {"eyes_sights", "Sights", kRight, {}, Eyes, "Sights"},

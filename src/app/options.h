@@ -24,6 +24,7 @@ struct Options {
   bool replays = false;     // script mode: the last blow of a round is shown again, as it is for a player
   bool realTime = false;    // script mode only: keep to the clock, as two games that play each other have to
   std::string soundOut;     // script mode only: the sound of the game goes to this .wav file
+  bool selfPlay = false;    // script mode only: a bot plays the player's fighter, for playtests and pictures
   int drawEvery = 1;        // script mode only: draw every Nth step (screenshots always draw)
   uint16_t host = 0;        // open a lobby in the local network at this port
   std::string join;         // or enter the one at this address

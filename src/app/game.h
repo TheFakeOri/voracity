@@ -47,6 +47,9 @@ public:
   bool rerun();                          // now would be the time for it; true only once for each round
   bool rerunning() const { return world_->phase() == Phase::RoundOver; }      // it may go on
   bool replay(const Game& of);           // false = there is nothing to be seen
+  void replayed();                       // it is over
+  void goOn();                           // to the next round, without reading
+  void showScores(bool on) { scores_ = on; }
   bool replaying() const { return shown_ != nullptr; }
   bool playBack(float dt);               // instead of step() and update(). False once it is over
   void quiet(bool on) { sounds_ = on ? nullptr : heard_; }      // while a replay is on the screen this match goes on without a sound
@@ -68,6 +71,7 @@ public:
   void loadInBackground() { patient_ = false; }                 // keep playing until then
   void setVersusBot(bool);
   bool versusBot() const { return versusBot_; }
+  void selfPlay(bool on) { selfPlay_ = on; }         // from the next match on a bot plays for the player; only scripts ask for it
   int character() const { return character_; }
   int opponent() const { return opponent_; }
 
@@ -94,6 +98,7 @@ public:
   void shop(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, float dt);      // once per frame while shopping
   bool step();                                                  // one fixed simulation step; false = somebody's commands are missing, try again later
   void update(float dt, float alpha, glm::vec2 pointerNdc);     // visuals; alpha = position between the last two steps
+  void setCalm(bool on) { calm_ = on; }
   void setTaste(float shake, bool numbers, bool aimHelp) { camera_.setShake(shake); mode_.numbers = numbers; aimHelp_ = aimHelp; }
   void call(bool help);                  // the team, to where the player points or to its fighter
   void toggleMoves() { moves_ = !moves_; }
@@ -345,6 +350,9 @@ private:
   float clearDistance(glm::vec2 from, glm::vec2 dir, float range, float radius) const;
   FxStyle eventStyle(const Event&) const;
   void logEvent(const Event&) const;
+  int home_ = -1;                             // in a replay: the fighter of the player, whose colours it keeps
+  int side() const { return home_ >= 0 && crowd() && !teamed() ? home_ : me_; }
+  int foeOf(const Fighter&) const;            // which opponent it is where everybody is alone, by foeTone(); -1 = none of those
   glm::vec3 teamColor(int team) const;        // your own team is always the blue one
   glm::vec3 colorOf(const Fighter&) const;    // as above, but teammates differ a little from the player
 
@@ -410,11 +418,15 @@ private:
   float torn_ = 0, insetAge_ = 1, dark_ = 0, hand_ = 1;         // torn_: the picture is disturbed after a change; dark_: how dark it is for this player; hand_: how much light the hand gives
   int character_ = 0, opponent_ = 1;
   int nextCharacter_ = -1, nextOpponent_ = -1;                  // chosen, but still loading
+  bool selfPlay_ = false, calm_ = false, scores_ = false, seenAgain_ = false;
+  bool left_ = false;                         // the fighter is on the left of the picture
   bool versusBot_, log_, patient_ = true;
   HudMode mode_;
   int rounds_ = 0, level_ = 1;
   std::vector<std::pair<int, int>> others_;  // in a larger offline match: character and team of everybody after the player
   bool hurry_ = false;                       // the player has fallen and doesn't want to watch the rest
+  int stage_ = 0;                             // of a gauntlet, 0 = none
+  std::array<uint8_t, kItems> bag_{}, imbued_{};      // what the player brings to it
   bool draftMode_ = false, camps_ = true;    // see MatchPlan
   bool opens_ = false, moves_ = false, entered_ = false, ended_ = false, posed_ = false;   // entered_: the opening has reached this player; posed_: the winner is shown
   float zoom_ = 1, close_ = 0;                                  // close_: how far the camera has moved in on the winner

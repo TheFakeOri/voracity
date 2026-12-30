@@ -98,7 +98,76 @@ void earned(const std::vector<CharacterDef>& defs, const Mastery& mastery) {
   CHECK(again.look(def) == (Look{1, uint8_t(title)}) && again.of(def).points == p.of(def).points && again.of(def).wins == 6 && again.level(def) > 1);
   float part;
   CHECK(Mastery::levelOf(0, &part) == 1 && part == 0 && Mastery::levelOf(1000000, &part) == Mastery::kLevels && part == 1);
+  // The career
+  CHECK(p.streak() == 6 && p.past().size() == 6 && p.ran(def, 5) && !p.ran(def, 3));
+  MatchReport lost = won;
+  lost.sides[0].score = 1, lost.sides[1].score = 3;
+  p.finish(lost, 1, 1, true);
+  Progress third(mastery);
+  third.open(file, defs);
+  CHECK(third.streak() == 0 && third.longest() == 6 && third.run(def) == 5 && third.past().size() == 7);
+  if (third.past().size() == 7) {
+    const Progress::Past &first = third.past().front(), &last = third.past().back();
+    CHECK(first.won && first.mine == 3 && first.me == def && !first.run && first.at > 0);
+    CHECK(!last.won && last.run && last.map == 1 && last.mine == 1 && last.theirs == 3 && last.place == 2);
+  }
+  for (int i = 0; i < 70; ++i) p.finish(won, 1);
+  CHECK(p.past().size() == Progress::kPast);
   std::filesystem::remove(file);
+}
+// What the results and the player who has fallen are told.
+void told(const std::vector<CharacterDef>& defs, const ArenaDef& arena, const ShopDef& shop) {
+  const auto at = [&](const char* id) { return int(std::find_if(defs.begin(), defs.end(), [&](const CharacterDef& d) { return d.id == id; }) - defs.begin()); };
+  int recaps = 0;
+  for (uint32_t seed = 1; seed <= 4; ++seed) {
+    World w(arena, defs, seed, shop);
+    w.addFighter(at("grudge"), 0, Brain::Bot, arena.spawns[0]), w.addFighter(at("strafe"), 1, Brain::Bot, arena.spawns[1]);
+    w.playTo(2, arena.limit), w.market(Market::Draft);
+    MatchStats s;
+    s.begin(w, 0, {"You", "Bot"}, false);
+    for (int i = 0; i < 60000 && !w.matchOver(); ++i) {
+      w.step({});
+      for (const Event& e : w.events()) {
+        s.event(w, e);
+        if (e.kind != EventKind::Death || e.fighter != 0) continue;
+        const Recap& r = s.recap();
+        ++recaps;
+        CHECK(r.there && r.place == 0 && r.seconds <= Recap::kBack && !r.blows.empty() && r.total > 0);
+        for (size_t k = 1; k < r.blows.size(); ++k) CHECK(r.blows[k - 1].source.amount >= r.blows[k].source.amount);
+        const auto before = s;                   // had somebody changed the past, it would not count
+        Event undone;
+        undone.kind = EventKind::Rewritten, undone.fighter = 0, undone.other = 1, undone.pick = 1;
+        const MatchReport& now = s.report();
+        const int fell = now.sides[0].falls, felled = now.sides[1].kills;
+        s.event(w, undone);
+        CHECK(!s.recap().there && now.sides[0].falls == fell - 1 && now.sides[1].kills == felled - (before.recap().by == 1));
+        s.event(w, undone);
+        CHECK(now.sides[0].falls == fell - 1);   // once only
+        s = before;
+      }
+      s.step(w);
+    }
+    CHECK(w.matchOver());
+    for (const MatchReport::Side& side : s.report().sides) {
+      float all = 0;
+      for (const Source& from : side.sources) all += from.amount;
+      CHECK(std::abs(all - side.dealt) < 1.f && !side.items.empty());
+    }
+  }
+  CHECK(recaps > 0);
+}
+// A gauntlet: the draft goes on where the last fight ended, and the bot has caught up.
+void resumed(const std::vector<CharacterDef>& defs, const ArenaDef& arena, const ShopDef& shop) {
+  World w(arena, defs, 7, shop);
+  w.addFighter(0, 0, Brain::Human, arena.spawns[0]), w.addFighter(1, 1, Brain::Bot, arena.spawns[1]);
+  w.playTo(1, arena.limit), w.market(Market::Draft);
+  uint8_t items[kItems]{3, 0, 200}, imbued[kItems]{};
+  const World fresh = w;
+  w.resume(5, 0, items, imbued);
+  CHECK(w.round() == 1 && w.fighters()[0].items[0] == 3 && w.fighters()[0].items[2] == (shop.items.size() >= 200 ? 200 : 0));
+  CHECK(std::count_if(std::begin(w.fighters()[1].items), std::end(w.fighters()[1].items), [](uint8_t i) { return i > 0; }) >= 4);
+  CHECK(w.draftTier() == shop.draftTiers[std::min<size_t>(5, shop.draftTiers.size() - 1)] && w.draftTier() > fresh.draftTier());
+  CHECK(w.fighters()[1].health == w.most(w.fighters()[1]));
 }
 }
 int main(int argc, char** argv) {
@@ -113,6 +182,8 @@ int main(int argc, char** argv) {
   if (!error.empty()) std::printf("  %s\n", error.c_str());
   CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", arena, error) && loadShop(VOR_ASSETS "/items.json", shop, error));
   if (!mastery.dyes.empty()) earned(defs, mastery);
+  told(defs, arena, shop), resumed(defs, arena, shop);
+  for (const auto& [id, r] : jsonio::readFile(VOR_ASSETS "/ui/roster.json").at("fighters").items()) if (r.value("against", "").empty()) ++failures, std::printf("  %s has no tip for opponents\n", id.c_str());
   const auto shown = jsonio::readFile(VOR_ASSETS "/ui/roster.json").at("order").get<std::vector<std::string>>();
   for (size_t d = 0; d < defs.size(); ++d) if (argc < 2 || defs[d].id == argv[1]) {
     if (const auto* steps = lessons.of(int(d))) { CHECK(steps->size() >= 4 && steps->size() <= 9 && mastery.challenges(int(d)).size() == 3); possible(defs, lessons, mastery, d, arena, shop); }

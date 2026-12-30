@@ -1,5 +1,6 @@
 #pragma once
 #include "ability_info.h"
+#include "match_stats.h"
 #include "roster.h"
 #include "settings.h"
 #include "ui.h"
@@ -9,7 +10,7 @@ namespace vor {
 class SettingsPage {
 public:
   static constexpr glm::vec2 kSize{620, 460};
-  enum Tab { Game, Keys, Picture, Sound, kTabs };
+  enum Tab { Game, Display, Keys, Picture, Sound, kTabs };
   bool update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, glm::vec2 at, Settings&, float dt);        // false once the player wants back
   void draw(Ui&, glm::vec2 at, const Settings&) const;
   void reset() { focus_ = {}, tab_ = Game, catching_ = -1; }
@@ -34,5 +35,8 @@ void drawAbility(Ui&, const AbilityInfo&, const std::string& key, glm::vec2 foot
 // these abilities in that world, for the numbers of the moment; both may be null.
 void drawMoveDetails(Ui&, const Content&, const RosterEntry&, const std::vector<Box>&, glm::vec2 pointer, const World*, const Fighter*, bool words = false);      // pointer: in pixels. words: what the line says too, for lists that leave it out
 void drawControls(Ui&, glm::vec2 at, float width, const CharacterDef* own = nullptr);                      // the keys, or the buttons of the controller in use. own: leaves out what only others have
+// What damage came from, for the results and for whoever has just fallen.
+std::string sourceName(const Content&, const Roster&, const Source&);
+void drawSource(Ui&, const Content&, const Roster&, const Source&, Box);
 void drawPortrait(Ui&, const Content&, const RosterEntry&, Box, float bright = 1, float radius = 2);
 }

@@ -5,7 +5,7 @@
 #include "mathx.h"
 namespace vor {
 namespace {
-constexpr float kPitch = 60.f * kPi / 180.f, kFov = 0.6f, kMargin = 1.4f, kFarMargin = 3.4f, kLookAhead = 1.5f,
+constexpr float kPitch = 60.f * kPi / 180.f, kFov = 0.6f, kMargin = 1.4f, kFarMargin = 5.2f, kLookAhead = 1.5f,
   kHudShift = 0.9f, kHudMargin = 1.2f, kPlayerRoom = 3.f;   // the ability bar covers the bottom edge, so the view sits a little lower there
 glm::vec3 upOf(const Camera& c) { return std::abs(c.eye.x - c.target.x) + std::abs(c.eye.z - c.target.z) < 1e-3f * std::abs(c.eye.y - c.target.y) ? glm::vec3(0, 0, -1) : glm::vec3(0, 1, 0); }
 }
