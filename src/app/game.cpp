@@ -2427,7 +2427,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     body.rim = glm::vec3(.05f) + team * .12f;
     body.flash = glm::vec3(1.f, .93f, .85f) * (v.flash * v.flash * .22f);
     if (f.slowed > 0 || world_->drag(f) < 1) body.tint = {.62f, .82f, 1.1f, 1};
-    if (v.shell > 0) body.rim += glm::vec3(.20f, .55f, 1.0f) * (v.shell * (.75f + .25f * std::sin(time_ * 3.1f + float(i))));
+    if (v.shell > 0) body.rim += glm::vec3(.12f, .34f, .62f) * (v.shell * (.75f + .25f * std::sin(time_ * 3.1f + float(i))));
     if (f.invulnerable > 0) body.rim = glm::vec3(.22f) + team * .2f;
     if (world_->swarms(f) || f.fly) {              // about to burst, or on the hunt
       if (f.castSlot == Skill && !world_->castEffects(f).empty()) { const float full = saturate(f.castTime / std::max(.05f, world_->castEffects(f).front().at)); body.rim += glm::mix(glm::vec3(.4f, 1.f, .1f), glm::vec3(1.f, .5f, .1f), full) * (1.6f * full * full), body.flash += glm::vec3(.9f, .8f, .3f) * (.25f * full * full); }

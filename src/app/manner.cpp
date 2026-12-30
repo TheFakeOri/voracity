@@ -117,7 +117,7 @@ Rig Rig::of(const std::vector<Renderer::NodeInfo>& nodes) {
     Loose l{int(i), {}, .5f, 7};
     if (is({"coat", "skirt"})) {
       const glm::vec2 out(nodes[i].at.x - middle.x, nodes[i].at.z - middle.z);
-      l.out = safeDir(out, {0, -1}), l.most = .42f, l.swings = 7.5f, r.coated = true;
+      l.out = safeDir(out, {0, -1}), l.most = .36f, l.swings = 7.5f, r.coated = true;
     } else if (is({"ponytail", "plait"})) l.most = .55f, l.swings = 8.5f;
     else if (is({"tail_"})) l.most = .60f, l.swings = 7;
     else if (is({"tail"}) && n != "tail") l.most = .30f, l.swings = 6;
@@ -207,7 +207,7 @@ void Manner::update(const Now& n, float dt) {
   glm::vec2 push = inside(n.vel - vel_);            // thrown about: what doesn't sit tight stays behind
   if (const float l = glm::length(push); l > 8) push *= 8 / l;
   body_.speed -= push * .42f, head_.speed += push * .34f;
-  for (Swing& w : loose_) w.speed -= push * .85f;
+  for (Swing& w : loose_) w.speed -= push * .68f;
   vel_ = n.vel, at_ = n.pos;
 
   down_ = n.down;
