@@ -43,6 +43,7 @@ bool Game::middle(const Event& e) {
     hud_.note(e.fighter == me_ ? "The prize is yours" : (ours ? nameOf(e.fighter) + " took the prize for you all" : crowd() ? nameOf(e.fighter) + " took the prize" : "Your opponent took the prize"), ours ? prizeColor_ : glm::vec3(.92f, .45f, .36f));
     if (sounds_) sounds_->flat("prize", ours ? "taken" : "lost");
     camera_.shake(.15f * nearness(e.pos));
+    if (const FighterView& taker = views_[size_t(e.fighter)]; taker.seen > .5f) effects_.reward(ground(world_->arena().prize.pos, world_->arena().prize.height), taker.pos, shine(e.pick), e.pick == Prize::Hoard), views_[size_t(e.fighter)].manner.begin(Gesture::Raise);
     return true;
   }
   if (e.kind != EventKind::Pinged) return false;

@@ -25,6 +25,7 @@ void Performer::perform(const Content& c) {
   const Cue cue = cue_;
   cue_ = Cue::None;
   fell_ = cue == Cue::Fall;
+  if (cue != Cue::None) won_ = cue == Cue::Win, cheers_ = .5f;
   const auto named = [&](const std::string& name) { for (size_t i = 0; i < look.info.size(); ++i) if (look.info[i].name == name) return int(i); return -1; };
   const auto clip = [&](int i, bool stay = false) {
     if (i < 0) return;
@@ -88,6 +89,7 @@ void Performer::update(const Content& c, float dt, float facing) {
   now.scale = look.scale, now.facing = (actor_.ready() ? actor_.facing() : facing) + look.yaw, now.chest = facing, now.down = fell_;
   now.lefty = kit && !kit->carried.empty(), now.joined = now.lefty || (size_t(idle) < look.rig.apart.size() && look.rig.apart[size_t(idle)] < .36f * look.rig.tall / 1.68f);
   now.still = !fell_ && (actor_.ready() ? !actor_.whole() : left_ <= 0), now.free = !fell_ && (actor_.ready() ? !actor_.busy() : left_ <= 0);
+  if (won_ && now.free && !manner_.doing() && (cheers_ -= dt) <= 0) manner_.begin((key_ + int(idle_)) % 3 ? Gesture::Cheer : Gesture::Raise), cheers_ = 3.2f + 1.5f * std::fmod(idle_, 1.f);
   manner_.update(now, dt);
 }
 void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at, glm::vec3 rim) const {

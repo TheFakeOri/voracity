@@ -51,6 +51,8 @@ const std::vector<Key>& keysOf(Gesture g) {
     {{0, {}}, {.10f, stand({.04f, 0, 0}, {.08f, .34f, 0})}, {.22f, stand({.04f, 0, 0}, {.08f, -.34f, 0})}, {.34f, stand({.03f, 0, 0}, {.06f, .22f, 0})}, {.50f, {}}},
     // Shiver: something harmful is shaken off
     {{0, {}}, {.06f, stand({.10f, .16f, 0}, {.05f, -.20f, 0}, {}, .2f, .2f)}, {.14f, stand({.10f, -.18f, 0}, {.05f, .24f, 0}, {}, .2f, .2f)}, {.22f, stand({.06f, .14f, 0}, {0, -.18f, 0}, {}, .1f, .1f)}, {.30f, stand({0, -.08f, 0}, {-.08f, .08f, 0})}, {.50f, {}}},
+    // Ready: a deep breath, and down into the knees
+    {{0, {}}, {.36f, stand({-.13f, 0, 0}, {-.14f, 0, 0}, {0, .012f, 0}, .16f, .16f)}, {.62f, stand({-.10f, 0, 0}, {-.10f, 0, 0}, {0, .010f, 0}, .10f, .10f)}, {.92f, stand({.17f, .06f, 0}, {-.10f, 0, 0}, {0, -.075f, .02f}, -.08f, -.08f)}, {1.30f, stand({.16f, .05f, 0}, {-.10f, 0, 0}, {0, -.07f, .02f}, -.06f, -.06f)}, {1.65f, {}}},
     // Neck: to one side, to the other, and a hand on the nape
     {{0, {}}, {.35f, stand({.03f, 0, 0}, {.05f, .12f, .34f})}, {.60f, stand({.03f, 0, 0}, {.05f, .12f, .36f})}, {1.0f, stand({.03f, 0, 0}, {.10f, -.12f, -.32f})}, {1.25f, stand({.03f, 0, 0}, {.10f, -.12f, -.34f})}, {1.65f, {}}},
     // Look: over one shoulder, and then the other

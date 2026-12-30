@@ -10,20 +10,20 @@ constexpr glm::vec3 kGreen(.36f, 1.f, .42f), kIce(.46f, .74f, 1.f), kGlass(.42f,
 void Effects::dazed(int key, glm::vec3 head, float dt) {
   for (int i = 0; i < 3; ++i) {
     const float a = time_ * 5.4f + float(i) * 2 * kPi / 3;
-    const glm::vec3 at = head + glm::vec3(std::sin(a) * .36f, .20f + .05f * std::sin(a * 2 + 1), std::cos(a) * .36f);
+    const glm::vec3 at = head + glm::vec3(std::sin(a) * .27f, .13f + .05f * std::sin(a * 2 + 1), std::cos(a) * .27f);
     if (Ribbon* r = ribbon(kDazed + key * 8 + i, glm::vec3(1.f, .84f, .46f) * .75f, .030f, .20f)) addPoint(*r, at);
     if (rng_.unit() < dt * 9) spark(at, rng_.inSphere() * .25f, glm::vec3(1.f, .86f, .52f) * 2.6f, .055f, .01f, .22f, 0, 1);
     spark(at, {}, glm::vec3(1.f, .90f, .62f) * 1.7f, .06f, .05f, std::max(dt * 1.2f, .017f));
   }
 }
 void Effects::chill(glm::vec2 pos, float strength, float dt) {
-  if (rng_.unit() < dt * 9 * strength) {
+  if (rng_.unit() < dt * 14 * strength) {
     const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
-    puff(ground(pos + d * rng_.range(.1f, .4f), .10f), ground(d * .25f, .05f), glm::vec3(.50f, .60f, .72f), .32f, .18f, rng_.range(.36f, .55f), rng_.range(.5f, .8f), 0, 2);
+    puff(ground(pos + d * rng_.range(.1f, .4f), .10f), ground(d * .25f, .05f), glm::vec3(.56f, .70f, .86f), .50f, .22f, rng_.range(.42f, .62f), rng_.range(.5f, .8f), 0, 2);
   }
-  if (rng_.unit() < dt * 13 * strength) {
+  if (rng_.unit() < dt * 26 * strength) {
     const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi)) * rng_.range(.18f, .5f);
-    spark(ground(pos + d, rng_.range(.7f, 1.6f)), ground(-d * .3f, -.35f), kIce * 1.5f, .032f, .012f, rng_.range(.5f, .9f), -.5f, .6f);
+    spark(ground(pos + d, rng_.range(.7f, 1.6f)), ground(-d * .3f, -.35f), kIce * 3.4f, .050f, .02f, rng_.range(.5f, .9f), -.5f, .6f);
   }
 }
 void Effects::aflame(glm::vec2 pos, float strength, float dt) {
@@ -33,6 +33,10 @@ void Effects::aflame(glm::vec2 pos, float strength, float dt) {
     const float high = rng_.range(.1f, 1.35f);
     spark(ground(pos + d, high), {-d.x * .5f, rng_.range(1.f, 2.2f), -d.y * .5f}, glm::mix(glm::vec3(1.f, .28f, .05f), glm::vec3(1.f, .58f, .2f), rng_.unit()) * .95f, rng_.range(.12f, .20f) * (1.2f - .5f * high), .02f, rng_.range(.18f, .40f), .6f, .8f, .10f);
   }
+  for (int i = 0; i < 5; ++i) {                  // and a few flames that stay with the body
+    const float a = float(i) * 2.4f + pos.x * .1f, high = .25f + .27f * float(i);
+    if (tongues_.size() < 60) tongues_.push_back({ground(pos + dirOf(a) * (.34f - .03f * float(i)), high), (.23f - .014f * float(i)) * (.85f + .3f * wobble(time_ * 5, float(i) * 3)), strength, float(i) * 5.3f});
+  }
   if (rng_.unit() < dt * 6) puff(ground(pos, 1.6f), {rng_.range(-.2f, .2f), 1.1f, rng_.range(-.2f, .2f)}, glm::vec3(.14f, .13f, .12f), .34f, .16f, .6f, rng_.range(.6f, 1.f), .3f, 1);
   if (fires_.size() < 40) fires_.push_back({ground(pos, 1.f), 2.6f, glm::vec3(5.f, 1.9f, .5f) * strength * (.85f + .2f * wobble(time_ * 13, pos.x))});
 }
@@ -41,23 +45,23 @@ void Effects::drip(glm::vec2 pos, bool pool) {
   if (stains_.size() + 8 < 36) stain(art_.blood, pos + dirOf(rng_.range(0, 2 * kPi)) * .12f, pool ? rng_.range(.26f, .38f) : rng_.range(.13f, .22f), glm::vec3(.55f, .30f, .30f), glm::vec3(.17f, .11f, .11f), .75f, 2.f, 5);
 }
 void Effects::hurry(int key, glm::vec3 at, glm::vec2 side, glm::vec3 color, float dt) {
-  for (int i = 0; i < 2; ++i) if (Ribbon* r = ribbon(kHurry + key * 8 + i, color * .30f, .030f, .26f)) addPoint(*r, at + ground(side * (i ? .27f : -.27f), i ? 0.f : -.18f));
-  if (rng_.unit() < dt * 10) spark(at + rng_.inSphere() * .35f, {}, color * 1.2f, .03f, .008f, .3f, 0, 1);
+  for (int i = 0; i < 2; ++i) if (Ribbon* r = ribbon(kHurry + key * 8 + i, color * .38f, .036f, .30f)) addPoint(*r, at + ground(side * (i ? .27f : -.27f), i ? 0.f : -.18f));
+  if (rng_.unit() < dt * 10) spark(at + rng_.inSphere() * .35f, {}, color * 2.f, .04f, .01f, .3f, 0, 1);
 }
 void Effects::vigour(glm::vec2 pos, float dt) {
-  if (rng_.unit() > dt * 12) return;
+  if (rng_.unit() > dt * 22) return;
   const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi)) * rng_.range(.2f, .42f);
-  spark(ground(pos + d, rng_.range(.5f, 1.5f)), {0, rng_.range(.5f, 1.2f), 0}, glm::vec3(1.f, .50f, .16f) * 2.f, .034f, .008f, rng_.range(.4f, .8f), .3f, .5f, .04f);
+  spark(ground(pos + d, rng_.range(.5f, 1.5f)), {0, rng_.range(.5f, 1.2f), 0}, glm::vec3(1.f, .46f, .13f) * 4.2f, .050f, .012f, rng_.range(.4f, .8f), .3f, .5f, .04f);
 }
 void Effects::marked(glm::vec3 chest, glm::vec3 color, float dt) {
-  if (rng_.unit() > dt * 9) return;
+  if (rng_.unit() > dt * 20) return;
   const glm::vec3 d = glm::normalize(rng_.inSphere() + glm::vec3(0, 1e-3f, 0)) * rng_.range(.55f, .75f);      // it is drawn to where it hurts
-  spark(chest + d, -d * 1.7f, color * 1.8f, .012f, .045f, .36f, 0, 0, .06f);
+  spark(chest + d, -d * 1.7f, color * 4.2f, .02f, .065f, .36f, 0, 0, .06f);
 }
 void Effects::mend(glm::vec2 pos, int motes) {
   for (int i = 0; i < motes; ++i) {
     const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi)) * rng_.range(.22f, .48f);
-    spark(ground(pos + d, rng_.range(.2f, 1.2f)), ground(glm::vec2(-d.y, d.x) * .6f, rng_.range(.5f, 1.1f)), kGreen * 1.5f, .045f, .01f, rng_.range(.5f, .9f), .2f, .8f, .03f);
+    spark(ground(pos + d, rng_.range(.2f, 1.2f)), ground(glm::vec2(-d.y, d.x) * .6f, rng_.range(.5f, 1.1f)), kGreen * 2.8f, .060f, .015f, rng_.range(.5f, .9f), .2f, .8f, .03f);
   }
 }
 void Effects::shell(glm::vec2 pos, bool breaks, glm::vec2 dir) {
@@ -89,6 +93,16 @@ void Effects::splash(glm::vec2 pos, glm::vec2 vel, float strength) {
 void Effects::rustle(glm::vec2 pos, glm::vec2 vel, float strength) {
   for (int i = 0, n = 1 + int(3 * strength * rng_.unit()); i < n; ++i)
     spark(ground(pos + dirOf(rng_.range(0, 2 * kPi)) * .2f, .05f), ground(vel * rng_.range(.05f, .25f) + dirOf(rng_.range(0, 2 * kPi)) * .7f, rng_.range(.8f, 1.9f)), (rng_.unit() < .7f ? glm::vec3(.10f, .15f, .045f) : glm::vec3(.20f, .13f, .06f)) * rng_.range(.8f, 1.5f), .034f, .024f, rng_.range(.45f, .8f), -4.5f, 2.2f, .012f);
+}
+void Effects::reward(glm::vec3 from, glm::vec2 to, glm::vec3 color, bool gold) {
+  for (int i = 0; i < 34; ++i) {                 // thrown up, each so that it comes down with them
+    const float t = rng_.range(.55f, 1.15f), g = -11;
+    const glm::vec3 at = from + rng_.inSphere() * .3f, goal = ground(to + dirOf(rng_.range(0, 2 * kPi)) * .2f, rng_.range(.8f, 1.3f));
+    spark(at, (goal - at - glm::vec3(0, .5f * g * t * t, 0)) / t, (gold ? glm::vec3(1.f, .72f, .26f) : color) * rng_.range(1.1f, 1.9f), gold ? rng_.range(.07f, .11f) : .06f, .05f, t, g, 0, gold ? .02f : .05f);
+  }
+  if (gold) coins(to, 10);
+  else mend(to, 14);
+  glow(from, (gold ? glm::vec3(1.f, .7f, .3f) : color) * 14.f, 6, .5f);
 }
 void Effects::skid(glm::vec2 pos, glm::vec2 way) {
   for (int i = 0; i < 4; ++i) dust(pos + way * (.12f * float(i)), way * rng_.range(1.f, 2.6f) + dirOf(rng_.range(0, 2 * kPi)) * .4f, rng_.range(.32f, .5f), .36f);

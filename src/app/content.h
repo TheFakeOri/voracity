@@ -30,6 +30,8 @@ struct CharacterLook { ModelId model = -1; float scale = 1, yaw = 0, height = 1.
 struct FxArt { int smoke = -1, blood = -1, crater = -1, squareEdge = -1, squareCarving = -1, midge = -1; };             // pictures for effects, -1 = not there
 struct Content {
   Renderer* renderer = nullptr;
+  ModelId crow = -1; int crowClips[4]{-1, -1, -1, -1}, leaves[3]{-1, -1, -1};      // see life.h. The clips: stands, pecks, flies, glides
+  std::vector<int> crowFolded, crowSpread;     // its nodes for wings that are shut and open
   std::string assetDir;
   std::vector<CharacterDef> defs;       // hero first, rival second, then the rest by file name, and those nobody can choose last
   std::vector<CharacterLook> looks;     // parallel to defs; the icons are there from the start, the models once prepare() was called

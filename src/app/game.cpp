@@ -16,6 +16,7 @@
 namespace vor {
 namespace {
 constexpr float kMostTwist = 1.25f;       // radians between legs and upper body
+constexpr float kLies = 2.4f;                    // seconds somebody who fell stays there, where they don't come back at once
 constexpr float kDissolve = 0.65f, kAppear = 0.4f, kGhostLife = 0.26f;
 constexpr size_t kMaxGhosts = 8;
 constexpr float kSteers = .25f, kOrders = 14;         // with a controller: seconds a button is held until the stick moves its goal, and how far away an opponent may be for a piece to be sent there
@@ -194,7 +195,7 @@ void Game::begin() {
     if (const Kit* k = kit(i)) v.actor.begin(k->enter, v.facing);
   }
   out_ = 1;
-  shotsBefore_.clear(); ghosts_.clear(); remains_.clear(); props_.clear(); midges_.reset();
+  shotsBefore_.clear(); ghosts_.clear(); remains_.clear(); props_.clear(); midges_.reset(); life_.reset(content_, *world_);
   hearing_ = 0; echo_ = 1e3f; wheel_ = 0; turns_ = 0;
   watched_ = newest_ = 0; through_ = walked_ = fired_ = false; torn_ = 0; insetAge_ = 1; dark_ = 0; hand_ = 1;
   effects_.reset(content_.arena, content_.art);
@@ -787,10 +788,14 @@ void Game::handle(const Event& e) {
   if (e.kind == EventKind::RoundWon) {
     if (!replaying()) hud_.roundWon(int(e.amount), fighters[me_].team, e.fighter);
     for (size_t i = 0; i < fighters.size(); ++i)
-      if (const Kit* k = kit(i); k && fighters[i].act != Act::Dead && fighters[i].team == int(e.amount)) views_[i].actor.begin(k->win, views_[i].actor.facing());
+      if (fighters[i].act != Act::Dead && fighters[i].team == int(e.amount)) {
+        if (const Kit* k = kit(i); k && !k->win.clips.empty()) views_[i].actor.begin(k->win, views_[i].actor.facing());
+        else views_[i].manner.begin(Gesture::Cheer);
+        if (int(i) == me_) eyes_.cheer();
+      }
     return;
   }
-  if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); return; }
+  if (e.kind == EventKind::RoundStart) { hud_.roundStarted(); for (FighterView& v : views_) v.manner.land(.45f); return; }      // off they go
   if (middle(e)) return;
   if (e.kind == EventKind::Hunger) { camera_.shake(.4f); if (e.pick == 0) hud_.closes(); return; }
   if (e.kind == EventKind::Knell) { hud_.knell(); return; }
@@ -858,6 +863,7 @@ void Game::handle(const Event& e) {
         }
         if (style.gun) v.sway -= e.dir * (style.gun == 2 ? 3.4f : style.gun == 3 ? .5f : .55f);        // every pellet pushes
         if (style.gun) v.manner.recoil(e.dir, style.gun == 2 ? 1.6f : style.gun == 3 ? .22f : .40f);
+        if (shown && style.gun) life_.startle(e.pos, 9);
         effects_.muzzle(style.gun ? f.pos : e.pos, e.dir, muzzleOf(e.fighter), style);   // a gun is measured from the body
         if (style.gun && e.fighter == me_) camera_.shake(style.gun == 2 ? .28f : style.gun == 3 ? .16f : .05f);
         if (effect->splash > 0) camera_.shake(.12f * nearness(e.pos));
@@ -1072,7 +1078,7 @@ void Game::handle(const Event& e) {
         effects_.slash(kThingKey, e.pos, e.dir, e.amount * .9f, kPi, style);
         camera_.shake(.3f * near);
       }
-      else if (x->damage > 0) { effects_.explosion(e.pos, e.amount); camera_.shake((x->kind == EffectKind::AreaBurst ? .45f : .75f) * near); }
+      else if (x->damage > 0) { effects_.explosion(e.pos, e.amount), life_.startle(e.pos, 14); camera_.shake((x->kind == EffectKind::AreaBurst ? .45f : .75f) * near); }
       else effects_.thud(e.pos, .4f);
       break;
     }
@@ -1570,6 +1576,12 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   }
   effects_.sway(pulse, swing);
   midges(real);
+  const float waits = world_->phase() == Phase::Countdown ? world_->phaseTime() : -1;
+  if (waits > .12f && waited_ <= .12f) for (size_t i = 0; i < views_.size(); ++i) views_[i].manner.begin(i % 2 ? Gesture::Neck : Gesture::Ready);
+  waited_ = waits;
+  std::vector<Life::Walker> walkers;                      // only who is in sight
+  for (size_t i = 0; i < fighters.size(); ++i) if (views_[i].seen > .5f && fighters[i].act != Act::Dead && !absent(fighters[i]) && !docked(fighters[i])) walkers.push_back({views_[i].pos, fighters[i].vel});
+  life_.update(content_, *world_, views_[size_t(eye_)].pos, walkers, content_.renderer->quality() == Quality::Low ? .6f : 1.f, dt);
   clockwork(dt);
   carried(dt);
   std::vector<glm::vec2> places;
@@ -2413,7 +2425,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     body.rim = glm::vec3(.05f) + team * .12f;
     body.flash = glm::vec3(1.f, .93f, .85f) * (v.flash * v.flash * .22f);
     if (f.slowed > 0 || world_->drag(f) < 1) body.tint = {.62f, .82f, 1.1f, 1};
-    if (v.shell > 0) body.rim += glm::vec3(.10f, .26f, .46f) * (v.shell * (.75f + .25f * std::sin(time_ * 3.1f + float(i))));
+    if (v.shell > 0) body.rim += glm::vec3(.20f, .55f, 1.0f) * (v.shell * (.75f + .25f * std::sin(time_ * 3.1f + float(i))));
     if (f.invulnerable > 0) body.rim = glm::vec3(.22f) + team * .2f;
     if (world_->swarms(f) || f.fly) {              // about to burst, or on the hunt
       if (f.castSlot == Skill && !world_->castEffects(f).empty()) { const float full = saturate(f.castTime / std::max(.05f, world_->castEffects(f).front().at)); body.rim += glm::mix(glm::vec3(.4f, 1.f, .1f), glm::vec3(1.f, .5f, .1f), full) * (1.6f * full * full), body.flash += glm::vec3(.9f, .8f, .3f) * (.25f * full * full); }
@@ -2423,7 +2435,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
     const CharacterLook& look = content_.looks[size_t(f.def)];
     const float fall = kit(i) ? std::clamp(kit(i)->death.length, .6f, 1.6f) : look.clips.death >= 0 ? std::clamp(look.info[size_t(look.clips.death)].duration, .6f, 1.2f) : .15f;
-    if (f.act == Act::Dead) body.dissolve = saturate((v.dead - fall) / kDissolve);
+    if (f.act == Act::Dead) body.dissolve = saturate((v.dead - fall - (rounds_ > 0 || world_->fighters().size() > 2 ? kLies : 0.f)) / kDissolve);
     else body.dissolve = 1 - v.appear;
     body.fromAbove = world_->coils(f);
     if (world_->coils(f)) coil(scene, i, body);     // what of it can be seen, even if its head can't
@@ -2548,6 +2560,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   }
   effects_.emit(scene);
   if (!lens && !door && !posed) midges_.emit(scene, content_.art.midge);
+  if (!lens && !door && !page) life_.emit(scene, content_);
   if (world_->def(me().def).eyes.exists() && out_ < .7f && !posed) emitEyes(scene);
   if (lens) for (Instance& i : scene.instances) i.seeThrough = false;
   if (page) flat::lay(scene);

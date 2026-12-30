@@ -42,6 +42,7 @@ void Game::bear(size_t index, float dt) {
   v.manner.update(n, dt);
   if (v.manner.stepped() && v.seen > .5f && f.id != me_) effects_.footstep(v.pos, {});
 
+  if (f.dashing && v.seen > .5f && f.hops <= 0 && !def.wings && (v.puffs -= dt) <= 0) v.puffs = .07f, step(index, f.vel * .6f, true);      // through leaves and water
   // Somebody who was fast and stops, or turns round, slides a little.
   if (!dead && !f.dashing && !f.aloft() && !def.wings && !def.flat && v.seen > .5f && f.act != Act::Dead) {
     const glm::vec2 was = v.flew;
@@ -53,6 +54,7 @@ void Game::bear(size_t index, float dt) {
 
 void Game::step(size_t index, glm::vec2 way, bool heavy) {
   const FighterView& v = views_[index];
+  if (v.up < .15f) life_.stir(v.pos, way, heavy ? 1.6f : .8f);
   if (v.up < .15f && content_.covered && v.pos != glm::vec2(0)) {
     const glm::vec4 ground = content_.renderer->coverAt(v.pos, content_.arena.look.coverHalf);      // moss, water, mist
     if (ground.y > .45f) { effects_.splash(v.pos, way, heavy ? 1.f : .35f + .4f * ground.y); return; }

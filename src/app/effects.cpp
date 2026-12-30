@@ -104,7 +104,7 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
 
 void Effects::reset(const ArenaDef& arena, const FxArt& art) {
   puffs_.clear(); stains_.clear(); art_ = art;
-  sparks_.clear(); glows_.clear(); marks_.clear(); slashes_.clear(); ribbons_.clear(); shots_.clear(); fires_.clear(); strands_.clear(); tokens_.clear(); wires_.clear(); balls_.clear(); energies_.clear();
+  sparks_.clear(); glows_.clear(); marks_.clear(); slashes_.clear(); ribbons_.clear(); shots_.clear(); fires_.clear(); tongues_.clear(); strands_.clear(); tokens_.clear(); wires_.clear(); balls_.clear(); energies_.clear();
   half_ = arena.half; lights_ = arena.lights; flameDebt_.assign(lights_.size(), 0.f), out_.assign(lights_.size(), false);
   if (embers_.empty())
     for (size_t i = 0; i < kEmbers; ++i)
@@ -744,7 +744,7 @@ void Effects::cuts(glm::vec2 pos, int count, const FxStyle& s) {
 void Effects::update(float dt) {
   time_ += dt;
   shots_.clear();
-  fires_.clear();
+  fires_.clear(); tongues_.clear();
   wires_.clear();
   energies_.clear();
   std::erase_if(strands_, [dt](Strand& s) { s.age += dt; return s.age >= s.life; });
@@ -808,10 +808,11 @@ void Effects::emit(FrameScene& scene) const {
     float k = s.age / s.life;
     scene.particles.push_back({s.pos, glm::mix(s.size0, s.size1, k), glm::vec4(s.color, 1 - k * k), s.stretch, s.vel});
   }
+  for (const Tongue& t : tongues_) { Particle q; q.pos = t.pos, q.size = t.size, q.picture = kFlame, q.angle = t.seed, q.color = {1, 1, 1, t.strength}; scene.particles.push_back(q); }
   for (const Token& t : tokens_) {                // it pops up, stays for a moment and goes on up
     const float in = saturate(t.age / .16f), out = saturate((t.age - .75f) / (t.life - .75f)), grown = 1 + .35f * std::sin(in * kPi) * (1 - .4f * in);
     Particle q;
-    q.pos = t.pos + glm::vec3(0, .30f * (1 - (1 - in) * (1 - in)) + .45f * out * out, 0), q.size = .25f * in * grown, q.color = {.9f, .9f, .9f, 1 - out * out}, q.picture = t.picture;
+    q.pos = t.pos + glm::vec3(0, .30f * (1 - (1 - in) * (1 - in)) + .45f * out * out, 0), q.size = .21f * in * grown, q.color = {.9f, .9f, .9f, 1 - out * out}, q.picture = t.picture;
     scene.particles.push_back(q);
   }
   for (const PointLight& f : fires_) scene.lights.push_back(f);

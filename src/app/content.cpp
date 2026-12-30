@@ -513,6 +513,14 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     return id;
   };
   c.art = {picture("grudge/fx/smoke_puff.png", 2), picture("grudge/fx/bleed_splat.png", 2), picture("grudge/fx/crater_decal_rage.png", 4), picture("maud/fx/square_edge.png", 1), picture("maud/fx/square_carving.png", 1), picture("vesna/fx/midge.png", 1)};
+  for (int i = 0; i < 3; ++i) c.leaves[i] = picture(("fx/leaf_" + std::to_string(i + 1) + ".png").c_str(), 1);
+  if ((c.crow = renderer.loadModel("models/env/crow.glb", problem)) < 0) logLine("no crows: " + problem);
+  else {
+    const std::vector<ClipInfo>& clips = renderer.info(c.crow).clips;
+    for (int k = 0; const char* name : {"Idle", "Peck", "Fly", "Glide"}) { for (size_t i = 0; i < clips.size(); ++i) if (clips[i].name == name) c.crowClips[k] = int(i); ++k; }
+    for (const char* name : {"folded_l", "folded_r"}) c.crowFolded.push_back(renderer.node(c.crow, name));
+    for (const char* name : {"wing_l", "wing_r", "tip_l", "tip_r"}) c.crowSpread.push_back(renderer.node(c.crow, name));
+  }
   // Arenas
   for (const char* name : {"knellwater.json", "ruins.json"}) {
     const fs::path file = assets / "arena" / name;

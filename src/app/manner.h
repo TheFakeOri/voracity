@@ -21,7 +21,7 @@ struct Rig {
   void measure(const Renderer&, ModelId, int idle);           // idle: the clip in which it stands
 };
 // What somebody does with body and hands that is no move of the rules. Only a picture.
-enum class Gesture : uint8_t { None, Drink, Toss, Raise, Clasp, Press, Point, Cheer, Nod, Shake, Shiver, Neck, Look, Shoulders, Brow, Weight, Count };
+enum class Gesture : uint8_t { None, Drink, Toss, Raise, Clasp, Press, Point, Cheer, Nod, Shake, Shiver, Ready, Neck, Look, Shoulders, Brow, Weight, Count };
 
 // How a body carries itself, on top of whatever clip it plays: it breathes, looks at people, gives way to a blow, sets its feet when it turns, holds its side when
 // it is hurt, and its hair and coat swing. All of it comes from the state of the fighter and is worked out anew every frame, so it needs no clips and works for every

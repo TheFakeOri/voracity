@@ -173,6 +173,7 @@ public:
   void token(int picture, glm::vec3 pos);                                               // the picture of an item rises from whoever used it
   void splash(glm::vec2 pos, glm::vec2 vel, float strength);                            // a foot, or more, in the water
   void rustle(glm::vec2 pos, glm::vec2 vel, float strength);                            // or among leaves and moss
+  void reward(glm::vec3 from, glm::vec2 to, glm::vec3 color, bool gold);                // the prize goes over to whoever took it
   void skid(glm::vec2 pos, glm::vec2 way);
   void emit(FrameScene&) const;
 private:
@@ -185,6 +186,8 @@ private:
   struct Spark { glm::vec3 pos, vel, color; float size0, size1, life, lift, drag, stretch, age = 0; };
   struct Token { int picture; glm::vec3 pos; float life, age = 0; };
   std::vector<Token> tokens_;
+  struct Tongue { glm::vec3 pos; float size, strength, seed; };
+  std::vector<Tongue> tongues_;                 // flames on somebody, as `fires_` for one frame
   struct Glow { glm::vec3 pos, color; float radius, life, age = 0; };
   struct Mark { DecalShape shape; glm::vec2 pos; float angle; glm::vec2 from, to; glm::vec4 color; float life, age = 0; };
   void crescent(glm::vec3 middle, glm::vec2 dir, float half, float bend, glm::vec3 color, float width);      // the front of a wave, only for this frame
