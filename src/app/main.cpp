@@ -440,7 +440,7 @@ int run(const Options& options) {
       if (!game.shopping()) toFight();
     } else {
       const InputLayer keys = settings.keys.translate(input, game.eyed());
-      if (keys.keyPressed(GLFW_KEY_H) || input.padPressed(Pad::View)) game.toggleMoves();
+      if (keys.keyPressed(GLFW_KEY_H)) game.toggleMoves();
       if (!online && game.opening() && (input.confirmed() || input.buttonPressed(GLFW_MOUSE_BUTTON_LEFT))) game.skipOpening(), input.releaseAll();
       if (input.confirmed()) game.skipEnding();
       game.hurry(input.keyDown(GLFW_KEY_SPACE) || input.padDown(Pad::A));

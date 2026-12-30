@@ -486,8 +486,10 @@ void World::Ops::control(Fighter& f, const Input& given) {
     const AbilityDef& gun = w.ability(f, Slot::Attack);
     const bool up = in.sights && gun.sights.exists() && f.stunned <= 0 && !f.dashing && f.reload <= 0 && f.cooldown[Slot::Attack] < 4 && (f.castSlot < 0 || f.castSlot == Slot::Attack);
     f.sights = std::clamp(f.sights + (up ? kStep : -kStep * 1.4f) / gun.sights.time, 0.f, 1.f);
-    if (in.grow && !m.grew && f.castSlot < 0 && f.reload <= 0 && gun.shells > 0 && f.shells < w.ammo(f, f.pick[Slot::Attack])) m.sinceShot = 100;      // the player wants it loaded now
-    m.grew = in.grow;
+  }
+  if (w.loadsByHand(f)) {                        // the player wants it loaded now. While the key is down that waits for the end of a shot or another move
+    if (!in.grow) m.grew = false;
+    else if (!m.grew && f.castSlot < 0 && !f.swapped) m.grew = true, m.sinceShot = f.shells < w.ammo(f, f.pick[Slot::Attack]) ? 100 : m.sinceShot;
   }
 
   // A press is remembered for a moment, and for as long as it is held. Only the attack repeats while held.

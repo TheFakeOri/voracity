@@ -374,8 +374,17 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   if (in.keyDown(GLFW_KEY_D) || in.keyDown(GLFW_KEY_RIGHT)) m.x += 1;
   input_.move = m == glm::vec2(0) ? m : glm::normalize(m);
   input_.sights = false, input_.rise = 0;
-  if (in.keyPressed(GLFW_KEY_B) || (in.padDown(Pad::View) && in.padPressed(Pad::A))) call(false);
-  if (in.keyPressed(GLFW_KEY_N) || (in.padDown(Pad::View) && in.padPressed(Pad::B))) call(true);
+  // A button that was already down for something else does nothing here until it is let go: the one that closed the shop, or A and B while View makes them calls.
+  // Only the trigger may stay down, so that the first shot can come with the start of a round.
+  for (size_t p = 0; p < stale_.size(); ++p) stale_[p] = in.padDown(Pad(p)) && (stale_[p] || (shopped_ && Pad(p) != Pad::RT));
+  shopped_ = false;
+  if (in.padPressed(Pad::View)) asks_ = true;
+  for (const Pad p : {Pad::A, Pad::B}) if (in.padDown(Pad::View) && in.padPressed(p)) call(p == Pad::B), stale_[size_t(p)] = true, asks_ = false;
+  if (asks_ && !in.padDown(Pad::View)) toggleMoves(), asks_ = false;           // by itself it shows the abilities
+  const auto down = [&](Pad p) { return in.padDown(p) && !stale_[size_t(p)]; };
+  const auto pressed = [&](Pad p) { return in.padPressed(p) && !stale_[size_t(p)]; };
+  if (in.keyPressed(GLFW_KEY_B)) call(false);
+  if (in.keyPressed(GLFW_KEY_N)) call(true);
   if (eye_ != me_ && (in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT) || in.padPressed(Pad::RT))) watchNext();
   padded_ = in.padded();
   if (padded_ && m == glm::vec2(0)) input_.move = in.leftStick();
@@ -383,15 +392,14 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   const Fighter& me = world_->fighters()[size_t(me_)];
   auto slot = [&](int s, bool held, bool pressed) { if (pressed) latched_[s] = World::kStep, refuse(s); input_.hold[s] = held; };
   auto keys = [&](int s, std::initializer_list<int> list, std::initializer_list<Pad> pads, int button = -1) {
-    bool held = button >= 0 && in.buttonDown(button), pressed = button >= 0 && in.buttonPressed(button);
-    for (Pad p : pads) if (!(p == Pad::RB && stale_[0]) && !(p == Pad::LT && stale_[1])) held |= in.padDown(p), pressed |= in.padPressed(p);
-    for (int k : list) held |= in.keyDown(k), pressed |= in.keyPressed(k);
-    slot(s, held, pressed);
+    bool held = button >= 0 && in.buttonDown(button), hit = button >= 0 && in.buttonPressed(button);
+    for (Pad p : pads) held |= down(p), hit |= pressed(p);
+    for (int k : list) held |= in.keyDown(k), hit |= in.keyPressed(k);
+    slot(s, held, hit);
   };
   // While a song is on, its three notes lie on the shoulder buttons from left to right, and for that two of them change places. Whoever holds one of them just then has to let it go first.
   const bool plays = me.playing();
-  if (std::exchange(plays_, plays) != plays) stale_[0] = in.padDown(Pad::RB), stale_[1] = in.padDown(Pad::LT);
-  stale_[0] &= in.padDown(Pad::RB), stale_[1] &= in.padDown(Pad::LT);
+  if (std::exchange(plays_, plays) != plays) for (const Pad p : {Pad::RB, Pad::LT}) stale_[size_t(p)] = in.padDown(p);
   keys(Attack, {}, {Pad::RT}, GLFW_MOUSE_BUTTON_LEFT);
   input_.refit = 0;
   if (me.bay == Bay::Choosing && !padded_) {                      // a card is taken by pressing on it, and only there
@@ -400,29 +408,31 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
     if (at == 0) input_.hold[Attack] = false, latched_[Attack] = 0;
   }
   pointed_ = pointerNdc;
-  const bool eyes = inEyes();                                     // its numbers are weapons, and it looks down the sights with the right button
+  const bool eyes = eyed();                                       // its numbers are weapons, and it looks down the sights with the right button. Also before and after it can look around, or the same key would be something else then
   if (eyes) {
-    keys(Skill, {GLFW_KEY_Q}, {Pad::RB}), keys(Skill2, {GLFW_KEY_E}, {Pad::LB}), keys(Skill3, {GLFW_KEY_F}, {Pad::X}), keys(Ult, {GLFW_KEY_T}, {Pad::Y});
-    input_.sights = in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || in.padDown(Pad::LT);
+    keys(Skill, {GLFW_KEY_Q}, {Pad::RB}), keys(Skill2, {GLFW_KEY_E}, {Pad::LB}), keys(Skill3, {GLFW_KEY_F}, {Pad::B}), keys(Ult, {GLFW_KEY_T}, {Pad::Y});
+    input_.sights = in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || down(Pad::LT);
   }
   const bool grows = eyes || world_->def(me.def).grow.exists() || world_->swarms(me) || world_->commands(me.def);      // then the right button belongs to that
   if (eyes) {}
   else if (grows) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB});
-  else if (world_->def(me.def).flat) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB}, GLFW_MOUSE_BUTTON_RIGHT);        // X turns it
+  else if (world_->def(me.def).flat) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB}, GLFW_MOUSE_BUTTON_RIGHT);
   else if (plays) keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::LT}, GLFW_MOUSE_BUTTON_RIGHT);
-  else keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB, Pad::X}, GLFW_MOUSE_BUTTON_RIGHT);
+  else keys(Skill, {GLFW_KEY_1, GLFW_KEY_Q}, {Pad::RB}, GLFW_MOUSE_BUTTON_RIGHT);
   const bool orders = !eyes && !world_->def(me.def).grow.exists() && world_->commands(me.def);       // a controller has its own way for those
-  input_.grow = eyes ? in.keyDown(GLFW_KEY_R) || in.padDown(Pad::B) : grows && (in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padDown(Pad::X)));
-  if (eyes ? in.keyPressed(GLFW_KEY_R) || in.padPressed(Pad::B) : grows && (in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT) || (!orders && in.padPressed(Pad::X)))) grow_ = World::kStep, sent_ = false;
-  input_.draft = me.offered() && (in.keyDown(GLFW_KEY_G) || in.padDown(Pad::B));
-  if (me.offered() && (in.keyPressed(GLFW_KEY_G) || in.padPressed(Pad::B))) draft_ = World::kStep;
+  // X on a controller loads the weapon, or does what only this fighter can. It is never a second button for an ability.
+  const bool own = !orders && (grows || world_->loadsByHand(me)), mouse = grows && !eyes;
+  input_.grow = (eyes && in.keyDown(GLFW_KEY_R)) || (mouse && in.buttonDown(GLFW_MOUSE_BUTTON_RIGHT)) || (own && down(Pad::X));
+  if ((eyes && in.keyPressed(GLFW_KEY_R)) || (mouse && in.buttonPressed(GLFW_MOUSE_BUTTON_RIGHT)) || (own && pressed(Pad::X))) grow_ = World::kStep, sent_ = false;
+  input_.draft = me.offered() && (in.keyDown(GLFW_KEY_G) || down(Pad::B));
+  if (me.offered() && (in.keyPressed(GLFW_KEY_G) || pressed(Pad::B))) draft_ = World::kStep;
   if (!eyes) keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E}, {Pad::LB}), keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F}, {plays ? Pad::RB : Pad::LT}), keys(Ult, {GLFW_KEY_4, GLFW_KEY_R}, {Pad::Y});
   keys(Dash, {GLFW_KEY_SPACE, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT}, {Pad::A, Pad::LeftStick});
   constexpr int kItemKeyCodes[kItemKeys] = {GLFW_KEY_Z, GLFW_KEY_X, GLFW_KEY_C};
   constexpr Pad kItemPads[kItemKeys] = {Pad::Up, Pad::Down, Pad::RightStick};
   for (int k = 0; k < kItemKeys; ++k) {
-    input_.use[k] = in.keyDown(kItemKeyCodes[k]) || in.padDown(kItemPads[k]);
-    if (in.keyPressed(kItemKeyCodes[k]) || in.padPressed(kItemPads[k])) used_[k] = .25f;
+    input_.use[k] = in.keyDown(kItemKeyCodes[k]) || down(kItemPads[k]);
+    if (in.keyPressed(kItemKeyCodes[k]) || pressed(kItemPads[k])) used_[k] = .25f;
   }
   // The wheel and V go through the weapons, or through the choices of the ability whose key is held.
   wheel_ -= in.wheelSteps();
@@ -434,10 +444,10 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
     if (docked(me)) turns_ = 0;
   }
   if (world_->def(me.def).music.exists()) chooseSongs(in, -steps), turns_ = 0;
-  if (eyes) { lookAround(in, dt); return; }
+  if (eyes) { if (inEyes()) lookAround(in, dt); return; }
   if (!cameras().empty()) {                      // the wheel goes through the cameras then
     if (const int by = turns_; by != 0) turnToCamera(by), turns_ = 0;
-    if (in.keyPressed(GLFW_KEY_T) || in.buttonPressed(GLFW_MOUSE_BUTTON_MIDDLE) || (in.padPressed(Pad::B) && !me.offered())) {
+    if (in.keyPressed(GLFW_KEY_T) || in.buttonPressed(GLFW_MOUSE_BUTTON_MIDDLE) || (pressed(Pad::B) && !me.offered())) {
       lookThrough(!through_);
       walked_ = through_ && input_.move != glm::vec2(0);
     }
@@ -581,6 +591,7 @@ void Game::idle() {
 }
 
 void Game::shop(const InputLayer& in, glm::vec2 pointer, glm::vec2 screen, float dt) {
+  shopped_ = true;
   page_.update(in, pointer, screen, *world_, me_, builds_, dt);
   if (sounds_) sounds_->menu(page_.sound());
   if (page_.left()) browsing_ = false, page_.reset();
