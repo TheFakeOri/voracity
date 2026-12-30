@@ -458,7 +458,6 @@ struct ClockDef { std::string counter; int index = -1;      // the lasting effec
   // The bubble goes wherever its owner goes: how many metres a second it grows while the key is held, up to how many,
   // and the share of their speed that is left to opponents who walk in it.
   float grows = 2.1f, widest = 7.5f, drag = .5f;
-  float returned = 0;                          // once it is over, what hangs in it flies back the way it came with this share of its damage; 0 = it flies on
   bool exists() const { return !counter.empty(); } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
@@ -711,10 +710,10 @@ struct Projectile { int id = 0, owner = 0, team = 0; glm::vec2 pos{0}, vel{0}; f
   int16_t def = -1; bool home = false; uint8_t sent = 0;
   bool level = true; float height = 0, climb = 0;   // level: at no height in particular. Otherwise metres above the ground, and how much that changes for each metre on the way, see EyesDef
   int through = 0, last = 0; bool warped = false;           // through: as for a Fighter; last: the thing a shot that nothing stops has just gone through; warped: has been through a portal
-  uint8_t bore = 0; uint8_t caught = 0; };                              // 1: will go through a wall, 2: has done so, and nothing stops it any more. caught: hangs in the bubble of this id + 1 until that is over
+  uint8_t bore = 0, caught = 0, met = 0; };                            // 1: will go through a wall, 2: has done so, and nothing stops it any more. caught: hangs in the bubble of this id + 1 as long as it is in there. met: the last one that has stopped it
   // def: the character the effect belongs to, which isn't the owner's once the shot was sent back; home: the thrown weapon on its way back, through walls; sent: times it was sent back
   // hitMask: fighters already hit, one bit per id; side: -1 or 1 for the outer ones of a volley side by side, the way they turn off when they are told to
-struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect; int16_t def = -1; uint8_t sent = 0, caught = 0;  // def, sent, caught: as for a Projectile; goes off at flight + effect.fuse
+struct Lob { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, flight = 0; Effect effect; int16_t def = -1; uint8_t sent = 0, caught = 0, met = 0;  // def, sent, caught, met: as for a Projectile; goes off at flight + effect.fuse
   bool landed() const { return time >= flight; }
   glm::vec2 pos() const { return landed() || flight <= 0 ? to : from + (to - from) * (time / flight); } };
 struct Echo { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 from{0}, to{0}; float time = 0, duration = .2f, radius = .5f; Effect effect; uint64_t hitMask = 0;  // the shadow of a dash; time < 0 = still to come

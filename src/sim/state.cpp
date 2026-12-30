@@ -93,8 +93,8 @@ template <class A> void fields(A& a, Fighter& f) {
   each(a, f.pulse, f.beat, f.speed, f.touch, f.level, f.carry, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songPiece, f.heard, f.bellows, f.songPart, f.songAt, f.songBeat, f.songDone, f.songSharp, f.songNear, f.songWrong,
        f.songFaults, f.songGood, f.songChord, f.songs, f.sustained, f.jammed, f.hush);
 }
-template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore, p.through, p.last, p.warped, p.caught); }
-template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent, l.caught); }
+template <class A> void fields(A& a, Projectile& p) { each(a, p.id, p.owner, p.team, p.pos, p.vel, p.radius, p.travelled, p.effect, p.hitMask, p.slot, p.side, p.bounced, p.shot, p.def, p.home, p.sent, p.level, p.height, p.climb, p.bore, p.through, p.last, p.warped, p.caught, p.met); }
+template <class A> void fields(A& a, Lob& l) { each(a, l.id, l.owner, l.team, l.slot, l.from, l.to, l.time, l.flight, l.effect, l.def, l.sent, l.caught, l.met); }
 template <class A> void fields(A& a, Echo& x) { each(a, x.id, x.owner, x.team, x.slot, x.from, x.to, x.time, x.duration, x.radius, x.effect, x.hitMask); }
 template <class A> void fields(A& a, Thing& t) {
   each(a, t.id, t.owner, t.team, t.slot, t.def, t.kind, t.pos, t.angle, t.health, t.age, t.uses, t.since, t.by, t.next, t.loot, t.tick, t.from, t.gone, t.taker, t.rarity, t.level,
