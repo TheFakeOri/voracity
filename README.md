@@ -174,7 +174,7 @@ Three items raise max ammo: Spare Pouch (40%), Drum Magazine (60%) and Endless B
 | Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice close by. |
 | Vesna Cull | A swarm of up to five carrion flies, of which you fly one and change to another at any time. Each fly can be hit and has a health of its own. She stings a little, and does her real harm by letting a fly burst among her enemies. For half a second the world runs five times slower for her, and nobody else can tell where she is. |
 | Paradox | A keeper of clocks who plays with time. His bullets take seconds from his enemies and make him faster, and whoever has lost twelve is thrown two seconds ahead. He splits in two and chooses which one was real, borrows himself from tomorrow, stops enemy shots in a bubble, and opens a window into the fight as it was five seconds ago: what he changes there changes the present. |
-| Aldane | The Pallid Regent, a tall figure in torn yellow robes with a white mask. Whoever looks at him goes mad, in three acts, and recovers by looking away. He writes into the script what an enemy may not do, draws a curtain nobody can see through, and leaves his empty robes behind. |
+| Aldane | The Pallid Regent, a tall thing in torn yellow robes, with a crown of thorns, a broken mask over a mouth full of needles, and eight finger legs under the hem. Whoever looks at him goes mad, in three acts, and recovers by looking away. He writes into the script what an enemy may not do, draws a curtain nobody can see through, and leaves his empty robes behind. |
 
 Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, Vesna Cull and Paradox, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
@@ -380,6 +380,8 @@ With a controller: left stick to steer, RB for Windfall, LB for Undertow, LT for
 ### Aldane, the Pallid Regent
 
 **Madness.** An enemy who aims towards Aldane, within 14 metres and with nothing in the way, goes mad: a little over seven seconds of looking fill the meter. Half a second after looking away it begins to fall again. A ring around the feet of the enemy shows how far it is.
+
+The one who goes mad sees it happen: the ground breathes and doubles, black lines crawl over it, the edges of the picture fold up like a kaleidoscope, and eyes open there. In the third act the whole picture falls into a spiral around Aldane. He and his copies always stay clear enough to aim at. For everybody else the world twists around the one who is mad, who comes apart into three. Calmer flashes, in the settings, make it slower and weaker.
 
 | Act | From | What the enemy gets |
 |---|---|---|
@@ -816,7 +818,7 @@ Large arenas may also have `knell` (every so many seconds a bell shows everybody
 
 What can be broken is in the same file: a wall with `"stuff": "stone"` (or `wood`, `iron`, `bone`) and `"health": 45`, which is what each piece of about 1.8 m of it stands. A prop has `"stuff"` and `"on": [12]`, the numbers of the walls that it shows or hangs on, or `"stuff"`, `"health"` and `"size"` (its radius) if it stands in nobody's way. `"of": 7` on a light is the prop it goes out with. `python tools/make_breakable.py` writes all of that, going by the names of the models; the table at its top says how much each kind of thing stands. Run it after `build.py`.
 
-After changing a file in `shaders`, run `python tools/build_shaders.py`. That one step needs `glslangValidator` from the Vulkan SDK.
+After changing a file in `shaders`, run `python tools/build_shaders.py`. That one step needs `glslangValidator` from the Vulkan SDK. Without it, `python tools/build_shaders.py --shaderc "C:/Program Files/Blender Foundation/Blender 5.3/blender.shared/shaderc_shared.dll" composite.frag` compiles the shaders you name with the library that comes with Blender.
 
 ## Change the sounds
 

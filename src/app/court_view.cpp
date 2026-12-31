@@ -99,11 +99,11 @@ void Game::playhouse(const Event& e, bool shown) {
   switch (e.kind) {
     case EventKind::Maddened:                    // fighter is who has seen too much
       if (shown) hud_.word(above(f), e.pick >= 2 ? "Act II" : "Act I", !mine), effects_.madness(views_[size_t(f.id)].pos, kSallow, .45f * float(e.pick));
-      if (mine) hud_.note(e.pick >= 2 ? "Act II: he isn't where you see him, and magic hurts you more" : "Act I: not every one of them is real. Look away", kPallid), camera_.shake(.10f * float(e.pick)), torn_ = std::max(torn_, .5f);
+      if (mine) hud_.note(e.pick >= 2 ? "Act II: he isn't where you see him, and magic hurts you more" : "Act I: not every one of them is real. Look away", kPallid), camera_.shake(.10f * float(e.pick)), jolt_ = std::max(jolt_, e.pick >= 2 ? .85f : .6f);
       break;
     case EventKind::Entranced:
       if (shown) hud_.word(above(f), "Act III", !mine), effects_.madness(views_[size_t(f.id)].pos, kSallow, 1.3f);
-      if (mine) hud_.note("Act III: the mask is off", kPallid), torn_ = 1;
+      if (mine) hud_.note("Act III: the mask is off", kPallid), jolt_ = 1;
       camera_.shake((mine ? .45f : .25f) * nearness(f.pos));
       break;
     case EventKind::Woken: if (mine) hud_.note("You have forgotten what you saw", kPallid); break;
@@ -112,7 +112,7 @@ void Game::playhouse(const Event& e, bool shown) {
       if (!there) break;
       const Fighter& whom = fighters[size_t(e.other)];
       const std::string what = world_->def(whom.def).ability(e.pick, world_->choice(whom, e.pick)).name;
-      if (me) hud_.note("Not in the script: " + what, {.95f, .52f, .36f}), camera_.shake(.15f);
+      if (me) hud_.note("Not in the script: " + what, {.95f, .52f, .36f}), camera_.shake(.15f), jolt_ = std::max(jolt_, .4f);
       if (shown || inView(whom.pos)) effects_.madness(views_[size_t(whom.id)].pos, kPallid, .5f), hud_.word(above(whom), me || mine ? ("No " + what).c_str() : "Scripted", mine);
       break;
     }
@@ -120,10 +120,12 @@ void Game::playhouse(const Event& e, bool shown) {
       if (!there) break;
       if (me || inView(e.pos)) effects_.burst(e.pos, 1.2f, style), hud_.word(above(fighters[size_t(e.other)]), "Off script", mine);
       camera_.shake((me ? .4f : .2f) * nearness(e.pos));
+      if (me) jolt_ = std::max(jolt_, .7f);
       break;
     case EventKind::Beheld:
       if (shown) effects_.sendBack(e.pos + safeDir(e.dir, {0, 1}) * .7f, safeDir(e.dir, {0, 1}), styleFor("pallid", EffectKind::MeleeCone, kPallid));
       if (there && inView(fighters[size_t(e.other)].pos)) effects_.madness(views_[size_t(e.other)].pos, kPallid, .5f);
+      if (me) jolt_ = std::max(jolt_, .5f);
       break;
     default: break;
   }
@@ -147,7 +149,11 @@ void Game::playhouse(float dt) {
   float dark = 0;
   for (const Thing& t : world_->things()) if (const ThingDef& k = world_->kind(t); k.stage && !t.gone) dark = std::max(dark, saturate(1.35f - .35f * glm::distance(t.pos, views_[size_t(me_)].pos) / std::max(.1f, k.area * t.extent.size)) * saturate(t.age / std::max(.05f, k.arm)) * saturate((k.life - t.age) / .5f));
   carcosa_ = approach(carcosa_, posing() ? 0.f : dark, dt / .5f);
-  mad_ += ((me.act == Act::Dead || posing() ? 0.f : me.trance > 0 ? 1.f : me.madness) - mad_) * damp(6, dt);
+  const bool here = me.act != Act::Dead && !posing();
+  mad_ += ((!here ? 0.f : me.trance > 0 ? 1.f : me.madness) - mad_) * damp(6, dt);
+  if (mad_ < .002f) mad_ = 0;
+  trance_ = approach(trance_, here && me.trance > .15f ? 1.f : 0.f, dt / (me.trance > 0 ? .55f : .3f));
+  jolt_ = here ? std::max(0.f, jolt_ - dt * 1.7f) : 0.f;
   for (const Fighter& king : fighters) {
     if (!world_->def(king.self).court.exists()) continue;
     FighterView& v = views_[size_t(king.id)];
@@ -176,6 +182,40 @@ void Game::playhouse(float dt) {
 }
 
 // ---- the picture
+// The player itself, and everybody else for those who did it to them and for those who only watch.
+bool Game::raves(const Fighter& f) const {
+  const auto& fighters = world_->fighters();
+  return f.madBy >= 0 && f.madness > .005f && f.act != Act::Dead && !posing() && (f.id == me_ || fighters[size_t(f.madBy)].team == me().team || eye_ != me_);
+}
+// Whoever is losing its mind comes apart: what it was a moment ago and what it is about to be stand beside it.
+void Game::stagger(FrameScene& scene, size_t index, size_t first) const {
+  const Fighter& f = world_->fighters()[index];
+  if (!raves(f) || world_->act(f) < 1) return;
+  const float m = f.trance > 0 ? 1.f : f.madness, much = saturate((m - .25f) / .5f) * (calm_ ? .5f : 1.f);
+  const size_t end = scene.instances.size();
+  for (int n = 0; n < 2; ++n) {
+    const float turn = time_ * (n ? 2.3f : -1.7f) + float(f.id) * 2.1f + float(n) * 2.6f;
+    const glm::vec2 off = dirOf(turn) * (.12f + .34f * much) * (.7f + .3f * std::sin(time_ * 5.1f + float(n)));
+    const int shift = int(scene.instances.size() - first);
+    for (size_t k = first; k < end; ++k) {
+      Instance i = scene.instances[k];
+      if (i.parent >= 0) i.parent += shift;
+      else i.transform = glm::translate(glm::mat4(1), ground(off, .10f * much * std::sin(turn * 1.3f) + .06f)) * i.transform;
+      i.tint *= glm::vec4(.95f, .84f, .58f, .16f + .20f * much), i.castShadow = false;
+      scene.instances.push_back(std::move(i));
+    }
+  }
+}
+namespace {
+// An eye in the ground that opens, looks at somebody, and closes to open elsewhere. Its place follows from `n` and from how often it has done so.
+void peer(FrameScene& scene, glm::vec2 middle, float least, float most, int n, float time, glm::vec2 at, float seen) {
+  const float turns = time * .19f + float(n) * .381966f, life = turns - std::floor(turns), k = std::floor(turns) * 7 + float(n);
+  const auto chance = [&](float salt) { const float v = std::sin(k * 12.9898f + salt * 78.233f) * 43758.547f; return v - std::floor(v); };
+  const float open = saturate(life / .07f) * saturate((.86f - life) / .06f) * (std::abs(life - .45f) < .012f ? .15f : 1.f);
+  const glm::vec2 p = middle + dirOf(2 * kPi * chance(1)) * std::sqrt(glm::mix(least * least, most * most, chance(2)));
+  if (open > .01f && seen > .02f) scene.decals.push_back({DecalShape::Eye, p, angleOf(safeDir(at - p, {0, 1})), {.15f + .17f * chance(3) * chance(4), -.30f}, glm::vec4(kPallid * .92f, .95f * seen), open});
+}
+}
 // Copies of somebody and of all it holds, for whoever sees them: the instances from `first` on belong to the real one.
 void Game::feign(FrameScene& scene, size_t index, size_t first) const {
   if (index >= feints_.size()) return;
@@ -207,14 +247,34 @@ void Game::playhouse(FrameScene& scene) const {
   const World& w = *world_;
   const Fighter& me = this->me();
   if (carcosa_ > .01f) scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(.46f, .40f, .27f), carcosa_), scene.env.iblIntensity *= 1 - .36f * carcosa_, scene.env.vignette += .12f * carcosa_;
-  if (mad_ > .02f) scene.env.vignette += .30f * mad_ * (calm_ ? .5f : 1.f), scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(1.02f, .90f, .58f), .8f * mad_);
+  scene.env.mad = mad_, scene.env.trance = trance_, scene.env.jolt = jolt_ * (calm_ ? .3f : 1.f), scene.env.steady = calm_;
+  const auto wind = [&](glm::vec3 at, float radius, float turn) { if (std::abs(turn) > .02f) scene.env.twists.push_back({at, radius, turn}); };
+  if (me.madBy >= 0 && mad_ > .02f && !absent(w.fighters()[size_t(me.madBy)]) && views_[size_t(me.madBy)].seen > .3f) {
+    const glm::vec2 at = views_[size_t(me.madBy)].pos + flickers(w.fighters()[size_t(me.madBy)]);
+    scene.env.madBy = ground(at, 1.45f);
+    // He and those that are nobody get the very same, or the picture would tell them apart.
+    const auto around = [&](glm::vec2 p, float there) { scene.env.stills.push_back(glm::vec4(ground(p, 1), 2.7f * there)), wind(ground(p, 1.f), 2.f + 1.8f * mad_, there * mad_ * (1.1f + .5f * std::sin(time_ * .9f))); };
+    around(at, 1);
+    if (size_t(me.madBy) < feints_.size()) for (int n = 0; n < kFeints; ++n) if (const Feint& all = feints_[size_t(me.madBy)]; all.there[n] > .02f) around(views_[size_t(me.madBy)].pos + all.off[n], all.there[n]);
+  }
+  for (const Thing& t : w.things()) if (const ThingDef& k = w.kind(t); k.stage && !t.gone && inView(t.pos)) {      // the city by the lake lies in a whirl, and all of it watches
+    const float there = saturate(t.age / std::max(.05f, k.arm)) * saturate((k.life - t.age) / .5f), wide = k.area * t.extent.size;
+    wind(ground(t.pos), wide * 1.15f, .75f * there * std::sin(time_ * .55f));
+    glm::vec2 look = t.pos;
+    float near = 1e9f;
+    for (const Fighter& f : w.fighters()) if (f.team != t.team && f.act != Act::Dead && views_[size_t(f.id)].seen > .5f && glm::distance(f.pos, t.pos) < near) near = glm::distance(f.pos, t.pos), look = views_[size_t(f.id)].pos;
+    for (int n = 0; n < 16; ++n) peer(scene, t.pos, .6f, wide * .93f, n + t.id * 3, time_, look, there);
+  }
   for (const Fighter& f : w.fighters()) {
     const FighterView& v = views_[size_t(f.id)];
     if (f.act == Act::Dead || absent(f) || v.seen < .05f) continue;
     const float r = w.def(f.def).radius;
     // How much it has seen: for itself and for whoever did it.
-    if (const CourtDef* c = w.court(f); c && f.madness > .005f && (f.id == me_ || w.fighters()[size_t(f.madBy)].team == me.team || eye_ != me_)) {
+    if (const CourtDef* c = w.court(f); c && raves(f)) {
       const bool gone = f.trance > 0;
+      const float much = gone ? 1.f : f.madness;
+      if (f.id != me_) wind(ground(v.pos, .9f), 1.3f + 1.2f * much, v.seen * much * (1.5f + .9f * std::sin(time_ * (1.6f + 1.8f * much) + float(f.id))));      // the world turns around whoever is going mad
+      for (int n = 0, many = w.act(f) * 3; n < many; ++n) peer(scene, v.pos, r + .55f, r + 1.7f, n + f.id * 5, time_, v.pos, v.seen);
       const float full = gone ? 1.f : f.madness, wide = r * 1.5f + .36f, beat = gone ? .75f + .25f * std::sin(time_ * 13) : 1.f;
       const glm::vec3 color = glm::mix(kSallow * .85f, glm::vec3(.95f, .82f, .45f), w.act(f) * .34f);
       scene.decals.push_back({DecalShape::Ring, v.pos, 0, {wide, .13f}, glm::vec4(kInkwell, .55f * v.seen), 1});

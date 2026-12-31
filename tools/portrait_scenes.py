@@ -523,9 +523,9 @@ def paradox_painting(p):
 # Aldane: before the lake of Carcosa, where the stars are black and two suns go down behind the towers.
 @shot
 def aldane_shot(Shot):
-    s = Shot('aldane/aldane', 'idle', .5, ('head', 0, -.02, .10), see=.86, yaw=-16, pitch=-2, lens=66, where=(.50, .47), glow=0, sky=(.80, .66, .42), sky_strength=.14)
-    s.light(-38, 34, WARM, 25, .5)
-    s.light(35, 5, (.75, .80, 1), 7, .9)
+    s = Shot('aldane/aldane', 'idle', .5, ('head', 0, -.10, .03), see=1.06, yaw=-20, pitch=-13, lens=50, where=(.50, .47), glow=.6, sky=(.80, .66, .42), sky_strength=.14)      # he bends down to whoever looks
+    s.light(-38, 20, WARM, 42, .5)
+    s.light(30, -28, (.86, .84, .80), 16, .7)
     s.light(150, 30, (1, .78, .36), 115, .5)
     s.light(-145, 22, (1, .70, .28), 95, .5)
     return s

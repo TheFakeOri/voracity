@@ -3,7 +3,7 @@ import bpy, bmesh, math, os, random, sys
 from mathutils import Matrix as M, Vector as V, noise
 OUT = sys.argv[sys.argv.index('--') + 1]; HERE = os.path.dirname(os.path.abspath(__file__)); FPS = 30
 src = open(HERE + '/body.py', encoding='utf-8').read()
-KIT = src[src.index('rnd = random'):src.index('FRONT = V(')] + src[src.index('def tube('):src.index("tube('HoodRim'")] + src[src.index('def ball('):src.index("ball('Dark'")] + src[src.index('def mask('):src.index('MF = ')]
+KIT = src[src.index('rnd = random'):src.index('FRONT = V(')] + src[src.index('def tube('):src.index("tube('HoodRim'")] + src[src.index('def ball('):src.index("ball('Dark'")] + src[src.index('EYES = ('):src.index('MF = ')]
 STRIP = src[src.index('def strip('):src.index('for i, (a, z, L) in enumerate')]; UP = V((0, 0, 1)); FRONT = V((0, -1, 0))
 def begin():
     global sc, J
@@ -91,7 +91,11 @@ for i in range(5):
 finish('tatter'); save('tatter')
 
 # ---- the mask he hides behind, as tall as a door
-begin(); bones('mask_rig', {'root': ((0, 0, 0), None)}); mask('Great', of('root'), M.Rotation(math.radians(-4), 4, 'X'), 4.6, 72, 72); finish('mask'); save('mask')
+begin(); bones('mask_rig', {'root': ((0, 0, 0), None)}); mask('Great', of('root'), M.Rotation(math.radians(-4), 4, 'X'), 4.6)
+ball('Behind', V((0, .015, .02)), V((.37, .085, .60)), 'void', of('root'), 36, 24); rr = random.Random(5); got = []      # somebody looks through it, with more eyes than it has holes
+for s, a, b, w, h in EYES: got += [(s * a * .40 + dx, b * .635 - .055 + dz, q) for dx, dz, q in ((-.030, .022, .026), (.040, -.030, .017), (.030, .040, .012))]
+for i, (x, z, q) in enumerate(got): eyeball(f'Eye{i}', V((x, -.105, z)), V((rr.uniform(-.3, .3), -1, rr.uniform(-.1, .3))).normalized(), q, of('root'))
+finish('mask'); save('mask')
 
 # ---- Lost Carcosa: black stars low over the ground, two pale suns, and what is left of the towers
 begin(); rr = random.Random(21); stars = []

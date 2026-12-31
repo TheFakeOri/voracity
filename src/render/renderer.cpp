@@ -618,7 +618,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   else barrier(cmd, rt.ldr.image, kColor, kUndefined, kColorLayout, {sync::sampled.stage | sync::color.stage | VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT}, sync::color);
   ca = attach(direct ? gpu.swapViews[swapImage] : rt.ldr.view, kColorLayout, fresh, store);
   beginPass(cmd, rt.window, &ca, nullptr);
-  const bool special = fd.envInfo.w != 0 || fd.lens.x > 0 || fd.page.x > 0 || fd.dark.x > 0 || fd.dark.z > 0 || fd.maw.w > 0 || fd.hearing.x > 0;
+  const bool special = fd.envInfo.w != 0 || fd.lens.x > 0 || fd.page.x > 0 || fd.dark.x > 0 || fd.dark.z > 0 || fd.maw.w > 0 || fd.hearing.x > 0 || fd.mind.x > 0 || fd.mind.z > 0 || fd.mindAt.w > 0;
   full(direct ? pipes.composites[!special] : special ? pipes.composite : pipes.compositePlain, rt.compositeSet);
   if (!ui.empty()) { vkCmdBindPipeline(cmd, G, direct ? pipes.uiThere : pipes.ui); vkCmdDraw(cmd, 4, uint32_t(ui.size()), 0, 0); }
   vkCmdEndRendering(cmd);

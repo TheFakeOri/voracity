@@ -107,7 +107,7 @@ The names on the cards are set in IM Fell English SC by Igino Marini, the texts 
 All cards, monsters, traps and spells are designs of this game.
 Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halden`, `ui/vorago`, `ui/pell`, `ui/fulmar`) are pictures of these models.
 `models/phase` and `ui/phase`: Phase, the launcher, the pistol and the displacer were modelled and painted for Voracity by the scripts in `tools/phase`. The skeleton and the moves are Halden's.
-`models/aldane` and `ui/aldane`: Aldane, his robes, mask, crown, curtain, strips of cloth and stars were sculpted and painted for Voracity by the scripts in `tools/aldane`. The skeleton, the hands and some of the moves are Orsin's.
+`models/aldane` and `ui/aldane`: Aldane, his robes, mask, crown, bones, curtain, strips of cloth and stars were sculpted and painted for Voracity by the scripts in `tools/aldane`. The skeleton and some of the moves are Orsin's.
 
 ## Creatures of the arena
 

@@ -73,6 +73,16 @@ void main() {
     float a = d.color.a * height;
     oColor = vec4((d.color.rgb * (0.60 + 0.40 * core) + vec3(0.08) * core) * body * a, max(body * 0.94, shade) * a);
     return;
+  } else if (shape == SHAPE_EYE && d.size.y < 0.0) {               // the eye of somebody who lies under the ground
+    vec2 q = l / max(d.size.x, 1e-3), at = q - vec2(0.0, -d.size.y);
+    float soft = aa / max(d.size.x, 1e-3), lid = 0.58 * fill * pow(saturate(1.0 - q.x * q.x), 0.75), gap = abs(q.y) - lid;
+    float inside = saturate(0.5 - gap / soft) * step(0.01, fill) * step(abs(q.x), 1.0), out01 = length(at) / 0.44, ring = valueNoise(vec3(normalize(at + 1e-4) * 6.0, d.posDir.x));
+    vec3 c = d.color.rgb * (0.62 - 0.34 * abs(q.x)) * mix(vec3(1.0), vec3(0.72, 0.36, 0.28), smoothstep(0.60, 0.72, valueNoise(vec3(q * vec2(5.0, 13.0), d.posDir.x * 7.0))) * 0.6);
+    c = mix(c, mix(vec3(0.30, 0.21, 0.055), vec3(0.075, 0.045, 0.014), smoothstep(0.35, 0.95, out01) + 0.35 * ring - 0.15), saturate(0.5 - (out01 - 1.0) * 0.44 / soft));
+    c *= smoothstep(0.34, 0.42, out01) * (0.35 + 0.65 * smoothstep(0.0, 0.28, -gap));
+    float shade = exp(-max(max(gap, 0.0), abs(q.x) - 1.0) * 4.0) * 0.70 * smoothstep(0.0, 0.2, fill) * smoothstep(1.5, 1.0, length(q)), a = d.color.a * height;
+    oColor = vec4(c * inside * a, max(inside * 0.97, shade) * a);
+    return;
   } else if (shape == SHAPE_EYE) {                                 // the eye of a fly in the ground, which looks where it is turned to
     vec2 q = l / max(d.size.x, 1e-3);
     float soft = aa / max(d.size.x, 1e-3), lid = 0.60 * fill * pow(saturate(1.0 - q.x * q.x), 0.75);

@@ -67,7 +67,7 @@ inline constexpr int kFlame = -2;           // a burning flame that stands on `p
 enum class DecalShape : uint32_t { Disc, Ring, Cone, Line, Arrow, Picture, Beam, Arc, Eye };
 struct Decal {                                 // projected on the ground plane y~0
   DecalShape shape = DecalShape::Ring; glm::vec2 pos{0}; float angle = 0;
-  glm::vec2 size{1};                           // Disc/Ring: radius,x thickness,y. Arc: the same, but only `fill` of the circle, with `angle` in its middle and thin ends. Cone: radius, half-angle. Line/Arrow: length, width. Picture: half its side. Eye: half its width, and how far (as a share of that) its iris is turned towards `angle`; `fill` is how far it is open
+  glm::vec2 size{1};                           // Disc/Ring: radius,x thickness,y. Arc: the same, but only `fill` of the circle, with `angle` in its middle and thin ends. Cone: radius, half-angle. Line/Arrow: length, width. Picture: half its side. Eye: half its width, and how far (as a share of that) its iris is turned towards `angle`, below 0: not a fly's but a human one; `fill` is how far it is open
   glm::vec4 color{1}; float fill = 1;          // 0..1 progress sweep
   int picture = -1;                            // from loadPicture, for DecalShape::Picture
 };
@@ -91,6 +91,7 @@ struct Energy { enum Kind { Doorway, Vapour, Orb, Window, Dome } kind = Doorway;
   glm::vec4 color{1}; glm::vec3 core{1};       // core: of what is hottest in it
   float special = 0;                           // Doorway: how clear the view is, 0 = only a whirl. Orb: 1 = wild. Window, Dome: the share of its time that is left
   int view = -1; glm::vec3 beyond{0}; float wide = 1; int id = -1; };   // Doorway: which of draw()'s views is seen in it, how far away the other end stands, how much more than the true piece is shown; id is the caller's
+struct Twist { glm::vec3 pos{0}; float radius = 1, turn = 0; };     // the picture is wound up around `pos`, by up to `turn` radians, but not in the very middle
 struct Environment {
   glm::vec3 sunDir{-.45f,-1.f,-.35f}, sunColor{3.2f,2.9f,2.5f};
   float iblIntensity = 1.f, exposure = 1.f, fogDensity = .008f; glm::vec3 fogColor{.05f,.06f,.09f};
@@ -98,6 +99,11 @@ struct Environment {
   float slow = 0;                              // 0..1: time goes by more slowly than it should. Colours fade, and towards the edge the picture falls into the facets of an insect's eye
   std::optional<glm::vec3> present;            // while `past` shows: around here everything keeps its colours
   float past = 0;                              // 0..1: another time spreads from the middle of the picture, like an old photograph. Not together with `slow`
+  // 0..1: how mad whoever looks has become. Nothing keeps its shape, first at the edge; from about .4 everything is there twice, from .6 the edge folds up and eyes open in it.
+  // trance: the picture falls into itself around `madBy`, who alone stays as he is. jolt: a blow against the mind that fades. steady: with little movement.
+  float mad = 0, trance = 0, jolt = 0; bool steady = false; std::optional<glm::vec3> madBy;
+  std::vector<Twist> twists;                   // the first 6 count
+  std::vector<glm::vec4> stills;               // around these, xyz and how far, the picture keeps its shape and its colours; the first 3 count
   glm::vec3 skyTint{1};                        // multiplies the image-based light
   float canopy = 0;                            // 0..1 drifting leaf and cloud shade in the sunlight
   float lake = -1e3f;                          // height of the water around the play area

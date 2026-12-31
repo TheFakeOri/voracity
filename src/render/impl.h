@@ -9,7 +9,7 @@
 #include "renderer.h"
 #include "workers.h"
 namespace vor {
-constexpr uint32_t kMaxLights = 32, kMaxOccluders = 64, kMaxSounds = 24, kMaxLamps = 8, kBloomLevels = 6;
+constexpr uint32_t kMaxLights = 32, kMaxOccluders = 64, kMaxSounds = 24, kMaxLamps = 8, kMaxTwists = 6, kMaxStills = 3, kBloomLevels = 6;
 constexpr VkFormat kHdr = VK_FORMAT_R16G16B16A16_SFLOAT, kLdr = VK_FORMAT_R8G8B8A8_UNORM, kDepth = VK_FORMAT_D32_SFLOAT, kAo = VK_FORMAT_R8_UNORM, kAoFar = VK_FORMAT_R32G32_SFLOAT, kGlow = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
 
 // These mirror shaders/common.glsl and the storage blocks in the effect shaders.
@@ -26,6 +26,7 @@ struct FrameData {
   struct { glm::vec4 at, reach; glm::uvec4 walls; } lamps[kMaxLamps];
   glm::vec4 dark, lens, page, maw;
   glm::mat4 lastVp; glm::vec4 mirror, veil;
+  glm::vec4 mind, mindAt, stills[kMaxStills], twists[kMaxTwists];
 };
 struct InstanceRec { glm::vec4 rows[3]; glm::vec4 tint, flashDissolve, rimScale; glm::uvec4 misc, near; };
 struct GpuParticle { glm::vec4 posSize, color, velStretch, uv; };

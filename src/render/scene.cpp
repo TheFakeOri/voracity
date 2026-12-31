@@ -474,6 +474,21 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
     const glm::vec2 at = seen(*s.env.present), top = seen(*s.env.present + glm::vec3(0, 1.2f, 0));
     fd.mirror.y = at.x, fd.mirror.z = at.y, fd.mirror.w = std::abs(top.y - at.y) * 1.25f;
   }
+  const auto place = [&](glm::vec3 p, glm::vec4& c) { c = fd.vp[0] * glm::vec4(p, 1); return glm::vec2(c) / std::max(c.w, .01f) * .5f + .5f; };
+  glm::vec4 clip;
+  fd.mind = {glm::clamp(e.mad, 0.f, 1.f), glm::clamp(e.trance, 0.f, 1.f), glm::clamp(e.jolt, 0.f, 1.f), e.steady ? .35f : 1.f};
+  fd.mindAt = glm::vec4(.5f, .5f, 0, 0);
+  if (e.madBy) if (const glm::vec2 at = place(*e.madBy, clip); clip.w > .1f && glm::all(glm::lessThan(glm::abs(at - .5f), glm::vec2(.62f)))) fd.mindAt = {at, 1, 0};
+  for (size_t i = 0; i < kMaxStills; ++i) {
+    fd.stills[i] = glm::vec4(0);
+    if (i < e.stills.size()) if (const glm::vec2 at = place(glm::vec3(e.stills[i]), clip); clip.w > .1f) fd.stills[i] = {at, e.stills[i].w * std::abs(fd.proj[1][1]) * .5f / clip.w, 0};
+  }
+  for (const Twist& t : e.twists) {
+    const glm::vec2 at = place(t.pos, clip);
+    if (fd.mindAt.w >= float(kMaxTwists) || clip.w <= .1f || t.radius <= 0 || std::abs(t.turn) < .01f) continue;
+    fd.twists[int(fd.mindAt.w)] = {at, t.radius * std::abs(fd.proj[1][1]) * .5f / clip.w, t.turn * (e.steady ? .4f : 1.f)};
+    fd.mindAt.w += 1;
+  }
   fd.lastVp = rt.lastVp;
   buildShadow(s);
   // Has anything about the shadows of still things changed since they were drawn?

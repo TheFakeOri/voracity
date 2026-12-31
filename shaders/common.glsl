@@ -4,6 +4,8 @@
 #define MAX_OCCLUDERS 64
 #define MAX_SOUNDS 24
 #define MAX_LAMPS 8
+#define MAX_TWISTS 6
+#define MAX_STILLS 3
 #define SHAPE_DISC 0u
 #define SHAPE_RING 1u
 #define SHAPE_CONE 2u
@@ -51,6 +53,10 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   mat4 lastVp;         // the camera of the picture in uLast
   vec4 mirror;         // x how many looks a reflection may take, 0 = there is no last picture to find it in; yzw where in the picture and how far around the present is still seen, see Environment::present
   vec4 veil;           // the square that uVeil shows: xy its middle, z half its side, 0 = it isn't there, w half the diagonal of one of its texels
+  vec4 mind;           // x how mad whoever looks has become, y how much of a trance it is, z a blow that fades, w how much may move, see Environment::mad
+  vec4 mindAt;         // xy where in the picture whoever did that is, z 1 = it is known, w how many twists there are
+  vec4 stills[MAX_STILLS];    // where the picture stays as it is: xy the middle, z how far it reaches in heights of the picture, 0 = there is none
+  vec4 twists[MAX_TWISTS];    // places of the picture that are wound up: xy the middle, z how far it reaches in heights of the picture, w radians
 } F;
 
 struct InstanceRec {

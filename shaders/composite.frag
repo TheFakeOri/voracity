@@ -4,7 +4,7 @@
 layout(set = 1, binding = 0) uniform sampler2D uHdr;
 layout(set = 1, binding = 1) uniform sampler2D uBloom;
 layout(constant_id = 1) const uint LEVEL = 2u;   // as in forward.frag
-// Most pictures need none of what blind hunters, lamps, cameras, other times and the closing edge ask for. They get a version without all of it.
+// Most pictures need none of what blind hunters, lamps, cameras, other times, madness and the closing edge ask for. They get a version without all of it.
 layout(constant_id = 2) const uint SPECIAL = 1u;
 const bool PLAIN = SPECIAL == 0u;
 layout(location = 0) in vec2 vUv;
@@ -180,8 +180,75 @@ vec3 facet(vec2 p) {
   vec2 a = mod(p, r) - h, b = mod(p - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b, e = abs(g);
   return vec3(g, max(dot(e, vec2(0.5, 0.8660254)), e.x) * 2.0);
 }
+// ---- Madness. Distances are heights of the picture.
+vec2 turned(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+vec2 mirrored(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
+vec3 lit(vec2 uv) { return textureLod(uHdr, mirrored(uv), 0.0).rgb; }
+// Space is wound up around some places, but in the very middle everything stands where it should.
+vec2 wound(vec2 uv, vec2 aspect) {
+  for (int i = 0; i < int(F.mindAt.w); ++i) {
+    vec4 w = F.twists[i];
+    vec2 d = (uv - w.xy) * aspect;
+    float r = length(d) / max(w.z, 1e-3);
+    if (r < 1.0) uv = w.xy + turned(d, w.w * (1.0 - r) * (1.0 - r) * smoothstep(0.0, 0.42, r)) * (1.0 - 0.22 * abs(w.w) * r * (1.0 - r)) / aspect;
+  }
+  return uv;
+}
+// How little holds the picture together here, 0..1: around whoever may be aimed at everything keeps its shape, or no shot would hit.
+float loose(vec2 uv, vec2 aspect) {
+  float l = 1.0;
+  for (int i = 0; i < MAX_STILLS; ++i) if (F.stills[i].z > 0.0) l *= smoothstep(0.35, 1.0, length((uv - F.stills[i].xy) * aspect) / F.stills[i].z);
+  return l;
+}
+// The ground breathes in rings and nothing keeps its shape, the less the farther out.
+vec2 unsteady(vec2 uv, vec2 aspect, float mad, float out_, float t) {
+  float k = mad * F.mind.w;
+  vec2 p = uv * aspect, e = p - 0.5 * aspect;
+  vec2 way = vec2(valueNoise(vec3(p * 2.6, t * 0.30)), valueNoise(vec3(p * 2.6 + 19.7, t * 0.30 + 4.0))) * 2.0 - 1.0;
+  vec2 fine = vec2(valueNoise(vec3(p * 7.0, t * 0.55)), valueNoise(vec3(p * 7.0 + 31.1, t * 0.55 + 9.0))) * 2.0 - 1.0;
+  p += (way * (0.010 + 0.075 * out_) + fine * 0.022 * out_) * k;
+  p += e * sin(length(e) * 15.0 - t * 2.1) * (0.012 + 0.040 * out_) * k;
+  p = 0.5 * aspect + turned(p - 0.5 * aspect, 0.16 * out_ * sin(t * 0.6) * k);
+  return p / aspect;
+}
+// The picture within the picture within the picture: once around leads one of them deeper, and all of it runs towards `at`.
+vec3 falling(vec2 uv, vec2 at, vec2 aspect, float t) {
+  const float STEP = 1.22, NEAR = 0.15;                      // each is e^STEP times smaller
+  vec2 d = (uv - at) * aspect;
+  float r = log(max(length(d), 1e-4) / NEAR), a = atan(d.y, d.x), b = STEP / (2.0 * PI);
+  float f = fract((r - b * a + t * 0.62) / STEP), turn = a + b * r + 0.25 * t;
+  vec2 way = vec2(cos(turn), sin(turn)) / aspect;
+  vec3 here = lit(at + way * NEAR * exp(f * STEP)), deeper = lit(at + way * NEAR * exp((f - 1.0) * STEP));
+  return mix(here, deeper, smoothstep(0.62, 1.0, f)) * (0.62 + 0.38 * smoothstep(0.0, 0.18, f));      // a dark edge where the next one begins
+}
+// Eyes that open in the dark around the picture and look at `to`. p from the middle. a: how much of them covers the picture; dark: how much darker it is around them.
+vec4 watching(vec2 p, vec2 to, float many, float t, out float dark) {
+  const float CELL = 0.185;
+  dark = 0.0;
+  vec2 id = floor(p / CELL);
+  vec3 h = vec3(hash31(vec3(id, 1.0)), hash31(vec3(id, 2.0)), hash31(vec3(id, 3.0)));
+  vec2 c = (id + 0.5 + (h.xy - 0.5) * 0.16) * CELL;
+  if (h.z > many * smoothstep(0.30, 0.60, length(c * vec2(0.60, 1.0)))) return vec4(0);
+  float life = fract(t * (0.09 + 0.07 * h.x) + h.y * 5.0), blink = abs(fract(t * (0.21 + 0.1 * h.y) + h.z * 9.0) - 0.5);
+  float open = smoothstep(0.0, 0.05, life) * smoothstep(0.82, 0.76, life) * smoothstep(0.004, 0.018, blink), wide = CELL * (0.13 + 0.16 * h.x * h.x), lean = (h.y - 0.5) * 1.1;
+  vec2 q = turned(p - c, lean) / wide, look = turned(to - c, lean);
+  look *= 0.34 / max(length(look), 0.05);
+  float lid = 0.60 * open * pow(saturate(1.0 - q.x * q.x), 0.72), gap = abs(q.y) - lid, soft = F.window.w / wide;
+  float inside = saturate(0.5 - gap / (soft * 2.0)) * step(abs(q.x), 1.0) * step(0.02, open);
+  dark = exp(-max(max(gap, abs(q.x) - 1.0), 0.0) * 3.6) * smoothstep(0.0, 0.25, open) * smoothstep(1.52, 1.05, length(q));
+  float d = length(q - look), vein = smoothstep(0.62, 0.72, valueNoise(vec3(q * vec2(5.0, 13.0) + h.xy * 40.0, 2.0)));
+  vec3 e = mix(vec3(0.56, 0.49, 0.35), vec3(0.30, 0.15, 0.09), saturate(abs(q.x) * 0.9 + vein * 0.35));
+  float ring = valueNoise(vec3(normalize(q - look + 1e-4) * 6.0, h.x * 9.0));
+  e = mix(e, mix(vec3(0.42, 0.31, 0.09), vec3(0.12, 0.075, 0.025), smoothstep(0.16, 0.42, d) + 0.35 * ring - 0.15), smoothstep(0.46, 0.42, d));
+  e *= smoothstep(0.135, 0.175, d);
+  e *= 0.35 + 0.65 * smoothstep(0.0, 0.30, lid - q.y);           // in the shade of its lid
+  e += 0.35 * smoothstep(0.075, 0.03, length(q - look - vec2(-0.13, 0.15)));
+  return vec4(e, inside);
+}
 void main() {
-  vec2 uv = vUv;
+  vec2 uv = vUv, plain = vec2(F.screen.x * F.screen.w, 1.0), from = vec2(0);
+  float mad = PLAIN ? 0.0 : F.mind.x, trance = PLAIN ? 0.0 : F.mind.y, jolt = PLAIN ? 0.0 : F.mind.z, ticks = F.eyeTime.w * (0.45 + 0.55 * F.mind.w), out_ = 0.0, wave_ = 0.0;
+  const bool unwell = !PLAIN && (F.mind.x > 0.0 || F.mind.z > 0.0);
   float slow = max(F.envInfo.w, 0.0), past = max(-F.envInfo.w, 0.0), rim = 0.0, far = 0.0, then = 0.0, wave = 0.0;
   if (!PLAIN && past > 0.0) {                             // a wave runs outwards, and behind it lies another time
     vec2 aspect = vec2(F.screen.x * F.screen.w, 1.0), e = (uv * 2.0 - 1.0) * aspect;
@@ -202,7 +269,34 @@ void main() {
     uv.x += F.lens.z * 0.06 * (grain(vec2(floor(uv.y * 40.0), 3.0), floor(F.eyeTime.w * 24.0)) - 0.5);
     uv = clamp(uv, 0.0, 1.0);
   }
+  if (!PLAIN && F.mindAt.w > 0.0) uv = clamp(wound(uv, plain), 0.0, 1.0);
+  if (unwell) {
+    from = (vUv - 0.5) * plain;
+    float hold = loose(vUv, plain);
+    out_ = smoothstep(0.16, 0.80, length(from)) * hold;
+    vec2 blown = (vUv - (F.mindAt.z > 0.5 ? F.mindAt.xy : vec2(0.5))) * plain;      // a blow runs outwards from him as a ring
+    wave_ = jolt > 0.0 ? exp(-pow((length(blown) - (1.0 - jolt) * 1.9) / 0.065, 2.0)) * smoothstep(0.0, 0.25, jolt) : 0.0;
+    uv = mix(uv, unsteady(uv, plain, mad, out_, ticks), hold);
+    uv = mirrored(uv - blown / max(length(blown), 1e-3) / plain * wave_ * 0.075 * F.mind.w);
+  }
   vec3 c = (LEVEL == 0u ? smoothed(uv) : F.window.x > F.screen.x ? enlarged(uv) : textureLod(uHdr, uv, 0.0).rgb) * F.params.y + textureLod(uBloom, uv, 0.0).rgb * 0.05;
+  if (unwell) {
+    vec2 at = F.mindAt.z > 0.5 ? F.mindAt.xy : vec2(0.5), way = from / max(length(from), 1e-3) / plain;
+    float apart = ((0.0010 + 0.013 * out_) * mad + 0.020 * wave_) * F.mind.w, hold = loose(vUv, plain), second = smoothstep(0.25, 0.75, mad) * hold, third = smoothstep(0.55, 0.95, mad) * hold;
+    c.r = mix(c.r, lit(uv + way * apart).r * F.params.y, 0.85), c.b = mix(c.b, lit(uv - way * apart).b * F.params.y, 0.85);      // colours that don't lie on each other any more
+    vec2 off = vec2(cos(ticks * 0.83), sin(ticks * 1.27)) * (0.010 + 0.034 * mad) * F.mind.w / plain;                            // everything twice
+    c = mix(c, (lit(uv + off) + lit(uv - off * 0.8)) * 0.5 * F.params.y, (0.14 + 0.36 * out_) * second);
+    if (third > 0.0) {                                         // the edge of the world folds up like paper
+      float a = atan(from.y, from.x) + 0.12 * ticks * F.mind.w, part = 2.0 * PI / 7.0;
+      a = abs(mod(a, part) - 0.5 * part) + 0.35 * sin(ticks * 0.21);
+      vec2 folded = vec2(cos(a), sin(a)) * length(from) * (0.72 + 0.10 * sin(ticks * 0.9));
+      c = mix(c, lit(0.5 + folded / plain) * F.params.y, 0.92 * third * smoothstep(0.44, 0.60, length(from) + 0.05 * sin(a * 9.0 + ticks)));
+    }
+    if (trance > 0.0) {
+      float r = length((vUv - at) * plain), opened = smoothstep(0.075, 0.19, r) * smoothstep(0.0, 0.12, trance * 1.5 - r);          // it opens around him, and he alone stays what he is
+      c = mix(c, falling(vUv, at, plain, F.eyeTime.w * (0.3 + 0.7 * F.mind.w)) * F.params.y, opened);
+    }
+  }
   if (!PLAIN && F.page.x > 0.0) c *= 1.0 - 0.80 * smoothstep(0.35, 1.3, bend(uv, max(1.0, F.screen.y / 900.0)));      // on the flat page everybody is drawn with an outline
   if (!PLAIN && (F.dark.x > 0.0 || F.dark.z > 0.0)) c = underLamps(c, uv);
   vec3 place = vec3(0);
@@ -215,6 +309,19 @@ void main() {
   float l = luma(c);
   c = mix(vec3(l), c, 0.98);
   c = saturate(c * mix(vec3(0.97, 1.0, 1.035), vec3(1.02, 1.0, 0.965), smoothstep(0.02, 0.55, l)));   // cool shadows, warm lights
+  if (unwell) {
+    float g = luma(c), hold = loose(vUv, plain), second = smoothstep(0.25, 0.75, mad) * hold, wide = length(from);
+    vec2 p = from + 7.0;
+    c = mix(c, g * vec3(1.10, 0.97, 0.66), 0.42 * mad);                                       // everything goes the colour of old paper
+    float lines = g * 0.9 + valueNoise(vec3(p * 3.1, ticks * 0.22)) * 5.0 + valueNoise(vec3(p * 9.0, ticks * 0.3)) * 0.7 + wide * 2.0 - ticks * 0.55, l1 = abs(fract(lines) - 0.5);
+    c *= 1.0 - 0.72 * second * smoothstep(0.15, 0.62, wide) * smoothstep(0.10, 0.02, l1);      // and lines of ink crawl over it, as on a map
+    c *= 1.0 - (0.62 + 0.16 * sin(ticks * 2.1)) * mad * smoothstep(0.34, 0.98, wide) * (0.4 + 0.6 * hold);
+    c = mix(c, saturate(vec3(0.52, 0.45, 0.30) - g * 0.9), 0.70 * wave_ * F.mind.w);          // the ring turns light into dark as it passes
+    float dark;
+    vec4 eye = watching(from, (F.mindAt.xy - 0.5) * plain * trance, 0.62 * smoothstep(0.42, 0.95, mad), ticks, dark);      // at whoever they have opened for, and at him once he shows himself
+    eye.a *= hold, dark *= hold;
+    c = mix(c * (1.0 - 0.90 * dark), eye.rgb * (1.0 - 0.25 * smoothstep(0.5, 1.0, wide)), eye.a * 0.97);
+  }
   if (!PLAIN && slow > 0.0) {
     float g = luma(c);
     vec3 pale = pow(vec3(g), vec3(1.10, 1.0, 0.94)) * vec3(0.90, 1.0, 1.05);

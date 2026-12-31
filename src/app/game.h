@@ -295,11 +295,13 @@ private:
   static constexpr int kFeints = 4;
   struct Feint { glm::vec2 off[kFeints]{}; float there[kFeints]{}; };      // copies of a fighter that only this player sees: metres beside the real one, and how solid
   std::vector<Feint> feints_;                 // by fighter
-  float carcosa_ = 0, mad_ = 0;               // 0..1, how much of its light the stage has taken, and how far the player is gone
+  float carcosa_ = 0, mad_ = 0, trance_ = 0, jolt_ = 0;      // 0..1, how much of its light the stage has taken, how far the player is gone, how much of the third act shows, and a blow against the mind that fades
   void playhouse(const Event&, bool shown);
   void playhouse(float dt);                   // every frame
   void playhouse(FrameScene&) const;
   void feign(FrameScene&, size_t index, size_t first) const;
+  void stagger(FrameScene&, size_t index, size_t first) const;
+  bool raves(const Fighter&) const;           // whether this player sees that it is losing its mind
   glm::vec2 flickers(const Fighter& king) const;
   void outline(FrameScene&, const Shades&, size_t index, glm::vec3 color) const;
   void through(FrameScene&, const Energy& window) const;      // what is seen in it

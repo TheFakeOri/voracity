@@ -222,7 +222,7 @@ void Game::begin() {
   out_ = 1;
   shotsBefore_.clear(); ghosts_.clear(); remains_.clear(); props_.clear(); midges_.reset(); life_.reset(content_, *world_);
   hearing_ = 0; echo_ = 1e3f; wheel_ = 0; turns_ = 0;
-  watched_ = newest_ = 0; through_ = walked_ = fired_ = false; torn_ = 0; insetAge_ = 1; dark_ = 0; hand_ = 1;
+  watched_ = newest_ = 0; through_ = walked_ = fired_ = false; torn_ = 0; jolt_ = trance_ = 0; insetAge_ = 1; dark_ = 0; hand_ = 1;
   effects_.reset(content_.arena, content_.art);
   wreckage_.reset(content_, *world_);
   camera_.setBounds(content_.arena.half);
@@ -2529,7 +2529,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
     if (f.act == Act::Dead) continue;
     if (posed) continue;
-    if (!lens && !door && fresh < scene.instances.size()) feign(scene, i, fresh);
+    if (!lens && !door && fresh < scene.instances.size()) stagger(scene, i, fresh), feign(scene, i, fresh);
     if (world_->def(f.def).hangar.exists() && !soars(f)) wing(scene, i);
     if (const Kit* k = kit(i); k && k->choir >= 0) choir_.emit(scene, k->choir, int(i));
     if (showsMusic(f)) int(i) == me_ && !lens ? song_.ground(scene, *world_, f, v.pos, ahead()) : SongView::beat(scene, *world_, f, v.pos, ahead(), team, v.seen);
