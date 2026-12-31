@@ -537,7 +537,7 @@ int run(const Options& options) {
     } else {
       game.point(anyMenu || input.padded() ? glm::vec2(-1) : pointer);
       (showing ? again : game).build(scene, screen, !paused);
-      if (menu.open()) menu.draw(scene, screen, content, roster.of(game.character()), settings, game.world(), game.me());
+      if (menu.open()) scene.env.bent = 0, menu.draw(scene, screen, content, roster.of(game.character()), settings, game.world(), game.me());
     }
     lobby.drawNotice(scene, screen);
     drawNote(scene, screen, gamepads.notice());

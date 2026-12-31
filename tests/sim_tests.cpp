@@ -7337,14 +7337,16 @@ TEST(court, looking_drives_mad_and_looking_away_helps) {
   CHECK(r.foe().madness == 0);
   r.looks(true), r.step(90);
   const float after = r.foe().madness;
-  CHECK(after > .12f && after < .24f && r.foe().madBy == 0 && r.w.act(r.foe()) == 0);
-  r.step(60);
+  CHECK(after > .06f && after < .10f && r.foe().madBy == 0 && r.w.act(r.foe()) == 0);
+  r.step(260);
   CHECK(r.w.act(r.foe()) == 1 && r.told(EventKind::Maddened, 1) == 1 && r.w.figments(r.foe(), r.me()) == 2);
   r.looks(false), r.step(20);
   const float most = r.foe().madness;
-  r.step(90);
-  CHECK(r.foe().madness < most - .08f);
-  r.step(400);
+  r.step(40);
+  CHECK(r.foe().madness == most);                        // it doesn't let go at once
+  r.step(110);
+  CHECK(r.foe().madness < most - .05f && r.foe().madness > most - .12f);
+  r.step(60 * 8);
   CHECK(r.foe().madness == 0 && r.w.figments(r.foe(), r.me()) == 0);
 }
 TEST(court, copies_stand_beside_it_and_change_places) {
@@ -7363,23 +7365,38 @@ TEST(court, copies_stand_beside_it_and_change_places) {
 TEST(court, the_third_act) {
   Court r;
   r.looks(true);
-  const float armour = r.w.resist(r.foe(), DamageType::Magical);
-  r.theirs().madness = .7f, r.theirs().madBy = 0, r.step();
-  CHECK(r.w.act(r.foe()) == 2);
-  NEAR(r.w.resist(r.foe(), DamageType::Magical), armour - .15f, 1e-4);
-  r.theirs().madness = .999f;
+  r.theirs().madness = .999f, r.theirs().madBy = 0;
   r.foes.move = {0, 1}, r.step(9);
-  CHECK(r.foe().trance > 1.4f && r.told(EventKind::Entranced) == 1 && r.w.unmasked(r.me()) && r.w.act(r.foe()) == 3);
-  const float from = r.foe().pos.x;
+  CHECK(r.foe().undone && r.told(EventKind::Entranced) == 1 && r.w.unmasked(r.me()) && r.w.act(r.foe()) == 3 && r.w.figments(r.foe(), r.me()) == 4);
+  for (int n = 0; n < 4; ++n) for (int o = 0; o < n; ++o) CHECK(glm::distance(r.w.figment(r.foe(), r.me(), n), r.w.figment(r.foe(), r.me(), o)) > 1.2f);
+  const vec2 from = r.foe().pos;
   const int before = r.casts;
-  r.foes.hold[Attack] = true, r.foes.aim = {20, 5}, r.step(80);
-  CHECK(r.foe().pos.x < from - 3 && r.casts == before);         // towards it, and with empty hands
-  r.foes.hold[Attack] = false, r.step(20);
-  CHECK(r.foe().trance == 0 && r.told(EventKind::Woken) == 1 && !r.w.unmasked(r.me()));
-  r.looks(true), r.step(60);
-  CHECK(r.foe().madness == 0);                          // a breath
-  r.step(90);
-  CHECK(r.foe().madness > 0);
+  r.step(30);
+  CHECK(r.foe().pos.y > from.y + 1 && std::abs(r.foe().pos.x - from.x) < .1f);      // it goes where it likes
+  r.foes.move = {0, 0}, r.foeTap(Attack), r.step(20);
+  CHECK(r.casts > before);
+  r.step(60 * 6);
+  CHECK(r.foe().undone && r.told(EventKind::Entranced) == 1);   // for as long as it looks
+  r.looks(false), r.step(60 * 5);
+  CHECK(r.foe().undone && r.foe().madness < 1);
+  r.step(60 * 4);
+  CHECK(!r.foe().undone && r.told(EventKind::Woken) == 1 && !r.w.unmasked(r.me()) && r.w.act(r.foe()) == 2 && r.foe().madness > .6f);
+  r.looks(true), r.step(30);
+  CHECK(!r.foe().undone);                               // not again before the meter is full
+  r.theirs().madness = 1, r.step();
+  CHECK(r.foe().undone);
+  r.own().health = 0, r.step(5);
+  CHECK(!r.w.unmasked(r.me()));
+}
+TEST(court, madness_wears_the_magic_resistance_down) {
+  Court r;
+  r.looks(false);
+  const float armour = r.w.resist(r.foe(), DamageType::Magical), skin = r.w.resist(r.foe(), DamageType::Physical);
+  for (const float much : {.1f, .5f, .8f, 1.f}) {
+    r.theirs().madness = much, r.theirs().madBy = 0;
+    NEAR(r.w.resist(r.foe(), DamageType::Magical), armour - .3f * much, 1e-4);
+    NEAR(r.w.resist(r.foe(), DamageType::Physical), skin, 1e-4);
+  }
 }
 TEST(court, tatters_hit_both_ways) {
   Court r({4, 0});
@@ -7409,7 +7426,7 @@ TEST(court, a_script_is_chosen_with_the_keys) {
   CHECK(r.told(EventKind::OffScript) == 0 && r.foe().health == health);
   const float mad = r.foe().madness;
   r.foeTap(Dash), r.step(5);
-  CHECK(r.told(EventKind::OffScript) == 1 && r.foe().health < health - 15 && r.foe().madness > mad + .3f && r.w.scripted(r.foe()) == 0);
+  CHECK(r.told(EventKind::OffScript) == 1 && r.foe().health < health - 15 && r.foe().madness > mad + .2f && r.w.scripted(r.foe()) == 0);
   r.step(80), r.foeTap(Dash), r.step(5);
   CHECK(r.told(EventKind::OffScript) == 1);              // once
 }
@@ -7445,7 +7462,7 @@ TEST(court, a_mask_that_is_struck_from_the_front) {
     r.foes.aim = r.me().pos;
     const float before = r.foe().madness;
     r.foeTap(Skill), r.step(35);
-    CHECK((r.told(EventKind::Beheld) == 1) == front && (r.foe().madness > before + .2f) == front);
+    CHECK((r.told(EventKind::Beheld) == 1) == front && (r.foe().madness > before + .12f) == front);
   }
 }
 TEST(court, a_curtain_hides_from_one_side_only) {
@@ -7480,7 +7497,7 @@ TEST(court, nobody_forgets_on_its_stage) {
   for (int i = 0; i < 15; ++i) r.step(), most = std::max(most, int(r.w.projectiles().size()));
   CHECK(most == 5);
   r.step(60 * 5);
-  CHECK(r.foe().madness < .45f && r.w.things().empty() && r.w.projectiles().empty());
+  CHECK(r.foe().madness < .48f && r.w.things().empty() && r.w.projectiles().empty());
 }
 TEST(court, mistakes_in_files) {
   const std::string good = slurp(VOR_ASSETS "/characters/aldane.json");
@@ -7490,8 +7507,9 @@ TEST(court, mistakes_in_files) {
     CHECK(at != std::string::npos);
     if (at != std::string::npos) rejects(true, s.replace(at, from.size(), to), mention);
   };
-  swap("\"grows\": 0.14", "\"grows\": 0", "grows");
+  swap("\"grows\": 0.055", "\"grows\": 0", "grows");
   swap("\"acts\": [0.3, 0.6]", "\"acts\": [0.3]", "acts");
+  swap("\"copies\": [2, 3, 4]", "\"copies\": 3", "copies");
   swap("\"returns\": true", "\"returns\": true, \"splash\": 1", "returns");
   swap("\"halfAngle\": 75, ", "", "halfAngle");
   swap("\"area\": 6.5", "\"area\": 0", "area");

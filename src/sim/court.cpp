@@ -33,22 +33,24 @@ const Fighter* World::regentFor(const Fighter& f) const {
 }
 int World::figments(const Fighter& viewer, const Fighter& king) const {
   const CourtDef& c = def(king.self).court;
-  if (!c.exists() || viewer.madBy != king.id || viewer.team == king.team || viewer.trance > 0 || act(viewer) < 1 || def(viewer.def).blind || king.act == Act::Dead || !canSee(viewer, king)) return 0;
-  return c.copies;
+  if (!c.exists() || viewer.madBy != king.id || viewer.team == king.team || act(viewer) < 1 || def(viewer.def).blind || king.act == Act::Dead || !canSee(viewer, king)) return 0;
+  return c.copies[act(viewer) - 1];
 }
-// They stand in a row with the real one, at a right angle to the way the viewer looks at it. Every now and then all of them change places, so that the real one isn't always in the middle.
+// They stand in a row with the real one, at a right angle to the way the viewer looks at it, and in the third act in a circle around the viewer. Every now and then all of them change places,
+// so that the real one isn't always in the middle.
 glm::vec2 World::figment(const Fighter& viewer, const Fighter& king, int n) const {
   constexpr int kTurn = 150;                     // steps
   constexpr float kSwap = .45f;                  // seconds
   const CourtDef& c = def(king.self).court;
-  const int now = tick_ + 37 * viewer.id, turn = now / kTurn;
+  const int now = tick_ + 37 * viewer.id, turn = now / kTurn, many = c.copies[std::max(1, act(viewer)) - 1];
   const auto place = [&](int t) {                // in the row, counted from the real one
-    const int real = int(blend(uint32_t(t), uint32_t(king.id), uint32_t(viewer.id)) % uint32_t(c.copies + 1));
+    const int real = int(blend(uint32_t(t), uint32_t(king.id), uint32_t(viewer.id)) % uint32_t(many + 1));
     return float((n < real ? n : n + 1) - real);
   };
   const float in = std::min(1.f, float(now % kTurn) * kStep / kSwap), at = place(turn - 1) + (place(turn) - place(turn - 1)) * (in * in * (3 - 2 * in));
   const glm::vec2 way = norm(king.pos - viewer.pos, {0, 1}), side{way.y, -way.x};
   const float sway = float(now % 1200) / 1200 * 2 * kPi;
+  if (viewer.undone) return viewer.pos + dirOf(angleOf(way) + at * 2 * kPi / float(many + 1) + .10f * sinOf(sway * 3 + float(n) * 2.1f)) * std::max(1.6f, glm::distance(king.pos, viewer.pos) + .35f * sinOf(sway * 4 + float(n) * 1.3f + 1));
   return king.pos + side * (at * c.apart + .22f * sinOf(sway * 5 + float(n) * 2.1f)) + way * (.35f * sinOf(sway * 4 + float(n) * 1.3f + 1));
 }
 const Thing* World::robes(const Fighter& f) const {
@@ -64,18 +66,9 @@ bool World::staged(const Fighter& f) const {
 void World::Ops::court() {
   if (std::none_of(w.fighters_.begin(), w.fighters_.end(), [&](const Fighter& f) { return w.def(f.self).court.exists(); })) return;
   for (Fighter& f : w.fighters_) {
-    for (float* t : {&f.calmed, &f.jolted, &f.masked, &f.vanished}) down(*t);
+    for (float* t : {&f.jolted, &f.masked, &f.vanished}) down(*t);
     if (f.cue && w.scripted(f) == 0) f.cue = 0;
     if (f.act == Act::Dead || f.brain == Brain::Creature || w.phase_ != Phase::Fighting) continue;
-    if (f.trance > 0) {
-      const Fighter& king = w.fighters_[size_t(f.madBy)];
-      down(f.trance);
-      if (king.act == Act::Dead) f.trance = 0;
-      if (f.trance > 0) continue;
-      f.madness = 0, f.calmed = w.court(f)->grace, f.unseen = 0;
-      emit(EventKind::Woken, f, dirOf(f.facing)).other = king.id;
-      continue;
-    }
     const Fighter* king = nullptr;
     float most = 0;
     for (const Fighter& o : w.fighters_) if (o.brain != Brain::Creature && w.def(o.self).court.exists()) if (const float much = w.beholds(f, o); much > most) king = &o, most = much;
@@ -87,31 +80,23 @@ void World::Ops::court() {
       const CourtDef& c = *w.court(f);
       if (f.unseen > c.after && !w.staged(f)) f.madness = std::max(0.f, f.madness - c.fades * kStep);
     }
+    if (f.undone && (f.madness < w.court(f)->sane || w.fighters_[size_t(f.madBy)].act == Act::Dead)) wake(f);
   }
 }
 void World::Ops::madden(Fighter& f, const Fighter& by, float much) {
-  if (f.act == Act::Dead || f.brain == Brain::Creature || f.team == by.team || f.trance > 0 || f.calmed > 0 || much <= 0 || w.phase_ != Phase::Fighting) return;
+  if (f.act == Act::Dead || f.brain == Brain::Creature || f.team == by.team || much <= 0 || w.phase_ != Phase::Fighting) return;
   const float lasts = std::clamp(1 + w.stats(by).effects - w.stats(f).tough, .4f, 2.f);
   const int before = w.act(f);
   f.madBy = by.id, f.madness = std::min(1.f, f.madness + much * lasts);
-  if (f.madness < 1 - kEps || f.aloft()) {
+  if (f.madness < 1 - kEps) {
     if (const int now = w.act(f); now > before) { Event& ev = emit(EventKind::Maddened, f, dirOf(f.facing)); ev.other = by.id, ev.pick = now; }
     return;
   }
-  endDash(f);
-  f.guard = f.charging = f.answer = 0;
-  breakOff(f);
-  f.madness = 1, f.trance = w.def(by.self).court.trance * std::clamp(1 - w.stats(f).tough, .3f, 1.f);
-  Event& ev = emit(EventKind::Entranced, f, norm(by.pos - f.pos, dirOf(f.facing)));
-  ev.other = by.id, ev.amount = f.trance;
+  f.madness = 1;
+  if (std::exchange(f.undone, true)) return;
+  emit(EventKind::Entranced, f, norm(by.pos - f.pos, dirOf(f.facing))).other = by.id;
 }
-void World::Ops::enthral(const Fighter& f, Input& in) {
-  const Fighter& king = w.fighters_[size_t(f.madBy)];
-  const glm::vec2 to = king.pos - f.pos;
-  const float room = w.def(f.def).radius + w.def(king.def).radius + .3f;
-  in.move = glm::length(to) > room ? norm(to, {0, 1}) : glm::vec2(0);
-  in.aim = king.pos, in.turn = 0, in.sights = false;
-}
+void World::Ops::wake(Fighter& f) { f.undone = false, emit(EventKind::Woken, f, dirOf(f.facing)).other = f.madBy; }
 
 // ---- scripts
 int World::scripted(const Fighter& f) const { return f.cue && scriptLeft(f) > 0 ? int(f.cue) : 0; }
@@ -184,7 +169,7 @@ void World::Ops::offScript(Fighter& f, int slot) {
 
 // ---- the mask and the stage
 void World::Ops::behold(const PendingHit& h) {
-  constexpr float kAgain = .45f;                 // seconds until the same one is touched again: a burst is one blow
+  constexpr float kAgain = .8f;                  // seconds until the same one is touched again: a burst is one blow
   const Fighter& f = w.fighters_[size_t(h.victim)];
   Fighter& by = w.fighters_[size_t(h.attacker)];
   if (h.slot < 0 || h.bite || h.ground || h.exact || by.jolted > 0 || by.brain == Brain::Creature || by.act == Act::Dead) return;
@@ -231,15 +216,17 @@ void World::Ops::doubt(const Fighter& self, Input& in) {
     const uint32_t begun = uint32_t(w.tick_ + int(std::lround(w.scriptLeft(self) / kStep)));      // the same number for as long as it lasts
     if (float(blend(begun, uint32_t(self.id), 5) & 1023) / 1023 < kObeys[level]) in.hold[slot] = false;
   }
-  if (self.madBy < 0 || self.madness <= 0 || self.trance > 0 || w.def(self.def).coil.exists()) return;
+  if (self.madBy < 0 || self.madness <= 0 || w.def(self.def).coil.exists()) return;
   const Fighter& king = w.fighters_[size_t(self.madBy)];
   if (m.target != king.id || king.act == Act::Dead) { m.shy = false; return; }
-  constexpr float kTricked[] = {.55f, .42f, .28f, .14f};
+  constexpr float kTricked[] = {.55f, .42f, .28f, .14f}, kFooled[] = {.65f, .5f, .38f, .26f};
+  if (self.undone) for (int s = Slot::Skill; s < kInputSlots; ++s)       // its screen would tell it that this one isn't ready
+    if (float(blend(uint32_t(w.tick_ / 80), uint32_t(self.id), uint32_t(11 + s)) & 1023) / 1023 < kFooled[level]) in.hold[s] = false;
   const bool keys = std::any_of(std::begin(in.hold), std::end(in.hold), [](bool b) { return b; });
   if (const int copies = w.figments(self, king); copies > 0 && keys)
     if (const uint32_t luck = blend(uint32_t(w.tick_ / 45), uint32_t(self.id), 9); float(luck & 1023) / 1023 < kTricked[level]) in.aim += w.figment(self, king, int(luck >> 12) % copies) - king.pos;
   if (level == 0) return;                        // never notices what it is that harms it
-  constexpr float kLook[] = {2, .4f, .3f, .2f}, kFlinch[] = {2, .86f, .8f, .74f}, kBack[] = {0, .62f, .55f, .5f};
+  constexpr float kLook[] = {2, .4f, .3f, .2f}, kFlinch[] = {2, .95f, .92f, .88f}, kBack[] = {0, .80f, .74f, .68f};
   if (self.madness > kFlinch[level]) m.shy = true;
   if (self.madness < kBack[level]) m.shy = false;
   const float dist = glm::distance(self.pos, king.pos);
@@ -272,7 +259,7 @@ void World::Ops::preside(const Fighter& self, const Fighter& foe, Input& in) {
     if (best) in.hold[best] = !m.held[best];
     return;
   }
-  if (self.castSlot >= 0 || !m.visible || self.stunned > 0 || self.trance > 0) return;
+  if (self.castSlot >= 0 || !m.visible || self.stunned > 0) return;
   const float dist = glm::distance(self.pos, foe.pos), health = self.health / w.most(self);
   const glm::vec2 to = norm(m.seenPos - self.pos, dirOf(self.facing));
   for (int s = Slot::Skill; s < kInputSlots; ++s) {

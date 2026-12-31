@@ -620,7 +620,7 @@ void Renderer::Impl::record(VkCommandBuffer cmd, Frame& f, uint32_t swapImage) {
   beginPass(cmd, rt.window, &ca, nullptr);
   const bool special = fd.envInfo.w != 0 || fd.lens.x > 0 || fd.page.x > 0 || fd.dark.x > 0 || fd.dark.z > 0 || fd.maw.w > 0 || fd.hearing.x > 0 || fd.mind.x > 0 || fd.mind.z > 0 || fd.mindAt.w > 0;
   full(direct ? pipes.composites[!special] : special ? pipes.composite : pipes.compositePlain, rt.compositeSet);
-  if (!ui.empty()) { vkCmdBindPipeline(cmd, G, direct ? pipes.uiThere : pipes.ui); vkCmdDraw(cmd, 4, uint32_t(ui.size()), 0, 0); }
+  if (!ui.empty()) { vkCmdBindPipeline(cmd, G, direct ? pipes.uiThere : pipes.ui); vkCmdDraw(cmd, fd.bent.x > 0 ? 2 * (kBentColumns + 1) : 4, uint32_t(ui.size()), 0, 0); }
   vkCmdEndRendering(cmd);
   if (direct) barrier(cmd, gpu.swapImages[swapImage], kColor, kColorLayout, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, sync::color, {sync::color.stage, 0});
   else toRead(rt.ldr);

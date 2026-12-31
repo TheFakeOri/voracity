@@ -162,6 +162,6 @@
     {"cast": "skill2", "say": "Hold out the mask with {skill2}.", "why": "Whoever strikes it from the front does no harm and goes a good deal madder."},
     {"cast": "skill3", "say": "Draw a curtain with {skill3}.", "why": "You see through it, your enemies don't. Shots fly through from both sides."},
     {"cast": "dash", "say": "Leave the stage with {dash}.", "why": "Your robes stay behind, and your enemies can't tell them from you."},
-    {"event": "entranced", "say": "Show the dummy Lost Carcosa with {ult}, and wait for the third act.", "why": "There, nobody gets better by looking away. When the meter is full you take off the mask, and whoever sees that walks towards you."}
+    {"event": "entranced", "say": "Show the dummy Lost Carcosa with {ult}, and stay in sight until the third act.", "why": "It takes a while. The madder they are, the more your magic hurts, and in there nobody gets better by looking away. When the meter is full you take off the mask, and nothing on their screen is true any more."}
   ]
 }

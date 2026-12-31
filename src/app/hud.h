@@ -5,6 +5,7 @@
 #include "roster.h"
 #include "sim/sim.h"
 #include "match_stats.h"
+#include "lies.h"
 #include "ui.h"
 #include "view_camera.h"
 namespace vor {
@@ -74,7 +75,8 @@ public:
   void reports(int owner);
   void changes(int fighter, float amount, int fate);
   void told();
-  void update(float dt, const World&, int player);
+  void update(float dt, const World&, int player, float lies = 0);      // lies: how much of what it tells is made up, see Lies::update
+  const Lies& lies() const { return lies_; }
 
   static glm::vec2 barRoom(glm::vec2 screen, const Fighter&);    // pixels a bar needs
   static float covers(glm::vec2 screen, glm::vec2 feet, glm::vec2 head);      // the same for the scores at the top
@@ -148,6 +150,8 @@ private:
   float fight_ = 0, banner_ = 0, hunger_ = -1, knell_ = 99, knells_ = 0;     // hunger_: seconds since nothing is safe any more; knell_: since the bell, and its strokes so far
   struct Known { float health = 1, chip = 1, seen = 1;};      // health: when last seen; seen: how clearly it is in view
   std::vector<Known> known_;                           // by fighter
+  Known shownOf(int fighter) const;                    // the same, or what is told instead
+  Lies lies_;
   struct Fallen { std::string by, who; glm::vec4 byColor, whoColor; float age = 0; };
   std::vector<Fallen> fallen_;
   int bannerKind_ = 0, bannerFor_ = -1;                // 1 won, 2 lost, 3 draw; whoever was left

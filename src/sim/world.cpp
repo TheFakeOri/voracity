@@ -274,7 +274,6 @@ void World::play(const Input* byFighter, size_t count) {
   }
   agreed();
   ops.court();
-  for (size_t i = 0; i < fighters_.size(); ++i) if (fighters_[i].trance > 0) ops.enthral(fighters_[i], inputs[i]);
   for (size_t i = 0; i < fighters_.size(); ++i) if (swarms(fighters_[i])) ops.swarm(fighters_[i], inputs[i]);
   ops.dread();
   for (size_t i = 0; i < fighters_.size(); ++i) ops.control(fighters_[i], inputs[i]);
@@ -510,7 +509,7 @@ void World::Ops::control(Fighter& f, const Input& given) {
 
   // A press is remembered for a moment, and for as long as it is held. Only the attack repeats while held.
   // One that comes during another move or a stun waits for the end of it, so that nothing the player asked for gets lost.
-  const bool hindered = f.castSlot >= 0 || f.stunned > 0 || f.slip > 0 || f.trance > 0;
+  const bool hindered = f.castSlot >= 0 || f.stunned > 0 || f.slip > 0;
   if (f.scripting > 0) {
     const Fighter& whom = w.fighters_[size_t(f.scriptFor)];
     countDown(f.scripting);
@@ -552,7 +551,7 @@ void World::Ops::control(Fighter& f, const Input& given) {
     m.held[s] = in.hold[s];
   }
 
-  const bool canMove = f.stunned <= 0 && f.entering <= 0 && !waiting, canAct = canMove && f.slip <= 0 && f.trance <= 0;
+  const bool canMove = f.stunned <= 0 && f.entering <= 0 && !waiting, canAct = canMove && f.slip <= 0;
   items(f, in, canAct);
   if (f.castSlot >= 0) {
     const AbilityDef& a = w.casting(f);
@@ -1353,7 +1352,6 @@ float World::Ops::gait(Fighter& f) {
   if (f.sights > 0) speed *= 1 - (1 - w.ability(f, Slot::Attack).sights.move) * f.sights;
   speed *= w.drag(f);
   if (f.slip > 0) speed *= d.swarm.quick;
-  if (f.trance > 0) speed *= w.court(f)->walk;
   if (f.fly && f.along) speed *= 1 + .4f * glm::clamp(glm::distance(f.pos, w.fighters_[size_t(f.owner)].pos) - 1.2f, 0.f, 1.f);      // so that it never falls behind
   if (f.charging > 0 && f.chargeSlot >= 0) speed *= w.ability(f, f.chargeSlot).charge.move;
   return speed;
@@ -1591,7 +1589,7 @@ void World::Ops::deaths() {
     f.swapped = f.hopMissed = f.enraged = false, f.shots = f.hops = 0;
     f.rage = f.reload = f.wound = 0;
     f.charging = f.guard = f.ward = f.answer = 0, f.chargeSlot = -1;
-    f.madness = f.trance = f.masked = f.vanished = f.scripting = 0, f.cue = 0;
+    f.madness = f.masked = f.vanished = f.scripting = 0, f.undone = false, f.cue = 0;
     f.shield = f.shielded = f.hearing = f.form = f.entering = f.air = 0;
     f.perch = f.foothold = 0, f.lift = 0;
     f.height = f.rift = 0;

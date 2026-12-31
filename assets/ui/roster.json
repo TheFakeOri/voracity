@@ -291,7 +291,7 @@
       "face": [0.0, 1.88, 0.52], "close": [0.5, 0.46, 0.52],
       "title": "The Pallid Regent", "role": "Mage",
       "about": "There is a play that nobody has seen to the end. In the second act a stranger in torn yellow comes to the ball, and the hosts ask him to take off his mask. He tells them, politely, that he wears none.",
-      "against": "Only looking at him drives you mad. Glance, shoot, look away, and what you gained is gone. Up close he has little to defend himself with.",
+      "against": "Only looking at him drives you mad, and the madder you are the more his magic hurts. It takes long to go away again, so glance, shoot and look away early. In the third act trust your fingers, not the screen. Up close he has little to defend himself with.",
       "weight": 2, "reach": 4, "speed": 3, "trick": 5,
       "moves": {
         "tatters": "Strips of his robes that fly out and come back. They hit both ways.",
@@ -301,7 +301,7 @@
         "exit_stage": "The robes fall in on themselves and he comes out of the floor a short way off. What stays behind looks like him.",
         "lost_carcosa": "Black stars and two suns over a city by a lake. Looking away no longer helps there, and his Tatters come from the edges too."
       },
-      "note": "Enemies who aim towards you go mad: first they see copies, then they lose sight of where you are, and at last you take off the mask and they come to you. So stay in view, and give them reasons to look."
+      "note": "Enemies who aim towards you go mad: first they see copies, then they lose sight of where you are, and at last you take off the mask and nothing on their screen is true any more. All the while your magic hurts them more and more. It takes time, so stay in view and give them reasons to look."
     }
   }
 }

@@ -90,7 +90,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose,
        f.fly, f.spent, f.told, f.along, f.kept, f.charted, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled,
        f.twin, f.split, f.loan, f.planning, f.debt, f.axis, f.door, f.planned, f.recall, f.strayed, f.well, f.tried, f.poise, f.track, f.still, f.stillWide, f.stillAt, f.owed, f.owedTo,
-       f.madness, f.unseen, f.calmed, f.trance, f.jolted, f.madBy, f.cue, f.masked, f.vanished, f.scripting, f.scriptFor);
+       f.madness, f.unseen, f.undone, f.jolted, f.madBy, f.cue, f.masked, f.vanished, f.scripting, f.scriptFor);
   each(a, f.pulse, f.beat, f.speed, f.touch, f.level, f.carry, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songPiece, f.heard, f.bellows, f.songPart, f.songAt, f.songBeat, f.songDone, f.songSharp, f.songNear, f.songWrong,
        f.songFaults, f.songGood, f.songChord, f.songs, f.sustained, f.jammed, f.hush);
 }
@@ -224,8 +224,8 @@ bool World::sane() const {
     for (const uint8_t r : f.bag[Slot::Attack]) if (r > kRarities) return false;
     if (!(f.bulk >= 0 && f.bulk <= 10000) || f.trail.size() > 512 || f.stung.size() > 64 || f.scoured.size() > 64 || !(f.hood >= 0 && f.hood <= 60) || !(f.storm >= 0 && f.storm <= 60) || !(glm::length(f.wind) < 2) || (!def(f.def).coil.exists() && (!f.trail.empty() || f.sprinting || f.hood > 0 || (f.storm > 0 && !storm(f))))) return false;
     if (f.nose > 3) return false;
-    if (!(f.madness >= 0 && f.madness <= 1) || !(f.trance >= 0 && f.trance <= 20) || !(f.scripting >= 0 && f.scripting <= 60) || !(f.masked >= 0 && f.masked <= 60) || int(f.cue) >= kInputSlots) return false;
-    if (f.madBy < -1 || (f.madBy >= 0 && (!someone(f.madBy) || !def(fighters_[size_t(f.madBy)].self).court.exists())) || (f.madBy < 0 && (f.madness > 0 || f.trance > 0)) || f.scriptFor < -1 || (f.scriptFor >= 0 && !someone(f.scriptFor)) || (f.scripting > 0 && (f.scriptFor < 0 || !def(f.self).court.exists()))) return false;
+    if (!(f.madness >= 0 && f.madness <= 1) || !(f.scripting >= 0 && f.scripting <= 60) || !(f.masked >= 0 && f.masked <= 60) || int(f.cue) >= kInputSlots) return false;
+    if (f.madBy < -1 || (f.madBy >= 0 && (!someone(f.madBy) || !def(fighters_[size_t(f.madBy)].self).court.exists())) || (f.madBy < 0 && (f.madness > 0 || f.undone)) || f.scriptFor < -1 || (f.scriptFor >= 0 && !someone(f.scriptFor)) || (f.scripting > 0 && (f.scriptFor < 0 || !def(f.self).court.exists()))) return false;
     if ((f.fly && !someone(f.owner)) || !(f.body >= 0 && f.body <= 100000) || !(f.posting >= 0 && f.posting <= 100) || !(f.frenzy >= 0 && f.frenzy <= 100) || !(f.slip >= 0 && f.slip <= 10) || !(f.slipFor >= 0 && f.slipFor <= 10) || m.nth < 0) return false;
     if (const HangarDef& g = def(f.self).hangar; f.bay > Bay::Planning || (f.bay == Bay::Gone ? !swarms(f) : f.bay != Bay::Out && f.bay < Bay::Later && !g.exists()) || !(f.bayTime >= 0 && f.bayTime <= 100) || f.refit >= kOffered) return false;
     else {

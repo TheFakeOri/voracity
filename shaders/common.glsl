@@ -4,8 +4,8 @@
 #define MAX_OCCLUDERS 64
 #define MAX_SOUNDS 24
 #define MAX_LAMPS 8
-#define MAX_TWISTS 6
-#define MAX_STILLS 3
+#define MAX_TWISTS 8
+#define MAX_STILLS 6
 #define SHAPE_DISC 0u
 #define SHAPE_RING 1u
 #define SHAPE_CONE 2u
@@ -57,6 +57,7 @@ layout(set = 0, binding = 0, std140) uniform Frame {
   vec4 mindAt;         // xy where in the picture whoever did that is, z 1 = it is known, w how many twists there are
   vec4 stills[MAX_STILLS];    // where the picture stays as it is: xy the middle, z how far it reaches in heights of the picture, 0 = there is none
   vec4 twists[MAX_TWISTS];    // places of the picture that are wound up: xy the middle, z how far it reaches in heights of the picture, w radians
+  vec4 bent;           // x how far the interface is out of shape, y a wrench that goes through it, z the columns each piece is drawn with, w unused, see ui.vert
 } F;
 
 struct InstanceRec {

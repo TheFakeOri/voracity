@@ -115,8 +115,8 @@ void World::Ops::cure(Fighter& f) { f.lasting.clear(), sum(f); }
 void World::Ops::cleanse(Fighter& f) {
   std::erase_if(f.lasting, [&](const Status& s) { return !w.lasting(s.kind).good; });
   sum(f);
-  if (f.trance > 0) f.trance = 0, emit(EventKind::Woken, f, dirOf(f.facing)).other = f.madBy;
   f.madness = 0;
+  if (f.undone) wake(f);
 }
 
 // Of several slows only the strongest counts, and the same goes for whatever makes faster or stronger.

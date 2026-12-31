@@ -7,8 +7,8 @@
   "radius": 0.45,
   "color": [0.80, 0.66, 0.24],
   "court": {
-    "grows": 0.14, "fades": 0.1, "after": 0.5, "wide": 22, "far": 14, "acts": [0.3, 0.6], "weak": 0.15, "trance": 1.5, "walk": 0.8, "grace": 2,
-    "copies": 2, "apart": 2.2, "choose": 4, "script": "off_limits", "chorus": 2
+    "grows": 0.055, "fades": 0.04, "after": 1.2, "wide": 22, "far": 14, "acts": [0.3, 0.6], "sane": 0.75, "weak": 0.3,
+    "copies": [2, 3, 4], "apart": 2.2, "choose": 4, "script": "off_limits", "chorus": 2
   },
   "lasting": {
     "off_limits": { "name": "Scripted", "time": 6, "icon": "ui/lasting/off_limits.png" }
@@ -24,7 +24,7 @@
       "cooldown": 0.8, "castTime": 0.18, "recover": 0.24, "moveScale": 0.7, "track": true, "shells": 6, "reload": 1.4,
       "effects": [
         {
-          "kind": "projectile", "at": 0.08, "damage": 3.4, "knockback": 0.6, "speed": 15, "range": 8.5, "radius": 0.24, "count": 3, "spread": 20, "pierce": true, "returns": true,
+          "kind": "projectile", "at": 0.08, "damage": 3.6, "knockback": 0.6, "speed": 15, "range": 8.5, "radius": 0.24, "count": 3, "spread": 20, "pierce": true, "returns": true,
           "type": "magical", "fx": "tatter"
         }
       ]
@@ -32,12 +32,12 @@
     "skill": {
       "id": "script", "name": "Script", "clip": "script", "icon": "ui/aldane/script.png",
       "cooldown": 12, "castTime": 0.22, "recover": 0.06, "moveScale": 0.8,
-      "effects": [ { "kind": "script", "at": 0.16, "range": 13, "duration": 6, "damage": 24, "madness": 0.35, "fx": "script" } ]
+      "effects": [ { "kind": "script", "at": 0.16, "range": 13, "duration": 6, "damage": 24, "madness": 0.25, "fx": "script" } ]
     },
     "skill2": {
       "id": "pallid_mask", "name": "Pallid Mask", "clip": "mask", "icon": "ui/aldane/pallid_mask.png",
       "cooldown": 10, "castTime": 0.14, "recover": 0.06, "moveScale": 0.9,
-      "effects": [ { "kind": "mask", "at": 0.08, "duration": 2, "halfAngle": 75, "madness": 0.22, "fx": "pallid_mask" } ]
+      "effects": [ { "kind": "mask", "at": 0.08, "duration": 2, "halfAngle": 75, "madness": 0.13, "fx": "pallid_mask" } ]
     },
     "skill3": {
       "id": "stage_curtain", "name": "Stage Curtain", "clip": "curtain", "icon": "ui/aldane/stage_curtain.png",

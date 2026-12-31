@@ -102,8 +102,9 @@ struct Environment {
   // 0..1: how mad whoever looks has become. Nothing keeps its shape, first at the edge; from about .4 everything is there twice, from .6 the edge folds up and eyes open in it.
   // trance: the picture falls into itself around `madBy`, who alone stays as he is. jolt: a blow against the mind that fades. steady: with little movement.
   float mad = 0, trance = 0, jolt = 0; bool steady = false; std::optional<glm::vec3> madBy;
-  std::vector<Twist> twists;                   // the first 6 count
-  std::vector<glm::vec4> stills;               // around these, xyz and how far, the picture keeps its shape and its colours; the first 3 count
+  std::vector<Twist> twists;                   // the first 8 count
+  std::vector<glm::vec4> stills;               // around these, xyz and how far, the picture keeps its shape and its colours; the first 6 count, and no twist reaches into them
+  float bent = 0, wrench = 0;                  // 0..1: how far everything that lies over the picture is out of shape, its letters too, and a jerk that goes through it
   glm::vec3 skyTint{1};                        // multiplies the image-based light
   float canopy = 0;                            // 0..1 drifting leaf and cloud shade in the sunlight
   float lake = -1e3f;                          // height of the water around the play area

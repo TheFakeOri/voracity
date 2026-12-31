@@ -379,26 +379,26 @@ With a controller: left stick to steer, RB for Windfall, LB for Undertow, LT for
 
 ### Aldane, the Pallid Regent
 
-**Madness.** An enemy who aims towards Aldane, within 14 metres and with nothing in the way, goes mad: a little over seven seconds of looking fill the meter. Half a second after looking away it begins to fall again. A ring around the feet of the enemy shows how far it is.
+**Madness.** An enemy who aims towards Aldane, within 14 metres and with nothing in the way, goes mad, slowly: eighteen seconds of looking fill the meter. A little over a second after looking away it begins to fall again, and an empty head takes twenty-five. The madder an enemy is, the more magical damage hurts: 30% more with a full meter, and half of that with half a meter. A ring around the feet of the enemy shows how far it is.
 
-The one who goes mad sees it happen: the ground breathes and doubles, black lines crawl over it, the edges of the picture fold up like a kaleidoscope, and eyes open there. In the third act the whole picture falls into a spiral around Aldane. He and his copies always stay clear enough to aim at. For everybody else the world twists around the one who is mad, who comes apart into three. Calmer flashes, in the settings, make it slower and weaker.
+The one who goes mad sees it happen: the ground breathes and doubles, black lines crawl over it, the edges of the picture fold up like a kaleidoscope, eyes open there, and stains spread in which light is dark. The third act begins with the whole picture falling into a spiral around Aldane. He, his copies and one's own fighter always stay clear enough to play. For everybody else the world twists around the one who is mad, who comes apart into three, then four, then five. Calmer flashes, in the settings, make it slower and weaker.
 
 | Act | From | What the enemy gets |
 |---|---|---|
-| First | 30% | Sees two copies of Aldane beside the real one. They do no damage, and all three change places now and then. |
-| Second | 60% | Where he stands is no longer certain, and magical damage hurts 15% more. |
-| Third | 100% | He takes off the mask. The enemy walks towards him for a second and a half. Then the madness is gone, and for two seconds none can begin. |
+| First | 30% | Sees two copies of Aldane beside the real one. They do no damage, and all of them change places now and then. |
+| Second | 60% | Three copies, and he flickers from place to place. For a blink now and then the health bars and abilities show something else. |
+| Third | 100% | He takes off the mask, and four copies stand all around the enemy. Nothing on its screen can be believed: health bars show made-up health, abilities that are ready seem to wait and the other way round, words stand where the seconds were, pictures, keys and items are in the wrong places, names, scores, damage numbers and the clock lie, and all of it sways and melts. The keys still do what they always do. It lasts until the meter is below 75%, so for as long as the enemy keeps looking. |
 
 | Ability | What it does |
 |---|---|
 | Tatters (left click) | Three strips of cloth that fly out and come back, and hit both ways. Six before a reload. |
-| Script (1) | Opens a page with the abilities of the enemy closest to the pointer, and the dash. Click one, or press its key. For six seconds that enemy may not use it: the first time it does so anyway costs 24 damage and 35% madness, and ends the ban. The enemy sees which one it is. The page stays open for four seconds and the fight goes on behind it. Press 1 again to close it without choosing. |
-| Pallid Mask (2) | Holds up the mask for two seconds. Every hit from the front gives the attacker 22% madness. |
+| Script (1) | Opens a page with the abilities of the enemy closest to the pointer, and the dash. Click one, or press its key. For six seconds that enemy may not use it: the first time it does so anyway costs 24 damage and 25% madness, and ends the ban. The enemy sees which one it is. The page stays open for four seconds and the fight goes on behind it. Press 1 again to close it without choosing. |
+| Pallid Mask (2) | Holds up the mask for two seconds. Every hit from the front gives the attacker 13% madness. |
 | Stage Curtain (3) | A curtain seven metres wide, for six seconds. Nobody on the other team can see through it. Shots and people go through. |
 | Exit Stage (Space) | Collapses, and stands up again a short way off. The empty robes stay for five seconds and look like him to the enemy. |
 | Lost Carcosa (R) | Two suns and black stars over 6.5 metres for six seconds. In there looking away does not lower the madness, and Tatters also come from the edges. |
 
-Against him: glance, shoot, look away. Or get close, he is fragile and has only one way out.
+Against him: glance, shoot, look away, and in the third act trust your fingers and not your eyes. Or get close, he is fragile and has only one way out.
 
 ### Phase
 

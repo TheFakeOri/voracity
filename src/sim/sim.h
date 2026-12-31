@@ -471,14 +471,13 @@ struct ClockDef { std::string counter; int index = -1;      // the lasting effec
   float grows = 2.1f, widest = 7.5f, drag = .5f;
   bool exists() const { return !counter.empty(); } };
 // ---- Somebody nobody should look at (court.cpp). Opponents who see it and look its way gain madness, from 0 to 1, and lose it again once they look elsewhere. From acts[0] on they see copies
-// of it that aren't there, from acts[1] on it flickers and they take more magical damage, and at acts[2] the mask comes off: they walk towards it, can do nothing else, and forget everything.
+// of it that aren't there, from acts[1] on it flickers, and once the meter is full the mask comes off: nothing that the screen tells them is true any more, until they are saner again.
 struct CourtDef { float grows = 0;             // a second, as a share of the full meter
-  float fades = .1f, after = .5f;              // the same for what is lost, that many seconds after they looked away
+  float fades = .04f, after = 1.2f;            // the same for what is lost, that many seconds after they looked away
   float wide = .38f, far = 14;                 // how far beside it they still look at it (radians, to either side), and from how far away it counts
-  float acts[2]{.3f, .6f};                     // the third one is at 1
-  float weak = .15f;                           // a fraction more magical damage
-  float trance = 1.5f, walk = .8f, grace = 2;  // seconds they walk, factor on their speed meanwhile, and seconds in which nothing they see touches them afterwards
-  int copies = 2; float apart = 2.2f;          // and metres from one to the next
+  float acts[2]{.3f, .6f}, sane = .75f;        // the third one begins at 1 and lasts until the meter is below `sane`
+  float weak = .3f;                            // a fraction more magical damage with a full meter, and as much less as there is less in it
+  int copies[3]{2, 3, 4}; float apart = 2.2f;  // in each act, and metres from one to the next; in the third they stand around whoever sees them
   float choose = 4;                            // seconds that the list of a Script stays open
   std::string script; int index = -1;          // the lasting effect that shows it on whoever got one
   int chorus = 2;                              // so many shots come from the edge of a stage with each attack
@@ -704,8 +703,8 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   std::vector<Mark> track;
   float owed = 0; int owedTo = -1;              // what the strike does that waits for somebody thrown ahead, and whose it is, see LastingDef::strike
   float still = 0, stillWide = 0; glm::vec2 stillAt{0};    // seconds left of the bubble, its radius and middle
-  // Of whoever has seen somebody with a court: how mad it is, 0..1, and by whom; seconds since it looked there; seconds in which nothing happens to it; seconds it still walks towards `madBy`; seconds until a mask can touch it again.
-  float madness = 0, unseen = 100, calmed = 0, trance = 0, jolted = 0; int madBy = -1;
+  // Of whoever has seen somebody with a court: how mad it is, 0..1, and by whom; seconds since it looked there; that the third act is on for it; seconds until a mask can touch it again.
+  float madness = 0, unseen = 100, jolted = 0; bool undone = false; int madBy = -1;
   uint8_t cue = 0;                                         // the Slot it may not use, for as long as it has the lasting effect CourtDef::script
   // Of somebody with a court: seconds left of the mask, and out of sight; seconds left to choose what to forbid, and whom.
   float masked = 0, vanished = 0, scripting = 0; int scriptFor = -1;
@@ -857,7 +856,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Earned      fighter, pos = where it came from, amount = gold
 //  Hatched     fighter, item, pick = the place in ShopDef::boons of what it got, amount = how much of it, other = how many came before it. One for each
 //  ItemUsed    fighter, item, pos, dir, fx = its id, amount = seconds until it is ready again. ItemSprung: the same for one that went off by itself, other = who was struck
-//  Maddened    fighter = who has seen too much, other = whom, pos, pick = the act that begins, 1 or 2. Entranced: the third one, amount = seconds. Woken: that is over
+//  Maddened    fighter = who has seen too much, other = whom, pos, pick = the act that begins, 1 or 2. Entranced: the third one. Woken: that is over
 //  Scripting   fighter, slot, other = whom it writes for, amount = seconds left to choose. Shelved: nothing was chosen
 //  Scripted    fighter, slot, other = who may not do it, pick = the Slot, amount = seconds. OffScript: other has done it anyway, pos, dir
 //  Beheld      fighter wears a mask, other has struck it, pos, amount = the madness that brought
@@ -993,10 +992,10 @@ public:
   // Madness, see CourtDef and court.cpp
   static constexpr float kVanished = .15f, kShelved = 1.5f;     // kShelved: seconds until a list that was closed can be opened again
   const CourtDef* court(const Fighter& f) const { return f.madBy >= 0 ? &def(fighters_[size_t(f.madBy)].self).court : nullptr; }        // whose doing the madness of this one is, or null
-  int act(const Fighter& f) const { const CourtDef* c = court(f); return !c ? 0 : f.trance > 0 ? 3 : f.madness >= c->acts[1] ? 2 : f.madness >= c->acts[0] ? 1 : 0; }
+  int act(const Fighter& f) const { const CourtDef* c = court(f); return !c ? 0 : f.undone ? 3 : f.madness >= c->acts[1] ? 2 : f.madness >= c->acts[0] ? 1 : 0; }
   float beholds(const Fighter& viewer, const Fighter& king) const;     // whether it looks at that one now, 0 or 1. In between for somebody who only hears it
   const Fighter* regentFor(const Fighter& f) const;      // the nearest enemy it would go mad over
-  bool unmasked(const Fighter& f) const { return std::any_of(fighters_.begin(), fighters_.end(), [&](const Fighter& o) { return o.trance > 0 && o.madBy == f.id; }); }
+  bool unmasked(const Fighter& f) const { return f.act != Act::Dead && std::any_of(fighters_.begin(), fighters_.end(), [&](const Fighter& o) { return o.undone && o.madBy == f.id; }); }
   int figments(const Fighter& viewer, const Fighter& king) const;      // how many copies of it this one sees
   glm::vec2 figment(const Fighter& viewer, const Fighter& king, int n) const;    // where the n-th one stands, counted from 0
   const Fighter* audience(const Fighter& f) const;                     // the opponent whom it would write a script for now, or null
@@ -1056,7 +1055,7 @@ public:
     float all = std::min(mine.bound[size_t(type)], def(f.def).resist[size_t(type)] + mine.resist[size_t(type)]);
     if (raving(f)) all = 1 - (1 - all) * (1 - def((f.fly ? fighters_[size_t(f.owner)] : f).self).swarm.hard);
     for (const Status& s : f.lasting) all -= lasting(s.kind).weak[size_t(type)] * s.power * float(s.stacks);
-    if (type == DamageType::Magical && f.madness > 0 && act(f) >= 2) all -= court(f)->weak;
+    if (type == DamageType::Magical && f.madness > 0) all -= court(f)->weak * f.madness;
     return all;
   }
   float due(const Fighter& f, const Fighter& by) const;      // the damage that `by` could call in from this one with the first Reap that is no ultimate

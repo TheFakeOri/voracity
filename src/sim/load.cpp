@@ -808,7 +808,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("court")) {
     const Node g = n.at("court").object();
-    g.known({"grows", "fades", "after", "wide", "far", "acts", "weak", "trance", "walk", "grace", "copies", "apart", "choose", "script", "chorus"});
+    g.known({"grows", "fades", "after", "wide", "far", "acts", "sane", "weak", "copies", "apart", "choose", "script", "chorus"});
     CourtDef& k = c.court;
     k.grows = g.at("grows").number(.001f, 10);
     g.get("fades", k.fades, 0, 10), g.get("after", k.after, 0, 30), g.get("wide", k.wide, 1, 180, kDeg), g.get("far", k.far, 1, 100), g.get("weak", k.weak, 0, 5);
@@ -816,8 +816,11 @@ void readCharacter(const Node& n, CharacterDef& c) {
       if (g.at("acts").array() != 2) g.at("acts").fail("must hold two shares of the meter, where the first and the second act begin");
       k.acts[0] = g.at("acts").at(0).number(.01f, 1), k.acts[1] = g.at("acts").at(1).number(k.acts[0], 1);
     }
-    g.get("trance", k.trance, .1f, 10), g.get("walk", k.walk, .1f, 2), g.get("grace", k.grace, 0, 30), g.get("apart", k.apart, .5f, 10), g.get("choose", k.choose, .5f, 30);
-    if (g.has("copies")) k.copies = int(g.at("copies").number(0, 4));
+    g.get("sane", k.sane, 0, .99f), g.get("apart", k.apart, .5f, 10), g.get("choose", k.choose, .5f, 30);
+    if (g.has("copies")) {
+      if (g.at("copies").array() != 3) g.at("copies").fail("must hold three numbers, one for each act");
+      for (int i = 0; i < 3; ++i) k.copies[i] = int(g.at("copies").at(i).number(0, 4));
+    }
     if (g.has("chorus")) k.chorus = int(g.at("chorus").number(0, 12));
     k.script = g.at("script").string();
   }

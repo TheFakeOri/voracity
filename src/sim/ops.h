@@ -228,7 +228,7 @@ struct World::Ops {
   // Madness (court.cpp)
   void court();                                     // who looks at whom
   void madden(Fighter&, const Fighter& by, float much);
-  void enthral(const Fighter&, Input&);             // what is left of the keys of somebody who walks towards the unmasked one
+  void wake(Fighter&);                              // the third act is over
   void script(Fighter&, const Effect&);             // opens the list
   void shelve(Fighter&);                            // and closes it with nothing chosen
   void prescribe(Fighter&, int slot);               // one was chosen

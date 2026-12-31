@@ -489,6 +489,7 @@ void Renderer::Impl::buildScene(const FrameScene& s) {
     fd.twists[int(fd.mindAt.w)] = {at, t.radius * std::abs(fd.proj[1][1]) * .5f / clip.w, t.turn * (e.steady ? .4f : 1.f)};
     fd.mindAt.w += 1;
   }
+  fd.bent = {glm::clamp(e.bent, 0.f, 1.f), glm::clamp(e.wrench, 0.f, 1.f), e.bent > 0 ? float(kBentColumns) : 1.f, 0};
   fd.lastVp = rt.lastVp;
   buildShadow(s);
   // Has anything about the shadows of still things changed since they were drawn?
