@@ -266,6 +266,7 @@ void World::play(const Input* byFighter, size_t count) {
       const glm::vec2 back = f.home - f.pos;
       const float d = glm::length(back);
       if (d > .3f) inputs[i].move = back / d * std::min(1.f, d), inputs[i].aim = f.pos + back;
+      else if (const Fighter* king = regentFor(f)) inputs[i].aim = king->pos;      // it can't help looking, or nobody could practise driving it mad
     }
     if (!finite(inputs[i].move)) inputs[i].move = {0, 0};
     if (!finite(inputs[i].aim)) inputs[i].aim = f.pos + dirOf(f.facing);

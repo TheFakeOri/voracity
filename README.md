@@ -1,6 +1,6 @@
 # voracity
 
-A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: two arenas, sixteen fighters, a training dummy, a bot, and online matches for up to six through Steam.
+A top-down 3D arena brawler in C++20 and Vulkan 1.3. This is the first playable version: two arenas, seventeen fighters, a training dummy, a bot, and online matches for up to six through Steam.
 
 ## Play
 
@@ -174,6 +174,7 @@ Three items raise max ammo: Spare Pouch (40%), Drum Magazine (60%) and Endless B
 | Fulmar | A mail plane that sees the whole world as a flat picture, from the side, and flies and shoots in it. Everybody else sees a plane that hovers over the ground. Its ultimate takes it out of the world to build in an upgrade, and back at a place of its choice close by. |
 | Vesna Cull | A swarm of up to five carrion flies, of which you fly one and change to another at any time. Each fly can be hit and has a health of its own. She stings a little, and does her real harm by letting a fly burst among her enemies. For half a second the world runs five times slower for her, and nobody else can tell where she is. |
 | Paradox | A keeper of clocks who plays with time. His bullets take seconds from his enemies and make him faster, and whoever has lost twelve is thrown two seconds ahead. He splits in two and chooses which one was real, borrows himself from tomorrow, stops enemy shots in a bubble, and opens a window into the fight as it was five seconds ago: what he changes there changes the present. |
+| Aldane | The Pallid Regent, a tall figure in torn yellow robes with a white mask. Whoever looks at him goes mad, in three acts, and recovers by looking away. He writes into the script what an enemy may not do, draws a curtain nobody can see through, and leaves his empty robes behind. |
 
 Nobody has their ultimate when a round starts. It takes 20 seconds of fighting until it is ready for the first time, 25 for Orsin, Vesna Cull and Paradox, 30 for Fulmar, 37 for Vorago, 15 for Grudge and Ambrose Pell and 10 for Strafe, and every round starts that wait anew. Hask's starts empty and charges by light, which takes about 20 seconds in most fights. After a use it takes much longer: from 24 seconds for Grudge up to 100 for Orsin and 112 for Vorago. Grudge also needs a full rage meter, and Orsin can still sacrifice monsters to call a legend sooner.
 
@@ -375,6 +376,27 @@ Vorago always crawls on. It turns towards the pointer, or to where the move keys
 Small orbs lie all over the arena and come back after a while. Only somebody who plays Vorago sees them. The yellow bar above the health shows the size. When a Vorago dies, its body turns into orbs, and every round starts very small again.
 
 With a controller: left stick to steer, RB for Windfall, LB for Undertow, LT for Carapace, Y for the storm (the right stick says where it blows), and hold A or RT to sprint.
+
+### Aldane, the Pallid Regent
+
+**Madness.** An enemy who aims towards Aldane, within 14 metres and with nothing in the way, goes mad: a little over seven seconds of looking fill the meter. Half a second after looking away it begins to fall again. A ring around the feet of the enemy shows how far it is.
+
+| Act | From | What the enemy gets |
+|---|---|---|
+| First | 30% | Sees two copies of Aldane beside the real one. They do no damage, and all three change places now and then. |
+| Second | 60% | Where he stands is no longer certain, and magical damage hurts 15% more. |
+| Third | 100% | He takes off the mask. The enemy walks towards him for a second and a half. Then the madness is gone, and for two seconds none can begin. |
+
+| Ability | What it does |
+|---|---|
+| Tatters (left click) | Three strips of cloth that fly out and come back, and hit both ways. Six before a reload. |
+| Script (1) | Opens a page with the abilities of the enemy closest to the pointer, and the dash. Click one, or press its key. For six seconds that enemy may not use it: the first time it does so anyway costs 24 damage and 35% madness, and ends the ban. The enemy sees which one it is. The page stays open for four seconds and the fight goes on behind it. Press 1 again to close it without choosing. |
+| Pallid Mask (2) | Holds up the mask for two seconds. Every hit from the front gives the attacker 22% madness. |
+| Stage Curtain (3) | A curtain seven metres wide, for six seconds. Nobody on the other team can see through it. Shots and people go through. |
+| Exit Stage (Space) | Collapses, and stands up again a short way off. The empty robes stay for five seconds and look like him to the enemy. |
+| Lost Carcosa (R) | Two suns and black stars over 6.5 metres for six seconds. In there looking away does not lower the madness, and Tatters also come from the edges. |
+
+Against him: glance, shoot, look away. Or get close, he is fragile and has only one way out.
 
 ### Phase
 
@@ -732,7 +754,7 @@ What an effect can break on the map follows from its kind: swings and dashes cut
 
 A character with more than seven animations also gets a file in `assets/kits`, named after its id. It says which clip plays when, what is in its hands, and how its walls, traps and spells look. `tack.json` shows weapons and items that have to be found, chests with random loot, walls, traps and pads. `hask.json` and `hush.json` show a light, cameras and a second form. `orsin.json` shows a deck of cards, monsters and bosses. `hero.json` (Orrek) shows a sheath, stacks that are called in at once and a blow that answers, `rival.json` (Holgrun) shows boulders, a ring of them and a dash that carries people. `halden.json` shows a fighter who is played in first person, with `eyes`, `sights` and a second kit for his hands (`halden_arms.json`). `phase.json` shows portals, a weapon that leaves clouds and a pistol that is only drawn for one shot. `DESIGN.md` explains all of it.
 
-`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell, Fulmar, Vesna and Paradox into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Run `python tools/make_lids.py` afterwards (it needs numpy), or the new models can't blink; a new fighter with eyes gets an entry in `EYES` there. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons.
+`python tools/import_models.py ART_FOLDER` turns the original art of Tack, Hask, Orsin, Maud, Ismene, Halden, Vorago, Pell, Fulmar, Vesna and Paradox into the smaller files in `assets/models`, following `tools/character_models.json`. It needs Pillow. Run `python tools/make_lids.py` afterwards (it needs numpy), or the new models can't blink; a new fighter with eyes gets an entry in `EYES` there. Phase comes out of scripts: `python tools/phase/make.py BLENDER WORK_FOLDER` builds, paints and writes the models and icons, and `python tools/aldane/make.py BLENDER WORK_FOLDER` does the same for Aldane.
 
 `assets/ui/roster.json` holds what the menu says about a character: title, role, a few sentences, four ratings and a line for every ability. Without an entry the game shows the name and the names of the abilities.
 
@@ -800,7 +822,7 @@ After changing a file in `shaders`, run `python tools/build_shaders.py`. That on
 
 `assets/sounds/sounds.json` has two lists. `sounds` names each sound with its recordings (.ogg, 48 kHz), loudness, reach and how many may play at once. `cues` says what plays when something happens: `fire.buckshot`, `hit.rend_slash`, `step.orrek`. The second half is the ability, effect or fighter in the character's JSON. If there is no cue for `hit.bullet_ak`, the game takes `hit.bullet`, then `hit`. So a new character is never silent, and it gets sounds of its own by adding cues here. `voracity --log` prints every cue as it happens, with `(none)` where a sound is missing.
 
-`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Maud, Ismene, Vorago, Fulmar and Vesna by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py`, `tools/make_vorago_sounds.py`, `tools/make_fulmar_sounds.py` and `tools/make_vesna_sounds.py`. The music of the menu and of the fighters is written as notes in `tools/music/themes.py` and played by `tools/make_themes.py`, which also needs FluidSynth and the sound library MuseScore General (`apt install fluidsynth musescore-general-soundfont-lossless`); `tools/music/check.py` reads it and points out notes that don't get on with each other. `tools/make_fight_music.py` composes the plain music for a fighter who has none. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the stops, drums and bells of Ambrose Pell's band. The game itself puts his music together from them, so nothing has to be run again after changing a song; only his music in the menu and his victory chord are recorded, by `tools/pell_theme.cpp`. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
+`tools/make_sounds.py` made the files from the recordings listed in `assets/CREDITS.md`. It needs Python with numpy, scipy and soundfile. The sounds of the menus and the match are calculated by `tools/make_menu_sounds.py`, those of Aldane with his music by `tools/make_aldane_sounds.py` inside Blender, those of Maud, Ismene, Vorago, Fulmar and Vesna by `tools/make_maud_sounds.py`, `tools/make_ismene_sounds.py`, `tools/make_vorago_sounds.py`, `tools/make_fulmar_sounds.py` and `tools/make_vesna_sounds.py`. The music of the menu and of the fighters is written as notes in `tools/music/themes.py` and played by `tools/make_themes.py`, which also needs FluidSynth and the sound library MuseScore General (`apt install fluidsynth musescore-general-soundfont-lossless`); `tools/music/check.py` reads it and points out notes that don't get on with each other. `tools/make_fight_music.py` composes the plain music for a fighter who has none. `tools/make_halden_sounds.py` makes those of Halden out of sounds that are already there. `tools/make_pell_sounds.py` calculates the stops, drums and bells of Ambrose Pell's band. The game itself puts his music together from them, so nothing has to be run again after changing a song; only his music in the menu and his victory chord are recorded, by `tools/pell_theme.cpp`. All of them need numpy, scipy and ffmpeg. `tools/make_phase_sounds.py` calculates those of Phase and runs in Blender, without anything else.
 
 ## Guesses to confirm
 
@@ -827,8 +849,9 @@ Nobody has decided these yet. Each one is a guess.
 | Fog of war | Only tall cover hides things. There is no limit on how far you can see. |
 | Sound | Real recordings. The music is written for the game and played by `tools/make_themes.py`. An opponent hidden by the fog of war is silent too. |
 | Art style | Realistic models in a ruined courtyard at dusk. |
-| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase, Fulmar, Vesna Cull and Paradox were made for this game. Pell's songs are new or old enough to belong to nobody (their files say which), and all of them are played by the game itself. |
+| Fighters | Names, abilities and numbers are made up. The models of Orrek, Holgrun, Strafe and Grudge are free Sketchfab models, so other games may use them too. Tack, Hask, the Hush, Orsin Vale, Maud Tessary, Ismene Quarl, Halden Roe, Vorago, Ambrose Pell, Phase, Fulmar, Vesna Cull, Paradox and Aldane were made for this game. Pell's songs are new or old enough to belong to nobody (their files say which), and all of them are played by the game itself. |
 | Phase | The numbers, the dash, the name and look of everything, and that friends, opponents and Phase itself can be moved by the displacement and use the portals. |
+| Aldane | The numbers, the name, the look of everything, that a forbidden ability still works at a price, and that the menu lists the dash next to the abilities. The King in Yellow and Carcosa come from stories by Robert W. Chambers (1895) and Ambrose Bierce. |
 | Fulmar | The numbers, the dash, the name, look and story, the upgrades and that they stay for the whole match. |
 | Vesna Cull | The numbers, the name, look and story, that a burst costs no health, that one blow on several flies counts once, and all about Dread but that it grows with surprises and with many flies close by. |
 | Paradox | The numbers, the look and the story, that nothing but walking and shooting works while he is two, that the debt is paid in the present with the other world laid over it, that enemies can fight and be hurt in his bubble, and the strike on whoever returns. Of the two second selves probably only one will stay. |

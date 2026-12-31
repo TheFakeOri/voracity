@@ -995,6 +995,7 @@ public:
   const CourtDef* court(const Fighter& f) const { return f.madBy >= 0 ? &def(fighters_[size_t(f.madBy)].self).court : nullptr; }        // whose doing the madness of this one is, or null
   int act(const Fighter& f) const { const CourtDef* c = court(f); return !c ? 0 : f.trance > 0 ? 3 : f.madness >= c->acts[1] ? 2 : f.madness >= c->acts[0] ? 1 : 0; }
   float beholds(const Fighter& viewer, const Fighter& king) const;     // whether it looks at that one now, 0 or 1. In between for somebody who only hears it
+  const Fighter* regentFor(const Fighter& f) const;      // the nearest enemy it would go mad over
   bool unmasked(const Fighter& f) const { return std::any_of(fighters_.begin(), fighters_.end(), [&](const Fighter& o) { return o.trance > 0 && o.madBy == f.id; }); }
   int figments(const Fighter& viewer, const Fighter& king) const;      // how many copies of it this one sees
   glm::vec2 figment(const Fighter& viewer, const Fighter& king, int n) const;    // where the n-th one stands, counted from 0

@@ -26,6 +26,11 @@ float World::beholds(const Fighter& viewer, const Fighter& king) const {
   if (def(viewer.def).blind) return viewer.bay == Bay::Out && reaches(viewer, king) ? .5f : 0.f;      // hears the play, and that is bad enough
   return canSee(viewer, king) ? 1.f : 0.f;
 }
+const Fighter* World::regentFor(const Fighter& f) const {
+  const Fighter* best = nullptr;
+  for (const Fighter& o : fighters_) if (const CourtDef& c = def(o.self).court; c.exists() && o.brain != Brain::Creature && o.team != f.team && o.act != Act::Dead && o.vanished <= 0 && glm::distance(o.pos, f.pos) < (best ? glm::distance(best->pos, f.pos) : c.far)) best = &o;
+  return best;
+}
 int World::figments(const Fighter& viewer, const Fighter& king) const {
   const CourtDef& c = def(king.self).court;
   if (!c.exists() || viewer.madBy != king.id || viewer.team == king.team || viewer.trance > 0 || act(viewer) < 1 || def(viewer.def).blind || king.act == Act::Dead || !canSee(viewer, king)) return 0;

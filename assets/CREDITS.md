@@ -107,6 +107,7 @@ The names on the cards are set in IM Fell English SC by Igino Marini, the texts 
 All cards, monsters, traps and spells are designs of this game.
 Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halden`, `ui/vorago`, `ui/pell`, `ui/fulmar`) are pictures of these models.
 `models/phase` and `ui/phase`: Phase, the launcher, the pistol and the displacer were modelled and painted for Voracity by the scripts in `tools/phase`. The skeleton and the moves are Halden's.
+`models/aldane` and `ui/aldane`: Aldane, his robes, mask, crown, curtain, strips of cloth and stars were sculpted and painted for Voracity by the scripts in `tools/aldane`. The skeleton, the hands and some of the moves are Orsin's.
 
 ## Creatures of the arena
 
@@ -126,6 +127,7 @@ The sounds of Vorago (`orb_*`, `scale_*`, `glowrun_*`, `vorago_*`, `slither_*`, 
 The sounds of Fulmar (`nose_gun_*`, `rocket_*`, `lance_*`, `roll_*`, `fulmar_*` and the others in `tools/make_fulmar_sounds.py`) are calculated by that script, no recording is involved.
 The songs and sounds of Ambrose Pell (`pell_*`) are composed for this game and calculated by `tools/make_pell_sounds.py`, his voice is made from one of the others there.
 The sounds of Phase, the weapons, clouds and portals are calculated by `tools/make_phase_sounds.py`. The voice (`phase_hurt_*`, `phase_death_*`) is made from Halden's there.
+The sounds and the music of Aldane are calculated by `tools/make_aldane_sounds.py`. His voice (`aldane_hurt_*`, `aldane_death_*`) is made from Orsin's there.
 The sounds of what can happen to any fighter, of the water and the night around the arenas, and of the smaller things in the menus are calculated by `tools/make_moment_sounds.py`, no recording is involved.
 The sounds of Tack's rift and glider (`rift_*`, `glider_*`) are calculated by `tools/make_rift_sounds.py`.
 Licence for every recording in the tables: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.

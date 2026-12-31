@@ -282,7 +282,7 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
     const LastingDef& kind = world.lasting(each.kind);
     const float room = wide(each);
     ui.rect(Box{to, {room, tile + 4}}.grown(2), with(kInk, .82f), 3);
-    if (const int s = written(world, f, each); s > 0) forbidden(ui, {to, glm::vec2(tile)}, content.looks[size_t(f.def)].iconOf(s, world.choice(f, s)));
+    if (const int banned = written(world, f, each); banned > 0) forbidden(ui, {to, glm::vec2(tile)}, content.looks[size_t(f.def)].iconOf(banned, world.choice(f, banned)));
     else mark(ui, {to, glm::vec2(tile)}, content.lasting[size_t(each.kind)], kind.good);
     ui.rect({to + glm::vec2(0, tile + 1), {room * saturate(each.left / std::max(.01f, each.lasts)), 3}}, kind.good ? kGood : kBad);
     if (kind.most > 1) ui.text(to + glm::vec2(tile + (room - tile) / 2, tile / 2), std::to_string(each.stacks), many);

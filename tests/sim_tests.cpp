@@ -128,7 +128,7 @@ TEST(load, shipped_characters_with_kits) {
   const bool linked = link(all, err);
   if (!linked) std::printf("  %s\n", err.c_str());
   CHECK(linked);
-  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar", "vesna", "paradox"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar", "vesna", "paradox", "aldane"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
   all[0].abilities[Skill].effects.push_back({});
   all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
   CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
@@ -2094,7 +2094,7 @@ TEST(damage, weapons_are_physical_and_abilities_magical) {
     };
     for (int s = 0; s < SlotCount; ++s)
       for (int i = 0; i < c.choices(s); ++i) {
-        const DamageType type = (s == Attack || s == AltAttack) && (c.summon.life <= 0 || c.id == "vesna_fly") && !(s == Attack && c.id == "phase") ? DamageType::Physical : DamageType::Magical;     // Phase shoots radiation, and a fly stings like the one that is flown
+        const DamageType type = (s == Attack || s == AltAttack) && (c.summon.life <= 0 || c.id == "vesna_fly") && !(s == Attack && (c.id == "phase" || c.id == "aldane")) ? DamageType::Physical : DamageType::Magical;     // Phase shoots radiation, there is no weapon in the sleeves of Aldane, and a fly stings like the one that is flown
         all(c.ability(s, i).effects, type), all(c.ability(s, i).raged, type);
       }
     for (const ThingDef& t : c.things) all(t.effects, DamageType::Magical);

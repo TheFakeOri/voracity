@@ -97,6 +97,7 @@ TEST(cues, every_character_is_covered) {
             need(kind, name); CHECK(bend > .83f && bend < 1.2f);
           }
     if (c.clock.exists()) { for (const char* kind : {"skipped", "rejoined", "stuck"}) need(kind, ""); for (const char* kind : {"counted", "minute", "pastime"}) need(kind, c.id); for (const char* layer : {"run", "race", "burst"}) need("works", layer); }
+    if (c.court.exists()) for (const char* kind : {"first_act", "second_act", "unmasked"}) need(kind, c.id);
     if (c.rage.full > 0) for (const char* kind : {"rage", "raging", "calm"}) need(kind, c.id);
     for (const AbilityDef& ability : c.abilities) {
       if (!ability.exists()) continue;
@@ -121,6 +122,8 @@ TEST(cues, every_character_is_covered) {
           if (e.kind == EffectKind::Borrow) heard({"lent", "left", "retracing", "lapsed", "repaid"});
           if (e.kind == EffectKind::Rehearse) heard({"rehearsing", "enacted"});
           if (e.kind == EffectKind::Still) heard({"stilled", "stirred"});
+          if (e.kind == EffectKind::Script) heard({"scripting", "shelved", "scripted", "offscript"});
+          if (e.kind == EffectKind::Mask) heard({"beheld"});
           if (e.burn > 0) need("zone", e.fx);
         }
       if (!used) { ++failures; std::printf("  %s makes no sound\n", ability.id.c_str()); }
