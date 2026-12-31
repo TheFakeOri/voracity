@@ -9,7 +9,7 @@
   "lasting": {
     "brand": {"name": "Branded", "icon": "ui/items/black_sun.png", "time": 5, "weak": {"magical": 0.18}},
     "duality": {"name": "Duality", "icon": "ui/items/duality.png", "stacks": 50, "time": "any", "weak": {"magical": 0.015}},
-    "exposure": {"name": "Exposed", "icon": "ui/items/escalating_exposure.png", "stacks": "any", "time": 20, "weak": {"magical": 0.01}},
+    "exposure": {"name": "Exposed", "icon": "ui/items/escalating_exposure.png", "stacks": "any", "time": 20, "weak": {"magical": 0.012}},
     "hexed": {"name": "Hexed", "icon": "ui/items/slowing_hex.png", "time": 7, "slow": 0.2, "anchor": true},
     "drumbeat": {"name": "Drumbeat", "icon": "ui/items/war_drum.png", "good": true, "time": 5, "rate": 0.3},
     "momentum": {"name": "Momentum", "icon": "ui/items/hair_trigger.png", "good": true, "time": 2.5, "boost": 0.2}
@@ -23,7 +23,7 @@
   "items": [
     // ---- weapon
     {"id": "whetstone", "name": "Whetstone", "tier": 1, "group": "weapon", "stats": {"damage": {"physical": 0.1}}},
-    {"id": "quick_strap", "name": "Quick Strap", "tier": 1, "group": "weapon", "stats": {"rate": 0.12}},
+    {"id": "quick_strap", "name": "Quick Strap", "tier": 1, "group": "weapon", "stats": {"rate": 0.15}},
     {"id": "spare_pouch", "name": "Spare Pouch", "tier": 1, "group": "weapon", "stats": {"ammo": 0.4}},
     {"id": "barbed_edge", "name": "Barbed Edge", "tier": 2, "group": "weapon", "about": "Your next weapon hit makes them bleed for 10 damage over 4 seconds.",
      "power": {"when": "weapon_hit", "cooldown": 6, "strike": {"bleed": 2.5, "bleedTime": 4, "type": "physical", "fx": "bleed"}}},
@@ -54,23 +54,23 @@
     // ---- body
     {"id": "thick_hide", "name": "Thick Hide", "tier": 1, "group": "body", "best": "early on, against everybody", "stats": {"health": 22}},
     {"id": "worn_boots", "name": "Worn Boots", "tier": 1, "group": "body", "best": "if you keep your distance", "stats": {"speed": 0.12, "dash": 0.1}},
-    {"id": "field_dressing", "name": "Field Dressing", "tier": 1, "group": "body", "best": "in long fights, and if you heal yourself", "stats": {"regen": 1, "mend": 0.2}},
+    {"id": "field_dressing", "name": "Field Dressing", "tier": 1, "group": "body", "best": "in long fights, and if you heal yourself", "stats": {"regen": 0.7, "mend": 0.2}},
 
     {"id": "iron_ribs", "name": "Iron Ribs", "tier": 2, "group": "body", "best": "against guns and blades", "from": "thick_hide", "stats": {"health": 10, "resist": {"physical": 0.3}}},
     {"id": "warded_cloak", "name": "Warded Cloak", "tier": 2, "group": "body", "best": "against magic", "stats": {"resist": {"magical": 0.38}, "tough": 0.15}},
     {"id": "runners_greaves", "name": "Runner's Greaves", "tier": 2, "group": "body", "best": "against those who have to get close", "from": "worn_boots", "about": "When you are hit, you run 40% faster for 2 seconds.",
      "stats": {"speed": 0.12, "dash": 0.3}, "power": {"when": "hurt", "cooldown": 8, "effects": [{"kind": "aid", "haste": 0.4, "hasteTime": 2, "fx": "runner_dust"}]}},
-    {"id": "effect_veiler", "name": "Effect Veiler", "tier": 2, "group": "body", "best": "against stacks, bleeding and slows", "about": "Takes every harmful effect and all of its stacks off you, even while you are stunned.",
-     "stats": {"vigor": 0.09, "damage": {"magical": 0.07}}, "power": {"when": "key", "cooldown": 60, "stunned": true, "bot": {"when": "held"},
+    {"id": "effect_veiler", "name": "Effect Veiler", "tier": 2, "group": "body", "best": "against stacks, bleeding and slows", "about": "Takes every harmful effect and all of its stacks off you. Doesn't work while you are stunned.",
+     "stats": {"vigor": 0.09, "damage": {"magical": 0.07}}, "power": {"when": "key", "cooldown": 60, "bot": {"when": "held"},
       "effects": [{"kind": "aid", "cleanse": true, "fx": "steel_veil"}]}},
 
     {"id": "rift_stone", "name": "Rift Stone", "tier": 2, "group": "body", "best": "to get in or out in a moment", "about": "Slip up to 5.5 metres towards your aim. Nothing hits you on the way.",
      "stats": {"cooldown": 0.08, "dash": 0.08}, "power": {"when": "key", "cooldown": 15, "bot": {"when": "far", "range": 6},
       "effects": [{"kind": "dash", "range": 5.5, "duration": 0.12, "invulnerable": true, "toAim": true, "fx": "shadow_rift"}]}},
 
-    {"id": "last_flask", "name": "Last Flask", "tier": 3, "group": "body", "best": "in long fights, and if you heal yourself", "from": "field_dressing", "about": "Below 30% health it heals you for 28.",
-     "stats": {"regen": 1, "mend": 0.4}, "power": {"when": "low", "share": 0.3, "cooldown": 65, "effects": [{"kind": "aid", "heal": 28, "fx": "blood_flask"}]}},
-    {"id": "shackle_breaker", "name": "Shackle Breaker", "tier": 3, "group": "body", "best": "against stuns and slows", "about": "Break free of every bad effect, even while stunned, get back 25 health and run 40% faster for 2 seconds.",
+    {"id": "last_flask", "name": "Last Flask", "tier": 3, "group": "body", "best": "in long fights, and if you heal yourself", "from": "field_dressing", "about": "Below 30% health it heals you for 20.",
+     "stats": {"regen": 0.5, "mend": 0.4}, "power": {"when": "low", "share": 0.3, "cooldown": 65, "effects": [{"kind": "aid", "heal": 20, "fx": "blood_flask"}]}},
+    {"id": "shackle_breaker", "name": "Shackle Breaker", "tier": 3, "group": "body", "best": "against stuns and slows", "from": "effect_veiler", "about": "Break free of every bad effect, even while stunned, get back 25 health and run 40% faster for 2 seconds.",
      "stats": {"health": 15, "tough": 0.5}, "power": {"when": "key", "cooldown": 14, "stunned": true, "bot": {"when": "held"},
       "effects": [{"kind": "aid", "cleanse": true, "heal": 25, "haste": 0.4, "hasteTime": 2, "fx": "steel_shackles"}]}},
 
@@ -115,7 +115,7 @@
     {"id": "giant_killer", "name": "Giant Killer", "tier": 3, "group": "weapon", "about": "Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most.",
      "stats": {"damage": {"physical": 0.1}}, "trick": {"kind": "giant", "amount": 0.01, "most": 3}},
     {"id": "marksman", "name": "Marksman", "tier": 2, "group": "weapon", "about": "Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again.",
-     "stats": {"damage": {"physical": 0.15}, "rate": -0.35}, "trick": {"kind": "streak", "most": 1000, "stats": {"damage": {"physical": 0.1}}}},
+     "stats": {"damage": {"physical": 0.15}, "rate": -0.2}, "trick": {"kind": "streak", "most": 1000, "stats": {"damage": {"physical": 0.1}}}},
     {"id": "edge_of_ruin", "name": "Edge of Ruin", "tier": 4, "group": "weapon", "about": "The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed.",
      "stats": {"damage": {"physical": 0.15, "magical": 0.15}, "leech": {"physical": 0.08, "magical": 0.08}},
      "trick": {"kind": "ruin", "stats": {"damage": {"physical": 0.9, "magical": 0.9}, "rate": 0.35, "speed": 0.2}}},
@@ -142,7 +142,7 @@
     {"id": "moth_jar", "name": "Moth Jar", "tier": 2, "group": "abilities", "about": "Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds.",
      "trick": {"kind": "moths", "most": 3, "time": 5, "range": 6},
      "power": {"when": "own", "cooldown": 0.5, "effects": [{"kind": "projectile", "damage": 6, "speed": 11, "range": 8, "radius": 0.25, "fx": "bone_moth"}]}},
-    {"id": "escalating_exposure", "name": "Escalating Exposure", "tier": 3, "group": "abilities", "about": "Magical damage you deal leaves a stack on whoever takes it, one every 0.5 seconds at most and with no limit. For each one they take 1% more magical damage. All stacks go once no new one came for 20 seconds.",
+    {"id": "escalating_exposure", "name": "Escalating Exposure", "tier": 3, "group": "abilities", "about": "Magical damage you deal leaves a stack on whoever takes it, one every 0.5 seconds at most and with no limit. For each one they take 1.2% more magical damage. All stacks go once no new one came for 20 seconds.",
      "stats": {"damage": {"magical": 0.1}, "cooldown": 0.15}, "power": {"when": "own", "cooldown": 0.5}, "trick": {"kind": "expose", "apply": [{"what": "exposure"}]}},
     {"id": "seeing_double", "name": "Seeing Double", "tier": 2, "group": "abilities", "from": "long_candle", "about": "Adds half as many stacks again to every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have.",
      "stats": {"effects": 0.15}, "trick": {"kind": "double", "range": 9, "amount": 0.5},
@@ -154,7 +154,7 @@
      "stats": {"cooldown": 0.12}, "trick": {"kind": "mirror", "range": 12},
      "power": {"when": "key", "cooldown": 18, "bot": {"when": "far", "range": 4}, "strike": {"damage": 8, "slow": 0.4, "slowTime": 4, "fx": "shadow_mirror"}}},
     {"id": "red_thread", "name": "Red Thread", "tier": 4, "group": "abilities", "about": "Deals 10 damage to an opponent within 9 metres and ties them to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres.",
-     "stats": {"health": 30, "damage": {"magical": 0.2}, "cooldown": 0.12}, "trick": {"kind": "thread", "time": 6, "amount": 0.5, "most": 6, "range": 9},
+     "stats": {"health": 10, "damage": {"magical": 0.2}, "cooldown": 0.12}, "trick": {"kind": "thread", "time": 6, "amount": 0.5, "most": 6, "range": 9},
      "power": {"when": "key", "cooldown": 60, "bot": {"when": "near", "range": 7}, "strike": {"damage": 10, "fx": "blood_thread"}}},
 
     // ---- Items that are bound to one ability of their owner ("imbue")
@@ -168,7 +168,7 @@
     {"id": "winter_seal", "name": "Winter Seal", "tier": 3, "group": "abilities", "from": "ember_seal", "about": "A hit with the imbued ability slows by 45% for 2 seconds.",
      "stats": {"health": 15}, "imbue": {"damage": {"physical": 0.3, "magical": 0.3}}, "power": {"when": "ability_hit", "cooldown": 3, "strike": {"slow": 0.45, "slowTime": 2, "fx": "frost_seal"}}},
     {"id": "car_battery", "name": "Car Battery", "tier": 3, "group": "abilities", "about": "When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that.",
-     "imbue": {"twice": true, "cooldown": -0.25, "damage": {"magical": 0.15}}},
+     "imbue": {"twice": true, "cooldown": -0.15, "damage": {"magical": 0.15}}},
     {"id": "magical_arsenal", "name": "Magical Arsenal", "tier": 3, "group": "weapon", "about": "After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage.",
      "stats": {"ammo": 0.1}, "imbue": {}, "trick": {"kind": "arsenal", "time": 4, "amount": 1, "stats": {"rate": 0.4}}, "power": {"when": "cast", "cooldown": 0.5}},
     {"id": "crown_seal", "name": "Crown Seal", "tier": 4, "group": "abilities", "from": "hollow_seal", "stats": {"health": 35, "damage": {"physical": 0.1, "magical": 0.1}}, "imbue": {"damage": {"physical": 0.5, "magical": 0.5}, "cooldown": 0.4, "leech": {"physical": 0.35, "magical": 0.35}}}

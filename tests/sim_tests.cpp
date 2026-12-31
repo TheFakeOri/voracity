@@ -2551,7 +2551,9 @@ TEST(items, stacks_scars_and_streaks) {
     CHECK(b.at(0).health > 0 && b.w.resist(b.at(0), DamageType::Magical) > .9f && b.w.resist(b.at(0), DamageType::Magical) <= .99f); }
   { CharacterDef a = c; a.abilities[Skill].effects[0].stun = 3; Bench b({-3.5f, 0}, a); b.give(0, "effect_veiler"), b.give(1, "duality"); NEAR(b.w.most(b.at(0)), 1090, .01);
     b.in[1].hold[Skill] = true; for (int i = 0; i < 60 && b.at(0).stunned <= 0; ++i) b.step(); b.in[1].hold[Skill] = false; b.blow(1, Attack);
-    CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1); b.use(0); CHECK(b.at(0).lasting.empty() && b.at(0).stunned <= 0); NEAR(b.at(0).itemWait[b.w.keyed(b.at(0), 0)], 60, .1); }
+    CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1); b.use(0); CHECK(b.at(0).stunned > 0 && stacks(b, 0, "duality") == 1 && b.at(0).itemWait[b.w.keyed(b.at(0), 0)] <= 0);      // not while stunned
+    while (b.at(0).stunned > 0) b.step();
+    b.step(5), b.use(0); CHECK(b.at(0).lasting.empty()); NEAR(b.at(0).itemWait[b.w.keyed(b.at(0), 0)], 60, .1); }
   { CharacterDef a = c; a.abilities[Attack].effects[0].bleed = 1, a.abilities[Attack].effects[0].bleedTime = 8; Bench b({-3.5f, 0}, a); b.give(0, "seeing_double"); const int i = b.w.keyed(b.at(0), 0);
     b.use(0); CHECK(b.at(0).itemWait[i] == 0);                                  // nothing to double, so it stays ready
     const auto quick = [&] { b.tap(0, Attack, 35); };
@@ -2563,7 +2565,7 @@ TEST(items, stacks_scars_and_streaks) {
   gun.abilities[Attack].shells = 100, gun.abilities[Attack].reload = 1;
   { Bench b({-3.5f, 0}, gun); const int i = b.give(0, "marksman");
     for (int n = 0; n < 5; ++n) { NEAR(b.blow(0, Attack), 10 * (1.15f + .1f * float(n)), .01); NEAR(b.at(0).itemTally[i], n + 1, .01); }
-    NEAR(b.w.cooldown(b.at(0), Attack, 0), .2f / .65f, 1e-4); NEAR(b.w.reloadTime(b.at(0), 0), 1, 1e-4);
+    NEAR(b.w.cooldown(b.at(0), Attack, 0), .2f / .8f, 1e-4); NEAR(b.w.reloadTime(b.at(0), 0), 1, 1e-4);
     b.in[0].aim = {-5, 5}; b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 0); b.in[0].aim = {-3.5f, 0}; NEAR(b.blow(0, Attack), 11.5f, .01); }
   { CharacterDef shot = gun; shot.abilities[Attack].effects[0].count = 7, shot.abilities[Attack].effects[0].fan = 2; Bench b({-3.5f, 0}, shot); const int i = b.give(0, "marksman"); b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 1); b.tap(0, Attack, 90); CHECK(b.at(0).itemTally[i] == 2); }      // one of the pellets is enough
   { Bench b; const int i = b.w.shop().find("marksman"); CHECK(!b.w.suits(b.at(0), i)); }
@@ -2602,23 +2604,23 @@ TEST(items, magic_leaves_them_exposed) {
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "escalating_exposure");
     b.blow(0, Attack); CHECK(stacks(b.w, 1, "exposure") == 0);                 // that was no magic
     NEAR(b.blow(0, Skill), 11, .01); CHECK(stacks(b.w, 1, "exposure") == 1 && stacks(b.w, 0, "exposure") == 0);
-    NEAR(b.blow(0, Skill), 11 * 1.01f, .01); CHECK(stacks(b.w, 1, "exposure") == 2); NEAR(b.at(0).itemFor[i], .5f, 1e-4);
+    NEAR(b.blow(0, Skill), 11 * 1.012f, .01); CHECK(stacks(b.w, 1, "exposure") == 2); NEAR(b.at(0).itemFor[i], .5f, 1e-4);
     b.step(16 * 60); CHECK(stacks(b.w, 1, "exposure") == 2); b.step(2 * 60); CHECK(stacks(b.w, 1, "exposure") == 0); }
   { CharacterDef a = c; a.abilities[Skill].effects[0].burn = 0, a.abilities[Skill].effects[0].bleed = 1, a.abilities[Skill].effects[0].bleedTime = 60;       // hurts for a long time, and leaves one every 0.5 seconds at most
     Bench b({-3.5f, 0}, a); b.give(0, "escalating_exposure"); b.tap(0, Skill, 0); while (!stacks(b.w, 1, "exposure")) b.step();
     b.step(9 * 60); const int n = stacks(b.w, 1, "exposure"); CHECK(n >= 17 && n <= 20); b.step(45 * 60);
     const int many = stacks(b.w, 1, "exposure"); CHECK(many >= 100 && many <= 112);                                      // there is no limit
-    NEAR(b.w.resist(b.at(1), DamageType::Magical), -.01f * float(many), 1e-3); }
+    NEAR(b.w.resist(b.at(1), DamageType::Magical), -.012f * float(many), 1e-3); }
   { Bench b({-3.5f, 0}, c); b.give(0, "escalating_exposure"), b.blow(0, Skill);                                       // a great many of them, saved and sent to somebody else
     Status& s = const_cast<Fighter&>(b.at(1)).lasting[0]; CHECK(b.w.lasting(s.kind).id == "exposure" && !b.w.lasting(s.kind).limited());
     s.stacks = 400; const std::vector<uint8_t> kept = b.w.save();
-    NEAR(b.blow(0, Skill), 11 * 5, .05); CHECK(stacks(b.w, 1, "exposure") == 401);
+    NEAR(b.blow(0, Skill), 11 * 5.8f, .05); CHECK(stacks(b.w, 1, "exposure") == 401);
     CHECK(b.w.load(kept) && stacks(b.w, 1, "exposure") == 400); }
   { Bench b({-3.5f, 0}, c); b.give(0, "escalating_exposure");                  // together with the other two that do the same: they add up, nothing multiplies
     Fighter& t = const_cast<Fighter&>(b.at(1));
     const auto kind = [&](const char* id) { for (int k = 0; k < 64; ++k) if (b.w.lasting(k).id == id) return k; return -1; };
     t.lasting = {Status{Lit, 40, 30, 30, 1, 0, -1, .5f}, Status{kind("duality"), 20, 30, 30, 1, 0, -1, .5f}, Status{kind("exposure"), 10, 30, 30, 1, 0, -1, .5f}};
-    NEAR(b.w.resist(t, DamageType::Magical), -(.2f + .3f + .1f), 1e-4); NEAR(b.w.resist(t, DamageType::Physical), 0, 1e-4); }
+    NEAR(b.w.resist(t, DamageType::Magical), -(.2f + .3f + .12f), 1e-4); NEAR(b.w.resist(t, DamageType::Physical), 0, 1e-4); }
   CharacterDef wide = c;
   wide.abilities[Skill] = once("wave", effect(EffectKind::AreaBurst), 1);
   wide.abilities[Skill].effects[0].radius = 5;
@@ -2668,7 +2670,7 @@ TEST(items, bound_to_one_ability) {
   // The battery: twice in a row, for longer, and only where that is of use
   { Bench b({-3.5f, 0}, c); const int i = b.give(0, "car_battery"), item = b.w.shop().find("car_battery");
     CHECK(b.w.imbues(b.at(0), item, Skill) && b.w.imbues(b.at(0), item, Dash) && !b.w.imbues(b.at(0), item, Skill3));
-    b.order(0, imbuing(i, Skill)); NEAR(b.w.cooldown(b.at(0), Skill, 0), 2.5f, 1e-3); NEAR(b.w.cooldown(b.at(0), Skill2, 0), 6, 1e-3);
+    b.order(0, imbuing(i, Skill)); NEAR(b.w.cooldown(b.at(0), Skill, 0), 2.3f, 1e-3); NEAR(b.w.cooldown(b.at(0), Skill2, 0), 6, 1e-3);
     const float before = b.at(1).health; b.tap(0, Skill, 20); NEAR(before - b.at(1).health, 11.5f, .01); b.step(30); NEAR(before - b.at(1).health, 23, .01); CHECK(b.count(EventKind::ItemSprung) == 1); b.step(200); NEAR(before - b.at(1).health, 23, .01);
     NEAR(b.blow(0, Skill2), 10, .01); }
   { Bench b({3, 0}, c); const int i = b.give(0, "car_battery"); b.order(0, imbuing(i, Dash)); const vec2 from = b.at(0).pos; Bench d({3, 0}, c); d.tap(0, Dash, 90); b.tap(0, Dash, 90); const float once = glm::distance(d.at(0).pos, from); CHECK(once > 1); NEAR(glm::distance(b.at(0).pos, from), 2 * once, .4); }

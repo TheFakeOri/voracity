@@ -577,11 +577,11 @@ Thirty-nine regular items:
 | Tier | Group | Item | Cooldown | What it does |
 |---|---|---|---|---|
 | I | Weapon | Whetstone | Passive | +10% physical damage. |
-| I | Weapon | Quick Strap | Passive | +12% attack speed. |
+| I | Weapon | Quick Strap | Passive | +15% attack speed. |
 | I | Weapon | Spare Pouch | Passive | +40% max ammo. |
 | I | Body | Thick Hide | Passive | +22 health. Best early on, against everybody. |
 | I | Body | Worn Boots | Passive | +12% run speed, -10% dash cooldown. Best if you keep your distance. |
-| I | Body | Field Dressing | Passive | +1 health per second, +20% healing received. Best in long fights, and if you heal yourself. |
+| I | Body | Field Dressing | Passive | +0.7 health per second, +20% healing received. Best in long fights, and if you heal yourself. |
 | I | Abilities | Chipped Focus | Passive | +10% magical damage. |
 | I | Abilities | Clockwork Charm | Passive | -10% ability cooldowns. |
 | I | Abilities | Long Candle | Passive | Effects you cause last 15% longer, shields, fire, traps, creatures and forms last 15% longer. |
@@ -595,7 +595,7 @@ Thirty-nine regular items:
 | II | Body | Iron Ribs (from Thick Hide) | Passive | +10 health, -30% physical damage taken. Best against guns and blades. |
 | II | Body | Warded Cloak | Passive | -38% magical damage taken, effects on you end 15% sooner. Best against magic. |
 | II | Body | Runner's Greaves (from Worn Boots) | Passive, 8 s | +12% run speed, -30% dash cooldown. When you are hit, you run 40% faster for 2 seconds. Best against those who have to get close. |
-| II | Body | Effect Veiler | Active, 60 s | +9% max health, +7% magical damage. Takes every harmful effect and all of its stacks off you, even while you are stunned. Best against stacks, bleeding and slows. |
+| II | Body | Effect Veiler | Active, 60 s | +9% max health, +7% magical damage. Takes every harmful effect and all of its stacks off you. Doesn't work while you are stunned. Best against stacks, bleeding and slows. |
 | II | Body | Rift Stone | Active, 15 s | -8% ability cooldowns, -8% dash cooldown. Slip up to 5.5 metres towards your aim. Nothing hits you on the way. Best to get in or out in a moment. |
 | II | Abilities | Grim Primer (from Chipped Focus) | Passive | +26% magical damage, 10% of magical damage dealt back as health. |
 | II | Abilities | Tide Glass (from Clockwork Charm) | Passive | -25% ability cooldowns, -12% dash cooldown, -12% item cooldowns. |
@@ -604,8 +604,8 @@ Thirty-nine regular items:
 | III | Weapon | Thunder Nail (from Barbed Edge) | Passive, 11 s | +12% physical damage. Your next weapon hit strikes everybody around them for 11 damage and stuns for 0.25 seconds. |
 | III | Weapon | War Drum | Active, 24 s | +12% attack speed. Beat it to run 25% faster, attack 30% faster and deal 30% more damage for 5 seconds. |
 | III | Weapon | Endless Belt (from Drum Magazine) | Passive | +12% physical damage, +15% attack speed, +120% max ammo. |
-| III | Body | Last Flask (from Field Dressing) | Passive, 65 s | +1 health per second, +40% healing received. Below 30% health it heals you for 28. Best in long fights, and if you heal yourself. |
-| III | Body | Shackle Breaker | Active, 14 s | +15 health, effects on you end 50% sooner. Break free of every bad effect, even while stunned, get back 25 health and run 40% faster for 2 seconds. Best against stuns and slows. |
+| III | Body | Last Flask (from Field Dressing) | Passive, 65 s | +0.5 health per second, +40% healing received. Below 30% health it heals you for 20. Best in long fights, and if you heal yourself. |
+| III | Body | Shackle Breaker (from Effect Veiler) | Active, 14 s | +15 health, effects on you end 50% sooner. Break free of every bad effect, even while stunned, get back 25 health and run 40% faster for 2 seconds. Best against stuns and slows. |
 | III | Abilities | Endless Wick (from Long Candle) | Passive, 8 s | -8% ability cooldowns, effects you cause last 35% longer, shields, fire, traps, creatures and forms last 35% longer. Using an ability gives you a shield of 15 for 3 seconds. |
 | III | Abilities | Widening Echo (from Spilled Ink) | Passive | +20 health, +35% ability size. |
 | IV | Weapon | Gallows Edge (from Butcher's Hone) | Passive, 3 s | +45% physical damage. A weapon hit that leaves them below 15% health kills them. |
@@ -625,7 +625,7 @@ Twenty items with a rule of their own, marked with a small golden claw in the sh
 | I | Abilities | Nest Egg | Active, 1 s | +0.5 health per second, -35% damage, +4% run speed. It is worth half its price and gains 8 gold per second while a round is fought. Hatch it in the shop, or in 2 undisturbed seconds of a fight: you get its gold, and for every 50 it has gained a random bonus for the rest of the match. Later rounds give bigger ones. |
 | I | Abilities | Crooked Coin | Passive | An ability has a 15% chance to be ready again at once. Doesn't work for the ultimate. |
 | II | Weapon | Winner's Ledger | Passive | +8% damage. Every round you win while you carry it adds a line: 7% more damage of both kinds for the rest of the match. It holds four lines. |
-| II | Weapon | Marksman | Passive | +15% physical damage, -35% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
+| II | Weapon | Marksman | Passive | +15% physical damage, -20% attack speed. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing takes it all away again. |
 | II | Body | Bitter Kettle | Active, 8 s | +5 health. Keeps half of the damage you take, up to 32. Pour it out to deal that much to everybody within 3 metres. Best against those who fight up close. |
 | II | Abilities | Moth Jar | Passive | Three moths keep you company and fly at opponents within 6 metres for 6 damage each. A new one hatches every 5 seconds. |
 | II | Abilities | Seeing Double (from Long Candle) | Active, 120 s | Effects you cause last 15% longer. Adds half as many stacks again to every harmful effect on the opponent closest to your aim, up to 9 metres away. No effect gets more stacks than it can have. |
@@ -634,16 +634,16 @@ Twenty items with a rule of their own, marked with a small golden claw in the sh
 | III | Weapon | Duality | Passive | +10% damage. Every weapon hit that deals physical damage leaves a stack on them, up to 50. For each one they take 1.5% more magical damage. They stay until the end of the round. |
 | III | Weapon | Giant Killer | Passive | +10% physical damage. Every bullet that hits an opponent also deals 1% of their max health. The pellets of one shotgun shot add up to 3% at most. |
 | III | Body | Way Lantern | Active, 22 s | +15 health. Leave a light where you stand. Press again within 6 seconds to return to it and get back 75% of the health you lost since. Best to rush in and get out again. |
-| III | Abilities | Escalating Exposure | Passive | +10% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, one every 0.5 seconds at most and with no limit. For each one they take 1% more magical damage. All stacks go once no new one came for 20 seconds. |
+| III | Abilities | Escalating Exposure | Passive | +10% magical damage, -15% ability cooldowns. Magical damage you deal leaves a stack on whoever takes it, one every 0.5 seconds at most and with no limit. For each one they take 1.2% more magical damage. All stacks go once no new one came for 20 seconds. |
 | III | Abilities | Trading Mirror | Active, 18 s | -12% ability cooldowns. Change places with the opponent closest to your aim, up to 12 metres away. They take 8 damage and are slowed by 40% for 4 seconds. |
 | IV | Weapon | Edge of Ruin | Passive | +15% damage, 8% of damage dealt back as health. The closer you are to death, the harder you fight: up to 90% more damage of both kinds, 35% faster attacks and 20% more speed. |
 | IV | Body | Turncoat | Active, 1.5 s | +40 health. Turn it whenever you like. Lead side: 35% less damage taken, 10% slower. Silk side: 25% more damage dealt, 18% faster. Best if you turn it at the right moment. |
 | IV | Body | Escalating Resilience (from Warded Cloak) | Passive | +25% max health. For every 1% of your health that is missing you take 1% less magical damage, up to 99%. Best against magic. |
-| IV | Abilities | Red Thread | Active, 60 s | +30 health, +20% magical damage, -12% ability cooldowns. Deals 10 damage to an opponent within 9 metres and ties them to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
+| IV | Abilities | Red Thread | Active, 60 s | +10 health, +20% magical damage, -12% ability cooldowns. Deals 10 damage to an opponent within 9 metres and ties them to you for 6 seconds. They suffer half of the damage you take, and can't get farther away than 6 metres. |
 
 Three that depend on numbers:
 
-- Escalating Exposure counts all magical damage you deal: abilities, burning, items and creatures. Everybody struck at the same moment gets a stack. It adds up with Duality and Hask's light: 10 stacks of each are 30% more magical damage.
+- Escalating Exposure counts all magical damage you deal: abilities, burning, items and creatures. Everybody struck at the same moment gets a stack. It adds up with Duality and Hask's light: 10 stacks of each are 32% more magical damage.
 - Ability size widens blasts, shots, blade swings, fires, traps and fields. Ability range is how far an ability, or whoever leaps with it, gets. Neither changes the weapon, the damage or how long a leap takes, and the dash only gains from a Vast Seal. Nothing gets more than three times as large. The circles on the ground and the details of an ability show the new size.
 - Giant Killer's extra damage has the type of the bullet and grows with your damage bonuses. It is only offered to fighters whose weapon needs ammo.
 
@@ -665,7 +665,7 @@ Nine imbue items. Each is bound to one ability of yours, and changes only that o
 | III | Weapon | Magical Arsenal | Imbue, 0.5 s | +10% max ammo. After you use the imbued ability you attack 40% faster for 4 seconds, and every shot of your weapon deals 1 more magical damage. |
 | III | Body | Warding Seal (from Moss Seal) | Imbue, 7 s | +10 health. Using the imbued ability gives you a shield of 30 for 3 seconds, and you run 25% faster for 2 seconds. Best to rush in with an ability. |
 | III | Abilities | Winter Seal (from Ember Seal) | Imbue, 3 s | The imbued ability: +30% damage. +15 health. A hit with the imbued ability slows by 45% for 2 seconds. |
-| III | Abilities | Car Battery | Imbue | The imbued ability goes off twice, +25% cooldown, +15% magical damage. When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that. |
+| III | Abilities | Car Battery | Imbue | The imbued ability goes off twice, +15% cooldown, +15% magical damage. When you use the imbued ability, it goes off a second time right afterwards. Only for abilities that gain something from that. |
 | IV | Abilities | Crown Seal (from Hollow Seal) | Imbue | The imbued ability: +50% damage, 35% of damage dealt back as health, -40% cooldown. +35 health, +10% damage. |
 
 - When you buy or draft one, you choose the ability: any but the basic attack that gains something from it. Each card shows its damage and cooldown before and after.
