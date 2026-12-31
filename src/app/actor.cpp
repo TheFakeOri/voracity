@@ -71,8 +71,7 @@ void Actor::fade(Track& t, float dt) const {
 
 void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due) {
   if (!kit_) return;
-  const float speed = glm::length(in.vel), heading = angleOf(in.vel);
-  const bool moving = speed > .4f;
+  const bool moving = glm::length(in.vel) > .4f;
   // Once the ability is over the rest of its move is only a follow-through: it ends in the upper body while the legs already run.
   const bool casting = top_.ability && in.casting, whole = top_.move && !top_.move->upper && !top_.stay;
   top_.over = casting ? 0 : top_.over + dt;
@@ -81,6 +80,40 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
     top_.loose = approach(top_.loose, splits && moving ? 1.f : 0.f, dt / kLoosen);
     if (!casting && moving && (splits ? top_.over > kFollow : top_.time > .15f)) top_.leaving = true;
   }
+  stride(in, weapon, dt);
+  if (in.under && !in.under->clips.empty() && under_.move != in.under) under_ = {in.under, in.under->clips.front(), 0, 1, under_.weight * .5f};
+  if (under_.move) {
+    under_.time = std::fmod(in.clock >= 0 ? in.clock : under_.time + dt, std::max(under_.move->length, .01f));
+    under_.weight = approach(under_.weight, in.under ? 1.f : 0.f, dt / (in.under ? kSettles : kFadeOut));
+    if (under_.weight <= 0) under_ = {};
+  }
+
+  // The move on top, and what is due in it.
+  fade(top_, dt);
+  for (Track& t : below_) fade(t, dt);
+  std::erase_if(below_, [](const Track& t) { return t.weight <= 0; });
+  if (top_.move && !(top_.leaving && top_.time < top_.move->length * .6f)) {
+    const Move& m = *top_.move;
+    uint32_t bit = 1;
+    const auto cue = [&](float at, Cue::Kind kind, int index) { if (top_.time >= at && !(fired_ & bit)) { fired_ |= bit; due.push_back({kind, index, &m}); } bit <<= 1; };
+    for (size_t i = 0; i < m.spawns.size(); ++i) cue(m.spawns[i].at, Cue::SpawnProp, int(i));
+    if (m.glowAt >= 0) cue(m.glowAt, Cue::Glow, 0);
+    if (nextWeapon_ >= 0) cue(m.strike, Cue::SwapWeapon, nextWeapon_);
+  }
+  if (top_.move && top_.leaving && top_.weight <= 0) { top_ = {}; own_ = {}; }
+}
+void Actor::mimic(const Actor& lead, const Drive& in, float dt) {
+  if (!lead.kit_) return;
+  const Actor was = kit_ ? *this : lead;
+  *this = lead;
+  facing_ = was.facing_, turn_ = was.turn_, moving_ = was.moving_, phase_ = was.phase_, idle_ = was.idle_;
+  std::copy(std::begin(was.dir_), std::end(was.dir_), std::begin(dir_));
+  lock_ = wrapAngle(in.aim + lead.lock_ - lead.looking());     // a move for the whole body goes the way it goes with the other one
+  stride(in, lead.weapon_, dt);
+}
+void Actor::stride(const Drive& in, int weapon, float dt) {
+  const float speed = glm::length(in.vel), heading = angleOf(in.vel);
+  const bool moving = speed > .4f;
   const Move* now = busy() ? top_.move : nullptr;
   const bool legs = !now || now->upper || top_.loose > .5f;    // are free to run
 
@@ -109,37 +142,17 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
   if (stance != stance_) { oldStance_ = stance_; stance_ = stance; fadeStance_ = 0; }
   fadeStance_ = std::min(1.f, fadeStance_ + dt / .18f);
   const Stance& s = kit_->stances[size_t(stance_)];
-  float stride = 0;
+  float length = 0;
   for (int i = 0; i < 4; ++i) {
     const float w = kit_->strafe ? std::max(0.f, 1 - std::abs(wrapAngle(along - float(i) * kAim)) / kAim) : i == 0 ? 1.f : 0.f;
     if (moving) dir_[i] += (w - dir_[i]) * damp(14, dt);
-    stride += dir_[i] * s.stride[i];
+    length += dir_[i] * s.stride[i];
   }
-  stride = std::max(.2f, stride);
+  length = std::max(.2f, length);
   if (moving_ <= 0) phase_ = 0;
-  phase_ += std::min(speed / stride, kMaxCycles) * dt * (backwards ? -1.f : 1.f);
+  phase_ += std::min(speed / length, kMaxCycles) * dt * (backwards ? -1.f : 1.f);
   phase_ -= std::floor(phase_);
   idle_ = in.clock >= 0 ? in.clock : idle_ + dt;
-  if (in.under && !in.under->clips.empty() && under_.move != in.under) under_ = {in.under, in.under->clips.front(), 0, 1, under_.weight * .5f};
-  if (under_.move) {
-    under_.time = std::fmod(in.clock >= 0 ? in.clock : under_.time + dt, std::max(under_.move->length, .01f));
-    under_.weight = approach(under_.weight, in.under ? 1.f : 0.f, dt / (in.under ? kSettles : kFadeOut));
-    if (under_.weight <= 0) under_ = {};
-  }
-
-  // The move on top, and what is due in it.
-  fade(top_, dt);
-  for (Track& t : below_) fade(t, dt);
-  std::erase_if(below_, [](const Track& t) { return t.weight <= 0; });
-  if (top_.move && !(top_.leaving && top_.time < top_.move->length * .6f)) {
-    const Move& m = *top_.move;
-    uint32_t bit = 1;
-    const auto cue = [&](float at, Cue::Kind kind, int index) { if (top_.time >= at && !(fired_ & bit)) { fired_ |= bit; due.push_back({kind, index, &m}); } bit <<= 1; };
-    for (size_t i = 0; i < m.spawns.size(); ++i) cue(m.spawns[i].at, Cue::SpawnProp, int(i));
-    if (m.glowAt >= 0) cue(m.glowAt, Cue::Glow, 0);
-    if (nextWeapon_ >= 0) cue(m.strike, Cue::SwapWeapon, nextWeapon_);
-  }
-  if (top_.move && top_.leaving && top_.weight <= 0) { top_ = {}; own_ = {}; }
 }
 
 void Actor::addTrack(const Track& t, std::vector<ClipLayer>& out) const {

@@ -288,7 +288,10 @@ std::vector<PadAim::Foe> Game::padFoes() const {
   const Fighter& me = world_->fighters()[size_t(me_)];
   for (size_t i = 0; i < views_.size(); ++i) {
     const Fighter& f = world_->fighters()[i];
-    if (f.team != me.team && f.act != Act::Dead && !absent(f) && views_[i].seen > .5f) foes.push_back({f.pos, world_->def(f.def).radius, {}, f.vel});
+    if (f.team != me.team && f.act != Act::Dead && !absent(f) && views_[i].seen > .5f) {
+      foes.push_back({f.pos, world_->def(f.def).radius, {}, f.vel});
+      if (i < feints_.size()) for (int n = 0; n < kFeints; ++n) if (feints_[i].there[n] > .5f) foes.push_back({feints_[i].walk[n].pos, world_->def(f.def).radius, {}, feints_[i].walk[n].vel});      // it knows no better than the player
+    }
   }
   return foes;
 }
@@ -1536,7 +1539,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     const Fighter& f = fighters[i];
     FighterView& v = views_[i];
     if (world_->def(f.self).swarm.exists() || f.fly) swarm(i, dt);
-    const bool visible = !docked(fighters[size_t(me_)]) && (lifted || f.team == fighters[me_].team || world_->canSee(fighters[me_], f));
+    const bool visible = !(i < feints_.size() && feints_[i].hidden > 0) && !docked(fighters[size_t(me_)]) && (lifted || f.team == fighters[me_].team || world_->canSee(fighters[me_], f));
     v.seen = std::clamp(v.seen + (visible ? dt : -dt) / .12f, 0.f, 1.f);
     v.drowned = std::max(0.f, v.drowned - dt / 1.6f), v.dread = f.act == Act::Dead ? approach(v.dread, 0, dt * 3.2f) : approach(v.dread, float(world_->dread(f)), dt * (4 + 2 * std::abs(v.dread - float(world_->dread(f))))), v.gaze = std::max(0.f, v.gaze - dt / .5f);
     v.off *= std::exp(-13.f * dt), v.offTurn *= std::exp(-13.f * dt);
@@ -1636,7 +1639,10 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   if (waits > .12f && waited_ <= .12f) for (size_t i = 0; i < views_.size(); ++i) views_[i].manner.begin(i % 2 ? Gesture::Neck : Gesture::Ready);
   waited_ = waits;
   std::vector<Life::Walker> walkers;                      // only who is in sight
-  for (size_t i = 0; i < fighters.size(); ++i) if (views_[i].seen > .5f && fighters[i].act != Act::Dead && !absent(fighters[i]) && !docked(fighters[i])) walkers.push_back({views_[i].pos, fighters[i].vel});
+  for (size_t i = 0; i < fighters.size(); ++i) if (views_[i].seen > .5f && fighters[i].act != Act::Dead && !absent(fighters[i]) && !docked(fighters[i])) {
+    walkers.push_back({views_[i].pos, fighters[i].vel});
+    if (i < feints_.size()) for (int n = 0; n < kFeints; ++n) if (feints_[i].there[n] > .5f) walkers.push_back({feints_[i].walk[n].pos, feints_[i].walk[n].vel});
+  }
   if (sounds_ && life_.scared()) sounds_->cue("scared", "crow", *life_.scared());
   life_.update(content_, *world_, views_[size_t(eye_)].pos, walkers, [&](glm::vec2 p) { return inView(p); }, content_.renderer->quality() == Quality::Low ? .6f : 1.f, dt);
   clockwork(dt), playhouse(dt);
@@ -1692,7 +1698,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (warping(p, style, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 3.f)), dt)) continue;
     effects_.projectile(p.id, shotPos(p), p.vel, p.radius, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 5.f)), style, dt, !p.effect.model.empty() || shot);
     if (size_t(p.owner) < feints_.size()) for (int n = 0; n < kFeints; ++n)
-      if (feints_[size_t(p.owner)].there[n] > .5f) effects_.projectile(kFeintKey * (n + 1) + p.id, shotPos(p) + feints_[size_t(p.owner)].off[n], p.vel, p.radius, 1.15f, style, dt, !p.effect.model.empty() || shot);
+      if (const auto at = astray(p, n)) effects_.projectile(kFeintKey * (n + 1) + p.id, glm::vec2(*at), dirOf(angleOf(p.vel) + at->z) * glm::length(p.vel), p.radius, 1.15f, style, dt, !p.effect.model.empty() || shot);
   }
   for (const Lob& l : world_->lobs())
     if (l.owner == me_ || inView(l.pos())) effects_.thrown(l.id, lobPos(l), l.effect.burn > 0, !l.landed(), dt);
@@ -2055,9 +2061,9 @@ void Game::throws(FrameScene& scene) const {
       if (p.sent > 0 || p.effect.wielded) i.rim = teamColor(p.team) * .4f;
       if (p.effect.wielded) scene.decals.push_back({DecalShape::Ring, shotPos(p), 0, {p.radius + .35f, .05f}, glm::vec4(teamColor(p.team), .7f), 1});
       scene.instances.push_back(i);
-      if (size_t(p.owner) < feints_.size()) for (int n = 0; n < kFeints; ++n) if (feints_[size_t(p.owner)].there[n] > .5f) {      // and those of the copies
+      if (size_t(p.owner) < feints_.size()) for (int n = 0; n < kFeints; ++n) if (const auto at = astray(p, n)) {      // and those of the copies
         Instance copy = i;
-        copy.transform = glm::translate(glm::mat4(1), ground(feints_[size_t(p.owner)].off[n])) * i.transform;
+        copy.transform = glm::rotate(glm::translate(glm::mat4(1), ground(glm::vec2(*at))), at->z, glm::vec3(0, 1, 0)) * glm::translate(glm::mat4(1), -ground(shotPos(p))) * i.transform;
         scene.instances.push_back(copy);
       }
       continue;
@@ -2711,7 +2717,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
     placed.emplace_back(at, room.y);
-    hud_.bar(scene, at, screen, toneOf(f.id), *world_, content_, f, views_[size_t(f.id)].health, hud_.lies().name(f.id, copy, crowd() ? nameOf(f.id) : world_->def(f.def).name), false, 0);
+    hud_.bar(scene, at, screen, toneOf(f.id), *world_, content_, f, views_[size_t(f.id)].health, copy <= kFeints && f.stunned > 0 ? "Stunned" : copy <= kFeints && f.blinded > .3f ? "Blinded" : hud_.lies().name(f.id, copy, crowd() ? nameOf(f.id) : world_->def(f.def).name), copy <= kFeints && (f.stunned > 0 || f.blinded > .3f), copy <= kFeints ? world_->due(f, fighters[size_t(me_)]) : 0.f);
   };
   if (!posed && !lens) {
     for (size_t i = 0; i < feints_.size() && i < fighters.size(); ++i) for (int n = 0; n < kFeints; ++n) if (feints_[i].there[n] > .5f && fighters[i].act != Act::Dead && views_[i].seen > .5f) alike(fighters[i], views_[i].pos + feints_[i].off[n], n + 1);

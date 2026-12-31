@@ -52,15 +52,15 @@ void Game::bear(size_t index, float dt) {
   }
 }
 
-void Game::step(size_t index, glm::vec2 way, bool heavy) {
-  const FighterView& v = views_[index];
-  if (v.up < .15f) life_.stir(v.pos, way, heavy ? 1.6f : .8f);
-  if (v.up < .15f && content_.covered && v.pos != glm::vec2(0)) {
-    const glm::vec4 ground = content_.renderer->coverAt(v.pos, content_.arena.look.coverHalf);      // moss, water, mist
-    if (ground.y > .45f) { effects_.splash(v.pos, way, heavy ? 1.f : .35f + .4f * ground.y); return; }
-    if (ground.x > .42f) effects_.rustle(v.pos, way, heavy ? 1.f : ground.x);
+void Game::step(size_t index, glm::vec2 way, bool heavy) { tread(views_[index].pos, views_[index].up, way, heavy); }
+void Game::tread(glm::vec2 pos, float up, glm::vec2 way, bool heavy) {
+  if (up < .15f) life_.stir(pos, way, heavy ? 1.6f : .8f);
+  if (up < .15f && content_.covered && pos != glm::vec2(0)) {
+    const glm::vec4 ground = content_.renderer->coverAt(pos, content_.arena.look.coverHalf);      // moss, water, mist
+    if (ground.y > .45f) { effects_.splash(pos, way, heavy ? 1.f : .35f + .4f * ground.y); return; }
+    if (ground.x > .42f) effects_.rustle(pos, way, heavy ? 1.f : ground.x);
   }
-  effects_.footstep(v.pos, way);
+  effects_.footstep(pos, way);
 }
 
 void Game::gesture(size_t index, const ItemDef& item, int other) {

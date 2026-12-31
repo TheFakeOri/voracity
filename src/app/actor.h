@@ -17,6 +17,7 @@ public:
   void hold(const Move&, bool repeat);                        // stays in this until something else begins
   void sights(float up) { sights_ = up; }                     // 0..1, how far the weapon is up at the eye
   void update(const Drive&, int weapon, float dt, std::vector<Cue>& due);
+  void mimic(const Actor& lead, const Drive&, float dt);      // instead of that: does the moves of another one, with legs of its own
 
   bool ready() const { return kit_ != nullptr; }
   bool busy() const { return top_.move && !top_.leaving; }
@@ -38,6 +39,7 @@ private:
   static constexpr size_t kBelow = 6;
   bool loosens(const Move&) const;                             // whether its legs can run on their own
   void fade(Track&, float dt) const;
+  void stride(const Drive&, int weapon, float dt);             // where it looks, and how the legs go
   void addTrack(const Track&, std::vector<ClipLayer>&) const;
   const Kit* kit_ = nullptr;
   Track under_;                                                // see Drive::under

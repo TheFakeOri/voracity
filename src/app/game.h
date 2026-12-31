@@ -207,6 +207,7 @@ private:
   void ail(size_t index, float dt);           // and what one sees of the effects on it
   void gesture(size_t index, const ItemDef&, int other);        // with the item it has just used
   void step(size_t index, glm::vec2 way, bool heavy);           // a foot comes down
+  void tread(glm::vec2 pos, float up, glm::vec2 way, bool heavy);
   void animate(size_t index, float dt);
   void animateActor(size_t index, float dt);
   void perform(size_t index, const Actor::Cue&);
@@ -293,7 +294,18 @@ private:
   void clockwork(FrameScene&) const;
   // Somebody nobody should look at, in court_view.cpp: what its opponents see that isn't there, and what that does to them.
   static constexpr int kFeints = 4;
-  struct Feint { glm::vec2 off[kFeints]{}; float there[kFeints]{}; };      // copies of a fighter that only this player sees: metres beside the real one, and how solid
+  // Copies of a fighter that only this player sees. They do its moves when it does them and otherwise walk about as they please. off, turn: metres and radians away from where the real one
+  // is seen; there: how solid.
+  struct Feint {
+    struct Walk { glm::vec2 pos{0}, vel{0}, go{0}; float facing = 0, wait = 0, step = 0, lost = 0; bool on = false; Actor actor; } walk[kFeints];
+    glm::vec2 off[kFeints]{}; float turn[kFeints]{}, there[kFeints]{};
+    float pace = 0, busy = 0, blink = 6, hidden = 0;       // how fast and how often the real one walks; seconds until all of them are gone for a moment, and for which they still are
+    bool moved = false;
+  };
+  // Its shots, which each of those throws as well: where the real one stood then, how far off the others were, and which way they looked.
+  struct Volley { int id = 0; glm::vec2 from{0}, off[kFeints]{}; float turn[kFeints]{}, far = 1; bool on[kFeints]{}; };
+  std::vector<Volley> volleys_;
+  uint32_t whim_ = 0x9E3779B9u;               // what they please, only for the picture
   std::vector<Feint> feints_;                 // by fighter
   float carcosa_ = 0, mad_ = 0, trance_ = 0, jolt_ = 0, surge_ = 0, wrench_ = 0;      // 0..1, how much of its light the stage has taken, how far the player is gone, how much of the third act shows, a blow against the mind that fades, how much of the picture falls into itself as that act begins, and a jerk through the interface
   void playhouse(const Event&, bool shown);
@@ -304,6 +316,9 @@ private:
   void stagger(FrameScene&, size_t index, size_t first) const;
   bool raves(const Fighter&) const;           // whether this player sees that it is losing its mind
   glm::vec2 flickers(const Fighter& king) const;
+  void wander(const Fighter& king, float dt);
+  std::optional<glm::vec3> astray(const Projectile&, int copy) const;      // where the shot of that copy is, and how far it is turned
+  float whim() { whim_ ^= whim_ << 13, whim_ ^= whim_ >> 17, whim_ ^= whim_ << 5; return float(whim_ & 0xffff) / 65535.f; }
   void outline(FrameScene&, const Shades&, size_t index, glm::vec3 color) const;
   void through(FrameScene&, const Energy& window) const;      // what is seen in it
   Energy windowLook() const;

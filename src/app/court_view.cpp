@@ -149,6 +149,126 @@ glm::vec2 Game::flickers(const Fighter& king) const {
   return dirOf(a) * ((calm_ ? .35f : .95f) * std::sin(in / kFor * kPi));
 }
 
+// Each copy walks as somebody with a keyboard and a grudge would: a few steps one way, a few another, a halt, never far from the distance the real one keeps, and around walls. When the real
+// one stands still, so do they, more or less. What they do with their hands is what it does, at the same moment, or one would only have to wait for the first blow.
+// Where they come from must not be seen. So whenever there is a new one, and every now and then anyway, all of them and the real one are gone for a blink, and some are elsewhere afterwards.
+void Game::wander(const Fighter& king, float dt) {
+  constexpr float kBlink = .27f, kApart = 1.8f;
+  const Fighter& me = this->me();
+  FighterView& v = views_[size_t(king.id)];
+  Feint& all = feints_[size_t(king.id)];
+  dt = std::min(dt, .05f);
+  const int count = posing() || replaying() ? 0 : std::min(kFeints, world_->figments(me, king));
+  const glm::vec2 mine = views_[size_t(me_)].pos, flicker = flickers(king), real = v.pos - flicker;
+  const float r = world_->def(king.def).radius, speed = glm::length(king.vel), far = std::clamp(glm::distance(mine, real), 2.3f, 8.5f);
+  const bool gone = king.act == Act::Dead || king.vanished > 0 || king.dashing, rooted = king.stunned > 0 || (v.actor.whole() && speed < .4f);
+  if (all.pace <= 0) all.pace = world_->def(king.def).speed;
+  if (speed > .4f && !king.dashing) all.pace += (std::min(speed, 9.f) - all.pace) * damp(speed > all.pace ? 9.f : 1.2f, dt);      // as fast as it can, not as it starts and turns
+  all.busy += ((speed > .4f ? 1.f : 0.f) - all.busy) * damp(1.8f, dt);
+  // The blink.
+  bool lacks = false;
+  for (int n = 0; n < kFeints; ++n) {
+    Feint::Walk& w = all.walk[n];
+    if (gone || n >= count) w.lost += dt;
+    if (gone || w.lost > (n < count ? 2.5f : 1.f)) w.on = false;
+    lacks |= n < count && !w.on;
+  }
+  all.hidden = std::max(0.f, all.hidden - dt);
+  if (count > 0 && all.hidden <= 0 && ((all.blink -= dt) <= 0 || (lacks && v.seen > .3f && all.blink < 90))) {
+    all.hidden = kBlink, all.moved = false;
+    all.blink = (me.undone ? 4.5f : 7.f) + (me.undone ? 3.5f : 6.f) * whim();
+  }
+  const auto apart = [&](glm::vec2 p, int n) {           // from the closest of the others
+    float d = glm::distance(p, real);
+    for (int o = 0; o < kFeints; ++o) if (o != n && all.walk[o].on) d = std::min(d, glm::distance(p, all.walk[o].pos));
+    return d;
+  };
+  const float bearing = angleOf(safeDir(real - mine, {0, 1})), wide = me.undone ? kPi : 1.15f;      // in the third act they are on all sides
+  const float averted = wrapAngle(v.facing - angleOf(safeDir(mine - real, {0, 1})));                  // how far it looks past the player
+  const auto place = [&](Feint::Walk& w, int n) {
+    for (int t = 0; t < 40; ++t) {
+      const glm::vec2 p = mine + dirOf(bearing + wide * (2 * whim() - 1)) * std::clamp(far * (.7f + .6f * whim()), 2.f, 10.f);
+      if (!world_->roomFor(p, r + .1f) || !world_->clearSight(mine, p) || apart(p, n) < (t < 28 ? kApart : 1.2f)) continue;
+      w.pos = p, w.on = true, w.wait = 0, w.lost = 0, w.vel = w.go = {0, 0}, w.facing = angleOf(safeDir(mine - p, {0, 1})) + averted, w.actor = v.actor;
+      return;
+    }
+  };
+  if (count > 0 && v.seen <= (all.hidden > 0 ? .01f : .3f) && !gone) {      // nobody sees it: now
+    for (int n = 0; n < count; ++n) if (!all.walk[n].on || (all.hidden > 0 && !all.moved && whim() < .65f)) place(all.walk[n], n);
+    all.moved = true;
+  }
+
+  const float stepsAt = v.actor.ready() && kit(size_t(king.id)) ? kit(size_t(king.id))->stances.front().stride[0] * .5f : 2.f;
+  for (int n = 0; n < kFeints; ++n) {
+    Feint::Walk& w = all.walk[n];
+    if (!w.on) { all.there[n] = 0; continue; }
+    if ((w.wait -= dt) <= 0) {                           // where to next
+      if (whim() < glm::mix(.86f, .04f, all.busy)) w.go = {0, 0}, w.wait = .12f + (.25f + 2.2f * (1 - all.busy)) * whim();
+      else {
+        float best = -1e9f;
+        glm::vec2 go(0);
+        for (int k = 0; k < 8; ++k) {
+          const glm::vec2 d = dirOf(float(k) * kPi / 4), p = w.pos + d * (all.pace * .55f);
+          const float from = glm::distance(p, mine), least = std::max(1.6f, far * .72f), most = std::min(10.5f, far * 1.12f + .5f);
+          float good = 2.4f * whim() + .1f * glm::dot(d, w.go) - 1.2f * std::max(0.f, least - from) - 1.2f * std::max(0.f, from - most) - 1.3f * std::max(0.f, 2.2f - apart(p, n));
+          if (world_->blocked(w.pos, p, r)) good -= 3;
+          if (!world_->clearSight(mine, p)) good -= 2;
+          if (!me.undone) good -= 2 * std::max(0.f, std::abs(wrapAngle(angleOf(safeDir(p - mine, {0, 1})) - bearing)) - 1.2f);
+          if (good > best) best = good, go = d;
+        }
+        w.go = go, w.wait = .12f + .6f * whim() * (.3f + whim());
+      }
+    }
+    // It starts, stops and goes along a wall as a fighter does, and makes way for the others.
+    const glm::vec2 change = (rooted ? glm::vec2(0) : w.go * all.pace) - w.vel;
+    w.vel += change * std::min(1.f, all.pace * 12 * dt / std::max(.01f, glm::length(change)));
+    world_->walk(w.pos, w.vel, dt, r);
+    const auto yield = [&](glm::vec2 to, float room) {
+      const glm::vec2 off = w.pos - to;
+      if (const float d = glm::length(off); d < room) { glm::vec2 push = safeDir(off, dirOf(float(n) * 2.4f)) * (std::min(room - d, .5f) * 9); world_->walk(w.pos, push, dt, r); }
+    };
+    yield(real, 2 * r + .1f), yield(mine, 2 * r);
+    for (int o = 0; o < kFeints; ++o) if (o != n && all.walk[o].on) yield(all.walk[o].pos, 2 * r + .1f);
+    if (w.go != glm::vec2(0) && !rooted && glm::length(w.vel) < all.pace * .35f && w.wait > .12f && all.walk[n].step > 0) w.wait = .12f;      // ran into something
+    w.facing = lerpAngle(w.facing, angleOf(safeDir(mine - w.pos, {0, 1})) + averted, damp(20, dt));
+
+    const bool sight = world_->clearSight(mine, w.pos);
+    w.lost = sight && n < count ? 0.f : w.lost + (n < count ? dt : 0.f);
+    all.there[n] = approach(all.there[n], sight && n < count ? 1.f : 0.f, dt / .12f);
+    // It is not where one sees it either, from the second act on.
+    const glm::vec2 shift = flicker == glm::vec2(0) ? flicker : dirOf(angleOf(flicker) + float(n + 1) * 1.9f) * glm::length(flicker);
+    all.off[n] = w.pos + shift - v.pos, all.turn[n] = wrapAngle(w.facing - v.facing);
+    if (v.actor.ready()) w.actor.mimic(v.actor, {w.vel, w.facing, king.castSlot >= 0}, dt);
+    if (const float going = glm::length(w.vel); going > .4f && (w.step += going * dt) > stepsAt) {
+      w.step = 0;
+      if (all.there[n] > .5f && v.seen > .5f) { tread(w.pos, 0, w.vel, false); if (sounds_) sounds_->step(*world_, king.id, w.pos, true); }
+    }
+  }
+
+  // What it throws comes from each of them, at the player, and goes back to each of them.
+  for (const Projectile& p : world_->projectiles()) {
+    if (p.owner != king.id || p.sent) continue;
+    auto at = std::find_if(volleys_.begin(), volleys_.end(), [&](const Volley& o) { return o.id == p.id; });
+    if (at == volleys_.end()) {
+      Volley fresh{p.id, real};
+      for (int n = 0; n < kFeints; ++n) fresh.on[n] = all.walk[n].on && all.there[n] > .5f && glm::distance(p.pos, real) < 2.6f, fresh.off[n] = all.walk[n].pos - real, fresh.turn[n] = all.turn[n];
+      at = volleys_.insert(volleys_.end(), fresh);
+    }
+    if (!p.home) at->far = std::max(1.f, glm::distance(p.pos, real));
+  }
+}
+std::optional<glm::vec3> Game::astray(const Projectile& p, int n) const {
+  const auto at = std::find_if(volleys_.begin(), volleys_.end(), [&](const Volley& o) { return o.id == p.id; });
+  if (at == volleys_.end() || !at->on[n] || p.sent) return {};
+  const Feint& all = feints_[size_t(p.owner)];
+  const FighterView& v = views_[size_t(p.owner)];
+  const glm::vec2 shot = shotPos(p), way = shot - at->from;
+  const float turn = at->turn[n];
+  glm::vec2 pos = at->from + at->off[n] + (way == glm::vec2(0) ? way : dirOf(angleOf(way) + turn) * glm::length(way));
+  if (p.home && all.walk[n].on) pos = glm::mix(pos, all.walk[n].pos, smooth(1 - glm::distance(shot, v.pos) / at->far));
+  return glm::vec3(pos, turn);
+}
+
 void Game::playhouse(float dt) {
   const auto& fighters = world_->fighters();
   const Fighter& me = this->me();
@@ -166,20 +286,11 @@ void Game::playhouse(float dt) {
   if (undone && !calm_ && std::fmod(time_, 5.3f) < dt) wrench_ = 1;
   wrench_ = here ? std::max(0.f, wrench_ - dt / .9f) : 0.f;
   jolt_ = here ? std::max(0.f, jolt_ - dt * 1.7f) : 0.f;
+  std::erase_if(volleys_, [&](const Volley& o) { return std::none_of(world_->projectiles().begin(), world_->projectiles().end(), [&](const Projectile& p) { return p.id == o.id; }); });
   for (const Fighter& king : fighters) {
     if (!world_->def(king.self).court.exists()) continue;
     FighterView& v = views_[size_t(king.id)];
-    Feint& all = feints_[size_t(king.id)];
-    const int count = posing() || replaying() ? 0 : std::min(kFeints, world_->figments(me, king));
-    for (int n = 0; n < kFeints; ++n) {
-      const bool on = n < count;
-      if (on) {
-        const glm::vec2 to = world_->figment(me, king, n) - king.pos;
-        all.off[n] = all.there[n] <= .01f ? to : all.off[n] + (to - all.off[n]) * damp(28, dt);
-      }
-      const bool room = world_->clearSight(views_[size_t(me_)].pos, v.pos + all.off[n]);          // not in a wall or behind one
-      all.there[n] = approach(all.there[n], on && room ? 1.f : 0.f, dt / .25f);
-    }
+    wander(king, dt);
     if (king.masked > 0 && v.seen > .5f) effects_.gather(ground(v.pos + dirOf(v.facing) * .75f, 1.35f), styleFor("pallid", EffectKind::AreaBurst, kPallid), .35f, dt);
     if (king.vanished > 0 && king.id == me_) v.streak = 0;
   }
@@ -230,15 +341,21 @@ void Game::feign(FrameScene& scene, size_t index, size_t first) const {
   for (int n = 0; n < kFeints; ++n) {
     const float there = feints_[index].there[n];
     if (there <= .02f) continue;
-    const glm::vec2 off = feints_[index].off[n], mine = views_[size_t(me_)].pos;
-    // Those that stand around the player all do to it what the real one does.
-    const float about = trance_ * std::remainder(angleOf(mine - v.pos - off) - angleOf(mine - v.pos), 2 * kPi);
+    const glm::vec2 off = feints_[index].off[n];
+    const Actor& own = feints_[index].walk[n].actor;
+    const float about = own.ready() ? wrapAngle(own.facing() - v.actor.facing()) : feints_[index].turn[n];      // its hips, which go their own way
     const glm::mat4 moved = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos + off)), about, glm::vec3(0, 1, 0)) * glm::translate(glm::mat4(1), -ground(v.pos));
     const int shift = int(scene.instances.size() - first);
     for (size_t k = first; k < end; ++k) {
       Instance i = scene.instances[k];
       if (i.parent >= 0) i.parent += shift;
       else i.transform = moved * i.transform;
+      if (k == first && own.ready()) {             // the body, on legs of its own
+        const std::vector<int> hidden = i.hidden;
+        i.layers.clear(), i.turns.clear();
+        own.pose(i), v.manner.apply(i);
+        i.hidden = hidden;
+      }
       i.dissolve = std::max(i.dissolve, 1 - there), i.shadowOnly = false;
       scene.instances.push_back(std::move(i));
     }
@@ -246,7 +363,9 @@ void Game::feign(FrameScene& scene, size_t index, size_t first) const {
     scene.decals.push_back({DecalShape::Disc, v.pos + off, 0, {r * 1.45f, 0}, glm::vec4(team * .6f, .26f * v.seen * there), 1});
     scene.decals.push_back({DecalShape::Ring, v.pos + off, 0, {r * 1.5f, .075f}, glm::vec4(team, .9f * v.seen * there), 1});
     FighterView shown = v;
-    shown.pos += off, shown.facing += about;
+    shown.pos += off, shown.facing += feints_[index].turn[n];
+    if (f.shield > 0) scene.decals.push_back({DecalShape::Ring, v.pos + off, 0, {r * 1.5f + .09f, .05f}, glm::vec4(.55f, .66f, .74f, .85f * v.seen * there), 1});
+    scene.occluders.push_back({v.pos + off, glm::vec2(r * .75f), 0, 1.7f, true, false});
     telegraphs(scene, f, shown);
   }
 }
@@ -300,16 +419,20 @@ void Game::playhouse(FrameScene& scene) const {
     if (f.masked > 0) {                          // whoever strikes it from here has looked too closely
       float half = 1.3f;
       for (const AbilityDef& a : w.def(f.def).abilities) for (const Effect& e : a.effects) if (e.kind == EffectKind::Mask) half = e.halfAngle;
+      const auto holds = [&](glm::vec2 pos, float facing, float there) {
+        scene.decals.push_back({DecalShape::Cone, pos, facing, {2.0f, half}, glm::vec4(kPallid, .20f * there), 1});
+        scene.decals.push_back({DecalShape::Arc, pos, facing, {2.0f, .07f}, glm::vec4(kPallid, .85f * there), half / kPi});
+        if (const Kit* k = kit(size_t(f.id)); k && k->mask >= 0) {
+          Instance i;
+          i.model = k->mask;
+          i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(pos + dirOf(facing) * .95f, v.up + 1.25f + .04f * std::sin(time_ * 3))), facing, glm::vec3(0, 1, 0));
+          i.transform = glm::scale(glm::rotate(i.transform, -.35f, glm::vec3(1, 0, 0)), glm::vec3(.6f + .4f * there)), i.dissolve = 1 - there, i.rim = kPallid * .12f;
+          scene.instances.push_back(i);
+        }
+      };
       const float there = saturate(f.masked / .2f) * v.seen;
-      scene.decals.push_back({DecalShape::Cone, v.pos, v.facing, {2.0f, half}, glm::vec4(kPallid, .20f * there), 1});
-      scene.decals.push_back({DecalShape::Arc, v.pos, v.facing, {2.0f, .07f}, glm::vec4(kPallid, .85f * there), half / kPi});
-      if (const Kit* k = kit(size_t(f.id)); k && k->mask >= 0) {
-        Instance i;
-        i.model = k->mask;
-        i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos + dirOf(v.facing) * .95f, v.up + 1.25f + .04f * std::sin(time_ * 3))), v.facing, glm::vec3(0, 1, 0));
-        i.transform = glm::scale(glm::rotate(i.transform, -.35f, glm::vec3(1, 0, 0)), glm::vec3(.6f + .4f * there)), i.dissolve = 1 - there, i.rim = kPallid * .12f;
-        scene.instances.push_back(i);
-      }
+      holds(v.pos, v.facing, there);
+      if (const Feint* all = size_t(f.id) < feints_.size() ? &feints_[size_t(f.id)] : nullptr) for (int n = 0; n < kFeints; ++n) if (all->there[n] > .02f) holds(v.pos + all->off[n], v.facing + all->turn[n], there * all->there[n]);
     }
   }
   // Its clothes, standing there as if somebody were in them. The side of their owner sees that nobody is.

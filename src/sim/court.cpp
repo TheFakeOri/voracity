@@ -36,7 +36,7 @@ int World::figments(const Fighter& viewer, const Fighter& king) const {
   if (!c.exists() || viewer.madBy != king.id || viewer.team == king.team || act(viewer) < 1 || def(viewer.def).blind || king.act == Act::Dead || !canSee(viewer, king)) return 0;
   return c.copies[act(viewer) - 1];
 }
-// They stand in a row with the real one, at a right angle to the way the viewer looks at it, and in the third act in a circle around the viewer. Every now and then all of them change places,
+// Where bots take them to be. They stand in a row with the real one, at a right angle to the way the viewer looks at it, and in the third act in a circle around the viewer. Every now and then all of them change places,
 // so that the real one isn't always in the middle.
 glm::vec2 World::figment(const Fighter& viewer, const Fighter& king, int n) const {
   constexpr int kTurn = 150;                     // steps
@@ -53,6 +53,8 @@ glm::vec2 World::figment(const Fighter& viewer, const Fighter& king, int n) cons
   if (viewer.undone) return viewer.pos + dirOf(angleOf(way) + at * 2 * kPi / float(many + 1) + .10f * sinOf(sway * 3 + float(n) * 2.1f)) * std::max(1.6f, glm::distance(king.pos, viewer.pos) + .35f * sinOf(sway * 4 + float(n) * 1.3f + 1));
   return king.pos + side * (at * c.apart + .22f * sinOf(sway * 5 + float(n) * 2.1f)) + way * (.35f * sinOf(sway * 4 + float(n) * 1.3f + 1));
 }
+bool World::roomFor(glm::vec2 p, float radius) const { return !overlaps(ground(), p, radius, true); }
+void World::walk(glm::vec2& p, glm::vec2& vel, float dt, float radius) const { slide(ground(), p, vel * dt, radius, &vel); }
 const Thing* World::robes(const Fighter& f) const {
   const Thing* best = nullptr;
   for (const Thing& t : things_) if (t.owner == f.id && !t.gone && kind(t).robes && (!best || t.age < best->age)) best = &t;

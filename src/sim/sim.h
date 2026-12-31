@@ -477,7 +477,7 @@ struct CourtDef { float grows = 0;             // a second, as a share of the fu
   float wide = .38f, far = 14;                 // how far beside it they still look at it (radians, to either side), and from how far away it counts
   float acts[2]{.3f, .6f}, sane = .75f;        // the third one begins at 1 and lasts until the meter is below `sane`
   float weak = .3f;                            // a fraction more magical damage with a full meter, and as much less as there is less in it
-  int copies[3]{2, 3, 4}; float apart = 2.2f;  // in each act, and metres from one to the next; in the third they stand around whoever sees them
+  int copies[3]{2, 3, 4}; float apart = 2.2f;  // in each act, and metres from one to the next; in the third they stand around whoever sees them. That is what bots fall for: a player's screen lets them wander, see Game::wander
   float choose = 4;                            // seconds that the list of a Script stays open
   std::string script; int index = -1;          // the lasting effect that shows it on whoever got one
   int chorus = 2;                              // so many shots come from the edge of a stage with each attack
@@ -1132,6 +1132,8 @@ public:
   bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }     // nothing of it is left
   bool matchOver() const { return toWin_ > 0 && bestOf(-1) >= toWin_; }   // stays in RoundOver from then on
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
+  bool roomFor(glm::vec2 p, float radius) const;              // nothing in the way of a body there
+  void walk(glm::vec2& p, glm::vec2& vel, float dt, float radius) const;      // as a fighter does, along the walls. For those that are only in the picture
   bool veiled(int team, glm::vec2 from, glm::vec2 to) const;  // a curtain hides one from the other, for everybody but the side that drew it
   bool inBeam(const Fighter& f, glm::vec2 p, float radius = 0) const;   // whether the light in this hand falls that way, walls aside
   bool covers(const Thing& t, glm::vec2 p, float radius = 0) const;     // whether it is in front of this camera, with nothing in between
