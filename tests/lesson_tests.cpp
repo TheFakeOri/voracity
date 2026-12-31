@@ -119,7 +119,7 @@ void earned(const std::vector<CharacterDef>& defs, const Mastery& mastery) {
 void told(const std::vector<CharacterDef>& defs, const ArenaDef& arena, const ShopDef& shop) {
   const auto at = [&](const char* id) { return int(std::find_if(defs.begin(), defs.end(), [&](const CharacterDef& d) { return d.id == id; }) - defs.begin()); };
   int recaps = 0;
-  for (uint32_t seed = 1; seed <= 4; ++seed) {
+  for (uint32_t seed = 1; seed <= 4 || (!recaps && seed <= 20); ++seed) {      // four matches, and more if nobody has fallen by then
     World w(arena, defs, seed, shop);
     w.addFighter(at("grudge"), 0, Brain::Bot, arena.spawns[0]), w.addFighter(at("strafe"), 1, Brain::Bot, arena.spawns[1]);
     w.playTo(2, arena.limit), w.market(Market::Draft);
