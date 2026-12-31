@@ -143,6 +143,9 @@ struct Teller {
         if (e.echo > 0) damage(e.type, e.damage, strength, "again from your shadow, which follows " + seconds(e.echo) + " later");
       }
       if (e.drop.exists()) note("Full damage up to " + metres(e.drop.from) + ", then less and less: " + percent(e.drop.least) + " from " + metres(e.drop.to) + " on");
+      if (e.returns) note("Turns back at the end of its way or at a wall, and can hit once more");
+      if (e.vanish) note("Nobody can see you on the way");
+      if (e.madness > 0) note(percent(e.madness) + " Madness" + (e.kind == EffectKind::Mask ? " for whoever hits you" : ""));
       if (e.seek > 0) note(e.seek < .8f ? "Bends a little towards enemies ahead of it" : "Turns towards enemies ahead of it");
       if (e.burn > 0) damage(e.type, e.burnDamage, 1, "to every enemy in the fire, for " + seconds(e.burn * (weapon ? 1 : 1 + has.abilities)), true);
       rest(e, true);
@@ -222,6 +225,13 @@ struct Teller {
           note("Lasts " + seconds(e.duration) + ". " + metres(e.radius) + " wide at first, up to " + metres(c.widest)), note("Enemies in it move " + percent(1 - c.drag) + " slower"), note("Enemy shots stop inside it, then fly on");
           break;
         }
+        case EffectKind::Script: {
+          const CourtDef& c = defs[size_t(def)].court;
+          note(seconds(c.choose) + " to choose one of the abilities or the dash of the enemy you look at, up to " + metres(e.range) + " away");
+          note("They can still use it, but within " + seconds(e.duration) + " that is what hurts them"), note("Nothing chosen: ready again after " + seconds(World::kShelved));
+          break;
+        }
+        case EffectKind::Mask: note("Lasts " + seconds(e.duration)), note("Only against those in front of you. A burst counts once"); break;
         case EffectKind::Rift: note("Nothing can hit you until you are almost down"); break;
         default: break;
       }
@@ -261,6 +271,9 @@ struct Teller {
       else note("You see its picture");
     }
     if (now) return;
+    if (k.veil > 0) note(metres(2 * k.veil * extent.size) + " wide. Enemies can't see through it, your side can. Shots go through");
+    if (k.stage) note("Enemies on it lose no Madness when they look away"), note("Your attacks also come from its edge, " + std::to_string(defs[size_t(def)].court.chorus) + " more each time");
+    if (k.robes) note("Your robes stay behind and look like you");
     if (k.portal) {
       note("The second one is the other end. Anybody who steps into one comes out of the other, friend or enemy, and so does every shot");
       note("A third one takes the place of the oldest");

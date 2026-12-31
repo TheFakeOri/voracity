@@ -118,6 +118,7 @@ void World::Ops::crawl(Fighter& f, const Input& in, bool canAct) {
   }
   if (f.sprinting != was) emit(EventKind::Sprinted, f, dirOf(f.facing), Slot::Dash).amount = float(f.sprinting);
   if (f.sprinting && !was) trigger(f, When::Dash);
+  if (f.sprinting && !was && f.cue) offScript(f, Slot::Dash);
   if (can) {
     const glm::vec2 to = glm::length(in.move) > .1f ? in.move : in.aim - f.pos;
     if (glm::length(in.move) > .1f || glm::length(to) > .4f) face(f, to, c.at(c.turn, f.bulk));      // a pointer on the head itself says nothing

@@ -1,0 +1,66 @@
+{
+  "id": "aldane",
+  "name": "Aldane",
+  "model": "models/aldane/aldane.glb",
+  "health": 108,
+  "speed": 5.0,
+  "radius": 0.45,
+  "color": [0.80, 0.66, 0.24],
+  "court": {
+    "grows": 0.14, "fades": 0.1, "after": 0.5, "wide": 22, "far": 14, "acts": [0.3, 0.6], "weak": 0.15, "trance": 1.5, "walk": 0.8, "grace": 2,
+    "copies": 2, "apart": 2.2, "choose": 4, "script": "off_limits", "chorus": 2
+  },
+  "lasting": {
+    "off_limits": { "name": "Scripted", "time": 6, "icon": "ui/lasting/off_limits.png" }
+  },
+  "clips": {
+    "idle": "idle", "run": "run", "attack": "tatter", "cast": "script", "dash": "exit", "hit": "hit", "death": "death",
+    "script": "script", "mask": "mask", "curtain": "curtain", "ult": "carcosa",
+    "muzzle.forward": "0.6", "muzzle.height": "1.25"
+  },
+  "abilities": {
+    "attack": {
+      "id": "tatters", "name": "Tatters", "clip": "attack", "fx": "tatters_ready", "icon": "ui/aldane/tatters.png",
+      "cooldown": 0.8, "castTime": 0.18, "recover": 0.24, "moveScale": 0.7, "track": true, "shells": 6, "reload": 1.4,
+      "effects": [
+        {
+          "kind": "projectile", "at": 0.08, "damage": 3.4, "knockback": 0.6, "speed": 15, "range": 8.5, "radius": 0.24, "count": 3, "spread": 20, "pierce": true, "returns": true,
+          "type": "magical", "fx": "tatter"
+        }
+      ]
+    },
+    "skill": {
+      "id": "script", "name": "Script", "clip": "script", "icon": "ui/aldane/script.png",
+      "cooldown": 12, "castTime": 0.22, "recover": 0.06, "moveScale": 0.8,
+      "effects": [ { "kind": "script", "at": 0.16, "range": 13, "duration": 6, "damage": 24, "madness": 0.35, "fx": "script" } ]
+    },
+    "skill2": {
+      "id": "pallid_mask", "name": "Pallid Mask", "clip": "mask", "icon": "ui/aldane/pallid_mask.png",
+      "cooldown": 10, "castTime": 0.14, "recover": 0.06, "moveScale": 0.9,
+      "effects": [ { "kind": "mask", "at": 0.08, "duration": 2, "halfAngle": 75, "madness": 0.22, "fx": "pallid_mask" } ]
+    },
+    "skill3": {
+      "id": "stage_curtain", "name": "Stage Curtain", "clip": "curtain", "icon": "ui/aldane/stage_curtain.png",
+      "cooldown": 13, "castTime": 0.3, "recover": 0.1, "moveScale": 0.7, "onRelease": true,
+      "effects": [ { "kind": "place", "at": 0.22, "range": 6, "what": "curtain", "fx": "stage_curtain" } ]
+    },
+    "dash": {
+      "id": "exit_stage", "name": "Exit Stage", "clip": "dash", "icon": "ui/aldane/exit_stage.png",
+      "cooldown": 5, "castTime": 0.32, "recover": 0.08, "moveScale": 1,
+      "effects": [
+        { "kind": "place", "at": 0, "range": 0.05, "what": "robes", "fx": "robes_fall" },
+        { "kind": "dash", "at": 0, "range": 4.8, "duration": 0.3, "radius": 0.45, "invulnerable": true, "vanish": true, "fx": "exit_stage" }
+      ]
+    },
+    "ult": {
+      "id": "lost_carcosa", "name": "Lost Carcosa", "clip": "ult", "icon": "ui/aldane/lost_carcosa.png",
+      "cooldown": 42, "warmup": 20, "castTime": 0.6, "recover": 0.3, "moveScale": 0.3,
+      "effects": [ { "kind": "place", "at": 0.5, "range": 7, "what": "carcosa", "fx": "lost_carcosa" } ]
+    }
+  },
+  "things": {
+    "curtain": { "name": "Stage Curtain", "radius": 0.3, "arm": 0.25, "life": 6, "limit": 1, "veil": 3.5 },
+    "robes": { "name": "Empty robes", "radius": 0.45, "health": 22, "life": 5, "limit": 1, "robes": true },
+    "carcosa": { "name": "Lost Carcosa", "radius": 0.5, "arm": 0.4, "life": 6.4, "limit": 1, "area": 6.5, "stage": true }
+  }
+}

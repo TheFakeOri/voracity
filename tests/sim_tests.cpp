@@ -4521,7 +4521,7 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar", "vesna", "vesna_fly", "paradox"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar", "vesna", "vesna_fly", "paradox", "aldane"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -5125,6 +5125,7 @@ TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_roc
 // In a hand that uses the slow second to get in, she does far more than a bot makes of her.
 TEST(newcomers, vesna_against_everyone) { newcomer(27, {"vesna_sting", "vesna_burst", "vesna_slip", "vesna_hatch"}, .2); }
 TEST(newcomers, paradox_against_everyone) { newcomer(29, {"borrowed_seconds", "crossroads", "skipped_beat", "loan_from_tomorrow", "dress_rehearsal", "stopped_minute", "five_seconds_ago"}, .12); }
+TEST(newcomers, aldane_against_everyone) { newcomer(30, {"tatters", "script", "pallid_mask", "stage_curtain", "exit_stage", "lost_carcosa"}, .3); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -7289,6 +7290,230 @@ CHECK(a.w.checksum() == b.w.checksum());
   }
   std::printf("  %d windows, saved in at most %zu KB\n", windows, most / 1024);
   CHECK(windows >= 2 && most < 900 * 1024);
+}
+
+// ---- somebody nobody should look at
+struct Court : Rig {
+  static std::vector<CharacterDef> who(const char* other = nullptr) {
+    std::vector<CharacterDef> c;
+    std::string err;
+    if (other) {
+      c = shipped();
+      for (const char* id : {other, "aldane"}) std::rotate(c.begin(), std::find_if(c.begin(), c.end(), [&](const CharacterDef& d) { return d.id == id; }), std::find_if(c.begin(), c.end(), [&](const CharacterDef& d) { return d.id == id; }) + 1);
+    } else {
+      c.resize(2);
+      CHECK(loadCharacter(VOR_ASSETS "/characters/aldane.json", c[0], err));
+      c[1] = brawler(), c[1].health = 1000;
+      c[1].abilities[Skill2] = c[1].abilities[Skill], c[1].abilities[Ult] = c[1].abilities[Skill];
+    }
+    CHECK(link(c, err));
+    if (!err.empty()) std::printf("  %s\n", err.c_str());
+    for (AbilityDef& a : c[0].abilities) a.warmup = 0;
+    return c;
+  }
+  std::vector<Event> seen;
+  Input foes;
+  explicit Court(vec2 foe = {6, 0}, Brain brain = Brain::Human, ArenaDef a = flat(), const char* other = nullptr) : Rig(std::move(a), who(other), 1, {0, 0}, brain, foe) { foes.aim = foe * 2.f, step(20), seen.clear(), theirs().madness = 0, theirs().madBy = -1; }
+  void step(int n = 1) {
+    while (n-- > 0) {
+      std::vector<Input> all(w.fighters().size());
+      all[0] = in, all[1] = foes;
+      w.step(all.data(), all.size());
+      hits += count(w, EventKind::Hit), casts += count(w, EventKind::CastStart);
+      seen.insert(seen.end(), w.events().begin(), w.events().end());
+    }
+  }
+  void tap(int slot) { in.hold[slot] = true; step(); in.hold[slot] = false; step(); }
+  void foeTap(int slot) { foes.hold[slot] = true; step(); foes.hold[slot] = false; step(); }
+  int told(EventKind k, int pick = -1) const { return int(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.kind == k && (pick < 0 || e.pick == pick); })); }
+  Fighter& own() { return const_cast<Fighter&>(me()); }
+  Fighter& theirs() { return const_cast<Fighter&>(foe()); }
+  void looks(bool at) { foes.aim = at ? me().pos : foe().pos * 2.f - me().pos; }
+};
+TEST(court, looking_drives_mad_and_looking_away_helps) {
+  Court r;
+  CHECK(r.foe().madness == 0);
+  r.looks(true), r.step(90);
+  const float after = r.foe().madness;
+  CHECK(after > .12f && after < .24f && r.foe().madBy == 0 && r.w.act(r.foe()) == 0);
+  r.step(60);
+  CHECK(r.w.act(r.foe()) == 1 && r.told(EventKind::Maddened, 1) == 1 && r.w.figments(r.foe(), r.me()) == 2);
+  r.looks(false), r.step(20);
+  const float most = r.foe().madness;
+  r.step(90);
+  CHECK(r.foe().madness < most - .08f);
+  r.step(400);
+  CHECK(r.foe().madness == 0 && r.w.figments(r.foe(), r.me()) == 0);
+}
+TEST(court, copies_stand_beside_it_and_change_places) {
+  Court r;
+  r.looks(true);
+  std::set<int> places;
+  for (int i = 0; i < 60 * 40; ++i) {
+    r.theirs().madness = .4f, r.theirs().madBy = 0, r.step();
+    if (i % 150 != 100) continue;
+    const vec2 a = r.w.figment(r.foe(), r.me(), 0), b = r.w.figment(r.foe(), r.me(), 1);
+    CHECK(glm::distance(a, b) > 1.2f && glm::distance(a, r.me().pos) > 1.2f && glm::distance(b, r.me().pos) > 1.2f && glm::distance(a, r.me().pos) < 5.5f);
+    places.insert(int(a.y > r.me().pos.y) + int(b.y > r.me().pos.y));
+  }
+  CHECK(places.size() == 3);                             // the real one is left, right and in the middle
+}
+TEST(court, the_third_act) {
+  Court r;
+  r.looks(true);
+  const float armour = r.w.resist(r.foe(), DamageType::Magical);
+  r.theirs().madness = .7f, r.theirs().madBy = 0, r.step();
+  CHECK(r.w.act(r.foe()) == 2);
+  NEAR(r.w.resist(r.foe(), DamageType::Magical), armour - .15f, 1e-4);
+  r.theirs().madness = .999f;
+  r.foes.move = {0, 1}, r.step(9);
+  CHECK(r.foe().trance > 1.4f && r.told(EventKind::Entranced) == 1 && r.w.unmasked(r.me()) && r.w.act(r.foe()) == 3);
+  const float from = r.foe().pos.x;
+  const int before = r.casts;
+  r.foes.hold[Attack] = true, r.foes.aim = {20, 5}, r.step(80);
+  CHECK(r.foe().pos.x < from - 3 && r.casts == before);         // towards it, and with empty hands
+  r.foes.hold[Attack] = false, r.step(20);
+  CHECK(r.foe().trance == 0 && r.told(EventKind::Woken) == 1 && !r.w.unmasked(r.me()));
+  r.looks(true), r.step(60);
+  CHECK(r.foe().madness == 0);                          // a breath
+  r.step(90);
+  CHECK(r.foe().madness > 0);
+}
+TEST(court, tatters_hit_both_ways) {
+  Court r({4, 0});
+  r.in.aim = r.foe().pos;
+  r.tap(Attack);
+  int most = 0;
+  for (int i = 0; i < 100; ++i) r.step(), most = std::max(most, int(r.w.projectiles().size()));
+  CHECK(most == 3 && r.w.projectiles().empty());
+  CHECK(r.hits >= 2 && r.hits <= 6);
+  std::printf("  %d hits from one throw\n", r.hits);
+  Court s({4, 0}, Brain::Human, field({{{6, 0}, {.3f, 3}}}));      // and come back from a wall
+  s.in.aim = s.foe().pos, s.tap(Attack), s.step(100);
+  CHECK(s.hits >= 2 && s.told(EventKind::Returned) == 0);
+}
+TEST(court, a_script_is_chosen_with_the_keys) {
+  Court r;
+  r.in.aim = r.foe().pos;
+  r.in.hold[Skill] = true, r.step(20);                   // the key that opened it is still down
+  CHECK(r.me().scripting > 3 && r.me().scriptFor == 1 && r.told(EventKind::Scripting) == 1 && r.told(EventKind::Scripted) == 0);
+  r.in.hold[Skill] = false, r.step(5);
+  const vec2 at = r.me().pos;
+  r.tap(Dash);
+  CHECK(r.me().scripting == 0 && r.me().pos == at && !r.me().dashing && r.told(EventKind::Scripted, Dash) == 1);
+  CHECK(r.w.scripted(r.foe()) == Dash && r.w.scriptLeft(r.foe()) > 5);
+  const float health = r.foe().health;
+  r.foeTap(Skill), r.step(40);
+  CHECK(r.told(EventKind::OffScript) == 0 && r.foe().health == health);
+  const float mad = r.foe().madness;
+  r.foeTap(Dash), r.step(5);
+  CHECK(r.told(EventKind::OffScript) == 1 && r.foe().health < health - 15 && r.foe().madness > mad + .3f && r.w.scripted(r.foe()) == 0);
+  r.step(80), r.foeTap(Dash), r.step(5);
+  CHECK(r.told(EventKind::OffScript) == 1);              // once
+}
+TEST(court, each_key_names_the_same_one_of_the_other) {
+  for (int slot : {Skill, Skill2, Ult, Dash}) {
+    Court r;
+    r.in.aim = r.foe().pos, r.tap(Skill), r.step(20), r.tap(slot);
+    CHECK(r.w.scripted(r.foe()) == slot);
+  }
+  Court r;                                               // it has no third skill
+  r.in.aim = r.foe().pos, r.tap(Skill), r.step(20), r.tap(Skill3);
+  CHECK(r.w.scripted(r.foe()) == 0 && r.me().scripting > 0 && r.w.things().empty());
+  r.in.hold[Attack] = true, r.step(20), r.in.hold[Attack] = false;
+  CHECK(!r.w.projectiles().empty());                     // fights on meanwhile
+}
+TEST(court, a_script_needs_somebody_and_can_be_put_away) {
+  Court r({6, 0}, Brain::Human, field({{{3, 0}, {.3f, 6}}}));
+  CHECK(!r.w.audience(r.me()) && !r.w.ready(r.me(), Skill));
+  r.tap(Skill), r.step(20);
+  CHECK(r.casts == 0 && r.me().scripting == 0);
+  Court s;
+  s.in.aim = s.foe().pos, s.tap(Skill), s.step(60 * 5);
+  CHECK(s.told(EventKind::Shelved) == 1 && s.told(EventKind::Scripted) == 0 && s.me().cooldown[Skill] < 1.5f);
+  s.step(90), s.tap(Skill), s.step(20);
+  CHECK(s.me().scripting > 0);
+}
+TEST(court, a_mask_that_is_struck_from_the_front) {
+  for (const bool front : {true, false}) {
+    Court r({3, 0});
+    r.in.aim = {front ? 5.f : -5.f, 0}, r.step(30);
+    r.tap(Skill2), r.step(10);
+    CHECK(r.me().masked > 1.5f);
+    r.foes.aim = r.me().pos;
+    const float before = r.foe().madness;
+    r.foeTap(Skill), r.step(35);
+    CHECK((r.told(EventKind::Beheld) == 1) == front && (r.foe().madness > before + .2f) == front);
+  }
+}
+TEST(court, a_curtain_hides_from_one_side_only) {
+  Court r({8, 0});
+  r.in.aim = {4, 0}, r.tap(Skill3), r.step(50);
+  CHECK(r.w.things().size() == 1);
+  CHECK(r.w.canSee(r.me(), r.foe()) && !r.w.canSee(r.foe(), r.me()) && r.w.beholds(r.foe(), r.me()) == 0);
+  r.in.aim = r.foe().pos, r.tap(Attack), r.step(60);
+  CHECK(r.hits > 0);                                     // no wall
+  r.foes.move = {0, 1}, r.step(110), r.foes.move = {0, 0};
+  CHECK(r.w.canSee(r.foe(), r.me()));                    // around the end of it
+}
+TEST(court, leaves_its_robes) {
+  Court r({5, 0});
+  r.in.move = {0, 1}, r.in.aim = r.foe().pos;
+  const vec2 at = r.me().pos;
+  r.tap(Dash), r.step(4);
+  CHECK(!r.w.canSee(r.foe(), r.me()) && r.w.canSee(r.me(), r.foe()) && r.w.robes(r.me()) && glm::distance(r.w.robes(r.me())->pos, at) < .4f);
+  r.in.move = {0, 0}, r.step(40);
+  CHECK(r.w.canSee(r.foe(), r.me()) && glm::distance(r.me().pos, at) > 3.5f && r.w.robes(r.me()));
+  r.step(60 * 5);
+  CHECK(!r.w.robes(r.me()));
+}
+TEST(court, nobody_forgets_on_its_stage) {
+  Court r({5, 0});
+  r.in.aim = r.foe().pos, r.tap(Ult), r.step(70);
+  r.theirs().madness = .5f, r.theirs().madBy = 0, r.looks(false), r.step(120);
+  CHECK(r.w.staged(r.foe()));
+  NEAR(r.foe().madness, .5f, .001f);
+  r.tap(Attack);
+  int most = 0;
+  for (int i = 0; i < 15; ++i) r.step(), most = std::max(most, int(r.w.projectiles().size()));
+  CHECK(most == 5);
+  r.step(60 * 5);
+  CHECK(r.foe().madness < .45f && r.w.things().empty() && r.w.projectiles().empty());
+}
+TEST(court, mistakes_in_files) {
+  const std::string good = slurp(VOR_ASSETS "/characters/aldane.json");
+  const auto swap = [&](const std::string& from, const std::string& to, const char* mention) {
+    std::string s = good;
+    const size_t at = s.find(from);
+    CHECK(at != std::string::npos);
+    if (at != std::string::npos) rejects(true, s.replace(at, from.size(), to), mention);
+  };
+  swap("\"grows\": 0.14", "\"grows\": 0", "grows");
+  swap("\"acts\": [0.3, 0.6]", "\"acts\": [0.3]", "acts");
+  swap("\"returns\": true", "\"returns\": true, \"splash\": 1", "returns");
+  swap("\"halfAngle\": 75, ", "", "halfAngle");
+  swap("\"area\": 6.5", "\"area\": 0", "area");
+  std::vector<CharacterDef> c(1);
+  std::string err;
+  CHECK(loadCharacter(VOR_ASSETS "/characters/aldane.json", c[0], err));
+  c[0].court.script = "nothing";
+  CHECK(!link(c, err) && err.find("nothing") != std::string::npos);
+}
+TEST(court, plays_on_alike_after_loading) {
+  ArenaDef ruins;
+  std::string err;
+  CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err));
+  Court a({3, 0}, Brain::Bot, ruins, "tack");
+  a.own().brain = Brain::Bot, a.own().health = a.theirs().health = 5000;
+  int trances = 0, scripts = 0;
+  for (int i = 0; i < 90; ++i) {
+    Court b({3, 0}, Brain::Bot, ruins, "tack");
+    CHECK(b.w.load(a.w.save()) && a.w.checksum() == b.w.checksum());
+    for (int n = 0; n < 45; ++n) a.step(), b.step(), trances += count(a.w, EventKind::Entranced), scripts += count(a.w, EventKind::Scripted);
+    CHECK(a.w.checksum() == b.w.checksum());
+  }
+  std::printf("  %d trances, %d scripts\n", trances, scripts);
+  CHECK(trances > 0 && scripts > 0);
 }
 
 int main(int argc, char** argv) {

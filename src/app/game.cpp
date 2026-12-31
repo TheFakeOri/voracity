@@ -6,6 +6,7 @@
 #include "flat_view.h"
 #include "front.h"
 #include "hangar_view.h"
+#include "court_view.h"
 #include "input.h"
 #include "look.h"
 #include "mathx.h"
@@ -30,6 +31,7 @@ bool projected(const Camera& c, glm::vec3 world, glm::vec2 screen, glm::vec2& ou
   return true;
 }
 constexpr int kEchoKey = 1000, kThingKey = 900;          // slashes of shadows and of things, apart from those of the fighters
+constexpr int kFeintKey = 1 << 26;               // shots of copies, apart from the true ones
 enum Pose { PoseIdle = 1, PoseRun, PoseDead, PoseLand, PoseReload, PoseRoar, PoseEnter, PoseShot, PoseHit = 1000, PoseCast = 100000 };
 }
 
@@ -441,6 +443,11 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
     if (at > 0 && (glm::length(pointerNdc - pointed_) > .002f || input_.hold[Attack] || latched_[Attack] > 0)) input_.refit = uint8_t(at);
     if (at == 0) input_.hold[Attack] = false, latched_[Attack] = 0;
   }
+  const int struck = me.scripting > 0 && !padded_ ? court_view::cardAt(pointerNdc, aspect_, *world_, me) : 0;      // a click on a page of the script forbids what is on it, and is no attack
+  if (struck > 0) {
+    if (in.buttonPressed(GLFW_MOUSE_BUTTON_LEFT)) wrote_ = struck;
+    input_.hold[Attack] = false, latched_[Attack] = 0;
+  }
   pointed_ = pointerNdc;
   const bool eyes = eyed();                                       // its numbers are weapons, and it looks down the sights with the right button. Also before and after it can look around, or the same key would be something else then
   if (eyes) {
@@ -462,6 +469,7 @@ void Game::collectInput(const InputLayer& in, glm::vec2 pointerNdc, float dt) {
   if (me.offered() && (in.keyPressed(GLFW_KEY_G) || pressed(Pad::B))) draft_ = World::kStep;
   if (!eyes) keys(Skill2, {GLFW_KEY_2, GLFW_KEY_E}, {Pad::LB}), keys(Skill3, {GLFW_KEY_3, GLFW_KEY_F}, {plays ? Pad::RB : Pad::LT}), keys(Ult, {GLFW_KEY_4, GLFW_KEY_R}, {Pad::Y});
   keys(Dash, {GLFW_KEY_SPACE, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT}, {Pad::A, Pad::LeftStick});
+  if (const int s = std::exchange(wrote_, 0); s > 0) latched_[s] = World::kStep;
   constexpr int kItemKeyCodes[kItemKeys] = {GLFW_KEY_Z, GLFW_KEY_X, GLFW_KEY_C};
   constexpr Pad kItemPads[kItemKeys] = {Pad::Up, Pad::Down, Pad::RightStick};
   for (int k = 0; k < kItemKeys; ++k) {
@@ -598,7 +606,7 @@ void Game::refuse(int slot) {
   const Fighter& f = world_->fighters()[size_t(me_)];
   if (f.act == Act::Dead || world_->phase() != Phase::Fighting) return;
   const AbilityDef& a = world_->ability(f, slot);
-  if (f.split > 0 && slot == Skill) return;      // chooses
+  if ((f.split > 0 && slot == Skill) || (f.scripting > 0 && slot != Attack)) return;      // chooses
   if (slot == Ult && truth().window().open && truth().window().owner == me_) return;      // goes through the window
   if (slot != Dash && (f.playing() || (f.hush > 0 && slot != Ult))) return;      // the keys belong to the song
   if (slot == Attack && a.shells > 0 && f.shells <= 0 && f.reload > 0 && !f.swapped && sounds_) sounds_->refused("empty");
@@ -608,7 +616,7 @@ void Game::refuse(int slot) {
   const float left = world_->wait(f, slot);
   const std::string near = !a.needed.empty() && a.needed.front() <= OfThing ? "No " + world_->def(f.def).things[size_t(OfThing - a.needed.front())].name + " near" : "";
   const char* why = !world_->owns(f, slot) ? (world_->def(f.def).deck.exists() ? "No card" : "None left") : a.needsRage && !f.enraged ? "Needs rage"
-      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) ? "No rocket in the air" : world_->swarms(f) && slot == Skill3 ? "No other fly" : world_->swarms(f) && slot == Skill2 ? "Enough of them" : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : world_->barred(f, slot, world_->choice(f, slot)) ? "Hexed" : slot == Attack && f.seized ? "Overheated" : !world_->timely(f, slot, world_->choice(f, slot)) ? (slot == Ult && !world_->other(f) && f.debt <= 0 && world_->untold(f) > 0 ? "The past is too short" : "Not at this time") : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
+      : !world_->affords(f, slot, world_->choice(f, slot)) ? (!a.needed.empty() && a.needed.front() <= OfThing ? near.c_str() : std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Detonate; }) ? "No rocket in the air" : world_->swarms(f) && slot == Skill3 ? "No other fly" : world_->swarms(f) && slot == Skill2 ? "Enough of them" : "Needs a sacrifice") : a.wields && world_->away(f) ? "Out of hand" : world_->barred(f, slot, world_->choice(f, slot)) ? "Hexed" : slot == Attack && f.seized ? "Overheated" : !world_->cues(f, slot, world_->choice(f, slot)) && left <= World::kBuffer ? "Nobody to write for" : !world_->timely(f, slot, world_->choice(f, slot)) ? (slot == Ult && !world_->other(f) && f.debt <= 0 && world_->untold(f) > 0 ? "The past is too short" : "Not at this time") : left > World::kBuffer && !world_->sooner(f, slot) ? "Not ready" : nullptr;
   if (!why) return;
   hud_.refuse(slot, why);
   if (sounds_) sounds_->refused();
@@ -772,7 +780,7 @@ bool Game::blind() const { return fog_ >= .5f && world_->def(world_->fighters()[
 bool Game::inView(glm::vec2 pos) const {      // a camera that lights up its surroundings shows them, too
   const Fighter& me = world_->fighters()[size_t(me_)];
   if (docked(me)) return false;
-  return fog_ < .5f || (!blind() && (world_->clearSight(me.pos, pos) || world_->litUp(me.team, pos) || (world_->swarms(me) && world_->swarmSees(me, pos))));
+  return fog_ < .5f || (!blind() && ((world_->clearSight(me.pos, pos) && !world_->veiled(me.team, me.pos, pos)) || world_->litUp(me.team, pos) || (world_->swarms(me) && world_->swarmSees(me, pos))));
 }
 bool Game::audible(glm::vec2 pos) const {
   const Fighter& me = world_->fighters()[size_t(me_)];
@@ -852,6 +860,9 @@ void Game::handle(const Event& e) {
     case EventKind::Skipped: case EventKind::Rejoined: case EventKind::Opened: case EventKind::Shut: case EventKind::Crossed: case EventKind::Rewritten: case EventKind::Parted: case EventKind::Chosen: case EventKind::Lent:
     case EventKind::Left: case EventKind::Retracing: case EventKind::Lapsed: case EventKind::Repaid: case EventKind::Rehearsing: case EventKind::Enacted: case EventKind::Stilled: case EventKind::Stirred: case EventKind::Caught:
       clockwork(e, shown);
+      break;
+    case EventKind::Maddened: case EventKind::Entranced: case EventKind::Woken: case EventKind::Scripting: case EventKind::Shelved: case EventKind::Scripted: case EventKind::OffScript: case EventKind::Beheld:
+      playhouse(e, shown);
       break;
     case EventKind::CastStart: {
       const AbilityDef& a = def.ability(e.slot, e.pick);
@@ -1128,6 +1139,7 @@ void Game::handle(const Event& e) {
       const ThingDef* t = nullptr;
       for (const ThingDef& d : def.things) if (d.id == e.fx) t = &d;
       if (e.fighter == me_ && t && !t->loot.empty() && e.slot == Ult) hud_.note(t->name + " is on the map", rarityColor(Mythic));
+      if (t && t->robes) break;                      // or it would be plain what they are
       if (!t || !shown || t->pickup || t->smoke > 0 || !t->loot.empty()) break;      // a chest makes its own dust when it lands
       if (t->portal) break;
       if (t->id == "cloud") { effects_.leak(e.pos, t->area * .8f, styleFor("cloud", EffectKind::AreaBurst, def.color)); break; }
@@ -1186,6 +1198,7 @@ void Game::handle(const Event& e) {
       break;
     }
     case EventKind::Gone: {
+      for (const ThingDef& t : world_->def(f.self).things) if (t.robes && t.id == e.fx && inView(e.pos)) { effects_.sinks(e.pos, glm::vec3(.62f, .48f, .16f)); return; }      // nobody has been in there
       if (e.amount != 2) break;
       for (const CharacterDef* d : {&def, &world_->def(f.self)}) for (const ThingDef& t : d->things)
         if (t.id == e.fx) {
@@ -1527,7 +1540,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     v.seen = std::clamp(v.seen + (visible ? dt : -dt) / .12f, 0.f, 1.f);
     v.drowned = std::max(0.f, v.drowned - dt / 1.6f), v.dread = f.act == Act::Dead ? approach(v.dread, 0, dt * 3.2f) : approach(v.dread, float(world_->dread(f)), dt * (4 + 2 * std::abs(v.dread - float(world_->dread(f))))), v.gaze = std::max(0.f, v.gaze - dt / .5f);
     v.off *= std::exp(-13.f * dt), v.offTurn *= std::exp(-13.f * dt);
-    v.pos = glm::mix(v.before, f.pos, at) + v.off;
+    v.pos = glm::mix(v.before, f.pos, at) + v.off + flickers(f);
     v.facing = lerpAngle(v.facingBefore, f.facing, at) + v.offTurn;
     if (v.def != f.def) { enter(i); if (const Kit* k = kit(i)) v.actor.begin(k->arrive, v.facing); }      // another form
     if (docked(f)) {                             // up in the sky for as long as its player chooses
@@ -1626,7 +1639,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   for (size_t i = 0; i < fighters.size(); ++i) if (views_[i].seen > .5f && fighters[i].act != Act::Dead && !absent(fighters[i]) && !docked(fighters[i])) walkers.push_back({views_[i].pos, fighters[i].vel});
   if (sounds_ && life_.scared()) sounds_->cue("scared", "crow", *life_.scared());
   life_.update(content_, *world_, views_[size_t(eye_)].pos, walkers, [&](glm::vec2 p) { return inView(p); }, content_.renderer->quality() == Quality::Low ? .6f : 1.f, dt);
-  clockwork(dt);
+  clockwork(dt), playhouse(dt);
   carried(dt);
   std::vector<glm::vec2> places;
   for (const FighterView& v : views_) places.push_back(v.pos);
@@ -1678,6 +1691,8 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (style.gun && p.travelled < gun.x) continue;      // still inside the barrel
     if (warping(p, style, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 3.f)), dt)) continue;
     effects_.projectile(p.id, shotPos(p), p.vel, p.radius, glm::mix(gun.y, 1.15f, saturate((p.travelled - gun.x) / 5.f)), style, dt, !p.effect.model.empty() || shot);
+    if (size_t(p.owner) < feints_.size()) for (int n = 0; n < kFeints; ++n)
+      if (feints_[size_t(p.owner)].there[n] > .5f) effects_.projectile(kFeintKey * (n + 1) + p.id, shotPos(p) + feints_[size_t(p.owner)].off[n], p.vel, p.radius, 1.15f, style, dt, !p.effect.model.empty() || shot);
   }
   for (const Lob& l : world_->lobs())
     if (l.owner == me_ || inView(l.pos())) effects_.thrown(l.id, lobPos(l), l.effect.burn > 0, !l.landed(), dt);
@@ -2040,6 +2055,11 @@ void Game::throws(FrameScene& scene) const {
       if (p.sent > 0 || p.effect.wielded) i.rim = teamColor(p.team) * .4f;
       if (p.effect.wielded) scene.decals.push_back({DecalShape::Ring, shotPos(p), 0, {p.radius + .35f, .05f}, glm::vec4(teamColor(p.team), .7f), 1});
       scene.instances.push_back(i);
+      if (size_t(p.owner) < feints_.size()) for (int n = 0; n < kFeints; ++n) if (feints_[size_t(p.owner)].there[n] > .5f) {      // and those of the copies
+        Instance copy = i;
+        copy.transform = glm::translate(glm::mat4(1), ground(feints_[size_t(p.owner)].off[n])) * i.transform;
+        scene.instances.push_back(copy);
+      }
       continue;
     }
     if (p.effect.index >= 0 && (p.effect.brittle || p.effect.bounces > 0)) {      // a thing on its way to where it will stand
@@ -2454,6 +2474,8 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   const auto close = [&](glm::vec3 body) { return !eyes && opening() && world_->def(me().def).eyes.exists() && glm::distance(scene.camera.eye, body) < .75f; };      // the camera is about to go in
   for (const Wall& w : wreckage_.walls()) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall()});
   for (const Wall& w : world_->built()) if (w.height >= 1) scene.occluders.push_back({w.center, w.half * w.core, w.angle, w.height, w.circle, w.tall() && !w.low});
+  for (const Thing& t : world_->things()) if (const ThingDef& k = world_->kind(t); k.veil > 0 && !t.gone && t.age >= k.arm)       // the side that drew a curtain sees through it
+    scene.occluders.push_back({t.pos, {k.veil * t.extent.size, .06f}, t.angle, 3, false, !lens && !door && t.team != fighters[size_t(me_)].team});
   if (!posed) middle(scene);
   scene.env.slow = posed || lens || door ? 0.f : slow_;
   scene.env.past = posed || lens || door ? 0.f : pastness_;
@@ -2495,6 +2517,9 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (v.seen <= 0 || Rifts::gone(f)) continue;
     if (f.cover && f.team == fighters[size_t(me_)].team) body.tint.a *= .8f;       // out of sight, as long as it keeps still
     if (f.bay == Bay::Planning) body.throughWalls = true, body.castShadow = false, body.rim = glm::vec3(.95f, .92f, .80f);      // the player is out of the world, and this is only what is to come
+    if (f.vanished > 0) body.tint.a *= .45f, body.castShadow = false;
+    if (const Kit* k = kit(i); k && k->face >= 0 && !posed && world_->unmasked(f)) body.hidden.push_back(k->face);
+    const size_t fresh = scene.instances.size();
     if (body.dissolve < 1 && !soars(f)) {
       const size_t first = scene.instances.size();
       body.shadowOnly = int(i) == me_ && (eyes || out_ < .12f || close(ground(v.pos, world_->def(f.def).eyes.height)));
@@ -2504,6 +2529,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
     if (f.act == Act::Dead) continue;
     if (posed) continue;
+    if (!lens && !door && fresh < scene.instances.size()) feign(scene, i, fresh);
     if (world_->def(f.def).hangar.exists() && !soars(f)) wing(scene, i);
     if (const Kit* k = kit(i); k && k->choir >= 0) choir_.emit(scene, k->choir, int(i));
     if (showsMusic(f)) int(i) == me_ && !lens ? song_.ground(scene, *world_, f, v.pos, ahead()) : SongView::beat(scene, *world_, f, v.pos, ahead(), team, v.seen);
@@ -2599,7 +2625,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (!lens && !door) preview(scene);
   if (door) std::erase_if(scene.energies, [&](const Energy& e) { return e.id == door->id; });      // one doesn't see the frame one looks out of
   for (const Remains& r : remains_) if (r.team == fighters[size_t(me_)].team || inView(r.pos)) scene.instances.push_back(r.instance);
-  if (!lens && !door && !posed) posts(scene), clockwork(scene);
+  if (!lens && !door && !posed) posts(scene), clockwork(scene), playhouse(scene);
   squares(scene);
   throws(scene);
   echoes(scene);
@@ -2676,6 +2702,20 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
     placed.emplace_back(at, room.y);
     hud_.bar(scene, at, screen, toneOf(int(i)), *world_, content_, f, views_[i].health, f.stunned > 0 ? "Stunned" : f.blinded > .3f ? "Blinded" : f.fly ? std::string() : secondOf(f) ? secondOf(f) : f.wild() ? std::string() : int(i) == me_ && !replaying() ? std::string("You") : crowd() ? nameOf(int(i)) : world_->def(f.def).name, f.stunned > 0 || f.blinded > .3f, f.team == fighters[size_t(me_)].team ? 0.f : world_->due(f, fighters[size_t(me_)]));
+  }
+  const auto alike = [&](const Fighter& f, glm::vec2 pos) {        // what only looks like somebody has a name and a health bar, too
+    glm::vec2 at;
+    if (!onScreen(ground(pos, content_.looks[size_t(f.def)].height + .6f), at)) return;
+    if (mode_.versus && !eyes && at.y > 0) at.y = std::max(at.y, Hud::topOf(screen, at.x));
+    const glm::vec2 room = Hud::barRoom(screen, f);
+    for (size_t pass = 0; pass < placed.size(); ++pass)
+      for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
+    placed.emplace_back(at, room.y);
+    hud_.bar(scene, at, screen, toneOf(f.id), *world_, content_, f, views_[size_t(f.id)].health, crowd() ? nameOf(f.id) : world_->def(f.def).name, false, 0);
+  };
+  if (!posed && !lens) {
+    for (size_t i = 0; i < feints_.size() && i < fighters.size(); ++i) for (int n = 0; n < kFeints; ++n) if (feints_[i].there[n] > .5f && fighters[i].act != Act::Dead && views_[i].seen > .5f) alike(fighters[i], views_[i].pos + feints_[i].off[n]);
+    for (const Thing& t : world_->things()) if (world_->kind(t).robes && !t.gone && t.owner >= 0 && t.team != me().team && inView(t.pos)) alike(fighters[size_t(t.owner)], t.pos);
   }
   if (truth().window().owner == me_ && other_.on() && opened_ > .5f && !posed && !lens)          // who these outlines are
     for (size_t i = 0; i < other_.bodies.size(); ++i) {
@@ -2796,6 +2836,14 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Hatched: std::printf("%.2f hatched %s boon %d x%.2f\n", t, name(e.fighter), e.pick, double(e.amount)); break;
     case EventKind::ItemUsed: std::printf("%.2f used %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
     case EventKind::ItemSprung: std::printf("%.2f went off %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
+    case EventKind::Maddened: std::printf("%.2f %s goes mad over %s, act %d\n", t, name(e.fighter), name(e.other), e.pick); break;
+    case EventKind::Entranced: std::printf("%.2f %s walks towards %s for %.2f s\n", t, name(e.fighter), name(e.other), double(e.amount)); break;
+    case EventKind::Woken: std::printf("%.2f %s is itself again\n", t, name(e.fighter)); break;
+    case EventKind::Scripting: std::printf("%.2f %s writes a script for %s\n", t, name(e.fighter), name(e.other)); break;
+    case EventKind::Shelved: std::printf("%.2f %s has written nothing\n", t, name(e.fighter)); break;
+    case EventKind::Scripted: std::printf("%.2f %s may not use %s for %.1f s\n", t, name(e.other), world_->def(world_->fighters()[size_t(e.other)].def).abilities[e.pick].name.c_str(), double(e.amount)); break;
+    case EventKind::OffScript: std::printf("%.2f %s has done it anyway\n", t, name(e.other)); break;
+    case EventKind::Beheld: std::printf("%.2f %s has struck the mask of %s\n", t, name(e.other), name(e.fighter)); break;
     case EventKind::Death: std::printf("%.2f death %s by %s\n", t, name(e.fighter), name(e.other)); break;
     case EventKind::Respawn: std::printf("%.2f respawn %s\n", t, name(e.fighter)); break;
     case EventKind::RoundStart: std::printf("%.2f round start\n", t); break;

@@ -518,3 +518,39 @@ def paradox_painting(p):
     p.sparks(40, (.7, 1.1, 1.9), (.0010, .0030), where=(.5, 1, .1, .95), bright=(.2, .8))
     p.smoke((.07, .075, .10), .45, 3, p.step(.72, 1, p.y), stretch=(2.4, 1))
     return p.finish(saturation=1.04)
+
+
+# Aldane: before the lake of Carcosa, where the stars are black and two suns go down behind the towers.
+@shot
+def aldane_shot(Shot):
+    s = Shot('aldane/aldane', 'idle', .5, ('head', 0, -.02, .10), see=.86, yaw=-16, pitch=-2, lens=66, where=(.50, .47), glow=0, sky=(.80, .66, .42), sky_strength=.14)
+    s.light(-38, 34, WARM, 25, .5)
+    s.light(35, 5, (.75, .80, 1), 7, .9)
+    s.light(150, 30, (1, .78, .36), 115, .5)
+    s.light(-145, 22, (1, .70, .28), 95, .5)
+    return s
+
+@painting
+def aldane_painting(p):
+    np = __import__('numpy')
+    p.sky((0, (.014, .018, .020)), (.42, (.060, .056, .036)), (.72, (.235, .150, .048)), (1, (.020, .016, .012)))
+    p.smoke((.060, .052, .032), .8, 2.6, stretch=(3, 1))
+    for x, y, r in ((.17, .27, .085), (.86, .39, .058)): p.glow(x, y, r * 3.4, (.44, .31, .12)); p.disc(x, y, r, (.95, .82, .50), spots=.35)
+    x = p.x
+    rng = np.random.default_rng(16)
+    for u in np.concatenate([np.linspace(-.02, .36, 13), np.linspace(.64, 1.02, 13)]):      # what stands on the far shore: thin, crowded, and none of it straight
+        u, top, w, lean = u + rng.uniform(-.01, .01), .74 - rng.uniform(.05, .34) * (1.25 - 1.4 * abs(abs(u - .5) - .36)), rng.uniform(.006, .014), rng.uniform(-.07, .07)
+        c, down = (x - u) - lean * (p.y - .8), p.y - top; far = rng.uniform(0, 1)
+        half = np.where(down < .075, down * w * 1.05 / .075, np.where(down < .088, w * 1.35, w * (.85 + .5 * np.clip(down - .09, 0, 1))))
+        if rng.random() < .3: half = np.where(down < .05 + .02 * np.sin(c * 700), 0, half)                                                                # this one has lost its roof
+        p.cover(p.step(half + .0015, half - .0015, np.abs(c)) * (down > 0), tuple(np.array((.024, .018, .012)) * (1 - far) + np.array((.075, .052, .022)) * far))
+    p.smoke((.20, .135, .050), .8, 2.4, p.step(.54, .80, p.y), stretch=(4, 1))
+    # the black star, right behind the crown
+    u, v = x - .50, p.y - .27; r, a = np.hypot(u, v), np.arctan2(u, -v) + .10; k = np.abs(((a / np.pi * 4) % 1) - .5) * 2                # 1 at a point
+    big = np.abs(((a / np.pi * 2) % 1) - .5) * 2; reach = .045 + .17 * k ** 5 + .19 * big ** 16
+    p.glow(.50, .27, .40, (.20, .135, .045)); p.cover(p.step(1.03, .97, r / reach), (.006, .005, .008))
+    p.put()
+    p.sparks(26, (.012, .010, .012), (.0020, .0050), where=(0, 1, .05, .8), bright=(.5, 1))
+    p.sparks(36, (1.1, .78, .32), (.0008, .0024), bright=(.1, .6))
+    p.smoke((.12, .085, .038), .5, 3, p.step(.74, 1, p.y), stretch=(2.6, 1))
+    return p.finish(saturation=.98)

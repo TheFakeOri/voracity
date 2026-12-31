@@ -91,6 +91,9 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   // Paradox: lamplight on brass, and the pale light behind his windows.
   if (has({"paradox"})) { s = {}; s.color = {1.f, .66f, .22f}; s.core = {1.f, .93f, .74f}; s.weight = .7f; s.lift = 0; }
   if (has({"paradox_dash", "paradox_window", "paradox_split", "paradox_still"})) { s.color = {.46f, .62f, 1.f}; s.core = {.90f, .95f, 1.f}; s.weight = 1; }
+  // Aldane: worn yellow cloth, the bone of a mask, and the ink behind it. Hardly any of it is light.
+  if (has({"aldane", "tatter", "script", "exit_stage", "carcosa"})) { s = {}; s.color = {.72f, .50f, .13f}; s.core = {.95f, .84f, .56f}; s.stuff = has({"tatter", "exit_stage"}) ? FxStyle::Dust : FxStyle::Light; s.weight = has({"carcosa"}) ? 1.4f : .7f; s.lift = -2; }
+  if (has({"pallid"})) { s = {}; s.color = {.70f, .66f, .56f}; s.core = {1.f, .96f, .86f}; s.weight = 1; s.lift = -3; }
   s.tint = s.color;
   if (s.stuff == FxStyle::Steel) s.tint = unitColor(glm::pow(glm::max(characterColor, glm::vec3(0)), glm::vec3(2.4f))) * .75f;
   if (has({"rend", "draw_slash", "ripple", "famished", "last_", "still"})) s.tint = {.95f, .24f, .06f};      // hunger glows along his sword
@@ -472,6 +475,23 @@ void Effects::aura(glm::vec2 pos, glm::vec3 color) {
   }
   mark(DecalShape::Ring, pos, 0, {.4f, .08f}, {1.2f, .03f}, glm::vec4(c * .7f, .7f), .45f);
   glow(ground(pos, 1.3f), c * 4.f, 3.4f, .4f);
+}
+void Effects::madness(glm::vec2 pos, glm::vec3 color, float strength) {
+  const glm::vec3 c = muted(unitColor(color), .8f);
+  for (int i = 0, n = int(10 + 16 * strength); i < n; ++i) {                  // ink that rises and turns about the head, and a few threads in it
+    const float a = rng_.range(0, 2 * kPi);
+    const glm::vec2 d = dirOf(a);
+    puff(ground(pos + d * rng_.range(.15f, .5f), rng_.range(.9f, 1.8f)), ground(glm::vec2(-d.y, d.x) * rng_.range(.5f, 1.3f), rng_.range(.3f, 1.1f)), glm::vec3(.16f, .13f, .08f), .55f, .10f, rng_.range(.22f, .42f), rng_.range(.45f, .95f), .3f);
+    if (i % 3 == 0) spark(ground(pos + d * .45f, rng_.range(.8f, 1.7f)), ground(glm::vec2(-d.y, d.x) * 1.4f, rng_.range(.6f, 1.6f)), c * 1.1f, .04f, .01f, rng_.range(.4f, .8f), 0, 1.5f, .05f);
+  }
+  mark(DecalShape::Ring, pos, 0, {.5f, .10f}, {1.1f + .9f * strength, .03f}, glm::vec4(c * .8f, .75f), .5f);
+}
+void Effects::sinks(glm::vec2 pos, glm::vec3 cloth) {
+  for (int i = 0; i < 26; ++i) {
+    const glm::vec2 d = dirOf(rng_.range(0, 2 * kPi));
+    puff(ground(pos + d * rng_.range(0.f, .35f), rng_.range(.2f, 1.7f)), ground(d * rng_.range(.2f, 1.1f), rng_.range(-1.2f, .2f)), cloth * rng_.range(.55f, 1.05f), .85f, rng_.range(.10f, .18f), rng_.range(.16f, .30f), rng_.range(.35f, .8f), -1.6f);
+  }
+  thud(pos, .5f);
 }
 void Effects::thud(glm::vec2 pos, float radius) {
   for (int i = 0, n = 6 + int(radius * 6); i < n; ++i) {

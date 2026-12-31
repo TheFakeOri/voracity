@@ -1,0 +1,35 @@
+{
+  "folder": "models/aldane/",
+  "strafe": true,
+  "upper": "spine_01",
+  "hand": "socket_card_r",
+  "torso": ["spine_01", "spine_02", "spine_03"],
+  "face": "AldaneMask",
+  "mask": "mask",
+  "stances": {
+    "robes": { "idle": "idle", "run": ["run", "run_left", "run_back", "run_right"], "strides": [4, 4, 4, 4] }
+  },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "stunned",
+  "enter": { "clip": "enter" },
+  "win": { "clip": "victory" },
+  "weapons": [
+    {
+      "stance": "robes",
+      "fire": { "clip": "tatter", "either": ["tatter_back"], "strike": 0.285, "upper": true, "shot": "tatter", "shotScale": 1.15, "shotSpin": 7 },
+      "reload": { "clip": "gather", "upper": true }
+    }
+  ],
+  "abilities": {
+    "script": { "clip": "script", "strike": 0.45, "upper": true },
+    "pallid_mask": { "clip": "mask", "strike": 0.24, "upper": true },
+    "stage_curtain": { "clip": "curtain", "strike": 0.42, "upper": true },
+    "exit_stage": { "clip": "exit", "fit": true },
+    "lost_carcosa": { "clip": "carcosa", "strike": 1.14 }
+  },
+  "things": {
+    "curtain": { "model": "curtain", "arm": "arm", "idle": "idle", "expire": "expire" },
+    "carcosa": { "model": "carcosa", "arm": "arm", "idle": "idle", "expire": "expire", "glow": [0.42, 0.33, 0.15] }
+  }
+}

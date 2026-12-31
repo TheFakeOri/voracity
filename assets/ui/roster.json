@@ -4,7 +4,7 @@
 // against: one tip for whoever fights them, shown before the fight.
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar", "vesna", "paradox"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar", "vesna", "paradox", "aldane"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.625, 0.559], "close": [0.5, 0.42, 0.56],
@@ -286,6 +286,22 @@
         "skill2": ["Second self", "Dress Rehearsal: a second self that does what he planned. Loan from Tomorrow: one that fights for him, to be repaid."]
       },
       "note": "Keep hitting: seconds run out quickly, and everything he has comes back sooner while enemies carry them. In the past, fight, heal or walk elsewhere. All that followed is played again."
+    },
+    "aldane": {
+      "face": [0.0, 1.78, 0.42], "close": [0.52, 0.5, 0.62],
+      "title": "The Pallid Regent", "role": "Mage",
+      "about": "There is a play that nobody has seen to the end. In the second act a stranger in torn yellow comes to the ball, and the hosts ask him to take off his mask. He tells them, politely, that he wears none.",
+      "against": "Only looking at him drives you mad. Glance, shoot, look away, and what you gained is gone. Up close he has little to defend himself with.",
+      "weight": 2, "reach": 4, "speed": 3, "trick": 5,
+      "moves": {
+        "tatters": "Strips of his robes that fly out and come back. They hit both ways.",
+        "script": "A page for the nearest enemy. Choose one of its abilities or its dash: whoever does it anyway is hurt and loses more of its mind.",
+        "pallid_mask": "For two seconds he holds the mask out in front of him. Every blow against it brings Madness instead.",
+        "stage_curtain": "A curtain seven metres wide. Nobody on the other side sees through it, but every shot goes through.",
+        "exit_stage": "The robes fall in on themselves and he comes out of the floor a short way off. What stays behind looks like him.",
+        "lost_carcosa": "Black stars and two suns over a city by a lake. Looking away no longer helps there, and his Tatters come from the edges too."
+      },
+      "note": "Enemies who aim towards you go mad: first they see copies, then they lose sight of where you are, and at last you take off the mask and they come to you. So stay in view, and give them reasons to look."
     }
   }
 }

@@ -90,6 +90,11 @@
       {"id": "skipped", "event": "skipped", "count": 40, "text": "Throw an enemy into the future 40 times", "title": "Ahead of His Time"},
       {"id": "chosen", "event": "chosen", "count": 60, "text": "Choose at the Crossroads 60 times", "title": "The Road Not Taken"},
       {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Keeper of the Last Hour"}
+    ],
+    "aldane": [
+      {"id": "entranced", "event": "entranced", "count": 40, "text": "Take off the mask in front of 40 enemies", "title": "Unmasked"},
+      {"id": "offscript", "event": "offscript", "count": 60, "text": "Have enemies do what the script forbids 60 times", "title": "The Playwright"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Regent of Carcosa"}
     ]
   }
 }

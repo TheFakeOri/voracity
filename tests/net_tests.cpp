@@ -25,13 +25,13 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "pell", "phase", "fulmar", "vorago", "vesna", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp", "vesna_fly", "paradox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp", "vesna_fly", "aldane", "paradox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
   c.back().abilities[Ult].cooldown = 9, c.back().abilities[Ult].warmup = 6;      // Paradox: as much of the past as possible in a short fight
   if (!link(c, err)) ++failures;
   return c;
 }
 ShopDef goods() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
-constexpr int kParadox = 29;                       // its place in shipped()
+constexpr int kAldane = 29, kParadox = 30;                       // its place in shipped()
 constexpr int kFighters = 15;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
 ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
@@ -269,6 +269,14 @@ TEST(rollback, both_sides_see_the_same_past) {
     }
   std::printf("  %d windows in %d fights\n", opened, fights);
   CHECK(opened > 5);
+}
+// Somebody whose sight drives others mad, and who tells them what they may not do.
+TEST(rollback, both_sides_see_the_same_play) {
+  for (const Net& n : {Net{3, 2, 2}, Net{15, 6, 20}})
+    for (const int b : {0, 3, 4, 13, kParadox, kAldane}) {
+      const Outcome o = duel(kAldane, b, uint32_t(40 + b), n, 3000);
+      CHECK(o.steps == 3000 && o.sums[0] == o.sums[1] && o.certain[0] == o.certain[1]);
+    }
 }
 TEST(rollback, both_choose_from_the_same_draft) {
   int rounds = 0;

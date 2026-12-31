@@ -668,6 +668,7 @@ Input World::Ops::decided(const Fighter& f) {
   play(f, in), press(f, in), accompany(f, in), level(f, in);
   if (w.def(f.self).clock.exists()) wind(f, in);
   spare(f, in);
+  doubt(f, in);
   return in;
 }
 void World::Ops::wind(const Fighter& self, Input& in) {

@@ -225,6 +225,18 @@ struct World::Ops {
   Input lent(const Fighter& self, const Fighter& owner);      // what the one from the future does
   void wind(const Fighter&, Input&);                // a bot
   Input decided(const Fighter&);                    // everything a bot presses
+  // Madness (court.cpp)
+  void court();                                     // who looks at whom
+  void madden(Fighter&, const Fighter& by, float much);
+  void enthral(const Fighter&, Input&);             // what is left of the keys of somebody who walks towards the unmasked one
+  void script(Fighter&, const Effect&);             // opens the list
+  void shelve(Fighter&);                            // and closes it with nothing chosen
+  void prescribe(Fighter&, int slot);               // one was chosen
+  void offScript(Fighter&, int slot);               // begins to do something: is that what it may not do?
+  void behold(const PendingHit&);                   // a blow against a mask
+  void chorus(Fighter&, const Effect&);
+  void doubt(const Fighter&, Input&);               // a bot that sees such a one
+  void preside(const Fighter& self, const Fighter& foe, Input&);     // and a bot that is one
   // Portals and the like (warp.cpp)
   void bring(Fighter&, glm::vec2 to, int by, int slot, const std::string& fx, bool on);   // on: it goes on with what it was doing
   void portals();

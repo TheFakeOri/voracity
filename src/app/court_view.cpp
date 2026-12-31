@@ -1,0 +1,271 @@
+#include "court_view.h"
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/matrix_transform.hpp>
+#include "effects.h"
+#include "game.h"
+#include "look.h"
+#include "mathx.h"
+#include "sounds.h"
+// What one sees of somebody nobody should look at: the script and its cards, the meter around the feet of whoever has looked, copies that aren't there, the mask,
+// and clothes that stand by themselves. The rules are in src/sim/court.cpp.
+namespace vor {
+namespace {
+const glm::vec3 kSallow(.80f, .62f, .20f), kPallid(.86f, .82f, .72f), kInkwell(.10f, .085f, .06f);      // his robes, his mask, and what is behind it
+}
+namespace court_view {
+using namespace tone;
+namespace {
+constexpr float kWide = 112, kHigh = 134, kGap = 10, kTop = 574;           // on a screen of 1600 x 900
+constexpr std::pair<int, const char*> kKeys[] = {{Skill, "1"}, {Skill2, "2"}, {Skill3, "3"}, {Dash, "Space"}, {Ult, "R"}};
+struct Page { int slots[kInputSlots]{}; const char* keys[kInputSlots]{}; int count = 0; };
+Page pageOf(const World& w, const Fighter& f) {
+  Page p;
+  if (f.scripting <= 0 || f.scriptFor < 0) return p;
+  for (const auto& [slot, key] : kKeys) if (w.scriptable(w.fighters()[size_t(f.scriptFor)], slot)) p.slots[p.count] = slot, p.keys[p.count++] = key;
+  return p;
+}
+Box card(int i, int of) { return {{800 - (float(of) * (kWide + kGap) - kGap) / 2 + float(i) * (kWide + kGap), kTop}, {kWide, kHigh}}; }
+}
+int cardAt(glm::vec2 ndc, float aspect, const World& w, const Fighter& f) {
+  const float k = std::min(aspect * 900 / 1600, 1.f);                       // see menuScale
+  const glm::vec2 at(800 + ndc.x * 450 * aspect / k, 450 - ndc.y * 450 / k);
+  const Page p = pageOf(w, f);
+  for (int i = 0; i < p.count; ++i) if (card(i, p.count).grown(kGap / 2).has(at)) return p.slots[i];      // no gaps between them: a click in one would be a shot
+  return 0;
+}
+void draw(Ui& over, const Content& content, const World& w, const Fighter& f, float time, glm::vec2 pointer, const std::string& whom) {
+  const Page p = pageOf(w, f);
+  if (p.count == 0) return;
+  const CourtDef& c = w.def(f.self).court;
+  const Fighter& other = w.fighters()[size_t(f.scriptFor)];
+  const CharacterDef& d = w.def(other.def);
+  const CharacterLook& look = content.looks[size_t(other.def)];
+  const glm::vec2 screen = over.room * over.k;
+  Ui ui(over.s, screen, menuScale(screen));
+  ui.layer();
+  ui.origin = (screen - glm::vec2(1600, 900) * ui.k) / 2.f;
+  const float since = c.choose - f.scripting, beat = .5f + .5f * std::sin(time * 6);
+  ui.alpha = ease(since / .14f);
+  const float half = (float(p.count) * (kWide + kGap) - kGap) / 2 + 26;
+  const glm::vec4 paper(.80f, .72f, .52f, 1), ink(.13f, .10f, .07f, 1);
+  // A sheet of dark cloth behind it, no larger than it has to be: the fight goes on.
+  const Box sheet{{800 - half, kTop - 62}, {2 * half, kHigh + 104}};
+  ui.soft(sheet, with(kInk, .55f), 30, 10);
+  ui.shade(sheet, {.075f, .062f, .040f, .93f}, {.030f, .027f, .024f, .93f}, {0, 1}, 6);
+  ui.frame(sheet, with(kBrass, .45f), 1, 6);
+  const std::string title = "What may " + (whom.empty() ? d.name : whom) + " not do?";
+  Letters l{27, kBone, kTitle, .03f, 1};
+  l.size *= std::min(1.f, (2 * half - 40) / Ui::width(title, l));
+  ui.text({800, kTop - 36}, title, l);
+  const float left = saturate(f.scripting / std::max(.01f, c.choose)), wide = 2 * half - 52;
+  ui.rect({{800 - wide / 2 - 2, kTop - 16}, {wide + 4, 6}}, with(kInk, .9f), 3);
+  ui.shade({{800 - wide / 2, kTop - 15}, {wide * left, 4}}, kBrass, f.scripting < 1 ? kBad : kGlow, {1, 0}, 1);
+  const glm::vec2 at = pointer / ui.k - ui.origin / ui.k;
+  for (int i = 0; i < p.count; ++i) {
+    const int s = p.slots[i], pick = w.choice(other, s);
+    const AbilityDef& a = d.ability(s, pick);
+    const bool on = pointer.x >= 0 && card(i, p.count).grown(kGap / 2).has(at);
+    const float in = ease((since - .03f * float(i)) / .20f);
+    Box b = card(i, p.count);
+    b.pos.y += 26 * (1 - in) - (on ? 7.f : 0.f);
+    ui.alpha = in;
+    if (on) ui.soft(b, with(kGlow, .30f + .08f * beat), 18, 4);
+    ui.soft(b, with(kInk, .7f), 8, 4);
+    ui.shade(b, paper, paper * glm::vec4(.78f, .74f, .66f, 1), {0, 1}, 4);      // a page of the play
+    const Box art{{b.mid().x - 34, b.pos.y + 10}, {68, 68}};
+    ui.rect(art.grown(3), ink, 4);
+    ui.picture(look.iconOf(s, pick), art, on ? glm::vec4(1) : glm::vec4(.86f, .86f, .86f, 1), 3);
+    if (on) ui.leaning({{art.mid().x - 5, art.pos.y + 7}, {10, art.size.y - 14}}, with(kInk, .8f), art.size.x - 16), ui.leaning({{art.mid().x - 3.5f, art.pos.y + 8}, {7, art.size.y - 16}}, kBad, art.size.x - 18);      // struck out
+    ui.frame(b, on ? kGlow : with(ink, .55f), on ? 2.5f : 1.f, 4);
+    Letters name{17, ink, kNarrow, .01f, 1, 0};
+    const std::vector<std::string> lines = Ui::wrap(a.name, kWide - 12, name);
+    if (lines.size() > 1) for (size_t n = 0; n < 2; ++n) ui.text({b.mid().x, b.pos.y + 89 + 15 * float(n)}, n == 1 && lines.size() > 2 ? Ui::fit(lines[1] + " " + lines[2], kWide - 10, name) : lines[n], {15, ink, kNarrow, .01f, 1, 0});
+    else name.size *= std::min(1.f, (kWide - 12) / Ui::width(a.name, name)), ui.text({b.mid().x, b.pos.y + 95}, a.name, name);
+    ui.key({b.mid().x - Ui::keyWidth(p.keys[i], 20) / 2, b.bottom() - 15}, p.keys[i], 20);
+  }
+  ui.alpha = ease(since / .3f);
+  ui.text({800, kTop + kHigh + 24}, controllerPrompts() ? "Press the button of the one you forbid" : "Press its key or click on it. Doing it anyway will hurt", {16, kDim, kNarrow, .03f, 1});
+}
+}  // namespace court_view
+
+// ---- what happens
+void Game::playhouse(const Event& e, bool shown) {
+  const auto& fighters = world_->fighters();
+  const Fighter& f = fighters[size_t(e.fighter)];
+  const bool there = e.other >= 0 && size_t(e.other) < fighters.size(), mine = e.fighter == me_, me = e.other == me_;
+  const auto above = [&](const Fighter& o) { return ground(views_[size_t(o.id)].pos, content_.looks[size_t(o.def)].height + 1.35f); };
+  const FxStyle style = styleFor("aldane", EffectKind::AreaBurst, kSallow);
+  switch (e.kind) {
+    case EventKind::Maddened:                    // fighter is who has seen too much
+      if (shown) hud_.word(above(f), e.pick >= 2 ? "Act II" : "Act I", !mine), effects_.madness(views_[size_t(f.id)].pos, kSallow, .45f * float(e.pick));
+      if (mine) hud_.note(e.pick >= 2 ? "Act II: he isn't where you see him, and magic hurts you more" : "Act I: not every one of them is real. Look away", kPallid), camera_.shake(.10f * float(e.pick)), torn_ = std::max(torn_, .5f);
+      break;
+    case EventKind::Entranced:
+      if (shown) hud_.word(above(f), "Act III", !mine), effects_.madness(views_[size_t(f.id)].pos, kSallow, 1.3f);
+      if (mine) hud_.note("Act III: the mask is off", kPallid), torn_ = 1;
+      camera_.shake((mine ? .45f : .25f) * nearness(f.pos));
+      break;
+    case EventKind::Woken: if (mine) hud_.note("You have forgotten what you saw", kPallid); break;
+    case EventKind::Shelved: if (mine) hud_.word(above(f), "Nothing written"); break;
+    case EventKind::Scripted: {
+      if (!there) break;
+      const Fighter& whom = fighters[size_t(e.other)];
+      const std::string what = world_->def(whom.def).ability(e.pick, world_->choice(whom, e.pick)).name;
+      if (me) hud_.note("Not in the script: " + what, {.95f, .52f, .36f}), camera_.shake(.15f);
+      if (shown || inView(whom.pos)) effects_.madness(views_[size_t(whom.id)].pos, kPallid, .5f), hud_.word(above(whom), me || mine ? ("No " + what).c_str() : "Scripted", mine);
+      break;
+    }
+    case EventKind::OffScript:                   // other has done it anyway
+      if (!there) break;
+      if (me || inView(e.pos)) effects_.burst(e.pos, 1.2f, style), hud_.word(above(fighters[size_t(e.other)]), "Off script", mine);
+      camera_.shake((me ? .4f : .2f) * nearness(e.pos));
+      break;
+    case EventKind::Beheld:
+      if (shown) effects_.sendBack(e.pos + safeDir(e.dir, {0, 1}) * .7f, safeDir(e.dir, {0, 1}), styleFor("pallid", EffectKind::MeleeCone, kPallid));
+      if (there && inView(fighters[size_t(e.other)].pos)) effects_.madness(views_[size_t(e.other)].pos, kPallid, .5f);
+      break;
+    default: break;
+  }
+}
+
+// He is a step away from where he is, every now and then, for whoever is far enough gone.
+glm::vec2 Game::flickers(const Fighter& king) const {
+  const Fighter& me = this->me();
+  if (me.madBy != king.id || me.team == king.team || king.act == Act::Dead || world_->act(me) != 2 || posing() || replaying()) return {0, 0};
+  constexpr float kEvery = .42f, kFor = .13f;
+  const float turn = std::floor(time_ / kEvery), in = time_ - turn * kEvery;
+  if (in > kFor) return {0, 0};
+  const float a = turn * 2.399963f;              // never twice the same way
+  return dirOf(a) * ((calm_ ? .35f : .95f) * std::sin(in / kFor * kPi));
+}
+
+void Game::playhouse(float dt) {
+  const auto& fighters = world_->fighters();
+  const Fighter& me = this->me();
+  feints_.resize(fighters.size());
+  float dark = 0;
+  for (const Thing& t : world_->things()) if (const ThingDef& k = world_->kind(t); k.stage && !t.gone) dark = std::max(dark, saturate(1.35f - .35f * glm::distance(t.pos, views_[size_t(me_)].pos) / std::max(.1f, k.area * t.extent.size)) * saturate(t.age / std::max(.05f, k.arm)) * saturate((k.life - t.age) / .5f));
+  carcosa_ = approach(carcosa_, posing() ? 0.f : dark, dt / .5f);
+  mad_ += ((me.act == Act::Dead || posing() ? 0.f : me.trance > 0 ? 1.f : me.madness) - mad_) * damp(6, dt);
+  for (const Fighter& king : fighters) {
+    if (!world_->def(king.self).court.exists()) continue;
+    FighterView& v = views_[size_t(king.id)];
+    Feint& all = feints_[size_t(king.id)];
+    const int count = posing() || replaying() ? 0 : std::min(kFeints, world_->figments(me, king));
+    for (int n = 0; n < kFeints; ++n) {
+      const bool on = n < count;
+      if (on) {
+        const glm::vec2 to = world_->figment(me, king, n) - king.pos;
+        all.off[n] = all.there[n] <= .01f ? to : all.off[n] + (to - all.off[n]) * damp(28, dt);
+      }
+      const bool room = world_->clearSight(v.pos, v.pos + all.off[n]);          // not in a wall
+      all.there[n] = approach(all.there[n], on && room ? 1.f : 0.f, dt / .25f);
+    }
+    if (king.masked > 0 && v.seen > .5f) effects_.gather(ground(v.pos + dirOf(v.facing) * .75f, 1.35f), styleFor("pallid", EffectKind::AreaBurst, kPallid), .35f, dt);
+    if (king.vanished > 0 && king.id == me_) v.streak = 0;
+  }
+  for (const Fighter& f : fighters) {
+    if (f.trance <= 0 || f.madBy < 0 || f.act == Act::Dead || views_[size_t(f.id)].seen < .5f || views_[size_t(f.madBy)].seen < .5f) continue;
+    const FxStyle style = styleFor("aldane", EffectKind::Beam, kSallow);      // threads that pull
+    for (const float side : {-.18f, 0.f, .18f}) {
+      const glm::vec2 a = views_[size_t(f.id)].pos, b = views_[size_t(f.madBy)].pos, way = safeDir(b - a, {0, 1}), across(way.y, -way.x);
+      effects_.thread(ground(a + across * side, 1.45f), ground(b + across * side * 2.f, 1.7f), style, .022f, .10f + .5f * std::abs(side), .55f * saturate(f.trance / .3f));
+    }
+  }
+}
+
+// ---- the picture
+// Copies of somebody and of all it holds, for whoever sees them: the instances from `first` on belong to the real one.
+void Game::feign(FrameScene& scene, size_t index, size_t first) const {
+  if (index >= feints_.size()) return;
+  const FighterView& v = views_[index];
+  const Fighter& f = world_->fighters()[index];
+  const float r = world_->def(f.def).radius;
+  const size_t end = scene.instances.size();
+  for (int n = 0; n < kFeints; ++n) {
+    const float there = feints_[index].there[n];
+    if (there <= .02f) continue;
+    const glm::vec2 off = feints_[index].off[n];
+    const int shift = int(scene.instances.size() - first);
+    for (size_t k = first; k < end; ++k) {
+      Instance i = scene.instances[k];
+      if (i.parent >= 0) i.parent += shift;
+      else i.transform = glm::translate(glm::mat4(1), ground(off)) * i.transform;
+      i.dissolve = std::max(i.dissolve, 1 - there), i.shadowOnly = false;
+      scene.instances.push_back(std::move(i));
+    }
+    const glm::vec3 team = colorOf(f);           // nothing gives them away but what they do not do
+    scene.decals.push_back({DecalShape::Disc, v.pos + off, 0, {r * 1.45f, 0}, glm::vec4(team * .6f, .26f * v.seen * there), 1});
+    scene.decals.push_back({DecalShape::Ring, v.pos + off, 0, {r * 1.5f, .075f}, glm::vec4(team, .9f * v.seen * there), 1});
+    FighterView shown = v;
+    shown.pos += off;
+    telegraphs(scene, f, shown);
+  }
+}
+void Game::playhouse(FrameScene& scene) const {
+  const World& w = *world_;
+  const Fighter& me = this->me();
+  if (carcosa_ > .01f) scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(.46f, .40f, .27f), carcosa_), scene.env.iblIntensity *= 1 - .36f * carcosa_, scene.env.vignette += .12f * carcosa_;
+  if (mad_ > .02f) scene.env.vignette += .30f * mad_ * (calm_ ? .5f : 1.f), scene.env.sunColor *= glm::mix(glm::vec3(1), glm::vec3(1.02f, .90f, .58f), .8f * mad_);
+  for (const Fighter& f : w.fighters()) {
+    const FighterView& v = views_[size_t(f.id)];
+    if (f.act == Act::Dead || absent(f) || v.seen < .05f) continue;
+    const float r = w.def(f.def).radius;
+    // How much it has seen: for itself and for whoever did it.
+    if (const CourtDef* c = w.court(f); c && f.madness > .005f && (f.id == me_ || w.fighters()[size_t(f.madBy)].team == me.team || eye_ != me_)) {
+      const bool gone = f.trance > 0;
+      const float full = gone ? 1.f : f.madness, wide = r * 1.5f + .36f, beat = gone ? .75f + .25f * std::sin(time_ * 13) : 1.f;
+      const glm::vec3 color = glm::mix(kSallow * .85f, glm::vec3(.95f, .82f, .45f), w.act(f) * .34f);
+      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {wide, .13f}, glm::vec4(kInkwell, .55f * v.seen), 1});
+      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {wide, .09f}, glm::vec4(color, .92f * beat * v.seen), full});
+      for (const float act : {c->acts[0], c->acts[1], 1.f}) {
+        const float a = kPi - 2 * kPi * act;
+        const bool past = full >= act - .001f;
+        scene.decals.push_back({DecalShape::Line, v.pos + dirOf(a) * (wide - .11f), a, {.22f, past ? .07f : .05f}, glm::vec4(past ? kPallid : kPallid * .45f, .95f * v.seen), 1});
+      }
+    }
+    if (!w.def(f.self).court.exists()) continue;
+    if (f.masked > 0) {                          // whoever strikes it from here has looked too closely
+      float half = 1.3f;
+      for (const AbilityDef& a : w.def(f.def).abilities) for (const Effect& e : a.effects) if (e.kind == EffectKind::Mask) half = e.halfAngle;
+      const float there = saturate(f.masked / .2f) * v.seen;
+      scene.decals.push_back({DecalShape::Cone, v.pos, v.facing, {2.0f, half}, glm::vec4(kPallid, .20f * there), 1});
+      scene.decals.push_back({DecalShape::Arc, v.pos, v.facing, {2.0f, .07f}, glm::vec4(kPallid, .85f * there), half / kPi});
+      if (const Kit* k = kit(size_t(f.id)); k && k->mask >= 0) {
+        Instance i;
+        i.model = k->mask;
+        i.transform = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos + dirOf(v.facing) * .95f, v.up + 1.25f + .04f * std::sin(time_ * 3))), v.facing, glm::vec3(0, 1, 0));
+        i.transform = glm::scale(glm::rotate(i.transform, -.35f, glm::vec3(1, 0, 0)), glm::vec3(.6f + .4f * there)), i.dissolve = 1 - there, i.rim = kPallid * .12f;
+        scene.instances.push_back(i);
+      }
+    }
+  }
+  // Its clothes, standing there as if somebody were in them. The side of their owner sees that nobody is.
+  for (const Thing& t : w.things()) {
+    const ThingDef& k = w.kind(t);
+    if (!k.robes || t.gone || t.owner < 0) continue;
+    const Fighter& f = w.fighters()[size_t(t.owner)];
+    const bool own = t.team == me.team;
+    if (!own && !inView(t.pos)) continue;
+    const CharacterLook& look = content_.looks[size_t(f.def)];
+    const Kit* kit = content_.kits[size_t(f.def)].get();
+    Instance i;
+    i.model = look.model;
+    if (size_t(f.id) < worn_.size()) i.dye = dyeOf(worn_[size_t(f.id)].dye);
+    i.transform = glm::scale(glm::rotate(glm::translate(glm::mat4(1), ground(t.pos)), t.angle + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
+    if (kit && !kit->stances.empty() && kit->stances.front().idle) i.clipA = kit->stances.front().idle.clip, i.timeA = std::fmod(t.age, kit->stances.front().idle.duration);
+    if (kit) i.hidden = kit->hidden;
+    const float left = saturate((k.life - t.age) / .25f);
+    i.dissolve = 1 - left;
+    const glm::vec3 team = colorOf(f);
+    i.rim = glm::vec3(.05f) + team * .12f;
+    if (own) i.tint = {.72f, .72f, .76f, .55f};
+    i.seeThrough = true;
+    scene.instances.push_back(i);
+    const float r = w.def(f.def).radius, strong = own ? .4f : 1.f;
+    scene.decals.push_back({DecalShape::Disc, t.pos, 0, {r * 1.45f, 0}, glm::vec4(team * .6f, .26f * strong * left), 1});
+    scene.decals.push_back({DecalShape::Ring, t.pos, 0, {r * 1.5f, .075f}, glm::vec4(team, .9f * strong * left), 1});
+  }
+}
+}

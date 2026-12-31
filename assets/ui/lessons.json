@@ -154,5 +154,14 @@
     {"cast": "skill3", "say": "Go close to the dummy, stop a minute around you with {skill3}, and keep the key down.", "why": "The bubble goes where you go, and widens as long as you hold the key. Enemy shots stop in it, and enemies move at half their speed. When it ends, the shots fly on."},
     {"cast": "dash", "say": "Skip a step with {dash}."},
     {"cast": "ult", "say": "Open a window into the past with {ult}, and press it again to go through.", "why": "For five seconds you are where the arena was five seconds ago. Everything since then is played again with what you changed."}
+  ],
+  "aldane": [
+    {"hit": "attack", "count": 6, "say": "Hit the dummy six times with {attack}.", "why": "The strips come back to you and hit a second time. Step aside after the throw to bring them back through somebody."},
+    {"event": "maddened", "say": "Stay where the dummy sees you.", "why": "Whoever aims towards you goes mad, as the ring around its feet shows. At the first mark it sees copies of you, at the second it no longer knows where you are."},
+    {"event": "scripted", "say": "Press {skill} and choose what the dummy may not do.", "why": "Press the key of that ability, or click on it. For six seconds the enemy has to do without it, or it is hurt."},
+    {"cast": "skill2", "say": "Hold out the mask with {skill2}.", "why": "Whoever strikes it from the front does no harm and goes a good deal madder."},
+    {"cast": "skill3", "say": "Draw a curtain with {skill3}.", "why": "You see through it, your enemies don't. Shots fly through from both sides."},
+    {"cast": "dash", "say": "Leave the stage with {dash}.", "why": "Your robes stay behind, and your enemies can't tell them from you."},
+    {"event": "entranced", "say": "Show the dummy Lost Carcosa with {ult}, and wait for the third act.", "why": "There, nobody gets better by looking away. When the meter is full you take off the mask, and whoever sees that walks towards you."}
   ]
 }

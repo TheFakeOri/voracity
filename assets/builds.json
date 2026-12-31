@@ -111,5 +111,12 @@
     "core": ["thunder_nail", "butchers_hone"],
     "late": ["iron_storm", "grave_refusal"],
     "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "iron_ribs", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "way_lantern", "when": "To dare more"}, {"item": "slowing_hex", "when": "Against dashing"}]
+  },
+  "aldane": {
+    "tip": "Strong, slow magic from afar, and an ultimate worth waiting for. Then something to survive whoever gets close.",
+    "start": ["chipped_focus", "field_dressing"],
+    "core": ["grim_primer", "last_flask"],
+    "late": ["black_sun", "grave_refusal"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "monster_rounds", "when": "Against creatures"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "endless_wick", "when": "For a longer script"}, {"item": "widening_echo", "when": "For a larger Carcosa"}, {"item": "slowing_hex", "when": "Against dashing"}]
   }
 }

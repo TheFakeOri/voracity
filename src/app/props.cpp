@@ -227,7 +227,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
         scene.decals.push_back({DecalShape::Ring, v.pos, 0, {reach, .05f}, glm::vec4(team, (works ? .8f : .4f) * there), 1});
         scene.decals.push_back({DecalShape::Disc, v.pos, 0, {reach, 0}, glm::vec4(team, .16f * there), saturate(v.age / std::max(.01f, d.arm))});
       } else if (d.portal) scene.decals.push_back({DecalShape::Line, v.pos - glm::vec2(d.half.x * wide, 0) + dirOf(v.thing.angle) * .12f, v.thing.angle + kPi / 2, {2 * d.half.x * wide, .07f}, glm::vec4(team, .8f * there), 1});
-      else if (!d.pickup && d.walls.empty() && d.half.x <= 0 && d.radius < 1 && d.loot.empty() && k.model >= 0)
+      else if (!d.pickup && d.walls.empty() && d.half.x <= 0 && d.radius < 1 && d.loot.empty() && d.veil <= 0 && k.model >= 0)
         scene.decals.push_back({DecalShape::Ring, v.pos, 0, {d.radius + .18f, .05f}, glm::vec4(team, .8f * there), 1});
     }
     if (d.portal) {
@@ -264,6 +264,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
     i.flash = glm::vec3(1.f, .9f, .8f) * (v.flash * v.flash * .16f);
     if (d.health > 0) i.tint = glm::vec4(glm::vec3(.62f + .38f * saturate(v.thing.health / d.health * 1.25f)), 1);     // damage shows
     i.hidden = k.hidden, i.fromAbove = !d.walls.empty();
+    if (d.veil > 0 && v.thing.team == eye.team) i.tint = {1, 1, 1, .5f};      // who drew it looks through it
     if (k.storey > 0) {                          // one above the other; the newest has yet to unfold
       for (int l = 0; l < v.thing.level; ++l) {
         const bool newest = l + 1 == v.thing.level;
@@ -277,7 +278,7 @@ void Props::emit(FrameScene& scene, const World& world, int viewer, bool seeAll,
       }
       continue;
     }
-    i.seeThrough = glm::distance(v.pos, eye.pos) < 7;  // a wall never hides the player
+    i.seeThrough = d.veil <= 0 && glm::distance(v.pos, eye.pos) < 7;  // a wall never hides the player
     if (k.glow != glm::vec3(0)) scene.lights.push_back({at + glm::vec3(0, k.lift + .4f, 0), 2.6f, k.glow * (there * (.88f + .12f * std::sin(v.age * 3)))});
     scene.instances.push_back(i);
     const int rarity = v.thing.rarity;

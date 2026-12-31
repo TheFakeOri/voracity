@@ -85,6 +85,7 @@ struct Kit {
   ModelId edged = -1;                  // the model of a weapon with a burning edge, wherever it is: in the hand, in the air, in the ground
   std::vector<glm::vec3> edge;         // points along it, in the space of that model
   int source = -1;                     // the node beams and lines come out of
+  int face = -1; ModelId mask = -1;    // the node of a mask that comes off when somebody has seen too much, and the large one it holds up, see CourtDef
   glm::vec3 beam{0};                   // colour of the light it throws ahead, see BeamDef
   std::vector<Weapon> weapons;         // same order as the choices for the attack; may be empty
   Move enter, arrive, win, swap;       // arrive: right after turning into this character; swap: its strike is when the weapon changes

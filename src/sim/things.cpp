@@ -70,6 +70,7 @@ bool link(std::vector<CharacterDef>& defs, std::string& error) {
     const auto ability = [&](AbilityDef& a) { AbilityDef::lists(a, effects), prices(a.needs, a.needed), prices(a.early, a.sooner); };
     for (AbilityDef& a : c.abilities) ability(a);
     if (c.clock.exists() && (c.clock.index = lasts(c.clock.counter)) < 0) miss(c.clock.counter, "lasting effect");
+    if (c.court.exists() && (c.court.index = lasts(c.court.script)) < 0) miss(c.court.script, "lasting effect");
     if (c.swarm.exists()) {
       c.swarm.index = character(c.swarm.fly);
       if (c.swarm.index < 0 || defs[size_t(c.swarm.index)].summon.life <= 0 || !defs[size_t(c.swarm.index)].abilities[Slot::Skill].exists()) miss(c.swarm.fly, "creature with a skill");

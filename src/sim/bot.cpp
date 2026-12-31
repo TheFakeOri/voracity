@@ -33,7 +33,7 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     for (const Effect& e : all) range = std::max(range, goodFor(e) + (e.kind == EffectKind::AreaBurst ? e.radius : 0.f)), heals += e.heal;
     return heals > 0 ? Special{Purpose::Mend, 0, heals / 3 * a.song.notes / 8, -1, true} : Special{Purpose::Blow, range, 0, -1};
   }
-  for (const Effect& e : a.effects) if (e.kind == EffectKind::Reap || e.answer > 0) return {Purpose::Own, e.range, 0, -1};
+  for (const Effect& e : a.effects) if (e.kind == EffectKind::Reap || e.kind == EffectKind::Script || e.kind == EffectKind::Mask || e.answer > 0) return {Purpose::Own, e.range, 0, -1};
   if (!a.needed.empty() && a.needed.front() <= OfThing) return {Purpose::Own, 0, 0, -1};
   for (const Effect& e : a.effects) {
     range = std::max(range, goodFor(e));
@@ -46,6 +46,7 @@ Special specialOf(const CharacterDef& d, const AbilityDef& a) {
     if (thing >= 0) {
       const ThingDef& k = d.things[size_t(thing)];
       if (!k.roll.empty()) return {Purpose::Own, e.range, 0, thing};
+      if (k.veil > 0 || k.stage) return {Purpose::Own, e.range, 0, thing};
       if (k.portal) return {Purpose::Gate, e.range, 0, thing};
       if (k.orders.exists()) return {Purpose::Piece, e.range, 0, thing};
       if (k.smoke > 0) return {Purpose::Hide, e.range, 0, thing};
@@ -410,13 +411,17 @@ Input World::Ops::think(const Fighter& self) {
   }
   if (m.seenAge <= 0) {
     m.seenAge = random(h.look[0], h.look[1]);
-    const bool seen = w.canSee(self, *foe);
+    const Thing* robes = me.blind ? nullptr : w.robes(*foe);              // an empty robe is taken for its owner, for a while
+    constexpr float kFooled[] = {3, 1.6f, .8f, .35f};
+    const bool fooled = robes && robes->age < kFooled[size_t(m.level)] && w.clearSight(self.pos, robes->pos), seen = !fooled && w.canSee(self, *foe);
     const Noise* n = seen || !w.byEar(self) ? nullptr : heard(self, foe->id);
-    m.visible = seen || (n && n->age < kFresh);
+    m.visible = seen || fooled || (n && n->age < kFresh);
     if (m.visible) {
       if (seen) {
         m.seenVel = foe->dashing ? glm::vec2(0) : foe->vel;
         m.seenPos = foe->pos;
+      } else if (fooled) {
+        m.seenVel = {0, 0}, m.seenPos = robes->pos;
       } else {                                   // where the noise was, and from the one before it, where they are going
         const Noise* before = heard(self, foe->id, n);
         const float between = before ? before->age - n->age : 0;

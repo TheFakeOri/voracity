@@ -205,6 +205,14 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Shut: p.owner = -1; p.seconds = 0; audio_.cue("shut", def.id, p); break;
     case EventKind::Crossed: p.seconds = 0; audio_.cue("crossed", def.id, p); break;
     case EventKind::Rewritten: audio_.cue("rewritten", def.id, flat); break;        // everybody notices that
+    // Fighter is who has looked for the first three of these, so the cue belongs to whoever it has looked at.
+    case EventKind::Maddened: if (known(e.other)) p.owner = -1, p.seconds = 0, audio_.cue(e.pick >= 2 ? "second_act" : "first_act", w.def(fighters[size_t(e.other)].self).id, e.fighter == me ? flat : p); break;
+    case EventKind::Entranced: if (known(e.other)) p.owner = -1, p.seconds = 0, audio_.cue("unmasked", w.def(fighters[size_t(e.other)].self).id, e.fighter == me ? flat : p); break;
+    case EventKind::Scripting: if (e.fighter == me) audio_.cue("scripting", def.id, flat); break;
+    case EventKind::Shelved: if (e.fighter == me) audio_.cue("shelved", def.id, flat); break;
+    case EventKind::Scripted: if (e.fighter == me || e.other == me) audio_.cue("scripted", def.id, flat); else p.owner = -1, p.seconds = 0, audio_.cue("scripted", def.id, p); break;
+    case EventKind::OffScript: p.owner = -1, p.seconds = 0, audio_.cue("offscript", def.id, p); break;
+    case EventKind::Beheld: p.owner = -1, p.seconds = 0, audio_.cue("beheld", def.id, p); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
     default: break;
   }

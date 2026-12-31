@@ -291,6 +291,16 @@ private:
   void clockwork(const Event&, bool shown);
   void clockwork(float dt);                   // every frame
   void clockwork(FrameScene&) const;
+  // Somebody nobody should look at, in court_view.cpp: what its opponents see that isn't there, and what that does to them.
+  static constexpr int kFeints = 4;
+  struct Feint { glm::vec2 off[kFeints]{}; float there[kFeints]{}; };      // copies of a fighter that only this player sees: metres beside the real one, and how solid
+  std::vector<Feint> feints_;                 // by fighter
+  float carcosa_ = 0, mad_ = 0;               // 0..1, how much of its light the stage has taken, and how far the player is gone
+  void playhouse(const Event&, bool shown);
+  void playhouse(float dt);                   // every frame
+  void playhouse(FrameScene&) const;
+  void feign(FrameScene&, size_t index, size_t first) const;
+  glm::vec2 flickers(const Fighter& king) const;
   void outline(FrameScene&, const Shades&, size_t index, glm::vec3 color) const;
   void through(FrameScene&, const Energy& window) const;      // what is seen in it
   Energy windowLook() const;
@@ -387,6 +397,7 @@ private:
   bool steers_ = false;                        // with the keys instead
   ViewCamera camera_;
   float aspect_ = 16.f / 9.f; glm::vec2 pointed_{9, 9};      // pointed_: where the pointer was, for the hangar
+  int wrote_ = 0;                             // the page of the script that was just clicked on, a Slot
   Hud hud_;
   SongView song_; bool rang_ = false;           // rang_: the last chord of the player's song has sounded
   Choir choir_;

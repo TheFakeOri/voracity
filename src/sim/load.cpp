@@ -45,6 +45,8 @@ EffectKind kindOf(const Node& n) {
   if (key == "borrow") return EffectKind::Borrow;
   if (key == "rehearse") return EffectKind::Rehearse;
   if (key == "still") return EffectKind::Still;
+  if (key == "script") return EffectKind::Script;
+  if (key == "mask") return EffectKind::Mask;
   n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap, rift, touch, feed, drag or sprint");
 }
 
@@ -82,7 +84,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
                     "what", "amount", "anywhere", "lasts", "tribute", "over", "cards", "pack", "wounded",
                     "lines", "reach", "size", "step", "open", "once", "apart", "bounces", "cleanse", "mate", "tempo",
                     "guard", "guardReach", "guardAngle", "web", "wielded", "heavy", "turn", "head", "drop", "loads", "bore", "boreLeft",
-                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped", "seek", "there", "spends", "force", "wreck"});
+                    "blade", "answer", "bats", "brittle", "ring", "carry", "slam", "slamStun", "through", "gather", "trade", "warped", "seek", "there", "spends", "force", "wreck", "returns", "vanish", "madness"});
   Effect e;
   e.kind = kindOf(n.at("kind"));
   n.get("at", e.at, 0, 10);
@@ -210,6 +212,9 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
   n.get("spends", e.spends);
   if (e.spends && e.kind != EffectKind::AreaBurst) n.at("spends").fail("only works for an area_burst");
   for (const char* key : {"through", "gather", "trade", "warped", "seek", "there"}) if (n.has(key) && e.kind != EffectKind::Projectile) n.at(key).fail("only works for a projectile");
+  n.get("returns", e.returns), n.get("vanish", e.vanish), n.get("madness", e.madness, 0, 1);
+  if (e.returns && (e.kind != EffectKind::Projectile || e.wielded || e.through || e.trade || e.bounces > 0 || e.splash > 0 || e.gather > 0)) n.at("returns").fail("only works for a projectile without wielded, through, trade, bounces, splash or gather");
+  if (e.vanish && e.kind != EffectKind::Dash) n.at("vanish").fail("only works for a dash");
   if (e.wielded && (e.through || e.gather > 0 || e.trade)) n.at("wielded").fail("doesn't go with through, gather or trade");
   if (e.trade && (e.pierce || e.through || e.gather > 0)) n.at("trade").fail("needs a shot that ends at whatever it hits, so it doesn't go with pierce, through or gather");
   if (e.echo > 0 && !e.hitOnPass) n.at("echo").fail("needs hitOnPass");
@@ -236,8 +241,10 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Still: need("radius", e.radius); need("duration", e.duration); break;
     case EffectKind::Post: case EffectKind::Frenzy: need("duration", e.duration); break;
     case EffectKind::Detonate: need("radius", e.radius); break;
+    case EffectKind::Script: need("range", e.range); need("duration", e.duration); break;
+    case EffectKind::Mask: need("halfAngle", e.halfAngle); need("duration", e.duration); need("madness", e.madness); break;
   }
-  const bool lasts = e.kind == EffectKind::Hood || e.kind == EffectKind::Storm || e.kind == EffectKind::Post || e.kind == EffectKind::Frenzy || e.kind == EffectKind::Split || e.kind == EffectKind::Borrow || e.kind == EffectKind::Rehearse || e.kind == EffectKind::Still;       // whatever its fighter does next
+  const bool lasts = e.kind == EffectKind::Hood || e.kind == EffectKind::Storm || e.kind == EffectKind::Post || e.kind == EffectKind::Frenzy || e.kind == EffectKind::Split || e.kind == EffectKind::Borrow || e.kind == EffectKind::Rehearse || e.kind == EffectKind::Still || e.kind == EffectKind::Script || e.kind == EffectKind::Mask;       // whatever its fighter does next
   if (e.at + (lasts ? 0.f : e.duration) > castTime + 1e-4f)
     n.fail("ends after the castTime of its ability (" + Node::text(castTime) + " s); effects must fit inside it");
   return e;
@@ -410,7 +417,7 @@ Wall readWall(const Node& w) {
 
 ThingDef readThing(const Node& n, const std::string& id) {
   n.object().known({"name", "radius", "health", "arm", "life", "trigger", "own", "anyone", "fuse", "uses", "rearm", "effects", "group", "limit", "walls", "grid", "half", "area",
-                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "roll", "glare", "portal"});
+                    "haste", "boost", "quick", "slow", "damage", "hides", "smoke", "sight", "piercing", "mirror", "follows", "pickup", "loot", "better", "odds", "lingers", "orders", "pull", "roll", "glare", "portal", "veil", "stage", "robes"});
   ThingDef t;
   t.id = t.name = t.group = id;
   n.get("name", t.name);
@@ -448,6 +455,8 @@ ThingDef readThing(const Node& n, const std::string& id) {
     t.glare.halfAngle = g.at("halfAngle").number(1, 180) * kDeg;
     g.get("rate", t.glare.rate, 0, 60);
   }
+  n.get("veil", t.veil, 0, 30), n.get("stage", t.stage), n.get("robes", t.robes);
+  if (t.stage && t.area <= 0) n.at("area").fail("must be above zero for a stage");
   n.get("portal", t.portal);
   if (t.portal && (t.half.x <= 0 || t.half.y <= 0 || t.limit != 2)) n.at("portal").fail("needs \"half\" and a \"limit\" of 2");
   if (t.pull > 0 && t.area <= 0) n.at("area").fail("must be above zero for something that pulls");
@@ -586,7 +595,7 @@ void readHangar(const Node& n, HangarDef& g) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit", "flat", "hangar",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "leech", "eyes", "tall", "sheath", "glide", "chased", "coil", "music", "swarm", "wings", "clock"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "leech", "eyes", "tall", "sheath", "glide", "chased", "coil", "music", "swarm", "wings", "clock", "court"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -797,6 +806,21 @@ void readCharacter(const Node& n, CharacterDef& c) {
     g.get("share", k.share, 0, 3), g.get("due", k.due, 1, 30), g.get("door", k.door, .3f, 4), g.get("wait", k.wait, 0, 5), g.get("leash", k.leash, .3f, 10), g.get("lapse", k.lapse, 0, .5f), g.get("price", k.price, 0, .9f);
     g.get("doubled", k.doubled, 0, 3), g.get("worn", k.worn, 0, 3), g.get("rehearsed", k.rehearsed, 0, 3), g.get("grows", k.grows, 0, 10), g.get("widest", k.widest, .5f, 20), g.get("drag", k.drag, 0, 1);
   }
+  if (n.has("court")) {
+    const Node g = n.at("court").object();
+    g.known({"grows", "fades", "after", "wide", "far", "acts", "weak", "trance", "walk", "grace", "copies", "apart", "choose", "script", "chorus"});
+    CourtDef& k = c.court;
+    k.grows = g.at("grows").number(.001f, 10);
+    g.get("fades", k.fades, 0, 10), g.get("after", k.after, 0, 30), g.get("wide", k.wide, 1, 180, kDeg), g.get("far", k.far, 1, 100), g.get("weak", k.weak, 0, 5);
+    if (g.has("acts")) {
+      if (g.at("acts").array() != 2) g.at("acts").fail("must hold two shares of the meter, where the first and the second act begin");
+      k.acts[0] = g.at("acts").at(0).number(.01f, 1), k.acts[1] = g.at("acts").at(1).number(k.acts[0], 1);
+    }
+    g.get("trance", k.trance, .1f, 10), g.get("walk", k.walk, .1f, 2), g.get("grace", k.grace, 0, 30), g.get("apart", k.apart, .5f, 10), g.get("choose", k.choose, .5f, 30);
+    if (g.has("copies")) k.copies = int(g.at("copies").number(0, 4));
+    if (g.has("chorus")) k.chorus = int(g.at("chorus").number(0, 12));
+    k.script = g.at("script").string();
+  }
   if (n.has("pack")) c.pack = int(n.at("pack").number(1, 6));
   const Node abilities = n.at("abilities").object();
   const char* names[SlotCount] = {"attack", "skill", "dash", "skill2", "skill3", "ult", "alt_attack", "swap_back"};
@@ -848,6 +872,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
     const int only = e.kind == EffectKind::Slip ? int(Dash) : e.kind == EffectKind::Hatch ? int(Skill2) : e.kind == EffectKind::Post ? int(Skill3) : e.kind == EffectKind::Frenzy ? int(Ult) : s;
     if (only != s || (only != Attack && e.kind >= EffectKind::Slip && e.kind <= EffectKind::Frenzy && !c.swarm.exists())) abilities.at(names[s]).fail("holds an effect for a character with \"swarm\": a slip is its \"dash\", hatch its \"skill2\", post its \"skill3\", and frenzy its \"ult\"");
     if (e.kind >= EffectKind::Window && e.kind <= EffectKind::Still && (!c.clock.exists() || s == Attack || (e.kind == EffectKind::Window && &e != &c.ability(s, i).effects.front()))) abilities.at(names[s]).fail("holds an effect for a skill or the \"ult\" of a character with \"clock\"; a window has to be the first one");
+    if ((e.kind == EffectKind::Script || e.kind == EffectKind::Mask) && (!c.court.exists() || s == Attack || s == Dash)) abilities.at(names[s]).fail("holds an effect for a skill or the \"ult\" of a character with \"court\"");
     if (e.spends && !c.swarm.exists() && c.summon.life <= 0) abilities.at(names[s]).fail("may only have \"spends\" for one body of a swarm");
   }
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)

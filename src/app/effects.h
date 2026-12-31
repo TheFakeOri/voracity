@@ -48,6 +48,8 @@ public:
   void smoke(glm::vec2 pos, float spread);                                  // one puff of a cloud this wide
   void flare(glm::vec3 pos, glm::vec3 color, float strength, float dt);     // a light that burns with sparks and coloured smoke: every frame
   void aura(glm::vec2 pos, glm::vec3 color);                                // something good happens to a fighter
+  void madness(glm::vec2 pos, glm::vec3 color, float strength);             // something somebody has seen gets hold of them, see CourtDef
+  void sinks(glm::vec2 pos, glm::vec3 cloth);                               // clothes with nobody in them fall to the ground
   void thud(glm::vec2 pos, float radius);                                   // something is put down: a little dust around it
   void coins(glm::vec2 pos, int count);                                    // out of a wild creature's bell
   void rubble(glm::vec2 pos, glm::vec2 along, float half, glm::vec3 color); // a wall or a chest falls to pieces

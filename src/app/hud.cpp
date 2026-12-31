@@ -1,4 +1,5 @@
 #include "hangar_view.h"
+#include "court_view.h"
 #include "hud.h"
 #include "song_view.h"
 #include <algorithm>
@@ -34,6 +35,13 @@ bool shows(const CharacterDef& def, int slot) { return slot == kGrowing ? def.gr
 void mark(Ui& ui, Box b, int icon, bool good) {
   if (icon >= 64) ui.picture(icon, b, glm::vec4(1), 2);
   else ui.rect(b, good ? glm::vec4(.36f, .50f, .32f, 1) : glm::vec4(.52f, .27f, .22f, 1), 3);
+}
+// The Slot that this effect forbids, 0 = it is something else, see CourtDef.
+int written(const World& w, const Fighter& f, const Status& s) { return s.by >= 0 && w.def(w.fighters()[size_t(s.by)].self).court.exists() && w.def(w.fighters()[size_t(s.by)].self).court.index == s.kind ? w.scripted(f) : 0; }
+void forbidden(Ui& ui, Box b, int icon) {          // a picture of an ability, struck out
+  ui.picture(icon, b, {.60f, .56f, .50f, 1}, 2);
+  ui.frame(b, with(kBad, .95f), 1.5f, 2);
+  ui.leaning({{b.mid().x - b.size.x * .07f, b.pos.y + 2}, {b.size.x * .14f, b.size.y - 4}}, with(kBad, .95f), b.size.x * .74f);
 }
 std::vector<const Fighter*> people(const World& w) { std::vector<const Fighter*> all; for (const Fighter& f : w.fighters()) if (f.brain != Brain::Creature) all.push_back(&f); return all; }
 bool alone(const World& w, const Fighter& f) { for (const Fighter* o : people(w)) if (o->id != f.id && o->team == f.team) return false; return true; }
@@ -274,7 +282,8 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
     const LastingDef& kind = world.lasting(each.kind);
     const float room = wide(each);
     ui.rect(Box{to, {room, tile + 4}}.grown(2), with(kInk, .82f), 3);
-    mark(ui, {to, glm::vec2(tile)}, content.lasting[size_t(each.kind)], kind.good);
+    if (const int s = written(world, f, each); s > 0) forbidden(ui, {to, glm::vec2(tile)}, content.looks[size_t(f.def)].iconOf(s, world.choice(f, s)));
+    else mark(ui, {to, glm::vec2(tile)}, content.lasting[size_t(each.kind)], kind.good);
     ui.rect({to + glm::vec2(0, tile + 1), {room * saturate(each.left / std::max(.01f, each.lasts)), 3}}, kind.good ? kGood : kBad);
     if (kind.most > 1) ui.text(to + glm::vec2(tile + (room - tile) / 2, tile / 2), std::to_string(each.stacks), many);
     to.x += room + gap;
@@ -396,6 +405,7 @@ void Hud::state(Ui& ui, glm::vec2 centre, const Content& content, const World& w
   const auto timed = [](const char* what, float t) { return std::string(what) + "  " + whole(t) + " s"; };
   for (const Status& each : f.lasting) {
     const LastingDef& kind = world.lasting(each.kind);
+    if (const int s = written(world, f, each); s > 0) { list.push_back({timed(("Don't use " + world.ability(f, s).name).c_str(), each.left), kBad, content.lasting[size_t(each.kind)]}); continue; }
     const std::string what = kind.name + (kind.most > 1 ? " x" + std::to_string(each.stacks) : "");
     list.push_back({kind.time >= kForever ? what : timed(what.c_str(), each.left), kind.good ? kGood : kBad, content.lasting[size_t(each.kind)]});
   }
@@ -660,6 +670,11 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       else std::snprintf(text, sizeof text, "%.1f", double(left));
       ui.text(b.mid(), text, {size * (i == Ult && def.beam.charge > 0 ? .36f : .46f), pace > 1 ? kGlow : kBone, kNarrow, 0, 1});
       if (pace > 1) ui.soft(b, with(kGlow, .16f + .07f * std::sin(time_ * 5)), 12, 3);       // somebody is lit
+    }
+    if (i != Attack && i < kInputSlots && world.scripted(f) == i && f.act != Act::Dead) {      // it works, and that is the trouble
+      const float blink = .5f + .5f * std::sin(time_ * 8);
+      ui.soft(b, with(kBad, .30f + .20f * blink), 14, 3), ui.shade(b, {.55f, .10f, .05f, .20f}, {.55f, .10f, .05f, .50f}, {0, 1}, 3), ui.frame(b, with(kBad, .75f + .25f * blink), 3, 3);
+      ui.rect({{b.pos.x, b.pos.y}, {size, 21}}, with(kInk, .88f), 2), ui.text({b.mid().x, b.pos.y + 11}, "DON'T  " + whole(world.scriptLeft(f)), {17, kBad, kNarrow, .04f, 1});
     }
     if (barred) ui.rect({{b.pos.x, b.bottom() - 20}, {size, 20}}, with(kInk, .82f)), ui.text({b.mid().x, b.bottom() - 10}, "HEXED", {15, {.74f, .64f, .90f, 1}, kNarrow, .06f, 1});
     if (untimely && !cooling && i == Ult && world.untold(f) > .05f) ui.text(b.mid(), amountText(world.untold(f)), {size * .40f, with(kBone, .8f), kNarrow, 0, 1});      // the round is still too young
@@ -1607,6 +1622,7 @@ void Hud::draw(FrameScene& s, const ViewCamera& camera, glm::vec2 screen, const 
     abilities(ui, content, world, me, mode, spots);
     if (world.swarms(me) && me.act != Act::Dead) swarm(ui, world, me);
     ui.alpha = 1;
+    if (me.scripting > 0 && me.act != Act::Dead && !mode.scores) court_view::draw(ui, content, world, me, time_, mode.pointer, more && me.scriptFor >= 0 ? mode.name(me.scriptFor) : std::string());
     const bool says = (own.clock.exists() || me.bay == Bay::Later) && time(ui, world, me);
     says_ = says || (world.swarms(me) && (me.bay == Bay::Gone || me.posting > 0));
     if (!says) report(ui, content, roster, world, player);

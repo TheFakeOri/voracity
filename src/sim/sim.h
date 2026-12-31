@@ -27,6 +27,8 @@ struct Ground;
 // Window, Split, Borrow, Rehearse and Still are for somebody who plays with time, see ClockDef: a window into the past; a second self for `duration`, and then the choice
 // between the two; a self from the future for `duration`, whose moves have to be repeated afterwards; `duration` out of the world to play what a second self
 // does next; a bubble of `radius` for `duration` in which no time passes.
+// Script and Mask are for somebody whose sight drives others mad, see CourtDef. Script forbids an opponent within `range` one of its abilities, which the caster chooses first, for `duration`:
+// using it anyway does `damage` and adds `madness`. For the `duration` of a Mask, whoever hits the caster from within `halfAngle` of where it looks gains `madness`.
 // Damage of weapons is physical, damage of abilities and of whatever they put into the world is magical, unless an effect says something else.
 // Anything that makes a fighter stronger or tougher against only one of them goes through World::bonus and World::resist.
 enum class DamageType : uint8_t { Physical, Magical };
@@ -35,7 +37,7 @@ constexpr int kDamageTypes = 2;
 enum class Stuff : uint8_t { None, Wood, Stone, Iron, Bone };
 enum class Force : uint8_t { Auto, None, Blade, Bullet, Blunt, Blast, Fire, Magic };      // Auto: follows from the kind of the effect, see forceOf()
 constexpr int kStuffs = 5, kForces = 8;
-enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint, Hood, Storm, Detonate, Refit, Slip, Hatch, Post, Frenzy, Window, Split, Borrow, Rehearse, Still };
+enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint, Hood, Storm, Detonate, Refit, Slip, Hatch, Post, Frenzy, Window, Split, Borrow, Rehearse, Still, Script, Mask };
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
 enum class Wear : uint8_t { Together, OneByOne };   // Together: one clock for all stacks. A new stack renews it, and at the end they all go. OneByOne: each time the clock runs out, one stack goes
@@ -148,6 +150,9 @@ struct Effect {
   bool spends = false;                         // AreaBurst: takes the body that did it along, see SwarmDef
   float seek = 0;                              // Projectile: turns towards an opponent ahead of it, by so many radians per second
   bool there = false;                          // Projectile: starts where the caster's last shot was set off (Detonate), not in its hand
+  bool returns = false;                        // Projectile: turns round at the end of its range, or at a wall, and flies back into the hand through everything. It may hit everybody once more on that way
+  bool vanish = false;                         // Dash: opponents can't see who does it, on the way and for World::kVanished after it
+  float madness = 0;                           // whoever it hits gains this share of the full meter, see CourtDef
   Force force = Force::Auto; float wreck = 1;  // how it hits objects of the arena, and how much harder than its damage says
 };
 Force forceOf(const Effect&);                    // never Auto
@@ -347,6 +352,9 @@ struct ThingDef { std::string id, name;
   float odds[kRarities]{1, 0, 0, 0};           // how likely each rarity is for the weapons among them
   float lingers = 0;                           // stays this long after it went off for the last time
   float pull = 0;                              // drags opponents inside `area` towards it, metres per second, and bends their shots. What reaches the middle is swallowed
+  float veil = 0;                              // a curtain that reaches this far to either side: opponents of its owner can't see through it, everything else goes through
+  bool stage = false;                          // nobody inside `area` forgets what it has seen of its owner, and the shots of its owner that return come from its edge as well, see CourtDef
+  bool robes = false;                          // looks like its owner
   bool portal = false;                         // leads to the other one of its owner: whoever or whatever touches it, `half` wide and deep, comes out there on the same side and goes on the same way. Shots do, too
   // While its owner has switched it on (Fighter::vivid) it lights up what lies in front of it: opponents there are seen, and get `rate` stacks of Lit a second.
   struct Glare { float length = 0, halfAngle = 0, rate = 1; bool exists() const { return length > 0; } } glare;
@@ -462,11 +470,24 @@ struct ClockDef { std::string counter; int index = -1;      // the lasting effec
   // and the share of their speed that is left to opponents who walk in it.
   float grows = 2.1f, widest = 7.5f, drag = .5f;
   bool exists() const { return !counter.empty(); } };
+// ---- Somebody nobody should look at (court.cpp). Opponents who see it and look its way gain madness, from 0 to 1, and lose it again once they look elsewhere. From acts[0] on they see copies
+// of it that aren't there, from acts[1] on it flickers and they take more magical damage, and at acts[2] the mask comes off: they walk towards it, can do nothing else, and forget everything.
+struct CourtDef { float grows = 0;             // a second, as a share of the full meter
+  float fades = .1f, after = .5f;              // the same for what is lost, that many seconds after they looked away
+  float wide = .38f, far = 14;                 // how far beside it they still look at it (radians, to either side), and from how far away it counts
+  float acts[2]{.3f, .6f};                     // the third one is at 1
+  float weak = .15f;                           // a fraction more magical damage
+  float trance = 1.5f, walk = .8f, grace = 2;  // seconds they walk, factor on their speed meanwhile, and seconds in which nothing they see touches them afterwards
+  int copies = 2; float apart = 2.2f;          // and metres from one to the next
+  float choose = 4;                            // seconds that the list of a Script stays open
+  std::string script; int index = -1;          // the lasting effect that shows it on whoever got one
+  int chorus = 2;                              // so many shots come from the edge of a stage with each attack
+  bool exists() const { return grows > 0; } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
   std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
   std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
-  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil; HangarDef hangar; SwarmDef swarm; ClockDef clock;
+  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil; HangarDef hangar; SwarmDef swarm; ClockDef clock; CourtDef court;
   bool wings = false;                          // low walls are no obstacle
   bool flat = false;                           // its player sees the world from the side, as a flat picture. It looks right, up, left or down and nowhere in between, and only Input::turn turns it, a quarter at a time
   EyesDef eyes; float tall = 1.8f;             // tall: metres, for shots that can miss above it
@@ -683,6 +704,11 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   std::vector<Mark> track;
   float owed = 0; int owedTo = -1;              // what the strike does that waits for somebody thrown ahead, and whose it is, see LastingDef::strike
   float still = 0, stillWide = 0; glm::vec2 stillAt{0};    // seconds left of the bubble, its radius and middle
+  // Of whoever has seen somebody with a court: how mad it is, 0..1, and by whom; seconds since it looked there; seconds in which nothing happens to it; seconds it still walks towards `madBy`; seconds until a mask can touch it again.
+  float madness = 0, unseen = 100, calmed = 0, trance = 0, jolted = 0; int madBy = -1;
+  uint8_t cue = 0;                                         // the Slot it may not use, for as long as it has the lasting effect CourtDef::script
+  // Of somebody with a court: seconds left of the mask, and out of sight; seconds left to choose what to forbid, and whom.
+  float masked = 0, vanished = 0, scripting = 0; int scriptFor = -1;
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
   bool vivid = false; float turned = 100;                  // its cameras light up what they see; seconds since that was switched on or off
@@ -831,6 +857,10 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Earned      fighter, pos = where it came from, amount = gold
 //  Hatched     fighter, item, pick = the place in ShopDef::boons of what it got, amount = how much of it, other = how many came before it. One for each
 //  ItemUsed    fighter, item, pos, dir, fx = its id, amount = seconds until it is ready again. ItemSprung: the same for one that went off by itself, other = who was struck
+//  Maddened    fighter = who has seen too much, other = whom, pos, pick = the act that begins, 1 or 2. Entranced: the third one, amount = seconds. Woken: that is over
+//  Scripting   fighter, slot, other = whom it writes for, amount = seconds left to choose. Shelved: nothing was chosen
+//  Scripted    fighter, slot, other = who may not do it, pick = the Slot, amount = seconds. OffScript: other has done it anyway, pos, dir
+//  Beheld      fighter wears a mask, other has struck it, pos, amount = the madness that brought
 // item: also with whatever an item's effects cause at once.
 // def and pick belong to CastStart, EffectFired and Reload: the character and the choice at that moment.
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
@@ -838,7 +868,8 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   Picked, Placed, Sprung, Struck, Gone, Reflected, Summoned, Expired, Tribute, Became, Aided, ShieldBroke, Hunger, Afflicted,
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
   Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Unrolled, Recalled, Startled, Battered, Crumbled,
-  Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Caught };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
+  Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Caught,
+  Maddened, Entranced, Woken, Scripting, Shelved, Scripted, OffScript, Beheld };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; bool then = false; };      // then: in the past behind a window, where only whoever has gone through it sees it
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -959,6 +990,21 @@ public:
   const Fighter* nextBody(const Fighter& f, glm::vec2 aim, uint64_t but = 0) const;    // the one it would fly next: close to the opponent who is closest just now, or else to the aim. but: not those, a bit for each. Null if there is none
   const Fighter* toPost(const Fighter& f, glm::vec2 aim) const;      // whose place comes next while it sends the others out: the closest to it. Null = all of them have one
   bool swarmSees(const Fighter& f, glm::vec2 p, float radius = 0) const;       // one of the bodies it doesn't fly has this in view
+  // Madness, see CourtDef and court.cpp
+  static constexpr float kVanished = .15f, kShelved = 1.5f;     // kShelved: seconds until a list that was closed can be opened again
+  const CourtDef* court(const Fighter& f) const { return f.madBy >= 0 ? &def(fighters_[size_t(f.madBy)].self).court : nullptr; }        // whose doing the madness of this one is, or null
+  int act(const Fighter& f) const { const CourtDef* c = court(f); return !c ? 0 : f.trance > 0 ? 3 : f.madness >= c->acts[1] ? 2 : f.madness >= c->acts[0] ? 1 : 0; }
+  float beholds(const Fighter& viewer, const Fighter& king) const;     // whether it looks at that one now, 0 or 1. In between for somebody who only hears it
+  bool unmasked(const Fighter& f) const { return std::any_of(fighters_.begin(), fighters_.end(), [&](const Fighter& o) { return o.trance > 0 && o.madBy == f.id; }); }
+  int figments(const Fighter& viewer, const Fighter& king) const;      // how many copies of it this one sees
+  glm::vec2 figment(const Fighter& viewer, const Fighter& king, int n) const;    // where the n-th one stands, counted from 0
+  const Fighter* audience(const Fighter& f) const;                     // the opponent whom it would write a script for now, or null
+  bool scriptable(const Fighter& f, int slot) const { return slot > Slot::Attack && slot < kInputSlots && f.act != Act::Dead && def(f.def).abilities[slot].exists(); }
+  int scripted(const Fighter& f) const;                                // the Slot it may not use, 0 = none
+  float scriptLeft(const Fighter& f) const;
+  const Thing* robes(const Fighter& f) const;                          // the youngest that it has left behind, or null
+  bool staged(const Fighter& f) const;                                 // is on a stage of whoever drives it mad
+  bool cues(const Fighter& f, int slot, int pick) const;               // nothing about scripts is in the way of this ability just now
   // Items
   const ShopDef& shop() const { return fixed_->shop; }
   Market market() const { return market_; }
@@ -1009,6 +1055,7 @@ public:
     float all = std::min(mine.bound[size_t(type)], def(f.def).resist[size_t(type)] + mine.resist[size_t(type)]);
     if (raving(f)) all = 1 - (1 - all) * (1 - def((f.fly ? fighters_[size_t(f.owner)] : f).self).swarm.hard);
     for (const Status& s : f.lasting) all -= lasting(s.kind).weak[size_t(type)] * s.power * float(s.stacks);
+    if (type == DamageType::Magical && f.madness > 0 && act(f) >= 2) all -= court(f)->weak;
     return all;
   }
   float due(const Fighter& f, const Fighter& by) const;      // the damage that `by` could call in from this one with the first Reap that is no ultimate
@@ -1056,7 +1103,7 @@ public:
   static bool bursts(const Fighter& f, const Projectile& p) { return p.owner == f.id && p.effect.splash > 0 && !p.home; }     // whether a Detonate of this fighter sets it off
   bool affords(const Fighter& f, int slot, int pick) const;  // everything it needs is there
   bool sooner(const Fighter& f, int slot) const;             // it would have to wait, but what it asks for instead is there
-  bool ready(const Fighter& f, int slot) const { return owns(f, slot) && affords(f, slot, choice(f, slot)) && (wait(f, slot) <= 0 || sooner(f, slot)) && timely(f, slot, choice(f, slot)) && !(ability(f, slot).wields && away(f)) && !barred(f, slot, choice(f, slot)); }
+  bool ready(const Fighter& f, int slot) const { return owns(f, slot) && affords(f, slot, choice(f, slot)) && (wait(f, slot) <= 0 || sooner(f, slot)) && timely(f, slot, choice(f, slot)) && cues(f, slot, choice(f, slot)) && !(ability(f, slot).wields && away(f)) && !barred(f, slot, choice(f, slot)); }
   bool fits(const Fighter& f, int code) const;               // may be added to the deck
   struct Spot { glm::vec2 pos{0}; float angle = 0; int def = -1, kind = -1; Extent extent{}; };
   bool spot(const Fighter& f, int slot, glm::vec2 aim, Spot& out) const;   // where the thing of this ability would go
@@ -1085,6 +1132,7 @@ public:
   bool hunger() const { return limit_ > 0 && phase_ == Phase::Fighting && phaseTime_ > limit_ - kStep / 2; }     // nothing of it is left
   bool matchOver() const { return toWin_ > 0 && bestOf(-1) >= toWin_; }   // stays in RoundOver from then on
   bool clearSight(glm::vec2 a, glm::vec2 b) const;            // no tall wall between two points
+  bool veiled(int team, glm::vec2 from, glm::vec2 to) const;  // a curtain hides one from the other, for everybody but the side that drew it
   bool inBeam(const Fighter& f, glm::vec2 p, float radius = 0) const;   // whether the light in this hand falls that way, walls aside
   bool covers(const Thing& t, glm::vec2 p, float radius = 0) const;     // whether it is in front of this camera, with nothing in between
   bool vivid(const Thing&) const;               // it lights up what is in front of it, see ThingDef::glare
@@ -1159,6 +1207,7 @@ private:
     int task = -1, taskPick = 0, arm = 0; float taskTime = 0; glm::vec2 taskAim{0};   // a move that has to be chosen or placed first; the weapon it wants
     float called = 0; glm::vec2 calledTo{0};              // seconds it still follows the call of a teammate, and where that was
     float perched = 0;                                    // seconds on the card so far
+    bool shy = false;                                     // looks away until the madness is gone
     bool visible = false; float lost = 0; int avoided = 0, pick = 0; bool attack = false, skill = false, hopping = false, dashIn = false, dashOut = false;
   };
   std::vector<Memory> memory_; std::vector<Event> pending_;
