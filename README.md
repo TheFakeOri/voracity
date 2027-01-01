@@ -417,7 +417,7 @@ Against him: glance, shoot, look away, and in the third act trust your fingers a
 | Let Go (1) | Throws the clapper the way it is moving, not where you point. It hits like a swing of that speed, and lies where it stops. He has nothing to fight with until he walks over it or calls it. |
 | Come Home (1, while it is away) | The clapper comes back to him in a straight line, through walls, for 12 damage on the way. |
 | Anchor (2, hold) | Sinks the clapper into the ground or a wall, up to five metres away, for 10 damage and a slow close to it. He swings around it, faster and faster, for two seconds at most; the walking keys choose which way round, and left click pulls him closer. Let go, and he flies on with that speed, and so does the clapper. |
-| Counterweight (3) | He and the clapper change places, and both keep their speed. Works on a clapper that was thrown, too, up to 14 metres away. |
+| Counterweight (3) | He and the clapper change places, and both keep their speed. Works on a clapper that was thrown, too, however far away it lies. |
 | Ride (Space) | The clapper drags him along, as fast as it is moving. A slow one barely moves him. |
 | Death Knell (R) | For six seconds the clapper is easier to swing, and every hit at full speed makes the next one 30% stronger. A weaker hit or a wall ends it. |
 

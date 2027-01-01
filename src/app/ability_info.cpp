@@ -161,7 +161,7 @@ struct Teller {
         }
         case EffectKind::Hurl: note("Flies the way the clapper is moving, not where you point"); break;
         case EffectKind::Moor: note("Hold the key for up to " + seconds(e.duration) + ". Let go of it and you fly on with that speed"); break;
-        case EffectKind::Counter: note("Reaches " + metres(list[i].range * extent.range) + ". Both of you keep your speed"); break;
+        case EffectKind::Counter: note((e.range < kEndless ? "Reaches " + metres(e.range * extent.range) : std::string("Works from any distance")) + ". Both of you keep your speed"); break;
         case EffectKind::Ride: note("The faster the clapper, the farther it takes you"); break;
         case EffectKind::Toll: note("Lasts " + seconds(e.duration)), note("Every hit at full speed makes the next one " + percent(defs[size_t(def)].bell.louder) + " stronger"), note("A slower hit or a wall ends it"); break;
         case EffectKind::Projectile: if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends");

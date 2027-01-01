@@ -40,7 +40,7 @@
     "skill3": {
       "id": "counterweight", "name": "Counterweight", "clip": "counter", "icon": "ui/vane/counterweight.png",
       "cooldown": 8, "castTime": 0.05, "recover": 0.05, "moveScale": 1,
-      "effects": [ { "kind": "counter", "at": 0.02, "range": 14, "fx": "counterweight" } ]
+      "effects": [ { "kind": "counter", "at": 0.02, "fx": "counterweight" } ]
     },
     "dash": {
       "id": "ride", "name": "Ride", "clip": "dash", "icon": "ui/vane/ride.png",
