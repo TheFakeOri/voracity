@@ -1,0 +1,26 @@
+// Nobody can play this one. It holds what the items of the fifth tier put into the world, see "relic" in items.json and src/sim/relics.cpp.
+{
+  "id": "relics", "name": "Relics", "model": "models/env/bust.glb", "hidden": true, "health": 100, "speed": 1, "radius": 0.45,
+  "color": [0.55, 0.52, 0.46],
+  "things": {
+    "relic_storm": { "name": "Storm Cloud", "arm": 0.5, "life": 6, "radius": 0.5 },
+    "relic_self": { "name": "Second Self", "arm": 0, "life": 5, "radius": 0.45, "robes": true },
+    "relic_rampart": { "name": "Old Rampart", "arm": 0.25, "life": 4.5, "radius": 0.5, "area": 4.9, "slow": 0.15,
+      "walls": [
+        {"center": [0.0, 5.2], "half": [1.31, 0.28], "angle": 0.0, "height": 2.4}, {"center": [2.256, 4.685], "half": [1.31, 0.28], "angle": 25.71, "height": 2.4},
+        {"center": [4.066, 3.242], "half": [1.31, 0.28], "angle": 51.43, "height": 2.4}, {"center": [5.07, 1.157], "half": [1.31, 0.28], "angle": 77.14, "height": 2.4},
+        {"center": [5.07, -1.157], "half": [1.31, 0.28], "angle": 102.86, "height": 2.4}, {"center": [4.066, -3.242], "half": [1.31, 0.28], "angle": 128.57, "height": 2.4},
+        {"center": [2.256, -4.685], "half": [1.31, 0.28], "angle": 154.29, "height": 2.4}, {"center": [0.0, -5.2], "half": [1.31, 0.28], "angle": -180.0, "height": 2.4},
+        {"center": [-2.256, -4.685], "half": [1.31, 0.28], "angle": -154.29, "height": 2.4}, {"center": [-4.066, -3.242], "half": [1.31, 0.28], "angle": -128.57, "height": 2.4},
+        {"center": [-5.07, -1.157], "half": [1.31, 0.28], "angle": -102.86, "height": 2.4}, {"center": [-5.07, 1.157], "half": [1.31, 0.28], "angle": -77.14, "height": 2.4},
+        {"center": [-4.066, 3.242], "half": [1.31, 0.28], "angle": -51.43, "height": 2.4}, {"center": [-2.256, 4.685], "half": [1.31, 0.28], "angle": -25.71, "height": 2.4} ] },
+    "relic_tree": { "name": "Heart Tree", "arm": 0.4, "life": 12, "radius": 0.5, "health": 50 },
+    "relic_sun": { "name": "Black Sun", "arm": 0.3, "life": 4.5, "radius": 0.5, "area": 3.2 },
+    "relic_doll": { "name": "Doll", "arm": 0, "life": 7, "radius": 0.5, "health": 1 }
+  },
+  "abilities": {
+    "attack": { "id": "relic_attack", "name": "Nothing", "clip": "idle", "cooldown": 1, "castTime": 0.1, "recover": 0.1, "effects": [ { "kind": "aid", "at": 0 } ] },
+    "skill": { "id": "relic_skill", "name": "Nothing", "clip": "idle", "cooldown": 1, "castTime": 0.1, "recover": 0.1, "effects": [ { "kind": "aid", "at": 0 } ] },
+    "dash": { "id": "relic_dash", "name": "Nothing", "clip": "idle", "cooldown": 1, "castTime": 0.1, "recover": 0.1, "effects": [ { "kind": "aid", "at": 0 } ] }
+  }
+}

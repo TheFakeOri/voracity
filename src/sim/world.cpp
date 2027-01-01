@@ -165,7 +165,7 @@ bool World::veiled(int team, glm::vec2 from, glm::vec2 to) const {
   return false;
 }
 bool World::canSee(const Fighter& viewer, const Fighter& target) const {
-  if ((viewer.bay != Bay::Out && viewer.bay != Bay::Gone && viewer.bay != Bay::Planning) || target.bay != Bay::Out || ((target.slip > 0 || target.vanished > 0) && target.team != viewer.team)) return false;
+  if ((viewer.bay != Bay::Out && viewer.bay != Bay::Gone && viewer.bay != Bay::Planning) || target.bay != Bay::Out || ((target.slip > 0 || target.vanished > 0 || walks(target)) && target.team != viewer.team)) return false;
   if (def(viewer.def).blind) return false;              // knows the others by their noise, see hears()
   if (target.shown > 0) return true;
   if (viewer.blinded > kBlindSight) return false;       // shapes come back shortly before the last glare is gone
@@ -554,7 +554,7 @@ void World::Ops::control(Fighter& f, const Input& given) {
     m.held[s] = in.hold[s];
   }
 
-  const bool canMove = f.stunned <= 0 && f.entering <= 0 && !waiting, canAct = canMove && f.slip <= 0;
+  const bool canMove = f.stunned <= 0 && f.entering <= 0 && !waiting, canAct = canMove && f.slip <= 0 && !w.walks(f);
   items(f, in, canAct);
   if (f.castSlot >= 0) {
     const AbilityDef& a = w.casting(f);
@@ -807,6 +807,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   e.amount = effects.empty() ? 0 : effects.front().at / w.pace(f, slot);
   const bool weapon = slot == Slot::Attack || slot == Slot::AltAttack;
   if (weapon) tally(f);
+  if (slot == Slot::Skill || slot == Slot::Skill2 || slot == Slot::Skill3) die(f, slot, pick);
   fireEffects(f);
   if (slot == Slot::Dash) trigger(f, When::Dash);
   if (!weapon && slot < kInputSlots) trigger(f, When::Cast, -1, slot);
@@ -844,14 +845,14 @@ void World::Ops::fireEffects(Fighter& f) {
       --f.shells, m.sinceShot = 0;
     }
     const float longer = weapon ? 1.f : 1 + w.stats(f).abilities + w.gift(f, f.castSlot).abilities;
-    if (longer == 1 && way >= 1 && !rebuilt && extent.usual() && (strength == 1 || e.damage <= 0)) { if (!weapon) twice(f, e); fire(f, e); if (weapon) again(f, e); continue; }
+    if (longer == 1 && way >= 1 && !rebuilt && extent.usual() && (strength == 1 || e.damage <= 0)) { if (!weapon) twice(f, e); fire(f, e); if (weapon) again(f, e), mimic(f, e); continue; }
     Effect better = w.refitted(f, f.castSlot, scaled(e, extent));
     better.damage *= strength * way, better.knockback *= way;
     if (e.kind == EffectKind::Dash) better.range *= way;
     better.shieldTime *= longer, better.burn *= longer, better.lasts *= longer, better.hear *= longer;
     if (!weapon) twice(f, better);                          // before that, because some moves end the cast
     fire(f, better);
-    if (weapon) again(f, better);
+    if (weapon) again(f, better), mimic(f, better);
   }
 }
 
@@ -1052,6 +1053,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     const AbilityDef::Sights none{}, &sights = level ? none : w.casting(f).sights;
     const float spread = (e.spread + e.moveSpread * running) * (sights.exists() ? 1 - (1 - sights.steady) * f.sights : 1.f);
     const bool streak = (f.castSlot == Slot::Attack || f.castSlot == Slot::AltAttack) && !e.wielded && trick(f, Trick::Streak) >= 0;
+    const int bank = (f.castSlot == Slot::Attack || f.castSlot == Slot::AltAttack) && !e.wielded && !e.through ? trick(f, Trick::Bank) : -1;
     int shot = 0;
     for (int i = 0; i < e.count; ++i) {
       glm::vec2 dir = f.castDir;
@@ -1071,6 +1073,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
       if (e.through) p.bore = 2;
       if (!level) p.level = false, p.height = w.def(f.def).eyes.height, p.climb = climb;
       if (weapon && f.bore > 0) p.bore = 1, p.effect.boreLeft = f.boreLeft;
+      if (bank >= 0) p.effect.bounces += int(w.item(f, bank)->trick.most);
       if (streak && i == 0) p.shot = shot = p.id;
       if (e.toAim) p.effect.range = std::min(e.range, std::max(1.f, m.castReach));
       if (e.wielded) f.guard = 0;
@@ -1408,7 +1411,7 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
     const bool braking = glm::dot(goal, goal) < glm::dot(f.vel, f.vel);
     const bool swift = d.bell.exists() && glm::length(f.vel) > gait(f) + .5f;      // flung through the air, and the feet have little say in it
     f.vel = approach(f.vel, goal, (swift ? d.bell.glide : d.speed * (braking ? 14.f : 11.f)) * kStep);
-    if (d.summon.flies) f.pos = glm::clamp(f.pos + (f.vel + f.knock) * kStep, -w.arena().half + radius, w.arena().half - radius);
+    if (d.summon.flies || w.walks(f)) f.pos = glm::clamp(f.pos + (f.vel + f.knock) * kStep, -w.arena().half + radius, w.arena().half - radius);
     else slide(w.ground(), f.pos, (f.vel + f.knock + darting(f)) * kStep, d.width(), &f.vel, &f.knock, !d.wings);
   }
   f.knock *= kKnockKeep;
@@ -1429,7 +1432,7 @@ void World::Ops::separate() {
   for (size_t i = 0; i < w.fighters_.size(); ++i)
     for (size_t j = i + 1; j < w.fighters_.size(); ++j) {
       Fighter &a = w.fighters_[i], &b = w.fighters_[j];
-      if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing || a.up() || b.up() || a.bay == Bay::Then || b.bay == Bay::Then || a.bay == Bay::Later || b.bay == Bay::Later || a.bay == Bay::Planning || b.bay == Bay::Planning) continue;
+      if (a.act == Act::Dead || b.act == Act::Dead || a.dashing || b.dashing || a.up() || b.up() || a.bay == Bay::Then || b.bay == Bay::Then || a.bay == Bay::Later || b.bay == Bay::Later || a.bay == Bay::Planning || b.bay == Bay::Planning || w.walks(a) || w.walks(b)) continue;
       if (a.twin == 1 ? a.owner == b.id : b.twin == 1 && b.owner == a.id) continue;      // nobody is in their own way
       const CharacterDef &da = w.def(a.def), &db = w.def(b.def);
       if (da.wings || db.wings) {                // nor does a swarm push anybody around or hold them up
@@ -1564,6 +1567,7 @@ void World::Ops::applyHits() {
       if (armed && !h.ground && std::find(afar.begin(), afar.end(), gains.id) == afar.end()) afar.push_back(gains.id), strive(gains, Quest::Far, 1, glm::distance(by.pos, t.pos));
       if (gains.lunged > 0 && h.slot >= 0 && !h.bite) strive(gains, Quest::Ambush, 1, kLunged - gains.lunged), gains.lunged = 0;
     }
+    lands(gains, t, damage > 0 ? finished ? before : std::min(real, before) : 0.f, (by.owner < 0 || by.twin) && (h.slot == Slot::Attack || h.slot == Slot::AltAttack) && !h.bite, h.slot >= 0 && !h.bite, h.dir, shared);
     if (const int i = damage > 0 && e.type == DamageType::Magical ? trick(gains, Trick::Expose) : -1; i >= 0) {      // burning, items and creatures count as well
       const auto did = [&](int whom) { return std::any_of(exposed.begin(), exposed.end(), [&](const std::pair<int, int>& x) { return x.first == gains.id && (whom < 0 || x.second == whom); }); };
       if ((gains.itemWait[i] <= 0 || did(-1)) && !did(t.id)) {
@@ -1604,6 +1608,7 @@ void World::Ops::deaths() {
     if (f.act != Act::Dead && f.health > 0 && f.bay != Bay::Gone && w.swarms(f) && (f.body <= 0 || f.spent)) { fallen(f); continue; }
     if (f.fly && f.spent && f.act != Act::Dead) { f.spent = false, dismiss(f); continue; }
     if (f.act == Act::Dead || f.health > 0) continue;
+    if (const int by = saved(f); by >= 0 && w.item(f, by)->trick.kind == Trick::Ghost) { f.health = 1, f.wound = 0, f.itemTime[by] = w.item(f, by)->trick.time, f.itemTally[by] = 0, f.invulnerable = .1f; cure(f), release(f, by, f.pos + dirOf(f.facing), -1); continue; }
     if (const int by = saved(f); by >= 0) { f.health = std::max(1.f, w.item(f, by)->power.share * w.most(f)); f.wound = 0; strive(f, Quest::Saved, 1), release(f, by, f.pos + dirOf(f.facing), -1); continue; }
     endDash(f);
     f.act = Act::Dead, f.actTime = 0;

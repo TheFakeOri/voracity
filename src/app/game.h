@@ -370,6 +370,8 @@ private:
   int hatched_[kBoons]{}; float hatchedStrength_ = 1;    // what came out of the player's egg in the events shown just now
   void carried(float dt);                     // what the items of the fighters do around them: every frame
   void carried(FrameScene&) const;
+  void relics(FrameScene&) const;             // what fused items have put into the world or done to somebody (relic_view.cpp)
+  bool relicEvent(const Event&, bool shown);  // true if nobody else has anything to show for it
   void coil(size_t index, float dt);          // long bodies, in serpent.cpp: every frame
   void coil(FrameScene&, size_t index, const Instance& head) const;
   float bitten_ = 0;                          // 0..1, whoever the camera follows is outside the safe area

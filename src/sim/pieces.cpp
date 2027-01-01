@@ -118,6 +118,16 @@ bool World::Ops::rebound(Projectile& p, glm::vec2 normal) {
   if (p.bounced >= p.effect.bounces || glm::dot(normal, normal) < .5f) return false;
   ++p.bounced;
   p.vel -= normal * (2 * std::min(0.f, glm::dot(p.vel, normal)));
+  if (const int i = (p.slot == Slot::Attack || p.slot == Slot::AltAttack) && !p.sent ? trick(w.fighters_[size_t(p.owner)], Trick::Bank) : -1; i >= 0) {
+    const TrickDef& t = w.item(w.fighters_[size_t(p.owner)], i)->trick;
+    p.effect.damage *= 1 + t.amount, p.travelled *= .4f;
+    const Fighter* to = nullptr;
+    const glm::vec2 at = p.pos + normal * .05f;
+    float least = t.range;
+    for (const Fighter& o : w.fighters_)
+      if (const glm::vec2 way = o.pos - at; canHit(p.team, o) && !o.up() && glm::dot(way, normal) > 0 && glm::length(way) < least && !sweepCircle(w.ground(), at, o.pos, p.radius, false).hit) to = &o, least = glm::length(way);
+    if (to) p.vel = norm(to->pos + to->vel * std::min(.5f, least / std::max(1.f, glm::length(p.vel))) - at, normal) * glm::length(p.vel);
+  }
   p.hitMask = 0;                                 // it can strike the same ones on the way back
   Event e;
   e.kind = EventKind::Bounced, e.fighter = p.owner, e.slot = p.slot, e.pos = p.pos, e.dir = norm(p.vel, {0, 1}), e.fx = p.effect.fx;

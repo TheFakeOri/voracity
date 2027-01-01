@@ -589,6 +589,14 @@ glm::vec2 World::Ops::nearest(const Thing& t, glm::vec2 p) const {
 bool World::Ops::strike(Thing& t, const Fighter& by, float damage, glm::vec2 at, glm::vec2 dir) {
   const ThingDef& k = w.kind(t);
   if (k.health <= 0 || t.gone || t.team == by.team || damage <= 0 || w.phase_ != Phase::Fighting) return false;
+  const TrickDef* trick = nullptr;
+  if (t.def == w.shop().relics) for (const ItemDef& d : w.shop().items) if (d.trick.kind == Trick::Doll && d.trick.thing == t.kind) trick = &d.trick;
+  if (trick) {                                   // nothing breaks a doll; somebody else feels it
+    Effect pain = trick->does;
+    pain.damage = damage * trick->amount;
+    hits.push_back({by.id, t.owner, -1, dir, std::move(pain)});
+    t.since = 0;
+  } else
   t.health -= damage;
   Event& ev = emit(EventKind::Struck, by, dir);
   ev.fighter = t.owner, ev.other = t.id, ev.pos = at, ev.amount = damage, ev.fx = k.id;
@@ -667,6 +675,7 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
       if (k.pickup) { t.gone = 3, t.taker = by; return; }
     }
   }
+  if (t.def == w.shop().relics && fighting) relic(t);
   t.tick -= kStep;
   const bool tick = t.tick < kEps;
   if (tick) t.tick += kTick;

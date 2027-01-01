@@ -326,15 +326,17 @@ item.pose(tilt=20, turn=-16, bright=.12)
 
 @item("long_curse")
 def _():
-    # a list without an end, nailed down
-    page = mat(rgb("d8c08c"), 0, .8, dark=.55, vary=.8, scale=2, bump=.10, fine=.2, wear=rgb("f0e0b4"), wide=.04, grime=.8, grimy=rgb("5a3c1c")); inkk = mat(rgb("2a1038"), 0, .6, bump=0, grime=0); wax = mat(rgb("6a2a90"), 0, .25, dark=.5, vary=.5, scale=2, bump=.05, coat=.4)
-    w = 1.6; o = [plate([(-w / 2, 1.25), (w / 2, 1.25), (w / 2 - .05, .5), (w / 2, -.2), (w / 2 - .03, -1.15), (-w / 2 + .04, -1.15), (-w / 2, -.4), (-w / 2 + .05, .4)], .05, page, curve=False, bevel=.01)]
-    for z, y, r in ((1.30, -.06, .19), (-1.20, -.10, .22)): o += [cyl(r, w * 1.02, page, at=(0, y, z), rot=(0, 90, 0), bevel=.03), cyl(r * .45, w * 1.35, DARKWOOD, at=(0, y, z), rot=(0, 90, 0), bevel=.03)] + [ball(r * .8, GOLD, at=(s * w * .69, y, z)) for s in (-1, 1)]
-    g = random.Random(2)
-    for i, z in enumerate(np.linspace(.92, -.78, 7)):
-        x = -.56
-        while x < .42: l = g.uniform(.10, .26); o.append(box(l, .03, .075, inkk, bevel=0, at=(x + l / 2, -.035, z))); x += l + .07
-    o += [lathe([(0, 0), (.27, 0), (.28, .05), (.20, .09), (.18, .06), (0, .06)], wax, rot=(90, 0, 0), at=(.46, -.04, -.66), fold=lambda a, t: 1 + .07 * math.sin(5 * a))]
-    group([x for y in o for x in (y if isinstance(y, list) else [y])], rot=(0, -7, 0))
-    n = [lathe([(0, -1.0), (.085, -.45), (.10, .35), (.12, .42)], IRON), box(.44, .44, .15, IRON, bevel=.05, at=(0, 0, .48))]; group(n, rot=(56, 22, 0), at=(-.10, -.55, .62), size=1.1)
-item.pose(tilt=12, turn=-20, bright=.14)
+    # a doll of sackcloth, tied together and stuck full of pins
+    sack = mat(rgb("94703e"), 0, .85, dark=.5, vary=.8, scale=3, bump=.14, fine=.35, grime=.9, grimy=rgb("3a2410")); red = mat(rgb("9a1c1c"), 0, .25, dark=.5, bump=.02, coat=.6); violet = mat(rgb("5a2a86"), 0, .8, dark=.5, bump=.1, fine=.3)
+    sag = lambda a, t: 1 + .05 * math.sin(3 * a + 5 * t) + .03 * math.sin(7 * a)
+    body = [lathe([(0, .30), (.16, .30), (.40, .44), (.50, .68), (.48, .95), (.34, 1.18), (.12, 1.28), (0, 1.29)], sack, curve=True, fold=sag), lathe([(0, -.95), (.26, -.95), (.46, -.82), (.48, -.50), (.36, -.05), (.24, .22), (.15, .30), (0, .30)], sack, curve=True, fold=sag)]
+    for s in (-1, 1):
+        body += [tube([(s * .20, 0, .10), (s * .55, -.02, .02), (s * .88, -.05, -.16)], [.13, .15, .17], sack), ball(.19, sack, at=(s * .92, -.05, -.19)), tube([(s * .22, 0, -.80), (s * .32, -.03, -1.15), (s * .36, -.08, -1.42)], [.16, .17, .18], sack), ball(.20, sack, at=(s * .37, -.10, -1.46))]
+        body += [ring(.155, .035, ROPE, at=(s * .70, -.035, -.06), rot=(0, 62 * s, 0)), ring(.17, .035, ROPE, at=(s * .33, -.05, -1.20), rot=(0, -12 * s, 0))]
+    body += [ring(.20, .055, violet, at=(0, 0, .29)), ring(.185, .05, violet, at=(0, 0, .22)), tube([(.05, -.20, .26), (.16, -.42, .05), (.10, -.52, -.22)], [.04, .03], violet), tube([(.0, -.20, .26), (-.10, -.44, .08), (-.16, -.50, -.10)], [.04, .03], violet)]
+    for i in range(6): z = -.78 + i * .145; y = -.50 + .035 * i; body.append(tube([(-.10, y, z + .03), (0, y - .03, z), (.10, y, z - .03)], [.018, .018], BLACK))      # the seam
+    body += [tube([(-.02, -.49, .55), (.0, -.52, .80), (.03, -.44, 1.08)], [.016, .016], BLACK)] + [tube([(-.09, -.50 + abs(z - .8) * .2, z), (.09, -.51 + abs(z - .8) * .2, z + .03)], [.016, .016], BLACK) for z in (.58, .72, .86, 1.0)]
+    group(body, rot=(0, -9, 0))
+    for tip, far, head in (((.10, -.44, -.28), (.95, -1.15, .50), red), ((-.16, -.42, -.46), (-1.02, -1.05, .30), red), ((.22, -.34, .92), (.92, -.85, 1.38), violet)):
+        tube([tip, far], [.018, .030], STEEL); ball(.125, head, at=far)
+item.pose(tilt=12, turn=-14, bright=.10)

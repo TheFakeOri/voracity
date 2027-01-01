@@ -90,6 +90,14 @@ struct World::Ops {
   void again(const Fighter&, const Effect&);        // remembers an attack for later
   void twice(const Fighter&, const Effect&);        // and an ability
   void late();
+  // What fused items do (relics.cpp)
+  Thing* made(const Fighter& f, int place) { return const_cast<Thing*>(w.relic(f, place)); }
+  void begin(Fighter&, int place, int other);       // their power has gone off
+  void mimic(Fighter&, const Effect&);              // the copy makes the same attack
+  bool ashore(Fighter&, int place);                 // back into the world
+  void relic(Thing&);                               // a step of what one of them has put there
+  void lands(Fighter& by, Fighter& victim, float did, bool weapon, bool strikes, glm::vec2 dir, std::vector<PendingHit>& more);      // after every blow. strikes: of a weapon or an ability, not of an item
+  float die(Fighter&, int slot, int pick);          // rolls it; what the wait becomes
   void reap(Fighter& by);                           // somebody was taken down
   void streaks();
   void earn(Fighter&, int gold, glm::vec2 where);   // where: what it is paid for

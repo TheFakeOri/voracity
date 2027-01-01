@@ -1038,13 +1038,18 @@ void readArena(const Node& n, ArenaDef& a) {
 }
 
 TrickDef readTrick(const Node& n) {
-  n.object().known({"kind", "amount", "time", "most", "range", "start", "stats", "other", "apply"});
-  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "expose", "giant", "egg", "hex", "reaper", "hour"};
+  n.object().known({"kind", "amount", "time", "most", "range", "start", "every", "stats", "other", "apply", "relic", "does"});
+  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "expose", "giant", "egg", "hex", "reaper", "hour", "storm", "bell", "twin", "bank", "ghost", "ring", "tree", "walk", "eclipse", "debt", "dice", "doll"};
   TrickDef t;
   const std::string kind = n.at("kind").string();
   for (size_t i = 1; i < std::size(names); ++i) if (kind == names[i]) t.kind = Trick(i);
   if (t.kind == Trick::None) n.at("kind").fail("is \"" + kind + "\", which is no trick; see enum Trick in src/sim/sim.h");
-  n.get("amount", t.amount, 0, 10), n.get("time", t.time, .05f, 60), n.get("most", t.most, 0, 1000), n.get("range", t.range, 0, 100), n.get("start", t.start, 0, 1);
+  n.get("amount", t.amount, 0, t.kind == Trick::Ghost ? 1000.f : 10.f), n.get("time", t.time, .05f, 60), n.get("most", t.most, 0, 1000), n.get("range", t.range, 0, 100), n.get("start", t.start, 0, t.kind == Trick::Tree ? 20.f : 1.f), n.get("every", t.every, .05f, 60), n.get("relic", t.relic);
+  if (n.has("does")) {                           // what a blow carries, as for "strike"
+    Json blow = *n.at("does").object().j;
+    blow["kind"] = "aid";
+    t.does = readEffect({&blow, n.at("does").path}, 60, DamageType::Magical);
+  }
   if (n.has("stats")) t.stats = readStats(n.at("stats"));
   if (n.has("other")) t.other = readStats(n.at("other"));
   t.apply = readApply(n);
@@ -1073,6 +1078,18 @@ TrickDef readTrick(const Node& n) {
     case Trick::Hex: need({"apply", "range"}); break;
     case Trick::Reaper: need({"most", "stats"}); break;
     case Trick::Hour: break;
+    case Trick::Storm: need({"relic", "does", "every", "range", "amount", "most"}); break;
+    case Trick::Bell: need({"time", "amount", "range"}); break;
+    case Trick::Twin: need({"relic", "amount", "range"}); break;
+    case Trick::Bank: need({"most", "amount", "range"}); break;
+    case Trick::Ghost: need({"time", "amount"}); break;
+    case Trick::Ring: need({"relic"}); break;
+    case Trick::Tree: need({"relic", "does", "every", "range", "amount", "start"}); break;
+    case Trick::Walk: need({"time", "does"}); break;
+    case Trick::Eclipse: need({"relic", "does", "every", "apply"}); break;
+    case Trick::Debt: need({"time", "amount", "every"}); break;
+    case Trick::Dice: need({"amount"}); break;
+    case Trick::Doll: need({"relic", "amount", "range"}); break;
     case Trick::None: break;
   }
   return t;
@@ -1086,7 +1103,7 @@ PowerDef readPower(const Node& n, Trick trick) {
   const std::string when = n.at("when").string();
   for (const auto& [name, kind] : kinds) if (when == name) p.when = kind;
   if (!p.exists()) n.at("when").fail("must be key, hit, weapon_hit, ability_hit, hurt, low, fatal, cast, dash or round_start");
-  if (p.when == When::Own && trick != Trick::Moths && trick != Trick::Expose) n.at("when").fail("can only be \"own\" for the tricks \"moths\" and \"expose\"");
+  if (p.when == When::Own && trick != Trick::Moths && trick != Trick::Expose && trick != Trick::Dice) n.at("when").fail("can only be \"own\" for the tricks \"moths\", \"expose\" and \"dice\"");
   p.cooldown = n.at("cooldown").number(.5f, 600);
   if (p.when == When::Low || p.when == When::Fatal) p.share = n.at("share").number(.01f, 1);
   n.get("stunned", p.stunned);
@@ -1180,9 +1197,11 @@ void readShop(const Node& n, ShopDef& s) {
     if (one.has("trick")) d.trick = readTrick(one.at("trick"));
     if (one.has("power")) d.power = readPower(one.at("power"), d.trick.kind);
     const Trick t = d.trick.kind;
-    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg || t == Trick::Hex || t == Trick::Hour) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
+    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg || t == Trick::Hex || t == Trick::Hour || t == Trick::Twin || t == Trick::Ring || t == Trick::Tree || t == Trick::Walk || t == Trick::Debt || t == Trick::Doll) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
     if ((t == Trick::Moths || t == Trick::Expose) && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
-    if (t == Trick::Arsenal) one.at("power");         // something has to set it off
+    if (t == Trick::Arsenal || t == Trick::Storm || t == Trick::Bell || t == Trick::Eclipse) one.at("power");         // something has to set it off
+    if (t == Trick::Ghost && d.power.when != When::Fatal) one.at("power").at("when").fail("must be \"fatal\" for this trick");
+    if (t == Trick::Dice && (d.power.when != When::Own || d.power.effects.size() != 3)) one.at("power").fail("must be \"own\" and have three effects for this trick");
     if (one.has("imbue")) {
       const Node gift = one.at("imbue").object();
       gift.known({"damage", "leech", "cooldown", "effects", "abilities", "size", "range", "twice"});     // the others mean nothing to a single ability

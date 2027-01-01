@@ -338,6 +338,8 @@ struct Teller {
       if (d->trick.kind == Trick::Count && f->itemTally[i] == d->trick.most - 1) all *= 1 + d->trick.amount, note(d->name + ": your next attack hits harder");
       if (d->trick.kind == Trick::Arsenal && f->itemTime[i] > 0) note(d->name + ": " + amountText(d->trick.amount * factor(DamageType::Magical)) + " magical damage more with every shot");
       if (d->trick.kind == Trick::Giant) note(d->name + ": every bullet does " + percent(d->trick.amount) + " of the opponent's max health more, a shotgun shot at most " + percent(d->trick.amount * d->trick.most));
+      if (d->trick.kind == Trick::Twin) note(d->name + " makes the same attack with " + percent(d->trick.amount) + " of the damage, while it is there");
+      if (d->trick.kind == Trick::Bank) note(d->name + ": comes off walls " + plain(d->trick.most) + " times, each time with " + percent(d->trick.amount) + " more damage");
       if (d->trick.kind == Trick::Late) note(d->name + " repeats it after " + seconds(d->trick.time) + " with " + percent(d->trick.amount) + " of the damage");
     }
     return all;

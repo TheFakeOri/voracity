@@ -501,6 +501,8 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
     c.items.push_back(renderer.loadPicture(d.icon, problem));
     if (c.items.back() < 0) logLine("the item " + d.id + " goes without its picture: " + problem);
   }
+  for (const auto& [model, file] : {std::pair<ModelId*, const char*>{&c.relicTree, "models/knellwater/tree_250_6p2_2p9_0p3_1p0_False_0p85_520.glb"}, {&c.relicWall, "models/env/wall_tall_a.glb"}, {&c.relicBell, "models/wild/omen_bell.glb"}})
+    if (c.shop.relics >= 0 && (*model = renderer.loadModel(file, problem)) < 0) logLine("something of the fused items isn't seen: " + problem);
   if (!c.shop.items.empty()) c.moth = renderer.loadPicture("ui/items/fx_moth.png", problem);
   for (const LastingDef& k : lastingOf(c.defs, c.shop)) {
     c.lasting.push_back(k.icon.empty() ? -1 : renderer.loadPicture(k.icon, problem));

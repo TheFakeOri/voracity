@@ -85,6 +85,10 @@ TEST(cues, every_character_is_covered) {
     CharacterDef c;
     std::string err;
     CHECK(loadCharacter(file.path().string(), c, err));
+    if (c.id == "relics") {              // nobody plays it, it only holds what items put into the world
+      for (const ThingDef& t : c.things) need("gone", t.id);      // the sound of their coming can be that of the item
+      continue;
+    }
     for (const char* kind : {c.flat ? "engine" : "step", "hurt", "death"}) need(kind, c.id);
     if (c.hangar.exists()) for (const char* kind : {"refitting", "fitted", "inbound", "arrived"}) need(kind, c.id);
     if (c.abilities[Attack].heat.exists()) for (const char* kind : {"seized", "cooled"}) need(kind, c.id);
@@ -152,6 +156,8 @@ TEST(cues, every_item_is_covered) {
       if (e.damage > 0) need("hit", e.fx);
     }
     if (d.power.strikes && d.power.strike.damage > 0) need("hit", d.power.strike.fx);
+    if (d.trick.does.damage > 0) need("hit", d.trick.does.fx);
+    if (d.trick.kind == Trick::Bell || d.trick.kind == Trick::Ghost || d.trick.kind == Trick::Walk || d.trick.kind == Trick::Debt) need("item", d.id + "_after");      // the second half of it
     if (!used) { ++failures; std::printf("  %s makes no sound\n", d.id.c_str()); }
   }
   for (const char* what : {"opened", "bought", "sold"}) need("shop", what);

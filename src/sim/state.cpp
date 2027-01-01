@@ -84,7 +84,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.hearing, f.vivid, f.turned, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
   each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted, f.sheathed, f.answer,
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
-       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons, f.quests, f.lunged,
+       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons, f.quests, f.lunged, f.trod,
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through,
        f.bulk, f.trail, f.sprinting, f.spilt, f.grind, f.stung, f.hood, f.storm, f.wind, f.scoured,
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose,

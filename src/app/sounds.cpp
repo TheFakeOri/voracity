@@ -135,7 +135,7 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Fused: if (e.fighter == me) audio_.cue("shop", "fused", flat); break;
     case EventKind::Quested: if (e.fighter == me) audio_.cue("shop", "quest", flat); break;
     case EventKind::Hatched: if (e.other == 0) p.seconds = 0, audio_.cue("hatched", {}, p); break;
-    case EventKind::ItemUsed: case EventKind::ItemSprung: p.seconds = 0; audio_.cue("item", e.fx, p); break;
+    case EventKind::ItemUsed: case EventKind::ItemSprung: p.seconds = 0; audio_.cue("item", e.pick == 1 && w.shop().items[size_t(e.item)].trick.time > 0 ? e.fx + "_after" : e.fx, p); break;      // what comes of it in the end
     case EventKind::Answered: p.seconds = 0; audio_.cue("answered", def.id, p); break;
     case EventKind::Reaped: p.owner = -1; p.seconds = 0; p.volume *= .75f + .25f * std::min(1.f, e.amount / 5); audio_.cue("reaped", e.fx, p); break;     // the more, the louder
     case EventKind::Rolled: p.owner = -1; p.seconds = 0; audio_.cue("rolled", e.fx, p); break;

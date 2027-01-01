@@ -1148,6 +1148,7 @@ void Game::handle(const Event& e) {
       break;
     }
     case EventKind::Placed: {
+      if (relicEvent(e, shown)) break;
       const ThingDef* t = nullptr;
       for (const ThingDef& d : def.things) if (d.id == e.fx) t = &d;
       if (e.fighter == me_ && t && !t->loot.empty() && e.slot == Ult) hud_.note(t->name + " is on the map", rarityColor(Mythic));
@@ -1159,6 +1160,7 @@ void Game::handle(const Event& e) {
       if (t->grid > 0 && e.fighter == me_) camera_.shake(.06f);
       break;
     }
+    case EventKind::Sprung: relicEvent(e, shown); break;
     case EventKind::Ordered:
       if (const Kit* k = kit(size_t(e.fighter)); k && v.def == f.def && !v.actor.busy() && f.castSlot < 0 && f.stunned <= 0) v.actor.begin(k->order, angleOf(e.dir));
       break;
@@ -1223,6 +1225,7 @@ void Game::handle(const Event& e) {
       break;
     }
     case EventKind::Gone: {
+      if (relicEvent(e, shown)) break;
       for (const ThingDef& t : world_->def(f.self).things) if (t.robes && t.id == e.fx && inView(e.pos)) { effects_.sinks(e.pos, glm::vec3(.62f, .48f, .16f)); return; }      // nobody has been in there
       if (e.amount != 2) break;
       for (const CharacterDef* d : {&def, &world_->def(f.self)}) for (const ThingDef& t : d->things)
@@ -2267,7 +2270,7 @@ void Game::itemEvent(const Event& e, bool shown) {
   const glm::vec3 over = ground(e.pos, content_.looks[size_t(f.def)].height + 1.1f);
   if (e.fighter == me_) hud_.sprung(world_->placeOf(f, e.item));
   gesture(size_t(e.fighter), d, e.other);
-  if (!shown) return;
+  if (relicEvent(e, shown) || !shown) return;
   if ((p.when == When::Key || p.when == When::Low || p.when == When::Fatal) && size_t(e.item) < content_.items.size() && !(e.fighter == me_ && inEyes())) effects_.token(content_.items[size_t(e.item)], over + glm::vec3(0, .25f, 0));
   if (p.when == When::Fatal) hud_.word(over, d.name.c_str()), camera_.shake(.4f);
   const bool again = d.trick.kind == Trick::Coin && e.amount <= 0;      // or it was only the shield that one of them gives
@@ -2556,7 +2559,8 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     if (v.seen <= 0 || Rifts::gone(f)) continue;
     if (f.cover && f.team == fighters[size_t(me_)].team) body.tint.a *= .8f;       // out of sight, as long as it keeps still
     if (f.bay == Bay::Planning) body.throughWalls = true, body.castShadow = false, body.rim = glm::vec3(.95f, .92f, .80f);      // the player is out of the world, and this is only what is to come
-    if (f.vanished > 0) body.tint.a *= .45f, body.castShadow = false;
+    if (f.vanished > 0 || world_->walks(f)) body.tint.a *= .45f, body.castShadow = false;
+    if (world_->ghostly(f)) body.tint = glm::vec4(glm::vec3(.62f, .72f, .74f), body.tint.a * .55f), body.rim = glm::vec3(.30f, .40f, .42f), body.castShadow = false;
     if (const Kit* k = kit(i); k && k->face >= 0 && !posed && world_->unmasked(f)) body.hidden.push_back(k->face);
     const size_t fresh = scene.instances.size();
     if (body.dissolve < 1 && !soars(f)) {
@@ -2660,7 +2664,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   std::vector<Rifts::Body> flying = riders();
   if (lens) for (Rifts::Body& b : flying) b.seen = 1;
   rifts_.emit(scene, *world_, flying, lens || door ? -1 : me_, lens || door || padded_ || steers_ ? nullptr : &aim_);
-  if (!posed) carried(scene);
+  if (!posed) carried(scene), relics(scene);
   if (!posed && !lens) orbs(scene);
   if (!lens && !door) preview(scene);
   if (door) std::erase_if(scene.energies, [&](const Energy& e) { return e.id == door->id; });      // one doesn't see the frame one looks out of

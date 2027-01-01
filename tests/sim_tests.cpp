@@ -2201,7 +2201,7 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 80 && tricks == 28 && kinds.size() == 23);
+  CHECK(s.items.size() == 80 && tricks == 33 && kinds.size() == 33);
   CHECK(groups[0] == 26 && groups[1] == 23 && groups[2] == 31);
   CHECK(tiers[0] == 16 && tiers[1] == 23 && tiers[2] == 17 && tiers[3] == 12 && tiers[4] == 12);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 9);
@@ -2290,10 +2290,7 @@ TEST(items, fusing) {
   CHECK(f.w.load(kept) && f.w.deal(f.at(0), bell) == Deal::Fine);
   f.order(0, buying(bell));
   CHECK(f.w.checksum() == after);
-  // It remembers whom its owner takes down.
-  const float before = f.w.stats(f.at(0)).damage[0];
   f.fight(), f.win(), f.shop();
-  CHECK(std::abs(f.w.stats(f.at(0)).damage[0] - before - .1f) < 1e-3f);
   const int had = f.at(0).gold;
   CHECK(f.at(0).worth[place] == int(.6f * 5000));
   f.order(0, selling(place));
@@ -2343,18 +2340,213 @@ TEST(items, fused_in_a_draft) {
   order(kDone);
   CHECK(w.placeOf(a, bell) == 2 && a.items[1] && !a.items[3]);
 }
-TEST(items, the_new_rules_of_fused_items) {
-  // In training they are free like everything else.
-  Bench b;
+// Two fighters in a world with the things of fused items in it. The gunner's attack is a shot.
+std::vector<CharacterDef> withRelics(CharacterDef c) {
+  CharacterDef relics;
+  std::string err;
+  if (!loadCharacter(VOR_ASSETS "/characters/relics.json", relics, err)) { ++failures; std::printf("  %s\n", err.c_str()); }
+  return {Bench::armed(std::move(c)), relics};
+}
+CharacterDef gunner() { CharacterDef c = brawler(); c.abilities[Attack].effects = {effect(EffectKind::Projectile)}; return c; }
+struct Relics : Bench {
+  Relics(vec2 foe = {-3.5f, 0}, CharacterDef c = brawler(), ArenaDef a = flat()) : Bench(foe, c) {
+    w = World(std::move(a), withRelics(std::move(c)), 7, shelf());
+    w.addFighter(0, 0, Brain::Human, {-5, 0}), w.addFighter(0, 1, Brain::Human, foe);
+    w.market(Market::Open);
+    while (w.phase() == Phase::Countdown) w.step(in, 2);
+  }
+  const Thing* thing(const char* id) const { for (const Thing& t : w.things()) if (!t.gone && w.kind(t).id == id) return &t; return nullptr; }
+  int sprung(const char* id, int pick) const { return int(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.kind == EventKind::ItemSprung && e.fx == id && e.pick == pick; })); }
+};
+TEST(items, a_storm_follows) {
+  Relics b;
+  b.give(0, "stormcaller");
+  b.tap(0, Attack, 20);
+  CHECK(b.thing("relic_storm"));
+  const float before = b.at(1).health;
+  b.step(120);
+  CHECK(b.at(1).health < before - 14);                   // standing below it is a mistake
+  const float wide = b.thing("relic_storm")->extent.size;
+  b.tap(0, Attack, 20);
+  CHECK(b.thing("relic_storm")->extent.size > wide);
+  b.in[1].move = {1, 0};
+  b.step(100);
+  const float away = b.at(1).health;          // at most two more
+  CHECK(glm::distance(b.thing("relic_storm")->pos, b.at(1).pos) > 1 && b.thing("relic_storm")->pos.x > -3);
+  b.step(150);
+  CHECK(b.at(1).health > away - 20);                         // whoever runs gets away
+}
+TEST(items, the_bell_tolls) {
+  Relics b;
+  b.give(0, "last_bell");
+  const float full = b.at(1).health;
+  b.tap(0, Attack, 30), b.tap(0, Skill, 30);
+  const float lost = full - b.at(1).health;
+  CHECK(lost > 15 && b.sprung("last_bell", 1) == 0);
+  b.step(300);
+  CHECK(b.sprung("last_bell", 1) == 1);
+  CHECK(full - b.at(1).health > lost + 4 && full - b.at(1).health < lost + 8);
+}
+TEST(items, a_second_self) {
+  Relics b({-3.5f, 0}, gunner());
+  b.give(0, "second_self");
+  b.in[0].move = {0, 1};
+  b.tap(0, Dash, 30);
+  b.in[0].move = {0, 0};
+  CHECK(b.thing("relic_self") && glm::distance(b.thing("relic_self")->pos, vec2(-5, 0)) < .1f);
+  b.in[0].aim = b.at(1).pos;
+  const float shot = b.blow(0, Attack);
+  CHECK(shot > 13 && shot < 17);                         // from both sides
+  const vec2 mine = b.at(0).pos, other = b.thing("relic_self")->pos;
+  b.use(0);
+  CHECK(glm::distance(b.at(0).pos, other) < .1f && glm::distance(b.thing("relic_self")->pos, mine) < .1f);
+  b.step(300);
+  CHECK(!b.thing("relic_self"));
+  Relics fists({0, 0});
+  fists.give(0, "second_self");
+  fists.in[0].move = {1, 0};
+  fists.tap(0, Dash, 50);                                // stands in front of them, the copy is left behind
+  fists.in[0].move = {0, 0}, fists.in[0].aim = {0, 0};
+  while (fists.at(0).pos.x < -1.2f) fists.in[0].move = {1, 0}, fists.step();
+  fists.in[0].move = {0, 0};
+  fists.in[0].aim = fists.at(1).pos;
+  const float hit = fists.blow(0, Attack);
+  CHECK(hit > 13 && hit < 17);                           // it has come along for that
+  CHECK(fists.count(EventKind::Hit) >= 2);
+}
+TEST(items, shots_come_off_walls) {
+  ArenaDef a = flat();
+  Wall wall, cover;
+  wall.center = {-3, 4}, wall.half = {6, .5f}, cover.center = {-4, 0}, cover.half = {.3f, 1.5f};
+  a.walls = {wall, cover};
+  for (const bool has : {false, true}) {
+    Relics b({-2.5f, 0}, gunner(), a);
+    if (has) b.give(0, "long_verdict");
+    b.in[0].aim = {-4, 3.5f};
+    const float did = b.blow(0, Attack);
+    CHECK(has ? did > 15 : did == 0);                    // around the corner
+  }
+}
+TEST(items, an_oath_keeps_a_ghost) {
+  for (const bool fights : {false, true}) {
+    Relics b;
+    b.give(0, "undying_oath");
+    while (b.at(0).health > 1) b.tap(1, Attack, 30);
+    CHECK(b.at(0).act != Act::Dead && b.w.ghostly(b.at(0)));
+    b.tap(1, Attack, 30);
+    CHECK(b.at(0).act != Act::Dead);                     // nothing hurts it
+    for (int i = 0; i < 6 && fights; ++i) b.tap(0, Attack, 30);
+    b.step(60 * 4);
+    CHECK((b.at(0).act == Act::Dead) == !fights);
+    if (!fights) continue;
+    CHECK(b.at(0).health > 30 && b.sprung("undying_oath", 1) == 1 && !b.w.ghostly(b.at(0)));
+    for (int i = 0; i < 40 && b.at(0).act != Act::Dead; ++i) b.tap(1, Attack, 30);
+    CHECK(b.at(0).act == Act::Dead);                     // once a round
+  }
+}
+TEST(items, a_ring_of_walls) {
+  Relics b({-3.5f, 0});
+  b.give(0, "old_rampart");
+  b.use(0), b.step(30);
+  b.in[1].move = {1, 0};
+  b.step(150);
+  CHECK(b.at(1).pos.x < .2f);                            // nobody gets out
+  b.step(200);
+  CHECK(b.at(1).pos.x > 2 && !b.thing("relic_rampart"));
+}
+TEST(items, a_heart_tree) {
+  Relics b({-3, 2});
+  b.give(0, "heartwood");
+  b.tap(1, Attack, 30);
+  b.in[0].aim = {-5, 3};
+  b.use(0), b.step(200);
+  CHECK(b.thing("relic_tree"));
+  CHECK(b.count(EventKind::Sprung) >= 1 && b.at(1).health < b.w.most(b.at(1)));
+  for (int i = 0; i < 12 && b.thing("relic_tree"); ++i) {
+    b.in[1].aim = b.thing("relic_tree")->pos, b.in[1].move = glm::distance(b.thing("relic_tree")->pos, b.at(1).pos) > 1 ? b.thing("relic_tree")->pos - b.at(1).pos : vec2(0);
+    b.tap(1, Attack, 30);
+  }
+  CHECK(!b.thing("relic_tree"));                         // it can be cut down
+}
+TEST(items, out_of_the_world) {
+  ArenaDef a = flat();
+  Wall wall;
+  wall.center = {-1.5f, 0}, wall.half = {.5f, 9.8f};
+  a.walls = {wall};
+  Relics b({-3.5f, 0}, brawler(), a);
+  b.give(0, "riftwalkers");
+  b.use(0);
+  b.in[0].move = {1, 0};
+  const float foe = b.at(1).health, me = b.at(0).health;
+  b.step(5);
+  CHECK(!b.w.canSee(b.at(1), b.at(0)));
+  b.tap(1, Attack, 20), b.in[0].hold[Attack] = true;
+  b.step(60), b.in[0].hold[Attack] = false;
+  CHECK(b.at(0).pos.x > -.5f && b.at(0).health >= me && b.at(1).health == foe);      // through the wall, and no blow either way
+  b.use(0);
+  CHECK(!b.w.walks(b.at(0)) && b.at(1).health < foe - 15 && b.w.canSee(b.at(0), b.at(0)));
+}
+TEST(items, a_black_sun) {
+  Relics b;
+  b.give(0, "winter_eclipse");
+  b.tap(0, Skill, 30);
+  CHECK(b.thing("relic_sun"));
+  b.step(95);
+  CHECK(b.at(1).stunned > 0);
+  const float before = b.at(1).health;
+  b.tap(0, Attack, 20);
+  CHECK(before - b.at(1).health > 30 && b.at(1).stunned <= 0);      // the ice is gone
+}
+TEST(items, a_broken_hour) {
+  Relics b;
   b.give(0, "broken_hour");
   b.tap(0, Skill, 30);
-  CHECK(b.at(0).cooldown[Skill] > 0);
+  CHECK(b.at(0).cooldown[Skill] > .6f);
   b.use(0);
-  CHECK(b.at(0).cooldown[Skill] == 0 && b.at(1).stunned > 0);
-  Bench two;
-  two.give(0, "late_shadow"), two.give(0, "second_self");
-  const float once = Bench().blow(0, Attack), both = two.blow(0, Attack);
-  CHECK(both > once * 1.8f && both < once * 2.3f);       // only the better of two shadows comes
+  b.step(28);
+  int casts = 0;
+  for (int i = 0; i < 4; ++i) b.seen.clear(), b.tap(0, Skill, 46), casts += b.count(EventKind::CastStart);
+  CHECK(casts == 4);
+  b.step(60);
+  CHECK(b.at(0).cooldown[Skill] > 4);                    // and then it has to be paid for
+}
+TEST(items, a_loaded_die) {
+  Relics b({5, 5});
+  b.give(0, "loaded_coin");
+  int faces[7]{}, twice = 0;
+  for (int i = 0; i < 60; ++i) {
+    b.seen.clear();
+    b.tap(0, Skill, 130);
+    for (const Event& e : b.seen) if (e.kind == EventKind::ItemSprung && e.pick >= 1 && e.pick <= 6 && e.amount == 0) {
+      ++faces[e.pick];
+      if (e.pick == 6) twice += std::count_if(b.seen.begin(), b.seen.end(), [](const Event& x) { return x.kind == EventKind::EffectFired && x.fighter == 0; }) == 2;
+    }
+  }
+  for (int f = 1; f <= 6; ++f) CHECK(faces[f] > 2);
+  CHECK(twice == faces[6]);
+}
+TEST(items, a_doll) {
+  Relics b({1, 3});
+  b.give(0, "long_curse");
+  b.in[0].aim = {-4, 0};
+  b.use(0);
+  CHECK(b.thing("relic_doll") && b.thing("relic_doll")->owner == 1);
+  const float before = b.at(1).health;
+  b.tap(0, Attack, 40);
+  NEAR(before - b.at(1).health, 9.f * (1 + b.w.stats(b.at(0)).damage[1]), .1f);              // far out of reach
+  b.step(60 * 7);
+  CHECK(!b.thing("relic_doll"));
+}
+TEST(items, all_of_it_is_saved) {
+  Relics b;
+  for (const char* id : {"stormcaller", "second_self", "winter_eclipse", "long_curse", "undying_oath", "last_bell"}) b.give(0, id);
+  b.tap(0, Dash, 20), b.in[0].aim = b.at(1).pos, b.in[0].move = {-1, 0}, b.step(10), b.use(0), b.tap(0, Attack, 20), b.tap(0, Skill, 20), b.use(0, 1);
+  const std::vector<uint8_t> bytes = b.w.save();
+  World other = b.w;
+  for (int i = 0; i < 200; ++i) b.w.step(b.in, 2);
+  CHECK(other.load(bytes));
+  for (int i = 0; i < 200; ++i) other.step(b.in, 2);
+  CHECK(other.checksum() == b.w.checksum());
 }
 TEST(items, bad_files_are_refused) {
   const std::string path = std::string(VOR_TEST_TMP) + "/shop.json";

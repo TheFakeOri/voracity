@@ -334,7 +334,7 @@ void everything_is_told() {
   std::stringstream menu;
   menu << f.rdbuf();
   for (size_t d = 0; d < all.size(); ++d) {
-    if (all[d].summon.life > 0) continue;        // creatures are told about with whoever calls them
+    if (all[d].summon.life > 0 || all[d].id == "relics") continue;        // creatures are told about with whoever calls them, and nobody plays the relics of items
     for (int s = 0; s < SwapBack; ++s)
       for (int i = 0; i < all[d].choices(s); ++i) {
         const AbilityDef& a = all[d].ability(s, i);

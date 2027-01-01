@@ -44,6 +44,7 @@ struct Content {
   ShopDef shop;                         // empty if the file could not be read: then there are no items
   std::vector<int> items;               // pictures, parallel to shop.items
   int moth = -1;
+  ModelId relicTree = -1, relicWall = -1, relicBell = -1;      // what the items of the fifth tier show, see relic_view.cpp
   int listening = -1;                   // icon of Fighter::hearing
   std::vector<ArenaDef> arenas;         // where one can fight, the largest first
   int place = 0;                        // the one that stands

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the crates with a little gold in them that lie about in the arenas.
+"""Builds the crates with a little gold in them that lie about in the arenas, and the bell of The Last Bell.
 
-    python tools/make_crates.py assets/models/wild [coin_crate coin_box] [--draft]
+    python tools/make_crates.py assets/models/wild [coin_crate coin_box omen_bell] [--draft]
 
 Needs Blender as a Python module (pip install bpy). The shapes are made here, the surfaces come from make_tollcrabs.py, because the coins are the same.
 Every board, band and coin is a piece of its own: that is what the game lets fly apart. Blender's axes: Z up.
@@ -13,7 +13,7 @@ from mathutils import Euler, Matrix, Vector, noise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_tollcrabs import Nodes, Shape, ball, bake, coin, grid, image_of, surfaces, tube
 
-KINDS = {"coin_crate": dict(seed=5, size=1024), "coin_box": dict(seed=9, size=1024)}
+KINDS = {"coin_crate": dict(seed=5, size=1024), "coin_box": dict(seed=9, size=1024), "omen_bell": dict(seed=3, size=512)}
 
 
 class Box:
@@ -122,6 +122,21 @@ class Box:
                     self.board((.110, .085, .007), (sx * (x + .024), sy * (y - .030), z), (90, 0, 90), "iron", .002, .002)
                     self.nail((sx * (x - .055), sy * (y + .029), z), (0, sy, 0), .009)
                     self.nail((sx * (x + .029), sy * (y - .055), z), (sx, 0, 0), .009)
+
+    def omen_bell(self):
+        """Hangs over somebody's head: the origin is where it hangs from, so that it can swing. Half a metre high."""
+        outside = [(0, .0), (.055, .0), (.105, -.012), (.135, -.045), (.148, -.10), (.158, -.18), (.172, -.26), (.196, -.33), (.232, -.385), (.262, -.415), (.266, -.435)]
+        inside = [(.246, -.437), (.215, -.385), (.178, -.32), (.155, -.24), (.140, -.14), (.115, -.06), (0, -.04)]
+        line = outside + inside
+        p, f = grid(len(line), 36, lambda v, c: Vector((line[int(round(v * (len(line) - 1)))][0] * math.cos(2 * math.pi * c), line[int(round(v * (len(line) - 1)))][0] * math.sin(2 * math.pi * c), line[int(round(v * (len(line) - 1)))][1] - .06)))
+        self.part("gold").add(p, f, Matrix.Identity(4))
+        def hoop(radius, z, thick, material="gold", turn=Matrix.Identity(4)):
+            p, f = grid(25, 7, lambda v, c: turn @ Vector(((radius + thick * math.cos(2 * math.pi * c)) * math.cos(2 * math.pi * v), (radius + thick * math.cos(2 * math.pi * c)) * math.sin(2 * math.pi * v), z + thick * math.sin(2 * math.pi * c))))
+            self.part(material).add(p, f, Matrix.Identity(4))
+        for r, z in ((.158, -.215), (.166, -.240), (.226, -.425), (.150, -.130)): hoop(r, z, .008)
+        hoop(.045, 0, .016, "iron", Matrix.Translation((0, 0, -.025)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+        p, f = ball(8, 12); self.part("iron").add([Vector(v) * .058 for v in p], f, Matrix.Translation((0, 0, -.50)))
+        p, f = tube([(0, 0, -.12), (0, 0, -.30), (0, 0, -.48)], [.014, .014, .018], 8); self.part("iron").add(p, f, Matrix.Identity(4))
 
     def heap(self, x, y, z, long, wide, count):
         r = self.rnd

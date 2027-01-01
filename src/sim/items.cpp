@@ -4,6 +4,7 @@
 // Items: what they add up to, the shop between the rounds, and their powers.
 namespace vor {
 namespace {
+uint64_t bit(int n) { return uint64_t(1) << unsigned(n); }
 constexpr float kEps = 1e-4f, kMostCut = .5f, kSpent = 1000;      // kSpent: for the rest of the round. Waits never get shorter than this share
 float cut(float wait, float by) { return wait * (1 - std::clamp(by, -1.f, kMostCut)); }
 
@@ -92,10 +93,19 @@ bool link(ShopDef& shop, const std::vector<CharacterDef>& defs, std::string& err
   for (ItemDef& i : shop.items) {
     const auto effect = [&](Effect& e) { e.index = -1; for (Apply& a : e.apply) if ((a.index = lasts(a.what)) < 0) miss(i.id, a.what); };
     for (Effect& e : i.power.effects) effect(e);
-    effect(i.power.strike);
+    effect(i.power.strike), effect(i.trick.does);
     for (Apply& a : i.trick.apply) if ((a.index = lasts(a.what)) < 0) miss(i.id, a.what);
     i.part = i.from.empty() ? -1 : shop.find(i.from);
     if (!i.from.empty() && (i.part < 0 || shop.items[size_t(i.part)].tier >= i.tier)) i.part = -1, miss(i.id, i.from + "\" of a lower tier, \"" + i.from);
+  }
+  shop.relics = -1;
+  for (size_t d = 0; d < defs.size(); ++d) if (defs[d].id == "relics") shop.relics = int(d);
+  for (ItemDef& i : shop.items) {
+    i.trick.thing = -1;
+    if (i.trick.relic.empty() || shop.relics < 0) continue;      // without them such a trick does nothing
+    const std::vector<ThingDef>& all = defs[size_t(shop.relics)].things;
+    for (size_t k = 0; k < all.size(); ++k) if (all[k].id == i.trick.relic) i.trick.thing = int(k);
+    if (i.trick.thing < 0) miss(i.id, i.trick.relic);
   }
   shop.fused.clear();
   for (size_t n = 0; n < shop.items.size(); ++n) {
@@ -135,7 +145,7 @@ Stats World::stats(const Fighter& f) const {
       case Trick::Ruin: ruined = &d->trick; break;
       case Trick::Scars: scarred = &d->trick; break;
       case Trick::Streak: add(all, d->trick.stats, whose.itemTally[i]); break;
-      case Trick::Arsenal: if (whose.itemTime[i] > 0) add(all, d->trick.stats); break;
+      case Trick::Arsenal: case Trick::Ghost: case Trick::Walk: if (whose.itemTime[i] > 0) add(all, d->trick.stats); break;
       default: break;
     }
   }
@@ -189,7 +199,7 @@ bool World::moves(int def, int slot, int pick) const {
 bool World::stuck(const Fighter& f, int place) const {
   const ItemDef* d = item(f, place);
   if (!d || anchored(f) <= 0) return false;
-  return d->trick.kind == Trick::Mirror || (d->trick.kind == Trick::Lantern && f.itemTime[place] > 0) || std::any_of(d->power.effects.begin(), d->power.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Dash; });
+  return d->trick.kind == Trick::Mirror || d->trick.kind == Trick::Twin || (d->trick.kind == Trick::Walk && f.itemTime[place] <= 0) || (d->trick.kind == Trick::Lantern && f.itemTime[place] > 0) || std::any_of(d->power.effects.begin(), d->power.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Dash; });
 }
 int World::burden(const Fighter& f) const {
   int n = 0;
@@ -214,14 +224,15 @@ Extent World::extent(const Fighter& f, int slot) const {
   return {std::clamp(1 + all.size + own.size, .5f, kMostExtent), std::clamp(1 + all.range + own.range, .5f, kMostExtent)};
 }
 int World::twice(const Fighter& f, int slot) const {
-  if (slot > Slot::Attack && slot < kInputSlots && f.owner < 0 && f.def == f.self) for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->twice && int(f.imbued[i]) == slot) return i;
+  if (slot > Slot::Attack && slot < kInputSlots && f.owner < 0 && f.def == f.self) for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && ((d->twice && int(f.imbued[i]) == slot) || (d->trick.kind == Trick::Dice && int(f.itemTally[i]) == 60 + slot))) return i;
   return -1;
 }
 bool World::suits(const Fighter& f, int item) const {
   const ItemDef& d = shop().items[size_t(item)];
   if (d.trick.kind == Trick::Egg && market_ == Market::Draft) return false;
-  if (const Trick t = d.trick.kind; def(f.self).coil.exists() && (t == Trick::Count || t == Trick::Late || t == Trick::Root || t == Trick::Arsenal)) return false;      // a body that touches makes no single attacks, and never stands still
-  if (const Trick t = d.trick.kind; def(f.self).bell.exists() && (t == Trick::Late || t == Trick::Arsenal)) return false;      // nor can a swing be repeated
+  if (const Trick t = d.trick.kind; def(f.self).coil.exists() && (t == Trick::Count || t == Trick::Late || t == Trick::Root || t == Trick::Arsenal || t == Trick::Twin || t == Trick::Walk)) return false;      // a body that touches makes no single attacks, and never stands still
+  if (const Trick t = d.trick.kind; def(f.self).bell.exists() && (t == Trick::Late || t == Trick::Arsenal || t == Trick::Twin || t == Trick::Walk)) return false;      // nor can a swing be repeated
+  if (d.trick.kind == Trick::Walk && def(f.self).swarm.exists()) return false;      // it has a way of its own
   if (d.stats.size > 0 || d.stats.range > 0) {             // not for somebody whose abilities stay the same
     const CharacterDef& c = def(f.self);
     bool any = false;
@@ -564,6 +575,7 @@ void World::Ops::items(Fighter& f, const Input& in, bool canAct) {
     if (!in.use[k]) { m.used[k] = false; continue; }
     if (m.used[k] || !fighting || f.entering > 0 || f.aloft()) continue;
     const int place = w.keyed(f, k);
+    if (place >= 0 && w.item(f, place)->trick.kind == Trick::Walk && f.itemTime[place] > 0) { m.used[k] = ashore(f, place); continue; }
     if (place < 0 || f.itemWait[place] > 0 || !(canAct || w.item(f, place)->power.stunned) || w.stuck(f, place)) continue;
     if (w.item(f, place)->trick.kind != Trick::None) { m.used[k] = pull(f, place, in.aim); continue; }
     m.used[k] = true;                                  // once for each press; one that comes too early waits for as long as the key is held
@@ -587,7 +599,11 @@ void World::Ops::strive(Fighter& who, Quest what, float amount, float with) {
 
 void World::Ops::trigger(Fighter& f, When when, int other, int slot) {
   if (w.phase_ != Phase::Fighting || f.owner >= 0 || f.act == Act::Dead || f.health <= 0) return;
-  if (when == When::Dash) f.lunged = kLunged;
+  if (when == When::Dash) {
+    f.lunged = kLunged;
+    if (const int i = trick(f, Trick::Twin); i >= 0) put(f, w.item(f, i)->trick.thing, f.pos, f.facing, -1, -1, std::max(0, w.shop().relics));
+  }
+  if (when == When::Low && w.ghostly(f)) return;
   if (when == When::Cast && slot != Slot::Dash) strive(f, Quest::Casts, 1);
   for (int i = 0; i < kItems; ++i) {
     const ItemDef* d = w.item(f, i);
@@ -617,6 +633,7 @@ void World::Ops::release(Fighter& f, int place, glm::vec2 aim, int other) {
     for (Effect each : p.effects) each.damage = f.itemTally[place], perform(f, each, aim);
     f.itemTally[place] = 0;
   } else for (const Effect& each : p.effects) perform(f, each, aim);
+  begin(f, place, other);
   if (p.strikes && other >= 0) {
     const glm::vec2 at = w.fighters_[size_t(other)].pos;
     for (const Fighter& t : w.fighters_)
@@ -699,6 +716,26 @@ bool World::Ops::pull(Fighter& f, int place, glm::vec2 aim) {
       other = o->id;
       break;
     }
+    case Trick::Twin: {
+      Thing* copy = made(f, place);
+      if (!copy) return false;
+      endDash(f), change(f, *copy, -1, d.id);
+      break;
+    }
+    case Trick::Walk: endDash(f), breakOff(f), f.charging = 0, f.chargeSlot = -1, f.perch = 0, f.lift = 0, f.trod = 0, f.itemTime[place] = t.time; break;
+    case Trick::Debt: f.itemTime[place] = t.time; break;
+    case Trick::Ring: if (!put(f, t.thing, f.pos, 0, -1, -1, std::max(0, w.shop().relics))) return false; break;
+    case Trick::Tree: case Trick::Doll: {
+      const Fighter* o = t.kind == Trick::Doll ? mark(f, aim, t.range) : &f;
+      if (!o) return false;
+      const glm::vec2 way = aim - f.pos, to = f.pos + norm(way, dirOf(f.facing)) * std::clamp(glm::length(way), 1.2f, t.kind == Trick::Doll ? 3.5f : std::max(1.2f, t.start));
+      const glm::vec2 at = freeSpot(w.ground(), f.pos + (to - f.pos) * sweepCircle(w.ground(), f.pos, to, .5f, true).t, .5f);
+      Thing* made = put(*o, t.thing, at, angleOf(norm(f.pos - at, {0, 1})), -1, -1, std::max(0, w.shop().relics));
+      if (!made) return false;
+      made->by = f.id, made->rest = t.every;
+      if (t.kind == Trick::Doll) other = o->id;
+      break;
+    }
     case Trick::Hour:
       for (int s = Slot::Attack + 1; s < kInputSlots; ++s) {
         if (s == Slot::Ult || !w.def(f.def).abilities[s].exists()) continue;
@@ -724,6 +761,57 @@ void World::Ops::tricks(Fighter& f, const Input& in) {
         if (time > 0 && (time -= kStep) < kEps) time = 0, f.itemWait[i] = f.itemFor[i] = cut(d->power.cooldown, w.stats(f).items);
         break;
       case Trick::Arsenal: if (time > 0 && (time -= kStep) < kEps) time = 0; break;
+      case Trick::Bell: {
+        if (time <= 0) break;
+        if (f.itemMate[i] <= 0 || w.fighters_[size_t(f.itemMate[i] - 1)].act == Act::Dead) { time = 0; break; }
+        if ((time -= kStep) >= kEps) break;
+        time = 0;
+        Fighter& o = w.fighters_[size_t(f.itemMate[i] - 1)];
+        Effect toll = t.does;
+        toll.damage = tally * t.amount;
+        Event& e = emit(EventKind::ItemSprung, f, norm(o.pos - f.pos, {0, 1}));
+        e.item = f.items[i] - 1, e.fx = d->id, e.other = o.id, e.pick = 1, e.amount = toll.damage;
+        if (toll.damage <= 0) break;
+        const bool kills = toll.damage >= o.health && canHit(f.team, o) && saved(o) < 0;
+        for (const Fighter& each : w.fighters_)
+          if (canHit(f.team, each) && (each.id == o.id || (kills && glm::distance(each.pos, o.pos) <= t.range))) hits.push_back({f.id, each.id, -1, norm(each.pos - f.pos, {0, 1}), toll, false, true});
+        break;
+      }
+      case Trick::Twin: f.itemSpot[i] = in.aim; break;
+      case Trick::Ghost:
+        if (time <= 0) break;
+        time -= kStep, f.health = std::min(f.health, 1.f), f.invulnerable = std::max(f.invulnerable, 2.5f * kStep);
+        for (Fighter& o : w.fighters_) if (o.owner == f.id && o.fly) o.invulnerable = std::max(o.invulnerable, 2.5f * kStep);
+        if (tally >= t.amount) {
+          time = 0, f.health = std::max(1.f, d->power.share * w.most(f)), f.invulnerable = std::max(f.invulnerable, .6f);
+          Event& e = emit(EventKind::ItemSprung, f, dirOf(f.facing));
+          e.item = f.items[i] - 1, e.fx = d->id, e.pick = 1;
+        } else if (time < kEps) time = 0, f.health = 0, f.invulnerable = 0;
+        break;
+      case Trick::Walk:
+        if (time <= 0) break;
+        if (f.stunned > 0 || (time -= kStep) < kEps) { ashore(f, i); break; }
+        f.invulnerable = std::max(f.invulnerable, 2.5f * kStep);
+        for (const Fighter& o : w.fighters_) if (o.id < 64 && canHit(f.team, o) && !o.up() && glm::distance(w.flesh(o, f.pos), f.pos) < w.def(f.def).radius + w.def(o.def).radius + .25f) f.trod |= bit(o.id);
+        break;
+      case Trick::Debt: {
+        if (time <= 0) break;
+        const bool over = (time -= kStep) < kEps;
+        if (over) time = 0;
+        for (int s = Slot::Attack + 1; s < kInputSlots; ++s) {
+          if (s == Slot::Ult || !w.def(f.def).abilities[s].exists()) continue;
+          const float most = float(w.charges(f, s));
+          if (over) {
+            f.cooldown[s] = std::max(f.cooldown[s], t.amount), f.stock[s] = most > 1 ? 0.f : f.stock[s];
+            for (float& wait : f.rack[s]) wait = std::max(wait, t.amount);
+          } else {
+            f.cooldown[s] = std::min(f.cooldown[s], t.every), f.stock[s] = std::max(f.stock[s], most > 1 ? 1.f : f.stock[s]);
+            for (float& wait : f.rack[s]) wait = std::min(wait, t.every);
+          }
+        }
+        if (over) { Event& e = emit(EventKind::ItemSprung, f, dirOf(f.facing)); e.item = f.items[i] - 1, e.fx = d->id, e.pick = 1; }
+        break;
+      }
       case Trick::Egg:
         tally = std::min(5000.f, tally + t.amount * kStep), f.worth[i] = w.laid(f, i);
         if (time <= 0) break;
@@ -881,6 +969,10 @@ void World::Ops::press(const Fighter& self, Input& in) {
   if (w.phase_ == Phase::Shop && self.brain == Brain::Human && !self.done) in.order = m.order == kDone ? uint8_t(0) : kDone;
   if (w.phase_ != Phase::Fighting || self.act == Act::Dead) return;
   const float dist = glm::distance(m.seenPos, self.pos);
+  if (const int i = trick(self, Trick::Doll); i >= 0) if (const Thing* doll = w.relic(self, i); doll && (!m.visible || dist > 7) && glm::distance(doll->pos, self.pos) < 9 && w.clearSight(self.pos, doll->pos)) {      // the next best thing to strike
+    in.aim = doll->pos, in.hold[Slot::Attack] = true;
+    if (glm::distance(doll->pos, self.pos) > 1.6f && !w.def(self.self).loads()) in.move = norm(doll->pos - self.pos, {0, 1});
+  }
   for (int k = 0; k < kItemKeys; ++k) {
     const int place = w.keyed(self, k);
     if (place < 0) return;
@@ -895,6 +987,8 @@ void World::Ops::press(const Fighter& self, Input& in) {
     else if (t.kind == Trick::Kettle) wants = near && dist < p.range && tally > t.most * .5f;
     else if (t.kind == Trick::Egg) wants = false;                                    // it does that in the shop, where nobody disturbs it
     else if (t.kind == Trick::Double) wants = near && m.skill && dist < t.range && w.burden(w.fighters_[size_t(m.target)]) >= 5;
+    else if (t.kind == Trick::Twin) { const Thing* copy = w.relic(self, place); wants = copy && m.skill && self.health < w.most(self) * .4f && near && glm::distance(copy->pos, m.seenPos) > dist + 2; }
+    else if (t.kind == Trick::Walk && left > 0) wants = near && dist > 2.5f && self.trod;
     else if (t.kind == Trick::Hex) wants = near && m.skill && dist < t.range && w.anchored(w.fighters_[size_t(m.target)]) <= 0;
     else switch (p.bot) {
       case PowerDef::Bot::Near: wants = near && m.skill && dist < p.range; break;
@@ -905,6 +999,7 @@ void World::Ops::press(const Fighter& self, Input& in) {
     if (!wants) continue;
     in.use[k] = true;
     if (near) in.aim = m.seenPos + m.seenVel * .15f;
+    if (const glm::vec2 way = norm(m.seenPos - self.pos, {0, 1}); t.kind == Trick::Tree || (t.kind == Trick::Doll && w.def(self.self).loads())) in.aim = self.pos + glm::vec2(way.y, -way.x) * 2.5f;      // out of its own line of fire
   }
 }
 }  // namespace vor

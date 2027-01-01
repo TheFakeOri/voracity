@@ -552,8 +552,22 @@ enum class Trick : uint8_t { None,
                // gives one of ShopDef::boons for every `most` gold it has gained. It is used up by that. Nothing for a draft, where there is no gold
   Hex,         // the key puts what `apply` says on the opponent closest to the aim, within `range`
   Reaper,      // each opponent its owner takes down adds its `stats` once more, up to `most` times; stays for the match
-  Hour };      // the key also makes all abilities but the ultimate ready again
-struct TrickDef { Trick kind = Trick::None; float amount = 0, time = 0, most = 0, range = 0, start = 0; Stats stats, other; std::vector<Apply> apply; };
+  Hour,        // the key also makes all abilities but the ultimate ready again
+  // Those of the fused items. Some of them put a thing into the world: `relic`, one of the character "relics", see relics.cpp. `does` is what its blow carries.
+  Storm,       // its power hangs a cloud over whoever was hit. It drifts after the closest opponent within `range` and strikes below itself, every `every` seconds at most. Each further hit of the weapon keeps it there and makes it `amount` wider, up to `most` times as wide
+  Bell,        // its power counts down `time` seconds over whoever was hit. Then they take `amount` of all damage its owner did to them meanwhile once more; if that kills them, so does everybody within `range`
+  Twin,        // a dash leaves a copy of its owner, which makes every attack of the weapon as well, at the same aim, with `amount` of the damage. For a blow it jumps up to `range` metres. The key changes places with it
+  Bank,        // shots of the weapon come off walls `most` times, towards the closest opponent within `range`, each time with `amount` more damage
+  Ghost,       // a blow that kills turns its owner into a ghost for `time` seconds, with its `stats`. Nothing hurts a ghost. Dealing `amount` damage brings it back with the `share` of its power, otherwise it dies
+  Ring,        // the key raises the relic around its owner
+  Tree,        // the key plants the relic, up to `start` metres away: gives its own side within `range` back `amount` health per second, and lays hold of the closest opponent there every `every` seconds
+  Walk,        // the key takes its owner out of the world for `time` seconds, with its `stats`: not seen, not hurt, through walls, but without hands. Coming back, by itself or with the key, strikes everybody it has walked through
+  Eclipse,     // its power hangs the relic over whoever was hit. Opponents below get what `apply` says every `every` seconds; once that has frozen somebody, the next blow they take shatters the ice
+  Debt,        // the key keeps all waits but that of the ultimate below `every` seconds, for `time` seconds. Then all of them last `amount` seconds
+  Dice,        // every skill rolls a die. 1: waits `amount` longer, 2 and 3: the first effect of its power, 4: the second, 5: the third, 6: is ready again and done once more
+  Doll };      // the key puts a doll of the opponent closest to the aim there, within `range`. They take `amount` of the damage it gets
+struct TrickDef { Trick kind = Trick::None; float amount = 0, time = 0, most = 0, range = 0, start = 0, every = 1; Stats stats, other; std::vector<Apply> apply;
+  std::string relic; int thing = -1; Effect does; };            // thing: `relic` among the things of ShopDef::relics
 // What sets a power off. Hit: any blow lands, Blow: one of the weapon, Spell: one of an ability or a creature. Hurt: takes a blow. Low: falls
 // below `share` of its health. Fatal: would have died, and stands with `share` of its health instead. Cast: uses a skill or the ultimate. Start: of a round.
 enum class When : uint8_t { Never, Key, Hit, Blow, Spell, Hurt, Low, Fatal, Cast, Dash, Start, Own };   // Own: the trick of the item does
@@ -599,6 +613,7 @@ struct ShopDef { int price[kTiers]{500, 1250, 2500, 4500};
   std::vector<int> draftTiers{1, 2, 3, 3, 4}; float draftSeconds = 25;   // of each round, the last one for all after it; how long there is to choose between two players, before the first round half as long again
   std::vector<ItemDef> items; std::vector<LastingDef> lasting;
   std::vector<int> fused;                      // all that can be fused
+  int relics = -1;                             // the character that the things of items belong to
   int value(int item) const;                   // what it costs, or what everything it is fused from does
   int find(const std::string& id) const { for (size_t i = 0; i < items.size(); ++i) if (items[i].id == id) return int(i); return -1; } };
 bool loadShop(const std::string& path, ShopDef&, std::string& error);
@@ -772,6 +787,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   int8_t called = -1;                                      // creatures: the Slot of the ability that called them
   uint16_t boons[kBoons]{};                                // how much of each of ShopDef::boons it has for good, in quarters
   float quests[kFusions]{}, lunged = 0;                    // how far it is with each quest, see FuseDef::place; seconds left in which a hit counts as an ambush
+  uint64_t trod = 0;                                       // for Trick::Walk: whom it has walked through
   bool monster() const { return brain == Brain::Creature && !fly && !twin; }  // called by somebody, or at home here: nobody who plays
   int worth[kItems]{}, gold = 0; bool done = false;        // what each sells for; done: has finished shopping
   uint8_t choices[kChoices]{};                             // in a draft: what there is to choose from in this round, as in `items`
@@ -1085,6 +1101,10 @@ public:
   Deal takes(const Fighter& f, int item) const;              // whether it could carry it, whatever it costs
   int price(const Fighter& f, int item) const;               // less what its part is worth, if that is there
   Deal deal(const Fighter& f, int item) const;
+  const Thing* relic(const Fighter& f, int place) const;          // what this item has put into the world, if it is still there
+  bool lasts(const Fighter& f, Trick kind) const;                 // whether an item with this trick is at work just now
+  bool walks(const Fighter& f) const { return lasts(f, Trick::Walk); }
+  bool ghostly(const Fighter& f) const { return lasts(f, Trick::Ghost); }
   bool fuses(int item) const { return market_ != Market::Open && shop().items[size_t(item)].fuse.exists(); }     // is made out of others. In training it can simply be taken
   bool parts(const Fighter& f, int item) const;              // has everything that this one is fused from
   float quest(const Fighter& f, int item) const;             // how much of its quest is done, up to FuseDef::amount
