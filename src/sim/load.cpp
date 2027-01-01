@@ -252,7 +252,7 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Swing: need("damage", e.damage); break;
     case EffectKind::Hurl: need("damage", e.damage); need("speed", e.speed); break;
     case EffectKind::Moor: need("range", e.range); need("speed", e.speed); need("duration", e.duration); need("radius", e.radius); break;
-    case EffectKind::Counter: need("range", e.range); break;
+    case EffectKind::Counter: if (!n.has("range")) e.range = kEndless; else need("range", e.range); break;
     case EffectKind::Ride: need("speed", e.speed); break;
     case EffectKind::Toll: need("duration", e.duration); break;
   }

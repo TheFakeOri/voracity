@@ -7946,6 +7946,11 @@ TEST(bell, counterweight_changes_places) {
   far.own().clapper = Clapper::Loose, far.own().bob = {8, 2}, far.own().bobVel = {0, 0}, far.own().bobTime = 1;
   far.tap(Skill3), far.step(4);
   NEAR(far.me().pos.x, 8, .3);
+  Bell off;                                   // and off the screen, from one end of the place to the other
+  off.own().pos = {-11, 0}, off.own().clapper = Clapper::Loose, off.own().bob = {11, 0}, off.own().bobVel = {0, 0}, off.own().bobTime = 1;
+  off.tap(Skill3), off.step(4);
+  NEAR(off.me().pos.x, 11, .3);
+  NEAR(off.me().bob.x, -11, .3);
 }
 TEST(bell, ride_is_as_fast_as_the_clapper) {
   const auto ridden = [](float v) { Bell r; r.own().rope = 3.2f, r.own().bob = {3.2f, 0}, r.own().bobVel = {0, v}; r.in.aim = {5, 0}; const vec2 from = r.me().pos; r.tap(Dash), r.step(24); return glm::distance(r.me().pos, from); };
