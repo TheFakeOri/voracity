@@ -297,6 +297,7 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
     if (const int banned = written(world, f, each); banned > 0) forbidden(ui, {to, glm::vec2(tile)}, content.looks[size_t(f.def)].iconOf(banned, world.choice(f, banned)));
     else mark(ui, {to, glm::vec2(tile)}, content.lasting[size_t(each.kind)], kind.good);
     ui.rect({to + glm::vec2(0, tile + 1), {room * saturate(each.left / std::max(.01f, each.lasts)), 3}}, kind.good ? kGood : kBad);
+    if (const CourtDef* c = kind.gauge ? world.court(f) : nullptr) for (const float act : c->acts) ui.rect({to + glm::vec2(room * act - 1, tile), {2, 5}}, f.madness >= act ? kBone : kDim);      // where the first and the second act begin
     if (kind.most > 1) ui.text(to + glm::vec2(tile + (room - tile) / 2, tile / 2), std::to_string(each.stacks), many);
     to.x += room + gap;
   }
@@ -419,6 +420,7 @@ void Hud::state(Ui& ui, glm::vec2 centre, const Content& content, const World& w
     const LastingDef& kind = world.lasting(each.kind);
     if (const int s = written(world, f, each); s > 0) { list.push_back({timed(("Don't use " + world.ability(f, s).name).c_str(), each.left), kBad, content.lasting[size_t(each.kind)]}); continue; }
     const std::string what = kind.name + (kind.most > 1 ? " x" + std::to_string(each.stacks) : "");
+    if (const int act = kind.gauge ? world.act(f) : 0; act > 0) { list.push_back({what + (act == 1 ? "  Act I" : act == 2 ? "  Act II" : "  Act III"), kBad, content.lasting[size_t(each.kind)]}); continue; }
     list.push_back({kind.time >= kForever ? what : timed(what.c_str(), each.left), kind.good ? kGood : kBad, content.lasting[size_t(each.kind)]});
   }
   if (f.supply > 0) list.push_back({std::string(f.material == 2 ? "Steel" : "Stone") + " x" + std::to_string(f.supply), kBone});

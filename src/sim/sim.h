@@ -56,6 +56,7 @@ struct LastingDef { std::string id, name, icon;
   bool anchor = false;                         // can walk, but use nothing that moves whoever uses it: see World::moves() and World::stuck()
   // With all its stacks it sets off another effect for so long. Until that is over it neither grows nor wears off, then all its stacks are gone.
   std::string full; int fullIndex = -1; float fullTime = 0;
+  bool gauge = false;                          // only shows a number that is kept elsewhere, as Madness does: what counts or doubles stacks leaves it alone
   float skip = 0;                              // with all its stacks whoever has it is thrown this many seconds ahead, and all of them are gone
   float strike = 0; };                         // and is hurt this much on coming back, by whoever added the last one
 constexpr float kForever = 1e5f;             // LastingDef::time of what stays until the round is over or something takes it off
@@ -480,6 +481,7 @@ struct CourtDef { float grows = 0;             // a second, as a share of the fu
   int copies[3]{2, 3, 4}; float apart = 2.2f;  // in each act, and metres from one to the next; in the third they stand around whoever sees them. That is what bots fall for: a player's screen lets them wander, see Game::wander
   float choose = 4;                            // seconds that the list of a Script stays open
   std::string script; int index = -1;          // the lasting effect that shows it on whoever got one
+  std::string madness; int gauge = -1;         // the one that shows the meter: a stack for every hundredth of it
   int chorus = 2;                              // so many shots come from the edge of a stage with each attack
   bool exists() const { return grows > 0; } };
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;

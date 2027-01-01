@@ -115,7 +115,7 @@ void World::Ops::cure(Fighter& f) { f.lasting.clear(), sum(f); }
 void World::Ops::cleanse(Fighter& f) {
   std::erase_if(f.lasting, [&](const Status& s) { return !w.lasting(s.kind).good; });
   sum(f);
-  f.madness = 0;
+  f.madness = 0;                                 // the effect went with the others
   if (f.undone) wake(f);
 }
 

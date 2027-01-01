@@ -173,7 +173,7 @@ bool World::stuck(const Fighter& f, int place) const {
 }
 int World::burden(const Fighter& f) const {
   int n = 0;
-  for (const Status& s : f.lasting) if (const LastingDef& k = lasting(s.kind); !k.good && k.most > 1) n += s.stacks;
+  for (const Status& s : f.lasting) if (const LastingDef& k = lasting(s.kind); !k.good && !k.gauge && k.most > 1) n += s.stacks;
   return n;
 }
 
@@ -598,7 +598,7 @@ bool World::Ops::pull(Fighter& f, int place, glm::vec2 aim) {
       Fighter* o = mark(f, aim, t.range);
       if (!o || w.burden(*o) == 0) return false;
       const std::vector<Status> all = o->lasting;
-      for (const Status& s : all) if (const LastingDef& k = w.lasting(s.kind); !k.good && k.most > 1) inflict(*o, s.kind, int(std::ceil(float(s.stacks) * t.amount - kEps)), kStep, s.power, s.by, s.slot, s.type);      // so short that it doesn't last any longer for it
+      for (const Status& s : all) if (const LastingDef& k = w.lasting(s.kind); !k.good && !k.gauge && k.most > 1) inflict(*o, s.kind, int(std::ceil(float(s.stacks) * t.amount - kEps)), kStep, s.power, s.by, s.slot, s.type);      // so short that it doesn't last any longer for it
       other = o->id;
       break;
     }

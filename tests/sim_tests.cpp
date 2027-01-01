@@ -2253,7 +2253,7 @@ TEST(items, bad_files_are_refused) {
   lasting(R"("stacks":"any")", nullptr);
   lasting(R"("stacks":"many")", "stacks");
   lasting(R"("anchor":3)", "anchor");
-  lasting(R"("stacks":100)", "stacks");
+  lasting(R"("stacks":101)", "stacks");
   lasting(R"("stacks":"any","full":{"what":"stun","time":1})", "full");
   reads(R"("imbue":{"damage":{"magical":0.2}})", nullptr);
   reads(R"("imbue":{"health":20})", "health");
@@ -7485,6 +7485,28 @@ TEST(court, leaves_its_robes) {
   CHECK(r.w.canSee(r.foe(), r.me()) && glm::distance(r.me().pos, at) > 3.5f && r.w.robes(r.me()));
   r.step(60 * 5);
   CHECK(!r.w.robes(r.me()));
+}
+TEST(court, madness_is_an_effect_with_a_stack_for_every_hundredth) {
+  Court r;
+  const int kind = r.w.def(0).court.gauge;
+  const auto shown = [&] { return r.w.stacks(r.foe(), kind); };
+  r.step();
+  CHECK(r.w.lasting(kind).name == "Madness" && shown() == 0);
+  r.looks(true);
+  int first = 0;                                         // steps until the first act, from the moment it has turned around
+  for (int i = 0, last = 0; r.w.act(r.foe()) < 1 && i < 2000; ++i, last = shown()) {
+    r.step(), first += r.foe().madness > 0;
+    CHECK(shown() >= last && shown() <= last + 1);
+  }
+  CHECK(shown() == 30);
+  NEAR(float(first) * World::kStep, .3f / .055f, .03f);       // as long as it always took
+  CHECK(r.w.burden(r.foe()) == 0);                       // nothing that counts or doubles stacks gets at it
+  r.looks(false), r.step(20);
+  r.theirs().madness = .5999f, r.step(); CHECK(shown() == 59);
+  r.theirs().madness = .6f, r.theirs().unseen = 0, r.step(); CHECK(shown() == 60 && r.w.act(r.foe()) == 2);
+  r.theirs().madness = .9999f, r.looks(true), r.step(12); CHECK(shown() == 100 && r.w.act(r.foe()) == 3);
+  r.looks(false), r.step(60 * 7); CHECK(shown() == 76 || shown() == 77);      // and as slow to go
+  r.theirs().madness = .01f, r.step(60); CHECK(shown() == 0 && r.foe().lasting.empty());
 }
 TEST(court, nobody_forgets_on_its_stage) {
   Court r({5, 0});

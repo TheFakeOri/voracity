@@ -8,10 +8,11 @@
   "color": [0.80, 0.66, 0.24],
   "court": {
     "grows": 0.055, "fades": 0.04, "after": 1.2, "wide": 22, "far": 14, "acts": [0.3, 0.6], "sane": 0.75, "weak": 0.3,
-    "copies": [2, 3, 4], "apart": 2.2, "choose": 4, "script": "off_limits", "chorus": 2
+    "copies": [2, 3, 4], "apart": 2.2, "choose": 4, "script": "off_limits", "madness": "madness", "chorus": 2
   },
   "lasting": {
-    "off_limits": { "name": "Scripted", "time": 6, "icon": "ui/lasting/off_limits.png" }
+    "off_limits": { "name": "Scripted", "time": 6, "icon": "ui/lasting/off_limits.png" },
+    "madness": { "name": "Madness", "stacks": 100, "time": "any", "gauge": true, "icon": "ui/lasting/madness.png" }
   },
   "clips": {
     "idle": "idle", "run": "run", "attack": "tatter", "cast": "script", "dash": "exit", "hit": "hit", "death": "death",

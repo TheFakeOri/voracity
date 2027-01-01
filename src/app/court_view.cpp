@@ -585,21 +585,11 @@ void Game::playhouse(FrameScene& scene) const {
     const FighterView& v = views_[size_t(f.id)];
     if (f.act == Act::Dead || absent(f) || v.seen < .05f) continue;
     const float r = w.def(f.def).radius;
-    // How much it has seen: for itself and for whoever did it.
-    if (const CourtDef* c = w.court(f); c && raves(f)) {
-      const bool gone = f.undone;
+    // What it has seen shows around it: for itself and for whoever did it. How much that was says the effect next to its health bar.
+    if (w.court(f) && raves(f)) {
       const float much = f.madness;
       if (f.id != me_) scene.env.stills.push_back(glm::vec4(ground(v.pos, 1.1f), 1.5f)), wind(ground(v.pos, .9f), 1.5f + 1.7f * much, v.seen * much * (2.4f + 1.1f * std::sin(time_ * (1.6f + 1.8f * much) + float(f.id))));      // the world turns around whoever is going mad
       for (int n = 0, many = w.act(f) * 5; n < many; ++n) peer(scene, v.pos, r + .55f, r + 1.5f + .5f * float(w.act(f)), n + f.id * 5, time_, v.pos, v.seen);
-      const float full = f.madness, wide = r * 1.5f + .36f, beat = gone ? .75f + .25f * std::sin(time_ * 13) : 1.f;
-      const glm::vec3 color = glm::mix(kSallow * .85f, glm::vec3(.95f, .82f, .45f), w.act(f) * .34f);
-      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {wide, .13f}, glm::vec4(kInkwell, .55f * v.seen), 1});
-      scene.decals.push_back({DecalShape::Ring, v.pos, 0, {wide, .09f}, glm::vec4(color, .92f * beat * v.seen), full});
-      for (const float act : {c->acts[0], c->acts[1], 1.f}) {
-        const float a = kPi - 2 * kPi * act;
-        const bool past = full >= act - .001f;
-        scene.decals.push_back({DecalShape::Line, v.pos + dirOf(a) * (wide - .11f), a, {.22f, past ? .07f : .05f}, glm::vec4(past ? kPallid : kPallid * .45f, .95f * v.seen), 1});
-      }
     }
     if (!w.def(f.self).court.exists()) continue;
     if (f.masked > 0) {                          // whoever strikes it from here has looked too closely

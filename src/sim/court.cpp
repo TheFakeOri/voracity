@@ -70,6 +70,7 @@ void World::Ops::court() {
   for (Fighter& f : w.fighters_) {
     for (float* t : {&f.jolted, &f.masked, &f.vanished}) down(*t);
     if (f.cue && w.scripted(f) == 0) f.cue = 0;
+    gauge(f);
     if (f.act == Act::Dead || f.brain == Brain::Creature || w.phase_ != Phase::Fighting) continue;
     const Fighter* king = nullptr;
     float most = 0;
@@ -83,6 +84,7 @@ void World::Ops::court() {
       if (f.unseen > c.after && !w.staged(f)) f.madness = std::max(0.f, f.madness - c.fades * kStep);
     }
     if (f.undone && (f.madness < w.court(f)->sane || w.fighters_[size_t(f.madBy)].act == Act::Dead)) wake(f);
+    gauge(f);
   }
 }
 void World::Ops::madden(Fighter& f, const Fighter& by, float much) {
@@ -90,13 +92,23 @@ void World::Ops::madden(Fighter& f, const Fighter& by, float much) {
   const float lasts = std::clamp(1 + w.stats(by).effects - w.stats(f).tough, .4f, 2.f);
   const int before = w.act(f);
   f.madBy = by.id, f.madness = std::min(1.f, f.madness + much * lasts);
-  if (f.madness < 1 - kEps) {
+  if (f.madness >= 1 - kEps) f.madness = 1;
+  gauge(f);
+  if (f.madness < 1) {
     if (const int now = w.act(f); now > before) { Event& ev = emit(EventKind::Maddened, f, dirOf(f.facing)); ev.other = by.id, ev.pick = now; }
     return;
   }
-  f.madness = 1;
   if (std::exchange(f.undone, true)) return;
   emit(EventKind::Entranced, f, norm(by.pos - f.pos, dirOf(f.facing))).other = by.id;
+}
+// The meter itself is Fighter::madness, which grows and fades much finer than stacks could. This only puts it where everybody can see it: a stack for every hundredth, so an act begins with exactly its number on the icon.
+void World::Ops::gauge(Fighter& f) {
+  const int kind = f.madness > 0 && f.act != Act::Dead ? w.court(f)->gauge : -1;
+  if (!f.lasting.empty()) std::erase_if(f.lasting, [&](const Status& s) { return s.kind != kind && w.lasting(s.kind).gauge; });
+  if (kind < 0) return;
+  auto s = std::find_if(f.lasting.begin(), f.lasting.end(), [&](const Status& each) { return each.kind == kind; });
+  if (s == f.lasting.end()) s = f.lasting.insert(s, Status{kind});
+  s->stacks = std::clamp(int(f.madness * 100 + .001f), 1, 100), s->by = f.madBy, s->left = f.madness, s->lasts = 1;
 }
 void World::Ops::wake(Fighter& f) { f.undone = false, emit(EventKind::Woken, f, dirOf(f.facing)).other = f.madBy; }
 

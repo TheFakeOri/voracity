@@ -507,7 +507,7 @@ void byType(const Node& n, const char* key, float (&to)[kDamageTypes], float lo,
 }
 
 LastingDef readLasting(const Node& n, const std::string& id) {
-  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "rate", "boost", "frail", "weak", "stun", "blind", "root", "anchor", "full", "skip", "strike"});
+  n.object().known({"name", "icon", "good", "stacks", "time", "wear", "damage", "slow", "haste", "rate", "boost", "frail", "weak", "stun", "blind", "root", "anchor", "full", "skip", "strike", "gauge"});
   LastingDef k;
   k.id = k.name = id;
   n.get("name", k.name);
@@ -516,8 +516,9 @@ LastingDef readLasting(const Node& n, const std::string& id) {
   if (n.has("stacks")) {
     const Node most = n.at("stacks");
     if (most.j->is_string() && most.string() != "any") most.fail("must be a number or \"any\"");
-    k.most = most.j->is_string() ? kNoLimit : int(most.number(1, 99));
+    k.most = most.j->is_string() ? kNoLimit : int(most.number(1, 100));
   }
+  n.get("gauge", k.gauge);
   if (n.has("time") && n.at("time").j->is_string()) {
     if (n.at("time").string() != "any") n.at("time").fail("must be a number or \"any\"");
     k.time = kForever;
@@ -808,7 +809,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   if (n.has("court")) {
     const Node g = n.at("court").object();
-    g.known({"grows", "fades", "after", "wide", "far", "acts", "sane", "weak", "copies", "apart", "choose", "script", "chorus"});
+    g.known({"grows", "fades", "after", "wide", "far", "acts", "sane", "weak", "copies", "apart", "choose", "script", "chorus", "madness"});
     CourtDef& k = c.court;
     k.grows = g.at("grows").number(.001f, 10);
     g.get("fades", k.fades, 0, 10), g.get("after", k.after, 0, 30), g.get("wide", k.wide, 1, 180, kDeg), g.get("far", k.far, 1, 100), g.get("weak", k.weak, 0, 5);
@@ -822,7 +823,7 @@ void readCharacter(const Node& n, CharacterDef& c) {
       for (int i = 0; i < 3; ++i) k.copies[i] = int(g.at("copies").at(i).number(0, 4));
     }
     if (g.has("chorus")) k.chorus = int(g.at("chorus").number(0, 12));
-    k.script = g.at("script").string();
+    k.script = g.at("script").string(), k.madness = g.at("madness").string();
   }
   if (n.has("pack")) c.pack = int(n.at("pack").number(1, 6));
   const Node abilities = n.at("abilities").object();
