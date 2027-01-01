@@ -1619,7 +1619,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     if (f.enraged && f.act != Act::Dead && v.seen > .5f) effects_.rage(v.pos, 1, dt);
     v.appear = std::min(1.f, v.appear + dt / kAppear);
     v.health.hold = std::max(0.f, v.health.hold - dt);
-    const float ratio = f.health / std::max(1.f, world_->most(f));
+    const float ratio = f.fly || world_->swarms(f) ? world_->bodyLeft(f) / world_->bodyOf(f.fly ? world_->fighters()[size_t(f.owner)] : f) : f.health / std::max(1.f, world_->most(f));
     if (v.health.chip < ratio) v.health.chip = ratio;
     else if (v.health.hold <= 0) v.health.chip = std::max(ratio, v.health.chip - dt * .9f);
     const float lying = v.dead;
@@ -2799,8 +2799,9 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   if (world_->swarms(fighters[size_t(me_)])) for (int id : bodies_) {
     const Fighter& f = fighters[size_t(id)];
     const FighterView& v = views_[size_t(id)];
-    mode.bodies.push_back({id, v.flash, v.alert, id == me_ ? f.body : f.health, id != me_ && !f.along, id == nextFly_, v.pos});
+    mode.bodies.push_back({id, v.flash, v.alert, world_->bodyLeft(f), id != me_ && !f.along, id == nextFly_, v.pos});
   }
+  for (const Emptied& e : emptied_) if (!mode.bodies.empty()) mode.bodies.insert(mode.bodies.begin() + std::ptrdiff_t(std::min(e.place, mode.bodies.size())), {-1, e.struck ? e.time : 0.f, 0, 0, false, false, {}});
   hud_.draw(scene, camera_, screen, content_, roster_, *world_, me_, mode);
   lesson(scene, screen);
 }

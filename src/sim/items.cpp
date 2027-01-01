@@ -902,6 +902,7 @@ void World::Ops::twice(const Fighter& f, const Effect& e) {
   float begins = 100, ends = 0;
   for (const Effect& x : all) begins = std::min(begins, x.at), ends = std::max(ends, x.at + (x.kind == EffectKind::Dash ? x.duration + .06f : 0.f));
   Again a{f.id, f.items[place] - 1, std::max(.3f, ends - begins + .15f), {w.memory_[size_t(f.id)].castReach, 0}, f.castDir, e, f.castSlot, f.castPick, true, w.memory_[size_t(f.id)].nextEffect == 1};
+  if (e.spends) a.pos = f.pos;                   // the body that did it is gone by then, so it happens where that was
   w.late_.push_back(std::move(a));
 }
 
@@ -912,6 +913,14 @@ void World::Ops::late() {
     w.late_.erase(w.late_.begin() + std::ptrdiff_t(i--));
     Fighter& f = w.fighters_[size_t(a.owner)];
     if (f.act == Act::Dead || w.phase_ != Phase::Fighting) continue;
+    if (a.here && a.effect.spends) {             // the next body has nothing to do with it, and lives
+      const glm::vec2 now = f.pos;
+      f.pos = a.pos;
+      if (a.first) { Event& e = emit(EventKind::ItemSprung, f, a.aim); e.item = a.item, e.fx = w.shop().items[size_t(a.item)].id; }
+      perform(f, a.effect, f.pos + a.aim, a.slot, a.pick);
+      f.pos = now;
+      continue;
+    }
     if (a.here) {
       if (f.stunned > 0 || (a.effect.kind == EffectKind::Dash && w.anchored(f) > 0) || f.def != f.self || int(a.pick) >= w.def(f.def).choices(a.slot)) continue;
       const glm::vec2 way = a.effect.kind == EffectKind::Dash ? a.aim : dirOf(f.facing);
@@ -938,6 +947,11 @@ void World::Ops::won(int team) {
 
 // Besides whatever the fighter is casting, which goes on. Only a leap ends it.
 void World::Ops::perform(Fighter& f, const Effect& e, glm::vec2 aim, int as, uint8_t with) {
+  if (e.spends) {                                // what an item repeats costs no body
+    Effect free = e;
+    free.spends = false;
+    return perform(f, free, aim, as, with);
+  }
   Memory& m = w.memory_[size_t(f.id)];
   const glm::vec2 to = aim - f.pos, dir = norm(to, dirOf(f.facing));
   float reach = std::min(e.range, glm::length(to));

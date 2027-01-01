@@ -547,11 +547,11 @@ Off the Page is ready for the first time after 30 seconds of a round, and again 
 
 A round starts with three flies, and there can be up to five. You fly one of them. Those really close to it come along (within 1.4 metres, and until they are 4 metres behind). All others stay where they are and let you see what is around them. A fly you have sent somewhere stays there too, until you have been away from it and come back. None but the one you fly fights, except during the ultimate. The row of cells above the health bar shows every fly and how much is left of it: gold is the one you fly, pale edges mark the one a right click takes, darker ones wait somewhere. The small map shows where they are and what they see, and an eye opens under a fly that waits. It turns red when an enemy comes near.
 
-Each fly has a health of its own, about a fifteenth of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
+Each fly has a health of its own, about a fifteenth of Vesna's. Whatever hurts a fly hurts Vesna as well, but never by more than the fly had left, and one blow that catches several flies costs her only as much as the worst of it. She has lost the round when her own health is gone. The bar above the fly she flies is that fly's own, and the thin strip below it is what Vesna has left; when that is less than a full fly, no fly shows more than it. If only the last fly is lost, the next one hatches by itself as soon as One More is ready.
 
 **Dread.** Red eyes open around an enemy whom the flies frighten, up to ten of them, and each one makes everything the flies do to that enemy 5% stronger. The number also stands above their health bar. There are two ways to open them:
 
-- **A surprise.** A sting adds two and a burst four, and they count for that very blow. It is a surprise if the enemy has had this fly in view for less than a second (it came around a wall, out of the grey cloud, or has only just hatched), or if you changed to it less than a second ago. The same enemy can be surprised every 1.5 seconds.
+- **A surprise.** A sting adds two and a burst four, and they count for that very blow. It is a surprise if the enemy has had this fly in view for less than a second (it came around a wall, out of the grey cloud, or has only just hatched), or if you changed to it less than a second ago. The same enemy can be surprised every 1.5 seconds. The first blow within 1.5 seconds after Between Two Ticks is always a surprise, even for somebody who has just had one.
 - **A swarm.** While two or more flies are within 3.5 metres and in the enemy's view, an eye opens every now and then: one in 2.5 seconds with two flies, one in about 0.6 seconds with five.
 
 When the swarm is gone they close again, one every 1.6 seconds.
@@ -718,7 +718,7 @@ Nine imbue items. Each is bound to one ability of yours, and changes only that o
 
 - When you buy or draft one, you choose the ability: any but the basic attack that gains something from it. Each card shows its damage and cooldown before and after.
 - To move it to another ability later, click the item on the shelf while the shop is open.
-- Car Battery only fits abilities that do more when they are used twice, so no shields, forms or changes of weapon. The second use comes about 0.3 seconds later, from where you are by then towards where you aim.
+- Car Battery only fits abilities that do more when they are used twice, so no shields, forms or changes of weapon. The second use comes about 0.3 seconds later, from where you are by then towards where you aim. Last Rites of Vesna Cull goes off again where the fly burst, and costs no second fly.
 - The key of the ability is on the item, and the item is on the ability. The details of the ability show what it gained.
 
 ### Fused items

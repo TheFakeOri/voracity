@@ -88,7 +88,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through,
        f.bulk, f.trail, f.sprinting, f.spilt, f.grind, f.stung, f.hood, f.storm, f.wind, f.scoured,
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose,
-       f.fly, f.spent, f.told, f.along, f.kept, f.charted, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled,
+       f.fly, f.spent, f.told, f.along, f.kept, f.charted, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.pounce, f.noticed, f.crowd, f.startled,
        f.twin, f.split, f.loan, f.planning, f.debt, f.axis, f.door, f.planned, f.recall, f.strayed, f.well, f.tried, f.poise, f.track, f.still, f.stillWide, f.stillAt, f.owed, f.owedTo,
        f.madness, f.unseen, f.undone, f.jolted, f.madBy, f.cue, f.masked, f.vanished, f.scripting, f.scriptFor,
        f.clapper, f.bob, f.bobVel, f.rope, f.bobTime, f.caught, f.rung, f.tolling, f.tolls, f.slung, f.slungWay, f.hook);
@@ -231,7 +231,7 @@ bool World::sane() const {
     if (!(f.madness >= 0 && f.madness <= 1) || !(f.scripting >= 0 && f.scripting <= 60) || !(f.masked >= 0 && f.masked <= 60) || int(f.cue) >= kInputSlots) return false;
     if (f.madBy < -1 || (f.madBy >= 0 && (!someone(f.madBy) || !def(fighters_[size_t(f.madBy)].self).court.exists())) || (f.madBy < 0 && (f.madness > 0 || f.undone)) || f.scriptFor < -1 || (f.scriptFor >= 0 && !someone(f.scriptFor)) || (f.scripting > 0 && (f.scriptFor < 0 || !def(f.self).court.exists()))) return false;
     if (f.clapper > Clapper::Moored || f.rung.size() > 64 || !(f.rope >= 0 && f.rope <= 100) || !(f.tolling >= 0 && f.tolling <= 60) || f.tolls < 0 || f.tolls > 1000 || !(f.slung >= 0 && f.slung <= 200)) return false;
-    if ((f.fly && !someone(f.owner)) || !(f.body >= 0 && f.body <= 100000) || !(f.posting >= 0 && f.posting <= 100) || !(f.frenzy >= 0 && f.frenzy <= 100) || !(f.slip >= 0 && f.slip <= 10) || !(f.slipFor >= 0 && f.slipFor <= 10) || m.nth < 0) return false;
+    if ((f.fly && !someone(f.owner)) || !(f.body >= 0 && f.body <= 100000) || !(f.posting >= 0 && f.posting <= 100) || !(f.frenzy >= 0 && f.frenzy <= 100) || !(f.slip >= 0 && f.slip <= 10) || !(f.slipFor >= 0 && f.slipFor <= 10) || !(f.pounce >= 0 && f.pounce <= 10) || m.nth < 0) return false;
     if (const HangarDef& g = def(f.self).hangar; f.bay > Bay::Planning || (f.bay == Bay::Gone ? !swarms(f) : f.bay != Bay::Out && f.bay < Bay::Later && !g.exists()) || !(f.bayTime >= 0 && f.bayTime <= 100) || f.refit >= kOffered) return false;
     else {
       for (const uint8_t r : f.refits) if (r != kNoCard && size_t(r) >= g.refits.size()) return false;

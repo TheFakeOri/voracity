@@ -752,6 +752,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   float posting = 0, frenzy = 0;                           // seconds left to send them to their places, and of the hunt
   float slip = 0, slipFor = 0; glm::vec2 slipFrom{0};      // seconds left of a slip, how long it takes in all, and where it began
   float fresh = 0; std::vector<float> noticed;             // seconds for which nobody expects anything from the body just taken over; how long each fighter has had this body in view
+  float pounce = 0;                                        // seconds after a slip for which its next blow is a surprise, even for somebody who has just had one
   float crowd = 0, startled = 0;                           // of a swarm's victim: how much of the next stack of dread is there, and seconds until it can be taken by surprise again
   // Somebody with a clock. split: seconds until it has to choose between its two selves, and the line that they mirror each other on. loan: seconds that the one from the future, or the one
   // that does what was `planned`, stays. planning: seconds left to show it. track: what one of them did or is to do, step by step. debt: seconds left to go in at `door`, or as long as it is in there;
@@ -1056,6 +1057,7 @@ public:
   bool swarms(const Fighter& f) const { return !f.fly && def(f.self).swarm.exists(); }
   float bodyOf(const Fighter& f) const { return std::max(1.f, most(f) * def(f.self).swarm.body); }       // the full health of each body of this swarm
   int bodies(const Fighter& f) const;                        // how many there are, with the one that is flown
+  float bodyLeft(const Fighter& f) const { return std::min(f.fly ? f.health : f.body, (f.fly ? fighters_[size_t(f.owner)] : f).health); }      // what it takes to kill this body: no more than its owner has left
   float slipTime(const Fighter& f) const { const SwarmDef& s = def(f.self).swarm; return s.slow * (1 + 1 / s.slows); }
   float hatchesIn(const Fighter& f) const;                   // seconds until a swarm without any body has one again
   float slipReach(const Fighter& f) const;                   // how far it can be by now from where its slip began

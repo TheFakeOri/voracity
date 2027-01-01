@@ -256,6 +256,8 @@ private:
   void leaveSwarm(glm::vec2 pos, float facing, int def, int team);
   int nextFly_ = -1;                          // the body the player's swarm would change to now
   float night_ = 0;                           // 0..1, how dark it is because a hundred eyes are open close by
+  struct Emptied { size_t place; float time; bool struck; };
+  std::vector<Emptied> emptied_;             // places of flies that have just died: they run empty and close a moment later
   std::vector<int> bodies_;                   // the player's flies in the order in which the display shows them: a body keeps its place while its player changes
   float slow_ = 0;                            // 0..1, how much of the look of the slow second the picture has
   // Another time, in clock_view.cpp. Whoever has gone through a window plays in the past: `world_` is then `past_`, that world as it looks from their seat, and the

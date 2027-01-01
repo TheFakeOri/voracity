@@ -11,6 +11,7 @@ constexpr float kFlit = .35f;                  // seconds a wish to change waits
 constexpr float kUrgent = .6f;                 // without any body the next one comes so much faster
 constexpr float kNowhere = .6f;                // seconds it is nowhere at least
 constexpr float kStartled = 1.5f;             // seconds before the same opponent can be taken by surprise again
+constexpr float kPounce = kStartled;          // seconds after a slip in which a blow is a surprise whatever was before. No longer than kStartled, so that one slip is good for one surprise
 constexpr float kScreen = 13;                 // metres: what is farther away than this is out of the picture for most
 constexpr float kForgets = .5f;               // a body that was in view for long is a surprise again once it has been out of sight for this and a bit more
 constexpr float kCorner = .5f;                // cosine of how far from the middle of the view somebody in first person still notices things
@@ -82,7 +83,7 @@ void World::Ops::fly(Fighter& f, Fighter& to, bool dead) {
   other.lastHitBy = m.lastHitBy;
   to.post = to.pos, to.along = to.kept = false;  // the one that is left behind stays there, unless the other one is close
   for (Fighter& o : w.fighters_) if (o.along && o.owner == f.id && glm::distance(o.pos, f.pos) > w.def(f.self).swarm.joins) o.along = false, o.post = o.pos;      // they were with the other one
-  f.fresh = dead ? 0 : w.def(f.self).swarm.unseen;
+  f.fresh = dead ? 0 : w.def(f.self).swarm.unseen, f.pounce = 0;
   sum(f), sum(to);
   Event& e = emit(EventKind::Flown, f, dirOf(f.facing));
   e.other = to.id, e.pos = was, e.amount = dead;
@@ -101,7 +102,7 @@ void World::Ops::fallen(Fighter& f) {
   Event& e = emit(EventKind::Fallen, f, dirOf(f.facing));
   e.amount = f.spent;
   cure(f);
-  f.spent = false, f.posting = f.slip = f.fresh = 0, f.vel = f.knock = {0, 0}, f.landing = f.pos;
+  f.spent = false, f.posting = f.slip = f.fresh = f.pounce = 0, f.vel = f.knock = {0, 0}, f.landing = f.pos;
   f.bay = Bay::Gone, f.bayTime = 0;
 }
 
@@ -170,7 +171,8 @@ void World::Ops::swarm(Fighter& f, Input& in) {
   if (m.clicked) in.hold[Slot::Attack] = false;
   if (f.act == Act::Dead) return;
   const auto count = [](float& t) { t = t > kStep * 1.001f ? t - kStep : 0; };
-  if (f.slip > 0) if (count(f.slip); f.slip <= 0) f.noticed.clear(), emit(EventKind::SlipOver, f, dirOf(f.facing));      // nobody knows it is there
+  count(f.pounce);
+  if (f.slip > 0) if (count(f.slip); f.slip <= 0) f.noticed.clear(), f.pounce = kPounce, emit(EventKind::SlipOver, f, dirOf(f.facing));      // nobody knows it is there
   count(f.entering), count(f.fresh), count(m.series), count(m.flit);
   if (m.series <= 0) m.flown = 0;
   if (w.phase_ != Phase::Fighting || f.bay != Bay::Out) { f.posting = 0; return; }
@@ -249,7 +251,9 @@ glm::vec2 World::Ops::darting(const Fighter& f) const {
 bool World::startles(const Fighter& body, const Fighter& victim) const {
   const Fighter& owner = body.fly ? fighters_[size_t(body.owner)] : body;
   const SwarmDef& s = def(owner.self).swarm;
-  if (s.dreadIndex < 0 || s.startle <= 0 || victim.startled > 0 || victim.monster() || victim.wild()) return false;
+  if (s.dreadIndex < 0 || s.startle <= 0 || victim.monster() || victim.wild()) return false;
+  if (body.pounce > 0 && victim.startled <= body.pounce) return true;            // it came out of its cloud, and hasn't used that on this one yet
+  if (victim.startled > 0) return false;
   const size_t eyes = size_t(victim.fly ? victim.owner : victim.id);
   return body.fresh > 0 || (eyes < body.noticed.size() ? body.noticed[eyes] : 0.f) < s.unseen;
 }

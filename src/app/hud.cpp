@@ -264,12 +264,14 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
   const bool plays = f.playing();
   const float w = f.wild() ? 54 : creature && !def.summon.boss ? 78 : 112, h = f.wild() ? 4 : creature ? 6 : 9;
   const glm::vec2 p = at / ui.k - glm::vec2(w / 2, h);
-  const bool heats = def.abilities[Attack].heat.exists();
-  const float most = std::max(1.f, world.most(f)), ratio = saturate(f.health / most), lost = std::min(ratio, f.wound / most), strip = def.rage.exists() || heats || plays ? 3.f : 0.f;       // the rage meter in small, how hot the guns are, or how far a song has come
+  const bool heats = def.abilities[Attack].heat.exists(), flown = world.swarms(f) && !lied;      // flown: the bar is that of this one fly, and what the whole swarm has left is the strip below
+  const float all = std::max(1.f, world.most(f)), most = flown ? world.bodyOf(f) : all, ratio = saturate((flown || (f.fly && f.owner >= 0) ? world.bodyLeft(f) : f.health) / most), lost = std::min(ratio, f.wound / most);
+  const float strip = def.rage.exists() || heats || plays || flown ? 3.f : 0.f;       // the rage meter in small, how hot the guns are, or how far a song has come
   ui.rect(Box{p, {w, h + (strip > 0 ? strip + 2 : 0)}}.grown(2), with(kInk, .86f), 2);
   if (strip > 0 && f.rage > 0) ui.rect({p + glm::vec2(0, h + 2), {w * f.rage, strip}}, f.enraged ? glm::vec4(.95f, .46f, .20f, 1) : glm::vec4(.62f, .30f, .20f, 1));
   if (heats && f.heat > 0) ui.rect({p + glm::vec2(0, h + 2), {w * f.heat, strip}}, heatColor(f, time_));
   if (plays) ui.rect({p + glm::vec2(0, h + 2), {w * saturate(float(f.level + 1) / float(def.music.top() + 1)), strip}}, glm::mix(kBrass, kGlow, .5f + .5f * std::sin(time_ * 8)));
+  if (flown) ui.rect({p + glm::vec2(0, h + 2), {w * saturate(f.health / all), strip}}, glm::mix(color, kBone, .45f));
   if (view.chip > ratio) ui.rect({p + glm::vec2(w * ratio, 0), {w * (view.chip - ratio), h}}, {1.f, .9f, .72f, .95f});
   if (ratio > 0) {
     ui.shade({p, {w * ratio, h}}, glm::mix(color, kBone, .18f), color * glm::vec4(.78f, .78f, .78f, 1), {0, 1}, 1);
@@ -280,7 +282,7 @@ void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, co
       if (open >= ratio) ui.frame(Box{p, {w, h}}.grown(3), with(kGlow, .65f + .35f * std::sin(time_ * 11)), 2, 2);
     }
   }
-  if (f.shield > 0) ui.rect({p - glm::vec2(0, 2), {w * saturate(f.shield / most), 4}}, kShield, 1);
+  if (f.shield > 0) ui.rect({p - glm::vec2(0, 2), {w * saturate(f.shield / all), 4}}, kShield, 1);
   for (float tick = 25; !creature && tick < most - 1; tick += 25) ui.rect({p + glm::vec2(w * tick / most, h * .5f), {1, h * .5f}}, {0, 0, 0, .55f});
   ui.text(p + glm::vec2(w / 2, creature ? -11 : -13), Ui::fit(name, 150, {creature ? 14.f : 18.f, kBone, kNarrow, .04f}), {creature ? 14.f : 18.f, alarm ? kGlow : creature ? kDim : kBone, kNarrow, .04f, 1});
   // What is on them: an icon each, with the number of stacks and, below it, the time that is left.
@@ -530,8 +532,8 @@ void Hud::abilities(Ui& ui, const Content& content, const World& world, const Fi
       ++n;
     };
     if (!mode.bodies.empty()) for (const HudMode::Body& b : mode.bodies) if (n < def.swarm.most) cell(b.left, b.id == f.id, &b);
-    if (mode.bodies.empty() && f.bay == Bay::Out && f.act != Act::Dead) cell(f.body, true, nullptr);
-    if (mode.bodies.empty()) for (const Fighter& o : world.fighters()) if (o.fly && o.owner == f.id && o.act != Act::Dead && n < def.swarm.most) cell(o.health, false, nullptr);
+    if (mode.bodies.empty() && f.bay == Bay::Out && f.act != Act::Dead) cell(world.bodyLeft(f), true, nullptr);
+    if (mode.bodies.empty()) for (const Fighter& o : world.fighters()) if (o.fly && o.owner == f.id && o.act != Act::Dead && n < def.swarm.most) cell(world.bodyLeft(o), false, nullptr);
     while (n < def.swarm.most) cell(0, false, nullptr);
     over -= 27;
   }
@@ -1078,7 +1080,7 @@ void Hud::chart(Ui& ui, const Content& content, const World& world, const Fighte
     if (f->act == Act::Dead || f->id == me.id || f->team != me.team) continue;
     dot(place(f->pos), 4, kMate);
   }
-  for (const HudMode::Body& f : mode.bodies) {     // its own flies, what each of them can see, and whether one has just seen somebody
+  for (const HudMode::Body& f : mode.bodies) if (f.id >= 0) {     // its own flies, what each of them can see, and whether one has just seen somebody
     if (f.id == me.id) continue;
     const glm::vec2 at = place(f.pos);
     const float sight = world.def(me.self).swarm.sight / half.x * .5f * b.size.x;

@@ -85,6 +85,9 @@ glm::vec3 Game::drifts(const Fighter& f, const FighterView& v) const {
 void Game::midges(float dt) {
   // The player's flies, each in its place on the display, and what they watch.
   const auto gone = [&](int id) { const Fighter& f = world_->fighters()[size_t(id)]; return f.act == Act::Dead || (id == me_ ? f.bay == Bay::Gone : !f.fly || f.owner != me_); };
+  for (Emptied& e : emptied_) e.time -= dt / .4f;
+  std::erase_if(emptied_, [&](const Emptied& e) { return e.time <= 0 || !world_->swarms(me()) || me().act == Act::Dead; });
+  for (size_t i = 0; i < bodies_.size(); ++i) if (const size_t id = size_t(bodies_[i]); id < views_.size() && gone(int(id)) && me().act != Act::Dead) emptied_.push_back({i, 1, !views_[id].bursts});
   std::erase_if(bodies_, [&](int id) { return size_t(id) >= views_.size() || gone(id); });
   if (world_->swarms(me())) for (const Fighter& f : world_->fighters()) if ((f.id == me_ || (f.fly && f.owner == me_)) && !gone(f.id) && std::find(bodies_.begin(), bodies_.end(), f.id) == bodies_.end()) bodies_.push_back(f.id);
   float night = 0;

@@ -1628,7 +1628,7 @@ void World::Ops::deaths() {
     f.bay = Bay::Out, f.bayTime = 0;
     f.split = f.loan = f.debt = f.planning = 0, f.recall = -1, f.track.clear();
     if (f.still > 0) f.still = 0, emit(EventKind::Stirred, f, dirOf(f.facing), Slot::Skill3).pos = f.stillAt;
-    f.slip = f.posting = f.frenzy = 0, f.spent = false;
+    f.slip = f.posting = f.frenzy = f.pounce = 0, f.spent = false;
     std::fill(std::begin(f.again), std::end(f.again), 0.f);
     f.respawn = f.brain == Brain::Dummy ? kDummyRespawn : 0;
     emit(EventKind::Death, f, dirOf(f.facing)).other = w.memory_[size_t(f.id)].lastHitBy;

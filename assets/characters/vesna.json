@@ -78,7 +78,7 @@
    "name": "Between Two Ticks",
    "clip": "dash",
    "icon": "ui/vesna/slip.png",
-   "about": "For half a second the world runs five times slower for you, and you can only fly. Then it catches up in a rush. Nothing can hurt this fly meanwhile. Enemies only see a grey cloud, as wide as you can have come, until it is over.",
+   "about": "For half a second the world runs five times slower for you, and you can only fly. Then it catches up in a rush. Nothing can hurt this fly meanwhile. Enemies only see a grey cloud, as wide as you can have come, until it is over. Your first blow right after it is a surprise and adds Dread.",
    "cooldown": 9,
    "castTime": 0,
    "recover": 0,

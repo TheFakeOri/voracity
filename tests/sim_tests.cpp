@@ -6865,6 +6865,43 @@ TEST(swarm, a_blast_costs_the_fly_and_nothing_else) {
   CHECK(r.told(EventKind::Flown) == 1 && r.told(EventKind::Death) == 0);
   CHECK(glm::distance(r.me().pos, vec2(0, 5)) < .5f);    // now the one that is closer to the opponent
 }
+TEST(swarm, a_blast_that_goes_off_twice_takes_one_fly) {
+  std::string err;
+  ShopDef shop;
+  CHECK(loadShop(VOR_ASSETS "/items.json", shop, err));
+  for (const bool alone : {false, true}) {
+    World w(flat(), Swarm::who(), 1, shop);
+    w.addFighter(0, 0, Brain::Human, {0, 0}), w.addFighter(1, 1, Brain::Dummy, {1.5f, 0});
+    w.market(Market::Open);
+    std::vector<Input> in;
+    int blasts = 0, gone = 0;
+    const auto step = [&](int n) { while (n-- > 0) { in.resize(w.fighters().size()), w.step(in.data(), in.size()); for (const Event& e : w.events()) blasts += e.kind == EventKind::EffectFired && e.fx == "vesna_burst", gone += (e.kind == EventKind::Flown && e.amount > 0) || e.kind == EventKind::Fallen; } };
+    step(1);
+    in[0].order = buying(shop.find("car_battery")), step(1), in[0].order = imbuing(0, Skill), step(1), in[0].order = 0;
+    while (w.phase() != Phase::Fighting) step(1);
+    step(90);
+    int n = 0;
+    for (const Fighter& f : w.fighters()) if (f.fly && f.act != Act::Dead) { Fighter& o = const_cast<Fighter&>(f); if (alone) o.health = 0; else o.pos = o.post = {n++ ? 6.f : -6.f, 7.f}, o.kept = true, o.along = false; }
+    step(3);
+    const_cast<Fighter&>(w.fighters()[0]).cooldown[Skill2] = 1;
+    const int before = w.bodies(w.fighters()[0]);
+    const float foe = w.fighters()[1].health;
+    blasts = gone = 0;
+    in[0].hold[Skill] = true, step(1), in[0].hold[Skill] = false, step(150);
+    CHECK(blasts == 2 && gone == 1);                     // it was the next fly that went up the second time, with all its health
+    CHECK(w.bodies(w.fighters()[0]) == (alone ? 1 : before - 1));
+    NEAR(w.bodyLeft(w.fighters()[0]), w.bodyOf(w.fighters()[0]), .01);
+    CHECK(foe - w.fighters()[1].health > 20);
+  }
+}
+TEST(swarm, no_fly_has_more_left_than_its_owner) {
+  Swarm r({9, 0});
+  NEAR(r.w.bodyLeft(r.me()), r.w.bodyOf(r.me()), 1e-3);
+  r.own().health = 3;
+  CHECK(r.w.bodyLeft(r.me()) == 3 && r.w.bodyLeft(r.fly(0)) == 3);
+  r.fly(0).health = 2;
+  CHECK(r.w.bodyLeft(r.fly(0)) == 2 && r.w.bodyLeft(r.fly(1)) == 3);
+}
 TEST(swarm, changes_to_the_fly_close_to_the_closest_opponent) {
   Swarm r({6, 0});
   r.keep(0, {-6, 0}), r.keep(1, {4.5f, 1});
@@ -7059,6 +7096,24 @@ TEST(swarm, a_body_that_was_out_of_sight_is_a_surprise) {
   CHECK(!r.w.startles(r.me(), r.foe()));
   r.in.move = {1, 0}, r.tap(Dash), r.in.move = {0, 0}, r.step(80);
   CHECK(r.me().slip <= 0 && r.w.startles(r.me(), r.foe()));     // so does the cloud
+}
+TEST(swarm, the_first_blow_after_a_slip_is_a_surprise) {
+  for (const int wait : {1, 40, 80, 100}) {
+    Swarm r({1.2f, 0});
+    r.keep(0, {-9, 0}), r.keep(1, {-9, 4}), r.step(90);
+    r.change(), r.own().pos = {0, 0}, r.in.aim = r.foe().pos;
+    r.tap(Attack), r.step(8);
+    CHECK(r.told(EventKind::Startled) == 1);             // it has just had one, which usually means that there is none for a while
+    r.tap(Dash);
+    while (r.me().slip > 0) r.step();
+    CHECK(r.told(EventKind::Startled) == 1 && r.w.startles(r.me(), r.foe()));
+    r.step(wait), r.own().pos = {0, 0};
+    const int before = r.w.dread(r.foe());
+    r.tap(Attack), r.step(12);
+    CHECK(r.told(EventKind::Startled) == (wait < 90 ? 2 : 1) && r.w.dread(r.foe()) == before + (wait < 90 ? 2 : 0));
+    r.own().cooldown[Attack] = 0, r.tap(Attack), r.step(12);
+    CHECK(r.hits == 3 && r.told(EventKind::Startled) == (wait < 90 ? 2 : 1));      // but only the first
+  }
 }
 TEST(swarm, many_flies_around_somebody_frighten) {
   Swarm r({2, 0});
