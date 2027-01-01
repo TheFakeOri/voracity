@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <array>
 #include <string>
 #include <vector>
 #include "sim/sim.h"
@@ -9,10 +11,13 @@ class Lies {
 public:
   void update(float dt, const World&, int player, float much);      // much: 0 = everything is true, 1 = nothing is. In between it comes and goes
   bool on() const { return on_; }
-  bool about(int fighter) const { return on_ && size_t(fighter) < bars_.size() && bars_[size_t(fighter)].there; }
-  float health(int fighter) const { return bars_[size_t(fighter)].health; }                 // shares of what is full
-  float chip(int fighter) const { return bars_[size_t(fighter)].chip; }
-  Fighter told(const World&, const Fighter&) const;                 // the same fighter as the interface would have it
+  // Every head has a bar of its own: that of the real one, those of its copies, and one at the top of the screen. copy: 0 = the real one, kPanel = that at the top.
+  static constexpr int kPanel = -1;
+  bool about(int fighter) const { return on_ && size_t(fighter) < bars_.size() && bars_[size_t(fighter)][0].there; }
+  float health(int fighter, int copy = kPanel) const { return bars_[size_t(fighter)][head(fighter, copy)].health; }                 // shares of what is full
+  float chip(int fighter, int copy = kPanel) const { return bars_[size_t(fighter)][head(fighter, copy)].chip; }
+  Fighter told(const World&, const Fighter&, int copy = kPanel) const;                 // the same fighter as the interface would have it
+  void hurt(int fighter, int copy, float share);                    // a blow against that one, whether it is real or not: its bar goes down and stays there for a while
   int instead(int slot) const { return on_ && slot > Slot::Attack && slot < kInputSlots ? order_[slot] : slot; }       // whose picture that place shows
   int key(int slot) const { return on_ && slot > Slot::Attack && slot < kInputSlots ? keys_[slot] : slot; }            // and whose key
   const char* word(int slot) const;                                 // what stands there instead of the seconds, null = a number
@@ -26,8 +31,10 @@ private:
   uint32_t dice();
   float chance() { return float(dice() & 0xffff) / 65535.f; }
   void shuffle(int (&)[kInputSlots], const World&, const Fighter&);
-  struct Bar { float health = 1, chip = 1, to = 1, wait = 0; bool there = false; };
-  std::vector<Bar> bars_;                        // by fighter
+  static constexpr int kHeads = 7;
+  size_t head(int fighter, int copy) const { return copy == kPanel || fighter == player_ ? 0 : copy == 0 ? kHeads - 1 : size_t(std::min(copy, kHeads - 2)); }      // the player has the same one everywhere
+  struct Bar { float health = 1, chip = 1, to = 1, wait = 0, sore = 0; bool there = false; };      // sore: seconds for which the pale part still shows what the last blow took
+  std::vector<std::array<Bar, kHeads>> bars_;    // by fighter
   enum class Tale { True, Ready, Waits, Word };
   struct Place { Tale tale = Tale::True; float wait = 0, left = 0, pace = 0, flash = 0; int word = 0; } places_[kInputSlots];
   int order_[kInputSlots]{}, keys_[kInputSlots]{}, spread_ = 0, shells_ = 0, said_ = -1;

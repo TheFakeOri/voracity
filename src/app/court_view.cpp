@@ -1,6 +1,7 @@
 #include "court_view.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <glm/gtc/matrix_transform.hpp>
 #include "effects.h"
 #include "game.h"
@@ -161,7 +162,7 @@ void Game::wander(const Fighter& king, float dt) {
   const int count = posing() || replaying() ? 0 : std::min(kFeints, world_->figments(me, king));
   const glm::vec2 mine = views_[size_t(me_)].pos, flicker = flickers(king), real = v.pos - flicker;
   const float r = world_->def(king.def).radius, speed = glm::length(king.vel), far = std::clamp(glm::distance(mine, real), 2.3f, 8.5f);
-  const bool gone = king.act == Act::Dead || king.vanished > 0 || king.dashing, rooted = king.stunned > 0 || (v.actor.whole() && speed < .4f);
+  const bool gone = king.act == Act::Dead || king.vanished > 0 || king.dashing, rooted = king.stunned > 0 || (v.actor.whole() && speed < .4f && !(kit(size_t(king.id)) && v.actor.doing(kit(size_t(king.id))->hit)));
   if (all.pace <= 0) all.pace = world_->def(king.def).speed;
   if (speed > .4f && !king.dashing) all.pace += (std::min(speed, 9.f) - all.pace) * damp(speed > all.pace ? 9.f : 1.2f, dt);      // as fast as it can, not as it starts and turns
   all.busy += ((speed > .4f ? 1.f : 0.f) - all.busy) * damp(1.8f, dt);
@@ -189,7 +190,7 @@ void Game::wander(const Fighter& king, float dt) {
     for (int t = 0; t < 40; ++t) {
       const glm::vec2 p = mine + dirOf(bearing + wide * (2 * whim() - 1)) * std::clamp(far * (.7f + .6f * whim()), 2.f, 10.f);
       if (!world_->roomFor(p, r + .1f) || !world_->clearSight(mine, p) || apart(p, n) < (t < 28 ? kApart : 1.2f)) continue;
-      w.pos = p, w.on = true, w.wait = 0, w.lost = 0, w.vel = w.go = {0, 0}, w.facing = angleOf(safeDir(mine - p, {0, 1})) + averted, w.actor = v.actor;
+      w.pos = p, w.on = true, w.wait = 0, w.lost = 0, w.vel = w.go = w.knock = {0, 0}, w.facing = angleOf(safeDir(mine - p, {0, 1})) + averted, w.actor = v.actor;
       return;
     }
   };
@@ -198,6 +199,7 @@ void Game::wander(const Fighter& king, float dt) {
     all.moved = true;
   }
 
+  const bool each = bleeds(king) && king.stunned <= 0;    // a blow is felt by the one it has met and by no other
   const float stepsAt = v.actor.ready() && kit(size_t(king.id)) ? kit(size_t(king.id))->stances.front().stride[0] * .5f : 2.f;
   for (int n = 0; n < kFeints; ++n) {
     Feint::Walk& w = all.walk[n];
@@ -223,6 +225,10 @@ void Game::wander(const Fighter& king, float dt) {
     const glm::vec2 change = (rooted ? glm::vec2(0) : w.go * all.pace) - w.vel;
     w.vel += change * std::min(1.f, all.pace * 12 * dt / std::max(.01f, glm::length(change)));
     world_->walk(w.pos, w.vel, dt, r);
+    if (w.knock != glm::vec2(0)) {                       // thrown back, as far as the real one would be
+      world_->walk(w.pos, w.knock, dt, r), w.knock *= std::exp(-9 * dt);
+      if (glm::length(w.knock) < .05f) w.knock = {0, 0};
+    }
     const auto yield = [&](glm::vec2 to, float room) {
       const glm::vec2 off = w.pos - to;
       if (const float d = glm::length(off); d < room) { glm::vec2 push = safeDir(off, dirOf(float(n) * 2.4f)) * (std::min(room - d, .5f) * 9); world_->walk(w.pos, push, dt, r); }
@@ -238,7 +244,12 @@ void Game::wander(const Fighter& king, float dt) {
     // It is not where one sees it either, from the second act on.
     const glm::vec2 shift = flicker == glm::vec2(0) ? flicker : dirOf(angleOf(flicker) + float(n + 1) * 1.9f) * glm::length(flicker);
     all.off[n] = w.pos + shift - v.pos, all.turn[n] = wrapAngle(w.facing - v.facing);
-    if (v.actor.ready()) w.actor.mimic(v.actor, {w.vel, w.facing, king.castSlot >= 0}, dt);
+    if (v.actor.ready()) w.actor.mimic(v.actor, {w.vel, w.facing, king.castSlot >= 0}, dt, each && kit(size_t(king.id)) ? &kit(size_t(king.id))->hit : nullptr);
+    if (bleeds(king)) {                                  // as in Game::pose
+      w.jolt *= std::exp(-16.f * dt), w.flash = std::max(0.f, w.flash - dt * 7);
+      for (int k = 0; k < 4; ++k) w.sway += (w.tilt * -240.f - w.sway * 21.f) * (dt / 4), w.tilt += w.sway * (dt / 4);
+      if (const float much = glm::length(w.tilt); much > .3f) w.tilt *= .3f / much;
+    } else w.jolt = v.jolt, w.flash = v.flash, w.sway = v.sway, w.tilt = v.tilt;
     if (const float going = glm::length(w.vel); going > .4f && (w.step += going * dt) > stepsAt) {
       w.step = 0;
       if (all.there[n] > .5f && v.seen > .5f) { tread(w.pos, 0, w.vel, false); if (sounds_) sounds_->step(*world_, king.id, w.pos, true); }
@@ -267,6 +278,174 @@ std::optional<glm::vec3> Game::astray(const Projectile& p, int n) const {
   glm::vec2 pos = at->from + at->off[n] + (way == glm::vec2(0) ? way : dirOf(angleOf(way) + turn) * glm::length(way));
   if (p.home && all.walk[n].on) pos = glm::mix(pos, all.walk[n].pos, smooth(1 - glm::distance(shot, v.pos) / at->far));
   return glm::vec3(pos, turn);
+}
+
+// ---- blows against what isn't there
+namespace {
+// Whether something this wide meets a body on its way from a to b, and how much of the way is behind it then.
+bool meets(glm::vec2 a, glm::vec2 b, float radius, glm::vec2 body, float wide, float& t) {
+  const glm::vec2 way = b - a, off = a - body;
+  const float reach = radius + wide, c = glm::dot(off, off) - reach * reach, l = glm::dot(way, way), ahead = -glm::dot(off, way);
+  t = 0;
+  if (c <= 0) return true;
+  const float d = ahead * ahead - l * c;
+  if (l < 1e-9f || ahead <= 0 || d < 0) return false;
+  t = (ahead - std::sqrt(d)) / l;
+  return t <= 1;
+}
+}
+bool Game::bleeds(const Fighter& king) const {
+  return lied() >= 1 && me().undone && size_t(king.id) < feints_.size() && world_->def(king.self).court.exists() && king.team != me().team && king.act != Act::Dead && king.invulnerable <= 0 && king.vanished <= 0 && !king.dashing;
+}
+bool Game::spent(int id) const { return std::any_of(flown_.begin(), flown_.end(), [&](const Flown& s) { return s.spent && s.shot.id == id; }); }
+bool Game::swallowed(const Event& e) const {
+  if (e.kind != EventKind::WallHit && e.kind != EventKind::Detonated && e.kind != EventKind::Hit) return false;
+  if (e.kind == EventKind::Hit && (e.other < 0 || !bleeds(world_->fighters()[size_t(e.other)]))) return false;
+  return std::any_of(flown_.begin(), flown_.end(), [&](const Flown& s) {
+    float t = 0;
+    return s.spent && s.over && s.shot.owner == e.fighter && s.shot.effect.fx == e.fx && meets(s.from, s.from + s.way, s.shot.radius, e.pos, e.kind == EventKind::Hit ? world_->def(world_->fighters()[size_t(e.other)].def).radius + .2f : .4f, t);
+  });
+}
+void Game::wound(const Fighter& king, int n, Event e, float push) {
+  Feint::Walk& w = feints_[size_t(king.id)].walk[n];
+  const FighterView& v = views_[size_t(king.id)];
+  e.kind = EventKind::Hit, e.other = king.id, e.pos = w.pos, e.pick = 0;
+  e.amount *= std::max(0.f, 1 - world_->resist(king, e.type));
+  if (e.amount < .05f) return;
+  if (log_) std::printf("%.2f copy %d of %s seems hit, %.1f %s\n", double(world_->phaseTime()), n + 1, world_->def(king.def).name.c_str(), double(e.amount), e.fx.c_str());
+  const FxStyle style = eventStyle(e);
+  const float heavy = saturate(e.amount / 24.f);
+  const bool light = e.amount < 5, bleeding = style.stuff == FxStyle::Blood;
+  if (sounds_) sounds_->event(*world_, e, me_, true);
+  effects_.hit(e.pos, e.dir, style, heavy);
+  if (inEyes() && e.fighter == me_) { eyes_.struck(false, false); if (sounds_) sounds_->struck(false); }
+  w.flash = std::max(w.flash, bleeding ? .3f : light ? .55f : 1.f);
+  if (!bleeding) w.jolt = e.dir * (light ? .04f : .1f + .16f * heavy), w.sway += e.dir * (light ? .7f : (2.4f + 4.6f * heavy) * (king.castSlot >= 0 ? 1.f : .3f));
+  w.knock += e.dir * push;
+  if (const Kit* k = kit(size_t(king.id)); k && !light && king.castSlot < 0) w.actor.reel(k->hit);
+  hud_.damage(ground(e.pos, content_.looks[size_t(king.def)].height + .6f), e.amount, e.type, false, e.fighter >= 0 && w.pos.x < world_->fighters()[size_t(e.fighter)].pos.x ? -1.f : 1.f);
+  hud_.hurt(king.id, n + 1, e.amount / std::max(1.f, world_->most(king)));
+  if (e.amount >= 13) camera_.shake((.22f + .4f * heavy) * std::max(0.f, 1 - glm::distance(e.pos, v.pos) / 24));
+}
+void Game::graze(const std::vector<Event>& events) {
+  const auto& fighters = world_->fighters();
+  std::vector<const Fighter*> kings;
+  for (const Fighter& f : fighters) if (bleeds(f)) kings.push_back(&f);
+  if (kings.empty()) { flown_.clear(), fires_.clear(); return; }
+  std::erase_if(flown_, [](const Flown& s) { return s.over; });
+  const auto each = [&](int team, auto&& what) {         // all copies that somebody of that side could hit
+    for (const Fighter* king : kings) if (king->team != team) for (int n = 0; n < kFeints; ++n)
+      if (Feint& all = feints_[size_t(king->id)]; all.walk[n].on && all.there[n] > .5f) what(*king, n, all.walk[n], world_->def(king->def).radius);
+  };
+  const auto blowOf = [&](int by, int slot, const Effect& x, float damage, glm::vec2 dir) {
+    Event e;
+    e.fighter = by, e.slot = slot, e.dir = dir, e.amount = damage, e.fx = x.fx, e.type = x.type;
+    return e;
+  };
+  const auto blast = [&](glm::vec2 c, float radius, int by, int slot, const Effect& x, float damage, const Feint::Walk* but = nullptr) {
+    each(fighters[size_t(by)].team, [&](const Fighter& king, int n, const Feint::Walk& w, float r) {
+      if (&w != but && glm::distance(w.pos, c) <= radius + r && world_->clearSight(c, w.pos)) wound(king, n, blowOf(by, slot, x, damage, safeDir(w.pos - c, {0, 1})), x.knockback);
+    });
+  };
+
+  // The shots.
+  const auto& shots = world_->projectiles();
+  for (const Projectile& p : shots) if (std::none_of(flown_.begin(), flown_.end(), [&](const Flown& s) { return s.shot.id == p.id; })) {
+    Flown fresh{p};
+    const glm::vec2 hand = fighters[size_t(p.owner)].pos;
+    if (!p.home && glm::distance(hand, p.pos) < 3.5f) fresh.shot.pos = hand;
+    flown_.push_back(std::move(fresh));
+  }
+  std::vector<std::pair<Event, const Feint::Walk*>> shells;
+  for (Flown& s : flown_) {
+    const auto now = std::find_if(shots.begin(), shots.end(), [&](const Projectile& p) { return p.id == s.shot.id; });
+    s.over = now == shots.end();
+    const float step = glm::length(s.shot.vel) * World::kStep;
+    const glm::vec2 ahead = safeDir(s.shot.vel, {0, 1});
+    glm::vec2 from = s.shot.pos, to = s.over ? from + ahead * step : now->pos;
+    if (!s.over && now->home != s.shot.home) s.met = 0;          // on its way back it may hit everybody once more
+    if (!s.over && glm::distance(from, to) > step * 2 + 3.6f) to = from = now->pos;      // through a portal
+    s.from = from, s.way = to - from;
+    if (s.over) for (const Event& e : events) {                  // not beyond what has stopped it
+      if (e.fighter != s.shot.owner || e.fx != s.shot.effect.fx || (e.kind != EventKind::Hit && e.kind != EventKind::WallHit && e.kind != EventKind::Detonated)) continue;
+      const float along = glm::dot(e.pos - from, ahead);
+      if (along < -1 || along > step + 1 || glm::distance(e.pos, from + ahead * along) > 1) continue;
+      to = from + ahead * std::clamp(along, 0.f, step);
+      break;
+    }
+    const Effect& x = s.shot.effect;
+    const float damage = x.damage * x.drop.at(s.shot.travelled);
+    if (!s.spent && damage > 0 && !x.trade && (s.shot.level || s.shot.height < 1.9f)) {
+      const bool stays = x.pierce || x.wielded || x.returns || x.through || s.shot.home || x.bounces > 0 || !x.what.empty();      // goes on, or leaves something behind that is really there
+      const Fighter* whom = nullptr;
+      int which = -1;
+      float first = 2;
+      each(s.shot.team, [&](const Fighter& king, int n, const Feint::Walk& w, float r) {
+        float t = 0;
+        if ((s.met >> n & 1) || !meets(from, to, s.shot.radius, w.pos, r, t)) return;
+        if (stays) s.met |= 1u << n, wound(king, n, blowOf(s.shot.owner, s.shot.slot, x, damage, ahead), x.knockback);
+        else if (t < first) whom = &king, which = n, first = t;
+      });
+      if (whom) {
+        const Feint::Walk& w = feints_[size_t(whom->id)].walk[which];
+        s.spent = true;
+        wound(*whom, which, blowOf(s.shot.owner, s.shot.slot, x, damage, ahead), x.knockback);
+        if (x.splash > 0) {
+          Event e = blowOf(s.shot.owner, s.shot.slot, x, x.splash, ahead);
+          e.kind = EventKind::Detonated, e.pos = from + (to - from) * first;
+          shells.push_back({e, &w});
+        }
+      }
+    }
+    if (!s.over) s.shot = *now;
+  }
+  for (const auto& [e, but] : shells) if (const Effect* x = effectOf(e)) handle(e), blast(e.pos, e.amount, e.fighter, e.slot, *x, x->damage, but);
+
+  // Blows, explosions, and what eats at the real one from within: that they all feel.
+  for (const Event& e : events) {
+    if (e.fighter < 0 || size_t(e.fighter) >= fighters.size()) continue;
+    const Fighter& by = fighters[size_t(e.fighter)];
+    if (e.kind == EventKind::Hit && e.other >= 0 && std::any_of(kings.begin(), kings.end(), [&](const Fighter* k) { return k->id == e.other; }) && eventStyle(e).stuff == FxStyle::Blood) {
+      const Fighter& king = fighters[size_t(e.other)];
+      Event same = e;
+      same.amount /= std::max(.05f, 1 - world_->resist(king, e.type));
+      each(by.team, [&](const Fighter& k, int n, const Feint::Walk&, float) { if (k.id == king.id) wound(king, n, same); });
+      continue;
+    }
+    if ((e.kind != EventKind::EffectFired && e.kind != EventKind::Detonated) || swallowed(e)) continue;
+    const Effect* x = effectOf(e);
+    if (!x || x->damage <= 0) continue;
+    if (e.kind == EventKind::Detonated || x->kind == EffectKind::AreaBurst) blast(e.pos, e.amount, e.fighter, e.slot, *x, x->damage);
+    else if (x->kind == EffectKind::MeleeCone) each(by.team, [&](const Fighter& king, int n, const Feint::Walk& w, float r) {
+      const glm::vec2 way = w.pos - e.pos;
+      const float far = glm::length(way), half = e.item >= 0 ? x->halfAngle : scaled(*x, world_->extent(by, e.slot)).halfAngle;
+      if (far - r > e.amount || std::abs(wrapAngle(angleOf(safeDir(way, e.dir)) - angleOf(e.dir))) > half + (far > r ? std::asin(r / far) : kPi) || !world_->clearSight(e.pos, w.pos)) return;
+      wound(king, n, blowOf(e.fighter, e.slot, *x, x->damage, safeDir(way, e.dir)), x->knockback);
+    });
+  }
+  // Whoever dashes through them.
+  for (const Fighter& f : fighters) {
+    const uint64_t bit = uint64_t(1) << unsigned(f.id & 63);
+    const Effect* ram = nullptr;
+    if (f.dashing && f.act != Act::Dead) for (const Effect& x : f.castSlot >= 0 ? world_->castEffects(f) : world_->ability(f, Dash).effects) if (x.kind == EffectKind::Dash && x.hitOnPass && x.damage > 0) ram = &x;
+    each(f.team, [&](const Fighter& king, int n, Feint::Walk& w, float r) {
+      float t = 0;
+      if (!ram) w.rammed &= ~bit;
+      else if (!(w.rammed & bit) && meets(views_[size_t(f.id)].before, f.pos, std::max(ram->radius, world_->def(f.def).radius), w.pos, r, t) && world_->clearSight(f.pos, w.pos))
+        w.rammed |= bit, wound(king, n, blowOf(f.id, f.castSlot, *ram, ram->damage, safeDir(w.pos - views_[size_t(f.id)].before, {0, 1})), ram->knockback);
+    });
+  }
+  // Burning ground.
+  std::erase_if(fires_, [&](const auto& o) { return std::none_of(world_->zones().begin(), world_->zones().end(), [&](const Zone& z) { return z.id == o.first; }); });
+  for (const Zone& z : world_->zones()) {
+    auto at = std::find_if(fires_.begin(), fires_.end(), [&](const auto& o) { return o.first == z.id; });
+    if (at == fires_.end()) at = fires_.insert(at, std::pair<int, float>(z.id, z.next));
+    const bool burns = z.next > at->second;
+    at->second = z.next;
+    if (burns) each(z.team, [&](const Fighter& king, int n, const Feint::Walk& w, float r) {
+      if (glm::distance(w.pos, z.pos) < z.radius + r * .5f && world_->clearSight(z.pos, w.pos)) wound(king, n, blowOf(z.owner, z.slot, z.effect, z.effect.damage, safeDir(w.pos - z.pos, {0, 1})));
+    });
+  }
 }
 
 void Game::playhouse(float dt) {
@@ -344,7 +523,13 @@ void Game::feign(FrameScene& scene, size_t index, size_t first) const {
     const glm::vec2 off = feints_[index].off[n];
     const Actor& own = feints_[index].walk[n].actor;
     const float about = own.ready() ? wrapAngle(own.facing() - v.actor.facing()) : feints_[index].turn[n];      // its hips, which go their own way
-    const glm::mat4 moved = glm::rotate(glm::translate(glm::mat4(1), ground(v.pos + off)), about, glm::vec3(0, 1, 0)) * glm::translate(glm::mat4(1), -ground(v.pos));
+    const Feint::Walk& w = feints_[index].walk[n];
+    // It leans as the real one does, seen from where it looks itself, and gives way to the blows it has got and to no others.
+    const auto leans = [](glm::vec2 over) { const float l = glm::length(over); return l > 1e-3f ? glm::rotate(glm::mat4(1), l, glm::vec3(over.y / l, 0, -over.x / l)) : glm::mat4(1); };
+    const float lean = glm::length(v.lean);
+    const glm::vec2 turned = lean > 1e-3f ? dirOf(angleOf(v.lean) + about) * lean : glm::vec2(0);
+    const glm::mat4 moved = glm::translate(glm::mat4(1), ground(v.pos + off + w.jolt)) * leans(turned + w.tilt) * glm::rotate(glm::mat4(1), about, glm::vec3(0, 1, 0)) * glm::inverse(leans(v.lean + v.tilt)) * glm::translate(glm::mat4(1), -ground(v.pos + v.jolt));
+    const glm::vec3 flash = glm::vec3(1.f, .93f, .85f) * ((w.flash * w.flash - v.flash * v.flash) * (calm_ ? .07f : .22f));
     const int shift = int(scene.instances.size() - first);
     for (size_t k = first; k < end; ++k) {
       Instance i = scene.instances[k];
@@ -356,6 +541,7 @@ void Game::feign(FrameScene& scene, size_t index, size_t first) const {
         own.pose(i), v.manner.apply(i);
         i.hidden = hidden;
       }
+      i.flash = glm::max(i.flash + flash, glm::vec3(0));
       i.dissolve = std::max(i.dissolve, 1 - there), i.shadowOnly = false;
       scene.instances.push_back(std::move(i));
     }

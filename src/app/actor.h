@@ -17,7 +17,9 @@ public:
   void hold(const Move&, bool repeat);                        // stays in this until something else begins
   void sights(float up) { sights_ = up; }                     // 0..1, how far the weapon is up at the eye
   void update(const Drive&, int weapon, float dt, std::vector<Cue>& due);
-  void mimic(const Actor& lead, const Drive&, float dt);      // instead of that: does the moves of another one, with legs of its own
+  // Instead of that: does the moves of another one, with legs of its own. alone: a move it does not share with the other one but does when it is told to, see reel().
+  void mimic(const Actor& lead, const Drive&, float dt, const Move* alone = nullptr);
+  void reel(const Move&);
 
   bool ready() const { return kit_ != nullptr; }
   bool busy() const { return top_.move && !top_.leaving; }
@@ -44,6 +46,7 @@ private:
   const Kit* kit_ = nullptr;
   Track under_;                                                // see Drive::under
   Track top_;                                                  // the move
+  Track reel_;                                                 // see mimic()
   std::vector<Track> below_;                                   // those it has replaced, oldest first, until they have faded
   ClipRef own_;
   float facing_ = 0, turn_ = 0, lock_ = 0, moving_ = 0, phase_ = 0, idle_ = 0, fadeStance_ = 1, dir_[4]{1, 0, 0, 0};

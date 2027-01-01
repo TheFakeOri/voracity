@@ -102,13 +102,28 @@ void Actor::update(const Drive& in, int weapon, float dt, std::vector<Cue>& due)
   }
   if (top_.move && top_.leaving && top_.weight <= 0) { top_ = {}; own_ = {}; }
 }
-void Actor::mimic(const Actor& lead, const Drive& in, float dt) {
+void Actor::reel(const Move& m) {
+  if (!kit_ || m.clips.empty() || (top_.move && top_.ability && !top_.leaving)) return;      // nothing interrupts a cast
+  const float shows = reel_.weight;
+  reel_ = {}, reel_.move = &m, reel_.first = m.clips.front(), reel_.weight = shows;
+}
+void Actor::mimic(const Actor& lead, const Drive& in, float dt, const Move* alone) {
   if (!lead.kit_) return;
   const Actor was = kit_ ? *this : lead;
   *this = lead;
   facing_ = was.facing_, turn_ = was.turn_, moving_ = was.moving_, phase_ = was.phase_, idle_ = was.idle_;
   std::copy(std::begin(was.dir_), std::end(was.dir_), std::begin(dir_));
   lock_ = wrapAngle(in.aim + lead.lock_ - lead.looking());     // a move for the whole body goes the way it goes with the other one
+  if (alone) {
+    if (top_.move == alone) top_ = {};
+    std::erase_if(below_, [&](const Track& t) { return t.move == alone; });
+    reel_ = was.reel_;
+    if (reel_.move) {
+      reel_.loose = approach(reel_.loose, loosens(*reel_.move) && glm::length(in.vel) > .4f ? 1.f : 0.f, dt / kLoosen);
+      fade(reel_, dt);
+      if (reel_.leaving && reel_.weight <= 0) reel_ = {};
+    }
+  } else reel_ = {};
   stride(in, lead.weapon_, dt);
 }
 void Actor::stride(const Drive& in, int weapon, float dt) {
@@ -188,6 +203,7 @@ void Actor::pose(Instance& in) const {
   addTrack(under_, in.layers);
   for (const Track& t : below_) addTrack(t, in.layers);
   addTrack(top_, in.layers);
+  addTrack(reel_, in.layers);
   if (std::abs(turn_) > .01f) for (int n : kit_->torso) if (n >= 0) in.turns.push_back({n, turn_ / float(kit_->torso.size())});
   for (int n : kit_->hidden) if (!top_.move || top_.time < top_.move->shownFrom || std::find(top_.move->shown.begin(), top_.move->shown.end(), n) == top_.move->shown.end()) in.hidden.push_back(n);
 }

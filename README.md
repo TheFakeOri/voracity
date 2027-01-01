@@ -387,7 +387,7 @@ The one who goes mad sees it happen: the ground breathes and doubles, black line
 |---|---|---|
 | First | 30% | Sees two copies of Aldane beside the real one. They do no damage, but they walk about as he does, each its own way, and strike whenever he strikes. Every few seconds all of them are gone for a blink, and some come back elsewhere. |
 | Second | 60% | Three copies, and he flickers from place to place. For a blink now and then the health bars and abilities show something else. |
-| Third | 100% | He takes off the mask, and four copies walk around the enemy on all sides. Nothing on its screen can be believed: health bars show made-up health, abilities that are ready seem to wait and the other way round, words stand where the seconds were, pictures, keys and items are in the wrong places, names, scores, damage numbers and the clock lie, and all of it sways and melts. The keys still do what they always do. It lasts until the meter is below 75%, so for as long as the enemy keeps looking. |
+| Third | 100% | He takes off the mask, and four copies walk around the enemy on all sides. They bleed now: whatever hits one stops there, throws it back and takes some of its health bar, which is as made up as everything else. Only the real one dies. Nothing on its screen can be believed: health bars show made-up health, abilities that are ready seem to wait and the other way round, words stand where the seconds were, pictures, keys and items are in the wrong places, names, scores, damage numbers and the clock lie, and all of it sways and melts. The keys still do what they always do. It lasts until the meter is below 75%, so for as long as the enemy keeps looking. |
 
 | Ability | What it does |
 |---|---|

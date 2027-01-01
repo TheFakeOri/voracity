@@ -297,7 +297,8 @@ private:
   // Copies of a fighter that only this player sees. They do its moves when it does them and otherwise walk about as they please. off, turn: metres and radians away from where the real one
   // is seen; there: how solid.
   struct Feint {
-    struct Walk { glm::vec2 pos{0}, vel{0}, go{0}; float facing = 0, wait = 0, step = 0, lost = 0; bool on = false; Actor actor; } walk[kFeints];
+    struct Walk { glm::vec2 pos{0}, vel{0}, go{0}; float facing = 0, wait = 0, step = 0, lost = 0; bool on = false; Actor actor;
+      glm::vec2 jolt{0}, sway{0}, tilt{0}, knock{0}; float flash = 0; uint64_t rammed = 0; } walk[kFeints];      // the second line: as in FighterView. rammed: by the dash of these fighters, one bit each
     glm::vec2 off[kFeints]{}; float turn[kFeints]{}, there[kFeints]{};
     float pace = 0, busy = 0, blink = 6, hidden = 0;       // how fast and how often the real one walks; seconds until all of them are gone for a moment, and for which they still are
     bool moved = false;
@@ -305,6 +306,16 @@ private:
   // Its shots, which each of those throws as well: where the real one stood then, how far off the others were, and which way they looked.
   struct Volley { int id = 0; glm::vec2 from{0}, off[kFeints]{}; float turn[kFeints]{}, far = 1; bool on[kFeints]{}; };
   std::vector<Volley> volleys_;
+  // In the third act the copies can be hit as well, for the eye: they bleed and flinch, and their bars go down. The rules know nothing of it, so the shots are followed here.
+  // met: the copies it has hit, one bit each; spent: it has ended in one of them and isn't shown any more; way: its last step
+  struct Flown { Projectile shot; uint32_t met = 0; bool spent = false, over = false; glm::vec2 from{0}, way{0}; };
+  std::vector<Flown> flown_;
+  std::vector<std::pair<int, float>> fires_;  // burning ground: until it burns again
+  bool bleeds(const Fighter& king) const;     // whether its copies can be hit
+  void graze(const std::vector<Event>&);      // after every step
+  void wound(const Fighter& king, int copy, Event blow, float push = 0);      // blow: what it would have been against somebody without armour
+  bool spent(int shot) const;
+  bool swallowed(const Event&) const;         // comes from a shot that has ended in a copy
   uint32_t whim_ = 0x9E3779B9u;               // what they please, only for the picture
   std::vector<Feint> feints_;                 // by fighter
   float carcosa_ = 0, mad_ = 0, trance_ = 0, jolt_ = 0, surge_ = 0, wrench_ = 0;      // 0..1, how much of its light the stage has taken, how far the player is gone, how much of the third act shows, a blow against the mind that fades, how much of the picture falls into itself as that act begins, and a jerk through the interface

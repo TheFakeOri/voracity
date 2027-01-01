@@ -77,13 +77,14 @@ public:
   void told();
   void update(float dt, const World&, int player, float lies = 0);      // lies: how much of what it tells is made up, see Lies::update
   const Lies& lies() const { return lies_; }
+  void hurt(int fighter, int copy, float share) { lies_.hurt(fighter, copy, share); }      // see Lies::hurt
 
   static glm::vec2 barRoom(glm::vec2 screen, const Fighter&);    // pixels a bar needs
   static float covers(glm::vec2 screen, glm::vec2 feet, glm::vec2 head);      // the same for the scores at the top
   static float coversPicture(glm::vec2 screen, glm::vec2 feet, glm::vec2 head, bool left);      // and for the picture of a camera
   static float topOf(glm::vec2 screen, float x);       // pixels: below this, names and bars are clear of the scores
   static float hides(glm::vec2 screen, glm::vec2 feet, glm::vec2 head);       // 0..1, how much of a body between these two pixels stands behind the abilities
-  void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World&, const Content&, const Fighter&, const HealthView&, const std::string& name, bool alarm, float due = 0) const;   // over a head; alarm: the name is something that has happened to them; due: the damage that the player could call in from them
+  void bar(FrameScene&, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World&, const Content&, const Fighter&, const HealthView&, const std::string& name, bool alarm, float due = 0, int copy = 0) const;   // over a head; alarm: the name is something that has happened to them; due: the damage that the player could call in from them
   void draw(FrameScene&, const ViewCamera&, glm::vec2 screen, const Content&, const Roster&, const World&, int player, const HudMode&) const;
 private:
   struct Number { glm::vec3 pos; float amount, drift, age; bool toPlayer; float side; const char* text = nullptr; int gain = 0; DamageType type = DamageType::Physical; };       // gain: 1 health, 2 shield, 3 gold

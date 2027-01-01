@@ -30,7 +30,7 @@ void Lies::update(float dt, const World& w, int player, float much) {
   else if (much <= 0) on_ = false, again_ = 0;
   else if (on_ ? again_ > .22f : again_ > 3.4f - 2.2f * much) on_ = !on_, again_ = 0;
   for (const Fighter& f : fighters) {
-    Bar& b = bars_[size_t(f.id)];
+    for (Bar& b : bars_[size_t(f.id)]) {
     const float real = saturate(f.health / std::max(1.f, w.most(f)));
     if (b.there = on_ && f.brain != Brain::Creature && f.act != Act::Dead; !b.there) { b.health = b.chip = b.to = real, b.wait = 0; continue; }
     if ((b.wait -= dt) <= 0) {
@@ -39,7 +39,9 @@ void Lies::update(float dt, const World& w, int player, float much) {
       if (std::abs(b.to - real) < .22f) b.to = real > .5f ? real - .3f - .15f * chance() : real + .3f + .15f * chance();      // not by chance the truth
     }
     b.health += std::clamp(b.to - b.health, -dt / .16f, dt / .45f);
-    b.chip = std::max(b.health, b.chip - dt * .55f);
+    b.sore = std::max(0.f, b.sore - dt);
+    b.chip = std::max(b.health, b.chip - (b.sore > 0 ? 0.f : dt * .9f));
+    }
   }
   if (!on_) return;
   if (!was || (turn_ -= dt) <= 0) {              // everything in another place
@@ -62,10 +64,20 @@ void Lies::update(float dt, const World& w, int player, float much) {
     p.left = std::clamp(p.left - p.pace * dt, .4f, 99.f);
   }
 }
-Fighter Lies::told(const World& w, const Fighter& f) const {
+void Lies::hurt(int fighter, int copy, float share) {
+  if (!about(fighter)) return;
+  for (const size_t h : {head(fighter, copy), size_t(0)}) {
+    Bar& b = bars_[size_t(fighter)][h];
+    if (b.sore <= 0) b.chip = b.health;
+    b.to = std::max(.02f, (b.sore > 0 ? std::min(b.to, b.health) : b.health) - std::max(share, .02f));
+    b.wait = std::max(b.wait, 2.4f), b.sore = .45f;
+    if (h == 0) break;
+  }
+}
+Fighter Lies::told(const World& w, const Fighter& f, int copy) const {
   Fighter o = f;
   if (!about(f.id)) return o;
-  o.health = std::max(1.f, health(f.id) * w.most(f)), o.wound = 0;
+  o.health = std::max(1.f, health(f.id, copy) * w.most(f)), o.wound = 0;
   if (f.id != player_) return o;
   const CharacterDef& d = w.def(f.def);
   for (int s = 0; s < kInputSlots; ++s) {

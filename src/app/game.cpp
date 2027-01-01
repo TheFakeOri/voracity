@@ -653,7 +653,7 @@ void Game::remember() {
   shotsBefore_.clear();
   for (const Projectile& p : world_->projectiles()) shotsBefore_.push_back({p.id, p.pos});
 }
-void Game::show(const std::vector<Event>& events) { for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); lesson_.event(*world_, e, me_); if (progress_ && rounds_ > 0) progress_->event(*world_, e, me_); handle(e); } told(); }
+void Game::show(const std::vector<Event>& events) { graze(events); for (const Event& e : events) { if (log_) logEvent(e); stats_.event(*world_, e); lesson_.event(*world_, e, me_); if (progress_ && rounds_ > 0) progress_->event(*world_, e, me_); if (!swallowed(e)) handle(e); } told(); }
 
 // What came out of an egg, all of it at once.
 void Game::told() {
@@ -953,7 +953,8 @@ void Game::handle(const Event& e) {
         else if (e.fighter == me_ && e.other != me_) { eyes_.struck(e.pick == 1, victim.act == Act::Dead || victim.health <= 0); if (sounds_) sounds_->struck(e.pick == 1); }
       }
       const bool light = e.amount < 5;       // bullets and burning come many times a second and must not freeze the pose
-      const bool bleeding = style.stuff == FxStyle::Blood;
+      const bool bleeding = style.stuff == FxStyle::Blood, many = bleeds(fighters[size_t(e.other)]);      // many: nothing but this may happen to it that would not happen to a copy
+      if (many) hud_.hurt(e.other, 0, e.amount / std::max(1.f, world_->most(fighters[size_t(e.other)])));
       t.flash = std::max(t.flash, bleeding ? .3f : light ? .55f : 1.f); t.health.hold = .45f;
       if (!bleeding) t.jolt = e.dir * (light ? .04f : .1f + .16f * heavy);
       if (!bleeding) t.sway += e.dir * (light ? .7f : (2.4f + 4.6f * heavy) * (fighters[size_t(e.other)].castSlot >= 0 ? 1.f : .3f));      // whoever is free reels in a clip of its own, which leans far enough
@@ -961,14 +962,15 @@ void Game::handle(const Event& e) {
         const float before = t.pelted;
         t.pelted += e.amount;
         if (before < 8 && t.pelted >= 8) {
-          t.stop = .05f; t.jolt = e.dir * .18f;
+          if (!many) t.stop = .05f;
+          t.jolt = e.dir * .18f;
           stagger(e.other);
           if (e.fighter == me_ || e.other == me_) camera_.shake(.2f);
         }
       }
-      if (!bleeding) t.manner.blow(e.dir, style.gun == 3 ? .06f : light ? .10f : .25f + .75f * heavy);
+      if (!bleeding && !many) t.manner.blow(e.dir, style.gun == 3 ? .06f : light ? .10f : .25f + .75f * heavy);
       if (!light) {
-        t.stop = .045f + .05f * heavy;
+        if (!many) t.stop = .045f + .05f * heavy;
         if (!style.gun && e.slot != Skill3) v.stop = .03f + .04f * heavy;
         stagger(e.other);
       }
@@ -1668,7 +1670,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
   }
   for (const Projectile& p : world_->projectiles()) {
     const glm::vec3 color = world_->def(p.def >= 0 ? p.def : fighters[size_t(p.owner)].def).color;
-    if ((p.owner != me_ && !inView(p.pos)) || hanging(p)) continue;      // what hangs has a picture of its own
+    if ((p.owner != me_ && !inView(p.pos)) || hanging(p) || spent(p.id)) continue;      // what hangs has a picture of its own
     const FxStyle style = styleFor(p.effect.fx, EffectKind::Projectile, color);
     const ShotLook shot = shotOf(p);
     if (shot && shot.kit->edged == shot.model) {
@@ -2054,6 +2056,7 @@ void Game::squares(FrameScene& scene) const {
 void Game::throws(FrameScene& scene) const {
   const auto& fighters = world_->fighters();
   for (const Projectile& p : world_->projectiles()) {
+    if (spent(p.id)) continue;
     if (const ShotLook shot = shotOf(p); shot && (p.owner == me_ || inView(p.pos))) {
       Instance i;
       i.model = shot.model;
@@ -2717,7 +2720,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     for (size_t pass = 0; pass < placed.size(); ++pass)
       for (glm::vec3 other : placed) if (std::abs(at.x - other.x) < room.x && at.y > other.y - other.z && at.y - room.y < other.y) at.y = other.y - other.z;
     placed.emplace_back(at, room.y);
-    hud_.bar(scene, at, screen, toneOf(f.id), *world_, content_, f, views_[size_t(f.id)].health, copy <= kFeints && f.stunned > 0 ? "Stunned" : copy <= kFeints && f.blinded > .3f ? "Blinded" : hud_.lies().name(f.id, copy, crowd() ? nameOf(f.id) : world_->def(f.def).name), copy <= kFeints && (f.stunned > 0 || f.blinded > .3f), copy <= kFeints ? world_->due(f, fighters[size_t(me_)]) : 0.f);
+    hud_.bar(scene, at, screen, toneOf(f.id), *world_, content_, f, views_[size_t(f.id)].health, copy <= kFeints && f.stunned > 0 ? "Stunned" : copy <= kFeints && f.blinded > .3f ? "Blinded" : hud_.lies().name(f.id, copy, crowd() ? nameOf(f.id) : world_->def(f.def).name), copy <= kFeints && (f.stunned > 0 || f.blinded > .3f), copy <= kFeints ? world_->due(f, fighters[size_t(me_)]) : 0.f, copy);
   };
   if (!posed && !lens) {
     for (size_t i = 0; i < feints_.size() && i < fighters.size(); ++i) for (int n = 0; n < kFeints; ++n) if (feints_[i].there[n] > .5f && fighters[i].act != Act::Dead && views_[i].seen > .5f) alike(fighters[i], views_[i].pos + feints_[i].off[n], n + 1);

@@ -252,12 +252,12 @@ float Hud::coversPicture(glm::vec2 screen, glm::vec2 feet, glm::vec2 head, bool 
   return smooth((x - from + 30) / 30) * smooth((from + kPictureWide + 30 - x) / 30) * smooth((std::max(feet.y, head.y) / k - 90) / 20) * smooth((120 + kPictureHigh - y) / 20);
 }
 glm::vec2 Hud::barRoom(glm::vec2 screen, const Fighter& f) { return glm::vec2(122, f.lasting.empty() ? 38 : 70) * uiScale(screen); }
-void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World& world, const Content& content, const Fighter& real, const HealthView& seen, const std::string& name, bool alarm, float due) const {
+void Hud::bar(FrameScene& s, glm::vec2 at, glm::vec2 screen, glm::vec4 color, const World& world, const Content& content, const Fighter& real, const HealthView& seen, const std::string& name, bool alarm, float due, int copy) const {
   const bool lied = lies_.about(real.id);
-  const Fighter other = lied ? lies_.told(world, real) : Fighter{};
+  const Fighter other = lied ? lies_.told(world, real, copy) : Fighter{};
   const Fighter& f = lied ? other : real;
   HealthView view = seen;
-  if (lied) view.chip = lies_.chip(real.id), due = 0;
+  if (lied) view.chip = lies_.chip(real.id, copy), due = 0;
   const CharacterDef& def = world.def(f.def);
   Ui ui(s, screen, uiScale(screen));
   const bool creature = f.brain == Brain::Creature;
