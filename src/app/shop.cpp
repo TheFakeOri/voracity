@@ -173,6 +173,54 @@ uint8_t ShopPage::order() {
 }
 const char* ShopPage::sound() { const char* s = sound_; sound_ = nullptr; return s; }
 
+float ShopPage::facts(Ui& ui, const Content& content, const World& w, const Fighter& f, const Builds& builds, int item, float y, float bottom, float tight) const {
+  const ShopDef& s = w.shop();
+  const ItemDef& d = s.items[size_t(item)];
+  const float x = 1256, wide = 264, small = 1 - .2f * tight;      // inside the sheet of details()
+  const Plan& mine = builds.of(w.def(f.self).id);
+  if (const std::string& note = mine.note(item); !note.empty()) {
+    const Letters l{16 * small, kGlow, kNarrow, .02f};
+    const float high = float(Ui::wrap(note, wide - 26, l).size()) * 21 * small;
+    ui.rect({{x, y - 14}, {wide, high + 10}}, with(kBrass, .13f), 3), ui.rect({{x, y - 14}, {3, high + 10}}, kBrass);
+    ui.paragraph({x + 14, y + 1}, wide - 26, note, l, 1.3f);
+    y += high + 14;
+  }
+  if (tight < .1f || !d.fuse.exists()) for (const std::string& line : statLines(d.stats)) y += ui.paragraph({x, y}, wide, line, {17 * small, kBone, kNarrow, .02f}, 1.3f) + 3;
+  else {                                                     // one after the other instead of one below the other
+    std::string all;
+    for (const std::string& line : statLines(d.stats)) all += (all.empty() ? "" : ", ") + line;
+    if (!all.empty()) y += ui.paragraph({x, y}, wide, all, {17 * small, kBone, kNarrow, .02f}, 1.3f) + 3;
+  }
+  if (d.imbue) {
+    const int own = w.placeOf(f, item);
+    const std::string which = own >= 0 && f.imbued[own] ? w.def(f.self).abilities[f.imbued[own]].name : "One ability of your choice";
+    ui.text({x, y + 8}, which, {17 * small, kGlow, kNarrow, .04f}), y += 32;
+    if (const int slot = suggested(w, f, mine, item); slot > 0 && !(own >= 0 && int(f.imbued[own]) == slot)) ui.text({x + 12, y + 3}, Ui::fit("Your build: " + w.def(f.self).abilities[slot].name, wide - 12, {16 * small, kBrass, kNarrow, .03f}), {16 * small, kBrass, kNarrow, .03f}), y += 26;
+    for (const std::string& line : giftLines(d)) y += ui.paragraph({x + 12, y}, wide - 12, line, {17 * small, kBone, kNarrow, .02f}, 1.3f) + 3;
+  }
+  if (!w.suits(f, item)) y += 6 + ui.paragraph({x, y + 6}, wide, w.def(f.self).name + (d.imbue ? " has no ability that gains from it." : d.stats.monsters > 0 ? " has no monsters to hunt here." : " needs no ammo."), {16 * small, kBad, kNarrow, .02f}, 1.3f);
+  if (!d.about.empty()) {
+    y += 8;
+    ui.line({x, y - 4}, wide, with(kBrass, .6f));
+    ui.text({x, y + 14}, powerLine(d, d.power.cooldown * (1 - std::min(.5f, w.stats(f).items))), {17 * small, kGlow, kNarrow, .04f});
+    y += 38 * small;
+    y += ui.paragraph({x, y}, wide, d.about, {16 * small, kBone}, 1.4f) + 6;
+  }
+  if (!d.best.empty()) y += 6 + ui.paragraph({x, y + 6}, wide, "Best " + d.best + ".", {16 * small, kGood, kNarrow, .03f}, 1.3f) + 4;
+  const auto kin = [&](const char* what, int other) {
+    y += 8;
+    const Box b{{x, y}, {34, 34}};
+    drawItem(ui, content, other, b, w.placeOf(f, other) >= 0 ? 1.f : .7f);
+    ui.text({x + 46, y + 8}, what, {14 * small, kDim, kNarrow, .05f});
+    ui.text({x + 46, y + 25}, s.items[size_t(other)].name, {17 * small, kBone, kNarrow, .02f});
+    y += 36;
+  };
+  if (d.fuse.exists()) y = detailFusion(ui, content, w, f, item, x, y, wide, tight);
+  for (const int i : s.fused) if (const std::vector<int>& parts = s.items[size_t(i)].fuse.parts; std::find(parts.begin(), parts.end(), item) != parts.end() && w.suits(f, i)) kin("Fuses into", i);
+  if (d.part >= 0) kin("Built from", d.part);
+  for (size_t i = 0; i < s.items.size(); ++i) if (s.items[i].part == item && y < bottom - 130) kin("Builds into", int(i));
+  return y;
+}
 void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fighter& f, const Builds& builds, int item, int place, bool plans) const {
   const Box sheet{{1236, 118}, {304, 586}};
   panel(ui, sheet);
@@ -191,7 +239,7 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     for (const char* each : {"Choose an item to buy it. You can carry six, and up to three of them active, each with a key of its own.",
                              "Some are built from a cheaper one. Then you only pay the difference, and it takes the place of the old one.",
                              "Choose one of your own to sell it. What you bought just now brings back all of its gold.",
-                             "Tier V is never for sale. Carry what a fusion asks for and do its quest, then it becomes one item here."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
+                             "Tier V is never for sale. Carry what a fusion asks for and do its quest, then it becomes one item here."}) y += ui.paragraph({x, y}, wide, each, {15, kDim}) + 11;
     ui.sign(Sign::Slash, {x + 8, y + 9}, 8, kGlow);
     ui.paragraph({x + 26, y}, wide - 26, "These have a rule of their own.", {16, kDim}), y += 40;
     ui.text({x, y}, "IMBUE", {14, kGlow, kNarrow, .06f});
@@ -208,45 +256,13 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   ui.text({x + 92, y + 16 + float(lines.size()) * 26}, "Tier " + std::string(tierName(d.tier)), {17, tier, kNarrow, .05f});
   ui.text({x + 146, y + 16 + float(lines.size()) * 26}, kGroupNames[d.group], {17, kGroupColors[d.group], kNarrow, .05f});
   y += 104;
-  const Plan& mine = builds.of(w.def(f.self).id);
-  if (const std::string& note = mine.note(item); !note.empty()) {
-    const Letters l{16, kGlow, kNarrow, .02f};
-    const float high = float(Ui::wrap(note, wide - 26, l).size()) * 21;
-    ui.rect({{x, y - 14}, {wide, high + 10}}, with(kBrass, .13f), 3), ui.rect({{x, y - 14}, {3, high + 10}}, kBrass);
-    ui.paragraph({x + 14, y + 1}, wide - 26, note, l, 1.3f);
-    y += high + 14;
-  }
-  for (const std::string& line : statLines(d.stats)) y += ui.paragraph({x, y}, wide, line, {17, kBone, kNarrow, .02f}, 1.3f) + 3;
-  if (d.imbue) {
-    const int own = w.placeOf(f, item);
-    const std::string which = own >= 0 && f.imbued[own] ? w.def(f.self).abilities[f.imbued[own]].name : "One ability of your choice";
-    ui.text({x, y + 8}, which, {17, kGlow, kNarrow, .04f}), y += 32;
-    if (const int slot = suggested(w, f, mine, item); slot > 0 && !(own >= 0 && int(f.imbued[own]) == slot)) ui.text({x + 12, y + 3}, Ui::fit("Your build: " + w.def(f.self).abilities[slot].name, wide - 12, {16, kBrass, kNarrow, .03f}), {16, kBrass, kNarrow, .03f}), y += 26;
-    for (const std::string& line : giftLines(d)) y += ui.paragraph({x + 12, y}, wide - 12, line, {17, kBone, kNarrow, .02f}, 1.3f) + 3;
-  }
-  if (!w.suits(f, item)) y += 6 + ui.paragraph({x, y + 6}, wide, w.def(f.self).name + (d.imbue ? " has no ability that gains from it." : d.stats.monsters > 0 ? " has no monsters to hunt here." : " needs no ammo."), {16, kBad, kNarrow, .02f}, 1.3f);
-  if (!d.about.empty()) {
-    y += 8;
-    ui.line({x, y - 4}, wide, with(kBrass, .6f));
-    ui.text({x, y + 14}, powerLine(d, d.power.cooldown * (1 - std::min(.5f, w.stats(f).items))), {17, kGlow, kNarrow, .04f});
-    y += 38;
-    y += ui.paragraph({x, y}, wide, d.about, {16, kBone}, 1.4f) + 6;
-  }
-  if (!d.best.empty()) y += 6 + ui.paragraph({x, y + 6}, wide, "Best " + d.best + ".", {16, kGood, kNarrow, .03f}, 1.3f) + 4;
-  const auto kin = [&](const char* what, int other) {
-    y += 8;
-    const Box b{{x, y}, {34, 34}};
-    drawItem(ui, content, other, b, w.placeOf(f, other) >= 0 ? 1.f : .7f);
-    ui.text({x + 46, y + 8}, what, {14, kDim, kNarrow, .05f});
-    ui.text({x + 46, y + 25}, s.items[size_t(other)].name, {17, kBone, kNarrow, .02f});
-    y += 36;
-  };
-  if (d.fuse.exists()) y = detailFusion(ui, content, w, f, item, x, y, wide);
-  for (const int i : s.fused) if (const std::vector<int>& parts = s.items[size_t(i)].fuse.parts; std::find(parts.begin(), parts.end(), item) != parts.end() && w.suits(f, i)) kin("Fuses into", i);
-  if (d.part >= 0) kin("Built from", d.part);
-  for (size_t i = 0; i < s.items.size(); ++i) if (s.items[i].part == item && y < sheet.bottom() - 130) kin("Builds into", int(i));
-  // What a click would do
   const float foot = sheet.bottom() - 44;
+  // Fused items have a lot to tell, so the letters get smaller if it wouldn't end above the foot.
+  float tight = 0;
+  for (FrameScene none; tight < 1; tight += .2f) { Ui probe(none, {1600, 900}, 1); if (facts(probe, content, w, f, builds, item, y, sheet.bottom(), tight) <= foot - 30) break; }
+  facts(ui, content, w, f, builds, item, y, sheet.bottom(), std::min(tight, 1.f));
+  const Plan& mine = builds.of(w.def(f.self).id);
+  // What a click would do
   ui.line({x, foot - 26}, wide, with(kBone, .2f));
   if (place >= 0) {
     const int brood = w.brood(f, place);
@@ -259,6 +275,16 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   if (changing() && focus_.on >= kPlanned) { ui.text({x, foot}, d.imbue && w.suits(f, item) ? "Choose the ability, or write a note" : mine.note(item).empty() ? "Write a note on it" : "Change the note", {19, kGood, kNarrow, .03f}); return; }
   if (plans) { ui.text({x, foot}, planned >= 0 ? "Take out of your build" : "Add to your build", {19, planned >= 0 ? kDim : kGood, kNarrow, .03f}); return; }
   if (const Plan::Place at = mine.find(item); at.there()) ui.text({x, foot + 24}, mine.categories[size_t(at.category)].optional ? "Optional in your build" : "Number " + std::to_string(planned + 1) + " in your build", {15, kDim, kNarrow, .03f});
+  else if (const int whole = wanted(w, f, mine, item); whole >= 0) ui.text({x, foot + 24}, Ui::fit("For " + s.items[size_t(whole)].name + " in your build", wide - 90, {15, kDim, kNarrow, .03f}), {15, glm::vec4(rarityColor(kFused), 1), kNarrow, .03f});
+  if (const int first = fewest(w, f, item); first != item && tab_ == Mine && focus_.on >= kPlanned && focus_.on < kName) {      // a click gets what it lacks
+    const Deal deal = w.deal(f, first);
+    const bool refused = refused_ == first && denied_ < .6f;
+    const Letters l{19, deal == Deal::Fine ? kGood : kBad, kNarrow, .03f};
+    const float shake = refused ? 5 * std::sin(denied_ * 50) * (1 - denied_ / .6f) : 0.f;
+    ui.text({x + shake, foot}, Ui::fit((deal == Deal::Full ? "No room for " : deal == Deal::Keys ? "No key left for " : "Buy ") + s.items[size_t(first)].name, wide - 70, l), l);
+    ui.text({x + wide, foot}, goldText(w.price(f, first)), {24, w.price(f, first) <= f.gold ? kGlow : kBad, kNarrow, .02f, 2});
+    return;
+  }
   const Deal deal = w.deal(f, item);
   const int price = w.price(f, item);
   const bool fuses = w.fuses(item);
@@ -307,11 +333,17 @@ void ShopPage::drawMarks(Ui& ui, const World& w, const Fighter& f, const Builds&
   const auto disc = [&](float r, glm::vec4 color) { ui.rect({corner - r, glm::vec2(2 * r)}, color, r); };
   if (w.placeOf(f, item) >= 0) disc(12.5f, kInk), disc(10.5f, kGood), ui.sign(Sign::Check, corner, 8, kInk);
   else if (const Plan::Place at = builds.of(who).find(item); at.there()) {
-    const bool next = nextItem(w, f, builds.of(who)) == item, optional = builds.of(who).categories[size_t(at.category)].optional;
+    const bool next = nextOf(w, f, builds.of(who)).item == item, optional = builds.of(who).categories[size_t(at.category)].optional;
     disc(12.5f, kInk), disc(10.5f, next ? kGlow : kSlate);
     if (!next) ui.frame({corner - 10.5f, glm::vec2(21)}, with(kBrass, .8f), 1, 10.5f);
     if (optional) ui.rect({corner - 2.5f, glm::vec2(5)}, kBrass, 2.5f);
     else ui.text(corner, std::to_string(builds.of(who).number(item) + 1), {14, next ? kInk : kBone, kNarrow, 0, 1, 0});
+  } else if (const int whole = wanted(w, f, builds.of(who), item); whole >= 0) {      // it goes into something of the build, and has the number of that
+    const bool next = nextOf(w, f, builds.of(who)).item == item;
+    const glm::vec4 ember(rarityColor(kFused), 1);
+    disc(12.5f, kInk), disc(10.5f, next ? kGlow : kSlate), ui.frame({corner - 10.5f, glm::vec2(21)}, ember, 2, 10.5f);
+    if (builds.of(who).categories[size_t(builds.of(who).find(whole).category)].optional) ui.rect({corner - 2.5f, glm::vec2(5)}, ember, 2.5f);
+    else ui.text(corner, std::to_string(builds.of(who).number(whole) + 1), {14, next ? kInk : ember, kNarrow, 0, 1, 0});
   }
   if (d.power.when == When::Key || d.imbue) ui.rect({{b.pos.x + 3, b.bottom() - 17}, {38, 14}}, with(kInk, .85f), 2), ui.text({b.pos.x + 22, b.bottom() - 10}, d.imbue ? "IMBUE" : "ACTIVE", {11, kGlow, kNarrow, .06f, 1, 0});
   if (d.trick.kind != Trick::None) ui.sign(Sign::Slash, b.pos + glm::vec2(10), 8, kInk), ui.sign(Sign::Slash, b.pos + glm::vec2(10), 6, kGlow);

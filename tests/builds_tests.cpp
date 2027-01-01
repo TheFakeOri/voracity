@@ -28,10 +28,10 @@ ShopDef shelf() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.j
 Build items(const ShopDef& s, std::initializer_list<const char*> ids) { Build b; for (const char* id : ids) { const int i = s.find(id); CHECK(i >= 0); b.push_back(i); } return b; }
 
 ArenaDef flat() { ArenaDef a; a.name = "flat"; a.half = {20, 20}; a.spawns = {{-5, 0}, {5, 0}}; return a; }
-struct Counter {                                             // at the counter of a shop where everything is free
+struct Counter {                                             // at the counter of a shop, where everything is free unless it says otherwise
   World w;
   Input in[2];
-  Counter(const std::vector<CharacterDef>& defs, const ShopDef& s, int who) : w(flat(), defs, 7, s) { w.addFighter(who, 0, Brain::Human, {-5, 0}), w.addFighter(who, 1, Brain::Dummy, {5, 0}); w.market(Market::Open); w.step(in, 2); }
+  Counter(const std::vector<CharacterDef>& defs, const ShopDef& s, int who, Market m = Market::Open) : w(flat(), defs, 7, s) { w.addFighter(who, 0, Brain::Human, {-5, 0}), w.addFighter(who, 1, Brain::Dummy, {5, 0}); w.market(m); if (m == Market::Rounds) w.playTo(9), w.opening(0); w.step(in, 2); for (int i = 0; i < 600 && m == Market::Rounds && w.phase() != Phase::Shop; ++i) w.step(in, 2); }
   const Fighter& me() const { return w.fighters()[0]; }
   void order(uint8_t o) { in[0].order = o, w.step(in, 2), in[0].order = 0, w.step(in, 2); }
 };
@@ -268,13 +268,13 @@ void advice() {
       const Build b = a.all();
       CHECK(b.size() == a.start.size() + a.core.size() + a.late.size());
       for (size_t n = 0; n < b.size(); ++n) {
-        CHECK(c.w.suits(c.me(), b[n]) && c.w.deal(c.me(), b[n]) == Deal::Fine && nextOf(c.w, c.me(), b) == int(n));
+        CHECK(c.w.suits(c.me(), b[n]) && c.w.deal(c.me(), b[n]) == Deal::Fine && nextOf(c.w, c.me(), b).item == b[n]);
         c.order(buying(b[n]));
         CHECK(had(c.w, c.me(), b[n]));
       }
-      CHECK(nextOf(c.w, c.me(), b) == -1);
+      CHECK(nextOf(c.w, c.me(), b).item == -1);
       const Plan p = a.plan();
-      CHECK(p.needed() == b && p.size() == b.size() + a.other.size() && nextItem(c.w, c.me(), p) == -1);
+      CHECK(p.needed() == b && p.size() == b.size() + a.other.size() && nextOf(c.w, c.me(), p).item == -1);
       for (const Advice::Pick& o : a.other) CHECK(p.note(o.item) == o.when);
       for (const Advice::Pick& p : a.other) CHECK((p.item == s.find("monster_rounds") || c.w.suits(c.me(), p.item)) && p.when.size() < 24);
     }
@@ -287,17 +287,64 @@ void next() {
   const auto grudge = size_t(std::find_if(defs.begin(), defs.end(), [](const CharacterDef& d) { return d.id == "grudge"; }) - defs.begin());
   Counter c(defs, s, int(grudge));
   const Build b = items(s, {"thick_hide", "iron_ribs", "whetstone", "colossus_plate"});
-  CHECK(nextOf(c.w, c.me(), b) == 0);
+  CHECK(nextOf(c.w, c.me(), b).item == b[0]);
   c.order(buying(b[1]));                                     // straight to the better one: its part is done with
-  CHECK(had(c.w, c.me(), b[0]) && nextOf(c.w, c.me(), b) == 2);
+  CHECK(had(c.w, c.me(), b[0]) && nextOf(c.w, c.me(), b).item == b[2]);
   c.order(buying(b[2])), c.order(buying(b[3]));
-  CHECK(nextOf(c.w, c.me(), b) == -1);
+  CHECK(nextOf(c.w, c.me(), b).item == -1);
   c.order(selling(c.w.placeOf(c.me(), b[2])));
-  CHECK(nextOf(c.w, c.me(), b) == 2);
+  CHECK(nextOf(c.w, c.me(), b).item == b[2]);
   CHECK(costOf(s, b) == 500 + 750 + 500 + 3250);
   CHECK(costOf(s, items(s, {"iron_ribs", "thick_hide"})) == 1250 + 500 && costOf(s, {}) == 0);
 }
-struct { const char* name; void (*run)(); } kTests[] = {{"share", share}, {"sorted", sorted}, {"imbued", imbued}, {"file", file}, {"writing", writing}, {"advice", advice}, {"next", next}};
+void fusions() {                                            // an item of the build that has to be fused
+  const std::vector<CharacterDef> defs = cast();
+  ShopDef s = shelf();
+  s.start = s.most = 60000;
+  const auto orrek = int(std::find_if(defs.begin(), defs.end(), [](const CharacterDef& d) { return d.id == "orrek"; }) - defs.begin());
+  const int oath = s.find("undying_oath"), grave = s.find("grave_refusal"), dressing = s.find("field_dressing"), flask = s.find("last_flask"), heart = s.find("heartwood"), root = s.find("stubborn_root"), stone = s.find("whetstone");
+  // In training it is free.
+  Counter free(defs, s, orrek);
+  CHECK(lacking(free.w, free.me(), heart) == -1 && nextOf(free.w, free.me(), Build{heart, stone}).item == heart);
+  Counter c(defs, s, orrek, Market::Rounds);
+  World& w = c.w;
+  const auto me = [&]() -> const Fighter& { return c.me(); };
+  const auto order = [&](uint8_t o) { c.order(o); };
+  CHECK(w.phase() == Phase::Shop && me().gold == 60000);
+  const Build b{heart, oath, stone};
+  const auto next = [&](int item, int whole) { const Next n = nextOf(w, me(), b); return n.item == item && n.whole == whole; };
+  Plan p;
+  p.categories = {{"Fuse", false, b}};
+  CHECK(next(flask, heart) && lacking(w, me(), heart) == flask && !waits(w, me(), heart));
+  CHECK(wanted(w, me(), p, flask) == heart && wanted(w, me(), p, root) == heart && wanted(w, me(), p, grave) == oath && wanted(w, me(), p, stone) == -1);
+  order(buying(flask));
+  CHECK(next(root, heart));
+  order(buying(root));
+  // Heartwood waits for its quest. What the oath needs is built from a part of it, so that has to wait too.
+  CHECK(waits(w, me(), heart) && lacking(w, me(), heart) == -1 && next(stone, stone));
+  order(buying(stone));
+  CHECK(next(-1, -1));
+  order(selling(w.placeOf(me(), flask)));
+  CHECK(next(flask, heart));
+  order(buying(flask));
+  // Once the quest is done, here by asking for nothing
+  ShopDef easy = s;
+  easy.items[size_t(heart)].fuse.amount = 0;
+  Counter later(defs, easy, orrek, Market::Rounds);
+  later.order(buying(flask)), later.order(buying(root)), later.order(buying(stone));
+  const Next ready = nextOf(later.w, later.me(), b);
+  CHECK(ready.item == heart && ready.whole == heart && later.w.deal(later.me(), heart) == Deal::Fine && !waits(later.w, later.me(), heart));
+  later.order(buying(heart));
+  const Next after = nextOf(later.w, later.me(), b);
+  CHECK(later.w.placeOf(later.me(), heart) >= 0 && had(later.w, later.me(), heart) && had(later.w, later.me(), flask) && wanted(later.w, later.me(), p, flask) == -1 && after.item == grave && after.whole == oath);
+  later.order(buying(grave)), later.order(buying(dressing));
+  CHECK(waits(later.w, later.me(), oath) && nextOf(later.w, later.me(), b).item == -1);
+  // There and back, and what it costs: its parts, and those that are in the build anyway only once
+  const std::string text = shareText("Orrek", s, p);
+  CHECK(text == "Voracity build for Orrek: [Fuse] Heartwood > Undying Oath > Whetstone" && readShared(text, s).plan == p);
+  CHECK(costOf(s, {heart}) == s.value(flask) + s.value(root) && costOf(s, {flask, root, heart}) == costOf(s, {heart}));
+}
+struct { const char* name; void (*run)(); } kTests[] = {{"share", share}, {"sorted", sorted}, {"imbued", imbued}, {"file", file}, {"writing", writing}, {"advice", advice}, {"next", next}, {"fusions", fusions}};
 }
 int main(int argc, char** argv) {
   bool any = false;

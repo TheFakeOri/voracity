@@ -40,10 +40,15 @@ std::string shareText(const std::string& fighter, const ShopDef&, const Plan&);
 struct SharedBuild { bool found = false; std::string fighter; Plan plan; int unknown = 0; };      // unknown: how many items this shop doesn't have
 SharedBuild readShared(const std::string& text, const ShopDef&);                                 // finds such a line in whatever was copied with it
 
-// Whether it is done with in a build: owned, a part of something that is owned, or hatched.
+// Whether it is done with in a build: owned, gone into something that is owned, or hatched.
 bool had(const World&, const Fighter&, int item);
-int nextOf(const World&, const Fighter&, const Build&);      // the place in the build of what comes next, -1 = nothing is left
-int nextItem(const World&, const Fighter&, const Plan&);     // the item itself
+int lacking(const World&, const Fighter&, int item);         // the first thing to buy for an item that is fused, -1 = all of its parts are there, or it isn't fused
+bool waits(const World&, const Fighter&, int item);          // it has all of its parts, but the quest isn't done
+// What comes next in a build. For an item that is fused it is what that still lacks. While it waits for its quest the build goes on without it, and leaves its parts alone.
+struct Next { int item = -1, whole = -1; };                  // what to buy or to fuse, and the item of the build that it is for, mostly the same. -1 = nothing is left
+Next nextOf(const World&, const Fighter&, const Build&);
+Next nextOf(const World&, const Fighter&, const Plan&);      // without the optional ones
+int wanted(const World&, const Fighter&, const Plan&, int item);      // the item of the build that is fused from this one and isn't there yet, -1 = none
 int suggested(const World&, const Fighter&, const Plan&, int item);      // the Slot that the build says to imbue with it, 0 = none, or none that this fighter could
 int costOf(const ShopDef&, const Build&);                    // of all of it bought in this order, with what the parts take off
 

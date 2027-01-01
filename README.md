@@ -603,11 +603,14 @@ The shop has six pages, and Q and E go through them:
 Press **Edit** to change your build, and "Done" or Esc when you are finished. Until then nothing on the page changes it by accident. While you edit:
 
 - Click an item below to put it into the category with the bright plus sign. The plus sign of another category makes that one the bright one.
+- **Fusions**, below the three groups, has the fused items. Put in the fused item itself; its parts come along by themselves.
 - Drag items to change their order or their category. A right click takes one out. On the other pages a right click adds an item or takes it out, and the number on an item is its place in your build.
 - Click an item in the build to write a note on it, up to 100 letters.
 - For an imbue item you also choose which ability it is for. The game asks when you put it into the build, and a click on the item changes it later. When you buy that item, in the shop or in a draft, the ability glows and says "Suggested". You can still take another one.
 - "Add a category" makes a new one, up to six. Click its name to rename, move or delete it. The items of an optional category are for some matches only, so they are never marked as the next one.
 - "Undo" takes back your last changes, "Clear" and "Paste a build" too.
+
+A fused item in your build shows its parts as small pictures below it. The next part you lack is marked, and a click on the fused item buys that one; a click on a small picture buys that part. On the other pages, a red ring with the number of the fused item marks its parts. Once you carry all of them, you see how far the quest is, and the build goes on with what comes after it, but leaves the parts alone. When the quest is done, the item says "Fuse", and a click fuses it.
 
 To share a build, choose "Copy to share" (or press Ctrl+C) and send the line of text to a friend. "Paste a build" (Ctrl+V) finds it in whatever text was copied, also when it was made for another fighter; it takes the place of your own build, so press Edit first if you have one. Categories, notes and the abilities for imbue items come along, the abilities only for the same fighter. The builds are in `builds.json` in the folder of the settings, `%APPDATA%\voracity`.
 
@@ -741,7 +744,7 @@ Twelve items of a fifth tier. No shop sells them and no draft offers them: you f
 | Abilities | The Long Curse | Escalating Exposure + Slowing Hex | Put 15 stacks of Exposed on opponents | Active, 15 s | +25% magical damage, -15% ability cooldowns, +20% duration of your effects. Tear a doll out of an opponent within 10 metres. It stands where you aim for 7 seconds, and 90% of the damage that you or your team do to it hits them as magical damage, wherever they are. |
 
 - The quest counts while you carry all the parts, in the fights of the match you are in, and against opponents and not creatures. What you have done stays done, also if you sell a part and buy it again.
-- Beside your gold you see how far the quest is. Once it is done, fuse the item on the page **Fusions**, before any later round. That costs no gold, uses up the parts and leaves you with a free place or two.
+- Beside your gold you see how far the quest is. Once it is done, fuse the item on the page **Fusions** or in your build, before any later round. That costs no gold, uses up the parts and leaves you with a free place or two.
 - Sold again, it brings back what its parts would.
 - In a draft, a part of something you have begun turns up more often among the four, and fusing doesn't use up your choice. In a gauntlet, quests go on from fight to fight.
 - In training they are free like everything else, without parts or quests.

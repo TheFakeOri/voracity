@@ -192,14 +192,29 @@ bool had(const World& w, const Fighter& f, int item) {
   }
   return all[size_t(item)].trick.kind == Trick::Egg && std::any_of(std::begin(f.boons), std::end(f.boons), [](uint16_t b) { return b > 0; });
 }
-int nextOf(const World& w, const Fighter& f, const Build& b) {
-  for (size_t i = 0; i < b.size(); ++i) if (w.suits(f, b[i]) && !had(w, f, b[i])) return int(i);
+int lacking(const World& w, const Fighter& f, int item) {
+  if (w.fuses(item) && w.placeOf(f, item) < 0) for (const int part : w.shop().items[size_t(item)].fuse.parts) if (w.placeOf(f, part) < 0) return part;
   return -1;
 }
-int nextItem(const World& w, const Fighter& f, const Plan& p) {
-  const Build b = p.needed();
-  const int at = nextOf(w, f, b);
-  return at < 0 ? -1 : b[size_t(at)];
+bool waits(const World& w, const Fighter& f, int item) {
+  return w.fuses(item) && w.placeOf(f, item) < 0 && w.parts(f, item) && w.quest(f, item) < w.shop().items[size_t(item)].fuse.amount;
+}
+Next nextOf(const World& w, const Fighter& f, const Build& b) {
+  const std::vector<ItemDef>& all = w.shop().items;
+  const auto open = [&](int i) { return w.suits(f, i) && !had(w, f, i); };
+  Build kept;                                                // what something waits for its quest with
+  for (const int i : b) if (open(i) && waits(w, f, i)) kept.insert(kept.end(), all[size_t(i)].fuse.parts.begin(), all[size_t(i)].fuse.parts.end());
+  for (const int i : b) {
+    if (!open(i) || waits(w, f, i)) continue;
+    const int part = lacking(w, f, i), item = part >= 0 ? part : i, from = all[size_t(item)].part;
+    if (from < 0 || w.placeOf(f, from) < 0 || !in(kept, from)) return {item, i};
+  }
+  return {};
+}
+Next nextOf(const World& w, const Fighter& f, const Plan& p) { return nextOf(w, f, p.needed()); }
+int wanted(const World& w, const Fighter& f, const Plan& p, int item) {
+  for (const int i : p.all()) if (const Build& parts = w.shop().items[size_t(i)].fuse.parts; in(parts, item) && w.fuses(i) && w.suits(f, i) && w.placeOf(f, i) < 0) return i;
+  return -1;
 }
 int suggested(const World& w, const Fighter& f, const Plan& p, int item) {
   const int slot = p.imbue(item);

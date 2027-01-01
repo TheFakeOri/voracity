@@ -53,8 +53,8 @@ private:
   static Box slot(int place);
   static Box done();
   static Box tabBox(int tab);
-  struct Tile { int item; Box box; std::string note; };
-  static constexpr int kPlaces = 1000, kReady = 2000, kTab = 3000, kShelf = 3100, kButton = 3200, kPlanned = 3300, kName = 3400, kInto = 3500, kOfFusion = 3600;       // ids of choices, besides the items: what one owns, the big button, the tabs, the groups of the shelf, the buttons of a page, the items in the build, the names of its categories and the free places at their ends
+  struct Tile { int item; Box box; std::string note; int id = 0; };      // id: only where the place in the list would change with what one buys
+  static constexpr int kPlaces = 1000, kReady = 2000, kTab = 3000, kShelf = 3100, kButton = 3200, kPlanned = 3300, kName = 3400, kInto = 3500, kOfFusion = 3600, kOfPlan = 3700;       // ids of choices, besides the items: what one owns, the big button, the tabs, the groups of the shelf, the buttons of a page, the items in the build, the names of its categories, the free places at their ends, the parts on the page of fusions, and those below the fused items of the build
   static bool related(const ShopDef&, int item, int looked);           // one is a part of the other
   static int widest(const ShopDef&, int group);                        // how many items the fullest tier of the group has
   static std::vector<Tile> groupTiles(const ShopDef&, int group);
@@ -62,19 +62,25 @@ private:
   static std::vector<Tile> fusionTiles(const ShopDef&);                // the boxes are those of the cards
   static std::vector<Tile> partTiles(const ShopDef&);                  // their parts, which can be bought right there, one card after the other
   void drawFusions(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
-  float detailFusion(Ui&, const Content&, const World&, const Fighter&, int item, float x, float y, float wide) const;     // returns where it ends
+  float detailFusion(Ui&, const Content&, const World&, const Fighter&, int item, float x, float y, float wide, float tight) const;     // returns where it ends
+  static std::string progress(const World&, const Fighter&, int item);      // of its quest, "12 / 25"
+  static void bar(Ui&, Box, float share, bool done);
   static std::vector<int> begun(const World&, const Fighter&);         // all whose parts it has
   static Box chip(int n);                                              // for one of those, below the cards of a draft
   void drawChips(Ui&, const Content&, const World&, const Fighter&) const;
   void buy(const World&, const Fighter&, const Builds&, int item);
+  float facts(Ui&, const Content&, const World&, const Fighter&, const Builds&, int item, float y, float bottom, float tight) const;     // what it is and does; tight: 0 to 1, for more in less room. Returns where it ends
   void details(Ui&, const Content&, const World&, const Fighter&, const Builds&, int item, int place, bool plans) const;       // plans: a click would put it into the build
   void drawTabs(Ui&) const;
   void drawGroup(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
   void drawMarks(Ui&, const World&, const Fighter&, const Builds&, int item, Box, bool kin) const;       // what lies over the picture of an item: owned, its place in the build and so on
   // What is recommended, and the player's own build, in build_pages.cpp.
   static std::vector<Tile> adviceTiles(const Advice&);
-  static std::vector<Tile> shelfTiles(const ShopDef&, int group);
+  static std::vector<Tile> shelfTiles(const ShopDef&, int group);      // group: kItemGroups for what is fused
   struct Laid;                                                         // where everything of a build is on the page
+  static std::vector<Tile> lackTiles(const World&, const Fighter&, const Plan&, const Laid&);       // the parts of what is fused in the build, below it, until all of them are there
+  static bool shows(const World&, const Fighter&, int item);           // whether they are
+  static int fewest(const World&, const Fighter&, int item);           // what a click on an item of the build buys: itself, or what it still lacks
   Laid laid(const Plan&) const;
   Plan::Place landing(const Plan&) const;                              // where in the build what is held would go
   Plan arranged(const Plan&) const;                                    // the build as it would be then

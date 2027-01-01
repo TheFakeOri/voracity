@@ -48,7 +48,7 @@ add_executable(vor_builds_tests builds_tests.cpp ../src/app/builds.cpp ../src/ap
 target_include_directories(vor_builds_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(vor_builds_tests PRIVATE vor_sim vor_deps glfw)
 target_compile_definitions(vor_builds_tests PRIVATE GLFW_INCLUDE_NONE VOR_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../assets" VOR_SOURCE_ASSETS="${CMAKE_SOURCE_DIR}/assets" VOR_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}")
-foreach(group share sorted imbued file writing advice next)
+foreach(group share sorted imbued file writing advice next fusions)
   add_test(NAME builds_${group} COMMAND vor_builds_tests ${group})
 endforeach()
 add_executable(vor_launcher_tests launcher_tests.cpp ../src/launcher/files.cpp)

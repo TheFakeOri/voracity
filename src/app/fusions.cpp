@@ -10,11 +10,11 @@ using namespace tone;
 namespace {
 constexpr float kLeft = 40, kTop = 234, kWide = 380, kHigh = 110, kPitchX = 390, kPitchY = 117, kIcon = 76, kPart = 31;
 const glm::vec4 kEmber(.90f, .42f, .34f, 1);      // as rarityColor(kFused)
-std::string progress(const World& w, const Fighter& f, int item) { return std::to_string(int(w.quest(f, item))) + " / " + std::to_string(int(w.shop().items[size_t(item)].fuse.amount)); }
-void bar(Ui& ui, Box b, float share, bool done) {
+}
+std::string ShopPage::progress(const World& w, const Fighter& f, int item) { return std::to_string(int(w.quest(f, item))) + " / " + std::to_string(int(w.shop().items[size_t(item)].fuse.amount)); }
+void ShopPage::bar(Ui& ui, Box b, float share, bool done) {
   ui.rect(b, with(kBone, .14f), b.size.y / 2);
   if (share > 0) ui.rect({b.pos, {std::max(b.size.y, b.size.x * share), b.size.y}}, done ? kGood : kEmber, b.size.y / 2);
-}
 }
 
 std::vector<ShopPage::Tile> ShopPage::fusionTiles(const ShopDef& s) {
@@ -68,25 +68,26 @@ void ShopPage::drawFusions(Ui& ui, const Content& content, const World& w, const
     }
   }
 }
-float ShopPage::detailFusion(Ui& ui, const Content& content, const World& w, const Fighter& f, int item, float x, float y, float wide) const {
+float ShopPage::detailFusion(Ui& ui, const Content& content, const World& w, const Fighter& f, int item, float x, float y, float wide, float tight) const {
+  const float small = 1 - .2f * tight, row = 28 - 6 * tight, size = 24 - 4 * tight;
   const ItemDef& d = w.shop().items[size_t(item)];
   const bool own = w.placeOf(f, item) >= 0;
-  ui.text({x, y + 16}, "FUSED FROM", {14, kEmber, kNarrow, .08f});
-  y += 27;
+  ui.text({x, y + 16 - 4 * tight}, "FUSED FROM", {14 * small, kEmber, kNarrow, .08f});
+  y += 27 - 6 * tight;
   for (const int part : d.fuse.parts) {
     const bool has = w.placeOf(f, part) >= 0;
-    drawItem(ui, content, part, {{x, y}, {24, 24}}, has || own ? 1.f : .5f);
-    ui.text({x + 34, y + 12}, w.shop().items[size_t(part)].name, {17, has ? kGood : kBone, kNarrow, .02f});
-    if (has) ui.sign(Sign::Check, {x + wide - 8, y + 12}, 7, kGood);
-    else if (!own && w.market() == Market::Rounds) ui.text({x + wide, y + 12}, goldText(w.price(f, part)), {16, kDim, kNarrow, .02f, 2});
-    y += 28;
+    drawItem(ui, content, part, {{x, y}, {size, size}}, has || own ? 1.f : .5f);
+    ui.text({x + 34, y + size / 2}, w.shop().items[size_t(part)].name, {17 * small, has ? kGood : kBone, kNarrow, .02f});
+    if (has) ui.sign(Sign::Check, {x + wide - 8, y + size / 2}, 7, kGood);
+    else if (!own && w.market() == Market::Rounds) ui.text({x + wide, y + size / 2}, goldText(w.price(f, part)), {16 * small, kDim, kNarrow, .02f, 2});
+    y += row;
   }
   if (own || !w.fuses(item)) return y;
   const float did = w.quest(f, item);
-  ui.text({x, y + 10}, "QUEST", {14, kEmber, kNarrow, .08f});
-  ui.text({x + wide, y + 10}, progress(w, f, item), {17, did >= d.fuse.amount ? kGood : kGlow, kNarrow, .02f, 2});
-  y += 26;
-  y += ui.paragraph({x, y}, wide, d.fuse.about + (w.parts(f, item) ? "." : ". Counts while you carry all of these."), {16, kBone, kNarrow, .01f}, 1.2f) + 1;
+  ui.text({x, y + 10}, "QUEST", {14 * small, kEmber, kNarrow, .08f});
+  ui.text({x + wide, y + 10}, progress(w, f, item), {17 * small, did >= d.fuse.amount ? kGood : kGlow, kNarrow, .02f, 2});
+  y += 26 - 4 * tight;
+  y += ui.paragraph({x, y}, wide, d.fuse.about + (w.parts(f, item) ? "." : ". Counts while you carry all of these."), {16 * small, kBone, kNarrow, .01f}, 1.2f) + 1;
   bar(ui, {{x, y}, {wide, 5}}, did / d.fuse.amount, did >= d.fuse.amount);
   return y + 10;
 }

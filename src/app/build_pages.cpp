@@ -21,10 +21,15 @@ constexpr float kPlanTop = 246, kPlanFoot = 700, kPlanFootEditing = 436, kShelfT
 constexpr float kPad = 10, kHead = 30, kBetween = 8;                   // of the boxes around the categories
 float shelfPitch(int most) { return std::min(150.f, (kRight - kShelfLeft) / float(most)); }
 Box groupBox(int g) { return {{kLeft, kShelfTop + 28 + float(g) * 50}, {138, 44}}; }
+float fusedPitch(const ShopDef& s) {
+  int count[kItemGroups]{}, most = 1;
+  for (const int i : s.fused) most = std::max(most, ++count[s.items[size_t(i)].group]);
+  return std::min(237.f, (kRight - kShelfLeft) / float(most));
+}
 const char* nameOf(const Plan::Category& c) { return c.name.empty() ? "Items" : c.name.c_str(); }
-void nameBelow(Ui& ui, Box b, const std::string& name, float room, glm::vec4 color, float size = 15) {
-  Letters l{size, color, kNarrow, 0, 1};
-  const size_t gap = Ui::width(name, l) > room ? name.find(' ') : std::string::npos;
+void nameBelow(Ui& ui, Box b, const std::string& name, float room, glm::vec4 color, bool one = false) {      // one: in one line, because something else stands below
+  Letters l{15, color, kNarrow, 0, 1};
+  const size_t gap = !one && Ui::width(name, l) > room ? name.find(' ') : std::string::npos;
   const std::string first = name.substr(0, gap), second = gap == std::string::npos ? "" : name.substr(gap + 1);
   l.size *= std::min(1.f, room / std::max(Ui::width(first, l), Ui::width(second, l)));
   ui.text({b.mid().x, b.bottom() + 15}, first, l);
@@ -47,6 +52,13 @@ std::vector<ShopPage::Tile> ShopPage::adviceTiles(const Advice& a) {
   return all;
 }
 std::vector<ShopPage::Tile> ShopPage::shelfTiles(const ShopDef& s, int group) {
+  if (group == kItemGroups) {                               // what is fused: a row for each group, as there is only one tier
+    std::vector<Tile> all;
+    int at[kItemGroups]{};
+    const float pitch = fusedPitch(s);
+    for (const int i : s.fused) { const int g = s.items[size_t(i)].group; all.push_back({i, {{kShelfLeft + pitch * float(at[g]++), kShelfTop + kShelfRow * float(g)}, glm::vec2(kShelfIcon)}, {}}); }
+    return all;
+  }
   const float pitch = shelfPitch(widest(s, group));
   std::vector<Tile> all;
   int at[kTiers]{};
@@ -60,6 +72,22 @@ struct ShopPage::Laid {
   float icon = 0;
   glm::vec2 step{0};                                   // from one item to the next
 };
+int ShopPage::fewest(const World& w, const Fighter& f, int item) { const int first = w.suits(f, item) ? lacking(w, f, item) : -1; return first >= 0 ? first : item; }
+bool ShopPage::shows(const World& w, const Fighter& f, int item) { return w.fuses(item) && w.suits(f, item) && w.placeOf(f, item) < 0 && !w.parts(f, item); }
+std::vector<ShopPage::Tile> ShopPage::lackTiles(const World& w, const Fighter& f, const Plan& p, const Laid& l) {
+  constexpr float kSize = 21, kStep = 27;
+  std::vector<Tile> all;
+  int at = 0;
+  for (size_t c = 0; c < l.parts.size(); ++c)
+    for (size_t i = 0; i < l.parts[c].items.size(); ++i, ++at) {
+      const int item = p.categories[c].items[i];
+      if (!shows(w, f, item)) continue;
+      const Build& parts = w.shop().items[size_t(item)].fuse.parts;
+      const Box b = l.parts[c].items[i];
+      for (size_t n = 0; n < parts.size(); ++n) all.push_back({parts[n], {{b.mid().x + kStep * (float(n) - float(parts.size() - 1) / 2) - kSize / 2, b.bottom() + 25}, glm::vec2(kSize)}, {}, kOfPlan + 8 * at + int(n)});
+    }
+  return all;
+}
 // Boxes side by side, as large as there is room for. While the build is changed each has a free place at its end, which what is held may take. So the
 // boxes stay where they are during a drag.
 ShopPage::Laid ShopPage::laid(const Plan& p) const {
@@ -130,8 +158,8 @@ void ShopPage::listChoices(std::vector<Choice>& list, const Ui& ui, const World&
     }
     if (editing_) {
       for (const Tile& t : shelfTiles(w.shop(), shelf_)) add(t.item, t.box.grown(4), true);
-      for (int g = 0; g < kItemGroups; ++g) add(kShelf + g, groupBox(g), true);
-    }
+      for (int g = 0; g <= kItemGroups; ++g) add(kShelf + g, groupBox(g), true);
+    } else for (const Tile& t : lackTiles(w, f, p, l)) add(t.id, t.box.grown(2), true);
     for (const Command& c : commands(builds, who)) add(c.id, c.box, c.enabled);
   }
 }
@@ -139,6 +167,7 @@ int ShopPage::itemAt(int id, const World& w, const Fighter& f, const Builds& bui
   if (id < 0) return -1;
   if (id < kPlaces) return size_t(id) < w.shop().items.size() ? id : -1;
   if (id < kPlaces + kItems) return f.items[id - kPlaces] - 1;
+  if (id >= kOfPlan) { const Plan& p = builds.of(w.def(f.self).id); for (const Tile& t : lackTiles(w, f, p, laid(p))) if (t.id == id) return t.item; return -1; }
   if (id >= kOfFusion) { const std::vector<Tile> all = partTiles(w.shop()); return size_t(id - kOfFusion) < all.size() ? all[size_t(id - kOfFusion)].item : -1; }
   const Build b = builds.of(w.def(f.self).id).all();
   return id >= kPlanned && size_t(id - kPlanned) < b.size() ? b[size_t(id - kPlanned)] : -1;
@@ -158,7 +187,7 @@ void ShopPage::ponder(const World& w, const Fighter& f, const Builds& builds, in
 // A choice of the open page.
 void ShopPage::pressed(int id, const World& w, const Fighter& f, Builds& builds) {
   const std::string& who = w.def(f.self).id;
-  if (id >= kShelf && id < kShelf + kItemGroups) { shelf_ = id - kShelf, sound_ = "press"; return; }
+  if (id >= kShelf && id <= kShelf + kItemGroups) { shelf_ = id - kShelf, sound_ = "press"; return; }
   if (id >= kInto && id < kInto + int(kMostCategories)) { into_ = id - kInto, sound_ = "press"; return; }
   if (id >= kName && id < kName + int(kMostCategories)) { into_ = id - kName, open(Sheet::Category, builds, who, into_), sound_ = "press"; return; }
   if (id >= kButton && id < kPlanned) {
@@ -177,7 +206,7 @@ void ShopPage::pressed(int id, const World& w, const Fighter& f, Builds& builds)
   }
   const int item = itemAt(id, w, f, builds);
   if (item < 0) return;
-  if (!changing()) return buy(w, f, builds, item);
+  if (!changing()) return buy(w, f, builds, tab_ == Mine && id >= kPlanned && id < kName ? fewest(w, f, item) : item);
   if (id >= kPlanned) open(Sheet::Note, builds, who, item), sound_ = "press";
   else change(w, f, builds, item);
 }
@@ -292,7 +321,8 @@ void ShopPage::drawMine(Ui& ui, const Content& content, const Roster& roster, co
   }
   for (const Command& c : buttons) button(ui, c.box, c.what, focus_.on == c.id, c.enabled, focus_.lit);
   const Laid l = laid(p);
-  const int next = nextItem(w, f, p);
+  const Next next = nextOf(w, f, p);
+  const glm::vec4 ember(rarityColor(kFused), 1);
   int n = 0;
   for (size_t c = 0; c < l.parts.size(); ++c) {
     const Laid::Part& part = l.parts[c];
@@ -311,17 +341,17 @@ void ShopPage::drawMine(Ui& ui, const Content& content, const Roster& roster, co
       const int item = category.items[i];
       const Box box = part.items[i];
       const bool done = had(w, f, item), moved = dragging_ && item == held_, fits = w.suits(f, item);
-      if (item == next) ui.soft(box, with(kGlow, .30f + .12f * std::sin(time_ * 3)), 14, 4);
+      if (item == next.whole) ui.soft(box, with(kGlow, .30f + .12f * std::sin(time_ * 3)), 14, 4);
       drawItem(ui, content, item, box, moved ? .3f : done || !fits ? .42f : 1.f, focus_.on == kPlanned + n && !dragging_);
       if (related(s, item, looked)) ui.frame(box.grown(4), with(kGlow, .55f + .25f * std::sin(time_ * 6)), 2, 6);
       const glm::vec2 corner(box.right() - 5, box.pos.y + 5);
       if (done || !category.optional) {
         ui.rect({corner - 12.5f, glm::vec2(25)}, kInk, 12.5f);
-        ui.rect({corner - 10.5f, glm::vec2(21)}, done ? kGood : item == next ? kGlow : kSlate, 10.5f);
+        ui.rect({corner - 10.5f, glm::vec2(21)}, done ? kGood : item == next.whole ? kGlow : kSlate, 10.5f);
         if (done) ui.sign(Sign::Check, corner, 8, kInk);
-        else ui.text(corner, std::to_string(n + 1), {14, item == next ? kInk : kBone, kNarrow, 0, 1, 0});
+        else ui.text(corner, std::to_string(n + 1), {14, item == next.whole ? kInk : kBone, kNarrow, 0, 1, 0});
       }
-      if (item == next) ui.rect({{box.pos.x + 3, box.bottom() - 17}, {34, 14}}, kGlow, 2), ui.text({box.pos.x + 20, box.bottom() - 10}, "NEXT", {11, kInk, kNarrow, .06f, 1, 0});
+      if (item == next.whole) ui.rect({{box.pos.x + 3, box.bottom() - 17}, {34, 14}}, kGlow, 2), ui.text({box.pos.x + 20, box.bottom() - 10}, item == next.item && w.fuses(item) ? "FUSE" : "NEXT", {11, kInk, kNarrow, .06f, 1, 0});
       if (!p.note(item).empty()) noteMark(ui, box);
       if (s.items[size_t(item)].imbue && fits && l.icon >= 34) {      // which ability it is for; while the build is changed also that nobody has said so yet
         const float size = l.icon * .36f;
@@ -330,7 +360,13 @@ void ShopPage::drawMine(Ui& ui, const Content& content, const Roster& roster, co
           if (const RosterMove* move = moveOf(roster.of(f.self), slot)) ui.rect(small.grown(2), kInk, 4), ui.picture(move->icon, small, move->icon >= 64 ? glm::vec4(1) : glm::vec4(move->color, 1), 3), ui.frame(small, kGlow, 1.2f, 3);
         } else if (editing_) ui.rect(small.grown(2), kInk, 4), ui.frame(small, with(kGlow, .7f), 1, 3), ui.text(small.mid(), "?", {size * .7f, kGlow, kNarrow, 0, 1, 0});
       }
-      if (!editing_) nameBelow(ui, box, s.items[size_t(item)].name, l.step.x - 6, done ? kDim : fits ? kBone : kBad);
+      if (editing_) continue;
+      const bool pending = waits(w, f, item) && fits;
+      nameBelow(ui, box, s.items[size_t(item)].name, l.step.x - 6, done ? kDim : fits ? kBone : kBad, pending || shows(w, f, item));
+      if (pending) {                                         // it has its parts, and the quest is all that is missing
+        bar(ui, {{box.mid().x - 36, box.bottom() + 28}, {72, 4}}, w.quest(f, item) / s.items[size_t(item)].fuse.amount, false);
+        ui.text({box.mid().x, box.bottom() + 41}, progress(w, f, item), {14, kGlow, kNarrow, .02f, 1});
+      }
     }
     if (!editing_ || (dragging_ && p.find(held_).category == int(c))) continue;
     // The free place
@@ -341,6 +377,14 @@ void ShopPage::drawMine(Ui& ui, const Content& content, const Roster& roster, co
     const glm::vec4 color = into ? kGlow : with(kBone, on ? .7f : .3f);
     ui.rect({mid - glm::vec2(arm, 1.5f), {2 * arm, 3}}, color), ui.rect({mid - glm::vec2(1.5f, arm), {3, 2 * arm}}, color);
   }
+  if (!editing_) {                                          // what the fused ones are made from
+    for (const Tile& t : lackTiles(w, f, p, l)) {
+      const bool has = w.placeOf(f, t.item) >= 0, on = focus_.on == t.id;
+      if (t.item == next.item) ui.soft(t.box, with(kGlow, .30f + .12f * std::sin(time_ * 3)), 9, 3);
+      drawItem(ui, content, t.item, t.box, has ? 1.f : on || t.item == next.item ? .85f : .5f, on || t.item == next.item);
+      if (has) ui.rect({{t.box.right() - 8, t.box.pos.y - 4}, {12, 12}}, kInk, 6), ui.rect({{t.box.right() - 6.5f, t.box.pos.y - 2.5f}, {9, 9}}, kGood, 4.5f);
+    }
+  }
   if (editing_) drawShelf(ui, content, w, f, builds, looked);
   if (dragging_) ui.layer(), drawItem(ui, content, held_, {pointer_ - 30.f, glm::vec2(60)}, 1, true);
 }
@@ -349,21 +393,32 @@ void ShopPage::drawShelf(Ui& ui, const Content& content, const World& w, const F
   const ShopDef& s = w.shop();
   ui.rule({(kLeft + kRight) / 2, (kPlanFootEditing + kShelfTop) / 2 - 1}, kRight - kLeft, with(kBrass, .5f));
   ui.text({kLeft + 4, kShelfTop + 12}, "ADD ITEMS", {15, kDim, kNarrow, .14f});
-  for (int g = 0; g < kItemGroups; ++g) {
+  const bool fused = shelf_ == kItemGroups;
+  const glm::vec4 ember(rarityColor(kFused), 1);
+  for (int g = 0; g <= kItemGroups; ++g) {
     const Box box = groupBox(g);
     const bool open = shelf_ == g, on = focus_.on == kShelf + g;
-    ui.rect(box, open ? with(kGroupColors[g], .26f) : glm::vec4(.055f, .057f, .068f, .8f), 3);
-    ui.frame(box, open ? with(kGroupColors[g], .9f) : with(kBone, on ? .45f : .14f), 1, 3);
-    ui.text(box.mid(), kGroupNames[g], {19, open || on ? kBone : kDim, kNarrow, .04f, 1, 0});
+    const glm::vec4 color = g < kItemGroups ? kGroupColors[g] : ember;
+    ui.rect(box, open ? with(color, .26f) : glm::vec4(.055f, .057f, .068f, .8f), 3);
+    ui.frame(box, open ? with(color, .9f) : with(kBone, on ? .45f : .14f), 1, 3);
+    ui.text(box.mid(), g < kItemGroups ? kGroupNames[g] : "Fusions", {19, open || on ? kBone : kDim, kNarrow, .04f, 1, 0});
   }
-  for (int t = 0; t < kTiers; ++t) ui.text({kShelfLeft - 34, kShelfTop + kShelfRow * float(t) + kShelfIcon / 2}, tierName(t + 1), {22, glm::vec4(rarityColor(t + 1), 1), kTitle, .04f, 1});
+  if (fused) for (int g = 0; g < kItemGroups; ++g) ui.text({kShelfLeft - 37, kShelfTop + kShelfRow * float(g) + kShelfIcon / 2}, kGroupNames[g], {15, kGroupColors[g], kNarrow, .03f, 1});
+  else for (int t = 0; t < kTiers; ++t) ui.text({kShelfLeft - 34, kShelfTop + kShelfRow * float(t) + kShelfIcon / 2}, tierName(t + 1), {22, glm::vec4(rarityColor(t + 1), 1), kTitle, .04f, 1});
   const Plan& p = builds.of(w.def(f.self).id);
-  const float room = std::min(64.f, shelfPitch(widest(s, shelf_)) - kShelfIcon - 12);
+  const float room = fused ? fusedPitch(s) - kShelfIcon - 18 : std::min(64.f, shelfPitch(widest(s, shelf_)) - kShelfIcon - 12);
   for (const Tile& t : shelfTiles(s, shelf_)) {
     const bool in = p.find(t.item).there(), fits = w.suits(f, t.item);
     drawItem(ui, content, t.item, t.box, !fits ? .30f : in ? .5f : .95f, focus_.on == t.item);
     drawMarks(ui, w, f, builds, t.item, t.box, related(s, t.item, looked));
     Letters l{15, !fits ? kFaint : in ? kDim : kBone, kNarrow, 0};
+    if (fused) {                                            // its name, and below that what it is made from
+      const ItemDef& d = s.items[size_t(t.item)];
+      l.size = 17 * std::min(1.f, room / Ui::width(d.name, {17, kBone, kNarrow, 0}));
+      ui.text({t.box.right() + 10, t.box.pos.y + 11}, d.name, l);
+      for (size_t i = 0; i < d.fuse.parts.size(); ++i) drawItem(ui, content, d.fuse.parts[i], {{t.box.right() + 11 + 28 * float(i), t.box.pos.y + 25}, glm::vec2(21)}, !fits ? .3f : .8f);
+      continue;
+    }
     const std::vector<std::string> lines = Ui::wrap(s.items[size_t(t.item)].name, room, l);
     float most = room;
     for (const std::string& line : lines) most = std::max(most, Ui::width(line, l));
