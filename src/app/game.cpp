@@ -1269,7 +1269,7 @@ void Game::handle(const Event& e) {
       if (shown && e.amount > 0) effects_.coins(e.pos, int(std::sqrt(e.amount)));
       if (e.fighter == me_ && e.amount > 0) hud_.earned(ground(e.pos, 1.2f), int(e.amount));
       break;
-    case EventKind::Quested: if (e.fighter == me_) hud_.note(world_->shop().items[size_t(e.item)].name + " can be fused in the shop", rarityColor(kFused)); break;
+    case EventKind::Quested: if (e.fighter == me_) hud_.note(world_->shop().items[size_t(e.item)].name + " can be fused in the shop", glm::vec4{.55f, .85f, .5f, 1}); break;
     case EventKind::Hatched:
       if (shown) effects_.aura(e.pos, {1.f, .78f, .3f});
       if (e.fighter == me_) ++hatched_[size_t(e.pick)], hatchedStrength_ = e.amount;

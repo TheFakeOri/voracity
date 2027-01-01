@@ -85,7 +85,7 @@ float ShopPage::detailFusion(Ui& ui, const Content& content, const World& w, con
   const float did = w.quest(f, item);
   ui.text({x, y + 10}, "QUEST", {14, kEmber, kNarrow, .08f});
   ui.text({x + wide, y + 10}, progress(w, f, item), {17, did >= d.fuse.amount ? kGood : kGlow, kNarrow, .02f, 2});
-  y += 23;
+  y += 26;
   y += ui.paragraph({x, y}, wide, d.fuse.about + (w.parts(f, item) ? "." : ". Counts while you carry all of these."), {16, kBone, kNarrow, .01f}, 1.2f) + 1;
   bar(ui, {{x, y}, {wide, 5}}, did / d.fuse.amount, did >= d.fuse.amount);
   return y + 10;

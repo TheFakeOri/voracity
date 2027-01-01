@@ -186,16 +186,16 @@
      "fuse": {"from": ["late_shadow", "quick_strap"], "quest": "ambush", "amount": 8, "range": 1.5, "about": "Land 8 hits within 1.5 seconds of a dash"},
      "stats": {"rate": 0.2, "dash": 0.2, "damage": {"physical": 0.1}}, "trick": {"kind": "late", "time": 0.4, "amount": 0.8}},
     {"id": "long_verdict", "name": "Long Verdict", "tier": 5, "group": "weapon", "about": "Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing only takes away half of it.",
-     "fuse": {"from": ["endless_belt", "marksman"], "quest": "far", "amount": 20, "range": 8, "about": "Land 20 weapon hits from 8 metres or more"},
+     "fuse": {"from": ["endless_belt", "marksman"], "quest": "far", "amount": 10, "range": 6, "about": "Land 10 weapon hits from 6 metres or more"},
      "stats": {"ammo": 1.5, "rate": 0.1, "damage": {"physical": 0.3}}, "trick": {"kind": "streak", "most": 1000, "start": 0.5, "stats": {"damage": {"physical": 0.1}}}},
 
-    {"id": "undying_oath", "name": "Undying Oath", "tier": 5, "group": "body", "best": "if you come back angry", "about": "A blow that would kill you leaves you with 60% health and a shield of 40 for 3 seconds. It deals 15 damage to everybody around and shoves them away, and for 6 seconds you deal 30% more damage and run 30% faster.",
-     "fuse": {"from": ["grave_refusal", "field_dressing"], "quest": "saved", "amount": 2, "about": "Let Grave Refusal save your life in 2 rounds"},
-     "stats": {"health": 15, "regen": 1, "mend": 0.45}, "power": {"when": "fatal", "share": 0.6, "cooldown": 90,
-      "effects": [{"kind": "aid", "shield": 40, "shieldTime": 3, "boost": 0.3, "boostTime": 6, "haste": 0.3, "hasteTime": 6, "fx": "bone_oath"}, {"kind": "area_burst", "radius": 4.5, "knockback": 14, "damage": 15, "fx": "bone_nova"}]}},
+    {"id": "undying_oath", "name": "Undying Oath", "tier": 5, "group": "body", "best": "if you come back angry", "about": "A blow that would kill you leaves you with 50% health and a shield of 30 for 3 seconds. It deals 15 damage to everybody around and shoves them away, and for 6 seconds you deal 25% more damage and run 30% faster.",
+     "fuse": {"from": ["grave_refusal", "field_dressing"], "quest": "saved", "amount": 1, "about": "Let Grave Refusal save your life"},
+     "stats": {"regen": 1, "mend": 0.3}, "power": {"when": "fatal", "share": 0.5, "cooldown": 90,
+      "effects": [{"kind": "aid", "shield": 30, "shieldTime": 3, "boost": 0.25, "boostTime": 6, "haste": 0.3, "hasteTime": 6, "fx": "bone_oath"}, {"kind": "area_burst", "radius": 4.5, "knockback": 14, "damage": 15, "fx": "bone_nova"}]}},
     {"id": "old_rampart", "name": "Old Rampart", "tier": 5, "group": "body", "best": "against several opponents at once", "about": "When you are hit, you get a shield of 20 for 3 seconds.",
      "fuse": {"from": ["iron_ribs", "warded_cloak", "bitter_kettle"], "quest": "taken", "amount": 200, "about": "Take 200 damage"},
-     "stats": {"health": 45, "tough": 0.25, "resist": {"physical": 0.4, "magical": 0.4}}, "power": {"when": "hurt", "cooldown": 9, "effects": [{"kind": "aid", "shield": 20, "shieldTime": 3, "fx": "steel_rampart"}]}},
+     "stats": {"health": 25, "tough": 0.25, "resist": {"physical": 0.32, "magical": 0.32}}, "power": {"when": "hurt", "cooldown": 9, "effects": [{"kind": "aid", "shield": 20, "shieldTime": 3, "fx": "steel_rampart"}]}},
     {"id": "heartwood", "name": "Heartwood", "tier": 5, "group": "body", "best": "if you can hold one spot", "about": "Below 30% health it heals you for 30. Stand still for 0.3 seconds to take root: until you move, you take 50% less damage and heal 5 health per second.",
      "fuse": {"from": ["last_flask", "stubborn_root"], "quest": "healed", "amount": 80, "about": "Get back 80 health, in any way"},
      "stats": {"regen": 1, "mend": 0.5, "health": 10}, "trick": {"kind": "root", "time": 0.3, "stats": {"resist": {"physical": 0.5, "magical": 0.5}, "regen": 5}},
@@ -205,9 +205,9 @@
      "stats": {"speed": 0.2, "dash": 0.35, "cooldown": 0.1}, "power": {"when": "key", "cooldown": 9, "bot": {"when": "far", "range": 6},
       "effects": [{"kind": "aid", "haste": 0.4, "hasteTime": 2, "fx": "runner_dust"}, {"kind": "dash", "range": 7.5, "duration": 0.15, "invulnerable": true, "toAim": true, "fx": "shadow_rift"}]}},
 
-    {"id": "winter_eclipse", "name": "Winter Eclipse", "tier": 5, "group": "abilities", "about": "Every 6 seconds your next ability hit bursts around them for 28 damage. Everybody it reaches is slowed by 40% for 1.5 seconds and takes 18% more magical damage for 5 seconds.",
+    {"id": "winter_eclipse", "name": "Winter Eclipse", "tier": 5, "group": "abilities", "about": "Every 5 seconds your next ability hit bursts around them for 32 damage. Everybody it reaches is slowed by 40% for 1.5 seconds and takes 18% more magical damage for 5 seconds.",
      "fuse": {"from": ["black_sun", "frost_phial"], "quest": "magic", "amount": 200, "about": "Deal 200 magical damage"},
-     "stats": {"damage": {"magical": 0.45}, "leech": {"magical": 0.2}}, "power": {"when": "ability_hit", "cooldown": 6, "strike": {"damage": 28, "radius": 3.6, "slow": 0.4, "slowTime": 1.5, "apply": [{"what": "brand"}], "fx": "frost_eclipse_nova"}}},
+     "stats": {"damage": {"magical": 0.55}, "leech": {"magical": 0.25}, "cooldown": 0.18}, "power": {"when": "ability_hit", "cooldown": 5, "strike": {"damage": 32, "radius": 3.6, "slow": 0.4, "slowTime": 1.5, "apply": [{"what": "brand"}], "fx": "frost_eclipse_nova"}}},
     {"id": "broken_hour", "name": "Broken Hour", "tier": 5, "group": "abilities", "about": "Stop the hour around you: 24 damage and a stun of 1.4 seconds for everybody within 6 metres. All your abilities but the ultimate are ready again at once.",
      "fuse": {"from": ["still_hour", "clockwork_charm"], "quest": "stuns", "amount": 4, "about": "Stun opponents 4 times"},
      "stats": {"cooldown": 0.38, "dash": 0.2, "items": 0.2, "effects": 0.2, "health": 20}, "trick": {"kind": "hour"},
@@ -217,7 +217,7 @@
      "stats": {"effects": 0.4, "abilities": 0.4, "cooldown": 0.15, "damage": {"magical": 0.1}}, "trick": {"kind": "coin", "amount": 0.35},
      "power": {"when": "cast", "cooldown": 6, "effects": [{"kind": "aid", "shield": 18, "shieldTime": 3, "fx": "ember_wick"}]}},
     {"id": "long_curse", "name": "The Long Curse", "tier": 5, "group": "abilities", "about": "Magical damage you deal leaves a curse on whoever takes it, one every 0.5 seconds at most and with no limit. Each one makes them take 2% more damage of both kinds. All of them go once no new one came for 30 seconds.",
-     "fuse": {"from": ["escalating_exposure", "slowing_hex"], "quest": "stacks", "what": "exposure", "amount": 40, "about": "Put 40 stacks of Exposed on opponents"},
+     "fuse": {"from": ["escalating_exposure", "slowing_hex"], "quest": "stacks", "what": "exposure", "amount": 15, "about": "Put 15 stacks of Exposed on opponents"},
      "stats": {"damage": {"magical": 0.25}, "cooldown": 0.2, "effects": 0.2}, "power": {"when": "own", "cooldown": 0.5}, "trick": {"kind": "expose", "apply": [{"what": "curse"}]}}
   ]
 }

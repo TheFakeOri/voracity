@@ -409,6 +409,7 @@ void World::Ops::openShop() {
     if (f.brain != Brain::Human && f.brain != Brain::Bot) continue;
     if (w.market_ == Market::Draft) {
       offer(f);
+      if (f.brain == Brain::Bot) forge(f);
       if (f.brain == Brain::Bot || !f.choices[0]) trade(f, kDone);
       continue;
     }
@@ -515,11 +516,14 @@ std::vector<float> World::Ops::taste(const Fighter& f) {
   return liked;
 }
 
+// What a bot can fuse, it fuses.
+void World::Ops::forge(Fighter& f) {
+  for (const int i : w.shop().fused) if (w.fuses(i) && w.suits(f, i) && w.deal(f, i) == Deal::Fine) trade(f, buying(i));
+}
 // The best things it can pay for.
 void World::Ops::furnish(Fighter& f) {
   const std::vector<ItemDef>& all = w.shop().items;
-  const auto fuse = [&] { for (const int i : w.shop().fused) if (w.fuses(i) && w.suits(f, i) && w.deal(f, i) == Deal::Fine) trade(f, buying(i)); };
-  fuse();
+  forge(f);
   const std::vector<float> liked = taste(f);
   for (int tries = 0; tries < 12; ++tries) {
     int best = -1;

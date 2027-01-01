@@ -72,7 +72,7 @@ struct World::Ops {
   void trade(Fighter&, uint8_t order);
   void openShop();
   void closeShop();
-  void furnish(Fighter&);                           // a bot goes shopping
+  void forge(Fighter&), furnish(Fighter&);                         // a bot goes shopping
   std::vector<float> taste(const Fighter&);         // how much it likes each item
   std::vector<int> lacks(const Fighter&) const;     // what is missing for the fusions it has a part of
   void offer(Fighter&);                             // the choices of a draft

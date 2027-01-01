@@ -586,18 +586,19 @@ When the swarm is gone they close again, one every 1.6 seconds.
 
 Before each round the shop opens. Both players get gold and spend it: 1,000 before the first round, 1,500 before the second, 500 more each time after that up to 3,000, and 300 extra for whoever lost the last round. What you don't spend stays yours. Items last for the whole match.
 
-- There are four tiers. They cost 500, 1,250, 2,500 and 4,500 gold.
+- There are four tiers. They cost 500, 1,250, 2,500 and 4,500 gold. Items of a fifth tier are never sold, you [fuse](#fused-items) them.
 - You carry up to six items, three of them active. Active items go on the keys Z, X and C in the order of their places. Passive items work by themselves, many of them with a cooldown.
 - Some are built from a cheaper item. If you have that one, you only pay the difference and it makes room for the new one.
 - Click your own items to sell them: for the full price while the shop you bought them in is open, later for 60% of it.
 - Against the bot the shop stays open until you press Ready. If you could still buy something that suits your fighter, the first press only says so and the second one starts. Online it closes after 40 seconds (60 before the first round), or as soon as everybody is ready. You see what the others buy.
 - In training everything is free. B opens the shop at any time, and the fight waits.
 
-The shop has five pages, and Q and E go through them:
+The shop has six pages, and Q and E go through them:
 
 - **Recommended** has items that suit your fighter: what to buy first, then, and at the end, and some for certain opponents. "Use as my build" makes your own build out of them.
 - **My build** has up to 24 items in the order you want to buy them, sorted into categories. Every fighter has a build of its own, and the game keeps them. The next item is marked, and a click buys it. A small sheet of paper on an item means that there is a note on it, which you read beside the page when you point at the item.
 - **Weapon**, **Body** and **Abilities** show the items of one group.
+- **Fusions** shows every fused item, its parts and its quest. Click a part to buy it right there.
 
 Press **Edit** to change your build, and "Done" or Esc when you are finished. Until then nothing on the page changes it by accident. While you edit:
 
@@ -720,6 +721,31 @@ Nine imbue items. Each is bound to one ability of yours, and changes only that o
 - Car Battery only fits abilities that do more when they are used twice, so no shields, forms or changes of weapon. The second use comes about 0.3 seconds later, from where you are by then towards where you aim.
 - The key of the ability is on the item, and the item is on the ability. The details of the ability show what it gained.
 
+### Fused items
+
+Twelve items of a fifth tier. No shop sells them and no draft offers them: you fuse them out of finished items, once you have done their quest.
+
+| Group | Item | Fused from | Quest | Cooldown | What it does |
+|---|---|---|---|---|---|
+| Weapon | Stormcaller | Thunder Nail + Hair Trigger | Deal 200 damage with your weapon | Passive, 5 s | +35% attack speed, +20% physical damage. Every 5 seconds your next weapon hit calls down a storm: 16 damage to everybody within 4.5 metres of them and a stun of 0.3 seconds. |
+| Weapon | The Last Bell | Gallows Edge + Seventh Toll | Take down 2 opponents | Passive, 2 s | +55% physical damage. A weapon hit that leaves them below 20% health kills them. Every opponent you take down adds 10% physical damage for the rest of the match, up to five times. |
+| Weapon | Second Self | Late Shadow + Quick Strap | Land 8 hits within 1.5 seconds of a dash | Passive | +20% attack speed, -20% dash cooldown, +10% physical damage. A shadow repeats every attack 0.4 seconds later, from where you stood, with 80% of its damage. |
+| Weapon | Long Verdict | Endless Belt + Marksman | Land 10 weapon hits from 6 metres or more | Passive | +150% max ammo, +10% attack speed, +30% physical damage. Every shot in a row that hits an opponent adds 10% weapon damage. A shot that hits nothing only takes away half of it. |
+| Body | Undying Oath | Grave Refusal + Field Dressing | Let Grave Refusal save your life | Passive, 90 s | +1 health per second, +30% healing received. A blow that would kill you leaves you with 50% health and a shield of 30 for 3 seconds. It deals 15 damage to everybody around and shoves them away, and for 6 seconds you deal 25% more damage and run 30% faster. |
+| Body | Old Rampart | Iron Ribs + Warded Cloak + Bitter Kettle | Take 200 damage | Passive, 9 s | +25 health, -25% duration of effects on you, -32% damage taken. When you are hit, you get a shield of 20 for 3 seconds. |
+| Body | Heartwood | Last Flask + Stubborn Root | Get back 80 health, in any way | Passive, 45 s | +1 health per second, +50% healing received, +10 health. Below 30% health it heals you for 30. Stand still for 0.3 seconds to take root: until you move, you take 50% less damage and heal 5 health per second. |
+| Body | Riftwalkers | Rift Stone + Runner's Greaves | Run 400 metres in fights | Active, 9 s | +20% speed, -35% dash cooldown, -10% ability cooldowns. Slip up to 7.5 metres towards your aim. Nothing hits you on the way, and you run 40% faster for 2 seconds afterwards. |
+| Abilities | Winter Eclipse | Black Sun + Frost Phial | Deal 200 magical damage | Passive, 5 s | +55% magical damage, 25% of magical damage dealt back as health, -18% ability cooldowns. Every 5 seconds your next ability hit bursts around them for 32 damage. Everybody it reaches is slowed by 40% for 1.5 seconds and takes 18% more magical damage for 5 seconds. |
+| Abilities | Broken Hour | Still Hour + Clockwork Charm | Stun opponents 4 times | Active, 32 s | -38% ability cooldowns, -20% dash cooldown, -20% item cooldowns, +20% duration of your effects, +20 health. Stop the hour around you: 24 damage and a stun of 1.4 seconds for everybody within 6 metres. All your abilities but the ultimate are ready again at once. |
+| Abilities | Loaded Coin | Endless Wick + Crooked Coin | Use 25 abilities | Passive, 6 s | +40% duration of your effects, +40% duration of abilities, -15% ability cooldowns, +10% magical damage. An ability has a 35% chance to be ready again at once. Doesn't work for the ultimate. Every 6 seconds, using an ability also gives you a shield of 18 for 3 seconds. |
+| Abilities | The Long Curse | Escalating Exposure + Slowing Hex | Put 15 stacks of Exposed on opponents | Passive, 0.5 s | +25% magical damage, -20% ability cooldowns, +20% duration of your effects. Magical damage you deal leaves a curse on whoever takes it, one every 0.5 seconds at most and with no limit. Each one makes them take 2% more damage of both kinds. All of them go once no new one came for 30 seconds. |
+
+- The quest counts while you carry all the parts, in the fights of the match you are in, and against opponents and not creatures. What you have done stays done, also if you sell a part and buy it again.
+- Beside your gold you see how far the quest is. Once it is done, fuse the item on the page **Fusions**, before any later round. That costs no gold, uses up the parts and leaves you with a free place or two.
+- Sold again, it brings back what its parts would.
+- In a draft, a part of something you have begun turns up more often among the four, and fusing doesn't use up your choice. In a gauntlet, quests go on from fight to fight.
+- In training they are free like everything else, without parts or quests.
+
 ## Play online
 
 Up to six play together, through Steam lobbies: everyone alone, or in two teams.
@@ -804,7 +830,8 @@ Everything the shop sells is in `assets/items.json`, and so are the prices, the 
 - `lasting` at the top of the file defines new lasting effects, as in a character.
 - `boons` at the top of the file are the lasting bonuses that come out of an egg, each with its `stats` and, if you like, its `odds`.
 - `imbue` binds the item to one ability of whoever buys it. It holds what that ability gains: `damage`, `leech`, `cooldown`, `effects`, `abilities`, `size` and `range` as in `stats`, and `twice` to have it go off a second time. A `power` with `cast` or `ability_hit` then only answers to that ability. `"imbue": {}` is enough if the power is all there is.
-- `trick` picks one of the twenty rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
+- `fuse` makes an item of tier 5, which has no `from` and no price: `from` lists the two or more items it takes, `quest` what to do and `amount` how much of it, `about` says so in the shop. Quests are `harm`, `weapon` and `magic` (damage dealt), `taken`, `healed`, `kills`, `ambush` (hits within `range` seconds of a dash), `far` (weapon hits from `range` metres), `saved` (a `fatal` power of a part), `walk` (metres), `stuns`, `casts` and `stacks` (of the lasting effect `what`). Up to 16 fused items fit.
+- `trick` picks one of the rules written in C++ (`enum class Trick` in `src/sim/sim.h`).
 - The picture is `assets/ui/items/ID.png`, an ink drawing that `python tools/item_icons/make.py ID` makes from a 3D model: add a function below `@item("ID")` to `weapon.py`, `body.py` or `abilities.py` there. It needs `pip install bpy==5.3.1 scipy scikit-image shapely Pillow opencv-python-headless` (with the Python version bpy asks for) and, once, `python tools/item_icons/models.py`, which downloads the models that some pictures start from. `--size 360 --samples 10 --out FOLDER` gives a quick look. Any square picture will do instead, and without one the item still works. A sound of its own is the cue `item.ID` in `sounds.json`.
 
 ## Recommend items for a fighter
@@ -862,7 +889,7 @@ Nobody has decided these yet. Each one is a guess.
 | Prize | Every 45 seconds from the 30th on, three seconds to take it, 400 gold. `prize` in the file of the arena, the rest at the top of `src/sim/prize.cpp`. |
 | Mastery | Ten levels, five colours, three titles and three challenges for each fighter, in `assets/ui/mastery.json`. How many points a match brings is in `src/app/progress.cpp`. |
 | Ban and pick | One ban for each, picks in the opposite order, and the seconds for both. |
-| Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
+| Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. The quests and the strength of fused items were set after bot fights: a bot needs two or three rounds for most quests, and about half of the longer matches see one fused. |
 | Builds | The recommended items, chosen after bot fights with every item, 24 places and six categories in a build, notes of up to 100 letters, optional categories, the ability an imbue item is for, one build for each fighter, and sharing as a line of text. |
 | Tollcrabs | Their look and name, 50 and 110 gold for the last blow, how many groups there are, that they come back after 60 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
 | Crates | 15 to 30 gold in each, 26 at the start of a round and a new one every 6 seconds while there are fewer than 30, and that one switch turns off creatures, crates and the prize. `crates` in the file of the arena, the rest at the top of `src/sim/crates.cpp`. |
