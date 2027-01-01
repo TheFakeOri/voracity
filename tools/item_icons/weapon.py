@@ -220,3 +220,45 @@ def _():
         c = cartridge(.23, 1.5, BLACK, nose=.0001); g = crystal(.20, 1.0, seed=int(x * 10) + 9, tip=.55, foot=.2, at=(0, 0, 1.0)); claws = [tube([(.21 * math.cos(a), .21 * math.sin(a), .62), (.25 * math.cos(a), .25 * math.sin(a), .84), (.17 * math.cos(a), .17 * math.sin(a), 1.04)], [.035, .03, .008], BRASS) for a in (.5, 2.07, 3.64, 5.21)]
         group([c, g, claws, ring(.20, .03, BRASS, at=(0, 0, .72), rot=(90, 0, 0)), ring(.235, .025, BLACK, at=(0, 0, .2), rot=(90, 0, 0))], rot=(0, r, 0), at=(x * 1.05, y, h))
 item.pose(tilt=14)
+
+# ---- tier 5, fused
+@item("stormcaller")
+def _():
+    # the nail has become a hammer that the lightning comes to
+    o = [box(1.9, .78, .80, IRON, bevel=.10, at=(0, 0, .95)), box(.34, .92, .94, STEEL, bevel=.06, at=(-.86, 0, .95)), box(.34, .92, .94, STEEL, bevel=.06, at=(.86, 0, .95)), box(.46, .90, .92, BRASS, bevel=.05, at=(0, 0, .95))]
+    o += [cyl(.13, 2.5, DARKWOOD, at=(0, 0, -.62), bevel=.03), cyl(.18, .22, BRASS, at=(0, 0, -1.84), bevel=.05), ball(.17, BRASS, at=(0, 0, -2.0))]
+    o += [ring(.145, .035, LEATHER, at=(0, 0, z), rot=(94, 0, 0)) for z in np.linspace(-1.6, -.7, 9)] + [rivet(.07, STEEL, at=(x, -.46, z)) for x in (-.13, .13) for z in (.72, 1.18)]
+    group(o, rot=(0, 28, 0)); c = rgb("7ab8ff")
+    bolt((-1.55, -.35, 1.55), (-.95, -.45, -1.35), c, 3, r=.050, wild=.24, power=8., arms=0); bolt((1.75, -.3, .45), (.95, -.45, -1.6), c, 8, r=.045, wild=.22, power=8., arms=0)
+item.pose(tilt=12, turn=-20, bright=.10)
+
+@item("last_bell")
+def _():
+    # a black bell, and the axe that rings it
+    p = [(0, 1.02), (.18, 1.02), (.34, .95), (.45, .78), (.50, .5), (.55, .1), (.66, -.25), (.86, -.55), (.98, -.72), (.99, -.80), (.92, -.84), (.80, -.76), (.62, -.5), (.4, .3), (0, .7)]; dark = mat(rgb("3a3c46"), 1, .38, dark=.5, vary=.8, scale=3, bump=.12, wear=rgb("b0b4c0"), wide=.05)
+    b = [lathe(p[:9], dark, curve=True, sharp=60), lathe(p[8:], dark, sharp=60), ring(.17, .06, dark, at=(0, 0, 1.17))] + [ring(r, .035, GOLD, at=(0, 0, z), rot=(90, 0, 0)) for r, z in ((.515, .52), (.53, .40), (.875, -.52), (.95, -.64))]
+    b += [tube([(0, 0, .6), (-.05, 0, -.3), (-.08, 0, -.86)], .05, IRON), ball(.21, GOLD, at=(-.1, 0, -1.02))]; group(b, rot=(0, 14, 0), at=(-.28, .35, .05), size=1.12)
+    a = [cyl(.085, 3.3, DARKWOOD, bevel=.03), ball(.12, IRON, at=(0, 0, -1.68))] + edged([(.02, .62), (.02, 1.30), (.34, 1.38), (.72, 1.66), (.98, 1.25), (1.02, .88), (.86, .46), (.62, .18), (.32, .54)], .14, .16, STEEL) + [box(.30, .26, .74, IRON, bevel=.04, at=(0, 0, .96))]
+    group(a, rot=(0, 40, 0), at=(.15, -.85, -.35))
+item.pose(tilt=10, turn=-14, bright=.14)
+
+@item("second_self")
+def _():
+    # one hilt, a blade of steel, and its shadow
+    shade = mat(rgb("4b3f8c"), .2, .35, dark=.5, vary=.6, scale=3, bump=.05, wear=rgb("9a8cf0"), wide=.05); h = [(-.20, .42), (-.24, 1.1), (-.16, 1.75), (0, 2.25), (.16, 1.75), (.24, 1.1), (.20, .42)]
+    o = list(edged(h, .13, .13, STEEL)) + group(edged(h, .13, .13, shade), rot=(0, 180, 0)) + [cyl(.11, .84, DARKLEATHER, bevel=.02)]
+    o += [ring(.118, .03, LEATHER, at=(0, 0, z), rot=(96, 0, 0)) for z in np.linspace(-.26, .26, 6)] + [ring(.52, .065, GOLD)] + [ball(.11, GOLD, at=(x, 0, 0)) for x in (-.52, .52)] + [box(.56, .2, .13, GOLD, bevel=.04, at=(0, 0, z)) for z in (-.44, .44)]
+    group(o, rot=(0, 38, 0))
+item.pose(bright=.14)
+
+@item("long_verdict")
+def _():
+    # a pair of scales, with a round for its pillar
+    cartridge(.24, 2.7, at=(0, 0, .05), nose=.34); cyl(.62, .16, WOOD, at=(0, 0, -1.36), bevel=.05); cyl(.44, .14, BRASS, at=(0, 0, -1.24), bevel=.04)
+    b = [box(2.7, .13, .13, BRASS, bevel=.04), ball(.16, GOLD, at=(0, -.05, 0)), *[ball(.10, GOLD, at=(x, 0, 0)) for x in (-1.35, 1.35)]]; group(b, rot=(0, 9, 0), at=(0, -.30, .62))
+    for s, z in ((-1, .80), (1, .40)):
+        x = s * 1.33; [tube([(x, -.3, z), (x + d, -.3 + e, z - 1.0)], .018, IRON, exact=True) for d, e in ((-.48, 0), (.48, 0), (0, -.44))]
+        lathe([(0, -.26), (.30, -.20), (.52, 0), (.48, 0), (.26, -.15), (0, -.20)], BRASS, at=(x, -.3, z - 1.0), curve=False)
+    for i, x in enumerate((-.20, .0, .20)): cartridge(.085, .62, at=(1.33 + x, -.34 - .04 * i, -.42), rot=(0, (i - 1) * 9, 0))
+    ball(.17, mat(rgb("8c1512"), 0, .3, bump=0), at=(-1.33, -.34, -.16))
+item.pose(tilt=10, turn=-10, bright=.16)

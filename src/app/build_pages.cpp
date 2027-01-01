@@ -51,7 +51,7 @@ std::vector<ShopPage::Tile> ShopPage::shelfTiles(const ShopDef& s, int group) {
   std::vector<Tile> all;
   int at[kTiers]{};
   for (size_t i = 0; i < s.items.size(); ++i)
-    if (const ItemDef& d = s.items[i]; d.group == group) all.push_back({int(i), {{kShelfLeft + pitch * float(at[d.tier - 1]++), kShelfTop + kShelfRow * float(d.tier - 1)}, glm::vec2(kShelfIcon)}, {}});
+    if (const ItemDef& d = s.items[i]; d.group == group && d.tier <= kTiers) all.push_back({int(i), {{kShelfLeft + pitch * float(at[d.tier - 1]++), kShelfTop + kShelfRow * float(d.tier - 1)}, glm::vec2(kShelfIcon)}, {}});
   return all;
 }
 struct ShopPage::Laid {
@@ -111,7 +111,11 @@ std::vector<ShopPage::Command> ShopPage::commands(const Builds& builds, const st
 void ShopPage::listChoices(std::vector<Choice>& list, const Ui& ui, const World& w, const Fighter& f, const Builds& builds) const {
   const std::string& who = w.def(f.self).id;
   const auto add = [&](int id, Box b, bool enabled) { list.push_back({id, pixels(ui, b), enabled}); };
-  if (tab_ >= Groups) for (const Tile& t : groupTiles(w.shop(), tab_ - Groups)) add(t.item, t.box.grown(4), true);
+  if (tab_ == Fusions) {
+    for (const Tile& t : fusionTiles(w.shop())) add(t.item, t.box, true);
+    int n = 0;
+    for (const Tile& t : partTiles(w.shop())) add(kOfFusion + n++, t.box.grown(3), true);      // over the cards
+  } else if (tab_ >= Groups) for (const Tile& t : groupTiles(w.shop(), tab_ - Groups)) add(t.item, t.box.grown(4), true);
   else if (tab_ == Recommended) {
     const Advice a = adviceFor(builds.advice, w, f);
     for (const Tile& t : adviceTiles(a)) add(t.item, t.box.grown(4), true);
@@ -135,6 +139,7 @@ int ShopPage::itemAt(int id, const World& w, const Fighter& f, const Builds& bui
   if (id < 0) return -1;
   if (id < kPlaces) return size_t(id) < w.shop().items.size() ? id : -1;
   if (id < kPlaces + kItems) return f.items[id - kPlaces] - 1;
+  if (id >= kOfFusion) { const std::vector<Tile> all = partTiles(w.shop()); return size_t(id - kOfFusion) < all.size() ? all[size_t(id - kOfFusion)].item : -1; }
   const Build b = builds.of(w.def(f.self).id).all();
   return id >= kPlanned && size_t(id - kPlanned) < b.size() ? b[size_t(id - kPlanned)] : -1;
 }

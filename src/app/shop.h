@@ -25,7 +25,7 @@ void drawItem(Ui&, const Content&, int item, Box, float tone, bool lit = false);
 // what the pointer is on, and below what one owns. It only asks for things; whether they happen is up to the world.
 class ShopPage {
 public:
-  enum Tab { Recommended, Mine, Groups, kTabs = Groups + kItemGroups };                                     // one more for each group of items
+  enum Tab { Recommended, Mine, Groups, Fusions = Groups + kItemGroups, kTabs };                            // one for each group of items
   void reset() { const int tab = tab_; *this = {}; tab_ = tab; }        // the next time it opens where it was left
   void update(const InputLayer&, glm::vec2 pointer, glm::vec2 screen, const World&, int me, Builds&, float dt);
   void ask(uint8_t order) { orders_.push_back(order); }                 // besides what the player clicks
@@ -54,10 +54,18 @@ private:
   static Box done();
   static Box tabBox(int tab);
   struct Tile { int item; Box box; std::string note; };
-  static constexpr int kPlaces = 1000, kReady = 2000, kTab = 3000, kShelf = 3100, kButton = 3200, kPlanned = 3300, kName = 3400, kInto = 3500;       // ids of choices, besides the items: what one owns, the big button, the tabs, the groups of the shelf, the buttons of a page, the items in the build, the names of its categories and the free places at their ends
+  static constexpr int kPlaces = 1000, kReady = 2000, kTab = 3000, kShelf = 3100, kButton = 3200, kPlanned = 3300, kName = 3400, kInto = 3500, kOfFusion = 3600;       // ids of choices, besides the items: what one owns, the big button, the tabs, the groups of the shelf, the buttons of a page, the items in the build, the names of its categories and the free places at their ends
   static bool related(const ShopDef&, int item, int looked);           // one is a part of the other
   static int widest(const ShopDef&, int group);                        // how many items the fullest tier of the group has
   static std::vector<Tile> groupTiles(const ShopDef&, int group);
+  // What can only be fused, in fusions.cpp: a card for each, with its parts and its quest.
+  static std::vector<Tile> fusionTiles(const ShopDef&);                // the boxes are those of the cards
+  static std::vector<Tile> partTiles(const ShopDef&);                  // their parts, which can be bought right there, one card after the other
+  void drawFusions(Ui&, const Content&, const World&, const Fighter&, const Builds&, int looked) const;
+  float detailFusion(Ui&, const Content&, const World&, const Fighter&, int item, float x, float y, float wide) const;     // returns where it ends
+  static std::vector<int> begun(const World&, const Fighter&);         // all whose parts it has
+  static Box chip(int n);                                              // for one of those, below the cards of a draft
+  void drawChips(Ui&, const Content&, const World&, const Fighter&) const;
   void buy(const World&, const Fighter&, const Builds&, int item);
   void details(Ui&, const Content&, const World&, const Fighter&, const Builds&, int item, int place, bool plans) const;       // plans: a click would put it into the build
   void drawTabs(Ui&) const;

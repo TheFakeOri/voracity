@@ -19,6 +19,7 @@ struct MatchPlan { int me = 0, rival = 1, rounds = 3, level = 1; bool training =
   bool run = false;                             // a fight of the gauntlet: one round against one bot, with the items of the fights before it
   int stage = 1;                                // the how manyeth
   std::array<uint8_t, kItems> items{}, imbued{};      // as in Fighter
+  std::array<float, kFusions> quests{};
   bool practice = false;                        // training with somebody who says what to do
   int yard = 0;                                 // the map for that: a small one, where the dummy stands close by
   int place() const { return practice ? yard : training ? 0 : map; }
@@ -35,6 +36,7 @@ struct Gauntlet {
   int me = 0, level = 1, stage = 1, lives = kLives;      // level: of the bots in the middle of it
   std::array<int, kFights> foes{};
   std::array<uint8_t, kItems> items{}, imbued{};
+  std::array<float, kFusions> quests{};
   enum class Last { None, Won, Lost, Left } last = Last::None;
   bool best = false;                            // it is over, and nobody came further with this fighter
   int beaten() const { return stage - 1; }

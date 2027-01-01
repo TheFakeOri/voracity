@@ -259,3 +259,48 @@ def _():
     for i, (x, z) in enumerate(((0, .0), (0, .27), (0, -.27), (.235, .135), (-.235, .135), (.235, -.135), (-.235, -.135))): cyl(.135, .10, c, seg=6, smooth=False, rot=(90, 0, 0), at=(x, -.34, z + .02), bevel=.02, size=(1, 1, 1))
     for i in range(12): a = 2 * math.pi * i / 12; rivet(.055, GOLD, at=(.88 * math.cos(a), -.31, .88 * math.sin(a)))
 item.pose(turn=-16, tilt=10)
+
+# ---- tier 5, fused
+@item("undying_oath")
+def _():
+    # a heart of iron that has been broken, mended, and burns again
+    f = D.fused(.05, D.both(D.ball((.43, 0, .30), (.50, .40, .50))), D.both(D.line([(.40, 0, .22), (.24, 0, -.35), (0, 0, -1.05)], [.42, .36, .06])), D.line([(0, 0, -.05), (0, 0, -.5)], [.40, .34])); iron = mat(rgb("7a2420"), .5, .36, dark=.5, vary=.8, scale=2.5, bump=.14, wear=rgb("e09070"), wide=.05)
+    cast(f, (-1.1, -.8, -1.3), (1.1, .8, 1.0), iron, res=110); tube([(.00, -.40, .36), (-.14, -.44, .14), (.12, -.45, -.08), (-.08, -.43, -.34), (.06, -.36, -.62)], .050, GOLD, exact=True)
+    for z, r in ((.20, 24), (-.06, -20), (-.34, 22)): box(.52, .12, .10, GOLD, bevel=.03, at=(0, -.46, z), rot=(0, r, 0))
+    for x, h, w in ((0, 1.25, .32), (-.38, .78, .22), (.39, .85, .23)): flame(h, w, at=(x, .10, .45 if x == 0 else .66), lean=.08 if x >= 0 else -.08)
+    o = [cyl(.05, .8, IRON, at=(0, 0, 0)), *edged([(-.13, -1.5), (-.17, -.5), (.17, -.5), (.13, -1.5), (0, -1.95)], .09, .08, STEEL), box(.62, .14, .11, GOLD, bevel=.03, at=(0, 0, -.45)), ball(.11, GOLD, at=(0, 0, .42))]; group(o, rot=(0, 62, 0), at=(1.0, .40, .62), size=1.05)
+item.pose(tilt=8, turn=-10, bright=.12)
+
+@item("old_rampart")
+def _():
+    st = mat(rgb("8b8d86"), 0, .85, dark=.5, vary=.9, scale=3, bump=.35, fine=.3, wear=rgb("c9cbc0"), wide=.05); dk = mat(rgb("15140f"), 0, .9, bump=0, grime=0)
+    cyl(.86, 2.1, st, at=(0, .2, -.25), r2=.78, bevel=.04); cyl(1.0, .34, st, at=(0, .2, .92), bevel=.05); cyl(1.02, .16, st, at=(0, .2, -1.28), bevel=.05)
+    for i in range(9): a = 2 * math.pi * (i + .25) / 9; box(.34, .24, .40, st, bevel=.045, at=(.86 * math.cos(a), .2 + .86 * math.sin(a), 1.24), rot=(0, 0, math.degrees(a) + 90))
+    for x, z in ((-.5, .45), (.5, .45)): box(.11, .2, .38, dk, bevel=.01, at=(x, -.47, z))
+    s = [(-.66, .62), (-.30, .70), (0, .80), (.30, .70), (.66, .62), (.66, .0), (.50, -.45), (0, -.90), (-.50, -.45), (-.66, .0)]; face = mat(rgb("4c6a3c"), .1, .45, dark=.5, vary=.7, scale=3, bump=.1, wear=rgb("9ab87c"), wide=.05)
+    g = [plate([(x * 1.14, z * 1.13) for x, z in s], .12, STEEL, bevel=.04), plate(s, .13, face, bevel=.04, at=(0, -.06, 0)), box(.15, .10, 1.45, STEEL, bevel=.03, at=(0, -.14, -.05)), box(1.20, .10, .15, STEEL, bevel=.03, at=(0, -.14, .18)), rivet(.16, BRASS, at=(0, -.19, .18))]
+    group(g, at=(0, -.98, -.52), size=1.08)
+item.pose(tilt=14, turn=-18, bright=.02)
+
+@item("heartwood")
+def _():
+    bark = mat(rgb("7a4a26"), 0, .8, dark=.4, vary=.9, scale=3, bump=.45, fine=.4, wear=rgb("c08a50"), wide=.05, stretch=(3, 3, .7)); green = mat(rgb("5f9a34"), 0, .5, dark=.55, vary=.7, scale=3, bump=.1, sub=.1)
+    f = D.fused(.05, D.both(D.ball((.43, 0, .30), (.50, .40, .50))), D.both(D.line([(.40, 0, .22), (.24, 0, -.35), (0, 0, -1.05)], [.42, .36, .15])), D.line([(0, 0, -.05), (0, 0, -.5)], [.40, .34]))
+    cast(f, (-1.1, -.8, -1.3), (1.1, .8, 1.1), bark, res=120, rough=.022, seed=3)
+    for i, p in enumerate(([(0, -.1, -.8), (-.25, -.25, -1.15), (-.75, -.2, -1.35), (-1.2, -.1, -1.62)], [(0, -.1, -.8), (.28, -.2, -1.1), (.70, -.2, -1.45), (1.18, -.1, -1.50)], [(0, 0, -.85), (-.05, -.15, -1.3), (-.30, -.2, -1.78)], [(0, 0, -.85), (.12, -.1, -1.35), (.38, -.1, -1.85)])): twig(p, .12, bark, i)
+    hot = light(rgb("ffb040"), 4., rgb("e06010"))
+    for r in (.13, .27, .41): tube([(r * 1.25 * math.cos(a) * (1 - .1 * math.sin(a)), -.45, -.10 + r * 1.05 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)], .036, hot, closed=True, exact=True)
+    for i, (x, r, l) in enumerate(((-.10, -24, .85), (.10, 26, .78), (-.52, -58, .62), (.55, 60, .62))): twig([(x * .6, 0, .40), (x, -.02, .95)], .045, bark, 9 + i); leaf(l, .44, green, at=(x, -.05, .85), rot=(0, r, 0))
+item.pose(tilt=8, turn=-10, bright=.14)
+
+@item("riftwalkers")
+def _():
+    f = D.fused(.13, D.rod((0, 0, 1.25), (0, 0, .1), .37, .34), D.ball((-.02, 0, -.25), (.40, .34, .42)), D.line([(.0, 0, -.12), (.40, 0, -.32), (.80, 0, -.44), (1.05, 0, -.48)], [.36, .33, .30, .24]), D.ball((.88, 0, -.45), (.42, .36, .25)))
+    top = lambda p: np.maximum(np.maximum(f(p), p[..., 2] - 1.15), -.62 - p[..., 2]); hide = mat(rgb("4a4466"), 0, .5, dark=.5, vary=.8, scale=3, bump=.15, wear=rgb("9a90c8"), wide=.05); hot = light(rgb("a070ff"), 4.5, rgb("5a28d8"))
+    sole = [(-.42, .0), (-.38, .26), (-.1, .32), (.3, .30), (.8, .38), (1.14, .30), (1.33, .0), (1.14, -.30), (.8, -.38), (.3, -.30), (-.1, -.32), (-.38, -.26)]
+    o = [cast(D.cut(.02, top, D.rod((0, 0, 1.6), (0, 0, .35), .30, .27)), (-.6, -.55, -.8), (1.5, .55, 1.4), hide, res=110, rough=.010, seed=5), plate(sole, .13, STEEL, curve=True, bevel=.03, rot=(90, 0, 0), at=(0, 0, -.70)), box(.56, .6, .24, STEEL, bevel=.05, at=(-.13, 0, -.84))]
+    o += [ring(.385, .08, STEEL, at=(0, 0, 1.10), rot=(90, 0, 0), flat=1.6), strap([(-.40, -.02, .22), (-.2, -.34, .20), (.2, -.37, .16), (.42, -.12, .14), (.44, .1, .14)], .04, .17, DARKLEATHER, up=(0, 0, 1)), group([buckle(.10, .11, .028, BRASS)], at=(.02, -.40, .18))]
+    o.append(tube([(-.02, -.39, .98), (.10, -.39, .80), (-.06, -.385, .62), (.06, -.38, .44)], .030, hot, exact=True))
+    for i, (l, r, z) in enumerate(((1.45, -62, .30), (1.15, -80, .02), (.85, -100, -.24))): o.append(group([crystal(.17, l, sides=5, seed=i, tip=.5, foot=.1, at=(0, 0, l / 2))], rot=(0, r, 0), at=(-.34, -.05, z)))
+    group([x for y in o for x in (y if isinstance(y, list) else [y])], rot=(0, -8, 0))
+item.pose(turn=14, tilt=14, bright=.16)

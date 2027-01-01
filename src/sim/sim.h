@@ -511,6 +511,7 @@ struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYa
 constexpr int kMostAmmo = 250;                   // fits Fighter::magazine
 constexpr float kMostExtent = 3;                 // no ability gets larger than this many times its usual size, or reaches farther
 constexpr int kItems = 6, kItemKeys = 3, kTiers = 4, kItemGroups = 3, kChoices = 4, kBoons = 12;     // an owner can carry this many, and this many of them with a key; a draft offers kChoices
+constexpr int kFused = kTiers + 1, kFusions = 16;   // the tier that can't be bought, see FuseDef; the most items it can have
 // Some items have a rule of their own, written in items.cpp. What TrickDef's numbers mean depends on it; Fighter::itemTally and the others next to it are what it remembers.
 enum class Trick : uint8_t { None,
   Count,       // every `most`th attack deals `amount` more damage
@@ -528,13 +529,15 @@ enum class Trick : uint8_t { None,
   Mark,        // every hit of the weapon that deals physical damage leaves what `apply` says
   Scars,       // the share of health that is missing counts as resistance to magical damage, up to `most`
   Double,      // the key adds `amount` times the stacks of every harmful effect on the opponent closest to the aim, within `range`, and at least one. No effect gets more than it can have
-  Streak,     // its `stats` count once for each shot in a row that hit an opponent, up to `most` times. For weapons that need ammo
+  Streak,      // its `stats` count once for each shot in a row that hit an opponent, up to `most` times. One that hits nothing leaves the share `start` of them. For weapons that need ammo
   Arsenal,     // each time its power goes off its `stats` count for `time` seconds, and every shot of the weapon does `amount` more, as magical damage
   Expose,      // whoever its owner does magical damage to, in whatever way, gets what `apply` says. Its power (When::Own) says how long until the next one; everybody who is struck in the same step gets it
   Giant,       // every bullet of the weapon that hits does `amount` of the opponent's full health more, but all pellets of one shot together no more than `most` bullets. For weapons that need ammo
   Egg,         // worth `start` of its price, and `amount` gold more for each second of a round. Hatching it, with the key within `time` seconds or by selling it, pays that and
                // gives one of ShopDef::boons for every `most` gold it has gained. It is used up by that. Nothing for a draft, where there is no gold
-  Hex };       // the key puts what `apply` says on the opponent closest to the aim, within `range`
+  Hex,         // the key puts what `apply` says on the opponent closest to the aim, within `range`
+  Reaper,      // each opponent its owner takes down adds its `stats` once more, up to `most` times; stays for the match
+  Hour };      // the key also makes all abilities but the ultimate ready again
 struct TrickDef { Trick kind = Trick::None; float amount = 0, time = 0, most = 0, range = 0, start = 0; Stats stats, other; std::vector<Apply> apply; };
 // What sets a power off. Hit: any blow lands, Blow: one of the weapon, Spell: one of an ability or a creature. Hurt: takes a blow. Low: falls
 // below `share` of its health. Fatal: would have died, and stands with `share` of its health instead. Cast: uses a skill or the ultimate. Start: of a round.
@@ -546,9 +549,28 @@ struct PowerDef { When when = When::Never; float cooldown = 10, share = 0;
   // When a bot presses the key: an opponent is closer than `range`, farther away, the bot is badly hurt, or something holds it.
   enum class Bot : uint8_t { Near, Far, Hurt, Held } bot = Bot::Near; float range = 5;
   bool exists() const { return when != When::Never; } };
+// What somebody has to do, while carrying everything that an item is fused from, before it can be. All of it counts opponents, not what lives in the arena or was called by somebody.
+enum class Quest : uint8_t { None,
+  Harm,        // damage dealt, in any way
+  Weapon,      // damage dealt with the weapon
+  Magic,       // magical damage dealt
+  Taken,       // damage taken
+  Healed,      // health that came back, in any way
+  Kills,       // opponents taken down
+  Ambush,      // hits within `range` seconds of a dash, one for each dash
+  Far,         // shots and blows of the weapon that hit from `range` metres away or more
+  Saved,       // times that an item kept its owner alive
+  Walk,        // metres on foot
+  Stuns,       // opponents stunned
+  Casts,       // skills and ultimates used
+  Stacks };    // stacks of the lasting effect `what` put on opponents
+struct FuseDef { std::vector<std::string> from; std::vector<int> parts;     // the items it takes; all of them are gone afterwards
+  Quest quest = Quest::None; float amount = 1, range = 0; std::string what, about; int index = -1;      // about: the quest in words; index: of `what` among the lasting effects
+  int place = -1;                              // in Fighter::quests
+  bool exists() const { return !parts.empty(); } };
 struct ItemDef { std::string id, name, icon, about, best; int tier = 1, group = 0;    // group: 0 weapon, 1 body, 2 abilities
   std::string from; int part = -1;             // made out of this item of a lower tier, which then counts towards the price
-  Stats stats; PowerDef power; TrickDef trick;
+  Stats stats; PowerDef power; TrickDef trick; FuseDef fuse;      // fuse: only for those of tier kFused
   // An item that is bound to one ability of whoever buys it, see Fighter::imbued. `gift` counts for that one alone (its damage, leech, cooldown, effects and abilities),
   // and a power that goes off with "cast" or "ability_hit" only does so with it.
   bool imbue = false; Stats gift;
@@ -561,6 +583,8 @@ struct ShopDef { int price[kTiers]{500, 1250, 2500, 4500};
   // The draft, for matches without gold: before each round everybody gets kChoices items of the same tier to choose one from.
   std::vector<int> draftTiers{1, 2, 3, 3, 4}; float draftSeconds = 25;   // of each round, the last one for all after it; how long there is to choose between two players, before the first round half as long again
   std::vector<ItemDef> items; std::vector<LastingDef> lasting;
+  std::vector<int> fused;                      // all that can be fused
+  int value(int item) const;                   // what it costs, or what everything it is fused from does
   int find(const std::string& id) const { for (size_t i = 0; i < items.size(); ++i) if (items[i].id == id) return int(i); return -1; } };
 bool loadShop(const std::string& path, ShopDef&, std::string& error);
 bool link(ShopDef&, const std::vector<CharacterDef>&, std::string& error);
@@ -571,7 +595,7 @@ constexpr uint8_t kImbue = 201, kSell = 240, kDone = 250, kNotDone = 251, kGoThe
 inline uint8_t buying(int item) { return uint8_t(item + 1); }
 inline uint8_t selling(int place) { return uint8_t(kSell + place); }
 inline uint8_t imbuing(int place, int slot) { return uint8_t(kImbue + place * (kInputSlots - 1) + slot - 1); }      // binds what is in this place to the ability of this slot, any but the attack
-enum class Deal : uint8_t { Fine, Closed, Owned, Poor, Full, Keys, Useless };       // why something can't be bought: not on sale, no gold, no room, no key left, no ability it could be bound to
+enum class Deal : uint8_t { Fine, Closed, Owned, Poor, Full, Keys, Useless, Parts, Quest };       // why something can't be bought: not on sale, no gold, no room, no key left, no ability it could be bound to; or why it can't be fused: something is missing, the quest isn't done
 
 struct PropDef { std::string model; glm::vec3 pos{0}; float yaw = 0; glm::vec3 scale{1}; bool shadow = true, thin = false; float reach = 0;
   Stuff stuff = Stuff::None; float health = 0, size = .3f;   // for what stands around without being in anybody's way: health above zero = it can be broken, size: its radius
@@ -729,6 +753,7 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t imbued[kItems]{};                                // the Slot of the ability that an item with ItemDef::imbue is bound to, 0 = none
   int8_t called = -1;                                      // creatures: the Slot of the ability that called them
   uint16_t boons[kBoons]{};                                // how much of each of ShopDef::boons it has for good, in quarters
+  float quests[kFusions]{}, lunged = 0;                    // how far it is with each quest, see FuseDef::place; seconds left in which a hit counts as an ambush
   bool monster() const { return brain == Brain::Creature && !fly && !twin; }  // called by somebody, or at home here: nobody who plays
   int worth[kItems]{}, gold = 0; bool done = false;        // what each sells for; done: has finished shopping
   uint8_t choices[kChoices]{};                             // in a draft: what there is to choose from in this round, as in `items`
@@ -857,7 +882,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Rehearsing  fighter, pos: out of the world to plan, amount = seconds. Enacted: back, and other = the self that does it now
 //  Stilled     fighter, slot, pos = the middle of its bubble, amount = seconds. Stirred: time goes on there, amount = shots that hung in it
 //  Caught      fighter = whose shot was stopped in a bubble, other = whose bubble, pos, dir = where it will fly on to, slot
-//  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold
+//  ShopOpened, ShopClosed. Bought, Sold: fighter, item, fx = its id, amount = gold. Fused: fighter, item, fx. Quested: the same, its quest is done
 //  Earned      fighter, pos = where it came from, amount = gold
 //  Hatched     fighter, item, pick = the place in ShopDef::boons of what it got, amount = how much of it, other = how many came before it. One for each
 //  ItemUsed    fighter, item, pos, dir, fx = its id, amount = seconds until it is ready again. ItemSprung: the same for one that went off by itself, other = who was struck
@@ -873,7 +898,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
   Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Unrolled, Recalled, Startled, Battered, Crumbled,
   Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Caught,
-  Maddened, Entranced, Woken, Scripting, Shelved, Scripted, OffScript, Beheld, Dented, Smashed };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
+  Maddened, Entranced, Woken, Scripting, Shelved, Scripted, OffScript, Beheld, Dented, Smashed, Fused, Quested };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; bool then = false; };      // then: in the past behind a window, where only whoever has gone through it sees it
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -1027,13 +1052,17 @@ public:
   int keyed(const Fighter& f, int key) const { for (int i = 0; i < kItems; ++i) if (const ItemDef* d = item(f, i); d && d->power.when == When::Key && key-- == 0) return i; return -1; }   // the place that this key uses, or -1
   // A match that goes on where others ended: so many rounds of a draft are over already, `fighter` carries what it had, and each bot what it would have
   // drafted until then. After market() and seat(), before the first step.
-  void resume(int rounds, int fighter, const uint8_t (&items)[kItems], const uint8_t (&imbued)[kItems]);
+  void resume(int rounds, int fighter, const uint8_t (&items)[kItems], const uint8_t (&imbued)[kItems], const float* quests = nullptr);     // quests: kFusions of them
   bool betweenRounds() const { return market_ == Market::Rounds || market_ == Market::Draft; }
   int draftTier() const { const std::vector<int>& t = shop().draftTiers; return t.empty() ? 1 : t[std::min(size_t(round_ - 1 + ahead_), t.size() - 1)]; }   // of what is offered before this round
   int placeFor(const Fighter& f, int item) const;            // where it would go, or -1 if there is no room. In a draft the weakest one makes room
   Deal takes(const Fighter& f, int item) const;              // whether it could carry it, whatever it costs
   int price(const Fighter& f, int item) const;               // less what its part is worth, if that is there
   Deal deal(const Fighter& f, int item) const;
+  bool fuses(int item) const { return market_ != Market::Open && shop().items[size_t(item)].fuse.exists(); }     // is made out of others. In training it can simply be taken
+  bool parts(const Fighter& f, int item) const;              // has everything that this one is fused from
+  float quest(const Fighter& f, int item) const;             // how much of its quest is done, up to FuseDef::amount
+  int meant(const Fighter& f, int item) const;               // the one that it could fuse this one into, because it has everything for it, or -1
   bool suits(const Fighter& f, int item) const;              // whether it is of any use to it: more ammo is nothing for a sword
   bool imbues(const Fighter& f, int item, int slot) const;   // whether this item can be bound to the ability in this slot
   int bestFor(const Fighter& f, int item) const;             // the Slot that a bot would choose, and that it is bound to until the player has chosen. 0 = none

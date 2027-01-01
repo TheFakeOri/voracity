@@ -123,12 +123,13 @@ void Front::results(const MatchReport& r, Progress::Gain gain) {
 
 MatchPlan Front::fight() const {
   MatchPlan p = plan;
-  if (p.run) p.rounds = 1, p.draft = true, p.training = p.practice = false, p.level = run_.levelOf(run_.stage), p.stage = run_.stage, p.items = run_.items, p.imbued = run_.imbued;
+  if (p.run) p.rounds = 1, p.draft = true, p.training = p.practice = false, p.level = run_.levelOf(run_.stage), p.stage = run_.stage, p.items = run_.items, p.imbued = run_.imbued, p.quests = run_.quests;
   return p;
 }
 void Front::fought(const MatchReport& r, bool won, Progress::Gain gain, const Fighter& f) {
   report_ = r, gain_ = std::move(gain), fought_ = run_.levelOf(run_.stage);
   for (size_t i = 0; i < run_.items.size(); ++i) run_.items[i] = f.items[i], run_.imbued[i] = f.imbued[i];
+  std::copy(std::begin(f.quests), std::end(f.quests), run_.quests.begin());
   run_.last = won ? Gauntlet::Last::Won : Gauntlet::Last::Lost;
   if (won) ++run_.stage; else --run_.lives;
   if (run_.done() || run_.lives <= 0) run_.on = false, run_.best = progress_.ran(run_.me, run_.beaten());

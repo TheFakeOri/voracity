@@ -2191,7 +2191,7 @@ struct Bench {
 
 TEST(items, the_shipped_ones) {
   const ShopDef s = shelf();
-  int tiers[kTiers]{}, groups[kItemGroups]{}, keys = 0, waiting = 0, tricks = 0;
+  int tiers[kFused]{}, groups[kItemGroups]{}, keys = 0, waiting = 0, tricks = 0;
   std::set<Trick> kinds;
   for (const ItemDef& d : s.items) {
     ++tiers[d.tier - 1], ++groups[d.group];
@@ -2201,9 +2201,9 @@ TEST(items, the_shipped_ones) {
     CHECK(d.power.cooldown > 0 && (d.about.empty() || d.about.back() == '.'));
     CHECK(d.about.empty() == (!d.power.exists() && d.trick.kind == Trick::None && !d.twice));      // plain numbers explain themselves
   }
-  CHECK(s.items.size() == 68 && tricks == 21 && kinds.size() == 21);
-  CHECK(groups[0] == 22 && groups[1] == 19 && groups[2] == 27);
-  CHECK(tiers[0] == 16 && tiers[1] == 23 && tiers[2] == 17 && tiers[3] == 12);
+  CHECK(s.items.size() == 80 && tricks == 28 && kinds.size() == 23);
+  CHECK(groups[0] == 26 && groups[1] == 23 && groups[2] == 31);
+  CHECK(tiers[0] == 16 && tiers[1] == 23 && tiers[2] == 17 && tiers[3] == 12 && tiers[4] == 12);
   CHECK(std::count_if(s.items.begin(), s.items.end(), [](const ItemDef& d) { return d.imbue; }) == 9);
   CHECK(keys >= 8 && waiting >= 8);
   for (int t = 1; t < kTiers; ++t) CHECK(s.price[t] > s.price[t - 1]);
@@ -2213,6 +2213,148 @@ TEST(items, the_shipped_ones) {
   CHECK(link(linked, none, err));
   linked.items[0].from = "nothing";
   CHECK(!link(linked, none, err) && err.find("nothing") != std::string::npos);
+}
+// ---- fusions
+TEST(items, what_can_be_fused) {
+  ShopDef s = shelf();
+  std::string err;
+  CHECK(link(s, {}, err) && s.fused.size() == 12);
+  std::set<Quest> quests;
+  std::set<int> used;
+  for (const int i : s.fused) {
+    const ItemDef& d = s.items[size_t(i)];
+    CHECK(d.tier == kFused && d.fuse.parts.size() == d.fuse.from.size() && d.fuse.parts.size() >= 2 && s.fused[size_t(d.fuse.place)] == i);
+    quests.insert(d.fuse.quest);
+    int all = 0;
+    for (const int part : d.fuse.parts) {
+      const ItemDef& p = s.items[size_t(part)];
+      CHECK(used.insert(part).second && !p.imbue && p.tier <= kTiers);      // no item goes into two of them
+      for (const int other : d.fuse.parts) CHECK(p.part != other);          // or one could not carry both
+      all += s.value(part);
+    }
+    CHECK(s.value(i) == all && all >= 2500);
+    CHECK(d.fuse.quest == Quest::Saved || d.fuse.quest == Quest::Ambush || d.fuse.about.find(std::to_string(int(d.fuse.amount))) != std::string::npos);
+  }
+  CHECK(quests.size() == 12);
+}
+namespace {
+// Two players between whom the rounds pass quickly, with the shop open.
+struct Forge {
+  World w;
+  Input in[2];
+  std::vector<Event> seen;
+  explicit Forge(Market m = Market::Rounds) : w(flat(), {Bench::armed(brawler())}, 7, rich()) {
+    w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(0, 1, Brain::Human, {.3f, 0});
+    w.market(m), w.playTo(9), w.opening(1);
+    in[0].aim = {.3f, 0}, in[1].aim = {.3f, 5};
+    shop();
+  }
+  static ShopDef rich() { ShopDef s = shelf(); s.start = 18000; return s; }
+  void step(int n = 1) { while (n-- > 0) { w.step(in, 2); seen.insert(seen.end(), w.events().begin(), w.events().end()); } }
+  void order(int who, uint8_t what) { in[who].order = what; step(); in[who].order = 0; step(); }
+  void until(Phase p) { int n = 0; while (w.phase() != p && ++n < 60 * 20) step(); CHECK(w.phase() == p); }
+  void shop() { until(Phase::Shop); }
+  void fight() { for (int i = 0; i < 3 && w.phase() == Phase::Shop; ++i) for (int who : {0, 1}) if (!at(who).done && w.phase() == Phase::Shop) order(who, kDone); until(Phase::Fighting); }
+  void win() { const int had = w.score(0); in[0].hold[Attack] = true; for (int i = 0; i < 60 * 60 && w.score(0) == had; ++i) in[0].aim = at(1).pos, in[0].move = glm::distance(at(0).pos, at(1).pos) > 1.2f ? glm::normalize(at(1).pos - at(0).pos) : vec2(0), step(); in[0].hold[Attack] = false, in[0].move = {0, 0}; CHECK(w.score(0) > had); }
+  const Fighter& at(int who) const { return w.fighters()[size_t(who)]; }
+  int id(const char* name) const { return w.shop().find(name); }
+  int count(EventKind k) const { return int(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.kind == k; })); }
+};
+}
+TEST(items, fusing) {
+  Forge f;
+  const int bell = f.id("last_bell"), edge = f.id("gallows_edge"), toll = f.id("seventh_toll");
+  CHECK(f.w.deal(f.at(0), bell) == Deal::Parts && f.w.price(f.at(0), bell) == 0);
+  f.order(0, buying(bell));
+  CHECK(f.w.placeOf(f.at(0), bell) < 0);                 // never for sale
+  f.order(0, buying(f.id("worn_boots"))), f.order(0, buying(edge));
+  f.fight(), f.win();
+  CHECK(f.at(0).quests[f.w.shop().items[size_t(bell)].fuse.place] == 0);      // only counts with all of its parts
+  f.shop();
+  f.order(0, buying(toll));
+  CHECK(f.w.parts(f.at(0), bell) && f.w.meant(f.at(0), edge) == bell && f.w.deal(f.at(0), bell) == Deal::Quest);
+  f.fight(), f.win(), f.shop();
+  CHECK(f.w.quest(f.at(0), bell) == 1 && f.count(EventKind::Quested) == 0 && f.w.deal(f.at(0), bell) == Deal::Quest);
+  f.fight(), f.win();
+  CHECK(f.w.quest(f.at(0), bell) == 2 && f.count(EventKind::Quested) == 1);
+  CHECK(f.w.deal(f.at(0), bell) == Deal::Closed);        // only in the shop
+  f.shop();
+  CHECK(f.w.deal(f.at(0), bell) == Deal::Fine && f.w.deal(f.at(1), bell) == Deal::Parts);
+  // A copy of the world carries all of that on.
+  const std::vector<uint8_t> kept = f.w.save();
+  const int gold = f.at(0).gold, place = f.w.placeOf(f.at(0), edge), worth = f.at(0).worth[place] + f.at(0).worth[f.w.placeOf(f.at(0), toll)];
+  f.order(0, buying(bell));
+  CHECK(f.at(0).gold == gold && f.w.placeOf(f.at(0), bell) == place && f.w.placeOf(f.at(0), edge) < 0 && f.w.placeOf(f.at(0), toll) < 0 && f.at(0).worth[place] == worth);
+  CHECK(f.count(EventKind::Fused) == 1 && f.w.quest(f.at(0), bell) == 0 && f.w.deal(f.at(0), bell) == Deal::Owned);
+  const uint64_t after = f.w.checksum();
+  CHECK(f.w.load(kept) && f.w.deal(f.at(0), bell) == Deal::Fine);
+  f.order(0, buying(bell));
+  CHECK(f.w.checksum() == after);
+  // It remembers whom its owner takes down.
+  const float before = f.w.stats(f.at(0)).damage[0];
+  f.fight(), f.win(), f.shop();
+  CHECK(std::abs(f.w.stats(f.at(0)).damage[0] - before - .1f) < 1e-3f);
+  const int had = f.at(0).gold;
+  CHECK(f.at(0).worth[place] == int(.6f * 5000));
+  f.order(0, selling(place));
+  CHECK(f.at(0).gold == had + 3000);
+}
+TEST(items, quests_count) {
+  const auto progress = [](const char* item, std::initializer_list<const char*> parts, bool mine = true) {
+    Forge f;
+    const int who = mine ? 0 : 1;
+    for (const char* p : parts) f.order(who, buying(f.id(p)));
+    CHECK(f.w.parts(f.at(who), f.id(item)));
+    f.fight();
+    f.win();
+    return f.w.quest(f.at(who), f.id(item));
+  };
+  CHECK(progress("stormcaller", {"thunder_nail", "hair_trigger"}) > 60);            // most of the health of the other one
+  CHECK(progress("old_rampart", {"iron_ribs", "warded_cloak", "bitter_kettle"}, false) >= 99);
+  CHECK(progress("winter_eclipse", {"black_sun", "frost_phial"}) < 40);              // the blows aren't magic
+  CHECK(progress("long_verdict", {"endless_belt", "marksman"}) == 0);                // from close by
+  CHECK(progress("undying_oath", {"grave_refusal", "field_dressing"}, false) == 1);
+  CHECK(progress("heartwood", {"last_flask", "stubborn_root"}, false) >= 20);
+}
+TEST(items, fused_in_a_draft) {
+  Forge f(Market::Draft);
+  const int bell = f.id("last_bell");
+  int rest = 0, rounds = 0;
+  for (; rounds < 4; ++rounds) {
+    for (const uint8_t c : f.at(0).choices) rest += c > 0 && f.w.shop().items[size_t(c - 1)].tier == kFused;
+    f.fight(), f.win(), f.shop();
+  }
+  CHECK(rest == 0 && f.w.deal(f.at(0), bell) == Deal::Parts);      // it is never among the choices
+  // With its parts and its quest done it is there besides what is chosen.
+  World w(flat(), {Bench::armed(brawler())}, 7, shelf());
+  w.addFighter(0, 0, Brain::Human, {-1, 0}), w.addFighter(0, 1, Brain::Human, {.3f, 0});
+  w.market(Market::Draft), w.playTo(3);
+  const uint8_t items[kItems] = {uint8_t(f.id("worn_boots") + 1), uint8_t(f.id("seventh_toll") + 1), uint8_t(f.id("gallows_edge") + 1)}, none[kItems]{};
+  float quests[kFusions]{};
+  quests[w.shop().items[size_t(bell)].fuse.place] = 2;
+  w.resume(3, 0, items, none, quests), w.opening(1);
+  Input in[2];
+  while (w.phase() != Phase::Shop) w.step(in, 2);
+  const Fighter& a = w.fighters()[0];
+  CHECK(w.deal(a, bell) == Deal::Fine);
+  const auto order = [&](uint8_t what) { in[0].order = what, w.step(in, 2), in[0].order = 0, w.step(in, 2); };
+  order(buying(bell));
+  CHECK(w.placeOf(a, bell) == 2 && !a.items[1] && !a.done && w.deal(a, a.choices[0] - 1) != Deal::Closed);
+  order(kDone);
+  CHECK(w.placeOf(a, bell) == 2 && a.items[1] && !a.items[3]);
+}
+TEST(items, the_new_rules_of_fused_items) {
+  // In training they are free like everything else.
+  Bench b;
+  b.give(0, "broken_hour");
+  b.tap(0, Skill, 30);
+  CHECK(b.at(0).cooldown[Skill] > 0);
+  b.use(0);
+  CHECK(b.at(0).cooldown[Skill] == 0 && b.at(1).stunned > 0);
+  Bench two;
+  two.give(0, "late_shadow"), two.give(0, "second_self");
+  const float once = Bench().blow(0, Attack), both = two.blow(0, Attack);
+  CHECK(both > once * 1.8f && both < once * 2.3f);       // only the better of two shadows comes
 }
 TEST(items, bad_files_are_refused) {
   const std::string path = std::string(VOR_TEST_TMP) + "/shop.json";
@@ -2482,16 +2624,18 @@ TEST(items, one_out_of_four) {
     for (int i = 0; i < 60 * 60 && w.phase() != Phase::Shop; ++i) step();
     CHECK(w.phase() == Phase::Shop && w.round() == round && w.draftTier() == tiers[std::min(size_t(round), tiers.size()) - 1]);
     for (const Fighter& f : w.fighters()) {
-      int groups = 0;
+      int groups = 0, lower = 0;
       for (int i = 0; i < kChoices; ++i) {
         CHECK(f.choices[i] > 0);
         const ItemDef& d = all[size_t(f.choices[i] - 1)];
-        CHECK(d.tier == w.draftTier() || round > int(tiers.size()));         // later on there may not be enough of the highest
+        CHECK(d.tier <= w.draftTier());
+        lower += d.tier < w.draftTier();
         groups |= 1 << d.group;
         CHECK(std::count(std::begin(f.choices), std::end(f.choices), f.choices[i]) == 1);
         CHECK(f.brain == Brain::Bot || w.deal(f, f.choices[i] - 1) == Deal::Fine);
       }
       CHECK(groups == 7 || round > 3);
+      CHECK(lower <= 1 || round > int(tiers.size()));         // one may be the missing part of a fusion; later on there may not be enough of the highest
       CHECK(f.gold == 0);
     }
     World copy(flat(), {brawler()}, 7, shelf());

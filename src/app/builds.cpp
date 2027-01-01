@@ -185,7 +185,11 @@ SharedBuild readShared(const std::string& whole, const ShopDef& shop) {
 
 bool had(const World& w, const Fighter& f, int item) {
   const std::vector<ItemDef>& all = w.shop().items;
-  for (int i = 0; i < kItems; ++i) for (int has = f.items[i] - 1; has >= 0; has = all[size_t(has)].part) if (has == item) return true;
+  const auto holds = [&](int has) { for (; has >= 0; has = all[size_t(has)].part) if (has == item) return true; return false; };
+  for (int i = 0; i < kItems; ++i) if (const int has = f.items[i] - 1; has >= 0) {
+    if (holds(has)) return true;
+    for (const int part : all[size_t(has)].fuse.parts) if (holds(part)) return true;       // it went into something better
+  }
   return all[size_t(item)].trick.kind == Trick::Egg && std::any_of(std::begin(f.boons), std::end(f.boons), [](uint16_t b) { return b > 0; });
 }
 int nextOf(const World& w, const Fighter& f, const Build& b) {
@@ -206,7 +210,9 @@ int costOf(const ShopDef& shop, const Build& b) {
   std::vector<bool> has(shop.items.size());
   for (const int i : b) {
     const ItemDef& d = shop.items[size_t(i)];
-    sum += shop.price[d.tier - 1], has[size_t(i)] = true;
+    has[size_t(i)] = true;
+    if (d.fuse.exists()) { for (const int part : d.fuse.parts) { if (!has[size_t(part)]) sum += shop.value(part); has[size_t(part)] = false; } continue; }      // what is there already is used up
+    sum += shop.price[d.tier - 1];
     if (d.part >= 0 && has[size_t(d.part)]) sum -= shop.price[shop.items[size_t(d.part)].tier - 1], has[size_t(d.part)] = false;
   }
   return sum;

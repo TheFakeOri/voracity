@@ -289,3 +289,52 @@ def _():
     for i, q in enumerate(np.arange(.08, d[-1] - .05, .215)):
         a, b = (np.array([np.interp(v, d, p[:, k]) for k in range(3)]) for v in (q, q + .05)); link(.20, .33, .052, BRASS, at=tuple(a), rot=(0, 90 - math.degrees(math.atan2(b[2] - a[2], b[0] - a[0])), 90 * (i % 2)))
 item.pose(tilt=8, turn=-14, bright=.10)
+
+# ---- tier 5, fused
+@item("winter_eclipse")
+def _():
+    ice = mat(rgb("a8dcf0"), 0, .12, dark=.45, vary=.7, scale=2, bump=.05, coat=.6, sub=.2, wear=rgb("f0ffff"), wide=.05, grime=.3)
+    ball(.66, mat(rgb("050408"), 0, .22, dark=.8, bump=.05, coat=.5, grime=0)); ring(.70, .05, light(rgb("9fe4ff"), 4.5, rgb("2f8fd0")), at=(0, .05, 0)); ring(.82, .09, SILVER, flat=1.3)
+    for i in range(12):
+        big = i % 3 == 0; l = (1.05 if big else .62) * (1 + .12 * math.sin(i * 2.3)); group([crystal(.19 if big else .13, l, ice, sides=6, seed=i, tip=.5, foot=.1, at=(0, 0, .80 + l / 2))], rot=(0, 30 * i + 8, 0))
+item.pose(tilt=8, turn=-12, bright=.10)
+
+@item("broken_hour")
+def _():
+    glass = mat(rgb("d8f0f8"), 0, .03, vary=0, bump=0, glass=1, grime=0, ior=1.18); sand = mat(rgb("e0a83c"), 0, .8, dark=.6, vary=.5, scale=12, bump=.3, fine=.4)
+    o = [cyl(.95, .18, DARKWOOD, at=(0, 0, z), bevel=.05) for z in (-1.35, 1.35)] + [cyl(.80, .10, BRASS, at=(0, 0, z), bevel=.03) for z in (-1.22, 1.22)]
+    for a in (35, 145, 215, 325): x, y = .80 * math.cos(math.radians(a)), .80 * math.sin(math.radians(a)); o += [cyl(.065, 2.5, BRASS, at=(x, y, 0), bevel=.02), ball(.11, BRASS, at=(x, y, 0))]
+    o += [lathe([(.66, 1.16), (.68, .80), (.52, .40), (.14, .08), (.10, 0), (.14, -.08), (.50, -.38)], glass, curve=True), lathe([(0, .10), (.12, .12), (.46, .42), (.60, .70), (0, .84)], sand), cyl(.035, .5, sand, at=(0, 0, -.1))]
+    g = random.Random(5)
+    for i in range(7):                             # the lower half has burst
+        a = 2 * math.pi * i / 7 + .2; o.append(mesh([(-.13, 0, -.16), (.15, .02, -.12), (.04, .01, .24)], [(0, 1, 2)], mat(rgb("bfe4f0"), 0, .1, bump=0, grime=0, coat=.6), solid=.03, at=(1.02 * math.cos(a) * g.uniform(.8, 1.25), -.45 + .5 * math.sin(a), -.72 + g.uniform(-.25, .30)), rot=(g.uniform(-40, 40), g.uniform(0, 360), 0)))
+    o += [lathe([(0, -1.18), (.95, -1.18), (.55, -.92), (.22, -.66), (0, -.56)], sand, fold=lambda a, t: 1 + .08 * math.sin(3 * a)), lathe([(0, 0), (.42, 0), (.2, .14), (0, .18)], sand, at=(.72, -.70, -1.25))]
+    group([x for y in o for x in (y if isinstance(y, list) else [y])], rot=(0, 16, 0))
+item.pose(tilt=12, turn=-14, bright=.16)
+
+@item("loaded_coin")
+def _():
+    # two dice that always show the same, and the coin they are played for
+    bone = mat(rgb("e8dcc0"), 0, .35, dark=.6, vary=.6, scale=2, bump=.05, coat=.3, wear=rgb("fff6e0"), wide=.04); pip = mat(rgb("7c1216"), 0, .4, bump=0, grime=0); three = ((-.28, .28), (0, 0), (.28, -.28)); six = [(x, z) for x in (-.27, .27) for z in (-.30, 0, .30)]
+    def die(**k):
+        o = [box(1.1, 1.1, 1.1, bone, bevel=.15)] + [ball(.095, pip, seg=16, at=(x, -.53, z), size=(1, .35, 1)) for x, z in six] + [ball(.095, pip, seg=16, at=(x, z, .53), size=(1, 1, .35)) for x, z in six] + [ball(.095, pip, seg=16, at=(.53, x, z), size=(.35, 1, 1)) for x, z in three]
+        return group(o, **k)
+    c = [cyl(1.15, .17, GOLD, rot=(90, 0, 0), bevel=.03, seg=128), ring(1.05, .06, GOLD, at=(0, -.085, 0)), *[ball(.035, GOLD, seg=12, at=(.92 * math.cos(a), -.09, .92 * math.sin(a))) for a in np.linspace(0, 6.283, 33)[:-1]], *crown_mark()]
+    group(c, rot=(0, -10, 0), at=(.35, .9, .55)); die(rot=(0, 0, 28), at=(-.62, -.35, -.62)); die(rot=(0, 38, -18), at=(.78, -.55, -.70), size=.86)
+def crown_mark(): return [plate([(-.5, -.30), (-.62, .30), (-.28, .02), (0, .44), (.28, .02), (.62, .30), (.5, -.30)], .10, GOLD, bevel=.03, at=(0, -.10, 0)), box(1.0, .10, .12, GOLD, bevel=.03, at=(0, -.12, -.40))]
+item.pose(tilt=20, turn=-16, bright=.12)
+
+@item("long_curse")
+def _():
+    # a list without an end, nailed down
+    page = mat(rgb("d8c08c"), 0, .8, dark=.55, vary=.8, scale=2, bump=.10, fine=.2, wear=rgb("f0e0b4"), wide=.04, grime=.8, grimy=rgb("5a3c1c")); inkk = mat(rgb("2a1038"), 0, .6, bump=0, grime=0); wax = mat(rgb("6a2a90"), 0, .25, dark=.5, vary=.5, scale=2, bump=.05, coat=.4)
+    w = 1.6; o = [plate([(-w / 2, 1.25), (w / 2, 1.25), (w / 2 - .05, .5), (w / 2, -.2), (w / 2 - .03, -1.15), (-w / 2 + .04, -1.15), (-w / 2, -.4), (-w / 2 + .05, .4)], .05, page, curve=False, bevel=.01)]
+    for z, y, r in ((1.30, -.06, .19), (-1.20, -.10, .22)): o += [cyl(r, w * 1.02, page, at=(0, y, z), rot=(0, 90, 0), bevel=.03), cyl(r * .45, w * 1.35, DARKWOOD, at=(0, y, z), rot=(0, 90, 0), bevel=.03)] + [ball(r * .8, GOLD, at=(s * w * .69, y, z)) for s in (-1, 1)]
+    g = random.Random(2)
+    for i, z in enumerate(np.linspace(.92, -.78, 7)):
+        x = -.56
+        while x < .42: l = g.uniform(.10, .26); o.append(box(l, .03, .075, inkk, bevel=0, at=(x + l / 2, -.035, z))); x += l + .07
+    o += [lathe([(0, 0), (.27, 0), (.28, .05), (.20, .09), (.18, .06), (0, .06)], wax, rot=(90, 0, 0), at=(.46, -.04, -.66), fold=lambda a, t: 1 + .07 * math.sin(5 * a))]
+    group([x for y in o for x in (y if isinstance(y, list) else [y])], rot=(0, -7, 0))
+    n = [lathe([(0, -1.0), (.085, -.45), (.10, .35), (.12, .42)], IRON), box(.44, .44, .15, IRON, bevel=.05, at=(0, 0, .48))]; group(n, rot=(56, 22, 0), at=(-.10, -.55, .62), size=1.1)
+item.pose(tilt=12, turn=-20, bright=.14)

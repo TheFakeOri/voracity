@@ -84,7 +84,7 @@ template <class A> void fields(A& a, Fighter& f) {
        f.hearing, f.vivid, f.turned, f.lit, f.shown, f.material, f.supply, f.ground, f.power, f.quick, f.mud, f.cover);
   each(a, f.library, f.pile, f.hand, f.draw, f.draft, f.offer, f.marked, f.growing, f.perch, f.foothold, f.lift, f.again, f.castLast, f.rooted, f.sheathed, f.answer,
        f.charging, f.charged, f.chargeSlot, f.guard, f.guardReach, f.guardAngle, f.ward, f.wardReach, f.rack,
-       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons,
+       f.items, f.itemWait, f.itemFor, f.itemTally, f.itemTime, f.itemSpot, f.itemMate, f.imbued, f.called, f.camp, f.worth, f.gold, f.done, f.choices, f.boons, f.quests, f.lunged,
        f.rise, f.castRise, f.sights, f.bore, f.boreLeft, f.height, f.rift, f.through,
        f.bulk, f.trail, f.sprinting, f.spilt, f.grind, f.stung, f.hood, f.storm, f.wind, f.scoured,
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose,
@@ -254,6 +254,8 @@ bool World::sane() const {
     for (const int v : f.worth) if (v < 0 || v > 1000000) return false;
     if (f.gold < 0 || f.gold > 1000000) return false;
     for (const uint16_t b : f.boons) if (b > 4000) return false;
+    for (const float q : f.quests) if (!(q >= 0 && q <= 100000)) return false;
+    if (!(f.lunged >= 0 && f.lunged <= 100)) return false;
     if (f.swapped && (!def(f.def).abilities[Slot::AltAttack].exists() || !def(f.def).abilities[Slot::SwapBack].exists())) return false;
     for (const Status& s : f.lasting)
       if (s.kind < 0 || size_t(s.kind) >= fixed_->lasting.size() || s.stacks < 1 || s.stacks > lasting(s.kind).most || !someone(s.by) || !slot(s.slot) || s.type > DamageType::Magical) return false;

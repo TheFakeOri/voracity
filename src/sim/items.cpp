@@ -96,7 +96,26 @@ bool link(ShopDef& shop, const std::vector<CharacterDef>& defs, std::string& err
     i.part = i.from.empty() ? -1 : shop.find(i.from);
     if (!i.from.empty() && (i.part < 0 || shop.items[size_t(i.part)].tier >= i.tier)) i.part = -1, miss(i.id, i.from + "\" of a lower tier, \"" + i.from);
   }
+  shop.fused.clear();
+  for (size_t n = 0; n < shop.items.size(); ++n) {
+    ItemDef& i = shop.items[n];
+    FuseDef& f = i.fuse;
+    f.parts.clear();
+    for (const std::string& id : f.from) if (const int part = shop.find(id); part >= 0 && shop.items[size_t(part)].tier < kFused) f.parts.push_back(part); else miss(i.id, id);
+    if (!f.what.empty() && (f.index = lasts(f.what)) < 0) miss(i.id, f.what);
+    if (f.from.empty()) continue;
+    f.place = int(shop.fused.size()), shop.fused.push_back(int(n));
+    if (shop.fused.size() > size_t(kFusions) && error.empty()) error = "There can't be more than " + std::to_string(kFusions) + " items with \"fuse\".";
+  }
   return error.empty();
+}
+
+int ShopDef::value(int item) const {
+  const ItemDef& d = items[size_t(item)];
+  if (d.tier <= kTiers) return price[d.tier - 1];
+  int all = 0;
+  for (const int part : d.fuse.parts) all += value(part);
+  return all;
 }
 
 // ---- numbers
@@ -109,7 +128,7 @@ Stats World::stats(const Fighter& f) const {
     if (!d) continue;
     add(all, d->stats);
     switch (d->trick.kind) {
-      case Trick::Ledger: add(all, d->trick.stats, whose.itemTally[i]); break;
+      case Trick::Ledger: case Trick::Reaper: add(all, d->trick.stats, whose.itemTally[i]); break;
       case Trick::Root: if (whose.itemTally[i] >= d->trick.time) add(all, d->trick.stats); break;
       case Trick::Coat: add(all, whose.itemTally[i] > 0 ? d->trick.other : d->trick.stats); break;
       case Trick::Ruin: ruined = &d->trick; break;
@@ -219,7 +238,7 @@ int World::brood(const Fighter& f, int place) const {
 }
 int World::laid(const Fighter& f, int place) const {
   const ItemDef* d = item(f, place);
-  return d && d->trick.kind == Trick::Egg ? int(d->trick.start * float(shop().price[d->tier - 1])) + (f.itemTally[place] > 0 ? int(std::min(5000.f, f.itemTally[place]) + kEps * 100) : 0) : 0;
+  return d && d->trick.kind == Trick::Egg ? int(d->trick.start * float(shop().value(f.items[place] - 1))) + (f.itemTally[place] > 0 ? int(std::min(5000.f, f.itemTally[place]) + kEps * 100) : 0) : 0;
 }
 bool World::imbues(const Fighter& f, int item, int slot) const {
   const CharacterDef& c = def(f.self);
@@ -268,12 +287,26 @@ float World::shopTime() const {
 int World::price(const Fighter& f, int item) const {
   if (market_ == Market::Open || market_ == Market::Draft) return 0;
   const ItemDef& d = shop().items[size_t(item)];
+  if (fuses(item)) return 0;                               // its parts are the price
   const int part = d.part >= 0 ? placeOf(f, d.part) : -1;
   return std::max(0, shop().price[d.tier - 1] - (part >= 0 ? shop().price[shop().items[size_t(d.part)].tier - 1] : 0));
 }
+bool World::parts(const Fighter& f, int item) const {
+  const std::vector<int>& all = shop().items[size_t(item)].fuse.parts;
+  return !all.empty() && std::all_of(all.begin(), all.end(), [&](int part) { return placeOf(f, part) >= 0; });
+}
+float World::quest(const Fighter& f, int item) const {
+  const FuseDef& d = shop().items[size_t(item)].fuse;
+  return d.place < 0 ? 0.f : std::min(d.amount, f.quests[d.place]);
+}
+int World::meant(const Fighter& f, int item) const {
+  for (const int i : shop().fused) if (const std::vector<int>& all = shop().items[size_t(i)].fuse.parts; std::find(all.begin(), all.end(), item) != all.end() && parts(f, i) && suits(f, i)) return i;
+  return -1;
+}
 Deal World::deal(const Fighter& f, int item) const {
   if (!trading() || item < 0 || size_t(item) >= shop().items.size() || f.brain == Brain::Creature) return Deal::Closed;
-  if (market_ == Market::Draft && (f.done || drafted(f) || std::find(std::begin(f.choices), std::end(f.choices), uint8_t(item + 1)) == std::end(f.choices))) return placeOf(f, item) >= 0 ? Deal::Owned : Deal::Closed;
+  if (fuses(item) && market_ == Market::Draft && f.done) return placeOf(f, item) >= 0 ? Deal::Owned : Deal::Closed;
+  if (!fuses(item) && market_ == Market::Draft && (f.done || drafted(f) || std::find(std::begin(f.choices), std::end(f.choices), uint8_t(item + 1)) == std::end(f.choices))) return placeOf(f, item) >= 0 ? Deal::Owned : Deal::Closed;
   if (const Deal d = takes(f, item); d != Deal::Fine) return d;
   return price(f, item) > f.gold ? Deal::Poor : Deal::Fine;
 }
@@ -281,12 +314,16 @@ Deal World::takes(const Fighter& f, int item) const {
   if (placeOf(f, item) >= 0) return Deal::Owned;
   if (shop().items[size_t(item)].imbue && !bestFor(f, item)) return Deal::Useless;
   const int place = placeFor(f, item);
+  const std::vector<int>& gone = shop().items[size_t(item)].fuse.parts;
+  if (fuses(item) && !parts(f, item)) return Deal::Parts;
+  if (fuses(item) && quest(f, item) < shop().items[size_t(item)].fuse.amount) return Deal::Quest;
   int keys = 0;
-  for (int i = 0; i < kItems; ++i) if (const ItemDef* has = this->item(f, i); has && i != place) keys += has->power.when == When::Key;
+  for (int i = 0; i < kItems; ++i) if (const ItemDef* has = this->item(f, i); has && i != place && !(fuses(item) && std::find(gone.begin(), gone.end(), f.items[i] - 1) != gone.end())) keys += has->power.when == When::Key;
   if (shop().items[size_t(item)].power.when == When::Key && keys >= kItemKeys) return Deal::Keys;
   return place < 0 ? Deal::Full : Deal::Fine;
 }
 int World::placeFor(const Fighter& f, int item) const {
+  if (fuses(item)) return placeOf(f, shop().items[size_t(item)].fuse.parts.front());
   const bool draft = market_ == Market::Draft;
   const int part = shop().items[size_t(item)].part;          // in a draft nothing is built from anything, one keeps both
   if (const int place = part >= 0 && !draft ? placeOf(f, part) : -1; place >= 0) return place;
@@ -329,6 +366,13 @@ void World::Ops::trade(Fighter& f, uint8_t order) {
     const int item = int(order) - 1;
     if (w.deal(f, item) != Deal::Fine) return;
     const int price = w.price(f, item), place = w.placeFor(f, item);
+    if (w.fuses(item)) {                                   // nothing is left of its parts
+      const FuseDef& d = w.shop().items[size_t(item)].fuse;
+      int worth = 0;
+      for (const int part : d.parts) { const int i = w.placeOf(f, part); worth += f.worth[i], f.items[i] = 0, f.worth[i] = 0, forget(i); }
+      f.items[place] = uint8_t(item + 1), f.worth[place] = worth, f.quests[d.place] = 0;
+      tell(EventKind::Fused, item, 0);
+    } else {
     if (!f.items[place] || w.market_ == Market::Draft) f.worth[place] = 0;
     f.items[place] = uint8_t(item + 1);
     f.gold -= price, f.worth[place] += price;          // the whole price comes back for as long as the shop stays open
@@ -336,6 +380,7 @@ void World::Ops::trade(Fighter& f, uint8_t order) {
     tell(EventKind::Bought, item, price);
     if (w.shop().items[size_t(item)].imbue) f.imbued[place] = uint8_t(w.bestFor(f, item));
     f.done |= w.market_ == Market::Draft && !(f.imbued[place] && f.brain == Brain::Human);      // whoever has to say yet which ability it is for isn't done
+    }
   }
   if (w.stats(f).ammo != held) fill(f);
   if (f.act == Act::Dead) return;
@@ -373,7 +418,7 @@ void World::Ops::openShop() {
   }
 }
 
-void World::resume(int rounds, int fighter, const uint8_t (&items)[kItems], const uint8_t (&imbued)[kItems]) {
+void World::resume(int rounds, int fighter, const uint8_t (&items)[kItems], const uint8_t (&imbued)[kItems], const float* quests) {
   if (market_ != Market::Draft || fighter < 0 || size_t(fighter) >= fighters_.size()) return;
   Ops ops{*this};
   Fighter& own = fighters_[size_t(fighter)];
@@ -381,6 +426,7 @@ void World::resume(int rounds, int fighter, const uint8_t (&items)[kItems], cons
     const bool known = items[i] > 0 && size_t(items[i]) <= shop().items.size();
     own.items[i] = known ? items[i] : uint8_t(0), own.imbued[i] = known ? imbued[i] : uint8_t(0);
   }
+  if (quests) for (int i = 0; i < kFusions; ++i) own.quests[i] = quests[i] > 0 && quests[i] < 100000 ? quests[i] : 0.f;
   const Phase before = phase_;
   phase_ = Phase::Shop;                          // or nobody would trade with them
   for (ahead_ = 0; ahead_ < std::max(0, rounds); ++ahead_)
@@ -401,7 +447,7 @@ void World::Ops::closeShop() {
   for (Fighter& f : w.fighters_) {
     f.done = false;
     std::fill(std::begin(f.choices), std::end(f.choices), uint8_t(0));
-    for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) f.worth[i] = d->trick.kind == Trick::Egg ? w.laid(f, i) : int(s.back * float(s.price[d->tier - 1]));
+    for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) f.worth[i] = d->trick.kind == Trick::Egg ? w.laid(f, i) : int(s.back * float(s.value(f.items[i] - 1)));
   }
   Event e;
   e.kind = EventKind::ShopClosed;
@@ -424,7 +470,22 @@ void World::Ops::offer(Fighter& f) {
   };
   const int tier = w.draftTier();
   for (int g = 0; g < kItemGroups && n < kChoices; ++g) add(tier, g);
+  // Whoever has a part of something that can be fused gets the chance to find the rest of it, every other time.
+  if (std::vector<int> rest = lacks(f); n < kChoices && !rest.empty() && random() < .5f) {
+    std::erase_if(rest, [&](int i) { return all[size_t(i)].tier > tier || !w.suits(f, i) || w.takes(f, i) != Deal::Fine || std::find(f.choices, f.choices + n, uint8_t(i + 1)) != f.choices + n; });
+    if (!rest.empty()) f.choices[n++] = uint8_t(rest[std::min(rest.size() - 1, size_t(random() * float(rest.size())))] + 1);
+  }
   for (int t = tier; t >= 1; --t) while (n < kChoices && add(t, -1)) {}
+}
+// What it still needs for the fusions that it has begun to collect for.
+std::vector<int> World::Ops::lacks(const Fighter& f) const {
+  std::vector<int> all;
+  for (const int i : w.shop().fused) {
+    const std::vector<int>& parts = w.shop().items[size_t(i)].fuse.parts;
+    if (w.placeOf(f, i) >= 0 || !w.suits(f, i) || std::none_of(parts.begin(), parts.end(), [&](int p) { return w.placeOf(f, p) >= 0; })) continue;
+    for (const int p : parts) if (w.placeOf(f, p) < 0 && std::find(all.begin(), all.end(), p) == all.end()) all.push_back(p);
+  }
+  return all;
 }
 int World::Ops::suited(const Fighter& f) {
   const std::vector<float> liked = taste(f);
@@ -448,18 +509,21 @@ std::vector<float> World::Ops::taste(const Fighter& f) {
     const float fits = d.group == 0 ? .35f + 1.3f * weapon : d.group == 2 ? .35f + 1.3f * (1 - weapon) : 1.3f;
     liked.push_back(fits * random(.6f, 1.4f) * float(w.suits(f, int(liked.size())) && !(d.trick.kind == Trick::Egg && w.deciding())));      // no time left to sit on an egg
   }
+  for (const int i : lacks(f)) liked[size_t(i)] *= 1.6f;
   return liked;
 }
 
 // The best things it can pay for.
 void World::Ops::furnish(Fighter& f) {
   const std::vector<ItemDef>& all = w.shop().items;
+  const auto fuse = [&] { for (const int i : w.shop().fused) if (w.fuses(i) && w.suits(f, i) && w.deal(f, i) == Deal::Fine) trade(f, buying(i)); };
+  fuse();
   const std::vector<float> liked = taste(f);
   for (int tries = 0; tries < 12; ++tries) {
     int best = -1;
     float most = 0;
     for (int i = 0; i < int(all.size()); ++i) {
-      if (w.deal(f, i) != Deal::Fine) continue;
+      if (w.deal(f, i) != Deal::Fine || (all[size_t(i)].part >= 0 && w.meant(f, all[size_t(i)].part) >= 0)) continue;      // what waits for its quest stays as it is
       const float worth = liked[size_t(i)] * float(w.price(f, i));
       if (worth > most) most = worth, best = i;
     }
@@ -468,8 +532,9 @@ void World::Ops::furnish(Fighter& f) {
     int least = -1;
     for (int i = 0; i < kItems; ++i) {
       if (!f.items[i]) return;
-      if (least < 0 || w.item(f, i)->tier < w.item(f, least)->tier) least = i;
+      if (w.meant(f, f.items[i] - 1) < 0 && (least < 0 || w.item(f, i)->tier < w.item(f, least)->tier)) least = i;
     }
+    if (least < 0) return;
     if (const int next = w.item(f, least)->tier + 1; next > kTiers || f.gold + f.worth[least] < w.shop().price[next - 1]) return;
     trade(f, selling(least));
   }
@@ -483,7 +548,9 @@ void World::Ops::items(Fighter& f, const Input& in, bool canAct) {
   if (std::all_of(std::begin(f.items), std::end(f.items), [](uint8_t i) { return i == 0; }) && std::all_of(std::begin(f.boons), std::end(f.boons), [](uint16_t b) { return b == 0; })) return;
   if (fighting) {
     for (float& t : f.itemWait) if ((t = std::max(0.f, t - kStep)) < kEps) t = 0;
-    if (const float full = w.most(f); f.health > 0 && f.health < full) f.health = std::min(full, f.health + w.stats(f).regen * kStep);
+    if (const float full = w.most(f), before = f.health; f.health > 0 && f.health < full) f.health = std::min(full, f.health + w.stats(f).regen * kStep), strive(f, Quest::Healed, f.health - before);
+    f.lunged = std::max(0.f, f.lunged - kStep);
+    if (f.act != Act::Dead && !f.dashing && !f.up()) strive(f, Quest::Walk, glm::length(f.vel) * kStep);
     trigger(f, When::Low);
     tricks(f, in);
   }
@@ -498,8 +565,24 @@ void World::Ops::items(Fighter& f, const Input& in, bool canAct) {
   }
 }
 
+void World::Ops::strive(Fighter& who, Quest what, float amount, float with) {
+  Fighter& f = who.owner >= 0 ? w.fighters_[size_t(who.owner)] : who;
+  if (w.phase_ != Phase::Fighting || amount <= 0 || (f.brain != Brain::Human && f.brain != Brain::Bot)) return;
+  for (const int i : w.shop().fused) {
+    const ItemDef& d = w.shop().items[size_t(i)];
+    float& done = f.quests[d.fuse.place];
+    if (d.fuse.quest != what || done >= d.fuse.amount || (what == Quest::Far && with < d.fuse.range) || (what == Quest::Ambush && with > d.fuse.range) || (what == Quest::Stacks && int(with) != d.fuse.index) || !w.parts(f, i)) continue;
+    if ((done += amount) < d.fuse.amount - kEps * 10) continue;
+    done = d.fuse.amount;
+    Event& e = emit(EventKind::Quested, f, dirOf(f.facing));
+    e.item = i, e.fx = d.id;
+  }
+}
+
 void World::Ops::trigger(Fighter& f, When when, int other, int slot) {
   if (w.phase_ != Phase::Fighting || f.owner >= 0 || f.act == Act::Dead || f.health <= 0) return;
+  if (when == When::Dash) f.lunged = kLunged;
+  if (when == When::Cast && slot != Slot::Dash) strive(f, Quest::Casts, 1);
   for (int i = 0; i < kItems; ++i) {
     const ItemDef* d = w.item(f, i);
     if (!d || d->power.when != when || f.itemWait[i] > 0) continue;
@@ -539,8 +622,9 @@ void World::Ops::release(Fighter& f, int place, glm::vec2 aim, int other) {
 
 // ---- items with a rule of their own
 int World::Ops::trick(const Fighter& f, Trick kind) const {
-  if (f.owner < 0) for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i); d && d->trick.kind == kind) return i;
-  return -1;
+  int best = -1;
+  if (f.owner < 0) for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i); d && d->trick.kind == kind && (best < 0 || d->tier > w.item(f, best)->tier)) best = i;
+  return best;
 }
 
 Fighter* World::Ops::mark(const Fighter& f, glm::vec2 aim, float range) {
@@ -609,6 +693,13 @@ bool World::Ops::pull(Fighter& f, int place, glm::vec2 aim) {
       other = o->id;
       break;
     }
+    case Trick::Hour:
+      for (int s = Slot::Attack + 1; s < kInputSlots; ++s) {
+        if (s == Slot::Ult || !w.def(f.def).abilities[s].exists()) continue;
+        f.cooldown[s] = 0, f.stock[s] = float(w.charges(f, s));
+        for (float& wait : f.rack[s]) wait = 0;
+      }
+      break;
     default: break;
   }
   release(f, place, aim, other);
@@ -664,7 +755,7 @@ void World::Ops::streaks() {
     for (Projectile& p : w.projectiles_) if (p.shot == s.id) flying = true, p.shot = end == Shot::Missed ? p.shot : 0;
     if (end == Shot::Struck || (end == Shot::Missed && flying)) continue;
     Fighter& f = w.fighters_[size_t(s.owner)];
-    if (const int place = trick(f, Trick::Streak); place >= 0) f.itemTally[place] = end == Shot::Hit ? std::min(w.item(f, place)->trick.most, f.itemTally[place] + 1) : 0.f;
+    if (const int place = trick(f, Trick::Streak); place >= 0) f.itemTally[place] = end == Shot::Hit ? std::min(w.item(f, place)->trick.most, f.itemTally[place] + 1) : std::floor(f.itemTally[place] * w.item(f, place)->trick.start);
   }
   shots.clear();
 }
@@ -742,6 +833,11 @@ void World::Ops::late() {
   }
 }
 
+void World::Ops::reap(Fighter& by) {
+  Fighter& f = by.owner >= 0 ? w.fighters_[size_t(by.owner)] : by;
+  strive(f, Quest::Kills, 1);
+  for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i); d && d->trick.kind == Trick::Reaper) f.itemTally[i] = std::min(d->trick.most, f.itemTally[i] + 1);
+}
 void World::Ops::won(int team) {
   for (Fighter& f : w.fighters_) if (const int i = f.team == team ? trick(f, Trick::Ledger) : -1; i >= 0) f.itemTally[i] = std::min(w.item(f, i)->trick.most, f.itemTally[i] + 1);
 }

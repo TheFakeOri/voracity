@@ -58,7 +58,7 @@ void teeth(Ui& ui, glm::vec2 at, int won, int of, glm::vec4 color, float way, fl
 const char* rarityName(int r) { constexpr const char* kNamesOf[] = {"", "Common", "Rare", "Epic", "Mythic"}; return kNamesOf[std::clamp(r, 0, kRarities)]; }
 glm::vec3 rarityColor(int r) {
   constexpr glm::vec3 kColors[] = {{.80f, .84f, .90f}, {.74f, .75f, .74f}, {.44f, .66f, .90f}, {.80f, .63f, .96f}, {.96f, .72f, .32f}};
-  return kColors[std::clamp(r, 0, kRarities)];
+  return r > kRarities ? glm::vec3(.90f, .42f, .34f) : kColors[std::clamp(r, 0, kRarities)];      // one more, for items that are fused
 }
 
 void Hud::reset() { *this = {}; }
@@ -817,6 +817,21 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     ui.text({corner.x - 46, y}, have, l);
   }
   if (bare) return;
+  // The quests that count right now
+  float y = corner.y - 2 * kStep - (world.camps() && world.market() == Market::Rounds ? 44.f : 12.f);
+  if (world.phase() == Phase::Fighting && world.market() != Market::Open) for (const int i : world.shop().fused) {
+    const ItemDef& d = world.shop().items[size_t(i)];
+    if (!world.parts(f, i) || !world.suits(f, i) || world.placeOf(f, i) >= 0) continue;
+    const float did = world.quest(f, i);
+    const bool done = did >= d.fuse.amount;
+    const std::string much = done ? "done" : whole(std::floor(did)) + " / " + whole(d.fuse.amount);
+    const Letters name{15, with(kBone, .85f), kNarrow, .03f, 2}, count{16, done ? kGood : kGlow, kNarrow, .02f, 2};
+    const float right = Ui::width(much, count) + 10, wide = right + Ui::width(d.name, name) + 12;
+    ui.rect({{corner.x - wide + 8, y - 13}, {wide, 29}}, with(kInk, .74f), 3);
+    ui.text({corner.x, y}, much, count), ui.text({corner.x - right, y}, d.name, name);
+    ui.rect({{corner.x - wide + 14, y + 11}, {wide - 14, 2}}, with(kBone, .18f)), ui.rect({{corner.x - wide + 14, y + 11}, {(wide - 14) * did / d.fuse.amount, 2}}, done ? kGood : glm::vec4(rarityColor(kFused), 1));
+    y -= 33;
+  }
   int key = 0;
   for (int i = 0; i < kItems; ++i) {
     const Box b{{corner.x - kStep * float(3 - i % 3) + kStep - kSize, corner.y - kSize - (i < 3 ? kStep : 0.f)}, {kSize, kSize}};
@@ -835,7 +850,7 @@ void Hud::items(Ui& ui, const Content& content, const World& world, const Fighte
     std::string count;
     switch (d->trick.kind) {
       case Trick::Count: count = std::to_string(int(tally) % int(d->trick.most)) + "/" + whole(d->trick.most); break;
-      case Trick::Ledger: count = "x" + std::to_string(int(tally)); break;
+      case Trick::Ledger: case Trick::Reaper: count = "x" + std::to_string(int(tally)); break;
       case Trick::Kettle: if (!cooling) count = std::to_string(int(tally)); break;
       case Trick::Moths: count = std::to_string(int(tally)); break;
       case Trick::Coat: count = tally > 0 ? "Silk" : "Lead"; break;

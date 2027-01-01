@@ -11,7 +11,7 @@
 namespace vor {
 using namespace tone;
 namespace {
-constexpr int kKeep = 100;                      // id of the button, besides the cards
+constexpr int kKeep = 100, kFuse = 200;         // ids of the button, and of what can be fused, besides the cards
 constexpr float kArrive = .5f;                  // seconds until a card can be taken, so that nobody does it with the last click of a fight
 constexpr float kLinger = .4f;                  // a card that was clicked is shown for so long before the others are told
 constexpr float kWide = 316, kHigh = 500, kGap = 32, kUp = 172, kFoot = 734;
@@ -48,12 +48,15 @@ void ShopPage::updateDraft(const InputLayer& in, glm::vec2 pointer, glm::vec2 sc
   const bool open = taken_ < 0 && !f.done;
   for (int i = 0; i < n; ++i) list.push_back({i, pixels(ui, card(i, n)), open});
   if (full(f)) list.push_back({kKeep, pixels(ui, keep()), open});
+  const std::vector<int> fusions = begun(w, f);
+  for (size_t i = 0; i < fusions.size(); ++i) if (w.deal(f, fusions[i]) == Deal::Fine) list.push_back({kFuse + int(i), pixels(ui, chip(int(i))), open});
   Focus::Did did = focus_.update(in, pointer, list);
   focus_.tick(dt);
   if (!open || time_ < kArrive) return;
   if (did.moved) sound_ = "move";
   for (int i = 0; i < n; ++i) if (in.keyPressed(GLFW_KEY_1 + i)) did.pressed = i;
   if (did.pressed < 0) return;
+  if (did.pressed >= kFuse) { if (orders_.empty()) orders_.push_back(buying(fusions[size_t(did.pressed - kFuse)])), sound_ = "press"; return; }      // costs nothing, one still chooses a card
   if (did.pressed != kKeep && w.shop().items[size_t(f.choices[did.pressed] - 1)].imbue && w.suits(f, f.choices[did.pressed] - 1)) { choose(w, f, builds, f.choices[did.pressed] - 1), sound_ = "press"; return; }
   taken_ = did.pressed == kKeep ? kKeep : f.choices[did.pressed] - 1, takenFor_ = 0;
   sound_ = "lock";
@@ -141,11 +144,14 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
       ui.text({x, y + 4}, "One ability of your choice", {17, kGlow, kNarrow, .04f}), y += 28;
       for (const std::string& line : giftLines(d)) y += ui.paragraph({x + 12, y}, wide - 12, line, {18, kBone, kNarrow, .02f}, 1.3f) + 3;
     }
+    int into = -1;                               // what it could be fused into with something that is there already
+    for (const int whole : s.fused) if (const std::vector<int>& parts = s.items[size_t(whole)].fuse.parts; w.suits(f, whole) && std::find(parts.begin(), parts.end(), id) != parts.end() && std::any_of(parts.begin(), parts.end(), [&](int p) { return p != id && w.placeOf(f, p) >= 0; })) into = whole;
+    if (into >= 0) ui.text({cx, b.bottom() - 72}, Ui::fit("Part of " + s.items[size_t(into)].name, wide, {17}), {17, glm::vec4(rarityColor(kFused), 1), kNarrow, .03f, 1});
     if (!d.about.empty()) {
       y += 6;
       ui.text({x, y}, powerLine(d, d.power.cooldown * (1 - std::min(.5f, w.stats(f).items))), {17, kGlow, kNarrow, .04f});
       Letters about{16, with(kBone, .92f)};     // smaller if it wouldn't end above what stands at the foot
-      while (about.size > 12 && y + 26 + float(Ui::wrap(d.about, wide, about).size()) * about.size * 1.4f > b.bottom() - 62) about.size -= .5f;
+      while (about.size > 12 && y + 26 + float(Ui::wrap(d.about, wide, about).size()) * about.size * 1.4f > b.bottom() - (into >= 0 ? 86 : 62)) about.size -= .5f;
       ui.paragraph({x, y + 26}, wide, d.about, about, 1.4f);
     }
     // At the foot, what would have to go for it
@@ -159,6 +165,7 @@ void ShopPage::drawDraft(FrameScene& scene, glm::vec2 screen, const Content& con
   ui.text({slot(0).pos.x, kFoot - 18}, "YOURS", {16, kDim, kNarrow, .16f});
   drawOwn(ui, content, w, f);
   drawOthers(ui, content, roster, w, me, names);
+  drawChips(ui, content, w, f);
   if (chosen) {
     if (const std::string whom = waitsFor(w, me, names); !whom.empty()) ui.text({1540, kFoot + 35}, Ui::fit("Waiting for " + whom, 330, {21, kDim, kNarrow, .05f}), {21, kDim, kNarrow, .05f, 2});
   } else if (full(f)) button(ui, keep(), "Keep what you have", focus_.on == kKeep, true, focus_.lit);

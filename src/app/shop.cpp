@@ -19,7 +19,7 @@ std::string plain(float v) { char t[24]; std::snprintf(t, sizeof t, "%g", double
 }
 
 std::string goldText(int v) { std::string s = std::to_string(v); if (s.size() > 3) s.insert(s.size() - 3, ","); return s; }
-const char* tierName(int tier) { constexpr const char* kNames[] = {"", "I", "II", "III", "IV"}; return kNames[std::clamp(tier, 0, kTiers)]; }
+const char* tierName(int tier) { constexpr const char* kNames[] = {"", "I", "II", "III", "IV", "V"}; return kNames[std::clamp(tier, 0, kFused)]; }
 
 std::vector<std::string> statLines(const Stats& s, bool one) {
   std::vector<std::string> all;
@@ -76,12 +76,12 @@ void drawItem(Ui& ui, const Content& content, int item, Box b, float tone, bool 
 Box ShopPage::slot(int place) { return {{118 + float(place) * 84, 734}, {70, 70}}; }
 Box ShopPage::done() { return {{1236, 734}, {304, 70}}; }
 Box ShopPage::tabBox(int tab) {
-  constexpr float kWide = 200, kGap = 8, kApart = 28;      // the groups stand a little apart from the pages about builds
-  return {{76 + float(tab) * (kWide + kGap) + (tab >= Groups ? kApart : 0), 146}, {kWide, 46}};
+  constexpr float kWide = 168, kGap = 6, kApart = 20;      // the groups stand a little apart from the pages about builds
+  return {{74 + float(tab) * (kWide + kGap) + (tab >= Groups ? kApart : 0) + (tab >= Fusions ? kApart : 0), 146}, {kWide, 46}};
 }
 int ShopPage::widest(const ShopDef& s, int group) {
   int count[kTiers]{}, most = 1;
-  for (const ItemDef& d : s.items) if (d.group == group) most = std::max(most, ++count[d.tier - 1]);
+  for (const ItemDef& d : s.items) if (d.group == group && d.tier <= kTiers) most = std::max(most, ++count[d.tier - 1]);
   return most;
 }
 static float groupPitch(int most) { return std::min(135.f, (kRight - kLeft) / float(most)); }
@@ -91,7 +91,7 @@ std::vector<ShopPage::Tile> ShopPage::groupTiles(const ShopDef& s, int group) {
   std::vector<Tile> all;
   int at[kTiers]{};
   for (size_t i = 0; i < s.items.size(); ++i)
-    if (const ItemDef& d = s.items[i]; d.group == group) all.push_back({int(i), {{kLeft + (pitch - size) / 2 + pitch * float(at[d.tier - 1]++), kTop + kRow * float(d.tier - 1)}, {size, size}}, {}});
+    if (const ItemDef& d = s.items[i]; d.group == group && d.tier <= kTiers) all.push_back({int(i), {{kLeft + (pitch - size) / 2 + pitch * float(at[d.tier - 1]++), kTop + kRow * float(d.tier - 1)}, {size, size}}, {}});
   return all;
 }
 
@@ -190,7 +190,8 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     }
     for (const char* each : {"Choose an item to buy it. You can carry six, and up to three of them active, each with a key of its own.",
                              "Some are built from a cheaper one. Then you only pay the difference, and it takes the place of the old one.",
-                             "Choose one of your own to sell it. What you bought just now brings back all of its gold."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
+                             "Choose one of your own to sell it. What you bought just now brings back all of its gold.",
+                             "Tier V is never for sale. Carry what a fusion asks for and do its quest, then it becomes one item here."}) y += ui.paragraph({x, y}, wide, each, {16, kDim}) + 16;
     ui.sign(Sign::Slash, {x + 8, y + 9}, 8, kGlow);
     ui.paragraph({x + 26, y}, wide - 26, "These have a rule of their own.", {16, kDim}), y += 40;
     ui.text({x, y}, "IMBUE", {14, kGlow, kNarrow, .06f});
@@ -240,6 +241,8 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
     ui.text({x + 46, y + 25}, s.items[size_t(other)].name, {17, kBone, kNarrow, .02f});
     y += 36;
   };
+  if (d.fuse.exists()) y = detailFusion(ui, content, w, f, item, x, y, wide);
+  for (const int i : s.fused) if (const std::vector<int>& parts = s.items[size_t(i)].fuse.parts; std::find(parts.begin(), parts.end(), item) != parts.end() && w.suits(f, i)) kin("Fuses into", i);
   if (d.part >= 0) kin("Built from", d.part);
   for (size_t i = 0; i < s.items.size(); ++i) if (s.items[i].part == item && y < sheet.bottom() - 130) kin("Builds into", int(i));
   // What a click would do
@@ -258,10 +261,11 @@ void ShopPage::details(Ui& ui, const Content& content, const World& w, const Fig
   if (const Plan::Place at = mine.find(item); at.there()) ui.text({x, foot + 24}, mine.categories[size_t(at.category)].optional ? "Optional in your build" : "Number " + std::to_string(planned + 1) + " in your build", {15, kDim, kNarrow, .03f});
   const Deal deal = w.deal(f, item);
   const int price = w.price(f, item);
-  const char* why = deal == Deal::Useless ? "Nothing to imbue" : deal == Deal::Owned ? d.imbue ? "Change the ability" : "You have it" : deal == Deal::Keys ? "Only three items with a key" : deal == Deal::Full ? "No room, sell something first" : deal == Deal::Poor ? "Not enough gold" : deal == Deal::Closed ? "The shop is closed" : "Buy";
+  const bool fuses = w.fuses(item);
+  const char* why = deal == Deal::Parts ? "Something is missing" : deal == Deal::Quest ? "The quest isn't done yet" : fuses && deal == Deal::Fine ? "Fuse them" : fuses && deal == Deal::Closed ? "Only before a round" : deal == Deal::Useless ? "Nothing to imbue" : deal == Deal::Owned ? d.imbue ? "Change the ability" : "You have it" : deal == Deal::Keys ? "Only three items with a key" : deal == Deal::Full ? "No room, sell something first" : deal == Deal::Poor ? "Not enough gold" : deal == Deal::Closed ? "The shop is closed" : "Buy";
   const bool refused = refused_ == item && denied_ < .6f;
   ui.text({x + (refused ? 5 * std::sin(denied_ * 50) * (1 - denied_ / .6f) : 0.f), foot}, why, {19, deal == Deal::Fine || (deal == Deal::Owned && d.imbue) ? kGood : deal == Deal::Owned ? kDim : kBad, kNarrow, .03f});
-  if (deal != Deal::Owned && w.market() != Market::Open) {
+  if (deal != Deal::Owned && w.market() != Market::Open && !fuses) {
     ui.text({x + wide, foot}, goldText(price), {24, price <= f.gold ? kGlow : kBad, kNarrow, .02f, 2});
     if (const int full = s.price[d.tier - 1]; price < full) ui.text({x + wide, foot + 24}, "instead of " + goldText(full), {15, kDim, kNarrow, .03f, 2});
   }
@@ -284,12 +288,12 @@ void ShopPage::drawTabs(Ui& ui) const {
   for (int t = 0; t < kTabs; ++t) {
     const Box b = tabBox(t);
     const bool open = tab_ == t || (tab_ < 0 && t == 0), on = focus_.on == kTab + t;
-    const glm::vec4 color = t >= Groups ? kGroupColors[t - Groups] : kBrass;
+    const glm::vec4 color = t == Fusions ? glm::vec4(rarityColor(kFused), 1) : t >= Groups ? kGroupColors[t - Groups] : kBrass;
     if (open) ui.shade(b, with(color, .30f), with(color, .06f), {0, 1}, 3);
     else ui.rect(b, {.055f, .057f, .068f, on ? .95f : .70f}, 3);
     ui.frame(b, open ? with(color, .9f) : with(kBone, on ? .45f : .14f), 1, 3);
     if (open) ui.rect({{b.pos.x, b.bottom() - 3}, {b.size.x, 3}}, color);
-    ui.text(b.mid(), t >= Groups ? kGroupNames[t - Groups] : t == Mine && editing_ ? "My build, editing" : kNames[t], {22, open || on ? kBone : kDim, kNarrow, .06f, 1, 0});
+    ui.text(b.mid(), t == Fusions ? "Fusions" : t >= Groups ? kGroupNames[t - Groups] : t == Mine && editing_ ? "My build, editing" : kNames[t], {22, open || on ? kBone : kDim, kNarrow, .06f, 1, 0});
   }
   const float y = tabBox(0).mid().y, end = tabBox(kTabs - 1).right() + 12;
   if (controllerPrompts()) ui.knob({64 - Ui::knobWidth(Knob::LB, 25), y}, Knob::LB, 25), ui.knob({end, y}, Knob::RB, 25);
@@ -312,7 +316,10 @@ void ShopPage::drawMarks(Ui& ui, const World& w, const Fighter& f, const Builds&
   if (d.power.when == When::Key || d.imbue) ui.rect({{b.pos.x + 3, b.bottom() - 17}, {38, 14}}, with(kInk, .85f), 2), ui.text({b.pos.x + 22, b.bottom() - 10}, d.imbue ? "IMBUE" : "ACTIVE", {11, kGlow, kNarrow, .06f, 1, 0});
   if (d.trick.kind != Trick::None) ui.sign(Sign::Slash, b.pos + glm::vec2(10), 8, kInk), ui.sign(Sign::Slash, b.pos + glm::vec2(10), 6, kGlow);
 }
-bool ShopPage::related(const ShopDef& s, int item, int looked) { return looked >= 0 && (s.items[size_t(looked)].part == item || s.items[size_t(item)].part == looked); }
+bool ShopPage::related(const ShopDef& s, int item, int looked) {
+  const auto goes = [&](int part, int into) { const std::vector<int>& all = s.items[size_t(into)].fuse.parts; return std::find(all.begin(), all.end(), part) != all.end(); };
+  return looked >= 0 && (goes(item, looked) || goes(looked, item) || s.items[size_t(looked)].part == item || s.items[size_t(item)].part == looked);
+}
 void ShopPage::drawGroup(Ui& ui, const Content& content, const World& w, const Fighter& f, const Builds& builds, int looked) const {
   const ShopDef& s = w.shop();
   for (int t = 0; t < kTiers; ++t) {
@@ -358,7 +365,8 @@ void ShopPage::draw(FrameScene& scene, glm::vec2 screen, const Content& content,
   }
   const int on = focus_.on, place = on >= kPlaces && on < kPlaces + kItems ? on - kPlaces : -1, looked = held_ >= 0 ? held_ : itemAt(on, w, f, builds);
   drawTabs(ui);
-  if (tab_ >= Groups) drawGroup(ui, content, w, f, builds, looked);
+  if (tab_ == Fusions) drawFusions(ui, content, w, f, builds, looked);
+  else if (tab_ >= Groups) drawGroup(ui, content, w, f, builds, looked);
   else if (tab_ == Mine) drawMine(ui, content, roster, w, f, builds, looked);
   else drawAdvice(ui, content, w, f, builds, looked);
   // One's own

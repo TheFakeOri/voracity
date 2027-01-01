@@ -74,19 +74,23 @@ struct World::Ops {
   void closeShop();
   void furnish(Fighter&);                           // a bot goes shopping
   std::vector<float> taste(const Fighter&);         // how much it likes each item
+  std::vector<int> lacks(const Fighter&) const;     // what is missing for the fusions it has a part of
   void offer(Fighter&);                             // the choices of a draft
   int suited(const Fighter&);                       // among them, or -1 to keep what it has
   void items(Fighter&, const Input&, bool canAct);  // waits, health that comes back, keys
   void trigger(Fighter&, When, int other = -1, int slot = -1);     // slot: of the ability that did it
   void release(Fighter&, int place, glm::vec2 aim, int other);     // the power of one of them
   void perform(Fighter&, const Effect&, glm::vec2 aim, int as = -1, uint8_t with = 0);     // as, with: the slot and the choice it counts for
-  int trick(const Fighter&, Trick) const;           // the place of an item with this trick, or -1
+  int trick(const Fighter&, Trick) const;           // the place of the best item with this trick, or -1
+  static constexpr float kLunged = 10;              // what Fighter::lunged starts with: longer than any quest asks for
+  void strive(Fighter&, Quest, float amount, float with = 0);      // somebody did something that a quest may ask for; with: how far away, or the lasting effect
   Fighter* mark(const Fighter&, glm::vec2 aim, float range);   // the opponent it can see that is closest to the aim
   void tricks(Fighter&, const Input&);              // what goes on in every step
   bool pull(Fighter&, int place, glm::vec2 aim);    // the key of a trick. False if there is nothing to do, and then it costs nothing
   void again(const Fighter&, const Effect&);        // remembers an attack for later
   void twice(const Fighter&, const Effect&);        // and an ability
   void late();
+  void reap(Fighter& by);                           // somebody was taken down
   void streaks();
   void earn(Fighter&, int gold, glm::vec2 where);   // where: what it is paid for
   void hatch(Fighter&, int place);                  // an egg, which is gone then

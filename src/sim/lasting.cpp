@@ -53,6 +53,11 @@ void World::Ops::inflict(Fighter& f, int kind, int stacks, float time, float pow
   if (sets && s->stacks >= k.most) return;                // it has gone off already
   const int before = s->stacks, now = std::min(k.most, before + std::max(0, stacks));
   s->stacks = now;
+  if (now > before && from.team != f.team && !f.monster()) {
+    Fighter& own = w.fighters_[size_t(by)];
+    strive(own, Quest::Stacks, float(now - before), float(kind));
+    if (k.stun && before == 0) strive(own, Quest::Stuns, 1);
+  }
   s->power = std::max(s->power, power);
   if (time >= s->left) s->left = s->lasts = time;
   if (sets && now >= k.most) s->left = s->lasts = k.fullTime * longer;

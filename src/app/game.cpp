@@ -128,7 +128,7 @@ void Game::newMatch() {
   if (stage_ > 0) {
     uint8_t items[kItems], imbued[kItems];
     std::copy(bag_.begin(), bag_.end(), items), std::copy(imbued_.begin(), imbued_.end(), imbued);
-    offline_->resume(stage_ - 1, 0, items, imbued);
+    offline_->resume(stage_ - 1, 0, items, imbued, quests_.data());
   }
   if (opens_) offline_->opening(World::kOpening);
   world_ = offline_.get();
@@ -158,7 +158,7 @@ void Game::start(const MatchPlan& plan, bool opening) {
   content_.enter(plan.place());
   lessons_ = nullptr, worn_.clear();
   versusBot_ = !plan.training, level_ = std::clamp(plan.level, 0, 3);
-  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps, stage_ = plan.run ? plan.stage : 0, bag_ = plan.items, imbued_ = plan.imbued;
+  rounds_ = plan.training ? 0 : plan.rounds, draftMode_ = plan.draft, camps_ = plan.camps, stage_ = plan.run ? plan.stage : 0, bag_ = plan.items, imbued_ = plan.imbued, quests_ = plan.quests;
   opens_ = opening && !plan.training;
   newMatch();
   opens_ = false;
@@ -1259,6 +1259,7 @@ void Game::handle(const Event& e) {
       if (shown && e.amount > 0) effects_.coins(e.pos, int(std::sqrt(e.amount)));
       if (e.fighter == me_ && e.amount > 0) hud_.earned(ground(e.pos, 1.2f), int(e.amount));
       break;
+    case EventKind::Quested: if (e.fighter == me_) hud_.note(world_->shop().items[size_t(e.item)].name + " can be fused in the shop", rarityColor(kFused)); break;
     case EventKind::Hatched:
       if (shown) effects_.aura(e.pos, {1.f, .78f, .3f});
       if (e.fighter == me_) ++hatched_[size_t(e.pick)], hatchedStrength_ = e.amount;
@@ -2253,7 +2254,8 @@ void Game::itemEvent(const Event& e, bool shown) {
   if (!shown) return;
   if ((p.when == When::Key || p.when == When::Low || p.when == When::Fatal) && size_t(e.item) < content_.items.size() && !(e.fighter == me_ && inEyes())) effects_.token(content_.items[size_t(e.item)], over + glm::vec3(0, .25f, 0));
   if (p.when == When::Fatal) hud_.word(over, d.name.c_str()), camera_.shake(.4f);
-  if (d.trick.kind == Trick::Coin) hud_.word(over, "Ready again");
+  const bool again = d.trick.kind == Trick::Coin && e.amount <= 0;      // or it was only the shield that one of them gives
+  if (again) hud_.word(over, "Ready again");
   if (d.twice) {                                                  // the spark that sets it off once more
     effects_.aura(e.pos, {.55f, .78f, .95f});
     return;
@@ -2274,7 +2276,7 @@ void Game::itemEvent(const Event& e, bool shown) {
     if (style.stuff == FxStyle::Dust) effects_.thud(e.pos, .8f);
     else effects_.aura(e.pos, style.color);
   }
-  if (d.trick.kind == Trick::Coin) effects_.aura(e.pos, {1.f, .78f, .3f});
+  if (again) effects_.aura(e.pos, {1.f, .78f, .3f});
 }
 
 namespace { constexpr const char* kMothFx = "bone_moth"; const glm::vec3 kThreadColor(.62f, .05f, .05f), kLanternColor(1.f, .62f, .24f); }
@@ -2854,6 +2856,8 @@ void Game::logEvent(const Event& e) const {
     case EventKind::ShopClosed: std::printf("%.2f shop closes\n", t); break;
     case EventKind::Bought: std::printf("%.2f bought %s %s for %.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
     case EventKind::Sold: std::printf("%.2f sold %s %s for %.0f\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
+    case EventKind::Fused: std::printf("%.2f fused %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
+    case EventKind::Quested: std::printf("%.2f quest done %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
     case EventKind::Hatched: std::printf("%.2f hatched %s boon %d x%.2f\n", t, name(e.fighter), e.pick, double(e.amount)); break;
     case EventKind::ItemUsed: std::printf("%.2f used %s %s\n", t, name(e.fighter), e.fx.c_str()); break;
     case EventKind::ItemSprung: std::printf("%.2f went off %s %s\n", t, name(e.fighter), e.fx.c_str()); break;

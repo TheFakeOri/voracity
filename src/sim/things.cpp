@@ -254,7 +254,7 @@ void World::Ops::aid(Fighter& f, const Effect& e, int def, int rarity) {
   if (e.kind == EffectKind::Aid && e.index >= 0 && own) return find(f, e, rarity);
   const auto tell = [&](const char* what, float amount) { Event& ev = emit(EventKind::Aided, f, dirOf(f.facing)); ev.fx = what, ev.amount = amount; };
   if (e.cleanse) cleanse(f);
-  if (e.heal > 0) if (const float given = std::min(e.heal * (1 + w.stats(f).mend), w.most(f) * e.healUpTo - f.health); given > .5f) f.health += given, tell("heal", given);
+  if (e.heal > 0) if (const float given = std::min(e.heal * (1 + w.stats(f).mend), w.most(f) * e.healUpTo - f.health); given > .5f) f.health += given, strive(f, Quest::Healed, given), tell("heal", given);
   if (e.shield > 0) f.shield = std::max(f.shield, e.shield), f.shielded = e.shieldTime, tell("shield", e.shield);
   if (e.haste > 0) inflict(f, Haste, 1, e.hasteTime, e.haste, f.id, f.castSlot), tell("haste", e.haste);
   if (e.boost > 0) inflict(f, Boost, 1, e.boostTime, e.boost, f.id, f.castSlot), tell("boost", e.boost);

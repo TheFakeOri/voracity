@@ -353,10 +353,10 @@ void World::Ops::toHome(Fighter& f) {
   std::copy(std::begin(f.items), std::end(f.items), fresh.items), std::copy(std::begin(f.worth), std::end(f.worth), fresh.worth), std::copy(std::begin(f.imbued), std::end(f.imbued), fresh.imbued);
   fresh.gold = f.gold, fresh.vivid = f.vivid;
   fresh.speed = f.speed, fresh.touch = f.touch, fresh.songs = f.songs, std::copy(std::begin(f.heard), std::end(f.heard), fresh.heard);
-  std::copy(std::begin(f.boons), std::end(f.boons), fresh.boons);
+  std::copy(std::begin(f.boons), std::end(f.boons), fresh.boons), std::copy(std::begin(f.quests), std::end(f.quests), fresh.quests);
   const HangarDef& hangar = w.def(f.self).hangar;
   if (hangar.keeps) std::copy(std::begin(f.fitted), std::end(f.fitted), fresh.fitted);
-  for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) fresh.itemTally[i] = d->trick.kind == Trick::Ledger || d->trick.kind == Trick::Egg ? f.itemTally[i] : d->trick.kind == Trick::Moths ? d->trick.most : 0.f;
+  for (int i = 0; i < kItems; ++i) if (const ItemDef* d = w.item(f, i)) fresh.itemTally[i] = d->trick.kind == Trick::Ledger || d->trick.kind == Trick::Reaper || d->trick.kind == Trick::Egg ? f.itemTally[i] : d->trick.kind == Trick::Moths ? d->trick.most : 0.f;
   if (f.brain != Brain::Creature) fresh.health = w.most(fresh), fresh.body = w.swarms(fresh) ? w.bodyOf(fresh) : 0.f;
   if (f.def == f.self) std::copy(std::begin(f.pick), std::end(f.pick), fresh.pick);   // the player's choices outlast the round
   if (!hangar.keeps) for (const RefitDef& r : hangar.refits) if (r.pick > 0) fresh.pick[r.slot] = 0;
@@ -1463,6 +1463,7 @@ void World::Ops::applyHits() {
     p.much += more;
     return more;
   };
+  std::vector<int> afar;                         // whose weapon has hit from far away: all pellets of a shot are one hit
   std::vector<Told> told;                        // what items hear about, once all blows of this step have landed
   for (const PendingHit& h : hits) {
     Fighter& t = w.fighters_[size_t(h.victim)];
@@ -1539,7 +1540,19 @@ void World::Ops::applyHits() {
       float& wait = gains.cooldown[Slot::Ult];             // but not sooner than the first ultimate of a round may come
       wait = std::max({0.f, std::min(wait, w.def(gains.self).abilities[Slot::Ult].warmup - w.phaseTime_), wait - sooner * std::min(before, damage)});
     }
-    if (const float back = damage * (w.def(gains.def).leech[size_t(e.type)] + w.stats(gains).leech[size_t(e.type)] + gift.leech[size_t(e.type)]); back > 0 && gains.act != Act::Dead && gains.health > 0) gains.health = std::min(w.most(gains), gains.health + std::min(back, before));
+    if (const float back = damage * (w.def(gains.def).leech[size_t(e.type)] + w.stats(gains).leech[size_t(e.type)] + gift.leech[size_t(e.type)]); back > 0 && gains.act != Act::Dead && gains.health > 0) {
+      const float had = gains.health;
+      gains.health = std::min(w.most(gains), gains.health + std::min(back, before));
+      strive(gains, Quest::Healed, gains.health - had);
+    }
+    if (const float did = finished ? before : std::min(real, before); did > 0 && !t.monster() && t.team != gains.team) {      // for the quests of fusions
+      const bool armed = (by.owner < 0 || by.twin || by.fly) && (h.slot == Slot::Attack || h.slot == Slot::AltAttack) && !h.bite;
+      strive(gains, Quest::Harm, did), strive(t, Quest::Taken, did);
+      if (e.type == DamageType::Magical) strive(gains, Quest::Magic, did);
+      if (armed) strive(gains, Quest::Weapon, did);
+      if (armed && !h.ground && std::find(afar.begin(), afar.end(), gains.id) == afar.end()) afar.push_back(gains.id), strive(gains, Quest::Far, 1, glm::distance(by.pos, t.pos));
+      if (gains.lunged > 0 && h.slot >= 0 && !h.bite) strive(gains, Quest::Ambush, 1, kLunged - gains.lunged), gains.lunged = 0;
+    }
     if (const int i = damage > 0 && e.type == DamageType::Magical ? trick(gains, Trick::Expose) : -1; i >= 0) {      // burning, items and creatures count as well
       const auto did = [&](int whom) { return std::any_of(exposed.begin(), exposed.end(), [&](const std::pair<int, int>& x) { return x.first == gains.id && (whom < 0 || x.second == whom); }); };
       if ((gains.itemWait[i] <= 0 || did(-1)) && !did(t.id)) {
@@ -1580,7 +1593,7 @@ void World::Ops::deaths() {
     if (f.act != Act::Dead && f.health > 0 && f.bay != Bay::Gone && w.swarms(f) && (f.body <= 0 || f.spent)) { fallen(f); continue; }
     if (f.fly && f.spent && f.act != Act::Dead) { f.spent = false, dismiss(f); continue; }
     if (f.act == Act::Dead || f.health > 0) continue;
-    if (const int by = saved(f); by >= 0) { f.health = std::max(1.f, w.item(f, by)->power.share * w.most(f)); f.wound = 0; release(f, by, f.pos + dirOf(f.facing), -1); continue; }
+    if (const int by = saved(f); by >= 0) { f.health = std::max(1.f, w.item(f, by)->power.share * w.most(f)); f.wound = 0; strive(f, Quest::Saved, 1), release(f, by, f.pos + dirOf(f.facing), -1); continue; }
     endDash(f);
     f.act = Act::Dead, f.actTime = 0;
     f.vel = f.knock = {0, 0};
@@ -1602,6 +1615,7 @@ void World::Ops::deaths() {
     f.respawn = f.brain == Brain::Dummy ? kDummyRespawn : 0;
     emit(EventKind::Death, f, dirOf(f.facing)).other = w.memory_[size_t(f.id)].lastHitBy;
     if (f.wild()) bounty(f);
+    if (const int by = w.memory_[size_t(f.id)].lastHitBy; by >= 0 && f.owner < 0 && !f.monster() && w.fighters_[size_t(by)].team != f.team) reap(w.fighters_[size_t(by)]);
     if (f.owner < 0) continue;
     for (const Effect& e : w.def(f.def).summon.falls) {      // some take others with them
       Event& ev = emit(EventKind::Detonated, f, dirOf(f.facing));

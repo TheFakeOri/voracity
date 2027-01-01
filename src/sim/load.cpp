@@ -1011,7 +1011,7 @@ void readArena(const Node& n, ArenaDef& a) {
 
 TrickDef readTrick(const Node& n) {
   n.object().known({"kind", "amount", "time", "most", "range", "start", "stats", "other", "apply"});
-  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "expose", "giant", "egg", "hex"};
+  const char* names[] = {"none", "count", "ledger", "late", "ruin", "root", "kettle", "lantern", "coat", "coin", "moths", "mirror", "thread", "mark", "scars", "double", "streak", "arsenal", "expose", "giant", "egg", "hex", "reaper", "hour"};
   TrickDef t;
   const std::string kind = n.at("kind").string();
   for (size_t i = 1; i < std::size(names); ++i) if (kind == names[i]) t.kind = Trick(i);
@@ -1043,6 +1043,8 @@ TrickDef readTrick(const Node& n) {
     case Trick::Giant: need({"amount", "most"}); if (t.amount > 1) n.at("amount").fail("must not be more than 1"); break;
     case Trick::Egg: need({"start", "amount", "time", "most"}); if (t.most < 1) n.at("most").fail("must be at least 1"); break;
     case Trick::Hex: need({"apply", "range"}); break;
+    case Trick::Reaper: need({"most", "stats"}); break;
+    case Trick::Hour: break;
     case Trick::None: break;
   }
   return t;
@@ -1085,6 +1087,21 @@ PowerDef readPower(const Node& n, Trick trick) {
   return p;
 }
 
+FuseDef readFuse(const Node& n) {
+  n.object().known({"from", "quest", "amount", "range", "what", "about"});
+  FuseDef f;
+  each(n, "from", [&](const Node& one) { f.from.push_back(one.string()); });
+  if (f.from.empty() || f.from.size() > 3) n.at("from").fail("must name one to three items");
+  const char* names[] = {"none", "damage", "weapon", "magic", "taken", "healed", "kills", "ambush", "far", "saved", "walk", "stuns", "casts", "stacks"};
+  const std::string quest = n.at("quest").string();
+  for (size_t i = 1; i < std::size(names); ++i) if (quest == names[i]) f.quest = Quest(i);
+  if (f.quest == Quest::None) n.at("quest").fail("is \"" + quest + "\", which is no quest; see enum Quest in src/sim/sim.h");
+  f.amount = n.at("amount").number(1, 100000), f.about = n.at("about").string();
+  if (f.quest == Quest::Ambush || f.quest == Quest::Far) f.range = n.at("range").number(.1f, 100);
+  if (f.quest == Quest::Stacks) f.what = n.at("what").string();
+  return f;
+}
+
 void readShop(const Node& n, ShopDef& s) {
   n.known({"gold", "prices", "seconds", "draft", "lasting", "boons", "items"});
   if (n.has("gold")) {
@@ -1118,13 +1135,16 @@ void readShop(const Node& n, ShopDef& s) {
     s.boons.push_back(std::move(b));
   });
   each(n, "items", [&](const Node& one) {
-    one.object().known({"id", "name", "icon", "about", "best", "tier", "group", "from", "stats", "power", "trick", "imbue"});
+    one.object().known({"id", "name", "icon", "about", "best", "tier", "group", "from", "stats", "power", "trick", "imbue", "fuse"});
     ItemDef d;
     d.id = one.at("id").string(), d.name = one.at("name").string();
     if (s.find(d.id) >= 0) one.at("id").fail("is used twice");
     d.icon = "ui/items/" + d.id + ".png";
     one.get("icon", d.icon), one.get("about", d.about), one.get("best", d.best), one.get("from", d.from);
-    d.tier = int(one.at("tier").number(1, float(kTiers)));
+    d.tier = int(one.at("tier").number(1, float(kFused)));
+    if (one.has("fuse")) d.fuse = readFuse(one.at("fuse"));
+    if (one.has("fuse") != (d.tier == kFused)) one.at("tier").fail("must be " + std::to_string(kFused) + " for an item with \"fuse\", and only for those");
+    if (one.has("fuse") && (one.has("from") || one.has("imbue"))) one.at("fuse").fail("can't go with \"from\" or \"imbue\"");
     const std::string group = one.at("group").string();
     if (group != "weapon" && group != "body" && group != "abilities") one.at("group").fail("must be weapon, body or abilities");
     d.group = group == "weapon" ? 0 : group == "body" ? 1 : 2;
@@ -1132,7 +1152,7 @@ void readShop(const Node& n, ShopDef& s) {
     if (one.has("trick")) d.trick = readTrick(one.at("trick"));
     if (one.has("power")) d.power = readPower(one.at("power"), d.trick.kind);
     const Trick t = d.trick.kind;
-    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg || t == Trick::Hex) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
+    if ((t == Trick::Kettle || t == Trick::Lantern || t == Trick::Coat || t == Trick::Mirror || t == Trick::Thread || t == Trick::Double || t == Trick::Egg || t == Trick::Hex || t == Trick::Hour) && d.power.when != When::Key) one.at("power").at("when").fail("must be \"key\" for this trick");
     if ((t == Trick::Moths || t == Trick::Expose) && d.power.when != When::Own) one.at("power").at("when").fail("must be \"own\" for this trick");
     if (t == Trick::Arsenal) one.at("power");         // something has to set it off
     if (one.has("imbue")) {
