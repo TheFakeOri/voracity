@@ -95,6 +95,11 @@
       {"id": "entranced", "event": "entranced", "count": 40, "text": "Take off the mask in front of 40 enemies", "title": "Unmasked"},
       {"id": "offscript", "event": "offscript", "count": 60, "text": "Have enemies do what the script forbids 60 times", "title": "The Playwright"},
       {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Regent of Carcosa"}
+    ],
+    "vane": [
+      {"id": "full", "hit": "attack", "least": 36, "count": 120, "text": "Land 120 hits with the clapper at full speed", "title": "Ringer"},
+      {"id": "tolled", "event": "tolled", "count": 30, "text": "Let the Death Knell toll 30 times", "title": "The Ninth Stroke"},
+      {"id": "won", "win": 5, "level": 2, "text": "Win 5 matches against Hard bots or players", "title": "Sexton of the Drowned Parish"}
     ]
   }
 }

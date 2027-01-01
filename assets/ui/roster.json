@@ -4,7 +4,7 @@
 // against: one tip for whoever fights them, shown before the fight.
 // weight, reach, speed, trick: 1 to 5. moves: by ability id. A key with several choices has one text in `keys`.
 {
-  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar", "vesna", "paradox", "aldane"],
+  "order": ["orrek", "holgrun", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "vorago", "pell", "phase", "fulmar", "vesna", "paradox", "aldane", "vane"],
   "fighters": {
     "orrek": {
       "face": [-0.02, 1.625, 0.559], "close": [0.5, 0.42, 0.56],
@@ -302,6 +302,23 @@
         "lost_carcosa": "Black stars and two suns over a city by a lake. Looking away no longer helps there, and his Tatters come from the edges too."
       },
       "note": "Enemies who aim towards you go mad: first they see copies, then they lose sight of where you are, and at last you take off the mask and nothing on their screen is true any more. All the while your magic hurts them more and more. It takes time, so stay in view and give them reasons to look."
+    },
+    "vane": {
+      "face": [0.05, 1.72, 0.62], "close": [0.5, 0.40, 0.52],
+      "title": "The Pendulum", "role": "Momentum",
+      "about": "He rang the bell of a drowned parish for forty years, and when it cracked he went on ringing it. They locked the tower. He came out with the bell on his head and the clapper behind him, and it has not been quiet since.",
+      "against": "He has no attack, only the clapper, and a slow clapper is nothing. Stand right next to him, fight with a wall at your back, and go for him as soon as he has let go of it.",
+      "weight": 4, "reach": 3, "speed": 4, "trick": 5,
+      "moves": {
+        "reel": "There is no attack button: move the mouse around him and the clapper follows, heavy and late. Hold this to shorten the chain, which makes it faster, and let go to whip it outwards.",
+        "let_go": "Opens the hands. The clapper flies the way it was moving, not where you point, and he is unarmed until he has it back. Walk over it, or call it.",
+        "come_home": "Hauls the clapper back to him, through walls and whoever is in its way.",
+        "anchor": "Sinks the clapper into a wall or the ground, and he swings around it for as long as you hold the key. Let go and he flies on with that speed. Reel pulls him in, which is faster.",
+        "counterweight": "He and the clapper change places, and both keep their speed.",
+        "ride": "The clapper takes him along, as far as it is fast. When it hangs still he goes nowhere.",
+        "death_knell": "For six seconds every hit at full speed makes the next one stronger. One slow hit, or a wall, and it is over."
+      },
+      "note": "Lead the clapper: keep the pointer about a quarter turn ahead of it. If the pointer gets too far ahead, the chain pulls the wrong way and it stops. The ring around his feet shows the speed, and turns gold when a hit will count in full. Then hold the attack button for half a turn and let go."
     }
   }
 }

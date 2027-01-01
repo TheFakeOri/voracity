@@ -48,7 +48,7 @@ bool Game::settle() {
     if (int(i) == me_) continue;
     const Fighter& f = world_->fighters()[i];
     FighterView& v = views_[i];
-    v.before = v.pos = f.pos, v.facingBefore = v.facing = f.facing, v.highBefore = f.height, v.off = {}, v.offTurn = 0, v.appear = 1, v.stop = v.owed = 0;
+    v.before = v.pos = f.pos, v.facingBefore = v.facing = f.facing, v.highBefore = f.height, v.bobBefore = f.bob, v.off = {}, v.offTurn = 0, v.appear = 1, v.stop = v.owed = 0;
     v.seen = f.act != Act::Dead && (f.team == me().team || world_->canSee(me(), f)) ? 1.f : 0.f;
     if (f.act != Act::Dead) v.dead = -1;
     else if (v.dead < 0) v.dead = 10;           // fell long ago
@@ -85,7 +85,7 @@ void Game::follow(Shades& s, std::optional<World> now) {
     const Fighter &f = now->fighters()[i], &b = s.world && s.world->fighters().size() == all ? s.world->fighters()[i] : f;
     FighterView& v = s.views[i];
     const bool jumped = glm::distance(b.pos, f.pos) > 1.5f;
-    v.before = jumped ? f.pos : b.pos, v.facingBefore = jumped ? f.facing : b.facing, v.highBefore = f.height;
+    v.before = jumped ? f.pos : b.pos, v.facingBefore = jumped ? f.facing : b.facing, v.highBefore = f.height, v.bobBefore = f.bob;
   }
   s.world = std::move(now);
   if (s.bodies.size() != all) s.bodies.assign(all, {});

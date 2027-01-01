@@ -118,5 +118,12 @@
     "core": ["grim_primer", "last_flask"],
     "late": ["black_sun", "grave_refusal"],
     "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "monster_rounds", "when": "Against creatures"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "endless_wick", "when": "For a longer script"}, {"item": "widening_echo", "when": "For a larger Carcosa"}, {"item": "slowing_hex", "when": "Against dashing"}]
+  },
+  "vane": {
+    "tip": "Everything is in the clapper: weapon damage, and a faster arm to swing it with. Then something for the moments in which it lies on the ground.",
+    "start": ["whetstone", "quick_strap"],
+    "core": ["butchers_hone", "hair_trigger", "last_flask"],
+    "late": ["edge_of_ruin", "grave_refusal"],
+    "other": [{"item": "colossus_plate", "when": "Against weapons"}, {"item": "warded_cloak", "when": "Against magic"}, {"item": "shackle_breaker", "when": "Against stuns"}, {"item": "slowing_hex", "when": "Against dashing"}, {"item": "tide_glass", "when": "For more swinging about"}, {"item": "duality", "when": "If a friend deals magic"}]
   }
 }

@@ -477,7 +477,7 @@ Input World::Ops::think(const Fighter& self) {
     if (me.choices(Slot::Attack) > 1) m.arm = favourite(self, dist);
     m.dashIn = !ranged && random() < h.dashIn;
     m.dashOut = random() < (ranged ? h.dashOut : self.health < w.most(self) * .3f ? h.dashLow : 0.f);
-    m.want = attack.reach * (ranged ? random(.5f, .75f) : random(.55f, .85f));
+    m.want = me.bell.exists() ? me.bell.chain * random(.8f, 1.f) : attack.reach * (ranged ? random(.5f, .75f) : random(.55f, .85f));
     if (!ranged && random() < .12f) m.want = attack.reach + 1.6f;  // step out of the brawl for a breath
   }
   m.strafeTime -= kDt;

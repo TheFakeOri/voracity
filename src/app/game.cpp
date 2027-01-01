@@ -213,7 +213,7 @@ void Game::begin() {
   for (size_t i = 0; i < views_.size(); ++i) {
     const Fighter& f = world_->fighters()[i];
     FighterView& v = views_[i];
-    v.before = v.pos = f.pos;
+    v.before = v.pos = f.pos, v.bobBefore = f.bob;
     v.facingBefore = v.facing = f.facing;
     v.appear = 0;
     enter(i);
@@ -648,6 +648,7 @@ void Game::remember() {
     views_[i].before = world_->fighters()[i].pos;
     views_[i].facingBefore = world_->fighters()[i].facing;
     views_[i].highBefore = world_->fighters()[i].height;
+    views_[i].bobBefore = world_->fighters()[i].bob;
   }
   if (lag_.on()) return;
   shotsBefore_.clear();
@@ -864,6 +865,9 @@ void Game::handle(const Event& e) {
     case EventKind::Left: case EventKind::Retracing: case EventKind::Lapsed: case EventKind::Repaid: case EventKind::Rehearsing: case EventKind::Enacted: case EventKind::Stilled: case EventKind::Stirred: case EventKind::Caught:
       clockwork(e, shown);
       break;
+    case EventKind::Clanged: case EventKind::Moored: case EventKind::Launched: case EventKind::Tolled: case EventKind::TollOver:
+      bell(e, shown);
+      break;
     case EventKind::Maddened: case EventKind::Entranced: case EventKind::Woken: case EventKind::Scripting: case EventKind::Shelved: case EventKind::Scripted: case EventKind::OffScript: case EventKind::Beheld:
       playhouse(e, shown);
       break;
@@ -1057,12 +1061,15 @@ void Game::handle(const Event& e) {
     case EventKind::Moved: {
       const bool door = std::any_of(def.things.begin(), def.things.end(), [&](const ThingDef& d) { return d.portal && d.id == e.fx; }) || e.fx == "portal";
       const glm::vec2 way = f.pos - e.pos;
-      v.before = v.pos = f.pos, v.off = {}, v.jump.on = false;
+      v.before = v.pos = f.pos, v.bobBefore = f.bob, v.off = {}, v.jump.on = false;
       effects_.parted(-(e.fighter + 1));
       if (e.fighter == me_ && door && !posing()) camera_.carry(way, f.pos);
       if (!shown && !inView(f.pos)) break;
       if (door) { for (const glm::vec2 at : {e.pos, f.pos}) if (e.fighter == me_ || inView(at)) effects_.ripple(at, 1.05f, style, .8f); }
-      else effects_.jump(e.pos, f.pos, style);
+      else if (def.bell.exists() && e.other == e.fighter) {       // nothing but weight: both ends of a chain are jerked through the dust
+        for (const glm::vec2 at : {e.pos, f.pos}) effects_.burst(at, .9f, style), effects_.skid(at, way * (at == e.pos ? 1.6f : .8f));
+        v.pendulum = {};
+      } else effects_.jump(e.pos, f.pos, style);
       if (e.fighter == me_) camera_.shake(door ? .06f : .24f);
       break;
     }
@@ -1074,7 +1081,7 @@ void Game::handle(const Event& e) {
       if (e.fighter == me_ && size_t(e.pick) < def.hangar.refits.size()) hud_.note(def.hangar.refits[size_t(e.pick)].name + (e.amount > 1 ? " x" + std::to_string(int(e.amount)) : ""), {.98f, .80f, .50f});
       break;
     case EventKind::Inbound:
-      v.before = v.pos = f.pos, v.off = {}, v.jump.on = false;
+      v.before = v.pos = f.pos, v.bobBefore = f.bob, v.off = {}, v.jump.on = false;
       effects_.parted(-(e.fighter + 1));
       if (e.fighter == me_) camera_.snap(f.pos);
       break;
@@ -1184,7 +1191,10 @@ void Game::handle(const Event& e) {
       effects_.starRay(ground(e.pos, 1.15f), ground(e.pos + e.dir * e.amount, .8f), style), camera_.shake(.07f * nearness(e.pos));
       if (flared_ != std::pair(e.other, steps_)) effects_.starFlare(ground(e.pos, 1.25f), style), flared_ = {e.other, steps_};      // once for all that leave together
       break;
-    case EventKind::Returned: if (shown) effects_.ready(ground(v.pos + dirOf(v.facing) * .4f, 1.2f), styleFor("", EffectKind::MeleeCone, def.color)); break;
+    case EventKind::Returned:
+      if (shown && def.bell.exists()) { effects_.skid(f.pos, f.bobVel * .2f), v.manner.recoil(safeDir(f.bobVel, {0, 1}), .5f); break; }
+      if (shown) effects_.ready(ground(v.pos + dirOf(v.facing) * .4f, 1.2f), styleFor("", EffectKind::MeleeCone, def.color));
+      break;
     case EventKind::Swallowed: if (inView(e.pos) || e.fighter == me_) effects_.shatter(e.pos, styleFor("", EffectKind::AreaBurst, def.color)); break;
     case EventKind::Dented: case EventKind::Smashed: {
       wreckage_.blow(e);
@@ -1251,7 +1261,7 @@ void Game::handle(const Event& e) {
       break;
     case EventKind::ItemUsed: case EventKind::ItemSprung: itemEvent(e, shown); break;
     case EventKind::Rifted:
-      if (e.amount > 0) { v.before = v.pos = f.pos, v.highBefore = f.height; break; }
+      if (e.amount > 0) { v.before = v.pos = f.pos, v.highBefore = f.height, v.bobBefore = f.bob; break; }
       if (shown) effects_.burst(e.pos, 1.2f, styleFor("rift", EffectKind::Rift, def.color)), camera_.shake(.14f * nearness(e.pos));
       break;
     case EventKind::Alighted: v.manner.land(1); if (inView(e.pos) || shown) effects_.thud(e.pos, .8f), camera_.shake(e.fighter == me_ ? .10f : 0.f); break;
@@ -1448,6 +1458,10 @@ void Game::animateActor(size_t index, float dt) {
   if (f.act == Act::Dead) { v.actor.hold(k.death, false); v.dead = std::max(0.f, v.dead) + dt; }
   else if (f.stunned > 0) v.actor.hold(k.stunned.length > 0 ? k.stunned : k.hit, true);
   else if (v.actor.doing(k.stunned) || v.actor.doing(k.death)) v.actor.cancel();
+  if (const Move* swung = world_->heaves(f) ? k.ability("swung") : nullptr) {
+    if (f.clapper == Clapper::Moored && f.act != Act::Dead) v.actor.hold(*swung, true);
+    else if (v.actor.doing(*swung)) v.actor.cancel();
+  }
   if (f.gliding() && f.act != Act::Dead) v.actor.hold(k.glide, true);
   else if (v.actor.doing(k.glide)) v.actor.begin(k.land, v.facing);
   if (f.charging > 0 && f.act != Act::Dead && f.stunned <= 0) v.actor.hold(k.charge, true);
@@ -1470,7 +1484,7 @@ void Game::animateActor(size_t index, float dt) {
     }
   }
   cues_.clear();
-  Actor::Drive drive{f.act == Act::Dead || (onPage() && world_->def(f.def).flat) ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0};
+  Actor::Drive drive{f.act == Act::Dead || (onPage() && world_->def(f.def).flat) || f.clapper == Clapper::Moored ? glm::vec2(0) : f.vel, v.facing, f.castSlot >= 0};
   if (world_->def(f.def).music.exists() && f.act != Act::Dead) {        // stands, nods and plays with the beat
     constexpr float kNods = 28 * World::kStep;                          // seconds from one beat to the next in his clips
     drive.clock = std::max(0.f, (float(f.pulse) + ahead()) / float(world_->beat(f)) * kNods);
@@ -1619,6 +1633,7 @@ void Game::update(float dt, float alpha, glm::vec2 pointerNdc) {
     }
     threads(i, dt);
     if (world_->coils(f)) coil(i, dt);
+    if (world_->heaves(f)) bell(i, dt, at);
     if (world_->def(f.def).hangar.exists()) wing(i, dt);
     if (f.castSlot >= 0 && f.castSlot != Dash && v.seen > .5f) {
       const AbilityDef& a = world_->casting(f);
@@ -1943,6 +1958,7 @@ Instance Game::fighterInstance(size_t index) const {
     if (v.coils.exists()) i.glow = v.coils.glow;
     v.actor.pose(i);
     v.manner.apply(i);
+    if (const Kit* k = kit(index); k && k->bell.clapper >= 0) v.pendulum.hold(*k, i);
     return i;
   }
   i.transform = glm::scale(glm::rotate(m, v.facing + v.legs + look.yaw, glm::vec3(0, 1, 0)), glm::vec3(look.scale));
@@ -2533,6 +2549,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     else body.dissolve = 1 - v.appear;
     body.fromAbove = world_->coils(f);
     if (world_->coils(f)) coil(scene, i, body);     // what of it can be seen, even if its head can't
+    if (world_->heaves(f) && !soars(f)) bell(scene, i, body);      // it may be in sight when its owner isn't
     if (v.seen < 1) { body.tint.a = v.seen; body.castShadow = false; }
     if (v.seen <= 0 || Rifts::gone(f)) continue;
     if (f.cover && f.team == fighters[size_t(me_)].team) body.tint.a *= .8f;       // out of sight, as long as it keeps still
@@ -2612,6 +2629,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
     }
     if (int(i) == me_ && f.foothold > 0)          // the card a jump would lead to
       for (const Thing& t : world_->things()) if (t.id == f.foothold) scene.decals.push_back({DecalShape::Ring, t.pos, 0, {1.15f, .08f}, glm::vec4(.72f, .54f, .24f, .85f), 1});
+    if (world_->heaves(f)) gauge(scene, i);
     if (f.charging > 0 && f.chargeSlot >= 0) {      // how far the charge is
       const AbilityDef::Charge& c = world_->ability(f, f.chargeSlot).charge;
       const float full = saturate((f.charging + (alpha_ - 1) * World::kStep) / std::max(.01f, c.full));
@@ -2785,6 +2803,11 @@ void Game::logEvent(const Event& e) const {
   const double t = double(steps_) * World::kStep;
   auto name = [&](int id) { return id >= 0 ? world_->def(world_->fighters()[size_t(id)].def).name.c_str() : "nobody"; };
   switch (e.kind) {
+    case EventKind::Clanged: std::printf("%.2f %s rang against %s at %.1f m/s\n", t, name(e.fighter), e.fx.c_str(), double(e.amount)); break;
+    case EventKind::Moored: std::printf("%.2f %s is moored\n", t, name(e.fighter)); break;
+    case EventKind::Launched: std::printf("%.2f %s launched at %.1f m/s\n", t, name(e.fighter), double(e.amount)); break;
+    case EventKind::Tolled: std::printf("%.2f toll %.0f of %s\n", t, double(e.amount), name(e.fighter)); break;
+    case EventKind::TollOver: std::printf("%.2f the knell of %s is %s after %.0f\n", t, name(e.fighter), e.pick ? "broken" : "over", double(e.amount)); break;
     case EventKind::CastStart: std::printf("%.2f cast %s %s\n", t, name(e.fighter), world_->def(e.def >= 0 ? e.def : world_->fighters()[size_t(e.fighter)].def).ability(e.slot, e.pick).name.c_str()); break;
     case EventKind::Hit: std::printf("%.2f hit %s -> %s %.0f %s (%.0f left)\n", t, name(e.fighter), name(e.other), double(e.amount), e.type == DamageType::Physical ? "physical" : "magical", double(world_->fighters()[size_t(e.other)].health)); break;
     case EventKind::DashStart: std::printf("%.2f dash %s, %.0f chained\n", t, name(e.fighter), double(e.amount)); break;

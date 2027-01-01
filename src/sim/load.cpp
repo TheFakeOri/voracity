@@ -47,6 +47,12 @@ EffectKind kindOf(const Node& n) {
   if (key == "still") return EffectKind::Still;
   if (key == "script") return EffectKind::Script;
   if (key == "mask") return EffectKind::Mask;
+  if (key == "swing") return EffectKind::Swing;
+  if (key == "hurl") return EffectKind::Hurl;
+  if (key == "moor") return EffectKind::Moor;
+  if (key == "counter") return EffectKind::Counter;
+  if (key == "ride") return EffectKind::Ride;
+  if (key == "toll") return EffectKind::Toll;
   n.fail("is \"" + n.string() + "\", which is no effect kind; use melee_cone, projectile, dash, area_burst, lob, swap_weapon, aid, place, trigger, summon, become, squares, beam, rays, recall, reap, rift, touch, feed, drag or sprint");
 }
 
@@ -243,8 +249,14 @@ Effect readEffect(const Node& n, float castTime, DamageType type) {
     case EffectKind::Detonate: need("radius", e.radius); break;
     case EffectKind::Script: need("range", e.range); need("duration", e.duration); break;
     case EffectKind::Mask: need("halfAngle", e.halfAngle); need("duration", e.duration); need("madness", e.madness); break;
+    case EffectKind::Swing: need("damage", e.damage); break;
+    case EffectKind::Hurl: need("damage", e.damage); need("speed", e.speed); break;
+    case EffectKind::Moor: need("range", e.range); need("speed", e.speed); need("duration", e.duration); need("radius", e.radius); break;
+    case EffectKind::Counter: need("range", e.range); break;
+    case EffectKind::Ride: need("speed", e.speed); break;
+    case EffectKind::Toll: need("duration", e.duration); break;
   }
-  const bool lasts = e.kind == EffectKind::Hood || e.kind == EffectKind::Storm || e.kind == EffectKind::Post || e.kind == EffectKind::Frenzy || e.kind == EffectKind::Split || e.kind == EffectKind::Borrow || e.kind == EffectKind::Rehearse || e.kind == EffectKind::Still || e.kind == EffectKind::Script || e.kind == EffectKind::Mask;       // whatever its fighter does next
+  const bool lasts = e.kind == EffectKind::Hood || e.kind == EffectKind::Storm || e.kind == EffectKind::Post || e.kind == EffectKind::Frenzy || e.kind == EffectKind::Split || e.kind == EffectKind::Borrow || e.kind == EffectKind::Rehearse || e.kind == EffectKind::Still || e.kind == EffectKind::Script || e.kind == EffectKind::Mask || e.kind == EffectKind::Moor || e.kind == EffectKind::Toll;       // whatever its fighter does next
   if (e.at + (lasts ? 0.f : e.duration) > castTime + 1e-4f)
     n.fail("ends after the castTime of its ability (" + Node::text(castTime) + " s); effects must fit inside it");
   return e;
@@ -596,7 +608,7 @@ void readHangar(const Node& n, HangarDef& g) {
 
 void readCharacter(const Node& n, CharacterDef& c) {
   n.known({"id", "name", "model", "modelScale", "modelYaw", "health", "speed", "radius", "color", "clips", "abilities", "swapped", "rage", "grit", "flat", "hangar",
-           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "leech", "eyes", "tall", "sheath", "glide", "chased", "coil", "music", "swarm", "wings", "clock", "court"});
+           "things", "beam", "creature", "hidden", "girth", "finds", "blind", "lasting", "deck", "grow", "pack", "bonus", "resist", "leech", "eyes", "tall", "sheath", "glide", "chased", "coil", "music", "swarm", "wings", "clock", "court", "bell"});
   c.id = n.at("id").string();
   c.name = n.at("name").string();
   c.model = n.at("model").string();
@@ -825,6 +837,16 @@ void readCharacter(const Node& n, CharacterDef& c) {
     if (g.has("chorus")) k.chorus = int(g.at("chorus").number(0, 12));
     k.script = g.at("script").string(), k.madness = g.at("madness").string();
   }
+  if (n.has("bell")) {
+    const Node g = n.at("bell").object();
+    g.known({"chain", "reeled", "radius", "pull", "drag", "slow", "full", "most", "keeps", "wall", "again", "glide", "louder", "holds"});
+    BellDef& k = c.bell;
+    k.chain = g.at("chain").number(1, 12);
+    g.get("reeled", k.reeled, .8f, k.chain), g.get("radius", k.radius, .1f, 1.5f), g.get("pull", k.pull, 1, 200), g.get("drag", k.drag, 0, 20);
+    g.get("slow", k.slow, 0, 50), g.get("full", k.full, k.slow + .5f, 60), g.get("most", k.most, k.full, 60);
+    g.get("keeps", k.keeps, 0, 1), g.get("wall", k.wall, 0, 1), g.get("again", k.again, .1f, 10), g.get("glide", k.glide, 1, 200), g.get("louder", k.louder, 0, 5), g.get("holds", k.holds, 0, 1);
+    if (c.eyes.exists() || c.coil.exists() || c.flat) n.at("bell").fail("doesn't go with \"eyes\", \"coil\" or \"flat\"");
+  }
   if (n.has("pack")) c.pack = int(n.at("pack").number(1, 6));
   const Node abilities = n.at("abilities").object();
   const char* names[SlotCount] = {"attack", "skill", "dash", "skill2", "skill3", "ult", "alt_attack", "swap_back"};
@@ -881,6 +903,12 @@ void readCharacter(const Node& n, CharacterDef& c) {
   }
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects)
     if (e.kind == EffectKind::Rift && (s != Ult || !c.glide.exists())) abilities.at(names[s]).fail("may only hold a rift if it is \"ult\" and the character has \"glide\"");
+  // So is a clapper: it does its harm by itself, and the attack key only shortens its chain.
+  for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects) {
+    if (e.kind >= EffectKind::Swing && e.kind <= EffectKind::Toll && !c.bell.exists()) abilities.at(names[s]).fail("holds an effect that needs a character with \"bell\"");
+    if (c.bell.exists() && ((e.kind == EffectKind::Swing) != (s == Attack) || (e.kind == EffectKind::Ride) != (s == Dash))) abilities.at(names[s]).fail("is not what \"bell\" needs: \"attack\" is a swing, \"dash\" a ride, and no other ability is one of those");
+    if (c.bell.exists() && e.kind == EffectKind::Recall && c.ability(s, i).from != AbilityDef::From::Away) abilities.at(names[s]).fail("may only call the clapper back with a choice that is `from` \"away\"");
+  }
   // The body is the weapon and the sprint is held, so both keys work without a cast. The rest of these effects need the body.
   for (int s = 0; s < kInputSlots; ++s) for (int i = 0; i < c.choices(s); ++i) for (const Effect& e : c.ability(s, i).effects) {
     const bool touch = e.kind == EffectKind::Touch, sprint = e.kind == EffectKind::Sprint;

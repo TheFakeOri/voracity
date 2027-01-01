@@ -12,7 +12,7 @@ class Reader {
 public:
   Reader(Renderer& r, ModelId body, const CharacterDef& def, Kit& kit) : r_(r), body_(body), def_(def), kit_(kit) {}
   void read(const Node& n) {
-    n.known({"folder", "coil", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider", "play", "grand", "keys", "falter", "finish", "sharp", "choir", "upright", "face", "mask"});
+    n.known({"folder", "coil", "bell", "strafe", "upper", "hand", "torso", "hidden", "stances", "hit", "death", "stunned", "weapons", "swap", "enter", "arrive", "win", "jump", "abilities", "props", "things", "carried", "beam", "rings", "draw", "draft", "order", "cards", "charge", "edge", "source", "glide", "land", "tear", "glider", "play", "grand", "keys", "falter", "finish", "sharp", "choir", "upright", "face", "mask"});
     n.get("folder", folder_);
     n.get("strafe", kit_.strafe);
     kit_.upperNode = node(n, "upper");
@@ -42,6 +42,17 @@ public:
       }
     }
     kit_.source = node(n, "source");
+    if (n.has("bell")) {
+      const Node bell = n.at("bell").object();
+      bell.known({"clapper", "link", "head", "right", "left"});
+      BellLook& b = kit_.bell;
+      b.clapper = model(bell, "clapper"), b.link = model(bell, "link"), b.head = node(bell, "head");
+      for (int side = 0; side < 2; ++side) {
+        const Node arm = bell.at(side ? "left" : "right");
+        if (arm.array() != 3) arm.fail("must name three nodes: the upper arm, the forearm and the hand");
+        for (size_t i = 0; i < 3; ++i) b.arm[side][i] = r_.node(body_, arm.at(i).string());
+      }
+    }
     if (n.has("coil")) {
       const Node coil = n.at("coil").object();
       coil.known({"pieces", "tail", "hood", "skull", "neck", "radius", "length", "head", "lift", "low"});

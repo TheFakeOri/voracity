@@ -35,7 +35,7 @@ void Game::behind(size_t step) {
   for (size_t i = 0; i < views_.size(); ++i) {
     if (int(i) == me_) continue;
     const Fighter& f = before.fighters()[i];
-    views_[i].before = f.pos, views_[i].facingBefore = f.facing, views_[i].highBefore = f.height;
+    views_[i].before = f.pos, views_[i].facingBefore = f.facing, views_[i].highBefore = f.height, views_[i].bobBefore = f.bob;
   }
   shotsBefore_.clear();
   for (const Projectile& p : before.projectiles()) shotsBefore_.push_back({p.id, p.pos});

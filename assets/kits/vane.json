@@ -1,0 +1,25 @@
+{
+  "folder": "models/vane/",
+  "upper": "spine_01",
+  "hand": "grip",
+  "torso": ["spine_01", "spine_02", "spine_03"],
+  "stances": { "chained": { "idle": "idle", "run": "run", "strides": [2, 2, 2, 2] } },
+  "bell": {
+    "clapper": "clapper", "link": "link", "head": "neck_01",
+    "right": ["upperarm_r", "lowerarm_r", "hand_r"], "left": ["upperarm_l", "lowerarm_l", "hand_l"]
+  },
+  "hit": "hit",
+  "death": "death",
+  "stunned": "stunned",
+  "enter": { "clip": "enter" },
+  "win": { "clip": "victory" },
+  "abilities": {
+    "let_go": { "clip": "hurl", "strike": 0.1, "upper": true },
+    "come_home": { "clip": "call", "strike": 0.12, "upper": true },
+    "anchor": { "clip": "moor", "strike": 0.1 },
+    "swung": { "clip": "swung" },
+    "counterweight": { "clip": "counter", "strike": 0.03 },
+    "ride": { "clip": "ride" },
+    "death_knell": { "clip": "knell", "strike": 0.34, "upper": true }
+  }
+}

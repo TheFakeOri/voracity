@@ -44,6 +44,8 @@ int main() {
   }
   std::printf("longest pause %.0f ms\n%s\n", longest * 1000, r.report().c_str());
   check(order.size() == all.size(), "somebody is missing");
+  for (int i = int(content.arenas.size()); i-- > 0;)      // the map in the corner is the last picture to be read, so it is the one that is missing when there are too many
+    if (content.enter(i); !content.arena.look.chart.empty()) check(content.chart >= 0, "no room for the map in the corner of " + content.arena.name + ", see kIconRows");
   // Some were under way already, more of them the more threads there are. But the wanted one overtakes whoever still waits, like the one with the most files.
   const auto size = [&](int i) { return content.family(i).size(); };
   const int biggest = *std::max_element(all.begin(), all.end(), [&](int a, int b) { return size(a) < size(b); });
@@ -58,7 +60,7 @@ int main() {
   for (int i : all) {
     const std::string& id = content.defs[size_t(i)].id;
     const ModelId model = content.looks[size_t(i)].model;
-    const bool blind = id == "strafe" || id == "phase" || id == "fulmar" || id == "vesna" || id == "aldane";      // he wears a mask
+    const bool blind = id == "strafe" || id == "phase" || id == "fulmar" || id == "vesna" || id == "aldane" || id == "vane";      // a mask, and one eye in the dark of a bell
     for (const char* name : {"lid.L", "lid.R"}) {
       const int lid = r.node(model, name);
       check((lid < 0) == blind, id + (blind ? " has eyelids now, so this test is out of date" : " has no " + std::string(name) + ", see tools/make_lids.py"));

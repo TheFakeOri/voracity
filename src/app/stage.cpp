@@ -1,5 +1,6 @@
 #include "stage.h"
 #include <glm/gtc/matrix_transform.hpp>
+#include "pendulum.h"
 #include "platform.h"
 #include "serpent.h"
 #include "ui.h"
@@ -119,6 +120,14 @@ void Performer::emit(const Content& c, std::vector<Instance>& out, glm::vec3 at,
     lie.gone = [&](float) { return 1 - shown_; };
     lie.glow = [&](float s) { return .5f + .22f * std::sin(idle_ * 1.7f - s * .9f); };
     emitBody(*c.renderer, look, i, lie, out);
+  }
+  if (const Kit* kit = c.kits[size_t(def_)].get(); kit && kit->bell.clapper >= 0 && actor_.ready()) {      // the clapper lies beside whoever drags one along
+    glm::mat4 m;
+    Pendulum::Drive d;
+    d.pos = {at.x, at.z}, d.looks = facing, d.low = at.y, d.bob = d.pos + dirOf(facing - 1.25f) * .92f, d.rope = 2.35f;
+    d.hand = c.renderer->nodeTransform(i, kit->handNode, m) ? glm::vec3(m[3]) : at + glm::vec3(0, 1.1f, 0);
+    Pendulum lying;
+    lying.drape(d), lying.emit(kit->bell, out, i, 1);
   }
   out.push_back(i);
   std::vector<uint8_t> hand;                    // some of everything in the deck

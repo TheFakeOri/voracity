@@ -554,3 +554,37 @@ def aldane_painting(p):
     p.sparks(36, (1.1, .78, .32), (.0008, .0024), bright=(.1, .6))
     p.smoke((.12, .085, .038), .5, 3, p.step(.74, 1, p.y), stretch=(2.6, 1))
     return p.finish(saturation=.98)
+
+
+# Vane: up in his tower among the other bells, at the hour when nobody should be ringing.
+@shot
+def vane_shot(Shot):
+    s = Shot('vane/vane', 'idle', .2, ('head', 0, -.06, .05), see=.95, yaw=17, pitch=-9, lens=54, where=(.50, .45), glow=1.2, sky=(.62, .72, .74), sky_strength=.16)      # from a little below, where the split in the bell is
+    s.light(38, 26, (1, .84, .62), 62, .5)
+    s.light(10, -32, (.80, .74, .62), 15, .8)
+    s.light(-145, 24, (.52, .74, .78), 120, .5)
+    s.light(150, 20, (1, .62, .28), 85, .5)
+    return s
+
+@painting
+def vane_painting(p):
+    np = __import__('numpy')
+    p.sky((0, (.010, .014, .016)), (.45, (.040, .058, .062)), (.78, (.110, .105, .080)), (1, (.018, .016, .013)))
+    p.smoke((.050, .066, .068), .8, 2.4, stretch=(2.4, 1))
+    p.glow(.20, .46, .42, (.20, .155, .085)); p.glow(.84, .30, .34, (.070, .100, .105))
+    x, y = p.x, p.y
+    def post(at, w, lean, c): d = np.abs(x - at - lean * (y - .5)); p.cover(p.step(w + .002, w - .002, d), c)
+    def beam(at, w, lean, c): d = np.abs(y - at - lean * (x - .5)); p.cover(p.step(w + .002, w - .002, d), c)
+    for a, b, l in ((.095, .012, .05), (.30, .006, -.02), (.72, .006, .03), (.925, .012, -.05)): post(a, b, l, (.030, .032, .029))          # the bell frame, far back in the haze
+    def bell(cx, top, h, c, swing=0.):       # the curve of every bell: shoulders, waist, and the lip
+        v = (y - top) / h; u = (x - cx - swing * (y - top)) / h; w = np.where(v < .10, .30 * np.sqrt(np.clip(v / .10, 0, 1)), .30 + .07 * v + .17 * np.clip((v - .42) / .58, 0, 1) ** 2.4)
+        body = p.step(w + .012, w - .012, np.abs(u)) * (v > 0) * p.step(1.006, .994, v); shine = np.exp(-((u + .55 * w) / .07) ** 2) * .9 + np.exp(-((u - .8 * w) / .05) ** 2) * .35
+        p.cover(body, c); p.cover(body * np.clip(shine, 0, 1) * .55, tuple(np.array(c) * 3.2)); p.cover(body * np.exp(-((v - .90) / .018) ** 2) * .6, tuple(np.array(c) * .35)); p.cover(p.step(.05, .035, np.hypot(u, v + .03)), c)
+    beam(.095, .020, -.03, (.024, .022, .018)); beam(.30, .010, .04, (.027, .028, .025))
+    bell(.155, .125, .30, (.030, .045, .039), .10); bell(.865, .105, .36, (.026, .038, .035), -.06); bell(.635, .10, .13, (.022, .029, .027)); bell(.36, .105, .11, (.022, .029, .027))
+    p.smoke((.110, .100, .070), .6, 2.6, p.step(.46, .86, y), stretch=(3, 1))
+    p.beam(.08, -.12, 62, 15, (.20, .155, .085), .8)
+    p.put()
+    p.sparks(90, (.62, .52, .34), (.0008, .0026), bright=(.1, .7))
+    p.smoke((.055, .052, .042), .5, 3, p.step(.76, 1, y), stretch=(2.6, 1))
+    return p.finish(saturation=.95)
