@@ -535,7 +535,10 @@ bool loadContent(Renderer& renderer, const std::string& assetDir, Content& c, st
   }
   std::map<std::string, bool> breakable;
   for (const ArenaDef& a : c.arenas) for (const PropDef& p : a.props) if (p.stuff != Stuff::None) breakable[pathOf(assetDir, p.model)] |= p.stuff == Stuff::Stone || p.stuff == Stuff::Bone;
+  constexpr const char* kBoxes[] = {"models/wild/coin_crate.glb", "models/wild/coin_box.glb"};
+  for (const char* file : kBoxes) breakable[pathOf(assetDir, file)] |= false;
   renderer.setBreakable(breakable);
+  for (int i = 0; i < 2; ++i) if ((c.boxes[i] = renderer.loadModel(kBoxes[i], problem)) < 0) logLine("no crates of one kind: " + problem);
   c.arena = c.arenas[0];                // a place to begin with; somebody still has to enter() one
   c.place = -1;
   if ((c.fang = renderer.loadModel("models/menu/fang.glb", problem)) < 0) logLine("the edge of the safe area goes without its teeth: " + problem);

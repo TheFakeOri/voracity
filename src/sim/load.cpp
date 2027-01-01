@@ -986,6 +986,11 @@ void readArena(const Node& n, ArenaDef& a) {
     float gold = float(a.prize.gold);
     p.get("gold", gold, 0, 10000), a.prize.gold = int(gold);
   }
+  if (n.has("crates")) {
+    const Node c = n.at("crates").object();
+    c.known({"start", "most", "every"});
+    a.crates.start = int(c.at("start").number(0, 100)), a.crates.most = int(c.at("most").number(1, 100)), a.crates.every = c.at("every").number(.5f, 3600);
+  }
   each(n, "camps", [&](const Node& c) {
     c.object().known({"at", "who"});
     ArenaDef::Camp camp;

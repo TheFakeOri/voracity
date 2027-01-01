@@ -406,6 +406,7 @@ void World::Ops::resetRound(std::vector<Event>& out) {
   w.orbs_.clear();
   w.late_.clear();
   w.prize_ = {};
+  w.crates_.clear(), w.stowed_ = 0;
   w.damage_.clear();
   w.collapse();
   w.rebuild();
@@ -1170,7 +1171,7 @@ bool World::Ops::advance(Projectile& p, float distance) {
   const Blow bash = blowOf(p.effect, p.owner, p.slot);
   if (p.effect.splash <= 0) {                    // a shell has all its force in the blast
     brush(from, p.pos, p.radius, bash, blow, p.level ? 0.f : p.height);
-    if (wall.hit && !thing) batterWall(wall.wall, bash, blow, p.pos, dir);
+    if (wall.hit && !thing) batterWall(wall.wall, bash, blow, p.pos, dir), smashBuilt(wall.built, bash, blow, p.pos, dir);
   }
   const auto mark = [&] {
     Event e;

@@ -129,9 +129,13 @@ Small groups of weak creatures live in the arena: crabs that moved into broken c
 | Tollcrab | 18 | 2 with a claw | 50 |
 | Great Tollcrab | 48 | 7 around it, after a long swing | 110 |
 
-There are six groups of three or four, the same on both sides of the map. Whoever strikes the last blow gets the gold, also through a called creature, and can spend it in the next shop. A group comes back 30 seconds after its last one died. In a draft gold is worth nothing, so a kill gives back 5 or 11 health instead. Tollcrabs don't count for the round or for the damage in the results, and they fill no rage meter.
+There are twelve groups of three or four, the same on both sides of the map. Whoever strikes the last blow gets the gold, also through a called creature, and can spend it in the next shop. A group comes back 60 seconds after its last one died. In a draft gold is worth nothing, so a kill gives back 5 or 11 health instead. Tollcrabs don't count for the round or for the damage in the results, and they fill no rage meter.
 
 Creatures turns them on and off, where you choose the fighters or, for a lobby, among the host's rules. In training there are none.
+
+### Crates
+
+Wooden crates and boxes with a few coins in them lie at random places, in other places every round: 26 of them in Knellwater and 3 in the courtyard. Every attack breaks them in one to four hits, and whoever breaks one gets the 15 to 30 gold that was in it, or 2 or 3 health in a draft. New ones turn up during the round, never close to anybody. They are in the way of feet, but shots and eyes pass over them. Creatures turns them off as well, and there are none in training.
 
 ## Ammo
 
@@ -814,7 +818,7 @@ Scripts make the whole map from nothing: textures, models, ground, sky and layou
 
 Large arenas may also have `knell` (every so many seconds a bell shows everybody where the others are), `stride` (how much faster somebody runs who is alone, 0.35 = 35%), `limit` (seconds until the safe area has closed completely) and `look.chart` (the picture for the map in the corner). A prop with `reach` is left out of the picture further than that many metres from the camera; small things on the ground have it. `ruins.json` has none of these. The game falls back to it if Knellwater is missing.
 
-`camps` in the arena's file says where groups of creatures live: `{"at": [0, -8.9], "who": ["tollcrab", "great_tollcrab"]}`. Up to eight fit in a group, and a match has room for 64 fighters and creatures in all. For Knellwater the list is in `tools/knellwater/build.py`. A creature for a camp is a file in `assets/characters` like any other, with `"creature": {"life": 3600, "enter": 1.1, "kind": "wild", "gold": 50}`. `tools/make_tollcrabs.py` makes the models of the tollcrabs with Blender's Python module (`pip install bpy`).
+`camps` in the arena's file says where groups of creatures live: `{"at": [0, -8.9], "who": ["tollcrab", "great_tollcrab"]}`. Up to eight fit in a group, and a match has room for 64 fighters and creatures in all. For Knellwater the list is in `tools/knellwater/build.py`. `"crates": {"start": 26, "most": 30, "every": 6}` has so many crates lie about when a round begins, and a new one turn up every so many seconds while there are fewer than `most`. A creature for a camp is a file in `assets/characters` like any other, with `"creature": {"life": 3600, "enter": 1.1, "kind": "wild", "gold": 50}`. `tools/make_tollcrabs.py` makes the models of the tollcrabs with Blender's Python module (`pip install bpy`).
 
 What can be broken is in the same file: a wall with `"stuff": "stone"` (or `wood`, `iron`, `bone`) and `"health": 45`, which is what each piece of about 1.8 m of it stands. A prop has `"stuff"` and `"on": [12]`, the numbers of the walls that it shows or hangs on, or `"stuff"`, `"health"` and `"size"` (its radius) if it stands in nobody's way. `"of": 7` on a light is the prop it goes out with. `python tools/make_breakable.py` writes all of that, going by the names of the models; the table at its top says how much each kind of thing stands. Run it after `build.py`.
 
@@ -841,7 +845,8 @@ Nobody has decided these yet. Each one is a guess.
 | Ban and pick | One ban for each, picks in the opposite order, and the seconds for both. |
 | Items | Six places, three keys, and all prices, incomes, effects and numbers in `assets/items.json`. A shop before each round and a draft with four options were decisions, the rest is a guess: the tiers of the rounds, 25 seconds, and that everybody gets four of their own. |
 | Builds | The recommended items, chosen after bot fights with every item, 24 places and six categories in a build, notes of up to 100 letters, optional categories, the ability an imbue item is for, one build for each fighter, and sharing as a line of text. |
-| Tollcrabs | Their look and name, 50 and 110 gold for the last blow, six groups that come back after 30 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
+| Tollcrabs | Their look and name, 50 and 110 gold for the last blow, how many groups there are, that they come back after 60 seconds, and health instead of gold in a draft. The numbers are in `assets/characters` and at the top of `src/sim/wild.cpp`. |
+| Crates | 15 to 30 gold in each, 26 at the start of a round and a new one every 6 seconds while there are fewer than 30, and that one switch turns off creatures, crates and the prize. `crates` in the file of the arena, the rest at the top of `src/sim/crates.cpp`. |
 | Safe area | It shrinks without a break and is gone after `limit` seconds (in the file of the arena, 150 for Knellwater, 90 if it says nothing). Outside, a fighter loses 2% of full health per second at first and 10% in the end, whatever shields it has. The numbers are at the top of `src/sim/maw.cpp`. |
 | First ultimate | Ready 10 to 25 seconds into a round, `warmup` in `assets/characters`. That it must not come at the start was a decision, the seconds are a guess. |
 | Look of the menus | Black, bone and brass with a fang as the sign of the game. |

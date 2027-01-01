@@ -171,6 +171,13 @@ template <class Share> void World::Ops::batterAll(glm::vec2 c, float reach, cons
   });
   nearby(Ground{w.fixed_->loose, nullptr, &w.fixed_->looseMap}, c, c, reach, [&](const Wall&, size_t i) { look(w.fixed_->looseFirst[i]); return false; });
   for (const Found& f : found) batter(f.piece, b, f.damage, f.at, f.dir);
+  for (Crate& each : w.crates_) {
+    const glm::vec2 to = each.pos - c, dir = norm(to, {0, 1});
+    const float far = std::max(0.f, glm::length(to) - Crate::kRadius);
+    if (each.gone || far > reach) continue;
+    const float part = share(c + dir * far, far);
+    if (part > 0 && !sweepCircle(w.terrain(), c, each.pos, .01f, false).hit) smash(each, b, damage * part, c + dir * far, dir);
+  }
 }
 void World::Ops::blast(glm::vec2 c, float reach, const Blow& b, float damage) {
   batterAll(c, reach, b, damage, [&](glm::vec2, float far) { return 1 - (1 - kFarBlast) * std::clamp((far / reach - kNearBlast) / (1 - kNearBlast), 0.f, 1.f); });
@@ -186,7 +193,9 @@ void World::Ops::ram(Fighter& f, glm::vec2 from) {
   const float radius = w.def(f.def).width(), damage = std::max(e.damage, e.slam);
   brush(from, f.pos, std::max(e.radius, radius), b, damage);
   const Sweep s = sweepCircle(w.ground(), f.pos, f.pos + f.castDir * .08f, radius - .01f, true);
-  if (s.hit && s.wall >= 0 && glm::dot(s.normal, f.castDir) < -.35f) batterWall(s.wall, b, damage * kStep / kPress, f.pos - s.normal * radius, f.castDir);
+  if (!s.hit || glm::dot(s.normal, f.castDir) >= -.35f) return;
+  smashBuilt(s.built, b, damage, f.pos - s.normal * radius, f.castDir);
+  if (s.wall >= 0) batterWall(s.wall, b, damage * kStep / kPress, f.pos - s.normal * radius, f.castDir);
 }
 // What something hits on its way without being held up. Each thing counts once, in the step that comes past its middle.
 void World::Ops::brush(glm::vec2 from, glm::vec2 to, float radius, const Blow& b, float damage, float height) {
@@ -199,6 +208,10 @@ void World::Ops::brush(glm::vec2 from, glm::vec2 to, float radius, const Blow& b
     return n == 8;
   });
   for (int i = 0; i < n; ++i) batter(found[i], b, damage, w.pieces()[size_t(found[i])].shape.center, norm(way, {0, 1}));
+  for (Crate& c : w.crates_) {
+    const float t = glm::dot(c.pos - from, way) / glm::dot(way, way);
+    if (!c.gone && t >= 0 && t < 1 && height < Crate::kHeight && glm::distance(from + way * t, c.pos) < radius + Crate::kRadius) smash(c, b, damage, c.pos, norm(way, {0, 1}));
+  }
 }
 
 void Obstacles::take(const ArenaDef& arena, std::vector<Wall> walls) { left_.half = arena.half, left_.walls = std::move(walls), map_.build(left_); }

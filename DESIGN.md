@@ -403,6 +403,17 @@ Knellwater is 132 by 92 m with about 400 walls and 3900 props. What keeps that c
 - **Bots** go for them early in a round and only while no opponent is close and in sight (`worthwhile`), and keep their ultimate and items for people (`spare`).
 - **Online** the switch is `Session::Rules::camps`, sent with the other rules and again when a match begins.
 
+## Crates
+
+`ArenaDef::crates` says how many crates there are, `World::crates(true)` turns them on, and `crates.cpp` holds the rest.
+
+- **Where.** `stow` tries random cells that can be reached on foot, with room to walk around the crate, away from starting places, camps, the prize and other crates, and out of sight of everybody once the fight is on. It uses the random numbers of the world, so all players get the same crates.
+- **In the way.** They are low round walls in `World::built()`, with the id `~Crate::id` in `builtBy_`, and no `Thing`s, because they belong to nobody.
+- **Breaking.** The same calls that hurt the objects of the arena (`batterAll`, `brush`, `ram`) hurt crates, but never less than in full, so every fighter gets them open. `Dented` and `Smashed` tell about it, and `spoils` pays, as it does for creatures.
+- **Bots** go a few steps out of their way for one while they see nobody (`crateFor`).
+- **On screen** `Wreckage::crates` compares the crates with those of the frame before. One that is gone falls apart into its boards, and stands again if an online correction brings it back.
+- **The switch** is the one for creatures, `Session::Rules::camps`.
+
 ## Loading and speed
 
 - **Loading.** `Renderer::fetch` reads models on several threads, `Content::proceed` hands them to the graphics card a few milliseconds' worth per frame, and nothing ever waits for the card. `Content::begin(fighter, true)` lets one overtake the rest. `Content::state` tells whether a fighter is there, on the way or failed, and `problem` why.

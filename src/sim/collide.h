@@ -73,7 +73,15 @@ template <class Each> bool nearby(const Ground& ground, glm::vec2 a, glm::vec2 b
       for (uint64_t bits = some[w]; bits; bits &= bits - 1)
         if (const size_t i = w * 64 + size_t(std::countr_zero(bits)); standing(ground, i, each)) return true;
   }
-  if (ground.built) for (size_t i = 0; i < ground.built->size(); ++i) if (each((*ground.built)[i], fixed + i)) return true;
+  if (ground.built) {
+    const glm::vec2 from = glm::min(a, b) - r - .01f, to = glm::max(a, b) + r + .01f;
+    for (size_t i = 0; i < ground.built->size(); ++i) {
+      const Wall& w = (*ground.built)[i];
+      const float wide = w.circle ? w.half.x : w.half.x + w.half.y;
+      if (w.center.x + wide < from.x || w.center.x - wide > to.x || w.center.y + wide < from.y || w.center.y - wide > to.y) continue;
+      if (each(w, fixed + i)) return true;
+    }
+  }
   return false;
 }
 

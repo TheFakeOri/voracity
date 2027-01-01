@@ -111,7 +111,7 @@ Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halde
 
 ## Creatures of the arena
 
-`models/wild`: the tollcrabs were designed, modelled, textured and animated for Voracity by `tools/make_tollcrabs.py`. Nothing in them comes from elsewhere.
+`models/wild`: the tollcrabs were designed, modelled, textured and animated for Voracity by `tools/make_tollcrabs.py`, and the crates with coins by `tools/make_crates.py`. Nothing in them comes from elsewhere.
 
 ## Sounds
 

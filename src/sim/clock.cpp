@@ -340,7 +340,7 @@ void World::retell(const World& changed) {
   }
   fighters_ = std::move(fighters), memory_ = std::move(memory);
   projectiles_ = changed.projectiles_, lobs_ = changed.lobs_, zones_ = changed.zones_, echoes_ = changed.echoes_, things_ = changed.things_, noises_ = changed.noises_, late_ = changed.late_;
-  boards_ = changed.boards_, orbs_ = changed.orbs_, damage_ = changed.damage_, prize_ = changed.prize_, made_ = changed.made_, rng_ = changed.rng_;
+  boards_ = changed.boards_, orbs_ = changed.orbs_, damage_ = changed.damage_, prize_ = changed.prize_, crates_ = changed.crates_, stowed_ = changed.stowed_, nextCrate_ = changed.nextCrate_, made_ = changed.made_, rng_ = changed.rng_;
   built_ = changed.built_, builtBy_ = changed.builtBy_, holes_ = changed.holes_, cleared_ = changed.cleared_;
   if (Fighter& f = fighters_[size_t(by)]; f.act != Act::Dead && !f.aloft() && !f.dashing && overlaps(ground(), f.pos, def(f.def).width() - .005f, true)) f.pos = freeSpot(ground(), f.pos, def(f.def).width());      // a wall that he walked through the gap of may never have been broken
   events_.insert(events_.end(), news.begin(), news.end());

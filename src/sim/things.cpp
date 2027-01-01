@@ -703,7 +703,8 @@ void World::Ops::live(Thing& t, std::vector<Thing>& fresh) {
 void World::Ops::things() {
   for (Fighter& f : w.fighters_) f.ground = f.power = f.quick = f.mud = 0, f.cover = false;
   stock();
-  if (w.things_.empty() && w.built_.empty()) return;
+  crates();
+  if (w.things_.empty() && w.built_.empty() && w.crates_.empty()) return;
   std::vector<Thing> fresh;
   for (Thing& t : w.things_) if (!w.halted(t.pos, t.team)) live(t, fresh);
   for (const Thing& t : w.things_) {
@@ -731,6 +732,12 @@ void World::rebuild() {
     const ThingDef& k = kind(t);
     if (t.gone || !armed(t, k)) continue;
     for (const Wall& each : k.walls) built_.push_back(placed(each, t.pos, t.angle)), builtBy_.push_back(t.id);
+  }
+  for (const Crate& c : crates_) {
+    if (c.gone) continue;
+    Wall box;
+    box.center = c.pos, box.half = glm::vec2(Crate::kRadius), box.circle = box.low = true, box.height = Crate::kHeight;
+    built_.push_back(box), builtBy_.push_back(~c.id);
   }
 }
 }  // namespace vor

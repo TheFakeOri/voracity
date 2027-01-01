@@ -121,7 +121,7 @@ void Game::newMatch() {
     offline_->addFighter(all[i].first, all[i].second, i == 0 ? (selfPlay_ ? Brain::Bot : Brain::Human) : versusBot_ ? Brain::Bot : Brain::Dummy, at[i]);
     if (i || selfPlay_) offline_->setLevel(int(i), BotLevel(level_));
   }
-  offline_->camps(camps_ && rounds_ > 0), offline_->prizes(camps_ && rounds_ > 0);
+  offline_->camps(camps_ && rounds_ > 0), offline_->prizes(camps_ && rounds_ > 0), offline_->crates(camps_ && rounds_ > 0);
   offline_->seat();
   if (rounds_ > 0) offline_->playTo(rounds_, offline_->arena().limit);
   if (!content_.shop.items.empty()) offline_->market(rounds_ == 0 ? Market::Open : draftMode_ ? Market::Draft : Market::Rounds);
@@ -831,7 +831,7 @@ void Game::handle(const Event& e) {
     t.hitAnim = .28f; ++t.hitKey;
     if (const Kit* k = kit(size_t(id)); k && !t.actor.busy()) t.actor.begin(k->hit, t.actor.facing());
   };
-  if (sounds_ && !(replaying() && e.kind == EventKind::RoundWon)) sounds_->event(*world_, e, me_, e.fighter == me_ || (e.other == me_ && e.kind != EventKind::Battered && e.kind != EventKind::Crumbled) || audible(e.pos));   // what the fog hides is not heard either
+  if (sounds_ && !(replaying() && e.kind == EventKind::RoundWon)) sounds_->event(*world_, e, me_, e.fighter == me_ || (e.other == me_ && e.kind != EventKind::Battered && e.kind != EventKind::Crumbled && e.kind != EventKind::Dented && e.kind != EventKind::Smashed) || audible(e.pos));   // what the fog hides is not heard either
   if (e.fighter == me_) song_.event(*world_, e);
   if (e.kind == EventKind::Noted || e.kind == EventKind::Missed || e.kind == EventKind::Sung) choir_.event(*world_, e, effects_);
   if (e.kind == EventKind::RoundWon) {
@@ -1186,6 +1186,16 @@ void Game::handle(const Event& e) {
       break;
     case EventKind::Returned: if (shown) effects_.ready(ground(v.pos + dirOf(v.facing) * .4f, 1.2f), styleFor("", EffectKind::MeleeCone, def.color)); break;
     case EventKind::Swallowed: if (inView(e.pos) || e.fighter == me_) effects_.shatter(e.pos, styleFor("", EffectKind::AreaBurst, def.color)); break;
+    case EventKind::Dented: case EventKind::Smashed: {
+      wreckage_.blow(e);
+      if (!inView(e.pos) || Force(e.pick) == Force::Fire) break;
+      Wall spot;
+      const bool gone = e.kind == EventKind::Smashed;
+      spot.center = e.pos, spot.half = glm::vec2(gone ? Crate::kRadius : .25f), spot.circle = true, spot.height = Crate::kHeight;
+      effects_.crumble(spot, Stuff::Wood, gone ? e.dir : -e.dir, gone ? .45f : .2f, gone ? .8f : .35f);
+      if (gone) camera_.shake(.04f * nearness(e.pos));
+      break;
+    }
     case EventKind::Battered: case EventKind::Crumbled: {
       wreckage_.blow(e);
       if (!inView(e.pos)) break;
@@ -2457,6 +2467,7 @@ void Game::compose(FrameScene& scene, glm::vec2 screen, bool showHud, const Thin
   scene.scenery = true, scene.sceneryThins = !lens && (door || posed || out_ > 0);       // nothing stands between somebody's eyes and that somebody
   if (!page) scene.decals = content_.scenery2d;
   if (!page) wreckage_.emit(scene);
+  wreckage_.boxes(scene);
   const auto& fighters = world_->fighters();
   const float playerHealth = fighters[me_].health / std::max(1.f, world_->most(fighters[me_]));
   const float low = !posed && playerHealth > 0 && playerHealth < .28f ? .14f + .06f * std::sin(time_ * 5) : 0.f;
@@ -2812,6 +2823,7 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Summoned: std::printf("%.2f summoned %s\n", t, name(e.fighter)); break;
     case EventKind::Expired: std::printf("%.2f gone again %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
     case EventKind::Tribute: std::printf("%.2f tribute %s\n", t, world_->def(int(e.amount)).name.c_str()); break;
+    case EventKind::Smashed: std::printf("%.2f %s broke crate %d\n", t, name(e.fighter), e.other); break;
     case EventKind::Earned: std::printf("%.2f %s earned %.0f\n", t, name(e.fighter), double(e.amount)); break;
     case EventKind::Drew: std::printf("%.2f drew %s %s, %.0f in hand\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str(), double(e.amount)); break;
     case EventKind::Discarded: std::printf("%.2f gave up %s %s\n", t, name(e.fighter), world_->def(e.def).ability(e.slot, e.pick).name.c_str()); break;
@@ -2855,7 +2867,10 @@ void Game::logEvent(const Event& e) const {
     case EventKind::Beheld: std::printf("%.2f %s has struck the mask of %s\n", t, name(e.other), name(e.fighter)); break;
     case EventKind::Death: std::printf("%.2f death %s by %s\n", t, name(e.fighter), name(e.other)); break;
     case EventKind::Respawn: std::printf("%.2f respawn %s\n", t, name(e.fighter)); break;
-    case EventKind::RoundStart: std::printf("%.2f round start\n", t); break;
+    case EventKind::RoundStart:
+      std::printf("%.2f round start\n", t);
+      for (const Crate& c : world_->boxes()) std::printf("%.2f crate %d at %.1f %.1f\n", t, c.id, double(c.pos.x), double(c.pos.y));
+      break;
     case EventKind::RoundWon:
       std::printf("%.2f round won by %s, score", t, name(e.fighter));
       for (int i = 0; i < world_->sides(); ++i) std::printf("%c%d", i ? ':' : ' ', world_->score(i));

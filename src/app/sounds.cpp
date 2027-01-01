@@ -111,6 +111,8 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Returned: p.seconds = 0; audio_.cue("returned", def.id, p); break;
     case EventKind::Swallowed: p.owner = -1; p.seconds = 0; audio_.cue("swallowed", e.fx, p); break;
     case EventKind::Gone: if (e.amount == 4) break; p.owner = -1; p.seconds = 0; audio_.cue(e.amount == 3 ? "taken" : e.amount == 2 ? "broken" : "gone", e.fx, p); break;
+    case EventKind::Dented: if (Force(e.pick) == Force::Fire) break; p.owner = -1; p.seconds = 0; audio_.cue("battered", e.fx, p); break;
+    case EventKind::Smashed: p.owner = -1; p.seconds = 0; audio_.cue("crumbled", "small_" + e.fx, p); break;
     case EventKind::Battered: if (Force(e.pick) == Force::Fire) break; p.owner = -1; p.seconds = 0; audio_.cue("battered", e.fx, p); break;      // fire has a sound of its own
     case EventKind::Crumbled: {
       const Piece& what = w.pieces()[size_t(e.other)];

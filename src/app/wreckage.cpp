@@ -33,7 +33,7 @@ glm::quat baseOf(const glm::mat4& m) { return glm::quat_cast(glm::mat3(glm::norm
 
 void Wreckage::reset(const Content& content, const World& w) {
   content_ = &content;
-  ruins_.clear(), blows_.clear(), gone_.clear(), seen_.clear();
+  ruins_.clear(), blows_.clear(), gone_.clear(), seen_.clear(), knocks_.clear(), boxes_.clear();
   left_.take(w.arena(), w.arena().walls);
   shows_.assign(w.pieces().size(), {});
   const std::vector<PropDef>& props = w.arena().props;
@@ -42,7 +42,10 @@ void Wreckage::reset(const Content& content, const World& w) {
   for (size_t i = 0; i < shows_.size(); ++i) { const Piece& p = w.pieces()[i]; if (p.prop >= 0) shows_[i] = {p.prop}; else shows_[i] = of[size_t(p.wall)]; }
 }
 
-void Wreckage::blow(const Event& e) { blows_.push_back({e.other, e.pos, e.dir, powerOf(e.pick)}); }
+void Wreckage::blow(const Event& e) {
+  const bool crate = e.kind == EventKind::Dented || e.kind == EventKind::Smashed;
+  (crate ? knocks_ : blows_).push_back({e.other, crate ? e.pos - e.dir * .6f : e.pos, e.dir, powerOf(e.pick)});
+}
 
 Wreckage::Ruin Wreckage::raise(const World& w, int prop) const {
   Ruin r;
@@ -51,13 +54,17 @@ Wreckage::Ruin Wreckage::raise(const World& w, int prop) const {
   if (r.stands < 0) return r;
   const PropDef& def = w.arena().props[size_t(prop)];
   r.stuff = def.stuff, r.shown = content_->scenery[size_t(r.stands)], r.shown.still = false;
-  const glm::mat4& at = r.shown.transform;
-  r.back = glm::inverse(at);
-  const std::vector<Chunk>& chunks = content_->renderer->info(r.shown.model).chunks;
   for (size_t i = 0; i < w.pieces().size(); ++i) {
     const Piece& p = w.pieces()[i];
     if (p.prop == prop || (p.wall >= 0 && std::find(def.on.begin(), def.on.end(), p.wall) != def.on.end())) r.pieces.push_back(int(i)), r.share.push_back(1);
   }
+  gather(r, w);
+  return r;
+}
+void Wreckage::gather(Ruin& r, const World& w) const {
+  const glm::mat4& at = r.shown.transform;
+  r.back = glm::inverse(at);
+  const std::vector<Chunk>& chunks = content_->renderer->info(r.shown.model).chunks;
   const glm::vec3 scale(glm::length(glm::vec3(at[0])), glm::length(glm::vec3(at[1])), glm::length(glm::vec3(at[2])));
   float low = 1e9f, high = -1e9f;
   for (const Chunk& c : chunks) { const float y = (at * glm::vec4(c.centre, 1)).y; low = std::min(low, y), high = std::max(high, y); }
@@ -81,15 +88,63 @@ Wreckage::Ruin Wreckage::raise(const World& w, int prop) const {
     if (r.bits.empty() || b.volume > r.bits[big].volume) big = r.bits.size();
     r.bits.push_back(b);
   }
-  if (r.bits.empty()) return r;
+  if (r.bits.empty()) return;
   const Bit& trunk = r.bits[big];
   r.topples = (r.stuff == Stuff::Wood || r.stuff == Stuff::Iron) && r.pieces.size() == 1 && trunk.half.y > .8f && trunk.half.y > 1.3f * std::max(trunk.half.x, trunk.half.z);
   r.foot = {trunk.home.x, std::max(0.f, trunk.home.y - trunk.half.y), trunk.home.z};
   constexpr float kAround = 3.5f;
   r.corner = lo - kAround, r.across = int((hi.x - lo.x + 2 * kAround) / kSquare) + 1, r.down = int((hi.y - lo.y + 2 * kAround) / kSquare) + 1;
   r.heap.assign(size_t(r.across) * size_t(r.down), 0.f);
-  return r;
 }
+
+// ---- crates
+Instance Wreckage::shown(const Box& b) const {
+  constexpr float kComes = .35f;                 // seconds: it drops out of nowhere, which hardly anybody sees
+  Instance i;
+  i.model = content_->boxes[b.at.look & 1];
+  const float size = .96f + .08f * float(b.at.look >> 1) / 127, t = saturate(b.age / kComes), come = t * t * (3 - 2 * t);
+  glm::mat4 m = glm::translate(glm::mat4(1), ground(b.at.pos, .25f * (1 - come)));
+  if (b.rock > 0) m = glm::rotate(m, .16f * b.rock * b.rock * std::sin(b.rock * 21), glm::vec3(b.way.y, 0, -b.way.x));
+  i.transform = glm::scale(glm::rotate(m, b.at.angle, glm::vec3(0, 1, 0)), glm::vec3(size * std::max(come, .01f)));
+  return i;
+}
+void Wreckage::fall(const Box& b, const Blow* blow) {
+  constexpr float kLies = 14;                    // others will stand there one day
+  Ruin r;
+  r.crate = b.at.id, r.stuff = Stuff::Wood, r.shown = shown({b.at});
+  if (r.shown.model < 0) return;
+  gather(r, *world_);
+  if (r.bits.empty()) return;
+  r.topples = false;
+  for (Bit& bit : r.bits) let(r, bit, blow), bit.keep = std::min(bit.keep, kLies * rng_.range(.7f, 1.2f));
+  ruins_.push_back(std::move(r));
+}
+void Wreckage::crates(const World& w, float dt) {
+  const bool fresh = w.round() != round_ || w.phase() == Phase::Countdown || w.phase() == Phase::Shop;      // another round, with others
+  round_ = w.round(), world_ = &w;
+  if (fresh) std::erase_if(ruins_, [](const Ruin& r) { return r.crate >= 0; });
+  std::erase_if(ruins_, [&](const Ruin& r) {     // it never happened after all
+    return r.crate >= 0 && (std::any_of(w.boxes().begin(), w.boxes().end(), [&](const Crate& c) { return c.id == r.crate && !c.gone; }) ||
+                            std::all_of(r.bits.begin(), r.bits.end(), [](const Bit& b) { return b.state == Bit::Gone; }));
+  });
+  std::vector<Box> now;
+  for (const Crate& c : w.boxes()) {
+    if (c.gone) continue;
+    const auto was = std::find_if(boxes_.begin(), boxes_.end(), [&](const Box& b) { return b.at.id == c.id && b.at.pos == c.pos; });
+    Box b = was == boxes_.end() ? Box{c, fresh || boxes_.empty() ? 1.f : 0.f} : *was;
+    b.at = c, b.age += dt, b.rock = std::max(0.f, b.rock - dt / .45f);
+    for (const Blow& k : knocks_) if (k.piece == c.id) b.rock = 1, b.way = k.dir;
+    now.push_back(b);
+  }
+  if (!fresh) for (const Box& b : boxes_) {
+    if (std::any_of(now.begin(), now.end(), [&](const Box& o) { return o.at.id == b.at.id; })) continue;
+    const Blow* blow = nullptr;
+    for (const Blow& k : knocks_) if (k.piece == b.at.id) blow = &k;
+    fall(b, blow);
+  }
+  boxes_ = std::move(now), knocks_.clear();
+}
+void Wreckage::boxes(FrameScene& s) const { for (const Box& b : boxes_) if (const Instance i = shown(b); i.model >= 0) s.instances.push_back(i); }
 float& Wreckage::height(Ruin& r, glm::vec2 p) {
   const glm::ivec2 c((p - r.corner) / kSquare);
   if (c.x < 0 || c.y < 0 || c.x >= r.across || c.y >= r.down) return none_ = 0;
@@ -235,7 +290,7 @@ void Wreckage::follow(const World& w, Effects& effects, bool quiet) {
     const float share = w.whole(d.piece);
     if (share * w.pieces()[d.piece].shape.health <= d.left + 1e-4f) continue;
     quiet = true;
-    std::erase_if(ruins_, [&](const Ruin& r) { return std::find(r.pieces.begin(), r.pieces.end(), int(d.piece)) != r.pieces.end(); });
+    std::erase_if(ruins_, [&](const Ruin& r) { return r.crate < 0 && std::find(r.pieces.begin(), r.pieces.end(), int(d.piece)) != r.pieces.end(); });
   }
   std::vector<int> props;
   for (const Damage& d : now) for (const int p : shows_[d.piece]) props.push_back(p);
@@ -244,7 +299,7 @@ void Wreckage::follow(const World& w, Effects& effects, bool quiet) {
   seen_ = now;
   left_.take(w.arena(), w.standing());
   for (const int p : props) {
-    auto it = std::find_if(ruins_.begin(), ruins_.end(), [&](const Ruin& r) { return r.prop == p; });
+    auto it = std::find_if(ruins_.begin(), ruins_.end(), [&](const Ruin& r) { return r.crate < 0 && r.prop == p; });
     const bool fresh = it == ruins_.end();
     if (fresh) {
       Ruin r = raise(w, p);
@@ -256,7 +311,7 @@ void Wreckage::follow(const World& w, Effects& effects, bool quiet) {
     if (quiet) it->moving = true;                            // posed once more
   }
   gone_.clear();
-  for (const Ruin& r : ruins_) gone_.push_back(uint32_t(r.stands));
+  for (const Ruin& r : ruins_) if (r.stands >= 0) gone_.push_back(uint32_t(r.stands));
   std::sort(gone_.begin(), gone_.end());
   const std::vector<LightDef>& lights = w.arena().lights;
   for (size_t i = 0; i < lights.size(); ++i) effects.lit(i, w.burns(lights[i]));
@@ -265,6 +320,7 @@ void Wreckage::update(const World& w, Effects& effects, float dt) {
   if (!content_ || shows_.size() != w.pieces().size()) return;
   follow(w, effects, false);
   blows_.clear();
+  crates(w, dt);
   for (Ruin& r : ruins_) {
     const bool before = r.moving;
     for (float left = std::min(dt, .1f); left > 1e-5f; left -= 1 / 60.f) move(r, std::min(left, 1 / 60.f), &effects);

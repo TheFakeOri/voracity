@@ -641,6 +641,9 @@ Input World::Ops::think(const Fighter& self) {
     }
   }
 
+  // So is a crate, as long as nobody is in sight.
+  const Crate* box = !want && !leaves && !m.visible && !called && !blind && attack.harms && m.evade <= 0 ? crateFor(self, body) : nullptr;
+
   // Its own way out: there when it opens, or as soon as things go badly.
   if (!want && !leaves && me.eyes.exists())
     for (const Thing& t : w.things_)
@@ -654,6 +657,10 @@ Input World::Ops::think(const Fighter& self) {
   } else if (leaves) {
     desire = homewards();
     walkPath = true;
+  } else if (box) {
+    const float off = glm::distance(box->pos, self.pos) - std::min(attack.reach * .7f, 5.f) - Crate::kRadius;
+    desire = norm(box->pos - self.pos, dir) * std::clamp(off, 0.f, 1.f);
+    m.pathTime = 0;
   } else if (want && sweepCircle(w.ground(), self.pos, want->pos, body, true).hit) {
     m.pathTime -= kDt;
     if (m.pathTime <= 0 || glm::distance(self.pos, m.waypoint) < .25f) m.pathTime = .2f, m.waypoint = waypoint(self.pos, want->pos, body);
@@ -729,6 +736,10 @@ Input World::Ops::think(const Fighter& self) {
     else in.hold[task] = !(w.ability(self, task).onRelease && m.held[task]);
     return in;
   }
+  if (box && self.castSlot != Slot::Dash && glm::distance(box->pos, self.pos) - Crate::kRadius < std::min(attack.reach * .85f, 6.f)) {
+    in.aim = box->pos, in.hold[Slot::Attack] = true;
+    return in;
+  }
   // Something the other side built is in the line of fire: shoot it down.
   if (!sight && m.attack && attack.harms)
     if (const Sweep s = sweepCircle(w.ground(), self.pos, self.pos + dir * std::min(dist, attack.reach * .9f), .1f, false); s.built >= 0)
@@ -798,9 +809,10 @@ void World::Ops::fence(const Fighter& self, Input& in) {
     for (const Effect& e : a.effects) reach += e.range * w.extent(self, self.chargeSlot).range;
     const bool full = self.charging >= a.charge.full, close = dist < reach * .5f && self.charging > a.charge.full * .35f;
     const bool now = m.visible && ((full && dist < reach * .95f) || (close && w.phaseTime_ * 7 - std::floor(w.phaseTime_ * 7) < .1f));
+    const Crate* box = m.visible ? nullptr : crateFor(self, me.width() - .03f);
     for (bool& key : in.hold) key = false;
-    if (dist > 1e-3f) in.aim = m.seenPos + m.seenVel * (.2f * m.lead);
-    in.hold[self.chargeSlot] = !now;
+    if (box) in.aim = box->pos; else if (dist > 1e-3f) in.aim = m.seenPos + m.seenVel * (.2f * m.lead);
+    in.hold[self.chargeSlot] = !now && !(box && full);
     return;
   }
   bool wields = false;

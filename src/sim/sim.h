@@ -584,10 +584,12 @@ struct LightDef { glm::vec3 pos{0}, color{1}; float radius = 6; bool flicker = f
 inline bool isFire(const LightDef& l) { return l.flicker && l.radius >= 6; }   // a brazier; smaller lights that flicker are candles
 // Something worth having in the open middle of an arena: when it comes for the first time in a round, and how often after that.
 struct PrizeDef { glm::vec2 pos{0}; float radius = 0, height = 1.2f, first = 25, every = 45; int gold = 400; bool exists() const { return radius > 0; } };   // height: of where it is seen, metres
+// Crates to break, see crates.cpp: so many when a round begins, and a new one every so many seconds while there are fewer than `most`.
+struct CratesDef { int start = 0, most = 0; float every = 5; bool exists() const { return most > 0; } };
 struct ArenaDef { std::string title;         // the name people read
   std::string name, environment; LookDef look; glm::vec2 half{14,10}; std::vector<Wall> walls; std::vector<PropDef> props;
   // Where groups of creatures live that belong to nobody, see World::camps(). `who` are ids of characters, `index` their places once a world is made.
-  struct Camp { glm::vec2 pos{0}; std::vector<std::string> who; std::vector<int> index; }; std::vector<Camp> camps; PrizeDef prize;
+  struct Camp { glm::vec2 pos{0}; std::vector<std::string> who; std::vector<int> index; }; std::vector<Camp> camps; PrizeDef prize; CratesDef crates;
   std::vector<LightDef> lights; std::vector<glm::vec2> spawns;           // where the two of a duel start, or two teams; see World::places() for more
   float knell = 0;                             // on a large arena: a bell shows everybody where the others are, every so many seconds of a round. 0 = never
   float limit = 90;                            // seconds of a round until nothing is left of the safe area
@@ -843,6 +845,7 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Gathered    fighter, slot, pos, dir, amount = radius, fx: everybody around it is there now. A Moved for each of them follows
 //  Battered    fighter = who did it, slot, other = the piece of the arena that was hit, pos, dir = the way of the blow, amount = the share of its health it lost, fx = what it is made of,
 //              pick = the Force. Crumbled: the same when nothing is left of it
+//  Dented      the same for a crate: other = its id. Smashed: it is gone, pos = where it stood
 //  Skipped     fighter = who is gone until then, other = who did it, pos, amount = seconds. Rejoined: is back
 //  Opened      fighter, slot, pos, dir: a window into the past, amount = seconds it stays. Shut: it is gone
 //  Crossed     fighter has gone through it, pos, dir, amount = 1 into the past, 0 back. other: the id of a shot instead of the fighter, or -1
@@ -870,7 +873,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
   Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Unrolled, Recalled, Startled, Battered, Crumbled,
   Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Caught,
-  Maddened, Entranced, Woken, Scripting, Shelved, Scripted, OffScript, Beheld };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
+  Maddened, Entranced, Woken, Scripting, Shelved, Scripted, OffScript, Beheld, Dented, Smashed };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; bool then = false; };      // then: in the past behind a window, where only whoever has gone through it sees it
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -880,6 +883,9 @@ enum class Market : uint8_t { Closed, Rounds, Open, Draft };        // Rounds: b
 // One of the things in the arena that can be broken: a part of a wall, or a prop that is in nobody's way. shape: where it stands.
 struct Piece { int wall = -1, part = 0, prop = -1; Wall shape{}; };
 struct Damage { uint16_t piece = 0; float left = 0; };             // a piece that isn't whole any more; left 0 = it is gone
+// One with a little gold in it. look: any number, for the eye.
+struct Crate { int id = 0; glm::vec2 pos{0}; float angle = 0, health = 0; uint8_t gold = 0, look = 0; bool gone = false;
+  static constexpr float kHealth = 9, kRadius = .46f, kHeight = .8f; };
 struct Again { int owner = 0, item = 0; float left = 0; glm::vec2 pos{0}, aim{0}; Effect effect;    // an attack that will happen once more, from where it was made
   int slot = -1; uint8_t pick = 0; bool here = false, first = false; };   // here: an ability instead, see ItemDef::twice, from where its owner is by then; pos.x is how far it goes, aim the way of a dash. first: of its effects
 constexpr int kWild = 8;                                           // the team of all wild creatures
@@ -919,9 +925,13 @@ public:
   void prizes(bool on) { prizes_ = on; }                  // something lies in the middle at times, see PrizeDef
   bool prizes() const { return prizes_ && arena().prize.exists(); }
   const Prize& prize() const { return prize_; }
+  void crates(bool on) { crated_ = on; }                  // with gold in them, at random places. See CratesDef
+  bool crates() const { return crated_ && arena().crates.exists(); }
+  const std::vector<Crate>& boxes() const { return crates_; }
+  const Crate* crateAt(int built) const;                 // the one that a wall in built() belongs to, or null
   bool prizeIn(float seconds) const;                     // one comes in the step that is so far away
   static constexpr float kPrizeWarning = 8;              // seconds everybody knows about it before
-  static constexpr float kCampReturn = 30;               // seconds from the death of the last one of a group until all of them are back
+  static constexpr float kCampReturn = 60;               // seconds from the death of the last one of a group until all of them are back
   static constexpr float kBalm = .1f;                    // health for every piece of gold that is of no use
   void restart();                                        // new round, keeps the score
   Input botInput(const Fighter&);                        // works for any brain, so a human seat can be put on autopilot
@@ -1172,7 +1182,7 @@ private:
   std::vector<Fighter> fighters_; std::vector<Projectile> projectiles_;
   std::vector<Lob> lobs_; std::vector<Zone> zones_; std::vector<Echo> echoes_; std::vector<Thing> things_; std::vector<Noise> noises_; std::vector<Board> boards_; std::vector<Orb> orbs_;
   std::vector<Again> late_;
-  std::vector<Wall> built_; std::vector<int> builtBy_;       // follows from things_: their walls, and the id each belongs to
+  std::vector<Wall> built_; std::vector<int> builtBy_;       // follows from things_ and crates_: their walls, and the id each belongs to, ~id for a crate
   std::vector<Damage> damage_;
   std::vector<uint8_t> holes_; std::vector<int> cleared_;    // follow from damage_: a bit for each part of each wall that is gone, empty while all stand; cells of the grid that can be walked on since
   bool seated_ = false;
@@ -1183,6 +1193,7 @@ private:
   bool prizeFits() const;                                // the middle stays safe long enough for one
   int inPrize(const Fighter&) const;                     // stands where it can take the prize
   bool prizes_ = false; Prize prize_;
+  bool crated_ = false; std::vector<Crate> crates_; int stowed_ = 0; float nextCrate_ = 0;      // stowed_: how many there were in this round
   bool wild_ = false;                                    // see camps()
   struct Maw { bool on = false; glm::vec2 end{0}; Ring now; } maw_;     // end: where it closes to
   Market market_ = Market::Closed; bool shopped_ = false; int8_t lastWinner_ = -1;    // shopped_: before this round; lastWinner_: the team that won the last one

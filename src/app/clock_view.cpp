@@ -335,7 +335,7 @@ Energy Game::windowLook() const {
 void Game::through(FrameScene& scene, const Energy& window) const {
   scene.time = time_, scene.scenery = true, scene.sceneryThins = true;
   scene.decals = content_.scenery2d;
-  wreckage_.emit(scene);
+  wreckage_.emit(scene), wreckage_.boxes(scene);
   scene.env = placeLight(content_.arena, content_.covered);
   const glm::vec2 at{window.pos.x, window.pos.z}, way = dirOf(window.angle);
   scene.vision = {}, scene.vision.eye = at;

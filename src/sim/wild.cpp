@@ -92,8 +92,10 @@ void World::Ops::bounty(const Fighter& f) {
   const Fighter& by = w.fighters_[size_t(m.lastHitBy)];
   Fighter& who = w.fighters_[size_t(by.owner >= 0 ? by.owner : by.id)];      // what its creatures kill counts for whoever called them
   if (who.wild()) return;
-  const int gold = w.def(f.def).summon.gold;
-  if (w.market_ == Market::Rounds) return earn(who, gold, f.pos);
+  spoils(who, w.def(f.def).summon.gold, f.pos);
+}
+void World::Ops::spoils(Fighter& who, int gold, glm::vec2 where) {
+  if (w.market_ == Market::Rounds) return earn(who, gold, where);
   Effect e;
   e.kind = EffectKind::Aid, e.heal = float(gold) * kBalm;
   aid(who, e);

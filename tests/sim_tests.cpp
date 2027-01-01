@@ -6015,6 +6015,108 @@ TEST(camps, are_part_of_a_saved_world) {
   a.step(5), b.step(5);
   CHECK(a.w.checksum() == b.w.checksum());
 }
+// ---- crates with a little gold
+struct Boxes {
+  static ArenaDef field() { ArenaDef a = flat(); a.crates = {3, 4, 5}; return a; }
+  World w;
+  std::vector<Input> in{2};
+  int earned = 0, smashed = 0;
+  Boxes(Market m = Market::Rounds, bool on = true, uint32_t seed = 3, std::vector<CharacterDef> who = Wild::defs()) : w(field(), std::move(who), seed, shelf()) {
+    w.market(m), w.crates(on);
+    w.addFighter(0, 0, Brain::Human, {-9, 0}), w.addFighter(0, 1, Brain::Human, {9, 0});
+    w.seat();
+    fight();
+  }
+  void fight() {
+    for (int i = 0; i < 1200 && w.phase() != Phase::Fighting; ++i) {
+      for (size_t k = 0; k < 2; ++k) in[k].order = w.phase() == Phase::Shop && i % 2 && !w.fighters()[k].done ? kDone : uint8_t(0);
+      w.step(in.data(), in.size());
+    }
+    in[0].order = in[1].order = 0;
+  }
+  void step() {
+    w.step(in.data(), in.size());
+    for (const Event& e : w.events()) {
+      if (e.kind == EventKind::Earned) earned += int(e.amount);
+      smashed += e.kind == EventKind::Smashed;
+    }
+  }
+  const Fighter& me() const { return w.fighters()[0]; }
+  // Walks to the closest one and strikes until it breaks. Returns what was in it.
+  int open() {
+    const Crate* c = &w.boxes().front();
+    for (const Crate& o : w.boxes()) if (glm::distance(o.pos, me().pos) < glm::distance(c->pos, me().pos)) c = &o;
+    const vec2 at = c->pos;
+    const int gold = c->gold, before = smashed;
+    for (int i = 0; i < 900 && smashed == before; ++i) {
+      const vec2 to = at - me().pos;
+      in[0].aim = at, in[0].hold[Attack] = glm::length(to) < 1.7f, in[0].move = glm::length(to) > 1.3f ? glm::normalize(to) : vec2(0);
+      step();
+    }
+    in[0] = {};
+    return gold;
+  }
+};
+TEST(crates, lie_where_nobody_is_and_differ_from_match_to_match) {
+  Boxes a, b(Market::Rounds, true, 4), off(Market::Rounds, false);
+  CHECK(a.w.boxes().size() == 3 && off.w.boxes().empty());
+  CHECK(a.w.boxes()[0].pos != b.w.boxes()[0].pos);
+  for (const Crate& c : a.w.boxes()) {
+    for (const Fighter& f : a.w.fighters()) CHECK(glm::distance(f.home, c.pos) >= 3.5f);
+    CHECK(c.gold >= 15 && c.gold <= 30);
+  }
+}
+TEST(crates, pay_whoever_breaks_them) {
+  Boxes r;
+  const int before = r.me().gold, gold = r.open();
+  CHECK(r.smashed == 1 && r.earned == gold && r.me().gold == before + gold);
+  r.step();
+  CHECK(r.w.boxes().size() == 2 && r.w.built().size() == 2);
+}
+TEST(crates, heal_in_a_draft) {
+  Boxes r(Market::Draft);
+  r.open();
+  CHECK(r.smashed == 1 && r.earned == 0 && r.me().gold == 0);
+}
+TEST(crates, hold_up_feet_but_no_sight) {
+  Boxes r;
+  const vec2 at = r.w.boxes()[0].pos;
+  CHECK(!r.w.roomFor(at, .3f) && r.w.clearSight(at - vec2(1, 0), at + vec2(1, 0)) && !r.w.blocked(at - vec2(1, 0), at + vec2(1, 0), .1f));
+}
+TEST(crates, keep_coming_but_never_next_to_anybody) {
+  Boxes r;
+  const auto known = r.w.boxes();
+  for (int i = 0; i < 60 * 30; ++i) r.step();
+  CHECK(r.w.boxes().size() <= 4);
+  for (const Crate& c : r.w.boxes()) if (c.id >= int(known.size())) for (const Fighter& f : r.w.fighters()) CHECK(glm::distance(f.pos, c.pos) >= 11);
+}
+TEST(crates, break_from_shots_and_explosions) {
+  for (const bool bomb : {false, true}) {
+    CharacterDef c = brawler();
+    Effect& e = c.abilities[Attack].effects[0];
+    e.kind = EffectKind::Projectile, e.speed = 20, e.range = 14, e.radius = .15f, e.damage = 4, e.type = DamageType::Physical;
+    if (bomb) e.kind = EffectKind::Lob, e.radius = 1.5f, e.speed = 8;
+    Boxes r(Market::Rounds, true, 3, {c, c});
+    const vec2 at = r.w.boxes()[0].pos;
+    r.in[0].aim = at;
+    for (int i = 0; i < 900 && !r.smashed; ++i) {
+      const vec2 to = at - r.me().pos;
+      r.in[0].hold[Attack] = glm::length(to) < 6, r.in[0].move = glm::length(to) > 5 ? glm::normalize(to) : vec2(0);
+      r.step();
+    }
+    CHECK(r.smashed == 1);
+  }
+}
+TEST(crates, go_on_alike_after_loading) {
+  Boxes a;
+  a.open();
+  const std::vector<uint8_t> bytes = a.w.save();
+  Boxes b;
+  CHECK(b.w.load(bytes));
+  CHECK(b.w.built().size() == a.w.built().size());
+  for (int i = 0; i < 600; ++i) a.step(), b.step();
+  CHECK(a.w.checksum() == b.w.checksum());
+}
 // ---- the prize in the middle, and calls between teammates
 struct Middle {
   static ArenaDef field() { ArenaDef a = flat(); a.prize = {{0, 0}, 3, 1, 4, 20, 400}; return a; }

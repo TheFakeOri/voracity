@@ -146,6 +146,12 @@ struct World::Ops {
   template <class Share> void batterAll(glm::vec2 c, float reach, const Blow&, float damage, Share&&);
   void blast(glm::vec2 c, float reach, const Blow&, float damage);
   void swing(glm::vec2 c, glm::vec2 dir, float reach, float halfAngle, const Blow&, float damage);
+  // Crates (crates.cpp)
+  void crates();
+  bool stow(bool first);                            // puts one somewhere, if it finds a place. first: before the round
+  bool smash(Crate&, const Blow&, float damage, glm::vec2 at, glm::vec2 dir);
+  void smashBuilt(int built, const Blow&, float damage, glm::vec2 at, glm::vec2 dir);      // if that wall is one
+  const Crate* crateFor(const Fighter& bot, float radius) const;
   void ram(Fighter&, glm::vec2 from);               // a dash that hits whatever it meets, after a step of it
   void brush(glm::vec2 from, glm::vec2 to, float radius, const Blow&, float damage, float height = 0);
   // The sheathed blade (sheath.cpp)
@@ -302,6 +308,7 @@ struct World::Ops {
   const Fighter* prey(const Fighter&);              // whom it goes for, or null
   glm::vec2 stroll(const Fighter&);                 // where it goes otherwise
   void bounty(const Fighter& killed);               // what whoever killed it gets for it
+  void spoils(Fighter&, int gold, glm::vec2 where); // gold, or a little health where it is worth nothing
   float worthwhile(const Fighter& bot, const Fighter& wild) const;   // metres that a bot counts on top of the way there; below zero: not at all
   void spare(const Fighter&, Input&) const;         // a bot keeps its best for real opponents
 };

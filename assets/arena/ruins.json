@@ -4,6 +4,7 @@
   "environment": "env/dusk.hdr",
   "half": [14, 10],
   "prize": {"at": [0, 0], "radius": 3.2, "height": 1.3, "first": 20, "every": 40},
+  "crates": {"start": 3, "most": 4, "every": 10},
   "walls": [
     {"center": [4.55, -9.9], "half": [0.82, 0.72], "angle": 0, "circle": false, "low": false, "height": 2.9, "stuff": "stone", "health": 60},
     {"center": [-4.55, -9.9], "half": [0.82, 0.72], "angle": 0, "circle": false, "low": false, "height": 2.9, "stuff": "stone", "health": 60},

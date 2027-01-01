@@ -100,6 +100,7 @@ void World::Ops::haul(Fighter& f) {
       continue;
     }
     stopped = true;
+    smashBuilt(s.built, {Force::Blunt, 1, f.id, m.dashSlot}, m.dash.slam, t.pos + dir * width, dir);
     if (s.built >= 0) {
       for (Thing& o : w.things_) if (o.id == w.builtBy_[size_t(s.built)]) {
         if (o.owner == f.id && !w.kind(o).roll.empty()) o.gone = 2, o.taker = f.id;        // it breaks on them

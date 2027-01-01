@@ -194,6 +194,12 @@ void World::Ops::coil(Fighter& f) {
     if (!met) if (const float far = nearestScale(f, t.pos, at, neck); far >= 0) met = glm::distance(nearest(t, at), at) < w.thickness(f, far) + .05f;
     if (met && strike(t, f, touch.damage, nearest(t, at), norm(t.pos - at, dirOf(f.facing)))) f.grind = kGrind;
   }
+  for (Crate& c : w.crates_) {
+    const auto meets = [&](glm::vec2 at, float wide) { return glm::distance(at, c.pos) < wide + Crate::kRadius + .12f; };
+    glm::vec2 at = w.skull(f).front;
+    const float wide = w.def(f.def).radius;
+    if (!c.gone && (meets(at, wide) || meets(at = f.pos, wide)) && smash(c, {Force::Blade, 1, f.id, Slot::Attack}, touch.damage, at, norm(c.pos - at, dirOf(f.facing)))) f.grind = kGrind;
+  }
 }
 
 void World::Ops::drag(Fighter& f) {

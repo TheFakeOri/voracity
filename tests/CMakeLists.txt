@@ -2,7 +2,7 @@ add_executable(vor_sim_tests sim_tests.cpp)
 target_link_libraries(vor_sim_tests PRIVATE vor_sim)
 target_compile_definitions(vor_sim_tests PRIVATE
   VOR_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../assets" VOR_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data" VOR_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}")
-foreach(group load collide move ability cast kit things night cards lasting damage items noise round determinism rift bots tack_against_everyone hask_against_everyone orsin_against_everyone maud_against_everyone ismene_against_everyone halden_against_everyone vorago_against_everyone pell_against_everyone phase_against_everyone fulmar_against_everyone vesna_against_everyone paradox_against_everyone aldane_against_everyone clock court coil hangar swarm pieces music blade warp eyes sheath boulders camps prize ruin knellwater)
+foreach(group load collide move ability cast kit things night cards lasting damage items noise round determinism rift bots tack_against_everyone hask_against_everyone orsin_against_everyone maud_against_everyone ismene_against_everyone halden_against_everyone vorago_against_everyone pell_against_everyone phase_against_everyone fulmar_against_everyone vesna_against_everyone paradox_against_everyone aldane_against_everyone clock court coil hangar swarm pieces music blade warp eyes sheath boulders camps crates prize ruin knellwater)
   add_test(NAME sim_${group} COMMAND vor_sim_tests ${group})
 endforeach()
 add_executable(vor_net_tests net_tests.cpp)
