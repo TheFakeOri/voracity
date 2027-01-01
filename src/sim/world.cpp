@@ -281,6 +281,7 @@ void World::play(const Input* byFighter, size_t count) {
   ops.portals();
   for (Fighter& f : fighters_) if (f.still > 0 && f.bay == Bay::Out) f.stillAt = f.pos;      // the bubble stays around whoever made it
   for (Fighter& f : fighters_) if (def(f.def).coil.exists()) ops.coil(f); else ops.blow(f);
+  for (Fighter& f : fighters_) if (heaves(f)) ops.chain(f, inputs[size_t(f.id)]);
   ops.orbs();
   ops.beams();
   size_t kept = 0;
@@ -368,6 +369,7 @@ void World::Ops::toHome(Fighter& f) {
   m = Memory{};
   m.level = level, m.order = order;
   if (f.brain == Brain::Creature) return;
+  hang(f);
   f.bulk = w.def(f.def).coil.start, f.hood = f.storm = 0, f.scoured.clear();
   equip(f);
   for (int s = 0; s < SlotCount; ++s) f.cooldown[s] = w.def(f.def).abilities[s].warmup;
@@ -581,10 +583,11 @@ void World::Ops::control(Fighter& f, const Input& given) {
       const int s = pressed == Slot::Attack && f.swapped ? int(Slot::AltAttack) : pressed;
       const AbilityDef& a = w.ability(f, s);
       if (d.coil.exists() && (pressed == Slot::Attack || pressed == Slot::Dash)) continue;      // both only make it sprint, see crawl()
+      if (d.bell.exists() && pressed == Slot::Attack) continue;      // it only shortens the chain, see chain()
       if (m.buffer[pressed] <= 0 || !a.exists() || a.charge.exists() || !w.ready(f, s) || (f.charging > 0 && pressed == Slot::Attack)) continue;
       if (f.swapped && (s == d.swap.slot || (s == Slot::AltAttack && f.shots <= 0))) continue;
       if ((a.needsRage && !f.enraged) || (a.shells > 0 && f.shells <= 0)) continue;
-      if (f.rooted > 0 && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Dash; })) continue;
+      if (f.rooted > 0 && std::any_of(a.effects.begin(), a.effects.end(), [](const Effect& e) { return e.kind == EffectKind::Dash || e.kind == EffectKind::Ride || e.kind == EffectKind::Moor; })) continue;
       if (a.inLeap && f.castSlot == Slot::Dash && w.casting(f).hop.window > 0) {
         m.buffer[pressed] = m.queue[pressed] = 0;
         shootInLeap(f, in);
@@ -601,6 +604,7 @@ void World::Ops::control(Fighter& f, const Input& given) {
     }
   }
   if (d.coil.exists() && !f.dashing) crawl(f, in, canAct);
+  else if (f.clapper == Clapper::Moored) orbit(f, in, canMove);
   else move(f, in, canMove);
 }
 
@@ -782,7 +786,7 @@ void World::Ops::startCast(Fighter& f, int slot, const Input& in, int hops, int 
   float reach = 0;
   bool leaps = false, over = false;
   for (const Effect& e : effects) {
-    if (e.kind == EffectKind::AreaBurst || e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.kind == EffectKind::Window || e.toAim) reach = std::max(reach, e.range * farther);
+    if (e.kind == EffectKind::AreaBurst || e.kind == EffectKind::Lob || e.kind == EffectKind::Place || e.kind == EffectKind::Summon || e.kind == EffectKind::Window || e.kind == EffectKind::Moor || e.toAim) reach = std::max(reach, e.range * farther);
     if (e.bats) reach = std::max(reach, kBatted);
     leaps |= e.toAim && e.kind == EffectKind::Dash, over |= e.over;
   }
@@ -910,6 +914,12 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     case EffectKind::Detonate: return detonate(f, e);
     case EffectKind::Refit: return dock(f);
     case EffectKind::Slip: return slip(f);
+    case EffectKind::Swing: return;              // it does that by itself
+    case EffectKind::Hurl: case EffectKind::Moor: case EffectKind::Counter: case EffectKind::Ride: case EffectKind::Toll: {
+      Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
+      ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.kind == EffectKind::Toll ? e.duration : glm::length(f.bobVel);
+      return clapper(f, e);
+    }
     case EffectKind::Script: return script(f, e);
     case EffectKind::Mask: {
       f.masked = e.duration;
@@ -941,7 +951,7 @@ void World::Ops::fire(Fighter& f, const Effect& e) {
     case EffectKind::Recall: case EffectKind::Beam: {
       Event& ev = emit(EventKind::EffectFired, f, f.castDir, f.castSlot);
       ev.fx = e.fx, ev.def = f.def, ev.pick = f.castPick, ev.amount = e.range;
-      if (e.kind == EffectKind::Recall) recall(f);
+      if (e.kind == EffectKind::Recall) { if (w.heaves(f)) clapper(f, e); else recall(f); }
       return;
     }
     default: break;
@@ -1396,7 +1406,8 @@ void World::Ops::move(Fighter& f, const Input& in, bool canAct) {
   } else if (f.perch == 0) {
     const glm::vec2 goal = want * gait(f);
     const bool braking = glm::dot(goal, goal) < glm::dot(f.vel, f.vel);
-    f.vel = approach(f.vel, goal, d.speed * (braking ? 14.f : 11.f) * kStep);
+    const bool swift = d.bell.exists() && glm::length(f.vel) > gait(f) + .5f;      // flung through the air, and the feet have little say in it
+    f.vel = approach(f.vel, goal, (swift ? d.bell.glide : d.speed * (braking ? 14.f : 11.f)) * kStep);
     if (d.summon.flies) f.pos = glm::clamp(f.pos + (f.vel + f.knock) * kStep, -w.arena().half + radius, w.arena().half - radius);
     else slide(w.ground(), f.pos, (f.vel + f.knock + darting(f)) * kStep, d.width(), &f.vel, &f.knock, !d.wings);
   }
@@ -1607,6 +1618,8 @@ void World::Ops::deaths() {
     f.shield = f.shielded = f.hearing = f.form = f.entering = f.air = 0;
     f.perch = f.foothold = 0, f.lift = 0;
     f.height = f.rift = 0;
+    if (f.clapper != Clapper::Held && f.clapper != Clapper::Loose) f.clapper = Clapper::Loose;
+    f.bobVel *= .3f, f.tolling = f.slung = 0;
     f.bay = Bay::Out, f.bayTime = 0;
     f.split = f.loan = f.debt = f.planning = 0, f.recall = -1, f.track.clear();
     if (f.still > 0) f.still = 0, emit(EventKind::Stirred, f, dirOf(f.facing), Slot::Skill3).pos = f.stillAt;

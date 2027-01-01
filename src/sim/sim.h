@@ -29,6 +29,9 @@ struct Ground;
 // does next; a bubble of `radius` for `duration` in which no time passes.
 // Script and Mask are for somebody whose sight drives others mad, see CourtDef. Script forbids an opponent within `range` one of its abilities, which the caster chooses first, for `duration`:
 // using it anyway does `damage` and adds `madness`. For the `duration` of a Mask, whoever hits the caster from within `halfAngle` of where it looks gains `madness`.
+// Swing, Hurl, Moor, Counter, Ride and Toll are for somebody with a clapper on a chain, see BellDef: what it does to whoever it hits at full speed; letting go of it, at least at `speed`;
+// sinking it up to `range` metres away, and swinging around it at `speed` or more for at most `duration`; changing places with it, up to `range` metres away; being dragged along by it,
+// at `speed` times its own; and for `duration` every hit at full speed makes the next one stronger.
 // Damage of weapons is physical, damage of abilities and of whatever they put into the world is magical, unless an effect says something else.
 // Anything that makes a fighter stronger or tougher against only one of them goes through World::bonus and World::resist.
 enum class DamageType : uint8_t { Physical, Magical };
@@ -37,7 +40,7 @@ constexpr int kDamageTypes = 2;
 enum class Stuff : uint8_t { None, Wood, Stone, Iron, Bone };
 enum class Force : uint8_t { Auto, None, Blade, Bullet, Blunt, Blast, Fire, Magic };      // Auto: follows from the kind of the effect, see forceOf()
 constexpr int kStuffs = 5, kForces = 8;
-enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint, Hood, Storm, Detonate, Refit, Slip, Hatch, Post, Frenzy, Window, Split, Borrow, Rehearse, Still, Script, Mask };
+enum class EffectKind : uint8_t { MeleeCone, Projectile, Dash, AreaBurst, Lob, SwapWeapon, Aid, Place, Trigger, Summon, Become, Squares, Beam, Rays, Recall, Reap, Rift, Touch, Feed, Drag, Sprint, Hood, Storm, Detonate, Refit, Slip, Hatch, Post, Frenzy, Window, Split, Borrow, Rehearse, Still, Script, Mask, Swing, Hurl, Moor, Counter, Ride, Toll };
 // ---- Lasting effects: a bleeding wound, a slow, a stun. Any ability can put any of them on somebody (Effect::apply), and a character file can
 // define its own under "lasting". What one does counts per stack and is multiplied by the `power` it was given.
 enum class Wear : uint8_t { Together, OneByOne };   // Together: one clock for all stacks. A new stack renews it, and at the end they all go. OneByOne: each time the clock runs out, one stack goes
@@ -484,11 +487,23 @@ struct CourtDef { float grows = 0;             // a second, as a share of the fu
   std::string madness; int gauge = -1;         // the one that shows the meter: a stack for every hundredth of it
   int chorus = 2;                              // so many shots come from the edge of a stage with each attack
   bool exists() const { return grows > 0; } };
+// ---- A clapper on a chain (bell.cpp). It hangs on its owner and trails behind the pointer, and nothing but its speed decides what a hit does. Speeds in metres per second.
+enum class Clapper : uint8_t { Held, Loose, Home, Sinking, Moored };      // on its chain; thrown, or lying where it came to rest; on its way back to its owner, through walls; on its way to where it will be stuck; stuck, with its owner swinging around it
+struct BellDef { float chain = 0, reeled = 1.5f;     // metres from its owner, and the same while the attack key is held
+  float radius = .4f;
+  float pull = 17, drag = 1.3f;                // how hard the arm pulls it along, metres per second and second, and the share of its speed that it loses every second
+  float slow = 4, full = 16, most = 23;        // a touch below `slow` does next to nothing, from `full` on all of the damage, and it is never faster than `most`
+  float keeps = .45f, wall = .15f;             // the share of its speed left after it has hit somebody, and after a wall
+  float again = .45f;                          // seconds until the same opponent can be hurt by it again
+  float glide = 22;                            // how soon its owner slows down again after being faster than they can run, metres per second and second
+  float louder = .3f, holds = .7f;             // during a Toll: a fraction more damage for each hit at full speed before; `keeps` after such a one
+  bool exists() const { return chain > 0; }
+  float share(float speed) const { const float x = std::clamp((speed - slow) / std::max(.1f, full - slow), 0.f, 1.f); return .04f + .96f * x * (.35f + .65f * x); } };      // of the damage, at this speed
 struct CharacterDef { std::string id, name, model; float modelScale = 1, modelYaw = 0, health = 100, speed = 5, radius = .45f;
   glm::vec3 color{1}; AbilityDef abilities[SlotCount]; SwapDef swap; RageDef rage; GritDef grit;
   std::vector<std::pair<std::string,std::string>> clips;  // role (idle, run, hit, death...) -> clip name in the model
   std::vector<AbilityDef> more[kInputSlots];   // further choices for a slot. The player turns through them
-  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil; HangarDef hangar; SwarmDef swarm; ClockDef clock; CourtDef court;
+  std::vector<ThingDef> things; BeamDef beam; ChasedDef chased; SummonDef summon; FindsDef finds; DeckDef deck; GrowDef grow; GlideDef glide; CoilDef coil; HangarDef hangar; SwarmDef swarm; ClockDef clock; CourtDef court; BellDef bell;
   bool wings = false;                          // low walls are no obstacle
   bool flat = false;                           // its player sees the world from the side, as a flat picture. It looks right, up, left or down and nowhere in between, and only Input::turn turns it, a quarter at a time
   EyesDef eyes; float tall = 1.8f;             // tall: metres, for shots that can miss above it
@@ -736,6 +751,9 @@ struct Fighter { int id = 0; int def = 0; int team = 0; Brain brain{}; glm::vec2
   uint8_t cue = 0;                                         // the Slot it may not use, for as long as it has the lasting effect CourtDef::script
   // Of somebody with a court: seconds left of the mask, and out of sight; seconds left to choose what to forbid, and whom.
   float masked = 0, vanished = 0, scripting = 0; int scriptFor = -1;
+  // Somebody with a clapper, see BellDef. bob: where its middle is; rope: how much of the chain is paid out; bobTime: seconds since `clapper` changed; caught: seconds that something has been in the way of
+  // the chain; rung: until each fighter can be hurt by it again; tolling: seconds left of a Toll; tolls: hits at full speed in it; slung: how fast it swings around what it is moored to, and which way; hook: where it will be stuck.
+  Clapper clapper = Clapper::Held; glm::vec2 bob{0}, bobVel{0}; float rope = 0, bobTime = 0, caught = 0; std::vector<float> rung; float tolling = 0; int tolls = 0; float slung = 0; int8_t slungWay = 1; glm::vec2 hook{0};
   float stock[kInputSlots]{};                              // charges, for abilities that have more than one
   float shield = 0, shielded = 0;                          // takes damage first, and seconds it lasts
   bool vivid = false; float turned = 100;                  // its cameras light up what they see; seconds since that was switched on or off
@@ -890,6 +908,9 @@ struct Zone { int id = 0, owner = 0, team = 0, slot = -1; glm::vec2 pos{0}; floa
 //  Scripting   fighter, slot, other = whom it writes for, amount = seconds left to choose. Shelved: nothing was chosen
 //  Scripted    fighter, slot, other = who may not do it, pick = the Slot, amount = seconds. OffScript: other has done it anyway, pos, dir
 //  Beheld      fighter wears a mask, other has struck it, pos, amount = the madness that brought
+//  Clanged     fighter = whose clapper has hit a wall, pos, dir = the way it was going, amount = its speed, fx = "stone" and so on. WallHit isn't sent for it
+//  Moored      fighter, slot, pos: it is stuck there now. Launched: the fighter lets go of it, pos, dir, amount = speed
+//  Tolled      fighter, other = who was hit at full speed during a Toll, pos, amount = how many that makes. TollOver: fighter, amount = how many there were, pick = 1 if something ended it early
 // item: also with whatever an item's effects cause at once.
 // def and pick belong to CastStart, EffectFired and Reload: the character and the choice at that moment.
 enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart, DashEnd, Death, Respawn, RoundWon, RoundStart,
@@ -898,7 +919,7 @@ enum class EventKind : uint8_t { CastStart, EffectFired, Hit, WallHit, DashStart
   Drew, Discarded, Offered, Drafted, Grown, Perched, ShopOpened, ShopClosed, Bought, Sold, ItemUsed, ItemSprung, Ordered, Squares, Stepped, Bounced, Charged, Rays, Returned, Swallowed, Broken, Answered, Reaped, Rolled, Slammed, Rifted, Alighted, Earned, Hatched, Knell, Ate, Sprinted, Turned, Dragged, Moved, Passed, Gathered,
   Noted, Missed, Sung, Refitting, Fitted, Inbound, Arrived, Promised, Prized, Claimed, Pinged, Seized, Cooled, Flown, Fallen, Emerged, Slipped, SlipOver, Posted, Unrolled, Recalled, Startled, Battered, Crumbled,
   Skipped, Rejoined, Opened, Shut, Crossed, Rewritten, Parted, Chosen, Lent, Left, Retracing, Lapsed, Repaid, Rehearsing, Enacted, Stilled, Stirred, Caught,
-  Maddened, Entranced, Woken, Scripting, Shelved, Scripted, OffScript, Beheld, Dented, Smashed, Fused, Quested };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
+  Maddened, Entranced, Woken, Scripting, Shelved, Scripted, OffScript, Beheld, Dented, Smashed, Clanged, Moored, Launched, Tolled, TollOver, Fused, Quested };   // Noted: a press in or out of time, `amount` is the Verdict; `note` is which one of the song or -1, `pick` its key. Missed: a note went by. Sung: a song is over, `amount` is how well it went, 0..1 and more with encores, `note` its mistakes, -1 = it was ended early, -2 = the wind ran out, -3 = hardly a note was hit and it fell apart. Both and Noted: `item` is the pitch of the note
   // Promised: a prize comes in World::kPrizeWarning seconds. Prized: it is there, `pick` is its Prize::Kind. Claimed: `fighter` has it. Pinged: `fighter` calls its team to `pos`, `pick` 1 = for help.
 struct Event { EventKind kind{}; int fighter = -1, other = -1, slot = -1; glm::vec2 pos{0}, dir{0,1}; float amount = 0; std::string fx; int def = -1, pick = 0; DamageType type = DamageType::Magical; int item = -1; int note = -1; bool then = false; };      // then: in the past behind a window, where only whoever has gone through it sees it
 // What lies in the middle just now, if anything. Whoever stands in its circle for kHold seconds without an opponent there takes it for the team.
@@ -1042,6 +1063,11 @@ public:
   const Thing* robes(const Fighter& f) const;                          // the youngest that it has left behind, or null
   bool staged(const Fighter& f) const;                                 // is on a stage of whoever drives it mad
   bool cues(const Fighter& f, int slot, int pick) const;               // nothing about scripts is in the way of this ability just now
+  // A clapper, see BellDef and bell.cpp
+  bool heaves(const Fighter& f) const { return def(f.def).bell.exists(); }
+  const Effect* clapper(const Fighter& f) const { return heaves(f) ? &def(f.def).abilities[Slot::Attack].effects.front() : nullptr; }      // what it does at full speed
+  float momentum(const Fighter& f) const { return std::clamp(glm::length(f.bobVel) / std::max(.1f, def(f.def).bell.full), 0.f, 1.5f); }      // 1 = full speed
+  float louder(const Fighter& f) const { return f.tolling > 0 ? 1 + def(f.def).bell.louder * float(f.tolls) : 1.f; }
   // Items
   const ShopDef& shop() const { return fixed_->shop; }
   Market market() const { return market_; }

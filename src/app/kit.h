@@ -74,6 +74,8 @@ struct CoilLook {
   glm::vec2 head{.9f, 1.2f};           // how large the head is on the smallest and on the largest one
   float lift = 0, low = 0;             // metres it carries the head higher than the model does, and that when it sprints
 };
+// The clapper of somebody with a BellDef, see pendulum.h.
+struct BellLook { ModelId clapper = -1, link = -1; int head = -1, arm[2][3]{{-1, -1, -1}, {-1, -1, -1}}; };      // link: two links of the chain. arm: the right one and the left one, each from the shoulder to the hand
 struct Kit {
   bool strafe = false;                 // has runs for all directions, so its hips need not turn
   int upperNode = -1, handNode = -1;
@@ -99,6 +101,7 @@ struct Kit {
   Move draw, draft;                    // a card is drawn from the deck, a new one goes into it
   std::vector<ModelId> cards;          // by the number of a card, see DeckDef. With them the carried things are places for the cards in the hand
   CoilLook coil;
+  BellLook bell;
   Move hit, stunned, death;            // stunned repeats, death stays on its last frame
   std::vector<std::pair<std::string, Move>> abilities;         // by ability id
   std::vector<PropKind> props;

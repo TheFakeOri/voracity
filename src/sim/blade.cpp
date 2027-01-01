@@ -16,6 +16,7 @@ float apartFrom(float a, float b) { return std::abs(std::remainder(a - b, 2 * kP
 }  // namespace
 
 bool World::away(const Fighter& f) const {
+  if (heaves(f)) return f.clapper == Clapper::Loose || f.clapper == Clapper::Home;
   return std::any_of(projectiles_.begin(), projectiles_.end(), [&](const Projectile& p) { return p.owner == f.id && p.effect.wielded; });
 }
 

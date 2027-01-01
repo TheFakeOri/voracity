@@ -25,13 +25,13 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "maud", "ismene", "halden", "pell", "phase", "fulmar", "vorago", "vesna", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp", "vesna_fly", "aldane", "paradox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "pinwasp", "vesna_fly", "vane", "aldane", "paradox"}) { CharacterDef d; if (!loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", d, err)) ++failures; c.push_back(d); }
   c.back().abilities[Ult].cooldown = 9, c.back().abilities[Ult].warmup = 6;      // Paradox: as much of the past as possible in a short fight
   if (!link(c, err)) ++failures;
   return c;
 }
 ShopDef goods() { ShopDef s; std::string err; if (!loadShop(VOR_ASSETS "/items.json", s, err)) ++failures, std::printf("  %s\n", err.c_str()); return s; }
-constexpr int kAldane = 29, kParadox = 30;                       // its place in shipped()
+constexpr int kVane = 29, kAldane = 30, kParadox = 31;                       // its place in shipped()
 constexpr int kFighters = 15;                      // the first ones can be chosen, the rest are called or turned into
 ArenaDef load(const char* path) { ArenaDef a; std::string err; CHECK(loadArena(path, a, err)); return a; }
 ArenaDef place() { return load(VOR_ASSETS "/arena/knellwater.json"); }
@@ -278,6 +278,14 @@ TEST(rollback, both_sides_see_the_same_play) {
       CHECK(o.steps == 3000 && o.sums[0] == o.sums[1] && o.certain[0] == o.certain[1]);
     }
 }
+// Everything about a clapper follows from everything before it, so a wrong guess about the pointer shows here at once.
+TEST(rollback, both_sides_see_the_same_swing) {
+  for (const Net& n : {Net{3, 2, 2}, Net{7, 5, 10}, Net{15, 6, 20}})
+    for (const int b : {0, 2, 5, 11, kVane, kAldane}) {
+      const Outcome o = duel(kVane, b, uint32_t(60 + b), n, 3000);
+      CHECK(o.steps == 3000 && o.sums[0] == o.sums[1] && o.certain[0] == o.certain[1]);
+    }
+}
 TEST(rollback, both_choose_from_the_same_draft) {
   int rounds = 0;
   for (int a = 0; a < kFighters; ++a) {
@@ -334,6 +342,7 @@ TEST(rollback, nothing_is_missing_or_shown_twice) { replayed(0, 2); }
 TEST(rollback, things_and_creatures_are_shown_once) { replayed(4, 6); }
 TEST(rollback, notes_are_heard_once) { replayed(10, 2); }
 TEST(rollback, a_changed_past_is_shown_once) { replayed(kParadox, 2); }
+TEST(rollback, a_swing_is_heard_once) { replayed(kVane, 2); }
 
 // Up to six in one match. The first one hosts and passes on what the others do. Now and then somebody leaves and a bot plays on.
 namespace {

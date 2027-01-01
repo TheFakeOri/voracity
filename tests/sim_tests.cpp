@@ -128,7 +128,7 @@ TEST(load, shipped_characters_with_kits) {
   const bool linked = link(all, err);
   if (!linked) std::printf("  %s\n", err.c_str());
   CHECK(linked);
-  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar", "vesna", "paradox", "aldane"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
+  for (const char* id : {"tack", "hask", "hush", "orsin", "maud", "ismene", "halden", "pell", "fulmar", "vesna", "paradox", "aldane", "vane"}) CHECK(std::ifstream(std::string(VOR_ASSETS) + "/kits/" + id + ".json").good());
   all[0].abilities[Skill].effects.push_back({});
   all[0].abilities[Skill].effects.back().kind = EffectKind::Summon, all[0].abilities[Skill].effects.back().what = "nobody";
   CHECK(!link(all, err) && err.find("nobody") != std::string::npos);
@@ -589,7 +589,7 @@ std::vector<CharacterDef> shipped();
 TEST(cast, one_click_is_one_attack) {
   const auto defs = shipped();
   for (size_t d = 0; d < defs.size(); ++d) {
-    if (defs[d].hidden || defs[d].summon.life > 0 || defs[d].coil.exists()) continue;      // a long body needs no click
+    if (defs[d].hidden || defs[d].summon.life > 0 || defs[d].coil.exists() || defs[d].bell.exists()) continue;      // a long body needs no click, and a clapper only hangs on a shorter chain
     const AbilityDef& a = defs[d].ability(Attack, 0);
     if (a.cooldown < .3f && a.castTime + a.recover < .3f) continue;      // an automatic weapon
     for (const int held : {1, 3, 6, 9}) {
@@ -4667,7 +4667,7 @@ std::vector<CharacterDef> shipped() {
   std::vector<CharacterDef> c;
   std::string err;
   for (const char* n : {"hero", "rival", "strafe", "grudge", "tack", "hask", "orsin", "hush", "ashmoth", "bellwarden", "briar_stag", "cairn_tortoise", "cathedral_stag",
-                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar", "vesna", "vesna_fly", "paradox", "aldane"}) {
+                        "ossuary_regent", "solenne", "vhal", "inkhound", "candle_shepherd", "tollgate_ox", "maud", "ismene", "halden", "pinwasp", "vorago", "pell", "phase", "fulmar", "vesna", "vesna_fly", "paradox", "aldane", "vane"}) {
     c.emplace_back();
     CHECK(loadCharacter(std::string(VOR_ASSETS "/characters/") + n + ".json", c.back(), err));
   }
@@ -5272,6 +5272,8 @@ TEST(newcomers, fulmar_against_everyone) { newcomer(26, {"nose_guns", "heavy_roc
 TEST(newcomers, vesna_against_everyone) { newcomer(27, {"vesna_sting", "vesna_burst", "vesna_slip", "vesna_hatch"}, .2); }
 TEST(newcomers, paradox_against_everyone) { newcomer(29, {"borrowed_seconds", "crossroads", "skipped_beat", "loan_from_tomorrow", "dress_rehearsal", "stopped_minute", "five_seconds_ago"}, .12); }
 TEST(newcomers, aldane_against_everyone) { newcomer(30, {"tatters", "script", "pallid_mask", "stage_curtain", "exit_stage", "lost_carcosa"}, .3); }
+// A bot swings well enough, but it doesn't see a turn coming, so most of what he can do stays in him.
+TEST(newcomers, vane_against_everyone) { newcomer(31, {"let_go", "come_home", "anchor", "counterweight", "ride", "death_knell"}, .2); }
 // ---- the first two: a blade that does its work when it is put away, and boulders
 std::vector<CharacterDef> first(const char* who) {
   std::vector<CharacterDef> c(2);
@@ -7802,6 +7804,209 @@ TEST(court, plays_on_alike_after_loading) {
   }
   std::printf("  %d trances, %d scripts\n", trances, scripts);
   CHECK(trances > 0 && scripts > 0);
+}
+
+// ---- a clapper on a chain
+struct Bell : Rig {
+  static std::vector<CharacterDef> who() {
+    std::vector<CharacterDef> c(2);
+    std::string err;
+    CHECK(loadCharacter(VOR_ASSETS "/characters/vane.json", c[0], err));
+    c[1] = brawler(), c[1].health = 1000;
+    CHECK(link(c, err));
+    if (!err.empty()) std::printf("  %s\n", err.c_str());
+    for (AbilityDef& a : c[0].abilities) a.warmup = 0;
+    return c;
+  }
+  std::vector<Event> seen;
+  float turn = 0;
+  explicit Bell(vec2 foe = {12, 8}, ArenaDef a = flat(), vec2 me = {0, 0}) : Rig(std::move(a), who(), 1, me, Brain::Dummy, foe) { in.aim = me + vec2(0, 5); step(30), seen.clear(); }
+  void step(int n = 1) { while (n-- > 0) { Rig::step(); seen.insert(seen.end(), w.events().begin(), w.events().end()); } }
+  void tap(int slot) { in.hold[slot] = true; step(); in.hold[slot] = false; step(); }
+  // A good hand: the pointer stays a quarter of a turn ahead of the clapper.
+  void swing(int n, float ahead = 1.2f) { while (n-- > 0) { const vec2 d = me().bob - me().pos; in.aim = me().pos + dirOf(std::atan2(d.x, d.y) + ahead) * 5.f; step(); } }
+  float speed() const { return glm::length(me().bobVel); }
+  Fighter& own() { return const_cast<Fighter&>(me()); }
+  Fighter& theirs() { return const_cast<Fighter&>(foe()); }
+  int told(EventKind k) const { return int(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.kind == k; })); }
+  const Event* last(EventKind k) const { for (size_t i = seen.size(); i-- > 0;) if (seen[i].kind == k) return &seen[i]; return nullptr; }
+  // Right before the foe, this fast.
+  float strikes(float v) {
+    const float before = foe().health;
+    own().clapper = Clapper::Held, own().rope = 3.2f, own().rung.assign(2, 0.f);
+    own().bob = me().pos + vec2(3.1f, -1.2f) * (3.2f / 3.324f), own().bobVel = {0, v};
+    theirs().pos = me().pos + vec2(3.05f, .3f);
+    in.aim = me().bob;
+    step(v > 10 ? 6 : 24);
+    return before - foe().health;
+  }
+};
+TEST(bell, an_arm_ahead_of_it_makes_it_fast) {
+  Bell r;
+  CHECK(r.me().clapper == Clapper::Held && r.speed() < 1);
+  r.swing(150);
+  const float good = r.speed();
+  CHECK(good > 11 && good < 16);
+  NEAR(glm::distance(r.me().bob, r.me().pos), 3.2f, .1f);
+  r.in.aim = r.me().bob, r.step(1);
+  for (int i = 0; i < 240; ++i) r.in.aim = r.me().bob, r.step();
+  CHECK(r.speed() < 2);                                // nobody pulls
+  Bell wild;                                           // a pointer that runs away from it gets nothing done
+  float a = 0, most = 0;
+  for (int i = 0; i < 240; ++i) a += .25f, wild.in.aim = dirOf(a) * 5.f, wild.step(), most = std::max(most, i > 60 ? wild.speed() : 0.f);
+  std::printf("  %.1f m/s in a good hand, %.1f in a wild one\n", double(good), double(most));
+  CHECK(most < good * .55f);
+}
+TEST(bell, a_shorter_chain_is_faster) {
+  Bell a, b;
+  a.swing(120), b.swing(120);
+  b.in.hold[Attack] = true;
+  float most = 0;
+  for (int i = 0; i < 20; ++i) a.swing(1), b.swing(1), most = std::max(most, b.speed());
+  CHECK(most > a.speed() * 1.15f && glm::distance(b.me().bob, b.me().pos) < 2.3f);
+  CHECK(b.casts == 0);                                 // it is no blow
+  b.in.hold[Attack] = false, b.swing(30);
+  NEAR(glm::distance(b.me().bob, b.me().pos), 3.2f, .15f);
+}
+TEST(bell, only_speed_hurts) {
+  Bell r({3.05f, .3f});
+  const float touch = r.strikes(3), half = r.strikes(10), full = r.strikes(19);
+  std::printf("  %.1f at 3 m/s, %.1f at 10, %.1f at 19\n", double(touch), double(half), double(full));
+  CHECK(touch > 0 && touch < 3 && half > 6 && half < 20 && full > 36 && full < 39);
+  CHECK(r.last(EventKind::Hit) && r.last(EventKind::Hit)->fx == "clapper_full");
+  CHECK(r.speed() < 9);                                // it gives most of its speed away
+}
+TEST(bell, stone_stops_it) {
+  ArenaDef a = flat();
+  a.walls.push_back({{3, 0}, {.5f, 3}, 0, false, false});
+  Bell r({12, 8}, a);
+  r.own().rope = 2.2f, r.own().bob = {0, 2.2f}, r.own().bobVel = {16, 0};
+  for (int i = 0; i < 40 && !r.told(EventKind::Clanged); ++i) { r.in.aim = r.me().bob, r.step(); CHECK(r.me().bob.x < 2.2f); }
+  CHECK(r.told(EventKind::Clanged) == 1 && r.last(EventKind::Clanged)->amount > 8 && r.speed() < 5);
+  // With something in the way of the chain nobody can pull, and in the end it comes back by itself.
+  r.own().bob = {5, 0}, r.own().rope = 5, r.own().bobVel = {0, 0}, r.step(20);
+  CHECK(r.me().clapper == Clapper::Held);
+  r.step(20);
+  CHECK(r.me().clapper == Clapper::Home);
+  r.step(40);
+  CHECK(r.me().clapper == Clapper::Held && r.told(EventKind::Returned) == 1);
+}
+TEST(bell, let_go_flies_the_way_it_was_going) {
+  Bell r({2.9f, 6});
+  r.own().rope = 3.2f, r.own().bob = {3.2f, 0}, r.own().bobVel = {0, 17};
+  r.in.aim = {-5, 0};                                  // that doesn't matter
+  r.tap(Skill);
+  r.step(28);
+  CHECK(r.me().clapper == Clapper::Loose && r.foe().health < 980 && r.told(EventKind::Hit) == 1);
+  const vec2 there = r.me().bob;
+  CHECK(there.y > 4 && std::abs(there.x - 3.2f) < 1.5f);
+  r.step(120);
+  const float left = r.foe().health;
+  CHECK(r.speed() == 0 && r.w.ability(r.me(), Skill).id == "come_home");
+  r.in.hold[Attack] = true, r.swing(30), r.in.hold[Attack] = false;
+  CHECK(r.foe().health == left);                       // he has nothing left to hit with
+  const vec2 lies = r.me().bob;
+  Bell walks({12, 8});
+  walks.own().clapper = Clapper::Loose, walks.own().bob = {3, 0}, walks.own().bobVel = {0, 0}, walks.own().bobTime = 1;
+  walks.in.move = {1, 0}, walks.step(40);
+  CHECK(walks.me().clapper == Clapper::Held);          // picked up
+  r.tap(Skill), r.step(60);
+  CHECK(r.me().clapper == Clapper::Held && glm::distance(lies, r.me().pos) > 3 && r.w.ability(r.me(), Skill).id == "let_go");
+  CHECK(r.me().rack[Skill][0] > 1);                   // not again at once
+}
+TEST(bell, anchor_swings_him_around_and_lets_him_fly) {
+  Bell r({3, 1});
+  r.in.aim = {4, 0}, r.in.move = {0, 1}, r.in.hold[Skill2] = true;
+  r.step(24);
+  CHECK(r.me().clapper == Clapper::Moored && r.told(EventKind::Moored) == 1 && r.foe().health < 1000);
+  NEAR(r.me().bob.x, 4, .2);
+  const vec2 hook = r.me().bob;
+  const float far = glm::distance(r.me().pos, hook);
+  const vec2 from = r.me().pos;
+  r.step(20);
+  CHECK(glm::distance(r.me().pos, from) > 2);
+  NEAR(glm::distance(r.me().pos, hook), far, .2);
+  r.in.hold[Skill2] = false, r.in.move = {0, 0};
+  r.step(2);
+  CHECK(r.me().clapper == Clapper::Held && r.told(EventKind::Launched) == 1 && r.last(EventKind::Launched)->amount > 8);
+  const vec2 off = r.me().pos;
+  r.step(20);
+  CHECK(glm::distance(r.me().pos, off) > 1.8f);        // no legs are that fast
+  Bell held;                                           // it doesn't hold forever
+  held.in.aim = {4, 0}, held.in.hold[Skill2] = true, held.step(180);
+  CHECK(held.told(EventKind::Launched) == 1);
+}
+TEST(bell, counterweight_changes_places) {
+  Bell r;
+  r.own().rope = 3.2f, r.own().bob = {3.2f, 0}, r.own().bobVel = {0, 14};
+  r.tap(Skill3);
+  r.step(3);
+  CHECK(r.me().pos.x > 2.6f && r.me().bob.x < 1.2f && r.speed() > 9);
+  Bell far;
+  far.own().clapper = Clapper::Loose, far.own().bob = {8, 2}, far.own().bobVel = {0, 0}, far.own().bobTime = 1;
+  far.tap(Skill3), far.step(4);
+  NEAR(far.me().pos.x, 8, .3);
+}
+TEST(bell, ride_is_as_fast_as_the_clapper) {
+  const auto ridden = [](float v) { Bell r; r.own().rope = 3.2f, r.own().bob = {3.2f, 0}, r.own().bobVel = {0, v}; r.in.aim = {5, 0}; const vec2 from = r.me().pos; r.tap(Dash), r.step(24); return glm::distance(r.me().pos, from); };
+  const float slow = ridden(2), fast = ridden(18);
+  std::printf("  %.1f m behind a slow one, %.1f behind a fast one\n", double(slow), double(fast));
+  CHECK(slow < 1.2f && fast > 3.5f && fast < 8);
+}
+TEST(bell, a_knell_grows_until_a_weak_blow) {
+  Bell r({3.05f, .3f});
+  r.tap(Ult), r.step(30);
+  CHECK(r.me().tolling > 5);
+  const float one = r.strikes(19), two = r.strikes(19), three = r.strikes(19);
+  std::printf("  %.1f, %.1f, %.1f\n", double(one), double(two), double(three));
+  CHECK(r.told(EventKind::Tolled) == 3 && r.me().tolls == 3);
+  NEAR(two / one, 1.3, .03);
+  NEAR(three / one, 1.6, .03);
+  r.strikes(9);
+  CHECK(r.me().tolling == 0 && r.told(EventKind::TollOver) == 1 && r.last(EventKind::TollOver)->pick == 1);
+  Bell quiet;
+  quiet.tap(Ult), quiet.step(30);
+  for (int i = 0; i < 380; ++i) quiet.in.aim = quiet.me().bob, quiet.step();
+  CHECK(quiet.told(EventKind::TollOver) == 1 && quiet.last(EventKind::TollOver)->pick == 0);      // its time is up
+}
+TEST(bell, hangs_on_him_again_after_a_death) {
+  Bell r;
+  r.own().clapper = Clapper::Loose, r.own().bob = {8, 2}, r.own().bobTime = 1, r.own().tolling = 3;
+  r.own().health = 0, r.own().act = Act::Dead, r.own().actTime = 0;
+  for (int i = 0; i < 900 && r.me().act == Act::Dead; ++i) r.step();
+  CHECK(r.me().act != Act::Dead && r.me().clapper == Clapper::Held && glm::distance(r.me().bob, r.me().pos) < 3.5f && r.me().tolling == 0);
+}
+TEST(bell, swings_on_alike_after_loading) {
+  ArenaDef ruins;
+  std::string err;
+  CHECK(loadArena(VOR_ASSETS "/arena/ruins.json", ruins, err));
+  auto defs = shipped();
+  std::rotate(defs.begin(), defs.end() - 1, defs.end());
+  const auto make = [&] { World w(ruins, defs, 5); w.addFighter(0, 0, Brain::Bot, {-6, 0}); w.addFighter(0, 1, Brain::Bot, {6, 0}); return w; };
+  World a = make();
+  int rings = 0, thrown = 0;
+  for (int i = 0; i < 80; ++i) {
+    World b = make();
+    CHECK(b.load(a.save()) && a.checksum() == b.checksum());
+    for (int n = 0; n < 45; ++n) a.step({}), b.step({}), rings += count(a, EventKind::Clanged), thrown += count(a, EventKind::Returned) + count(a, EventKind::Moored);
+    CHECK(a.checksum() == b.checksum());
+  }
+  std::printf("  rang against stone %d times, thrown or moored %d times\n", rings, thrown);
+  CHECK(rings > 0 && thrown > 0);
+}
+TEST(bell, mistakes_in_bells) {
+  const std::string good = slurp(VOR_ASSETS "/characters/vane.json");
+  const auto swap = [&](const std::string& from, const std::string& to, const char* mention) {
+    std::string s = good;
+    const size_t at = s.find(from);
+    CHECK(at != std::string::npos);
+    if (at != std::string::npos) rejects(true, s.replace(at, from.size(), to), mention);
+  };
+  swap("\"chain\": 3.2", "\"chain\": 0", "chain");
+  swap("\"reeled\": 1.5", "\"reeled\": 9", "reeled");
+  swap("\"kind\": \"swing\"", "\"kind\": \"meleeCone\", \"halfAngle\": 60", "bell");
+  swap("\"kind\": \"ride\"", "\"kind\": \"counter\", \"range\": 4", "bell");
+  swap(", \"from\": \"away\"", "", "away");
 }
 
 int main(int argc, char** argv) {

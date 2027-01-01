@@ -163,5 +163,16 @@
     {"cast": "skill3", "say": "Draw a curtain with {skill3}.", "why": "You see through it, your enemies don't. Shots fly through from both sides."},
     {"cast": "dash", "say": "Leave the stage with {dash}.", "why": "Your robes stay behind, and your enemies can't tell them from you."},
     {"event": "entranced", "say": "Show the dummy Lost Carcosa with {ult}, and stay in sight until the third act.", "why": "It takes a while. The madder they are, the more your magic hurts, and in there nobody gets better by looking away. When the meter is full you take off the mask, and nothing on their screen is true any more."}
+  ],
+  "vane": [
+    {"hit": "attack", "say": "Move the mouse in circles around yourself until the clapper swings, and hit the dummy with it.", "why": "There is no attack button. Stay about a quarter turn ahead of the clapper. Too far ahead, and the chain pulls it back."},
+    {"hit": "attack", "count": 3, "least": 24, "say": "Hit the dummy three times while the clapper is fast.", "why": "Only the speed counts. A slow touch does next to nothing, and the ring around your feet shows how fast it is."},
+    {"hit": "attack", "count": 1, "least": 36, "say": "Hold {attack} for half a turn, let go, and hit at full speed: the ring is gold.", "why": "A shorter chain is faster. Let out at the right moment, that speed goes out with it."},
+    {"hit": "skill", "say": "Let go of the clapper with {skill} while it flies towards the dummy.", "why": "It goes the way it was moving, not where you point."},
+    {"event": "returned", "say": "Get it back: press {skill} again, or walk over it.", "why": "Until then you have nothing to fight with. On its way back it hits whoever is between you."},
+    {"event": "launched", "say": "Hold {skill2} to sink it into the ground and swing around it, then let go.", "why": "You keep the speed. {attack} pulls you closer to it, which is faster."},
+    {"cast": "skill3", "say": "Change places with the clapper: {skill3}.", "why": "Both of you keep your speed, so a swing in front of somebody comes out behind them."},
+    {"cast": "dash", "say": "Let the clapper pull you along with {dash} while it is fast.", "why": "A clapper that hangs still takes you nowhere."},
+    {"event": "tolled", "count": 2, "say": "Press {ult} and hit at full speed twice.", "why": "Every full hit makes the next one stronger, until one is too slow or the clapper meets a wall."}
   ]
 }

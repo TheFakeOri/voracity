@@ -131,6 +131,8 @@ struct Teller {
             break;
           case EffectKind::Dash: how = "to every enemy you pass"; break;
           case EffectKind::Recall: how = "to every enemy on its way back to you"; break;
+          case EffectKind::Swing: case EffectKind::Hurl: how = "to every enemy it hits at full speed"; break;
+          case EffectKind::Moor: how = "to every enemy within " + metres(e.radius) + " of where it goes in"; break;
           case EffectKind::Beam: how = "to the first enemy in its way, for " + seconds(e.duration); break;
           case EffectKind::Rays: how = times > 1 ? each : "to every enemy the rays touch"; break;
           case EffectKind::Touch: how = "to whoever touches your body"; break;
@@ -151,6 +153,17 @@ struct Teller {
       rest(e, true);
       switch (e.kind) {
         case EffectKind::Place: thing(e.index, false); break;
+        case EffectKind::Swing: {
+          const BellDef& b = defs[size_t(def)].bell;
+          for (const float half : {.5f, .25f}) note(percent(b.share(b.full * half)) + " of that at " + (half > .3f ? "half speed" : "a quarter of it"));
+          note("The chain is " + metres(b.chain) + " long, and " + metres(b.reeled) + " when you reel it in");
+          break;
+        }
+        case EffectKind::Hurl: note("Flies the way the clapper is moving, not where you point"); break;
+        case EffectKind::Moor: note("Hold the key for up to " + seconds(e.duration) + ". Let go of it and you fly on with that speed"); break;
+        case EffectKind::Counter: note("Reaches " + metres(list[i].range * extent.range) + ". Both of you keep your speed"); break;
+        case EffectKind::Ride: note("The faster the clapper, the farther it takes you"); break;
+        case EffectKind::Toll: note("Lasts " + seconds(e.duration)), note("Every hit at full speed makes the next one " + percent(defs[size_t(def)].bell.louder) + " stronger"), note("A slower hit or a wall ends it"); break;
         case EffectKind::Projectile: if (e.heavy && e.index >= 0 && !defs[size_t(def)].things[size_t(e.index)].roll.empty()) note("Leaves a " + defs[size_t(def)].things[size_t(e.index)].name + " where it ends");
           else if (e.index >= 0 && !e.what.empty() && defs[size_t(def)].things[size_t(e.index)].damage > 0) note("Leaves a " + lower(defs[size_t(def)].things[size_t(e.index)].name) + " where it ends"), thing(e.index, false);
           break;
@@ -471,7 +484,7 @@ struct Teller {
     if (slot == Ult && d.beam.charge > 0 && d.beam.idle > 0) {
       out.facts.push_back("Charges in " + seconds(wait / d.beam.idle));
       note("Charges faster with every stack of light on an enemy, in " + seconds(wait / d.beam.most) + " at best");
-    } else if (!a.free() && wait > 0 && list.front().kind != EffectKind::Sprint) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
+    } else if (!a.free() && wait > 0 && list.front().kind != EffectKind::Sprint && list.front().kind != EffectKind::Swing) out.facts.push_back((weapon ? "Every " : "Cooldown ") + seconds(wait));
     if (a.struck < 1) note("If it hits: ready again after " + seconds(wait * a.struck));
     if (a.missed > 0) note("If it meets nothing: ready again after " + seconds(a.missed));
     float reach = 0;

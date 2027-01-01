@@ -254,6 +254,7 @@ void abilities_reach_farther() {
     if (c.summon.life > 0 || c.hidden || c.coil.exists()) continue;        // what crawls hurts with its body, wherever that has got to by then
     for (const int slot : {int(Skill), int(Skill2), int(Skill3), int(Ult)}) {
       if (!c.abilities[slot].exists()) continue;
+      if (c.bell.exists() && slot != Skill2) continue;      // a clapper flies as far as it is fast, only the anchor is aimed
       const auto far = [&](bool larger) {
         float most = 0;
         for (float away = 1.5f; away < 20; away += .5f) {

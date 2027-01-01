@@ -5,7 +5,7 @@
 #include "audio/audio.h"
 namespace vor {
 namespace {
-enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32, ScoreKey = 19ull << 32, DreadKey = 20ull << 32, MinuteKey = 21ull << 32, PastKey = 22ull << 32, WorksKey = 23ull << 32, LeakKey = 24ull << 32 };
+enum Key : uint64_t { ZoneKey = 1ull << 32, FlyKey = 2ull << 32, RageKey = 3ull << 32, FireKey = 4ull << 32, AirKey = 5ull << 32, MenuKey = 6ull << 32, ChargeKey = 7ull << 32, BeamKey = 8ull << 32, PullKey = 9ull << 32, LieKey = 10ull << 32, GlideKey = 11ull << 32, SongKey = 12ull << 32, PulseKey = 13ull << 32, NoteKey = 14ull << 32, SprintKey = 15ull << 32, StormKey = 16ull << 32, EngineKey = 17ull << 32, MawKey = 18ull << 32, ScoreKey = 19ull << 32, DreadKey = 20ull << 32, MinuteKey = 21ull << 32, PastKey = 22ull << 32, WorksKey = 23ull << 32, LeakKey = 24ull << 32, SwingKey = 25ull << 32, ChainKey = 26ull << 32 };
 constexpr int kStage = 1 << 20;             // owner of what is heard while the fighters are shown
 constexpr float kWeighs = 16;               // a blow of this much damage is a heavy one
 constexpr const char* kLayers[] = {"_calm", "_pulse", "_drive", "_last"};      // of the music
@@ -217,6 +217,16 @@ void Sounds::event(const World& w, const Event& e, int me, bool heard) {
     case EventKind::Scripted: if (e.fighter == me || e.other == me) audio_.cue("scripted", def.id, flat); else p.owner = -1, p.seconds = 0, audio_.cue("scripted", def.id, p); break;
     case EventKind::OffScript: p.owner = -1, p.seconds = 0, audio_.cue("offscript", def.id, p); break;
     case EventKind::Beheld: p.owner = -1, p.seconds = 0, audio_.cue("beheld", def.id, p); break;
+    // A clapper on a chain: the harder it rings, the louder and the lower.
+    case EventKind::Clanged: {
+      const float heavy = std::min(1.f, e.amount / std::max(1.f, def.bell.full));
+      p.owner = -1, p.seconds = 0, p.volume *= .25f + .85f * heavy, p.pitch = 1.14f - .16f * heavy, audio_.cue("clanged", e.fx, p);
+      break;
+    }
+    case EventKind::Moored: p.owner = -1, p.seconds = 0, audio_.cue("moored", def.id, p); break;
+    case EventKind::Launched: p.seconds = 0, p.volume *= .6f + .4f * std::min(1.f, e.amount / 14), audio_.cue("launched", def.id, p); break;
+    case EventKind::Tolled: p.owner = -1, p.seconds = 0, p.pitch = 1 + .06f * std::min(e.amount - 1, 6.f), audio_.cue("tolled", def.id, p); break;      // every stroke a little higher
+    case EventKind::TollOver: p.seconds = 0, audio_.cue(e.pick == 1 ? "tollbroken" : "tollover", def.id, p); break;
     case EventKind::Respawn: audio_.cue("respawn", def.id, p); break;
     default: break;
   }
@@ -284,6 +294,15 @@ void Sounds::fighter(const World& w, const Fighter& f) {
   if (f.charging > 0 && f.chargeSlot >= 0) audio_.hold(ChargeKey | uint32_t(f.id), "holding", w.ability(f, f.chargeSlot).id, p);
   if (const std::optional<Effect> e = w.beam(f)) audio_.hold(BeamKey | uint32_t(f.id), "beam", e->fx, p);
   if (w.def(f.def).music.exists()) music(w, f);
+  if (w.def(f.def).bell.exists()) {       // what its speed sounds like: this is how to hear a full swing without looking at it
+    const float speed = glm::length(f.bobVel), m = std::min(1.3f, w.momentum(f));
+    Play swing = p; swing.pos = f.clapper == Clapper::Moored ? f.pos : f.bob;
+    if (m > .2f && f.clapper != Clapper::Sinking) swing.volume = m * m, swing.pitch = .62f + .62f * m, audio_.hold(SwingKey | uint32_t(f.id), "swinging", w.def(f.def).id, swing);
+    if (f.clapper == Clapper::Home || f.clapper == Clapper::Moored || (f.clapper == Clapper::Held && speed > 1 && m < .45f)) {      // dragged over the ground, or hauled in
+      swing.volume = f.clapper == Clapper::Held ? .45f * std::min(1.f, speed / 4) : .9f, swing.pitch = f.clapper == Clapper::Held ? .9f : 1.15f;
+      audio_.hold(ChainKey | uint32_t(f.id), "chained", w.def(f.def).id, swing);
+    }
+  }
   if (f.still > 0) { Play glass = p; glass.volume = std::min(1.f, f.still / .6f), audio_.hold(MinuteKey | uint32_t(f.id), "minute", w.def(f.self).id, glass); }
   if (!f.enraged) return;
   audio_.hold(RageKey | uint32_t(f.id), "raging", w.def(f.def).id, p);

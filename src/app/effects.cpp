@@ -94,6 +94,11 @@ FxStyle styleFor(const std::string& fx, EffectKind kind, glm::vec3 characterColo
   // Aldane: worn yellow cloth, the bone of a mask, and the ink behind it. Hardly any of it is light.
   if (has({"aldane", "tatter", "script", "exit_stage", "carcosa"})) { s = {}; s.color = {.72f, .50f, .13f}; s.core = {.95f, .84f, .56f}; s.stuff = has({"tatter", "exit_stage"}) ? FxStyle::Dust : FxStyle::Light; s.weight = has({"carcosa"}) ? 1.4f : .7f; s.lift = -2; }
   if (has({"pallid"})) { s = {}; s.color = {.70f, .66f, .56f}; s.core = {1.f, .96f, .86f}; s.weight = 1; s.lift = -3; }
+  // Vane: old iron, and the dust it knocks out of everything. Only the knell has something of bronze in it.
+  if (has({"clapper", "ride"})) { s = {}; s.stuff = FxStyle::Steel; s.color = {.62f, .58f, .52f}; s.lift = -12; s.weight = has({"_full"}) ? 1.6f : has({"_graze"}) ? .45f : 1; }
+  if (has({"anchor"})) { s = {}; s.stuff = FxStyle::Rubble; s.glowing = false; s.color = {.56f, .52f, .46f}; s.weight = 1.3f; s.lift = -13; }
+  if (has({"counterweight"})) { s = {}; s.stuff = FxStyle::Dust; s.color = {.52f, .50f, .45f}; s.weight = 1.1f; }
+  if (has({"death_knell"})) { s = {}; s.color = {.80f, .58f, .30f}; s.core = {1.f, .90f, .68f}; s.weight = 1.2f; s.lift = -4; }
   s.tint = s.color;
   if (s.stuff == FxStyle::Steel) s.tint = unitColor(glm::pow(glm::max(characterColor, glm::vec3(0)), glm::vec3(2.4f))) * .75f;
   if (has({"rend", "draw_slash", "ripple", "famished", "last_", "still"})) s.tint = {.95f, .24f, .06f};      // hunger glows along his sword

@@ -18,6 +18,7 @@
 #include "match_stats.h"
 #include "net/tape.h"
 #include "pad_aim.h"
+#include "pendulum.h"
 #include "props.h"
 #include "rift.h"
 #include "serpent.h"
@@ -149,6 +150,8 @@ private:
     Actor actor;                              // in charge of the body when the character has a kit
     int def = -1, held = 0;                   // the character and the weapon that are shown
     float highBefore = 0;                     // Fighter::height at the previous step
+    glm::vec2 bobBefore{0};                   // and Fighter::bob
+    Pendulum pendulum; float bobSeen = 0, ploughs = 0; bool full = false;      // of a ringer: the clapper, how far it can be seen, metres since it last threw up dirt, and whether it was at full speed
     bool bursts = false;                      // of a swarm: nothing will be left of this body
     float wide = 0, widens = 0;               // how large its bubble was, and seconds for which the hand still pushes it farther out
     float up = 0;                             // stands on a slope, or on something that hangs in the air
@@ -319,6 +322,13 @@ private:
   uint32_t whim_ = 0x9E3779B9u;               // what they please, only for the picture
   std::vector<Feint> feints_;                 // by fighter
   float carcosa_ = 0, mad_ = 0, trance_ = 0, jolt_ = 0, surge_ = 0, wrench_ = 0;      // 0..1, how much of its light the stage has taken, how far the player is gone, how much of the third act shows, a blow against the mind that fades, how much of the picture falls into itself as that act begins, and a jerk through the interface
+  // A clapper on a chain, in bell_view.cpp
+  bool inWall(const Fighter&) const;          // that is where it is stuck
+  Pendulum::Drive hangs(size_t index, float at) const;    // at: how far between the last two steps
+  void bell(size_t index, float dt, float at);                  // every frame
+  void bell(FrameScene&, size_t index, const Instance& body) const;
+  void gauge(FrameScene&, size_t index) const;
+  void bell(const Event&, bool shown);
   void playhouse(const Event&, bool shown);
   void playhouse(float dt);                   // every frame
   void playhouse(FrameScene&) const;

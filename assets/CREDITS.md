@@ -108,6 +108,7 @@ All cards, monsters, traps and spells are designs of this game.
 Their icons (`ui/tack`, `ui/hask`, `ui/orsin`, `ui/maud`, `ui/ismene`, `ui/halden`, `ui/vorago`, `ui/pell`, `ui/fulmar`) are pictures of these models.
 `models/phase` and `ui/phase`: Phase, the launcher, the pistol and the displacer were modelled and painted for Voracity by the scripts in `tools/phase`. The skeleton and the moves are Halden's.
 `models/aldane` and `ui/aldane`: Aldane, his robes, mask, crown, bones, curtain, strips of cloth and stars were sculpted and painted for Voracity by the scripts in `tools/aldane`. The skeleton and some of the moves are Orsin's.
+`models/vane` and `ui/vane`: Vane, his bell, coat, clapper and chain were sculpted and painted for Voracity by the scripts in `tools/vane`. The skeleton and some of the moves are Orsin's.
 
 ## Creatures of the arena
 
@@ -128,6 +129,7 @@ The sounds of Fulmar (`nose_gun_*`, `rocket_*`, `lance_*`, `roll_*`, `fulmar_*` 
 The songs and sounds of Ambrose Pell (`pell_*`) are composed for this game and calculated by `tools/make_pell_sounds.py`, his voice is made from one of the others there.
 The sounds of Phase, the weapons, clouds and portals are calculated by `tools/make_phase_sounds.py`. The voice (`phase_hurt_*`, `phase_death_*`) is made from Halden's there.
 The sounds and the music of Aldane are calculated by `tools/make_aldane_sounds.py`. His voice (`aldane_hurt_*`, `aldane_death_*`) is made from Orsin's there.
+The sounds of Vane (`clapper_*`, `chain_runs`, `anchor_*`, `weights_change`, `knell_*`, `vane_*`, `step_vane`) are cut from the recordings below by `tools/make_vane_sounds.py`. His music is composed for this game and calculated there: six bells that ring Plain Bob Minor, a pattern of bell-ringers that belongs to nobody.
 The sounds of what can happen to any fighter, of the water and the night around the arenas, and of the smaller things in the menus are calculated by `tools/make_moment_sounds.py`, no recording is involved.
 The sounds of Tack's rift and glider (`rift_*`, `glider_*`) are calculated by `tools/make_rift_sounds.py`.
 Licence for every recording in the tables: CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/. Nothing comes from another game.
@@ -144,7 +146,7 @@ Licence for every recording in the tables: CC0 1.0 (public domain): https://crea
 
 ### Red Library and SSE Library
 
-170 film sound effects from the USC Cinema and Sunset Editorial collections, digitized tapes provided by Craig Smith of USC and hosted by the Internet Archive (https://archive.org/details/sound-effect-libraries-red-gold-sunset-editorial).
+172 film sound effects from the USC Cinema and Sunset Editorial collections, digitized tapes provided by Craig Smith of USC and hosted by the Internet Archive (https://archive.org/details/sound-effect-libraries-red-gold-sunset-editorial).
 
 | Part of the library | Source | Recordings used |
 |---|---|---|
@@ -164,7 +166,7 @@ Licence for every recording in the tables: CC0 1.0 (public domain): https://crea
 | Red Library Footsteps 4 | https://archive.org/details/Red_Library_Footsteps_4 | R27-45-Footsteps on Hard Surface |
 | Red Library Guns Misc | https://archive.org/details/Red_Library_Guns_Misc | R11-48-Shotgun Blast<br>R11-57-Shotgun Blast<br>R12-23-Sharp Pistol File with Reverb<br>R12-24-Rifle Cocking, Close<br>R12-25-Rifle Cocking<br>R12-26-Guns Cocking<br>R23-27-Rifle Blast |
 | Red Library Impacts | https://archive.org/details/Red_Library_Impacts | R27-18-Axe Hits Wood Door |
-| Red Library Metal | https://archive.org/details/Red_Library_Metal | R16-31-Metal Clank and Ring |
+| Red Library Metal | https://archive.org/details/Red_Library_Metal | R16-31-Metal Clank and Ring<br>R16-33-Chains Dragging |
 | Red Library Music | https://archive.org/details/Red_Library_Music | R05-02-Gong Hit<br>R05-03-Chinese Gong Crescendo<br>R21-46-Strumming Piano Strings |
 | Red Library Nature Wind | https://archive.org/details/Red_Library_Nature_Wind | R27-27-Blustery Whistling Wind |
 | Red Library Voices Men 1 | https://archive.org/details/Red_Library_Voices_Men_1 | R15-30-Man Breathing Heavily<br>R15-31-Man Growling and Grunting<br>R15-34-Man Straining<br>R21-08-Man Moans<br>R21-11-Man Screams<br>R21-12-Two Men Fight Grunts |
@@ -172,7 +174,7 @@ Licence for every recording in the tables: CC0 1.0 (public domain): https://crea
 | Red Library Weapons Swords | https://archive.org/details/Red_Library_Weapons_Swords | R26-24-Drawing Sword from Sheath<br>R26-27-Sword Whooshes<br>R26-29-Sword Whooshes<br>R26-30-Sword Stabs or Scrapes<br>R26-31-Large Sword Whooshes<br>R26-32-Single Sword Hits<br>R26-33-Single Large Sword Hits<br>R27-07-Sword Plunges and Retracts |
 | SSE Library AIR | https://archive.org/details/SSE_Library_AIR | AIRBrst_Carbon dioxide fire extinguisher; long blast |
 | SSE Library BULLETS | https://archive.org/details/SSE_Library_BULLETS | BLLTRico_Rifle ricochets |
-| SSE Library CHAINS | https://archive.org/details/SSE_Library_CHAINS | CHAINMvmt_Rattling chains or spurs; high metal clinks |
+| SSE Library CHAINS | https://archive.org/details/SSE_Library_CHAINS | CHAINMvmt_Hitting chain with metal object; dragging<br>CHAINMvmt_Rattling chains or spurs; high metal clinks |
 | SSE Library CREATURES | https://archive.org/details/SSE_Library_CREATURES | CREABeast_Mythical beast groans and screams; lower<br>CREABeast_Young Mythical beast groans and screams<br>CREADino_Large alligator hiss; twice<br>CREADino_Mastodon growls; dinosaur<br>CREADrgn_Dragon screams (slowed horses_)<br>CREADrgn_Dragon spits flame<br>CREADrgn_Two dragons scream<br>CREAHmn-WEREWOLF_Tired painful panting of a werewolf<br>CREAHmn-WEREWOLF_Werewolf growls; grunts<br>CREAHmn-WEREWOLF_Werewolf; heavy breathing and growling<br>CREAMisc-TREE_Giant tree groans<br>CREAMnstr_Deep throated growls of a big cat slowed<br>CREAMnstr_Elephant grunt and squeal slowed down to<br>CREAMnstr_Monster Growls and roars; slowed animal growl<br>CREAMnstr_Monster breathing and heartbeat; mystery<br>CREAMnstr_Panther growl slowed down to create a monster |
 | SSE Library DESIGNED | https://archive.org/details/SSE_Library_DESIGNED | DSGNRmbl_Low and ominous sound; gathering storm; Paramount |
 | SSE Library DIRT SAND | https://archive.org/details/SSE_Library_DIRT_SAND | DIRTMvmt_Falling rock & dirt debris |

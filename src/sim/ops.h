@@ -248,6 +248,16 @@ struct World::Ops {
   void chorus(Fighter&, const Effect&);
   void doubt(const Fighter&, Input&);               // a bot that sees such a one
   void preside(const Fighter& self, const Fighter& foe, Input&);     // and a bot that is one
+  // A clapper on a chain (bell.cpp)
+  void hang(Fighter&);                              // at rest in front of its owner
+  void chain(Fighter&, const Input&);               // a step of it
+  void orbit(Fighter&, const Input&, bool canAct);  // takes the place of move() while it is stuck somewhere
+  void unmoor(Fighter&);                            // pulls it out again, and goes on with the speed there was
+  void clapper(Fighter&, const Effect&);            // one of the abilities that need it
+  void ringAll(Fighter&, glm::vec2 from, glm::vec2 to);      // whom and what it hits on this way
+  glm::vec2 clang(Fighter&, glm::vec2 to);          // goes there, or as far as the next wall
+  void endToll(Fighter&, bool early);
+  void toll(const Fighter&, Input&);                // a bot that swings one
   // Portals and the like (warp.cpp)
   void bring(Fighter&, glm::vec2 to, int by, int slot, const std::string& fx, bool on);   // on: it goes on with what it was doing
   void portals();

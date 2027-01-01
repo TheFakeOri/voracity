@@ -90,7 +90,8 @@ template <class A> void fields(A& a, Fighter& f) {
        f.bay, f.bayTime, f.refits, f.refit, f.landing, f.fitted, f.nose,
        f.fly, f.spent, f.told, f.along, f.kept, f.charted, f.body, f.post, f.posting, f.frenzy, f.slip, f.slipFor, f.slipFrom, f.fresh, f.noticed, f.crowd, f.startled,
        f.twin, f.split, f.loan, f.planning, f.debt, f.axis, f.door, f.planned, f.recall, f.strayed, f.well, f.tried, f.poise, f.track, f.still, f.stillWide, f.stillAt, f.owed, f.owedTo,
-       f.madness, f.unseen, f.undone, f.jolted, f.madBy, f.cue, f.masked, f.vanished, f.scripting, f.scriptFor);
+       f.madness, f.unseen, f.undone, f.jolted, f.madBy, f.cue, f.masked, f.vanished, f.scripting, f.scriptFor,
+       f.clapper, f.bob, f.bobVel, f.rope, f.bobTime, f.caught, f.rung, f.tolling, f.tolls, f.slung, f.slungWay, f.hook);
   each(a, f.pulse, f.beat, f.speed, f.touch, f.level, f.carry, f.run, f.calm, f.castBeat, f.songSlot, f.songPick, f.songPiece, f.heard, f.bellows, f.songPart, f.songAt, f.songBeat, f.songDone, f.songSharp, f.songNear, f.songWrong,
        f.songFaults, f.songGood, f.songChord, f.songs, f.sustained, f.jammed, f.hush);
 }
@@ -210,7 +211,7 @@ bool World::load(const std::vector<uint8_t>& data) {
 bool World::sane() const {
   const auto someone = [&](int id) { return id >= 0 && size_t(id) < fighters_.size(); };
   const auto slot = [](int s) { return s >= -1 && s < SlotCount; };
-  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Mask && e.force <= Force::Magic && e.wreck >= 0 && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
+  const auto effect = [](const Effect& e) { return e.kind <= EffectKind::Toll && e.force <= Force::Magic && e.wreck >= 0 && e.type <= DamageType::Magical && e.count >= 1 && e.count <= 64 && e.speed >= 0 && e.duration >= 0 && e.radius >= 0 && e.reach >= 1 && e.reach <= Board::kReach && e.size > 0; };
   const int characters = int(fixed_->defs.size());
   if (phase_ > Phase::Shop || market_ > Market::Draft || (market_ != Market::Closed && shop().items.empty()) || lastWinner_ < -1 || lastWinner_ >= kTeams || toWin_ < 0 || round_ < 1 || ahead_ < 0 || ahead_ > 1000 || !std::isfinite(phaseTime_) || !(limit_ >= 0) || !(maw_.now.radius >= 0) || !(glm::length(maw_.end) <= glm::length(arena().half)) || (maw_.on && !(limit_ > 0)) || rng_ == 0) return false;
   if (prize_.kind > Prize::Shrine || prize_.team < -1 || prize_.team >= kTeams || !(prize_.held >= 0 && prize_.held <= Prize::kHold)) return false;
@@ -229,6 +230,7 @@ bool World::sane() const {
     if (f.nose > 3) return false;
     if (!(f.madness >= 0 && f.madness <= 1) || !(f.scripting >= 0 && f.scripting <= 60) || !(f.masked >= 0 && f.masked <= 60) || int(f.cue) >= kInputSlots) return false;
     if (f.madBy < -1 || (f.madBy >= 0 && (!someone(f.madBy) || !def(fighters_[size_t(f.madBy)].self).court.exists())) || (f.madBy < 0 && (f.madness > 0 || f.undone)) || f.scriptFor < -1 || (f.scriptFor >= 0 && !someone(f.scriptFor)) || (f.scripting > 0 && (f.scriptFor < 0 || !def(f.self).court.exists()))) return false;
+    if (f.clapper > Clapper::Moored || f.rung.size() > 64 || !(f.rope >= 0 && f.rope <= 100) || !(f.tolling >= 0 && f.tolling <= 60) || f.tolls < 0 || f.tolls > 1000 || !(f.slung >= 0 && f.slung <= 200)) return false;
     if ((f.fly && !someone(f.owner)) || !(f.body >= 0 && f.body <= 100000) || !(f.posting >= 0 && f.posting <= 100) || !(f.frenzy >= 0 && f.frenzy <= 100) || !(f.slip >= 0 && f.slip <= 10) || !(f.slipFor >= 0 && f.slipFor <= 10) || m.nth < 0) return false;
     if (const HangarDef& g = def(f.self).hangar; f.bay > Bay::Planning || (f.bay == Bay::Gone ? !swarms(f) : f.bay != Bay::Out && f.bay < Bay::Later && !g.exists()) || !(f.bayTime >= 0 && f.bayTime <= 100) || f.refit >= kOffered) return false;
     else {

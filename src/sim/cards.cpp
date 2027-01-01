@@ -242,6 +242,7 @@ void World::Ops::play(const Fighter& self, Input& in) {
     in.turn = self.marked != want ? 1 : 0;
   }
   if (self.stunned > 0 || m.target < 0 || me.coil.exists()) return;      // slither() does it all
+  if (me.bell.exists()) return toll(self, in);
   if (m.task < 0) fence(self, in);
   if (m.visible && m.task < 0) direct(self, in), scheme(self, in);
   if (!me.grow.exists()) return;

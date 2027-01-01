@@ -62,8 +62,9 @@ bool grows(const CharacterDef& c, const Effect& e, bool size) {
     case EffectKind::MeleeCone: case EffectKind::Projectile: case EffectKind::Lob: case EffectKind::Beam: return size || aimed;
     case EffectKind::AreaBurst: return size || aimed;
     case EffectKind::Dash: return size ? e.hitOnPass : aimed;
+    case EffectKind::Moor: return size || aimed;
     case EffectKind::Squares: case EffectKind::Detonate: return size;
-    case EffectKind::Summon: case EffectKind::Drag: case EffectKind::Storm: return !size && aimed;
+    case EffectKind::Summon: case EffectKind::Drag: case EffectKind::Storm: case EffectKind::Counter: return !size && aimed;
     default: return false;
   }
 }
@@ -182,7 +183,7 @@ bool World::moves(int def, int slot, int pick) const {
   const std::vector<Effect>& other = d.abilities[Slot::AltAttack].effects;
   const bool trades = std::any_of(other.begin(), other.end(), [](const Effect& e) { return e.trade; });
   for (const std::vector<Effect>* list : {&a.effects, &a.raged, &a.last, &a.charge.peak, &a.near, &a.sharp})
-    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Refit || e.kind == EffectKind::Slip || e.kind == EffectKind::Sprint || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
+    for (const Effect& e : *list) if (e.kind == EffectKind::Dash || e.kind == EffectKind::Rift || e.kind == EffectKind::Refit || e.kind == EffectKind::Slip || e.kind == EffectKind::Sprint || e.kind == EffectKind::Ride || e.kind == EffectKind::Moor || e.kind == EffectKind::Counter || (e.kind == EffectKind::SwapWeapon && e.shots > 0 && trades)) return a.from != AbilityDef::From::Answer;      // that one strikes back where it stands
   return false;
 }
 bool World::stuck(const Fighter& f, int place) const {
@@ -220,6 +221,7 @@ bool World::suits(const Fighter& f, int item) const {
   const ItemDef& d = shop().items[size_t(item)];
   if (d.trick.kind == Trick::Egg && market_ == Market::Draft) return false;
   if (const Trick t = d.trick.kind; def(f.self).coil.exists() && (t == Trick::Count || t == Trick::Late || t == Trick::Root || t == Trick::Arsenal)) return false;      // a body that touches makes no single attacks, and never stands still
+  if (const Trick t = d.trick.kind; def(f.self).bell.exists() && (t == Trick::Late || t == Trick::Arsenal)) return false;      // nor can a swing be repeated
   if (d.stats.size > 0 || d.stats.range > 0) {             // not for somebody whose abilities stay the same
     const CharacterDef& c = def(f.self);
     bool any = false;
